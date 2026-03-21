@@ -1,0 +1,95 @@
+import { ISkill } from "@/interfaces/ISkill";
+import fs from "node:fs/promises";
+import path from "node:path";
+
+
+export class Skill implements ISkill {
+
+    /**
+     * 技能名称
+     */
+    public name : string;
+    /**
+     * 技能描述
+     */
+    public describe : string;
+    /**
+     * 技能提示词
+     */
+    public prompt : string; 
+    /**
+     * 技能基础目录
+     */
+    private baseDir: string;
+
+    /**
+     * 构造函数
+     * @param baseDir 技能基础目录
+     */
+    private constructor(baseDir : string) {
+        this.baseDir = baseDir;
+        this.name = '';
+        this.describe = '';
+        this.prompt = '';
+    }
+
+    /**
+     * 创建技能
+     * @param baseDir 技能基础目录
+     */
+    public static async create(baseDir: string): Promise<Skill> {
+        const skill = new Skill(baseDir);
+        await skill.loadSkillInfo();
+        return skill;
+    }
+
+    /**
+     * 加载技能信息
+     */
+    private async loadSkillInfo(): Promise<void> {
+        try {
+            const skillMdPath = path.join(this.baseDir, 'skill.md');
+            const skillMdUpperPath = path.join(this.baseDir, 'SKILL.MD');
+            
+            let content = '';
+            try {
+                content = await fs.readFile(skillMdPath, 'utf-8');
+            } catch {
+                content = await fs.readFile(skillMdUpperPath, 'utf-8');
+            }
+            this.parseSkillContent(content);
+        } catch (error) {
+            console.error('Failed to load skill info:', error);
+            this.name = path.basename(this.baseDir);
+        }
+    }
+
+    private parseSkillContent(content: string): void {
+        const frontMatterRegex = /^---\s*\n([\s\S]*?)\n---\s*\n([\s\S]*)$/;
+        const match = content.match(frontMatterRegex);
+        
+        if (match) {
+            const yamlContent = match[1];
+            const promptContent = match[2];
+            
+            const nameMatch = yamlContent.match(/^name:\s*(.+)$/m);
+            const descriptionMatch = yamlContent.match(/^description:\s*(.+)$/m);
+            
+            this.name = nameMatch ? nameMatch[1].trim() : '';
+            this.describe = descriptionMatch ? descriptionMatch[1].trim() : '';
+            this.prompt = promptContent.trim();
+        }
+    }
+
+    loadResource(path: string): Promise<string> {
+        throw new Error("Method not implemented.");
+    }
+    loadScript(path: string): Promise<string> {
+        throw new Error("Method not implemented.");
+    }
+    loadData(path: string): Promise<string> {
+        throw new Error("Method not implemented.");
+    }
+    
+}
+

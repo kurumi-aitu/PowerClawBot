@@ -1,0 +1,27 @@
+{
+  "name": "@xyxandwxx/node-manager",
+  "version": "1.0.0",
+  "description": "基于 nvm 的 node 版本管理工具",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build": "tsc --project tsconfig_build.json",
+    "dev": "tsx src/index.ts"
+  },
+  "keywords": ["nvm", "node", "version-manager"],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.28.2",
+  "dependencies": {
+    "axios": "^1.7.9",
+    "tar": "^7.4.3",
+    "fs-extra": "^11.3.0",
+    "adm-zip": "^0.5.16"
+  },
+  "devDependencies": {
+    "@types/tar": "^6.1.11",
+    "@types/fs-extra": "^11.0.4",
+    "@types/adm-zip": "^0.5.5"
+  }
+}
