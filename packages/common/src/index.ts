@@ -17,4 +17,5 @@ export * from './interfaces/ITools';
 export * from './interfaces/IToolsManager';
 export * from './interfaces/InputScheme';
 
-
+export * from './mate/IKnowledgeMate';
+export * from './interfaces/IKnowledge';
