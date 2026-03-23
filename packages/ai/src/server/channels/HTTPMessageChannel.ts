@@ -1,5 +1,5 @@
-import { IMessageChannel } from '../../interfaces/IMessageChannel';
-import { IMessageHandle } from '../../interfaces/IMessageHandle';
+import { IMessageChannel } from '../../../../common/src/interfaces/IMessageChannel';
+import { IMessageHandle } from '../../../../common/src/interfaces/IMessageHandle';
 
 export class HTTPMessageChannel implements IMessageChannel {
   private messageHandles: IMessageHandle[] = [];

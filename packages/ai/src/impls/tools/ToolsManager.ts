@@ -1,5 +1,5 @@
-import { IToolsManager } from "@/interfaces/IToolsManager";
-import { ITools } from "@/interfaces/ITools";
+import { IToolsManager } from "@/common/src/interfaces/IToolsManager";
+import { ITools } from "@/common/src/interfaces/ITools";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Config } from "@/config";

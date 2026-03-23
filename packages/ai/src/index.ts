@@ -3,9 +3,9 @@ import { ILogger } from "@/common/interfaces/ILogger";
 import {  loggerId } from "@/common/interfaces/serviceId";
 
 import { standaloneService, SyncDescriptor } from "@dfjs/auto-ioc";
-import { IAI } from "./interfaces/IAI";
+import { IAI } from "../../common/src/interfaces/IAI";
 import { KimiAI } from "./impls/ais/kimi";
-import { IMessageChannel } from "./interfaces/IMessageChannel";
+import { IMessageChannel } from "../../common/src/interfaces/IMessageChannel";
 import { ConsoleMessageChannel } from "./impls/channels/ConsoleMessageChannel";
 import { aiId, channelId } from "./serviceId";
 

@@ -1,4 +1,4 @@
-import { IMessageChannel } from "@/interfaces/IMessageChannel";
+import { IMessageChannel } from "@/common/src/interfaces/IMessageChannel";
 import * as readline from "readline";
 
 

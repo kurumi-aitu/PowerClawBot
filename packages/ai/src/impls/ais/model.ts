@@ -1,7 +1,7 @@
-import { IAI } from "@/interfaces/IAI";
-import { IMessageChannel } from "@/interfaces/IMessageChannel";
-import { IMessageHandle } from "@/interfaces/IMessageHandle";
-import { IToolsManager } from "@/interfaces/IToolsManager";
+import { IAI } from "@/common/src/interfaces/IAI";
+import { IMessageChannel } from "@/common/src/interfaces/IMessageChannel";
+import { IMessageHandle } from "@/common/src/interfaces/IMessageHandle";
+import { IToolsManager } from "@/common/src/interfaces/IToolsManager";
 import { MessageRole } from "@/enums/index";
 import { AIModelConfig } from "@/datastructs/config";
 import { autoWired } from "@dfjs/auto-ioc";

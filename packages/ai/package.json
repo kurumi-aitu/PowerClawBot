@@ -31,6 +31,7 @@
     "ws": "^8.19.0",
     "zod": "^3.25.76",
     "@xyxandwxx/node-manager": "file:../node-manager",
-    "@xyxandwxx/python-manager": "file:../python-manager"
+    "@xyxandwxx/python-manager": "file:../python-manager",
+    "@xyxandwxx/common": "file:../common"
   }
 }

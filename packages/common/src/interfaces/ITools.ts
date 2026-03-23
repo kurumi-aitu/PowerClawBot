@@ -1,5 +1,3 @@
-import { IParamInfo } from "@/datastructs/param";
-
 
 /**
  * 工具接口

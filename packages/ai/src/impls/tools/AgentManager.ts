@@ -1,5 +1,5 @@
-import { IAgentManager } from "@/interfaces/IAgentManager";
-import { IAgent } from "@/interfaces/IAgent";
+import { IAgentManager } from "@/common/src/interfaces/IAgentManager";
+import { IAgent } from "@/common/src/interfaces/IAgent";
 import fs from "node:fs/promises";
 import path from "node:path";
 

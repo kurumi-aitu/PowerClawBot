@@ -1,5 +1,5 @@
 import { IParamInfo } from "@/datastructs/param";
-import { ITools } from "@/interfaces/ITools";
+import { ITools } from "@/common/src/interfaces/ITools";
 import path from "path";
 import fs from 'node:fs/promises';
 import vm from 'node:vm';

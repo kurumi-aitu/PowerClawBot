@@ -17,7 +17,7 @@
       "@/common/*": ["../common/*"]
     }
   },
-  "include": ["src/**/*", "../common/**/*", "test/**/*"],
+  "include": ["src/**/*", "../common/**/*", "test/**/*", "../common/tsconfig.json"],
   "exclude": ["node_modules", "dist"],
   "tsc-alias": {
     "verbose": false,

@@ -1,7 +1,7 @@
 import express, { Request, Response } from 'express';
 import { standaloneService } from '@dfjs/auto-ioc';
 import { aiId } from '../../serviceId';
-import { IAI } from '../../interfaces/IAI';
+import { IAI } from '../../../../common/src/interfaces/IAI';
 
 const router = express.Router();
 

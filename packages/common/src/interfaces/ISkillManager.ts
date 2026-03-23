@@ -1,4 +1,4 @@
-import { Skill } from "@/impls/tools/Skill";
+import { ISkill } from "./ISkill";
 
 
 export interface ISkillManager {
@@ -6,7 +6,7 @@ export interface ISkillManager {
     /**
      * 已加载的技能
      */
-    skills: Skill[];
+    skills: ISkill[];
 
     /**
      * 加载技能到内存
@@ -16,7 +16,7 @@ export interface ISkillManager {
     /**
      * 加载技能
      */
-    getSkill(skillName : string): Promise<Skill>;
+    getSkill(skillName : string): Promise<ISkill>;
 
 }
 

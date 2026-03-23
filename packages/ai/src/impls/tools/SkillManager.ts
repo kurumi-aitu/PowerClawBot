@@ -1,4 +1,4 @@
-import { ISkillManager } from "@/interfaces/ISkillManager";
+import { ISkillManager } from "@/common/src/interfaces/ISkillManager";
 import { Skill } from "./Skill";
 import fs from "node:fs/promises";
 import path from "node:path";
