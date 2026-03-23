@@ -10,7 +10,8 @@ export interface KnowledgeRagConfig {
     /**
      * 嵌入模式
      */
-    embeddingMode : 'openai' | 'local';
+    embeddingMode : 'openai' | 'local' | 'modelscope';
+
 
     /**
      * 模型名称
@@ -38,5 +39,9 @@ export interface KnowledgeRagConfig {
          * 可执行文件或者脚本入口文件路径
          */
         executePath : string;
+        /**
+         * 追加的环境变量路径 如 pyhthon.exe npm npx 等
+         */
+        PATH? : string;
     }
 }

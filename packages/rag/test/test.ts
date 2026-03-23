@@ -7,9 +7,15 @@ import path from 'path';
 // 创建测试配置
 const config: KnowledgeRagConfig = {
     chromaUrl: 'http://localhost:8000',
-    embeddingMode: 'local',
+    embeddingMode: 'modelscope',
     modelName: 'all-MiniLM-L6-v2',
-    openaiApiKey: ''
+    openaiApiKey: '',
+    stdioConfig: {
+        runAs: 'python',
+        args: [],
+        executePath: path.join(__dirname, '../python/main.py'),
+        PATH: 'F:\\workspace\\nodejs\\power-claw-bot\\packages\\rag\\python\\.venv\\Scripts\\python.exe'
+    }
 };
 
 // 创建测试数据目录
