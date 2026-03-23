@@ -4,9 +4,9 @@ import { IMessageHandle } from "@/common/src/interfaces/IMessageHandle";
 import { IToolsManager } from "@/common/src/interfaces/IToolsManager";
 import { MessageRole } from "@/enums/index";
 import { AIModelConfig } from "@/datastructs/config";
-import { autoWired } from "@dfjs/auto-ioc";
-import { toolsManagerId } from "@/serviceId";
 import { AssistantMessage, BaseMessage, CallFunction, ToolMessage } from "@/messages/message";
+import { autoWired } from "@xyxandwxx/autofac";
+import { toolsManagerId } from "@/common/src/serverId";
 
 
 

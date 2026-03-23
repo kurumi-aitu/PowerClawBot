@@ -7,10 +7,11 @@
     "build": "tsc --project tsconfig_build.json"
   },
   "keywords": [],
-  "author": "",
+  "author": "xyxandwxx",
   "license": "ISC",
   "packageManager": "pnpm@10.31.0",
   "devDependencies": {
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "@xyxandwxx/common": "file:../common"
   }
 }

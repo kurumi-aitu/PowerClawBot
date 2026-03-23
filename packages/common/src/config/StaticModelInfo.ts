@@ -1,4 +1,4 @@
-import { ModelInfo } from "@/interfaces/model/ModelInfo";
+import { ModelInfo } from "@/config/ModelInfo";
 
 export const staticModelInfos : ModelInfo[] = [
     // deepseek 模型
