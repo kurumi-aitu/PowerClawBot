@@ -55,8 +55,13 @@ export class LocalPythonStdioEmbeddingsQuery implements IEmbeddings {
             "--model-name", this.config.modelName
         ];
 
-        this.childProcess = spawn(executePath, [...commandArgs], {
-            stdio: ['pipe', 'pipe', 'pipe']
+        this.childProcess = spawn(executePath, commandArgs, {
+            stdio: ['pipe', 'pipe', 'pipe'],
+            env: {
+                ...process.env,
+                PATH: this.config.stdioConfig.PATH || ""
+            },
+            shell: true
         });
 
         if (!this.childProcess.stdout || !this.childProcess.stdin) {
