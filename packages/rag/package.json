@@ -1,0 +1,30 @@
+{
+  "name": "@xyxandwxx/rag",
+  "version": "1.0.0",
+  "description": "Node.js implementation of RAG knowledge base system",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc --project tsconfig_build.json",
+    "dev": "ts-node src/index.ts"
+  },
+  "keywords": [
+    "rag",
+    "knowledge-base",
+    "nodejs",
+    "typescript"
+  ],
+  "author": "xyxandwxx",
+  "license": "ISC",
+  "packageManager": "pnpm@10.31.0",
+  "dependencies": {
+    "chromadb": "^1.8.0",
+    "openai": "^4.68.0",
+    "langchain": "^0.2.18",
+    "@langchain/openai": "^0.2.10"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@xyxandwxx/common": "file:../common",
+    "ts-node": "^10.9.2"
+  }
+}

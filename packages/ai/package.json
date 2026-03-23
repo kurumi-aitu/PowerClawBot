@@ -23,7 +23,6 @@
   },
   "dependencies": {
     "@xyxandwxx/autofac": "^0.0.2",
-    "@modelcontextprotocol/sdk": "^1.27.1",
     "cors": "^2.8.6",
     "cross-spawn": "^7.0.6",
     "express": "5.2.1",
