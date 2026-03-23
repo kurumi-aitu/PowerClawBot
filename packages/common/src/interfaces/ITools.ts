@@ -1,3 +1,4 @@
+import { InputScheme } from "./InputScheme";
 
 /**
  * 工具接口
@@ -16,7 +17,7 @@ export interface ITools {
     /**
      * 工具参数
      */
-    args: IParamInfo[];
+    args: InputScheme;
 
     /**
      * 工具执行方法

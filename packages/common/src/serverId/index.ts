@@ -1,8 +1,8 @@
-import { IAgentManager } from "@/common/src/interfaces/IAgentManager";
-import { IAI } from "@/common/src/interfaces/IAI";
-import { IMessageChannel } from "@/common/src/interfaces/IMessageChannel";
-import { ISkillManager } from "@/common/src/interfaces/ISkillManager";
-import { IToolsManager } from "@/common/src/interfaces/IToolsManager";
+import { IAgentManager } from "@xyxandwxx/common";
+import { IAI } from "@xyxandwxx/common";
+import { IMessageChannel } from "@xyxandwxx/common";
+import { ISkillManager } from "@xyxandwxx/common";
+import { IToolsManager } from "@xyxandwxx/common";
 import { createDecorator } from "@xyxandwxx/autofac";
 import { NodeManager } from "@xyxandwxx/node-manager";
 import { PythonVersionManager } from "@xyxandwxx/python-manager";

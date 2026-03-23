@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build": "tsc --project tsconfig_build.json"
+    "build": "tsc --project tsconfig_build.json",
+    "prepare": "pnpm run build"
   },
   "keywords": [],
   "author": "",

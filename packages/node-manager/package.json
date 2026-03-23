@@ -17,7 +17,8 @@
     "axios": "^1.7.9",
     "tar": "^7.4.3",
     "fs-extra": "^11.3.0",
-    "adm-zip": "^0.5.16"
+    "adm-zip": "^0.5.16",
+    "typescript": "^5.9.3"
   },
   "devDependencies": {
     "@types/tar": "^6.1.11",
