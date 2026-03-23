@@ -2,6 +2,7 @@ import path from "path";
 import { UseModelContext } from "./UseModelContext";
 import fs from "fs";
 import os from "os";
+import { KnowledgeRagConfig } from "./KnowledgeRagConfig";
 
 export class PowerClawConfig {
     
@@ -31,6 +32,16 @@ export class PowerClawConfig {
     public useModelContext : UseModelContext = {
         useModels: [],
         temperature: 1.1,
+    };
+
+    /**
+     * 知识检索配置
+     */
+    public knowledgeRagConfig : KnowledgeRagConfig = {
+        chromaUrl: 'http://localhost:8000',
+        embeddingMode: 'openai',
+        modelName: 'text-embedding-ada-002',
+        openaiApiKey: '',
     };
 
     /**

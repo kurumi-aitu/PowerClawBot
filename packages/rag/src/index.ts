@@ -1,6 +1,1 @@
-import { IKnowledgeManager } from "@xyxandwxx/common";
-
-export class KnowledgeManager implements IKnowledgeManager {
-
-}
-
+export * from './KnowledgeManager';
