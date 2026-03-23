@@ -1,5 +1,5 @@
 import { MessageSession } from "./MessageSession";
-import { RuntimeInfo } from '@xyxandwxx/common-runtime';
+import { RuntimeInfo } from '@xyxandwxx/common';
 
 /**
  * 工作流消息上下文
