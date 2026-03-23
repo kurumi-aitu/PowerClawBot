@@ -22,4 +22,21 @@ export interface KnowledgeRagConfig {
      */
     openaiApiKey: string;
 
+    /**
+     * 外部 Stdio 程序配置
+     */
+    stdioConfig? : {
+        /**
+         * 运行方式
+         */
+        runAs : 'python' | 'node';
+        /**
+         * 运行参数
+         */
+        args : string[];
+        /**
+         * 可执行文件或者脚本入口文件路径
+         */
+        executePath : string;
+    }
 }

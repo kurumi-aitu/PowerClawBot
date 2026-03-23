@@ -6,7 +6,7 @@ import { Document } from "@langchain/core/documents";
 import { v4 as uuidv4 } from "uuid";
 import { IEmbeddings } from "./interfaces/IEmbeddings";
 import { OpenAIEmbeddingsQuery } from "./impls/OpenAIEmbeddingsQuery";
-import { TransformersEmbeddings } from "./impls/TransformersEmbeddings";
+import { LocalPythonStdioEmbeddingsQuery } from './impls/LocalPythonStdioEmbeddingsQuery';
 
 const KNOWLEDGE_COLLECTION = "knowledge_bases";
 const SLICE_COLLECTION = "knowledge_slices";
@@ -46,7 +46,7 @@ export class KnowledgeManager implements IKnowledgeManager {
         config : KnowledgeRagConfig 
     ) {
         this.client = new ChromaClient({ path: config.chromaUrl });
-        this.embeddings = config.embeddingMode === 'openai' ? new OpenAIEmbeddingsQuery(config.openaiApiKey) : new TransformersEmbeddings(config.modelName);
+        this.embeddings = config.embeddingMode === 'openai' ? new OpenAIEmbeddingsQuery(config) : new LocalPythonStdioEmbeddingsQuery(config);
     }
 
     private async initialize(): Promise<void> {

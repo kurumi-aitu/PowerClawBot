@@ -1,13 +1,14 @@
+import { KnowledgeRagConfig } from "@xyxandwxx/common/src/config/KnowledgeRagConfig";
 import { IEmbeddings } from "../interfaces/IEmbeddings";
 import { OpenAIEmbeddings } from "@langchain/openai";
 
 export class OpenAIEmbeddingsQuery implements IEmbeddings {
     private embeddings: OpenAIEmbeddings;
 
-    constructor(apiKey: string = process.env.OPENAI_API_KEY || "", modelName: string = "text-embedding-ada-002") {
+    constructor(config: KnowledgeRagConfig) {
         this.embeddings = new OpenAIEmbeddings({
-            openAIApiKey: apiKey,
-            modelName: modelName
+            openAIApiKey: config.openaiApiKey,
+            modelName: config.modelName
         });
     }
 

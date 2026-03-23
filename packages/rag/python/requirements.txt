@@ -1,0 +1,12 @@
+# 本地模型
+sentence-transformers
+
+# OpenAI API
+openai
+
+# Hugging Face API
+transformers
+requests
+
+# JSON-RPC 协议
+jsonrpcserver
