@@ -1,4 +1,6 @@
+import { IAgent } from "./IAgent";
 import { InputScheme } from "./InputScheme";
+import { IToolsLibrary } from "./IToolsLibrary";
 
 /**
  * 工具接口
@@ -20,10 +22,15 @@ export interface ITools {
     args: InputScheme;
 
     /**
+     * 工具库
+     */
+    toolLibrary : IToolsLibrary;
+
+    /**
      * 工具执行方法
      * @param args 工具参数
      */
-    execute(args : Map<string, any>): Promise<string>;
+    execute(args : Map<string, any>): Promise<any>;
 }
 
 

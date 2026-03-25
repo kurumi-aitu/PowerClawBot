@@ -1,3 +1,4 @@
+import { IWorkflowPromptContext } from '@/interfaces/IWorkflowPromptContext';
 import { IMessageChannel } from "./IMessageChannel";
 import { IMessageHandle } from "./IMessageHandle";
 
@@ -11,26 +12,10 @@ export interface IAI {
 
     /**
      * 发送一条消息
-     * @param message 消息内容
+     * @param context 上下文
      */
-    chat(message : String) : Promise<void>;
+    chat(context: IWorkflowPromptContext) : Promise<void>;
 
-    /**
-     * 设置消息通道
-     * @param channel 消息通道
-     */
-    setMessageChannel(channel : IMessageChannel) : void;
 
-    /**
-     * 添加消息处理回调
-     * @param handle 消息处理回调
-     */
-    addMessageHandle(handle : IMessageHandle) : void;
-
-    /**
-     * 移除消息处理回调
-     * @param handle 消息处理回调
-     */
-    removeMessageHandle(handle : IMessageHandle) : void;
 }
 

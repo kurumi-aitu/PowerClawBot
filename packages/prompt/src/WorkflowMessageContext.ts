@@ -1,36 +1,100 @@
-import { MessageSession } from "./MessageSession";
-import { RuntimeInfo } from '@xyxandwxx/common';
+import { RuntimeInfo, IWorkflowPromptContext, BaseMessage, MessageSession, IAgent, IMessageChannel, IMessageHandle, ISkill, UseModelContext, ITools } from '@xyxandwxx/common';
+import { IToolsLibrary } from '@xyxandwxx/common/dist/interfaces/IToolsLibrary';
 
 /**
  * 工作流消息上下文
  */
-export interface WorkflowMessageContext {
+export class WorkflowMessageContext implements IWorkflowPromptContext {
+   
+    /**
+     * 系统提示
+     */
+    public systemPrompt?: string = '';
+    /**
+     * 消息列表
+     */
+    public messages: BaseMessage[] = [];
+    /**
+     * 开始时间
+     */
+    public startTime: number = Date.now();
+    /**
+     * 结束时间
+     */
+    public endTime: number = Date.now();
+    /**
+     * 消息会话
+     */
+    public session?: MessageSession;
+    /**
+     * 工作空间目录
+     */
+    public workspaceDir?: string = '';
+    /**
+     * 运行时信息
+     */
+    public runtimeInfo?: RuntimeInfo;
 
     /**
      * 消息会话
      */
-    messageSession : MessageSession;
+    public messageSession?: MessageSession;
 
     /**
-     * 创建时间
+     * 模型上下文
      */
-    startTime : number;
+    public useModels?: UseModelContext;
+    /**
+     * 消息句柄
+     */
+    public messageHandles: IMessageHandle[] = [];
+    /**
+     * 消息通道
+     */
+    public messageChannel?: IMessageChannel;    
+    
+    /**
+     * 代理列表
+     */
+    public agents: IAgent[] = [];
 
     /**
-     * 结束时间
+     * 技能列表
      */
-    endTime : number;
+    public skills: ISkill[] = [];
 
-    /**
-     * 工作空间目录
+     /**
+     * 工具库列表
      */
-    workspaceDir : string;
+    public toolsLibraries: IToolsLibrary[] = [];
 
-    /**
-     * 运行时信息
-     */
-    runtimeInfo : RuntimeInfo;
 
+    pushAgent(agent: IAgent): void {
+        this.agents.push(agent);
+    }
+    popAgent(): IAgent {
+        return this.agents.pop()!;
+    }
+    pushSkill(skill: ISkill): void {
+        this.skills.push(skill);
+    }
+    popSkill(): ISkill {
+        return this.skills.pop()!;
+    }
+    appendMessage(message: BaseMessage): void {
+        this.messages.push(message);
+    }
+    pushToolsLibrary(toolLibrary: IToolsLibrary): void {
+        this.toolsLibraries.push(toolLibrary);
+    }
+    popToolsLibrary(): IToolsLibrary {
+        return this.toolsLibraries.pop()!;
+    }
+
+    findToolLibrary(toolName: string): ITools | undefined {
+        var toolLibrary = this.toolsLibraries.find(toolLibrary => toolLibrary.tools.find(tool => tool.name === toolName));
+        return toolLibrary?.tools[0];
+    }
     
 }
 

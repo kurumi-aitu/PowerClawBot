@@ -7,10 +7,11 @@ import { AIModelConfig } from "@/datastructs/config";
 import { AssistantMessage, BaseMessage, CallFunction, ToolMessage } from "@/messages/message";
 import { autoWired } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@/common/src/serverId";
+import { IModel } from "@/common/src/interfaces/IModel";
 
 
 
-export abstract class ModelAI implements IAI {
+export abstract class ModelAI implements IModel {
     protected config: AIModelConfig;
     protected messageChannel: IMessageChannel | null = null;
     protected messageHandles: Set<IMessageHandle> = new Set();

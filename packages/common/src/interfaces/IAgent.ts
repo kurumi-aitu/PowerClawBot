@@ -29,8 +29,10 @@ export interface IAgent {
     skills : ISkill[];
 
     /**
-     * 代理聊天
-     * @param message 消息
+     * 代理调用工具
+     * @param toolName 工具名称
+     * @param args 工具参数
      */
-    chat(message: string): Promise<string>;
+    call(toolName : string, args : string): Promise<string>;
+    
 }

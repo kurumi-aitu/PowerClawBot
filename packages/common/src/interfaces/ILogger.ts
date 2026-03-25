@@ -1,4 +1,4 @@
-import { LogLevel } from "../enums/logLevel";
+import { LogLevel } from "../enums";
 
 export interface ILogger {
     /**
