@@ -1,0 +1,129 @@
+import { IToolsLibrary, PowerClawConfig } from "@xyxandwxx/common";
+import { MCPClient, MCPClientConfig, MCPClientFactory } from "./mcps";
+import path from "path";
+import fs from "fs";
+
+export class McpManager {
+    /**
+     * MCP 客户端管理器
+     */
+    private clients: Map<string, MCPClient> = new Map();
+
+
+     /**
+      * MCP 服务配置
+      */
+    private config : PowerClawConfig;
+
+    /**
+     * MCP 客户端管理器
+     * @param config 配置
+     */
+    constructor(config : PowerClawConfig) {
+        this.config = config;
+    }
+
+    /**
+     * 加载所有的 MCP 客户端
+     */
+    public async loadServices() : Promise<void> {
+        const mcpDir = path.join(this.config.rootDir, 'mcps');
+        const configPath = path.join(mcpDir, 'mcp.json');
+
+        if (!fs.existsSync(configPath)) {
+            console.log(`MCP 配置文件不存在: ${configPath}`);
+            return;
+        }
+
+        try {
+            const configContent = fs.readFileSync(configPath, 'utf-8');
+            const mcpConfig = JSON.parse(configContent);
+
+            if (!mcpConfig.mcpServers || typeof mcpConfig.mcpServers !== 'object') {
+                console.log('MCP 配置文件格式错误: 缺少 mcpServers 字段');
+                return;
+            }
+
+            const servers = mcpConfig.mcpServers;
+            
+            for (const [serverName, serverConfig] of Object.entries(servers)) {
+                const config = serverConfig as MCPClientConfig;
+                
+                try {
+                    const client = MCPClientFactory.createClient(mcpDir, config);
+                    await client.connect();
+                    this.clients.set(serverName, client);
+                    console.log(`MCP 客户端已加载: ${serverName}`);
+                } catch (error) {
+                    console.error(`加载 MCP 客户端失败 ${serverName}:`, error);
+                }
+            }
+        } catch (error) {
+            console.error('解析 MCP 配置文件失败:', error);
+        }
+    }
+
+    /**
+     * 获取所有客户端
+     * @returns 客户端映射
+     */
+    public getClients(): Map<string, MCPClient> {
+        return this.clients;
+    }
+    
+    /**
+     * 获取所有工具库
+     * @returns 工具库数组
+     */
+    public getToolLibrarys(): IToolsLibrary[] {
+        return [...this.clients.values()];
+    }
+
+    /**
+     * 获取指定客户端
+     * @param name 客户端名称
+     * @returns 客户端
+     */
+    public getClient(name: string): MCPClient | undefined {
+        return this.clients.get(name);
+    }
+
+    /**
+     * 断开所有客户端连接
+     */
+    public async disconnectAll(): Promise<void> {
+        const disconnectPromises: Promise<void>[] = [];
+        
+        for (const [name, client] of this.clients.entries()) {
+            disconnectPromises.push(
+                client.disconnect().catch(error => {
+                    console.error(`断开客户端连接失败 ${name}:`, error);
+                })
+            );
+        }
+
+        await Promise.all(disconnectPromises);
+        this.clients.clear();
+    }
+
+    /**
+     * 断开指定客户端连接
+     * @param name 客户端名称
+     */
+    public async disconnect(name: string): Promise<void> {
+        const client = this.clients.get(name);
+        if (client) {
+            await client.disconnect();
+            this.clients.delete(name);
+        }
+    }
+
+    /**
+     * 重新加载所有服务
+     */
+    public async reloadServices(): Promise<void> {
+        await this.disconnectAll();
+        await this.loadServices();
+    }
+}
+
