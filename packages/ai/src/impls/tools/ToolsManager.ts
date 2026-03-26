@@ -7,6 +7,50 @@ import { autoWired } from "@xyxandwxx/autofac";
 import { Tool } from "./Tool";
 import { IToolsLibrary } from "@/common/src/interfaces/IToolsLibrary";
 
+/**
+ * 工具库实现
+ */
+class ToolsLibrary implements IToolsLibrary {
+    /**
+     * 工具库名称
+     */
+    public name: string;
+
+    /**
+     * 工具库描述
+     */
+    public describe: string;
+
+    /**
+     * 工具库工具列表
+     */
+    public tools: ITools[] = [];
+
+    /**
+     * 构造函数
+     * @param name 工具库名称
+     * @param describe 工具库描述
+     */
+    constructor(name: string, describe: string) {
+        this.name = name;
+        this.describe = describe;
+    }
+
+    /**
+     * 调用工具
+     * @param toolName 工具名称
+     * @param args 工具参数
+     * @returns 工具执行结果
+     */
+    async call(toolName: string, args: Map<string, any>): Promise<any> {
+        const tool = this.tools.find(t => t.name === toolName);
+        if (!tool) {
+            throw new Error(`Tool not found in library ${this.name}: ${toolName}`);
+        }
+        return tool.execute(args);
+    }
+}
+
 export class ToolsManager implements IToolsManager {
     
     /**
@@ -52,13 +96,19 @@ export class ToolsManager implements IToolsManager {
                     // 检查 tools.json 文件是否存在
                     const toolsJsonExists = await fs.access(toolsJsonPath).then(() => true).catch(() => false);
                     if (!toolsJsonExists) {
-                        console.warn(`tools.json not found in ${toolLibraryPath}`);
+                        this.logger?.warn(`tools.json not found in ${toolLibraryPath}`);
                         continue;
                     }
                     
                     // 读取 tools.json 文件
                     const toolsJsonContent = await fs.readFile(toolsJsonPath, 'utf-8');
                     const toolsConfig = JSON.parse(toolsJsonContent);
+                    
+                    // 创建工具库实例
+                    const toolLibrary = new ToolsLibrary(
+                        toolsConfig.name || dir.name,
+                        toolsConfig.describe || ''
+                    );
                     
                     // 加载工具
                     if (toolsConfig.tools && Array.isArray(toolsConfig.tools)) {
@@ -75,19 +125,24 @@ export class ToolsManager implements IToolsManager {
                             const tool = await Tool.create({
                                 ...toolConfig,
                                 path: scriptPath
-                            });
+                            }, toolLibrary);
                             
                             // 添加到工具列表
                             this.tools.push(tool);
+                            // 添加到工具库
+                            toolLibrary.tools.push(tool);
                         }
                     }
+                    
+                    // 添加到工具库列表
+                    this.toolLibrarys.push(toolLibrary);
                 }
             }
             
-            console.log(`Loaded ${this.tools.length} tools`);
+            this.logger?.info(`Loaded ${this.tools.length} tools from ${this.toolLibrarys.length} libraries`);
             
         } catch (error) {
-            console.error('Failed to load tools:', error);
+            this.logger?.error(`Failed to load tools: ${JSON.stringify(error)}`);
         }
     }
 

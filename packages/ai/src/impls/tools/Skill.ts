@@ -1,4 +1,4 @@
-import { ISkill } from "@/common/src/interfaces/ISkill";
+import { ISkill } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
 

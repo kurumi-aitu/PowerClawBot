@@ -1,4 +1,4 @@
-import { IAgent, ISkill, ISkillManager, ITools, IToolsManager } from "@/common/src";
+import { IAgent, ISkill, ISkillManager, ITools, IToolsManager } from "@xyxandwxx/common";
 import * as fs from 'fs/promises';
 import * as path from 'path';
 

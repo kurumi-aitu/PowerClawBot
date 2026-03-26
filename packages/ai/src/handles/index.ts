@@ -1,4 +1,4 @@
-import { IWorkflowPromptContext, MessageRole, AssistantMessage, ToolResultMessage } from "@/common/src";
+import { IWorkflowPromptContext, MessageRole, AssistantMessage, ToolResultMessage } from "@xyxandwxx/common";
 import { ChatCompletionMessageParam } from "openai/resources.mjs";
 import { ChatCompletionTool } from "openai/src/resources.js";
 
@@ -139,7 +139,7 @@ export function buildTools(context : IWorkflowPromptContext) : Array<ChatComplet
         function: {
             name: tool.name,
             description: tool.describe,
-            parameters: tool.args as any
+            parameters: tool.params as any
         }
     }));
 }

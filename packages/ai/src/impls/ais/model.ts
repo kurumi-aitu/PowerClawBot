@@ -2,7 +2,7 @@ import { IToolsManager } from "@/common/src/interfaces/IToolsManager";
 import { autoWired } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@/common/src/serverId";
 import { IModel } from "@/common/src/interfaces/IModel";
-import { loggerId, AssistantMessage, BaseMessage, CallFunction, getStaticModelInfo, ILogger, IWorkflowPromptContext, MessageRole, ModelInfo, ToolResultMessage, UseModelContext, UserMessage } from "@/common/src";
+import { loggerId, AssistantMessage, BaseMessage, CallFunction, getStaticModelInfo, ILogger, IWorkflowPromptContext, MessageRole, ModelInfo, ToolResultMessage, UseModelContext, UserMessage } from "@xyxandwxx/common";
 import { OpenAI } from "openai";
 import { ChatCompletionMessage, ChatCompletionMessageParam } from "openai/resources.mjs";
 import { buildMessages } from "@/handles";

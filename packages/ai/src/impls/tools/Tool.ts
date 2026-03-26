@@ -1,8 +1,7 @@
 import { ITools } from "@/common/src/interfaces/ITools";
 import path from "path";
 import fs from 'node:fs/promises';
-import { InputScheme, IParamInfo } from "@/common/src";
-import { IToolsLibrary } from "@/common/src/interfaces/IToolsLibrary";
+import { InputScheme, IParamInfo, IToolsLibrary } from "@xyxandwxx/common";
 import Safeify from 'safeify';
 
 export class Tool implements ITools {

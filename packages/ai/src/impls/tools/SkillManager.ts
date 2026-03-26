@@ -2,7 +2,7 @@ import { ISkillManager } from "@/common/src/interfaces/ISkillManager";
 import { Skill } from "./Skill";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { ISkill, PowerClawConfig, powerClawConfigId } from "@/common/src";
+import { ISkill, PowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 
 export class SkillManager implements ISkillManager {
