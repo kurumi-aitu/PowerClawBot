@@ -93,3 +93,14 @@ export const staticModelInfos : ModelInfo[] = [
         maxContextTokenLength: 256000
     }
 ]
+
+
+/**
+ * 获取模型信息
+ * @param id 模型ID
+ * @returns 模型信息
+ */
+export function getStaticModelInfo(id : string) : ModelInfo | undefined {
+    return staticModelInfos.find(model => model.id === id);
+}
+

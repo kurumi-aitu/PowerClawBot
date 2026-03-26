@@ -20,7 +20,7 @@ export interface IToolsManager {
     /**
      * 执行工具
      */
-    executeTool(toolName: string, args: Map<string, any>): Promise<string>;
+    executeTool(toolName: string, args: string): Promise<string>;
 
 }
 

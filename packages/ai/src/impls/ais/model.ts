@@ -5,19 +5,20 @@ import { IToolsManager } from "@/common/src/interfaces/IToolsManager";
 import { autoWired } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@/common/src/serverId";
 import { IModel } from "@/common/src/interfaces/IModel";
-import { AssistantMessage, BaseMessage, CallFunction, IWorkflowPromptContext, MessageRole, ModelInfo, ToolResultMessage, UseModelContext, UserMessage } from "@/common/src";
+import { AssistantMessage, BaseMessage, CallFunction, getStaticModelInfo, IWorkflowPromptContext, MessageRole, ModelInfo, ToolResultMessage, UseModelContext, UserMessage } from "@/common/src";
+import { OpenAI } from "openai";
 
-
-
-export abstract class ModelAI implements IModel {
+export class ModelAI implements IModel {
     /**
      * 模型配置
      */
-    protected modelInfo: ModelInfo;
+    protected modelInfo: ModelInfo | undefined;
     /**
-     * 使用模型上下文
+     * 使用的模型的上下文
      */
-    protected useModel: UseModelContext;
+    protected useModelConfig: UseModelContext | undefined;
+
+
     /**
      * 助手消息
      */
@@ -26,15 +27,24 @@ export abstract class ModelAI implements IModel {
      * 工具管理器
      */
     @autoWired(toolsManagerId)
-    protected toolsManager: IToolsManager;
+    protected toolsManager: IToolsManager | null = null;
+    
 
-    /**
-     * 构造函数
-     * @param config 模型配置
-     */
-    constructor(modelInfo: ModelInfo, useModel : UseModelContext) {
-        this.modelInfo = modelInfo;
-        this.useModel = useModel;
+    private createOpenAIClient(context : IWorkflowPromptContext) : OpenAI {
+        const useModel : UseModelContext = context.useModels!;
+
+        for(const model of useModel.useModels) {
+            const info : ModelInfo = getStaticModelInfo(model.id);
+            if(info) {
+                this.modelInfo = info;
+                this.useModelConfig = useModel;
+            }
+        }
+
+        return new OpenAI({
+            apiKey: this.useModelConfig?.useModels[0].apiKeys[0],
+            baseURL: this.modelInfo!.baseURL,
+        });
     }
 
     /**
@@ -103,79 +113,74 @@ export abstract class ModelAI implements IModel {
      * 调用API流式处理
      * @param context 上下文
      */
-    protected abstract callAPIStream(context : IWorkflowPromptContext): Promise<AssistantMessage>;
+    protected async callAPIStream(context: IWorkflowPromptContext): Promise<AssistantMessage> {
+        // 转换消息格式
+        const messages = context.messages.map(msg => {
+            if (msg.role === MessageRole.User) {
+                return { role: "user", content: msg.content };
+            } else if (msg.role === MessageRole.Assistant) {
+                return { 
+                    role: "assistant", 
+                    content: msg.content,
+                    tool_calls: msg.toolCalls?.map(tc => ({
+                        id: tc.id,
+                        type: "function",
+                        function: {
+                            name: tc.name,
+                            arguments: tc.arguments
+                        }
+                    }))
+                };
+            } else if (msg.role === MessageRole.Tool) {
+                return {
+                    role: "tool",
+                    content: msg.content,
+                    tool_call_id: msg.toolCallId
+                };
+            }
+            return { role: "system", content: this.config.systemPrompt || "" };
+        });
 
-    /**
-     * 处理API流式响应
-     * @param context 上下文
-     * @param response API响应对象
-     */
-    protected async processStreamResponse(context : IWorkflowPromptContext, response: Response): Promise<AssistantMessage> {
-        if (!response.ok) {
-            const errorText = await response.text();
-            context.messageChannel?.error(`${this.modelInfo.modelName} API error: ${response.status} - ${errorText}`);
-            throw new Error(`${this.modelInfo.modelName} API error: ${response.status} - ${errorText}`);
+        // 添加系统提示
+        if (!messages.some(msg => msg.role === "system")) {
+            messages.unshift({ role: "system", content: this.config.systemPrompt || "" });
         }
 
-        const reader = response.body?.getReader();
-        if (!reader) {
-            context.messageChannel?.error("Failed to get response reader.");
-            throw new Error("Failed to get response reader.");
-        }
+        // 使用 OpenAI SDK 进行流式调用
+        const stream = await this.openai.chat.completions.create({
+            model: this.config.model!,
+            messages: messages,
+            stream: true,
+        });
 
-        const decoder = new TextDecoder();
         const assistant = new AssistantMessage('');
-        let buffer = "";
 
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-
-            const chunk = decoder.decode(value, { stream: true });
-            buffer += chunk;
-            const lines = buffer.split("\n");
-            buffer = lines.pop() || "";
-
-            for (const line of lines) {
-                const trimmedLine = line.trim();
-                if (!trimmedLine || trimmedLine === "data: [DONE]") {
-                    continue;
+        for await (const chunk of stream) {
+            const delta = chunk.choices[0]?.delta;
+            if (delta) {
+                if (delta.content) {
+                    assistant.content += delta.content;
+                    if (context.messageChannel) {
+                        await context.messageChannel.message(delta.content);
+                    }
                 }
-
-                if (trimmedLine.startsWith("data: ")) {
-                    try {
-                        const jsonStr = trimmedLine.slice(6);
-                        const data = JSON.parse(jsonStr);
-                        const delta = data.choices?.[0]?.delta;
-                        
-                        if (delta?.content) {
-                            assistant.content += delta.content;
-                            if (context.messageChannel) {
-                                await context.messageChannel.message(delta.content);
+                if (delta.tool_calls) {
+                    if (!assistant.toolCalls) {
+                        assistant.toolCalls = [];
+                    }
+                    for (const toolCall of delta.tool_calls) {
+                        if (toolCall.index !== undefined) {
+                            if (!assistant.toolCalls[toolCall.index]) {
+                                assistant.toolCalls[toolCall.index] = {
+                                    id: toolCall.id || "",
+                                    name: toolCall.function?.name || "",
+                                    arguments: ""
+                                };
+                            }
+                            if (toolCall.function?.arguments) {
+                                assistant.toolCalls[toolCall.index].arguments += toolCall.function.arguments;
                             }
                         }
-
-                        if (delta?.tool_calls) {
-                            if (!assistant.toolCalls) {
-                                assistant.toolCalls = [];
-                            }
-                            for (const toolCall of delta.tool_calls) {
-                                if (toolCall.index !== undefined) {
-                                    if (!assistant.toolCalls[toolCall.index]) {
-                                        assistant.toolCalls[toolCall.index] = {
-                                            id: toolCall.id || "",
-                                            name: toolCall.function?.name || "",
-                                            arguments: ""
-                                        };
-                                    }
-                                    if (toolCall.function?.arguments) {
-                                        assistant.toolCalls[toolCall.index].arguments += toolCall.function.arguments;
-                                    }
-                                }
-                            }
-                        }
-                    } catch (e) {
-                        context.messageChannel?.error(`Failed to parse SSE data: ${e}`);
                     }
                 }
             }
@@ -183,5 +188,10 @@ export abstract class ModelAI implements IModel {
 
         return assistant;
     }
+
+    /**
+     * 获取模型名称
+     */
+    protected abstract getModelName(): string;
 
 }

@@ -23,14 +23,15 @@
   },
   "dependencies": {
     "@xyxandwxx/autofac": "^0.0.2",
+    "@xyxandwxx/common": "file:../common",
+    "@xyxandwxx/node-manager": "file:../node-manager",
+    "@xyxandwxx/python-manager": "file:../python-manager",
     "cors": "^2.8.6",
     "cross-spawn": "^7.0.6",
     "express": "5.2.1",
     "multer": "^2.1.1",
+    "openai": "^4.104.0",
     "ws": "^8.19.0",
-    "zod": "^3.25.76",
-    "@xyxandwxx/node-manager": "file:../node-manager",
-    "@xyxandwxx/python-manager": "file:../python-manager",
-    "@xyxandwxx/common": "file:../common"
+    "zod": "^3.25.76"
   }
 }
