@@ -76,7 +76,9 @@ export abstract class BaseMCPClient implements MCPClient {
         });
         return response;
     }
-
+    /**
+     * 列出资源
+     */
     async listResources(): Promise<MCPResource[]> {
         const response = await this.client.listResources();
         return response.resources.map(resource => ({
@@ -87,6 +89,9 @@ export abstract class BaseMCPClient implements MCPClient {
         }));
     }
 
+    /**
+     * 读取资源内容
+     */
     async readResource(uri: string): Promise<MCPResourceContent> {
         const response = await this.client.readResource({ uri });
         const content = response.contents[0];

@@ -2,10 +2,8 @@ import { IToolsManager } from "@/common/src/interfaces/IToolsManager";
 import { ITools } from "@/common/src/interfaces/ITools";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { Config } from "@/config";
-import { autoWired } from "@dfjs/auto-ioc";
-import { configId } from "@/serviceId";
-import { ToolMessage } from "@/messages/message";
+import { PowerClawConfig, powerClawConfigId } from "@/common/src";
+import { autoWired } from "@xyxandwxx/autofac";
 
 export class ToolsManager implements IToolsManager {
     
@@ -17,8 +15,8 @@ export class ToolsManager implements IToolsManager {
     /**
      * 配置文件
      */
-    @autoWired(configId)
-    private config: Config | undefined;
+    @autoWired(powerClawConfigId)
+    private config: PowerClawConfig | undefined;
 
     async loadToolsToMemory(): Promise<void> {
         try {

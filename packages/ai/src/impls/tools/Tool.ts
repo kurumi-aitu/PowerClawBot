@@ -64,7 +64,7 @@ export class Tool implements ITools {
             console,
             setTimeout
         };
-        const context = vm.createContext(sandbox);
+        const context : vm.Context = vm.createContext(sandbox);
         context.runInContext('console.log("Hello, World!");');
         return context.result;
     }
