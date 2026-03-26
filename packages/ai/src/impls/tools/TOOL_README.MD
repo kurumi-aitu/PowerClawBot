@@ -34,6 +34,22 @@
         {
             "name": "toolName1",
             "describe": "工具1的描述",
+            "params": [
+                {
+                    "name": "param1",
+                    "type": "string",
+                    "description": "参数1的描述",
+                    "required": true,
+                    "enum": ["value1", "value2", "value3"],
+                    "default": "value1"
+                },
+                {
+                    "name": "param2",
+                    "type": "number",
+                    "description": "参数2的描述",
+                    "default": 100
+                }
+            ],
             "type": "js",
             "path": "toolsLibiary/toolName1.js"
         },

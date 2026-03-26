@@ -1,4 +1,4 @@
-import { IWorkflowPromptContext, MessageRole, AssistantMessage, ToolResultMessage } from "@xyxandwxx/common";
+import { IWorkflowPromptContext, MessageRole, AssistantMessage, ToolResultMessage, IParamInfo } from "@xyxandwxx/common";
 import { ChatCompletionMessageParam } from "openai/resources.mjs";
 import { ChatCompletionTool } from "openai/src/resources.js";
 
@@ -139,7 +139,23 @@ export function buildTools(context : IWorkflowPromptContext) : Array<ChatComplet
         function: {
             name: tool.name,
             description: tool.describe,
-            parameters: tool.params as any
+            parameters: Array.isArray(tool.params) ? {
+                type: "object",
+                properties: tool.params.reduce((props, param : IParamInfo) => {
+                    props[param.name] = {
+                        type: param.type,
+                        description: param.description
+                    };
+                    if (param.default !== undefined) {
+                        props[param.name].default = param.default;
+                    }
+                    if (param.enum) {
+                        props[param.name].enum = param.enum;
+                    }
+                    return props;
+                }, {} as Record<string, any>),
+                required: tool.params.filter(param => param.required).map(param => param.name)
+            } : tool.params as any
         }
     }));
 }
