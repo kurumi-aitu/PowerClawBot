@@ -1,3 +1,6 @@
+import { InputScheme, IParamInfo, ITools, IToolsLibrary } from "@xyxandwxx/common";
+import { BaseMCPClient } from "./BaseMCPClient";
+
 export enum MCPTransportType {
     /**
      * 标准输入输出
@@ -36,10 +39,52 @@ export interface MCPMessage {
 /**
  * MCP 工具
  */
-export interface MCPTool {
-    name: string;
-    description: string;
-    inputSchema: any;
+export class MCPTool implements ITools {
+    /**
+     * 工具名称
+     */
+    name: string = '';
+
+    /**
+     * 工具描述
+     */
+    describe: string = '';
+
+    /**
+     * 参数
+     */
+    params: InputScheme | IParamInfo[];
+
+    /**
+     * MCP 客户端
+     */
+    private mcpClient : BaseMCPClient;
+    /**
+     * 工具库
+     */
+    public toolLibrary: IToolsLibrary;
+
+    /**
+     * 构造函数
+     * @param name 工具名称
+     * @param description 工具描述
+     * @param inputSchema 工具输入参数
+     */
+    constructor(name: string, description: string, inputSchema: any, mcpClient : BaseMCPClient) {
+        this.name = name;
+        this.describe = description;
+        this.mcpClient = mcpClient;
+        this.toolLibrary = mcpClient;
+        this.params = inputSchema;
+    }
+    
+    /**
+     * 调用工具
+     * @param args 工具参数
+     */
+    execute( args: Map<string, any>): Promise<any> {
+        return this.mcpClient.call(this.name, args);
+    }
 }
 
 /**
@@ -82,13 +127,42 @@ export interface MCPCapabilities {
  * MCP 客户端配置
  */
 export interface MCPClientConfig {
+    /**
+     * 传输类型
+     */
     transportType: MCPTransportType;
+    /**
+     * 命令
+     */
     command?: string;
+    /**
+     * 命令参数
+     */
     args?: string[];
+    /**
+     * URL
+     */
     url?: string;
+    /**
+     * 请求头
+     */
     headers?: Record<string, string>;
+    /**
+     * 超时时间
+     */
     timeout?: number;
+    /**
+     * 是否使用 shell
+     */
     shell?: boolean;
+    /**
+     * 客户端名称
+     */
+    name: string;
+    /**
+     * 客户端描述
+     */
+    describe: string;
 }
 
 /**
@@ -109,7 +183,7 @@ export interface MCPServiceConfigFile {
 /**
  * MCP 客户端
  */
-export interface MCPClient {
+export interface MCPClient extends IToolsLibrary {
     /**
      * 连接
      */
@@ -129,7 +203,7 @@ export interface MCPClient {
     /**
      * 调用工具
      */
-    callTool(name: string, args: any): Promise<any>;
+    call(name: string, args: Map<string, any>): Promise<any>;
     /**
      * 列出资源
      */

@@ -1,6 +1,7 @@
 import { Client, type ClientOptions } from '@modelcontextprotocol/sdk/client/index.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { MCPClient, MCPClientConfig, MCPTool, MCPResource, MCPResourceContent } from './types';
+import { ITools, IToolsLibrary } from '@xyxandwxx/common';
 
 export abstract class BaseMCPClient implements MCPClient {
     protected config: MCPClientConfig;
@@ -24,6 +25,19 @@ export abstract class BaseMCPClient implements MCPClient {
 
         this.setupEventHandlers();
     }
+    /**
+     * 客户端名称
+     */
+    public name: string = '';
+    /**
+     * 客户端描述
+     */
+    public describe: string = '';
+    /**
+     * 工具库
+     */
+    public tools: ITools[] = [];
+    
 
     private setupEventHandlers(): void {
         this.client.onerror = (error: Error) => {
@@ -35,6 +49,7 @@ export abstract class BaseMCPClient implements MCPClient {
         };
     }
 
+
     abstract createTransport(): Transport;
 
     async connect(): Promise<void> {
@@ -45,6 +60,10 @@ export abstract class BaseMCPClient implements MCPClient {
         const transport = this.createTransport();
         await this.client.connect(transport);
         this.emit('connect');
+        
+        this.name = this.config.name;
+        this.describe = this.config.describe;
+        this.tools = await this.listTools();
     }
 
     async disconnect(): Promise<void> {
@@ -56,23 +75,30 @@ export abstract class BaseMCPClient implements MCPClient {
         this.emit('disconnect');
     }
 
-    isConnected(): boolean {
+    public isConnected(): boolean {
         return this.client.getServerCapabilities() !== undefined;
     }
 
+    /**
+     * 列出工具
+     */
     async listTools(): Promise<MCPTool[]> {
         const response = await this.client.listTools();
-        return response.tools.map(tool => ({
-            name: tool.name,
-            description: tool.description || '',
-            inputSchema: tool.inputSchema
-        }));
+        return response.tools.map(tool => 
+            new MCPTool(tool.name, tool.description || '', tool.inputSchema, this)
+        );
     }
-
-    async callTool(name: string, args: any): Promise<any> {
+    
+    /**
+     * 调用工具
+     * @param name 工具名称
+     * @param args 工具参数
+     * @returns 工具调用结果
+     */
+    async call(name: string, args: Map<string, any>): Promise<any> {
         const response = await this.client.callTool({
             name,
-            arguments: args
+            arguments: args as any
         });
         return response;
     }
