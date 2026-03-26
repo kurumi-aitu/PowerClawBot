@@ -1,11 +1,7 @@
-import { IAgentManager } from "@/common/src/interfaces/IAgentManager";
-import { IAgent } from "@/common/src/interfaces/IAgent";
-import { ISkillManager } from "@/common/src/interfaces/ISkillManager";
-import { IToolsManager } from "@/common/src/interfaces/IToolsManager";
 import { Agent } from "./Agent";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { ILogger, loggerId, PowerClawConfig, powerClawConfigId, skillManagerId, toolsManagerId } from "@xyxandwxx/common";
+import { IAgent, IAgentManager, ILogger, ISkillManager, IToolsManager, loggerId, PowerClawConfig, powerClawConfigId, skillManagerId, toolsManagerId } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 
 export class AgentManager implements IAgentManager {

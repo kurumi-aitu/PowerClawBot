@@ -1,11 +1,9 @@
-import { IToolsManager } from "@/common/src/interfaces/IToolsManager";
-import { ITools } from "@/common/src/interfaces/ITools";
+import { IToolsManager } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { ILogger, loggerId, PowerClawConfig, powerClawConfigId } from "@/common/src";
+import { ILogger, loggerId, PowerClawConfig, powerClawConfigId, IToolsLibrary, ITools } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 import { Tool } from "./Tool";
-import { IToolsLibrary } from "@/common/src/interfaces/IToolsLibrary";
 
 /**
  * 工具库实现

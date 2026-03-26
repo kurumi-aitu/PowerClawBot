@@ -23,6 +23,7 @@ export * from './interfaces/IWorkflowPromptContext';
 export * from './messages/MessageSession';
 export * from './messages/message';
 export * from './interfaces/IToolsLibrary';
+export * from './interfaces/IModel';
 
 export * from './serverId';
 export * from './datastructs';

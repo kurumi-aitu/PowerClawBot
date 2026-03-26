@@ -1,4 +1,4 @@
-import { ITools } from "@/common/src/interfaces/ITools";
+import { ITools } from "@xyxandwxx/common";
 import path from "path";
 import fs from 'node:fs/promises';
 import { InputScheme, IParamInfo, IToolsLibrary } from "@xyxandwxx/common";
@@ -51,6 +51,7 @@ export class Tool implements ITools {
         tool.describe = toolConfig.describe;
         tool.type = toolConfig.type;
         tool.scriptPath = toolConfig.path;
+        tool.params = toolConfig.params || [];
         tool.toolLibrary = toolLibrary;
         return tool;
     }
