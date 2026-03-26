@@ -1,11 +1,9 @@
-import { IParamInfo } from "@/datastructs/param";
 import { ITools } from "@/common/src/interfaces/ITools";
 import path from "path";
 import fs from 'node:fs/promises';
-import vm from 'node:vm';
-import { InputScheme } from "@/common/src";
+import { InputScheme, IParamInfo } from "@/common/src";
 import { IToolsLibrary } from "@/common/src/interfaces/IToolsLibrary";
-
+import Safeify from 'safeify';
 
 export class Tool implements ITools {
 
@@ -35,21 +33,26 @@ export class Tool implements ITools {
     public scriptPath : string = '';
 
     /**
+     * 工具类型
+     */
+    public type: string = 'js';
+
+    constructor(toolLibrary: IToolsLibrary) {
+        this.toolLibrary = toolLibrary;
+    }
+
+    /**
      * 创建工具
-     * @param toolDir 工具目录
+     * @param toolConfig 工具配置
      * @returns 工具实例
      */
-    public static async create(toolDir : string) : Promise<Tool> {
-        const tool = new Tool();
-        const toolConfig = path.join(toolDir, 'tool.json');
-        if(await fs.access(toolConfig).then(() => true).catch(() => false)){    
-            const config = await fs.readFile(toolConfig, 'utf-8');
-            const configJson = JSON.parse(config);
-            tool.name = configJson.name;
-            tool.describe = configJson.describe;
-            tool.args = configJson.args;
-        }
-        tool.scriptPath = path.join(toolDir, 'tool.js');
+    public static async create(toolConfig: any, toolLibrary: IToolsLibrary): Promise<Tool> {
+        const tool = new Tool(toolLibrary);
+        tool.name = toolConfig.name;
+        tool.describe = toolConfig.describe;
+        tool.type = toolConfig.type;
+        tool.scriptPath = toolConfig.path;
+        tool.toolLibrary = toolLibrary;
         return tool;
     }
     
@@ -59,14 +62,42 @@ export class Tool implements ITools {
      * @returns 工具执行结果
      */
     public async execute(args: Map<string, any>): Promise<string> {
-        // 创建沙盒对象
-        const sandbox = {
-            console,
-            setTimeout
-        };
-        const context : vm.Context = vm.createContext(sandbox);
-        context.runInContext('console.log("Hello, World!");');
-        return context.result;
+        try {
+            // 读取脚本文件内容
+            const scriptContent = await fs.readFile(this.scriptPath, 'utf-8');
+            
+            // 创建 Safeify 实例
+            const safeify = new Safeify({
+                timeout: 5000, // 5秒超时
+                asyncTimeout: 10000, // 10秒异步超时
+                memoryQuota: 100 * 1024 * 1024, // 100MB内存限制
+                unsafe: {
+                    modules: {
+                        path: 'path',
+                        fs: 'fs/promises'
+                    }
+                }
+            });
+            
+            // 准备参数对象
+            const argsObj: Record<string, any> = {};
+            args.forEach((value, key) => {
+                argsObj[key] = value;
+            });
+            
+            // 执行脚本
+            const result = await safeify.run(scriptContent, {
+                args: argsObj
+            });
+            
+            // 销毁 Safeify 实例
+            await safeify.destroy();
+            
+            // 返回结果
+            return result;
+        } catch (error) {
+            return `Error executing tool: ${JSON.stringify(error)}`;
+        }
     }
 
 }
