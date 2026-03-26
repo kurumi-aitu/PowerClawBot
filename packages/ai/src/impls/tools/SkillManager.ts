@@ -2,21 +2,20 @@ import { ISkillManager } from "@/common/src/interfaces/ISkillManager";
 import { Skill } from "./Skill";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { autoWired, paramInject } from "@dfjs/auto-ioc";
-import { Config } from "@/config";
-import { configId } from '../../../../workflow-services/src/configs/index';
+import { ISkill, PowerClawConfig, powerClawConfigId } from "@/common/src";
+import { autoWired } from "@xyxandwxx/autofac";
 
 export class SkillManager implements ISkillManager {
     /**
      * 技能列表
      */
-    public skills: Skill[] = [];
+    public skills: ISkill[] = [];
 
     /**
      * 配置项
      */
-    @autoWired(configId)
-    private config: Config | undefined;
+    @autoWired(powerClawConfigId)
+    private config: PowerClawConfig | undefined;
 
 
     public async loadSkillsToMemory(): Promise<void> {
@@ -44,7 +43,7 @@ export class SkillManager implements ISkillManager {
         }
     }
 
-    async getSkill(skillName: string): Promise<Skill> {
+    async getSkill(skillName: string): Promise<ISkill> {
         const skill = this.skills.find(s => s.name === skillName);
         if (!skill) {
             throw new Error(`Skill not found: ${skillName}`);

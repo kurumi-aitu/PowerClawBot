@@ -1,3 +1,4 @@
+import { IParamInfo } from "@/datastructs";
 import { IAgent } from "./IAgent";
 import { InputScheme } from "./InputScheme";
 import { IToolsLibrary } from "./IToolsLibrary";
@@ -19,7 +20,7 @@ export interface ITools {
     /**
      * 工具参数
      */
-    args: InputScheme;
+    params: InputScheme | IParamInfo[];
 
     /**
      * 工具库

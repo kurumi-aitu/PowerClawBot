@@ -1,6 +1,10 @@
 
 
 export interface ISkill {
+    /**
+     * 是否全局技能
+     */
+    global : boolean;
 
     /**
      * 技能名称
@@ -11,6 +15,7 @@ export interface ISkill {
      * 技能描述
      */
     describe : string;
+    
     /**
      * 技能提示词
      */

@@ -3,9 +3,21 @@ import { ITools } from "@/common/src/interfaces/ITools";
 import path from "path";
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import { InputScheme } from "@/common/src";
+import { IToolsLibrary } from "@/common/src/interfaces/IToolsLibrary";
 
 
 export class Tool implements ITools {
+
+    /**
+     * 工具参数
+     */
+    public params: IParamInfo[] | InputScheme = [];
+
+    /**
+     * 工具库
+     */
+    public toolLibrary: IToolsLibrary;
 
     /**
      * 工具名称
@@ -16,11 +28,6 @@ export class Tool implements ITools {
      * 工具描述
      */
     public describe: string = '';
-
-    /**
-     * 工具参数
-     */
-    public args: IParamInfo[] = [];
 
     /**
      * 工具脚本路径

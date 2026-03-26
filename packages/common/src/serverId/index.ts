@@ -1,3 +1,4 @@
+import { PowerClawConfig } from "@/config/PowerClawConfig";
 import { IAgentManager } from "@/interfaces/IAgentManager";
 import { IAI } from "@/interfaces/IAI";
 import { ILogger } from "@/interfaces/ILogger";
@@ -17,6 +18,7 @@ export const skillManagerId = createDecorator<ISkillManager>('skillManager');
 export const agentManagerId = createDecorator<IAgentManager>('agentManager');
 export const toolsManagerId = createDecorator<IToolsManager>('toolsManager');
 export const nodeManagerId = createDecorator<NodeManager>('nodeManager');
+export const powerClawConfigId = createDecorator<PowerClawConfig>('powerClawConfig');
 export const pythonManagerId = createDecorator<PythonVersionManager>('pythonVersionManager');
 export const workflowPromptContextId = createDecorator<IWorkflowPromptContext>('workflowPromptContext');
 export const workflowPromptContextManagerId = createDecorator<IWorkflowPromptContextManager>('workflowPromptContextManager');

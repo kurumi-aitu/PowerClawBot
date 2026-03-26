@@ -27,12 +27,5 @@ export interface IAgent {
      * 代理技能
      */
     skills : ISkill[];
-
-    /**
-     * 代理调用工具
-     * @param toolName 工具名称
-     * @param args 工具参数
-     */
-    call(toolName : string, args : string): Promise<string>;
     
 }

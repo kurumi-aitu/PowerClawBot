@@ -4,7 +4,11 @@ import path from "node:path";
 
 
 export class Skill implements ISkill {
-
+    /**
+     * 是否全局技能
+     */
+    public global : boolean = true;
+    
     /**
      * 技能名称
      */
@@ -37,7 +41,7 @@ export class Skill implements ISkill {
      * 创建技能
      * @param baseDir 技能基础目录
      */
-    public static async create(baseDir: string): Promise<Skill> {
+    public static async create(baseDir: string): Promise<ISkill> {
         const skill = new Skill(baseDir);
         await skill.loadSkillInfo();
         return skill;
