@@ -1,5 +1,6 @@
 import { ModelInfo } from "@/config/ModelInfo";
 import { IWorkflowPromptContext } from "./IWorkflowPromptContext";
+import { AssistantMessage } from "@/messages/message";
 
 
 /**

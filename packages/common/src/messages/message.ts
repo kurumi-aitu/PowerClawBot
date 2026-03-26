@@ -1,18 +1,30 @@
 import { MessageRole } from "@/enums";
 
-export interface BaseMessage {
+export class BaseMessage {
     /**
      * 消息角色
      */
-    role: MessageRole;
+    public role: MessageRole;
     /**
      * 消息内容
      */
-    content: string;
+    public content: string;
     /**
      * 推理的消息内容
      */
-    reasonContent: string;
+    public reasonContent: string;
+
+    /**
+     * 构造函数
+     * @param role 消息角色
+     * @param content 消息内容
+     * @param reasonContent 推理的消息内容
+     */
+    constructor(role: MessageRole, content: string, reasonContent?: string) {
+        this.role = role;
+        this.content = content;
+        this.reasonContent = reasonContent || "";
+    }
 }
 
 export interface CallFunction {
@@ -30,22 +42,48 @@ export interface CallFunction {
     arguments: string;
 }
 
-export interface AssistantMessage extends BaseMessage {
+export class AssistantMessage extends BaseMessage {
 
     /**
      * 助手消息函数调用列表
      */
     toolCalls: CallFunction[] | undefined;
+
+    /**
+     * 构造函数
+     * @param content 消息内容
+     * @param reasonContent 推理的消息内容
+     */
+    constructor(content: string, reasonContent?: string) {
+        super(MessageRole.Assistant, content, reasonContent);
+    }
 }
 
-export interface UserMessage extends BaseMessage {
-  
+export class UserMessage extends BaseMessage {
+    /**
+     * 构造函数
+     * @param content 消息内容
+     * @param reasonContent 推理的消息内容
+     */
+    constructor(content: string, reasonContent?: string) {
+        super(MessageRole.User, content, reasonContent);
+    }
 }
 
-export interface ToolResultMessage extends BaseMessage {
+export class ToolResultMessage extends BaseMessage {
     /**
      * 工具消息函数调用ID
      */
-    callId: string;
+    public callId: string;
+    /**
+     * 构造函数
+     * @param callId 工具消息函数调用ID
+     * @param content 消息内容
+     * @param reasonContent 推理的消息内容
+     */
+    constructor(callId: string, content: string, reasonContent?: string) {
+        super(MessageRole.ToolResult, content, reasonContent);
+        this.callId = callId;
+    }
 }
 
