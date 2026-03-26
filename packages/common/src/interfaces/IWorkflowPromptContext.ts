@@ -6,6 +6,10 @@ import { IToolsLibrary } from "./IToolsLibrary";
 import { UseModelContext } from "@/config/UseModelContext";
 import { IMessageHandle } from "./IMessageHandle";
 import { IMessageChannel } from "./IMessageChannel";
+import { ISkillManager } from "./ISkillManager";
+import { IToolsManager } from "./IToolsManager";
+import { IAgentManager } from "./IAgentManager";
+import { ITools } from "./ITools";
 /**
  * 工作流提示上下文接口
  */
@@ -46,6 +50,22 @@ export interface IWorkflowPromptContext {
      * 消息通道
      */
     messageChannel?: IMessageChannel;
+
+    /**
+     * 技能管理器
+     */
+    skillManager?: ISkillManager;
+
+     /**
+     * 工具管理器
+     */
+    toolsManager?: IToolsManager;
+
+     /**
+     * 智能体管理器
+     */
+    agentManager?: IAgentManager;
+
     /**
      * 推送智能体
      */
@@ -74,4 +94,14 @@ export interface IWorkflowPromptContext {
      * 弹出工具库
      */
     popToolsLibrary(): IToolsLibrary;
+
+    /**
+     * 获取当前可以使用的工具列表
+     */
+    getCurrentTools(): ITools[];
+
+    /**
+     * 调用工具
+     */
+    callTool(toolName: string, args: Map<string, any>): Promise<string>;
 }
