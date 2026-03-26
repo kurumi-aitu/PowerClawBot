@@ -13,7 +13,7 @@
     "packages/**"
   ],
   "dependencies": {
-    "@xyxandwxx/autofac": "^0.0.2",
+    "@xyxandwxx/autofac": "latest",
     "@types/express": "^5.0.6"
   },
   "devDependencies": {

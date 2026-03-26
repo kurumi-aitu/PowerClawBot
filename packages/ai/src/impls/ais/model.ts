@@ -1,6 +1,3 @@
-import { IAI } from "@/common/src/interfaces/IAI";
-import { IMessageChannel } from "@/common/src/interfaces/IMessageChannel";
-import { IMessageHandle } from "@/common/src/interfaces/IMessageHandle";
 import { IToolsManager } from "@/common/src/interfaces/IToolsManager";
 import { autoWired } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@/common/src/serverId";

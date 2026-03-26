@@ -12,7 +12,7 @@ importers:
         specifier: ^5.0.6
         version: 5.0.6
       '@xyxandwxx/autofac':
-        specifier: ^0.0.2
+        specifier: latest
         version: 0.0.2
     devDependencies:
       '@types/node':
@@ -28,7 +28,7 @@ importers:
   packages/ai:
     dependencies:
       '@xyxandwxx/autofac':
-        specifier: ^0.0.2
+        specifier: latest
         version: 0.0.2
       '@xyxandwxx/common':
         specifier: file:../common
@@ -85,7 +85,7 @@ importers:
   packages/common:
     dependencies:
       '@xyxandwxx/autofac':
-        specifier: ^0.0.2
+        specifier: latest
         version: 0.0.2
       '@xyxandwxx/node-manager':
         specifier: file:../node-manager

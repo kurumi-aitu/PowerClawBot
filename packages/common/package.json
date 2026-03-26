@@ -16,7 +16,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@xyxandwxx/autofac": "^0.0.2",
+    "@xyxandwxx/autofac": "latest",
     "@xyxandwxx/node-manager": "file:../node-manager",
     "@xyxandwxx/python-manager": "file:../python-manager"
   }
