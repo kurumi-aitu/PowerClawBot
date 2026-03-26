@@ -7,11 +7,6 @@ import { AssistantMessage } from "@/messages/message";
  * 模型接口
  */
 export interface IModel {
-    
-    /**
-     * 模型信息
-     */
-    modelInfo : ModelInfo;
 
     /**
      * 发送一条消息

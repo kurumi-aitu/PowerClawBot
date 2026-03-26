@@ -1,5 +1,6 @@
 import { IAgentManager } from "@/interfaces/IAgentManager";
 import { IAI } from "@/interfaces/IAI";
+import { ILogger } from "@/interfaces/ILogger";
 import { IMessageChannel } from "@/interfaces/IMessageChannel";
 import { ISkillManager } from "@/interfaces/ISkillManager";
 import { IToolsManager } from "@/interfaces/IToolsManager";
@@ -9,6 +10,7 @@ import { createDecorator } from "@xyxandwxx/autofac";
 import { NodeManager } from "@xyxandwxx/node-manager";
 import { PythonVersionManager } from "@xyxandwxx/python-manager";
 
+export const loggerId = createDecorator<ILogger>('logger');
 export const aiId = createDecorator<IAI>('ai');
 export const channelId = createDecorator<IMessageChannel>('channel');
 export const skillManagerId = createDecorator<ISkillManager>('skillManager');

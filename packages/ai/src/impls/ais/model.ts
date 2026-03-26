@@ -5,10 +5,12 @@ import { IToolsManager } from "@/common/src/interfaces/IToolsManager";
 import { autoWired } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@/common/src/serverId";
 import { IModel } from "@/common/src/interfaces/IModel";
-import { AssistantMessage, BaseMessage, CallFunction, getStaticModelInfo, IWorkflowPromptContext, MessageRole, ModelInfo, ToolResultMessage, UseModelContext, UserMessage } from "@/common/src";
+import { loggerId, AssistantMessage, BaseMessage, CallFunction, getStaticModelInfo, ILogger, IWorkflowPromptContext, MessageRole, ModelInfo, ToolResultMessage, UseModelContext, UserMessage } from "@/common/src";
 import { OpenAI } from "openai";
+import { ChatCompletionMessage, ChatCompletionMessageParam } from "openai/resources.mjs";
+import { buildMessages } from "@/handles";
 
-export abstract class ModelAI implements IModel {
+export class ModelAI implements IModel {
     /**
      * 助手消息
      */
@@ -18,6 +20,11 @@ export abstract class ModelAI implements IModel {
      */
     @autoWired(toolsManagerId)
     protected toolsManager: IToolsManager | null = null;
+    /**
+     * 日志记录器
+     */
+    @autoWired(loggerId)
+    protected logger : ILogger | undefined;
 
     /**
      * 处理聊天消息
@@ -55,25 +62,43 @@ export abstract class ModelAI implements IModel {
         if(result.toolCalls && result.toolCalls.length > 0) {
             for (const toolCall of result.toolCalls) {
                 try {
+                    // 解析工具参数
                     const args = JSON.parse(toolCall.arguments);
                     const argsMap = new Map<string, any>();
                     for (const [key, value] of Object.entries(args)) {
                         argsMap.set(key, value);
                     }
+                    
+                    // 调用工具前的Markdown提示
+                    if (context.messageChannel) {
+                        const toolCallMessage = "\n### 🔧 工具调用\n**工具名称:** " + toolCall.name + "\n**参数:**\n```json\n" + JSON.stringify(args, null, 2) + "\n```\n";
+                        await context.messageChannel.message(toolCallMessage);
+                    }
+                    
+                    // 调用工具
                     const toolResult = await context!.callTool(toolCall.name, argsMap);
                     
+                    // 工具执行后的Markdown结果
+                    if (context.messageChannel) {
+                        const toolResultMessage = "\n### 📝 工具执行结果\n<details>\n<summary>点击展开查看结果</summary>\n\n" + toolResult + "\n\n</details>\n";
+                        await context.messageChannel.message(toolResultMessage);
+                    }
+                    
+                    // 创建工具结果消息
                     const toolMessage = new ToolResultMessage(toolCall.id, toolResult);
                     context.messages.push(toolMessage);
-                    if (context.messageChannel) {
-                        await context.messageChannel.message(`Tool result: ${toolResult}`);
-                    }
                 } catch (error : any) {
                     const errorMessage = error instanceof Error ? error.message : JSON.stringify(error);
-                    const toolMessage = new ToolResultMessage(toolCall.id, `Error: ${errorMessage}`);
-                    context.messages.push(toolMessage);
+                    
+                    // 工具执行错误的Markdown提示
                     if (context.messageChannel) {
-                        await context.messageChannel.message(`Tool error: ${errorMessage}`);
+                        const errorMessageText = "\n### ❌ 工具执行错误\n**工具名称:** " + toolCall.name + "\n**错误信息:**\n```\n" + errorMessage + "\n```\n";
+                        await context.messageChannel.message(errorMessageText);
                     }
+                    
+                    // 创建错误消息
+                    const toolMessage = new ToolResultMessage(toolCall.id, "Error: " + errorMessage);
+                    context.messages.push(toolMessage);
                 }
             }
             return true;
@@ -88,8 +113,8 @@ export abstract class ModelAI implements IModel {
         const result = await this.callAPIStream(context);
         context.messages.push(result);
         
-        
-        return false;
+        // 处理工具调用
+        return await this.callFunctions(context, result);
     }
 
 
@@ -100,6 +125,7 @@ export abstract class ModelAI implements IModel {
     protected async callAPIStream(context: IWorkflowPromptContext): Promise<AssistantMessage> {
         const useModel : UseModelContext = context.useModels!;
         
+        const messages : Array<ChatCompletionMessageParam> = buildMessages(context);
         // 遍历所有模型
         for (const modelConfig of useModel.useModels) {
             const modelInfo = getStaticModelInfo(modelConfig.id);
@@ -114,38 +140,6 @@ export abstract class ModelAI implements IModel {
                         baseURL: modelInfo.baseUrl,
                     });
                     
-                    // 转换消息格式
-                    const messages = context.messages.map(msg => {
-                        if (msg.role === MessageRole.User) {
-                            return { role: "user", content: msg.content };
-                        } else if (msg.role === MessageRole.Assistant) {
-                            return { 
-                                role: "assistant", 
-                                content: msg.content,
-                                tool_calls: msg.toolCalls?.map(tc => ({
-                                    id: tc.id,
-                                    type: "function",
-                                    function: {
-                                        name: tc.name,
-                                        arguments: tc.arguments
-                                    }
-                                }))
-                            };
-                        } else if (msg.role === MessageRole.Tool) {
-                            return {
-                                role: "tool",
-                                content: msg.content,
-                                tool_call_id: msg.toolCallId
-                            };
-                        }
-                        return { role: "system", content: "" };
-                    });
-
-                    // 添加系统提示
-                    if (!messages.some(msg => msg.role === "system")) {
-                        messages.unshift({ role: "system", content: "" });
-                    }
-
                     // 使用 OpenAI SDK 进行流式调用
                     const stream = await openai.chat.completions.create({
                         model: modelInfo.modelName,
@@ -189,21 +183,16 @@ export abstract class ModelAI implements IModel {
                     return assistant;
                 } catch (error) {
                     // 记录错误并继续尝试下一个API Key
-                    console.error(`API Key failed: ${error}`);
+                    this.logger?.error(`API Key failed: ${error}`);
                     continue;
                 }
             }
             // 当前模型的所有API Key都失败，尝试下一个模型
-            console.error(`All API Keys failed for model: ${modelConfig.id}`);
+            this.logger?.error(`All API Keys failed for model: ${modelConfig.id}`);
         }
         
         // 所有模型和API Key都失败
         throw new Error("All models and API Keys failed");
     }
-
-    /**
-     * 获取模型名称
-     */
-    protected abstract getModelName(): string;
 
 }

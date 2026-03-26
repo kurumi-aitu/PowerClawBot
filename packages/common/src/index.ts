@@ -22,3 +22,6 @@ export * from './interfaces/IKnowledge';
 export * from './interfaces/IWorkflowPromptContext';
 export * from './messages/MessageSession';
 export * from './messages/message';
+
+
+export * from './serverId';
