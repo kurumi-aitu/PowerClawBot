@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "build": "tsc --build tsconfig_build.json && tsc-alias --project tsconfig_build.json",
+    "start": "pnpm build && node dist/index.js",
     "prepare": "pnpm run build",
     "dev": "npx tsx src/index.ts"
   },

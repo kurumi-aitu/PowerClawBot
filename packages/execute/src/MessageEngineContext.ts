@@ -1,3 +1,4 @@
+import 'reflect-metadata';
 import { ILogger, IMessageChannel, IMessageEngineContext, IModel, IWorkflowPromptContext, IWorkflowPromptContextManager, loggerId, MessageSession, modelId, PowerClawConfig, powerClawConfigId, workflowPromptContextId, workflowPromptContextManagerId } from "@xyxandwxx/common";
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import path from "node:path";
@@ -20,12 +21,11 @@ export class MessageEngineContext implements IMessageEngineContext {
     @autoWired(loggerId)
     private logger : ILogger | undefined;
 
-
-
     /**
      * 运行消息引擎
      */
     async run(session : MessageSession, messageChannel : IMessageChannel) : Promise<void> {
+        console.log(`[standaloneService] : ${JSON.stringify(standaloneService)}`);
         this.logger?.info(`[MessageEngineContext] 开始运行消息引擎，sessionId: ${session.sessionId}, from: ${session.from}`);
 
         // 获取工作流上下文管理器
