@@ -163,6 +163,34 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
+  packages/env:
+    dependencies:
+      '@xyxandwxx/autofac':
+        specifier: latest
+        version: 0.0.2
+      '@xyxandwxx/common':
+        specifier: file:../common
+        version: link:../common
+      '@xyxandwxx/node-manager':
+        specifier: file:../node-manager
+        version: link:../node-manager
+      '@xyxandwxx/python-manager':
+        specifier: file:../python-manager
+        version: link:../python-manager
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+    devDependencies:
+      '@types/node':
+        specifier: ^25.5.0
+        version: 25.5.0
+      tsc-alias:
+        specifier: ^1.8.15
+        version: 1.8.16
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/execute:
     dependencies:
       '@xyxandwxx/autofac':

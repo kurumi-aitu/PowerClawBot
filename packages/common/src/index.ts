@@ -29,3 +29,4 @@ export * from './datastructs';
 export * from './interfaces/IMessageEngineContext';
 export * from './impls';
 export * from './interfaces/IWorkflowPromptContextManager';
+export * from './interfaces/IProcessEnvManager';
