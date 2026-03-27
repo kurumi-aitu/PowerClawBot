@@ -17,6 +17,7 @@
     "@xyxandwxx/common": "file:../common"
   },
   "dependencies": {
-    "@xyxandwxx/autofac": "latest"
+    "@xyxandwxx/autofac": "latest",
+    "reflect-metadata": "^0.2.2"
   }
 }

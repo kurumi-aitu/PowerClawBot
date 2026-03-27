@@ -75,9 +75,12 @@ export class ConsoleMessageChannel implements IMessageChannel {
             messageId: message,
         }
 
-        this.logger?.info(`[ConsoleMessageChannel] 创建会话对象成功，准备调用消息引擎, messageEngineContext: ${JSON.stringify(session)}`);
-        // @ts-ignore
-        this.logger?.debug(`[ConsoleMessageChannel] 调用消息引擎, messageEngineContext: ${JSON.stringify(this.messageEngineContext.logger)}`);
+        this.logger?.info(`[ConsoleMessageChannel] 创建会话对象成功，准备调用消息引擎`);
+        this.logger?.debug(`[ConsoleMessageChannel] messageEngineContext 是否存在: ${this.messageEngineContext ? 'true' : 'false'}`);
+        if (this.messageEngineContext) {
+            // @ts-ignore
+            this.logger?.debug(`[ConsoleMessageChannel] messageEngineContext.logger 是否存在: ${this.messageEngineContext.logger ? 'true' : 'false'}`);
+        }
         await this.messageEngineContext?.run(session, this);
         this.logger?.info(`[ConsoleMessageChannel] 消息处理完成`);
     }
