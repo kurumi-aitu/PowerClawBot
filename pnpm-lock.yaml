@@ -239,7 +239,7 @@ importers:
         specifier: ^11.2.0
         version: 11.3.4
       tar:
-        specifier: ^6.2.0
+        specifier: ^6.2.1
         version: 6.2.1
       typescript:
         specifier: ^5.9.3
