@@ -21,7 +21,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
 
 
     public async createContext(session: MessageSession, messageChannel: IMessageChannel): Promise<IWorkflowPromptContext> {
-        this.logger?.info(`[WorkflowPromptContextManager] 开始创建工作流上下文，sessionId: ${session.sessionId}, messageId: ${session.messageId}`);
+        this.logger?.debug(`[WorkflowPromptContextManager] 开始创建工作流上下文，sessionId: ${session.sessionId}, messageId: ${session.messageId}`);
 
         // 上下文保存目录
         const contextDir = path.join(this.config!.rootDir, 'workflow_contexts', session.messageId);
@@ -56,7 +56,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
         buildContext.endTime = 0;
         buildContext.useModels = this.config?.useModelContext;
 
-        this.logger?.info(`[WorkflowPromptContextManager] 工作流上下文创建完成`);
+        this.logger?.debug(`[WorkflowPromptContextManager] 工作流上下文创建完成`);
         return buildContext;
     }
 

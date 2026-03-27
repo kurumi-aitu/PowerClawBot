@@ -3,6 +3,8 @@ import { ILogger, IMessageChannel, IMessageEngineContext, IWorkflowPromptContext
 import { staticModelInfos } from "@xyxandwxx/common";
 import * as readline from "readline";
 import chalk from "chalk";
+import { marked } from "marked";
+import { markedTerminal } from "marked-terminal";
 
 
 export class ConsoleMessageChannel implements IMessageChannel {
@@ -11,7 +13,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
      */
     @autoWired(powerClawConfigId)
     private config : PowerClawConfig | undefined;
-    
+
     /**
      * 消息引擎上下文
      */
@@ -23,6 +25,22 @@ export class ConsoleMessageChannel implements IMessageChannel {
      */
     @autoWired(loggerId)
     private logger : ILogger | undefined;
+
+    /**
+     * markdown 渲染器
+     */
+    private markdownRenderer: typeof marked;
+    /**
+     * 会话ID
+     */
+    private sessionId : string;
+
+    constructor() {
+        // 配置 marked 使用终端渲染器
+        this.markdownRenderer = marked;
+        this.markdownRenderer.use(markedTerminal() as any);
+        this.sessionId = Date.now().toString();
+    }
 
     /**
      * 发送一条错误消息
@@ -40,35 +58,31 @@ export class ConsoleMessageChannel implements IMessageChannel {
     }
     /**
      * 发送一条消息
-     * @param content 消息内容
+     * @param content 消息内容（markdown 格式）
      */
     public async message(content: string): Promise<void> {
-        process.stdout.write(content);
+        try {
+            // 将 markdown 内容渲染为终端友好的格式
+            const rendered = await this.markdownRenderer.parse(content);
+            process.stdout.write(rendered);
+        } catch (error) {
+            // 如果渲染失败，降级为直接输出原始内容
+            this.logger?.debug(`[ConsoleMessageChannel] Markdown 渲染失败，使用原始输出: ${error}`);
+            process.stdout.write(content);
+        }
     }
 
     
-    /**
-     * 处理消息
-     * @param message 消息内容
-     */
-    public async onMessage(message: string): Promise<void> {
-        this.logger?.info(`[ConsoleMessageChannel] 接收到新消息: ${message}`);
-        // 生成会话ID（简单使用时间戳）
-        const sessionId = Date.now().toString();
-        this.logger?.info(`[ConsoleMessageChannel] 生成会话ID: ${sessionId}`);
-        await this.handleUserMessage(message, sessionId);
-    }
-
     /**
      * 处理用户消息
      * @param message 用户消息
      * @param sessionId 会话ID
      */
-    private async handleUserMessage(message : string, sessionId : string) {
-        this.logger?.debug(`[ConsoleMessageChannel] 开始处理用户消息，sessionId: ${sessionId}, message: ${message}`);
+    private async handleUserMessage(message : string) {
+        this.logger?.debug(`[ConsoleMessageChannel] 开始处理用户消息，sessionId: ${this.sessionId}, message: ${message}`);
 
         const session : MessageSession = {
-            sessionId,
+            sessionId: this.sessionId,
             newMessage: message,
             documents: [],
             from: "consoleChannel",
@@ -100,9 +114,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
         });
 
         rl.on("line", async (input) => {
-            if (this.onMessage) {
-                await this.onMessage(input);
-            }
+            await this.handleUserMessage(input);
         });
     }
 

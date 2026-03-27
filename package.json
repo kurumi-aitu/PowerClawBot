@@ -5,7 +5,8 @@
   "description": "Power Claw Bot",
   "main": "index.js",
   "scripts": {
-    
+    "build": "pnpm -r --filter './packages/**' run build",
+    "build:all": "pnpm -r run build"
   },
   "keywords": [],
   "license": "ISC",
