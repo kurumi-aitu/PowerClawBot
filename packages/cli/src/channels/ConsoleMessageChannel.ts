@@ -1,5 +1,6 @@
 import { autoWired } from "@xyxandwxx/autofac";
 import { IMessageChannel, IMessageEngineContext, IWorkflowPromptContextManager, messageEngineContextId, MessageSession, PowerClawConfig, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
+import { staticModelInfos } from "@xyxandwxx/common/src/config/StaticModelInfo";
 import * as readline from "readline";
 
 
