@@ -139,15 +139,15 @@ export class ConsoleMessageChannel implements IMessageChannel {
 
         return new Promise((resolve) => {
             let currentIndex = 0;
-            
+
             // 显示模型列表
             const displayModels = () => {
                 // 清空当前行
                 readline.cursorTo(process.stdout, 0);
                 readline.clearScreenDown(process.stdout);
-                
+
                 process.stdout.write(chalk.cyan("请选择要使用的模型：\n\n"));
-                
+
                 staticModelInfos.forEach((model, index) => {
                     if (index === currentIndex) {
                         // 高亮显示当前选中的模型
@@ -156,7 +156,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
                         process.stdout.write(`${index + 1}. ${model.id} - ${model.description} (${model.companyName})\n`);
                     }
                 });
-                
+
                 process.stdout.write(chalk.yellow("\n使用方向键上下选择，按Enter确认\n"));
             };
 
@@ -165,9 +165,9 @@ export class ConsoleMessageChannel implements IMessageChannel {
             process.stdin.resume();
 
             // 处理输入
-            process.stdin.on('data', (key) => {
+            const dataHandler = (key: Buffer) => {
                 const keyStr = key.toString();
-                
+
                 // 方向键上
                 if (keyStr === '\u001B[A') {
                     currentIndex = (currentIndex - 1 + staticModelInfos.length) % staticModelInfos.length;
@@ -180,19 +180,25 @@ export class ConsoleMessageChannel implements IMessageChannel {
                 }
                 // Enter键确认
                 else if (keyStr === '\n' || keyStr === '\r') {
-                    process.stdin.setRawMode(false);
-                    process.stdin.pause();
-                    rl.close();
+                    cleanup();
                     resolve(staticModelInfos[currentIndex]);
                 }
                 // ESC键取消
                 else if (keyStr === '\u001B') {
-                    process.stdin.setRawMode(false);
-                    process.stdin.pause();
-                    rl.close();
+                    cleanup();
                     resolve(null);
                 }
-            });
+            };
+
+            // 清理函数
+            const cleanup = () => {
+                process.stdin.setRawMode(false);
+                process.stdin.removeListener('data', dataHandler);
+                process.stdin.pause();
+                rl.close();
+            };
+
+            process.stdin.on('data', dataHandler);
 
             // 初始显示
             displayModels();
