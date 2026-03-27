@@ -1,13 +1,15 @@
-import { WorkflowMessageContext } from '../../prompt/src/workflow/WorkflowMessageContext';
+// 首先导入 reflect-metadata，确保在所有装饰器执行之前加载
+import 'reflect-metadata';
+
+// 然后导入其他依赖
+import { standaloneService, SyncDescriptor } from "@xyxandwxx/autofac";
 import { agentManagerId, Logger, messageChannelId, messageEngineContextId, modelId, 
     PowerClawConfig, 
     powerClawConfigId, 
-    skillManagerId, toolsManagerId, workflowPromptContextId, workflowPromptContextManagerId } from '@xyxandwxx/common';
-import { standaloneService, SyncDescriptor } from "@xyxandwxx/autofac";
-import { loggerId, LogLevel } from "@xyxandwxx/common";
+    skillManagerId, toolsManagerId, workflowPromptContextId, workflowPromptContextManagerId, loggerId, LogLevel } from '@xyxandwxx/common';
 import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
 import { MessageEngineContext } from "@xyxandwxx/execute";
-import { WorkflowPromptContextManager } from "@xyxandwxx/prompt";
+import { WorkflowMessageContext, WorkflowPromptContextManager } from "@xyxandwxx/prompt";
 import { ConsoleMessageChannel } from './channels/ConsoleMessageChannel';
 
 

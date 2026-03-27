@@ -1,3 +1,4 @@
+import 'reflect-metadata';
 import { autoWired } from '@xyxandwxx/autofac';
 import { RuntimeInfo, IWorkflowPromptContext, BaseMessage, MessageSession, IAgent, IMessageChannel, IMessageHandle, ISkill, UseModelContext, ITools, IAgentManager, ISkillManager, IToolsManager, skillManagerId, agentManagerId, toolsManagerId } from '@xyxandwxx/common';
 import { IToolsLibrary } from '@xyxandwxx/common/dist/interfaces/IToolsLibrary';
