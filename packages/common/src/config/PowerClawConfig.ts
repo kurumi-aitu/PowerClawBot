@@ -12,25 +12,16 @@ export class PowerClawConfig {
     public rootDir : string;
 
     /**
-     * 技能目录
-     */
-    public skillDir : string = './skills';
-
-    /**
-     * 工具目录
-     */
-    public toolsDir : string = './tools';
-
-    /**
-     * 代理目录
-     */
-    public agentDir : string = './agents';
-
-    /**
      * 模型上下文
      */
     public useModelContext : UseModelContext = {
+        /**
+         * 使用的模型列表
+         */
         useModels: [],
+        /**
+         * 温度参数
+         */
         temperature: 1.1,
     };
 
@@ -53,16 +44,13 @@ export class PowerClawConfig {
         if(this.rootDir === undefined) {
             this.rootDir = this.getHomeDir();
         }
-        this.skillDir = path.join(this.rootDir, "skills");
-        this.toolsDir = path.join(this.rootDir, "tools");
-        this.agentDir = path.join(this.rootDir, "agents");
     }
 
     /**
      * 加载配置文件
      * @param configPath 配置文件路径
      */
-    private loadConfig(configPath : string | undefined) {
+    public loadConfig(configPath : string | undefined) {
         if(configPath && fs.existsSync(configPath)) {
             const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
             this.rootDir = config.rootDir;
@@ -85,6 +73,15 @@ export class PowerClawConfig {
         } else {
             return path.join(os.homedir(), '.xyxandwxx');
         }        
+    }
+    /**
+     * 保存配置文件
+     */
+    public async saveConfig() : Promise<void> {
+        if(this.rootDir) {
+            const configPath = path.join(this.rootDir, 'config.json');
+            await fs.promises.writeFile(configPath, JSON.stringify(this, null, 2));
+        }
     }
 }
 
