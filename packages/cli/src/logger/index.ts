@@ -1,5 +1,8 @@
-import { ILogger, LogLevel } from "@xyxandwxx/common";
+import { autoWired } from "@xyxandwxx/autofac";
+import { ILogger, LogLevel, PowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
 import chalk from "chalk";
+import path from "node:path";
+import fs from "node:fs";
 
 
 export class CliLogger implements ILogger {
@@ -8,8 +11,28 @@ export class CliLogger implements ILogger {
      */
     public logLevel : LogLevel;
 
+     /**
+      * 日志记录器
+      */
+    @autoWired(powerClawConfigId)
+    private config : PowerClawConfig | undefined;
+
+    /**
+     * 日志文件最大大小（5MB）
+     */
+    private readonly MAX_LOG_SIZE = 5 * 1024 * 1024;
+
+    /**
+     * 当前日志文件路径缓存
+     */
+    private currentLogFilePath: string | null = null;
+
     constructor(logLevel : LogLevel) {
         this.logLevel = logLevel;
+    }
+
+    private getLoggerPath() {
+        return path.join(this.config!.rootDir, "logs", `${this.formatDate()}.log`)
     }
 
     /**

@@ -28,31 +28,31 @@ export class ModelAI implements IModel {
      * @param message 聊天消息内容
      */
     async chat(context: IWorkflowPromptContext): Promise<void> {
-        this.logger?.info(`[ModelAI] 开始处理聊天消息，sessionId: ${context.session?.sessionId}`);
+        this.logger?.debug(`[ModelAI] 开始处理聊天消息，sessionId: ${context.session?.sessionId}`);
         try {
             // 添加消息
-            this.logger?.info(`[ModelAI] 添加用户消息: ${context.session!.newMessage}`);
+            this.logger?.debug(`[ModelAI] 添加用户消息: ${context.session!.newMessage}`);
             context.messages.push(new UserMessage(context.session!.newMessage));
 
             let loopCount = 0;
             while (true) {
                 loopCount++;
-                this.logger?.info(`[ModelAI] 开始第 ${loopCount} 次对话循环`);
+                this.logger?.debug(`[ModelAI] 开始第 ${loopCount} 次对话循环`);
                 const hasToolCalls = await this.onceCommit(context);
                 if (!hasToolCalls) {
-                    this.logger?.info(`[ModelAI] 没有工具调用，退出对话循环`);
+                    this.logger?.debug(`[ModelAI] 没有工具调用，退出对话循环`);
                     break;
                 }
-                this.logger?.info(`[ModelAI] 存在工具调用，继续下一轮对话`);
+                this.logger?.debug(`[ModelAI] 存在工具调用，继续下一轮对话`);
             }
 
-            this.logger?.info(`[ModelAI] 聊天处理完成，共执行 ${loopCount} 轮对话`);
+            this.logger?.debug(`[ModelAI] 聊天处理完成，共执行 ${loopCount} 轮对话`);
             if (context.messageChannel) {
                 await context.messageChannel.done();
             }
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "Unknown error occurred";
-            this.logger?.error(`[ModelAI] 聊天处理出错: ${errorMessage}`);
+            this.logger?.debug(`[ModelAI] 聊天处理出错: ${errorMessage}`);
             context.messageChannel?.error(errorMessage);
             throw error;
         }

@@ -39,22 +39,17 @@ return`
 ## 智能体列表
 | 智能体名称 | 能力描述 |
 | --- | --- |
-${context.agentManager?.agents.map(agent => `| ${agent.name} | ${agent.describe} |`).join('\n')}
+${context.getAgents().map(agent => `| ${agent.name} | ${agent.describe} |`).join('\n')}
 
 ## 技能列表
 | 技能名称 | 能力描述 | 
 | --- | --- |
-${context.skillManager?.skills.map(skill => `| ${skill.name} | ${skill.describe} |`).join('\n')}
+${context.getSkills().map(skill => `| ${skill.name} | ${skill.describe} |`).join('\n')}
 
 ## 工具列表
 | 工具名称 | 能力描述 | 
 | --- | --- |
-${context.toolsManager?.tools.map(tool => `| ${tool.name} | ${tool.describe} |`).join('\n')}
-
-## 工具执行示例
-| 工具名称 | 工具描述 |
-| --- | --- |
-${context.toolsManager?.tools.map(tool => `| ${tool.name} | ${tool.describe} |`).join('\n')}
+${context.getTools().map(tool => `| ${tool.name} | ${tool.describe} |`).join('\n')}
 
 ## 提示
 - 你可以在[临时工作目录](${context.workspaceDir}) 中增删改文件。
@@ -141,7 +136,7 @@ export function buildMessages(context : IWorkflowPromptContext) : Array<ChatComp
  * @returns 工具列表
  */
 export function buildTools(context : IWorkflowPromptContext) : Array<ChatCompletionTool> {
-    const tools = context.getCurrentTools();
+    const tools = context.getTools();
     return tools.map(tool => ({
         type: "function" as const,
         function: {

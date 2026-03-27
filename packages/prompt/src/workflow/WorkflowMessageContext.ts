@@ -7,6 +7,8 @@ import { IToolsLibrary } from '@xyxandwxx/common/dist/interfaces/IToolsLibrary';
  * 工作流消息上下文
  */
 export class WorkflowMessageContext implements IWorkflowPromptContext {
+    
+    
     /**
      * 技能管理器
      */
@@ -91,11 +93,14 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
      */
     public skills: ISkill[] = [];
 
-     /**
-     * 工具库列表
-     */
-    public toolsLibraries: IToolsLibrary[] = [];
-
+    
+    peekAgent(): IAgent | undefined {
+        return this.agents[this.agents.length - 1];
+    }
+    
+    peekSkill(): ISkill | undefined {
+        return this.skills[this.skills.length - 1];
+    }
 
     pushAgent(agent: IAgent): void {
         this.agents.push(agent);
@@ -112,20 +117,45 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
     appendMessage(message: BaseMessage): void {
         this.messages.push(message);
     }
-    pushToolsLibrary(toolLibrary: IToolsLibrary): void {
-        this.toolsLibraries.push(toolLibrary);
-    }
-    popToolsLibrary(): IToolsLibrary {
-        return this.toolsLibraries.pop()!;
-    }
 
+    /**
+     * 查找工具库
+     */
     findToolLibrary(toolName: string): ITools | undefined {
-        var toolLibrary = this.toolsLibraries.find(toolLibrary => toolLibrary.tools.find(tool => tool.name === toolName));
-        return toolLibrary?.tools[0];
+        return this.getTools().find(tool => tool.name === toolName);
+    }
+    /**
+     * 调用工具
+     */
+    callTool(toolName: string, args: Map<string, any>): Promise<string> {
+        const tool = this.findToolLibrary(toolName);
+        if (!tool) {
+            throw new Error(`工具库 ${toolName} 不存在`);
+        }
+        return tool.execute(args);
     }
 
-    callTool(toolName: string, args: Map<string, any>): Promise<string> {
-        throw new Error('Method not implemented.');
+    /**
+     * 获取当前可以使用的智能体列表
+     */
+    getAgents(): IAgent[] {
+        return this.agentManager?.agents || [];
+    }
+    /**
+     * 获取当前可以使用的技能列表
+     */
+    getSkills(): ISkill[] {
+        return this.skillManager?.skills || [];
+    }
+    /**
+     * 获取当前可以使用的工具列表
+     */
+    getTools(): ITools[] {
+        const targetTools = [];
+        const backTools: Map<string, ITools> = new Map((this.toolsManager?.tools || []).map(tool => [tool.name, tool]));
+        targetTools.push(...backTools.values());
+        targetTools.push(...(this.peekAgent()?.tools || []));
+        return targetTools;
     }
     
 }

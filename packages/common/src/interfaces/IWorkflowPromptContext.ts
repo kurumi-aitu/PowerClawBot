@@ -62,21 +62,6 @@ export interface IWorkflowPromptContext {
     messageChannel?: IMessageChannel;
 
     /**
-     * 技能管理器
-     */
-    skillManager?: ISkillManager;
-
-     /**
-     * 工具管理器
-     */
-    toolsManager?: IToolsManager;
-
-     /**
-     * 智能体管理器
-     */
-    agentManager?: IAgentManager;
-
-    /**
      * 推送智能体
      */
     pushAgent(agent: IAgent): void;
@@ -84,10 +69,21 @@ export interface IWorkflowPromptContext {
      * 弹出智能体
      */
     popAgent(): IAgent;
+
+    /**
+     * 查看当前智能体
+     */
+    peekAgent(): IAgent | undefined;
     /**
      * 推送技能
      */
     pushSkill(skill: ISkill): void;
+
+    /**
+     * 查看当前技能
+     */
+    peekSkill(): ISkill | undefined;
+
     /**
      * 弹出技能
      */
@@ -96,22 +92,25 @@ export interface IWorkflowPromptContext {
      * 追加消息
      */
     appendMessage(message: BaseMessage): void;
-    /**
-     * 推送工具库
-     */
-    pushToolsLibrary(toolLibrary: IToolsLibrary): void;
-    /**
-     * 弹出工具库
-     */
-    popToolsLibrary(): IToolsLibrary;
 
-    /**
-     * 获取当前可以使用的工具列表
-     */
-    getCurrentTools(): ITools[];
 
     /**
      * 调用工具
      */
     callTool(toolName: string, args: Map<string, any>): Promise<string>;
+    
+    /**
+     * 获取当前可以使用的智能体列表
+     */
+    getAgents(): IAgent[];
+
+    /**
+     * 获取当前可以使用的技能列表
+     */
+    getSkills(): ISkill[];
+
+    /**
+     * 获取当前可以使用的工具列表
+     */
+    getTools(): ITools[];
 }
