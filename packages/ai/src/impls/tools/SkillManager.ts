@@ -20,17 +20,19 @@ export class SkillManager implements ISkillManager {
 
     public async loadSkillsToMemory(): Promise<void> {
         try {
-            const dirExists = await fs.access(this.config!.skillDir).then(() => true).catch(() => false);
+            const skillsDir = path.join(this.config!.rootDir, 'skills');
+            
+            const dirExists = await fs.access(skillsDir).then(() => true).catch(() => false);
             if (!dirExists) {
-                console.warn(`Skills directory does not exist: ${this.config!.skillDir}`);
+                console.warn(`Skills directory does not exist: ${skillsDir}`);
                 return;
             }
 
-            const entries = await fs.readdir(this.config!.skillDir, { withFileTypes: true });
+            const entries = await fs.readdir(skillsDir, { withFileTypes: true });
             const skillDirs = entries.filter(entry => entry.isDirectory());
 
             for (const skillDir of skillDirs) {
-                const skillPath = path.join(this.config!.skillDir, skillDir.name);
+                const skillPath = path.join(skillsDir, skillDir.name);
                 try {
                     const skill = await Skill.create(skillPath);
                     this.skills.push(skill);

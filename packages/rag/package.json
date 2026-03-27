@@ -4,7 +4,7 @@
   "description": "Node.js implementation of RAG knowledge base system",
   "main": "dist/index.js",
   "scripts": {
-    "build": "tsc --project tsconfig_build.json",
+    "build": "tsc --project tsconfig_build.json && tsc-alias --project tsconfig_build.json",
     "dev": "ts-node src/index.ts"
   },
   "keywords": [
@@ -27,6 +27,7 @@
     "uuid": "^9.0.0"
   },
   "devDependencies": {
+    "tsc-alias": "^1.8.15",
     "@types/uuid": "^9.0.0",
     "@xyxandwxx/common": "file:../common",
     "ts-node": "^10.9.2",

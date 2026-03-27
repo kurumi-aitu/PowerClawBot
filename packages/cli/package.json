@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build": "tsc --build tsconfig_build.json",
+    "build": "tsc --build tsconfig_build.json && tsc-alias --project tsconfig_build.json",
     "prepare": "pnpm run build",
     "dev": "npx tsx src/index.ts"
   },
@@ -22,6 +22,7 @@
     "@xyxandwxx/autofac": "latest"
   },
   "devDependencies": {
+    "tsc-alias": "^1.8.15",
     "typescript": "^5.9.3",
     "@types/node": "^25.5.0"
   }

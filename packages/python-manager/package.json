@@ -7,7 +7,7 @@
     "py-mgr": "dist/cli.js"
   },
   "scripts": {
-    "build": "tsc --project tsconfig_build.json && tsc-alias",
+    "build": "tsc --project tsconfig_build.json && tsc-alias --project tsconfig_build.json",
     "dev": "ts-node src/cli.ts"
   },
   "keywords": ["python", "uv", "version-manager"],

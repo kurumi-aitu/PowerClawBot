@@ -5,7 +5,7 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc --build tsconfig_build.json",
+    "build": "tsc --project tsconfig_build.json && tsc-alias --project tsconfig_build.json",
     "dev": "tsx watch src/index.ts",
     "test": "tsx src/index.ts",
     "server": "tsx src/server/index.ts",
@@ -21,7 +21,8 @@
     "@types/express": "^5.0.6",
     "@types/node": "^25.5.0",
     "@types/ws": "^8.18.1",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "tsc-alias": "^1.8.15"
   },
   "dependencies": {
     "@xyxandwxx/autofac": "latest",

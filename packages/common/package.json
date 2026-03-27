@@ -5,7 +5,7 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc --project tsconfig_build.json",
+    "build": "tsc && tsc-alias",
     "prepare": "pnpm run build"
   },
   "keywords": [],
@@ -13,6 +13,7 @@
   "license": "ISC",
   "packageManager": "pnpm@10.31.0",
   "devDependencies": {
+    "tsc-alias": "^1.8.15",
     "typescript": "^5.9.3"
   },
   "dependencies": {

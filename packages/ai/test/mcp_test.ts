@@ -1,4 +1,4 @@
-import { MCPClientConfig, MCPClientFactory, MCPTransportType, StdioMCPClient } from "@/impls/mcps";
+import { MCPClientConfig, MCPClientFactory, MCPTransportType, StdioMCPClient } from "@xyxandwxx/mcps";
 import fs from "node:fs/promises";
 import path from "node:path";
 

@@ -5,13 +5,14 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc --project tsconfig_build.json"
+    "build": "tsc --project tsconfig_build.json && tsc-alias --project tsconfig_build.json"
   },
   "keywords": [],
   "author": "xyxandwxx",
   "license": "ISC",
   "packageManager": "pnpm@10.31.0",
   "devDependencies": {
+    "tsc-alias": "^1.8.15",
     "typescript": "^5.9.3",
     "@xyxandwxx/common": "file:../common"
   },

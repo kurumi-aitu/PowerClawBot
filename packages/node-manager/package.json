@@ -6,7 +6,7 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "build": "tsc --project tsconfig_build.json",
+    "build": "tsc --project tsconfig_build.json && tsc-alias --project tsconfig_build.json",
     "dev": "tsx src/index.ts"
   },
   "keywords": ["nvm", "node", "version-manager"],
@@ -21,6 +21,7 @@
     "typescript": "^5.9.3"
   },
   "devDependencies": {
+    "tsc-alias": "^1.8.15",
     "@types/tar": "^6.1.11",
     "@types/fs-extra": "^11.0.4",
     "@types/adm-zip": "^0.5.5"

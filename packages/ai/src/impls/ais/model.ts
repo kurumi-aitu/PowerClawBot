@@ -30,7 +30,7 @@ export class ModelAI implements IModel {
     async chat(context: IWorkflowPromptContext): Promise<void> {
         try {
             // 添加消息
-            context.messages.push(new UserMessage(context.session.newMessage));
+            context.messages.push(new UserMessage(context.session!.newMessage));
 
             while (true) {
                 const hasToolCalls = await this.onceCommit(context);
