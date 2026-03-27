@@ -1,5 +1,5 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { IMessageChannel, IMessageEngineContext, IWorkflowPromptContextManager, messageEngineContextId, MessageSession, PowerClawConfig, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
+import { ILogger, IMessageChannel, IMessageEngineContext, IWorkflowPromptContextManager, loggerId, messageEngineContextId, MessageSession, PowerClawConfig, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
 import { staticModelInfos } from "@xyxandwxx/common";
 import * as readline from "readline";
 import chalk from "chalk";
@@ -17,6 +17,12 @@ export class ConsoleMessageChannel implements IMessageChannel {
      */
     @autoWired(messageEngineContextId)
     private messageEngineContext : IMessageEngineContext | undefined;
+
+    /**
+     * 日志记录器
+     */
+    @autoWired(loggerId)
+    private logger : ILogger | undefined;
 
     /**
      * 发送一条错误消息
@@ -139,12 +145,20 @@ export class ConsoleMessageChannel implements IMessageChannel {
 
         return new Promise((resolve) => {
             let currentIndex = 0;
+            let isFirstRender = true;
+            // 计算总行数：标题(2行) + 模型数量 + 提示(2行)
+            const totalLines = 2 + staticModelInfos.length + 2;
 
             // 显示模型列表
             const displayModels = () => {
-                // 清空当前行
-                readline.cursorTo(process.stdout, 0);
-                readline.clearScreenDown(process.stdout);
+                if (!isFirstRender) {
+                    // 不是第一次渲染，需要清除之前的内容
+                    // 将光标向上移动到列表起始位置
+                    readline.moveCursor(process.stdout, 0, -totalLines);
+                    // 清除从当前位置到屏幕底部的所有内容
+                    readline.clearScreenDown(process.stdout);
+                }
+                isFirstRender = false;
 
                 process.stdout.write(chalk.cyan("请选择要使用的模型：\n\n"));
 

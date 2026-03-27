@@ -11,10 +11,11 @@ import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai
 import { MessageEngineContext } from "@xyxandwxx/execute";
 import { WorkflowMessageContext, WorkflowPromptContextManager } from "@xyxandwxx/prompt";
 import { ConsoleMessageChannel } from './channels/ConsoleMessageChannel';
+import { CliLogger } from './logger';
 
 
 
-standaloneService.register(loggerId, new SyncDescriptor(Logger, [LogLevel.Debug], true))
+standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true))
 standaloneService.register(agentManagerId, new SyncDescriptor(AgentManager, [], true));
 standaloneService.register(messageChannelId, new SyncDescriptor(ConsoleMessageChannel, [], true));
 standaloneService.register(skillManagerId, new SyncDescriptor(SkillManager, [], true));
