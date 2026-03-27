@@ -1,10 +1,30 @@
-import { RuntimeInfo, IWorkflowPromptContext, BaseMessage, MessageSession, IAgent, IMessageChannel, IMessageHandle, ISkill, UseModelContext, ITools } from '@xyxandwxx/common';
+import { autoWired } from '@xyxandwxx/autofac';
+import { RuntimeInfo, IWorkflowPromptContext, BaseMessage, MessageSession, IAgent, IMessageChannel, IMessageHandle, ISkill, UseModelContext, ITools, IAgentManager, ISkillManager, IToolsManager, skillManagerId, agentManagerId, toolsManagerId } from '@xyxandwxx/common';
 import { IToolsLibrary } from '@xyxandwxx/common/dist/interfaces/IToolsLibrary';
 
 /**
  * 工作流消息上下文
  */
 export class WorkflowMessageContext implements IWorkflowPromptContext {
+    /**
+     * 技能管理器
+     */
+    @autoWired(skillManagerId)
+    public skillManager?: ISkillManager | undefined;
+    /**
+     * 工具管理器
+     */
+    @autoWired(toolsManagerId)
+    public toolsManager?: IToolsManager | undefined;
+    /**
+     * 代理管理器
+     */
+    @autoWired(agentManagerId)
+    public agentManager?: IAgentManager | undefined;
+    getCurrentTools(): ITools[] {
+        throw new Error('Method not implemented.');
+    }
+    
    
     /**
      * 系统提示
@@ -94,6 +114,10 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
     findToolLibrary(toolName: string): ITools | undefined {
         var toolLibrary = this.toolsLibraries.find(toolLibrary => toolLibrary.tools.find(tool => tool.name === toolName));
         return toolLibrary?.tools[0];
+    }
+
+    callTool(toolName: string, args: Map<string, any>): Promise<string> {
+        throw new Error('Method not implemented.');
     }
     
 }

@@ -133,7 +133,7 @@ export class McpManager {
             throw new Error(`Service not connected: ${serviceName}`);
         }
 
-        return await client.callTool(toolName, args);
+        return await client.call(toolName, args);
     }
 
     async listResources(serviceName: string): Promise<MCPResource[]> {

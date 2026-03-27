@@ -3,11 +3,6 @@ import * as readline from "readline";
 
 
 export class ConsoleMessageChannel implements IMessageChannel {
-    /**
-     * 注册消息接收回调
-     * @param callback 消息接收回调
-     */
-    public onMessage: ((message: String) => Promise<void>) | undefined = undefined;
 
     /**
      * 发送一条错误消息
@@ -29,6 +24,15 @@ export class ConsoleMessageChannel implements IMessageChannel {
      */
     public async message(content: string): Promise<void> {
         process.stdout.write(content);
+    }
+
+    
+    /**
+     * 处理消息
+     * @param message 消息内容
+     */
+    public async onMessage(message: string): Promise<void> {
+        // todo 处理消息
     }
 
     /**

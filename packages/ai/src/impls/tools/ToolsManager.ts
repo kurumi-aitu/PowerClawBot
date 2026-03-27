@@ -1,4 +1,5 @@
 import { IToolsManager } from "@xyxandwxx/common";
+import { McpManager } from '@xyxandwxx/mcps';
 import fs from "node:fs/promises";
 import path from "node:path";
 import { ILogger, loggerId, PowerClawConfig, powerClawConfigId, IToolsLibrary, ITools } from "@xyxandwxx/common";
@@ -66,6 +67,8 @@ export class ToolsManager implements IToolsManager {
      */
     @autoWired(loggerId)
     private logger: ILogger | undefined;
+
+    private mcpManager : McpManager | undefined;
 
     /**
      * 配置文件

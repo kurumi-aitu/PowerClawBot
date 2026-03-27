@@ -13,5 +13,8 @@
   "devDependencies": {
     "typescript": "^5.9.3",
     "@xyxandwxx/common": "file:../common"
+  },
+  "dependencies": {
+    "@xyxandwxx/autofac": "latest"
   }
 }

@@ -27,3 +27,4 @@ export * from './interfaces/IModel';
 
 export * from './serverId';
 export * from './datastructs';
+export * from './interfaces/IMessageEngineContext';

@@ -3,11 +3,11 @@
  * 消息通道接口
  */
 export interface IMessageChannel {
-    /**
-     * 注册消息接收回调
-     * @param callback 消息接收回调
-     */
-    onMessage : ((message : String) => Promise<void>) | undefined;
+    // /**
+    //  * 注册消息接收回调
+    //  * @param callback 消息接收回调
+    //  */
+    // onMessage : ((message : String) => Promise<void>) | undefined;
 
     /**
      * 发送一条消息
