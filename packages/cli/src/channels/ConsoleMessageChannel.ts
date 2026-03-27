@@ -65,7 +65,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
      * @param sessionId 会话ID
      */
     private async handleUserMessage(message : string, sessionId : string) {
-        this.logger?.info(`[ConsoleMessageChannel] 开始处理用户消息，sessionId: ${sessionId}, message: ${message}`);
+        this.logger?.debug(`[ConsoleMessageChannel] 开始处理用户消息，sessionId: ${sessionId}, message: ${message}`);
 
         const session : MessageSession = {
             sessionId,
@@ -75,14 +75,14 @@ export class ConsoleMessageChannel implements IMessageChannel {
             messageId: message,
         }
 
-        this.logger?.info(`[ConsoleMessageChannel] 创建会话对象成功，准备调用消息引擎`);
-        this.logger?.debug(`[ConsoleMessageChannel] messageEngineContext 是否存在: ${this.messageEngineContext ? 'true' : 'false'}`);
-        if (this.messageEngineContext) {
-            // @ts-ignore
-            this.logger?.debug(`[ConsoleMessageChannel] messageEngineContext.logger 是否存在: ${this.messageEngineContext.logger ? 'true' : 'false'}`);
+        this.logger?.debug(`[ConsoleMessageChannel] 创建会话对象成功，准备调用消息引擎`);
+        try {
+            await this.messageEngineContext?.run(session, this);
+            this.logger?.debug(`[ConsoleMessageChannel] 消息处理完成`);
+        } catch (error) {
+            this.logger?.debug(`[ConsoleMessageChannel] 消息处理出错: ${error}`);
+            throw error;
         }
-        await this.messageEngineContext?.run(session, this);
-        this.logger?.info(`[ConsoleMessageChannel] 消息处理完成`);
     }
 
     /**

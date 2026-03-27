@@ -26,27 +26,27 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
         // 上下文保存目录
         const contextDir = path.join(this.config!.rootDir, 'workflow_contexts', session.messageId);
         const contextFile = path.join(contextDir, 'context.json');
-        this.logger?.info(`[WorkflowPromptContextManager] 上下文文件路径: ${contextFile}`);
+        this.logger?.debug(`[WorkflowPromptContextManager] 上下文文件路径: ${contextFile}`);
 
         // 获取工作流上下文实例
-        this.logger?.info(`[WorkflowPromptContextManager] 开始获取工作流上下文实例`);
+        this.logger?.debug(`[WorkflowPromptContextManager] 开始获取工作流上下文实例`);
         const buildContext: IWorkflowPromptContext = standaloneService.get(workflowPromptContextId);
 
         // 检查上下文是否存在
         if (fs.existsSync(contextFile)) {
-            this.logger?.info(`[WorkflowPromptContextManager] 发现已存在的上下文文件，加载中...`);
+            this.logger?.debug(`[WorkflowPromptContextManager] 发现已存在的上下文文件，加载中...`);
             // 加载上下文
             const contextData = JSON.parse(fs.readFileSync(contextFile, 'utf8'));
             // 只加载必要的字段
             buildContext.systemPrompt = contextData.systemPrompt;
             buildContext.messages = contextData.messages;
             buildContext.workspaceDir = contextData.workspaceDir;
-            this.logger?.info(`[WorkflowPromptContextManager] 上下文加载完成，历史消息数量: ${buildContext.messages?.length || 0}`);
+            this.logger?.debug(`[WorkflowPromptContextManager] 上下文加载完成，历史消息数量: ${buildContext.messages?.length || 0}`);
         } else {
-            this.logger?.info(`[WorkflowPromptContextManager] 未找到已存在的上下文文件，创建新上下文`);
+            this.logger?.debug(`[WorkflowPromptContextManager] 未找到已存在的上下文文件，创建新上下文`);
             // 如果不存在，创建新的上下文
             buildContext.workspaceDir = path.join(this.config!.rootDir, 'workspace', session.messageId);
-            this.logger?.info(`[WorkflowPromptContextManager] 工作空间目录: ${buildContext.workspaceDir}`);
+            this.logger?.debug(`[WorkflowPromptContextManager] 工作空间目录: ${buildContext.workspaceDir}`);
         }
 
         // 设置必要的字段
@@ -62,17 +62,17 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
 
 
     public async saveContext(context: IWorkflowPromptContext): Promise<void> {
-        this.logger?.info(`[WorkflowPromptContextManager] 开始保存工作流上下文，messageId: ${context.session.messageId}`);
+        this.logger?.debug(`[WorkflowPromptContextManager] 开始保存工作流上下文，sessionId: ${context.session?.sessionId}`);
 
         // 上下文保存目录
-        const contextDir = path.join(this.config!.rootDir, 'workflow_contexts', context.session.messageId);
+        const contextDir = path.join(this.config!.rootDir, 'workflow_contexts', context.session?.sessionId || '');
         const contextFile = path.join(contextDir, 'context.json');
         const statsFile = path.join(contextDir, 'statistics.json');
-        this.logger?.info(`[WorkflowPromptContextManager] 上下文保存路径: ${contextFile}`);
+        this.logger?.debug(`[WorkflowPromptContextManager] 上下文保存路径: ${contextFile}`);
 
         // 确保目录存在
         if (!fs.existsSync(contextDir)) {
-            this.logger?.info(`[WorkflowPromptContextManager] 目录不存在，创建目录: ${contextDir}`);
+            this.logger?.debug(`[WorkflowPromptContextManager] 目录不存在，创建目录: ${contextDir}`);
             fs.mkdirSync(contextDir, { recursive: true });
         }
 
@@ -80,10 +80,10 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
         const contextData = {
             systemPrompt: context.systemPrompt,
             messages: context.messages,
-            workspaceDir: context.workspaceDir
+            workspaceDir: context.workspaceDir,
         };
 
-        this.logger?.info(`[WorkflowPromptContextManager] 保存上下文数据，消息数量: ${context.messages?.length || 0}`);
+        this.logger?.debug(`[WorkflowPromptContextManager] 保存上下文数据，消息数量: ${context.messages?.length || 0}`);
         // 保存上下文
         fs.writeFileSync(contextFile, JSON.stringify(contextData, null, 2), 'utf8');
 
@@ -96,10 +96,10 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             timestamp: Date.now()
         };
 
-        this.logger?.info(`[WorkflowPromptContextManager] 保存统计信息，执行时间: ${statistics.executionTime}ms, token数量: ${statistics.tokenCount}`);
+        this.logger?.debug(`[WorkflowPromptContextManager] 保存统计信息，执行时间: ${statistics.executionTime}ms, token数量: ${statistics.tokenCount}`);
         // 保存统计信息
         fs.writeFileSync(statsFile, JSON.stringify(statistics, null, 2), 'utf8');
-        this.logger?.info(`[WorkflowPromptContextManager] 工作流上下文保存完成`);
+        this.logger?.debug(`[WorkflowPromptContextManager] 工作流上下文保存完成`);
     }
  
 }
