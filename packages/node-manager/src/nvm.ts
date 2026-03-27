@@ -461,6 +461,89 @@ export class NodeManager {
     }
 
     /**
+     * 解析版本号，支持通配符格式如 20.x, 22.x
+     * @param version 版本号或版本模式
+     * @returns 匹配的具体版本号，如果未找到则返回 undefined
+     */
+    private async resolveVersion(version: string): Promise<string | undefined> {
+        // 如果包含 .x，则需要匹配最新的版本
+        if (version.includes('.x')) {
+            const installedVersions = await this.getInstalledVersions();
+
+            // 移除 .x 后缀，获取主版本号
+            const majorVersion = version.replace(/\.x$/, '');
+            const normalizedMajor = this.normalizeVersion(majorVersion);
+
+            // 过滤出匹配的版本
+            const matchingVersions = installedVersions.filter(v =>
+                v.version.startsWith(normalizedMajor)
+            );
+
+            if (matchingVersions.length === 0) {
+                return undefined;
+            }
+
+            // 返回最新的匹配版本（版本列表通常已按时间排序）
+            // 进行版本号排序，确保返回最新版本
+            matchingVersions.sort((a, b) => {
+                const aVer = a.version.replace('v', '').split('.').map(Number);
+                const bVer = b.version.replace('v', '').split('.').map(Number);
+
+                for (let i = 0; i < Math.max(aVer.length, bVer.length); i++) {
+                    const aNum = aVer[i] || 0;
+                    const bNum = bVer[i] || 0;
+                    if (aNum !== bNum) {
+                        return bNum - aNum; // 降序排列
+                    }
+                }
+                return 0;
+            });
+
+            return matchingVersions[0].version;
+        }
+
+        // 普通版本号，直接返回
+        return this.normalizeVersion(version);
+    }
+
+    /**
+     * 获取指定版本的 Node.js 可执行文件路径
+     * @param version Node.js 版本号，支持通配符格式如 "20.x", "22.x"
+     * @returns Node.js 可执行文件的完整路径，如果未安装则返回 undefined
+     */
+    async getNodeExecutablePath(version: string): Promise<string | undefined> {
+        // 解析版本号（支持通配符）
+        const resolvedVersion = await this.resolveVersion(version);
+
+        if (!resolvedVersion) {
+            return undefined;
+        }
+
+        const versionPath = path.join(this.nodeDir, resolvedVersion);
+
+        // 检查版本是否已安装
+        if (!await fs.pathExists(versionPath)) {
+            return undefined;
+        }
+
+        const platform = this.getPlatform();
+        let nodeExecutable: string;
+
+        if (platform === 'win32') {
+            nodeExecutable = path.join(versionPath, 'node.exe');
+        } else {
+            nodeExecutable = path.join(versionPath, 'bin', 'node');
+        }
+
+        // 检查可执行文件是否存在
+        if (!await fs.pathExists(nodeExecutable)) {
+            return undefined;
+        }
+
+        return nodeExecutable;
+    }
+
+    /**
      * 使用指定版本的 Node.js 执行脚本
      */
     async runScript(version: string, scriptPath: string, args: string[] = []): Promise<void> {

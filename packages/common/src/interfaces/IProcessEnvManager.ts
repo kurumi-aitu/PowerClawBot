@@ -7,18 +7,24 @@ export interface IProcessEnvManager {
 
 
     /**
-     * 运行Python脚本 如 python --version
-     * @param script 要运行的Python脚本
-     * @returns 脚本执行结果
+     * 运行Shell命令并设置Python环境变量
+     * @param command 命令
+     * @param args 命令参数
+     * @param shell 脚本解释器
+     * @param version Python版本
+     * @returns 命令执行结果
      */
-    runPythonCommand(command: string, version?: string): Promise<string>;
+    runShellWithPythonEnv(command: string, args?: string[], shell?: string, version?: string): Promise<string>;
 
     /**
-     * 运行Node.js脚本 如 node --version
-     * @param script 要运行的Node.js脚本
-     * @returns 脚本执行结果
+     * 运行Shell命令并设置Node.js环境变量
+     * @param command 命令
+     * @param args 命令参数
+     * @param shell 脚本解释器
+     * @param version Node.js版本
+     * @returns 命令执行结果
      */
-    runNodeCommand(command: string, version?: string): Promise<string>;
+    runShellWithNodeEnv(command: string, args?: string[], shell?: string, version?: string): Promise<string>;
 
     /**
      * 运行其他Shell命令 如 ls -l

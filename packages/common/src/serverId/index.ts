@@ -6,6 +6,7 @@ import { IMessageChannel } from "@/interfaces/IMessageChannel";
 import { IMessageEngineContext } from "@/interfaces/IMessageEngineContext";
 import { IMessageHandle } from "@/interfaces/IMessageHandle";
 import { IModel } from "@/interfaces/IModel";
+import { IProcessEnvManager } from "@/interfaces/IProcessEnvManager";
 import { ISkillManager } from "@/interfaces/ISkillManager";
 import { IToolsManager } from "@/interfaces/IToolsManager";
 import { IWorkflowPromptContext } from "@/interfaces/IWorkflowPromptContext";
@@ -28,4 +29,4 @@ export const messageEngineContextId = createDecorator<IMessageEngineContext>('me
 export const messageChannelId = createDecorator<IMessageChannel>('messageChannel');
 export const modelId = createDecorator<IModel>('model');
 export const messageHandleId = createDecorator<IMessageHandle>('messageHandle');
-
+export const envManagerId = createDecorator<IProcessEnvManager>('envManager');

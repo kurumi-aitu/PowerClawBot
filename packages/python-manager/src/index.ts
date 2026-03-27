@@ -119,6 +119,30 @@ export class PythonVersionManager {
         }
         return await this.uvManager.executeUvCommand(`run --python ${version} ${absolutePath}`);
     }
+
+    /**
+     * 根据 2 级版本号获取 Python 可执行文件所在目录
+     * @param version 2 级版本号，如 "3.12"
+     * @returns python.exe 所在目录，如果版本不存在则返回 undefined
+     */
+    async getPythonExePath(version: string): Promise<string | undefined> {
+        const installedVersions = await this.listInstalledPythonVersions();
+
+        // 查找匹配的版本（只比较前两级版本号）
+        const matchedVersion = installedVersions.find(v => {
+            const versionParts = v.version.split('.');
+            const inputParts = version.split('.');
+
+            // 比较前两级版本号
+            if (versionParts.length >= 2 && inputParts.length >= 2) {
+                return versionParts[0] === inputParts[0] && versionParts[1] === inputParts[1];
+            }
+
+            return false;
+        });
+
+        return matchedVersion?.path;
+    }
 }
 
 export * from './types';

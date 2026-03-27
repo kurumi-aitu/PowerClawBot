@@ -3,9 +3,12 @@ import { ILogger, IProcessEnvManager, loggerId, PowerClawConfig, powerClawConfig
 import path from "node:path";
 import { PythonVersionManager } from "@xyxandwxx/python-manager";
 import { NodeManager, NVMConfig } from "@xyxandwxx/node-manager";
+import { EnvProcess } from "./EnvProcess";
 
 
-
+/**
+ * 环境管理器
+ */
 export class EnvManager implements IProcessEnvManager {
 
     /**
@@ -64,8 +67,7 @@ export class EnvManager implements IProcessEnvManager {
         }
     }
 
-
-    async runPythonCommand(command: string, version?: string): Promise<string> {
+    async runShellWithPythonEnv(command: string, args?: string[], shell?: string, version?: string): Promise<string> {
         await this.init();
         if(!version) {
             version = this.defaultPythonVersion;
@@ -74,12 +76,41 @@ export class EnvManager implements IProcessEnvManager {
             version = await this.pythonManager!.installLatestLTS();
         }
         await this.pythonManager!.installPythonVersion(version);
-    }
-    runNodeCommand(command: string, version?: string): Promise<string> {
+        const pythonExec = await this.pythonManager!.getPythonExePath(version);
+        if(!pythonExec) {
+            throw new Error(`Python version ${version} not found`);
+        }
+        // 获取pythonExec 所在的目录
+        const pythonDir = path.dirname(pythonExec);
+        return await EnvProcess.runShell(command, args, shell, [pythonDir]);
 
     }
-    runShellCommand(command: string, shell?: string): Promise<string> {
+    async runShellWithNodeEnv(command: string, args?: string[], shell?: string, version?: string): Promise<string> {
+        await this.init();
+        if(!version) {
+            version = this.defaultNodeVersion;
+        }
+        if(!version) {
+            version = await this.nodeManager!.installDefault();
+        }
+        await this.nodeManager!.install(version);
+        const nodePath = await this.nodeManager!.getVersionPath(version);
+        if(!nodePath) {
+            throw new Error(`Node version ${version} not found`);
+        }
+        // 获取nodePath 所在的目录
+        const nodeDir = path.dirname(nodePath);
+        return await EnvProcess.runShell(command, args, shell, [nodeDir]);
+    }
 
+    /**
+     * 运行Shell命令
+     * @param command 命令， 如 "echo"
+     * @param shell 脚本解释器， 如 "powershell", "cmd", "bash" 等
+     * @returns 命令执行结果
+     */
+    async runShellCommand(command: string, shell?: string): Promise<string> {
+        return await EnvProcess.runShell(command, [], shell);
     }
    
 }
