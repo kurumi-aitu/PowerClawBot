@@ -42,9 +42,9 @@ export class PowerClawConfig {
         this.loadConfig(configPath);
         // @ts-ignore
         if(this.rootDir === undefined) {
-            this.rootDir = path.join(this.getHomeDir(), '.power-claw-bot');
+            this.rootDir = this.getHomeDir();
         }
-        console.log(`rootDir: ${this.rootDir}`);
+        fs.mkdirSync(this.rootDir, { recursive: true });
     }
 
     /**
@@ -68,11 +68,11 @@ export class PowerClawConfig {
     private getHomeDir() : string {
         const platform = process.platform;
         if (platform === 'win32') {
-            return path.join(os.homedir(), 'AppData', 'Roaming', '.xyxandwxx');
+            return path.join(os.homedir(), 'AppData', 'Roaming', '.power-claw-bot');
         } else if (platform === 'darwin') {
-            return path.join(os.homedir(), 'Library', 'Application Support', '.xyxandwxx');
+            return path.join(os.homedir(), 'Library', 'Application Support', '.power-claw-bot');
         } else {
-            return path.join(os.homedir(), '.xyxandwxx');
+            return path.join(os.homedir(), '.power-claw-bot');
         }        
     }
     /**
