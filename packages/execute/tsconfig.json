@@ -10,6 +10,7 @@
     "skipLibCheck": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
+    "declaration": true,
     "verbatimModuleSyntax": false,
     "baseUrl": ".",
     "paths": {
@@ -17,9 +18,5 @@
     }
   },
   "include": ["src/**/*", "test/**/*"],
-  "exclude": ["node_modules", "dist"],
-  "tsc-alias": {
-    "verbose": false,
-    "resolveFullPaths": true
-  }
+  "exclude": ["node_modules", "dist"]
 }

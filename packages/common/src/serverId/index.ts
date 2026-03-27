@@ -14,7 +14,6 @@ import { PythonVersionManager } from "@xyxandwxx/python-manager";
 
 export const loggerId = createDecorator<ILogger>('logger');
 export const aiId = createDecorator<IAI>('ai');
-export const channelId = createDecorator<IMessageChannel>('channel');
 export const skillManagerId = createDecorator<ISkillManager>('skillManager');
 export const agentManagerId = createDecorator<IAgentManager>('agentManager');
 export const toolsManagerId = createDecorator<IToolsManager>('toolsManager');
@@ -24,3 +23,4 @@ export const pythonManagerId = createDecorator<PythonVersionManager>('pythonVers
 export const workflowPromptContextId = createDecorator<IWorkflowPromptContext>('workflowPromptContext');
 export const workflowPromptContextManagerId = createDecorator<IWorkflowPromptContextManager>('workflowPromptContextManager');
 export const messageEngineContextId = createDecorator<IMessageEngineContext>('messageEngineContext');
+export const messageChannelId = createDecorator<IMessageChannel>('messageChannel');

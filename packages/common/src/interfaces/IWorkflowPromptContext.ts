@@ -33,7 +33,7 @@ export interface IWorkflowPromptContext {
     /**
      * 会话
      */
-    session: MessageSession;
+    session?: MessageSession;
     /**
      * 使用模型上下文
      */

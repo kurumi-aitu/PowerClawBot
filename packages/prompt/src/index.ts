@@ -1,2 +1,2 @@
 export * from  './MessageSession';
-export * from './WorkflowMessageContext';
+export * from './workflow/WorkflowMessageContext';
