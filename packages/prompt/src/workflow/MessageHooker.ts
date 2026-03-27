@@ -153,24 +153,41 @@ export class MessageHooker implements IMessageHandle {
      */
     private async handleExecuteCommand(message: string, context: IWorkflowPromptContext): Promise<void> {
         // 解析命令: /execute <toolName> <args>
-        const parts = message.substring(9).trim().split(/\s+/);
+        // 移除 "/execute " 前缀
+        const commandContent = message.substring(9).trim();
 
-        if (parts.length === 0 || parts[0] === '') {
+        // 找到第一个空格，分离 toolName 和 args
+        const firstSpaceIndex = commandContent.indexOf(' ');
+
+        let toolName: string;
+        let argsString: string;
+
+        if (firstSpaceIndex === -1) {
+            // 没有参数的情况
+            toolName = commandContent;
+            argsString = '{}';
+        } else {
+            // 有参数的情况，第一个空格之前是 toolName，之后的所有内容都是 args
+            toolName = commandContent.substring(0, firstSpaceIndex);
+            argsString = commandContent.substring(firstSpaceIndex + 1).trim();
+        }
+
+        if (!toolName) {
             await context.messageChannel?.message('请指定要执行的工具名称\n用法: /execute <toolName> <args>');
             return;
         }
 
-        const toolName = parts[0];
-        const args = parts.slice(1).join(' ');
-
         try {
-            this.logger?.info(`执行工具: ${toolName}, 参数: ${args}`);
+            this.logger?.info(`执行工具: ${toolName}, 参数: ${argsString}`);
 
-            const result = await context.callTool(toolName, JSON.parse(args) as Map<string, any>);
+            // 将 args 字符串解析为 JSON 对象
+            const argsObject = JSON.parse(argsString) as Map<string, any>;
+
+            const result = await context.callTool(toolName, argsObject);
 
             let markdown = `## 工具执行结果\n\n`;
             markdown += `**工具名称:** ${toolName}\n\n`;
-            markdown += `**执行参数:** ${args || '无'}\n\n`;
+            markdown += `**执行参数:** ${argsString}\n\n`;
             markdown += `**执行结果:**\n\n\`\`\`\n${JSON.stringify(result, null, 2)}\n\`\`\``;
 
             await context.messageChannel?.message(markdown);

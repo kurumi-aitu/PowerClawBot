@@ -87,3 +87,14 @@ export class ToolResultMessage extends BaseMessage {
     }
 }
 
+/**
+ * 命令消息
+ */
+export class CommandMessage extends BaseMessage {
+    
+    constructor(content : string, reasonContent?: string) {
+        super(MessageRole.Command, content, reasonContent);
+    }
+}
+
+

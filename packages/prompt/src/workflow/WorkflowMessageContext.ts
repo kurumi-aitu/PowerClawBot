@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { autoWired } from '@xyxandwxx/autofac';
-import { RuntimeInfo, IWorkflowPromptContext, BaseMessage, MessageSession, IAgent, IMessageChannel, IMessageHandle, ISkill, UseModelContext, ITools, IAgentManager, ISkillManager, IToolsManager, skillManagerId, agentManagerId, toolsManagerId } from '@xyxandwxx/common';
+import { RuntimeInfo, IWorkflowPromptContext, BaseMessage, MessageSession, IAgent, IMessageChannel, IMessageHandle, ISkill, UseModelContext, ITools, IAgentManager, ISkillManager, IToolsManager, skillManagerId, agentManagerId, toolsManagerId, messageHandleId } from '@xyxandwxx/common';
 import { IToolsLibrary } from '@xyxandwxx/common/dist/interfaces/IToolsLibrary';
 
 /**
@@ -77,7 +77,8 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
     /**
      * 消息句柄
      */
-    public messageHandles: IMessageHandle[] = [];
+    @autoWired(messageHandleId)
+    public messageHandle?: IMessageHandle;  
     /**
      * 消息通道
      */

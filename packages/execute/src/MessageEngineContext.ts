@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { ILogger, IMessageChannel, IMessageEngineContext, IModel, IWorkflowPromptContext, IWorkflowPromptContextManager, loggerId, MessageSession, modelId, PowerClawConfig, powerClawConfigId, workflowPromptContextId, workflowPromptContextManagerId } from "@xyxandwxx/common";
+import { CommandMessage, ILogger, IMessageChannel, IMessageEngineContext, IModel, IWorkflowPromptContext, IWorkflowPromptContextManager, loggerId, MessageSession, modelId, PowerClawConfig, powerClawConfigId, workflowPromptContextId, workflowPromptContextManagerId } from "@xyxandwxx/common";
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import path from "node:path";
 
@@ -37,10 +37,18 @@ export class MessageEngineContext implements IMessageEngineContext {
         const model : IModel = standaloneService.get(modelId);
         this.logger?.debug(`[MessageEngineContext] 模型实例获取成功`);
 
-        // 调用模型聊天方法
-        this.logger?.debug(`[MessageEngineContext] 开始调用模型chat方法`);
-        await model.chat(buildContext);
-        this.logger?.debug(`[MessageEngineContext] 模型chat方法执行完成`);
+        
+        const isHandleMessage = buildContext.messageHandle && await buildContext.messageHandle.onUserMessage(session.newMessage, buildContext);
+
+        if(isHandleMessage === false) {
+            // 调用模型聊天方法
+            this.logger?.debug(`[MessageEngineContext] 开始调用模型chat方法`);
+            await model.chat(buildContext);
+            this.logger?.debug(`[MessageEngineContext] 模型chat方法执行完成`);
+        } else {
+            // 处理命令消息
+            buildContext.messages.push(new CommandMessage(session.newMessage));
+        }
 
         // 保存上下文
         this.logger?.debug(`[MessageEngineContext] 开始保存工作流上下文`);

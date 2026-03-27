@@ -55,7 +55,7 @@ export interface IWorkflowPromptContext {
     /**
      * 消息处理回调列表
      */
-    messageHandles: IMessageHandle[];
+    messageHandle?: IMessageHandle;
     /**
      * 消息通道
      */

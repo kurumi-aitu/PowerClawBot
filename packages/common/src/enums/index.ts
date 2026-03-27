@@ -19,6 +19,10 @@ export enum MessageRole {
      * 工具消息结果
      */
     ToolResult = "tool_result",
+    /**
+     * 命令消息
+     */
+    Command = "command",
 }
 
 
