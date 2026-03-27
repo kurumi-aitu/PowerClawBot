@@ -78,7 +78,7 @@ ${context.toolsManager?.tools.map(tool => `| ${tool.name} | ${tool.describe} |`)
 
 /**
  * 构建消息
- * 
+ *
  * @param context 工作流提示上下文
  * @returns 消息列表
  */
@@ -90,13 +90,19 @@ export function buildMessages(context : IWorkflowPromptContext) : Array<ChatComp
         content: buildSystemPrompt(context)
     })
 
+    let userCount = 0;
+    let assistantCount = 0;
+    let toolCount = 0;
+
     context.messages.forEach(message => {
         if(message.role === MessageRole.User) {
+            userCount++;
             messages.push({
                 role: 'user',
                 content: message.content
             })
         } else if(message.role === MessageRole.Assistant) {
+            assistantCount++;
             const assistantMessage = message as AssistantMessage;
             const msg: ChatCompletionMessageParam = {
                 role: 'assistant',
@@ -114,6 +120,7 @@ export function buildMessages(context : IWorkflowPromptContext) : Array<ChatComp
             }
             messages.push(msg);
         } else if(message.role === MessageRole.ToolResult) {
+            toolCount++;
             const toolMessage = message as ToolResultMessage;
             messages.push({
                 role: 'tool',
@@ -123,6 +130,7 @@ export function buildMessages(context : IWorkflowPromptContext) : Array<ChatComp
         }
     })
 
+    // 注意：这里无法直接输出日志，因为是纯函数。日志已在调用方添加
     return messages;
 }
 

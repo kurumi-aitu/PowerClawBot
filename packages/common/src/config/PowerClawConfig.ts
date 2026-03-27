@@ -5,7 +5,7 @@ import os from "os";
 import { KnowledgeRagConfig } from "./KnowledgeRagConfig";
 
 export class PowerClawConfig {
-    
+
     /**
      * 根目录
      */
@@ -24,6 +24,11 @@ export class PowerClawConfig {
          */
         temperature: 1.1,
     };
+    
+    /**
+     * 是否已加载配置
+     */
+    public isLoaded : boolean = false;
 
     /**
      * 知识检索配置
@@ -45,6 +50,10 @@ export class PowerClawConfig {
             this.rootDir = this.getHomeDir();
         }
         fs.mkdirSync(this.rootDir, { recursive: true });
+        if(!this.isLoaded) {
+            configPath = path.join(this.rootDir, 'config.json');
+            this.loadConfig(configPath);
+        }
     }
 
     /**
@@ -56,6 +65,8 @@ export class PowerClawConfig {
             const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
             this.rootDir = config.rootDir;
             this.useModelContext = config.useModelContext;
+            this.knowledgeRagConfig = config.knowledgeRagConfig;
+            this.isLoaded = true;
         } else {
             this.rootDir = this.getHomeDir();
         }

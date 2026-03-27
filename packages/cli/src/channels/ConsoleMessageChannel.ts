@@ -52,8 +52,10 @@ export class ConsoleMessageChannel implements IMessageChannel {
      * @param message 消息内容
      */
     public async onMessage(message: string): Promise<void> {
+        this.logger?.info(`[ConsoleMessageChannel] 接收到新消息: ${message}`);
         // 生成会话ID（简单使用时间戳）
         const sessionId = Date.now().toString();
+        this.logger?.info(`[ConsoleMessageChannel] 生成会话ID: ${sessionId}`);
         await this.handleUserMessage(message, sessionId);
     }
 
@@ -63,6 +65,8 @@ export class ConsoleMessageChannel implements IMessageChannel {
      * @param sessionId 会话ID
      */
     private async handleUserMessage(message : string, sessionId : string) {
+        this.logger?.info(`[ConsoleMessageChannel] 开始处理用户消息，sessionId: ${sessionId}, message: ${message}`);
+
         const session : MessageSession = {
             sessionId,
             newMessage: message,
@@ -71,7 +75,9 @@ export class ConsoleMessageChannel implements IMessageChannel {
             messageId: message,
         }
 
+        this.logger?.info(`[ConsoleMessageChannel] 创建会话对象成功，准备调用消息引擎`);
         await this.messageEngineContext?.run(session, this);
+        this.logger?.info(`[ConsoleMessageChannel] 消息处理完成`);
     }
 
     /**
@@ -79,7 +85,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
      */
     public async startChannel(): Promise<void> {
         // 检查配置是否存在
-        if (!this.config || this.config.useModelContext.useModels.length === 0) {
+        if (!this.config || !this.config!.isLoaded) {
             await this.runConfigurationFlow();
         }
 
@@ -136,8 +142,6 @@ export class ConsoleMessageChannel implements IMessageChannel {
      * 提示用户选择模型
      */
     private async promptModelSelection(): Promise<any> {
-        await this.message(chalk.cyan("请选择要使用的模型：\n\n"));
-
         const rl = readline.createInterface({
             input: process.stdin,
             output: process.stdout
