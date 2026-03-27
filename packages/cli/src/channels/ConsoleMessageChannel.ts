@@ -105,6 +105,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
 
         // 输入API密钥
         const apiKeys = await this.promptApiKeys();
+        process.stdout.write(chalk.cyan(`您输入的API密钥为：\n${apiKeys.join('\n')}`));
         if (apiKeys.length === 0) {
             await this.error("未提供API密钥，退出配置\n");
             process.exit(1);
@@ -207,6 +208,9 @@ export class ConsoleMessageChannel implements IMessageChannel {
             input: process.stdin,
             output: process.stdout
         });
+
+        // 恢复输入流，因为在promptModelSelection中可能被暂停
+        process.stdin.resume();
 
         return new Promise((resolve) => {
             const askForApiKey = () => {
