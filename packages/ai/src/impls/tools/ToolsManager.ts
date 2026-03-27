@@ -68,6 +68,9 @@ export class ToolsManager implements IToolsManager {
     @autoWired(loggerId)
     private logger: ILogger | undefined;
 
+    /**
+     * MCP管理器
+     */
     private mcpManager : McpManager | undefined;
 
     /**
@@ -142,6 +145,16 @@ export class ToolsManager implements IToolsManager {
             
             this.logger?.info(`Loaded ${this.tools.length} tools from ${this.toolLibrarys.length} libraries`);
             
+            // 开始加载所有 mcps 服务
+            this.logger?.info(`Loading MCP services...`);
+            this.mcpManager = new McpManager(this.config!);
+            await this.mcpManager.loadServices();
+            this.logger?.info(`MCP services loaded successfully`);
+            const libiarys = this.mcpManager.getToolLibrarys();
+            this.toolLibrarys.push(... libiarys);
+            this.tools.push(... libiarys.flatMap(lib => lib.tools));
+            this.logger?.info(`Loaded ${this.tools.length} tools from ${this.toolLibrarys.length} libraries`);
+
         } catch (error) {
             this.logger?.error(`Failed to load tools: ${JSON.stringify(error)}`);
         }
