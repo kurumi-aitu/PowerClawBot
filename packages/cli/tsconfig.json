@@ -13,11 +13,10 @@
     "verbatimModuleSyntax": false,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"],
-      "@/common/*": ["../common/*"]
+      "@/*": ["src/*"]
     }
   },
-  "include": ["src/**/*", "../common/**/*", "test/**/*", "../common/tsconfig.json"],
+  "include": ["src/**/*",  "test/**/*"],
   "exclude": ["node_modules", "dist"],
   "tsc-alias": {
     "verbose": false,

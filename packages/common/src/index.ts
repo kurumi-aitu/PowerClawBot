@@ -24,7 +24,7 @@ export * from './messages/MessageSession';
 export * from './messages/message';
 export * from './interfaces/IToolsLibrary';
 export * from './interfaces/IModel';
-
+export * from './impls/Logger';
 export * from './serverId';
 export * from './datastructs';
 export * from './interfaces/IMessageEngineContext';

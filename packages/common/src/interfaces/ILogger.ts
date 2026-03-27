@@ -10,25 +10,25 @@ export interface ILogger {
      * 记录调试日志
      * @param message 日志消息
      */
-    debug(message : string) : void;
+    debug(...message: any[]) : void;
 
     /**
      * 记录信息日志
      * @param message 日志消息
      */
-    info(message : string) : void;
+    info(...message: any[]) : void;
 
     /**
      * 记录警告日志
      * @param message 日志消息
      */
-    warn(message : string) : void;
+    warn(...message: any[]) : void;
 
     /**
      * 记录错误日志
      * @param message 日志消息
      */
-    error(message : string) : void;
+    error(...message: any[]) : void;
 
 
 }

@@ -4,10 +4,23 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "tsc --build tsconfig_build.json",
+    "prepare": "pnpm run build"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "packageManager": "pnpm@10.31.0"
+  "packageManager": "pnpm@10.31.0",
+  "dependencies": {
+    "@xyxandwxx/common": "file:../common",
+    "@xyxandwxx/ai": "file:../ai",
+    "@xyxandwxx/execute": "file:../execute",
+    "@xyxandwxx/node-manager": "file:../node-manager",
+    "@xyxandwxx/python-manager": "file:../python-manager",
+    "@xyxandwxx/autofac": "latest"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@types/node": "^25.5.0"
+  }
 }

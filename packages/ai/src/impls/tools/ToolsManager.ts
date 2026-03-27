@@ -44,13 +44,14 @@ class ToolsLibrary implements IToolsLibrary {
     async call(toolName: string, args: Map<string, any>): Promise<any> {
         const tool = this.tools.find(t => t.name === toolName);
         if (!tool) {
-            throw new Error(`Tool not found in library ${this.name}: ${toolName}`);
+            throw new Error(`在库 ${this.name} 中未找到工具: ${toolName}`);
         }
         return tool.execute(args);
     }
 }
 
 export class ToolsManager implements IToolsManager {
+    
     
     /**
      * 工具列表
@@ -84,13 +85,13 @@ export class ToolsManager implements IToolsManager {
             const toolsDir = path.join(this.config!.rootDir, 'tools');
             const dirExists = await fs.access(toolsDir).then(() => true).catch(() => false);
             if (!dirExists) {
-                this.logger?.warn(`Tools directory does not exist: ${toolsDir}`);
+                this.logger?.warn(`工具目录不存在: ${toolsDir}`);
                 return;
             }
             
             // 读取工具库目录
             const toolLibraryDirs = await fs.readdir(toolsDir, { withFileTypes: true });
-            this.logger?.info(`Found ${toolLibraryDirs.length} tool libraries in ${toolsDir}`);
+            this.logger?.info(`在 ${toolsDir} 中找到 ${toolLibraryDirs.length} 个工具库`);
             
             for (const dir of toolLibraryDirs) {
                 if (dir.isDirectory()) {
@@ -100,7 +101,7 @@ export class ToolsManager implements IToolsManager {
                     // 检查 tools.json 文件是否存在
                     const toolsJsonExists = await fs.access(toolsJsonPath).then(() => true).catch(() => false);
                     if (!toolsJsonExists) {
-                        this.logger?.warn(`tools.json not found in ${toolLibraryPath}`);
+                        this.logger?.warn(`在 ${toolLibraryPath} 中未找到 tools.json`);
                         continue;
                     }
                     
@@ -121,7 +122,7 @@ export class ToolsManager implements IToolsManager {
                             const scriptPath = path.join(toolLibraryPath, toolConfig.path);
                             const scriptExists = await fs.access(scriptPath).then(() => true).catch(() => false);
                             if (!scriptExists) {
-                                this.logger?.warn(`Tool script not found: ${scriptPath}`);
+                                this.logger?.warn(`工具脚本不存在: ${scriptPath}`);
                                 continue;
                             }
                             
@@ -143,27 +144,38 @@ export class ToolsManager implements IToolsManager {
                 }
             }
             
-            this.logger?.info(`Loaded ${this.tools.length} tools from ${this.toolLibrarys.length} libraries`);
+            this.logger?.info(`从 ${this.toolLibrarys.length} 个库中加载了 ${this.tools.length} 个工具`);
             
             // 开始加载所有 mcps 服务
-            this.logger?.info(`Loading MCP services...`);
+            this.logger?.info(`正在加载 MCP 服务...`);
             this.mcpManager = new McpManager(this.config!);
             await this.mcpManager.loadServices();
-            this.logger?.info(`MCP services loaded successfully`);
+            this.logger?.info(`MCP 服务加载成功`);
             const libiarys = this.mcpManager.getToolLibrarys();
             this.toolLibrarys.push(... libiarys);
             this.tools.push(... libiarys.flatMap(lib => lib.tools));
-            this.logger?.info(`Loaded ${this.tools.length} tools from ${this.toolLibrarys.length} libraries`);
+            this.logger?.info(`从 ${this.toolLibrarys.length} 个库中加载了 ${this.tools.length} 个工具`);
 
         } catch (error) {
-            this.logger?.error(`Failed to load tools: ${JSON.stringify(error)}`);
+            this.logger?.error(`加载工具失败: ${JSON.stringify(error)}`);
         }
     }
 
+    /**
+     * 添加工具库
+     */
+    pushToolLibrary(library: IToolsLibrary): void {
+        this.toolLibrarys.push(library);
+        this.tools.push(... library.tools);
+    }
+
+    /**
+     * 加载工具
+     */
     async getTool(toolName: string): Promise<ITools> {
         const tool = this.tools.find(t => t.name === toolName);
         if (!tool) {
-            throw new Error(`Tool not found: ${toolName}`);
+            throw new Error(`未找到工具: ${toolName}`);
         }
         return tool;
     }
