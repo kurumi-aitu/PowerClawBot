@@ -17,6 +17,7 @@
     "@xyxandwxx/execute": "file:../execute",
     "@xyxandwxx/node-manager": "file:../node-manager",
     "@xyxandwxx/python-manager": "file:../python-manager",
+    "@xyxandwxx/prompt": "file:../prompt",
     "@xyxandwxx/autofac": "latest"
   },
   "devDependencies": {

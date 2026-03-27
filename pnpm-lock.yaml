@@ -97,6 +97,9 @@ importers:
       '@xyxandwxx/node-manager':
         specifier: file:../node-manager
         version: link:../node-manager
+      '@xyxandwxx/prompt':
+        specifier: file:../prompt
+        version: link:../prompt
       '@xyxandwxx/python-manager':
         specifier: file:../python-manager
         version: link:../python-manager

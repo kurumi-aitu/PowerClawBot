@@ -1,10 +1,11 @@
 import { WorkflowMessageContext } from '../../prompt/src/workflow/WorkflowMessageContext';
-import { messageChannelId } from './../../common/src/serverId/index';
-import { agentManagerId, Logger, messageEngineContextId, skillManagerId, toolsManagerId, workflowPromptContextId, workflowPromptContextManagerId } from '@xyxandwxx/common';
+import { agentManagerId, Logger, messageChannelId, messageEngineContextId, modelId, 
+    skillManagerId, toolsManagerId, workflowPromptContextId, workflowPromptContextManagerId } from '@xyxandwxx/common';
 import { standaloneService, SyncDescriptor } from "@xyxandwxx/autofac";
 import { loggerId, LogLevel } from "@xyxandwxx/common";
-import { AgentManager, SkillManager, ToolsManager } from '@xyxandwxx/ai';
+import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
 import { MessageEngineContext } from "@xyxandwxx/execute";
+import { WorkflowPromptContextManager } from "@xyxandwxx/prompt";
 
 
 
@@ -15,8 +16,8 @@ standaloneService.register(skillManagerId, new SyncDescriptor(SkillManager, [], 
 standaloneService.register(toolsManagerId, new SyncDescriptor(ToolsManager, [], true));
 standaloneService.register(workflowPromptContextId, new SyncDescriptor(WorkflowMessageContext, [], true));
 standaloneService.register(messageEngineContextId, new SyncDescriptor(MessageEngineContext, [], true));
-
-
+standaloneService.register(workflowPromptContextManagerId, new SyncDescriptor(WorkflowPromptContextManager, [], true));
+standaloneService.register(modelId, new SyncDescriptor(ModelAI, [], true));
 
 
 

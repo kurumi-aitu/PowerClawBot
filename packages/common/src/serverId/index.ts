@@ -4,6 +4,7 @@ import { IAI } from "@/interfaces/IAI";
 import { ILogger } from "@/interfaces/ILogger";
 import { IMessageChannel } from "@/interfaces/IMessageChannel";
 import { IMessageEngineContext } from "@/interfaces/IMessageEngineContext";
+import { IModel } from "@/interfaces/IModel";
 import { ISkillManager } from "@/interfaces/ISkillManager";
 import { IToolsManager } from "@/interfaces/IToolsManager";
 import { IWorkflowPromptContext } from "@/interfaces/IWorkflowPromptContext";
@@ -24,3 +25,5 @@ export const workflowPromptContextId = createDecorator<IWorkflowPromptContext>('
 export const workflowPromptContextManagerId = createDecorator<IWorkflowPromptContextManager>('workflowPromptContextManager');
 export const messageEngineContextId = createDecorator<IMessageEngineContext>('messageEngineContext');
 export const messageChannelId = createDecorator<IMessageChannel>('messageChannel');
+export const modelId = createDecorator<IModel>('model');
+

@@ -23,6 +23,16 @@ export interface IWorkflowPromptContext {
      */
     messages: BaseMessage[];
     /**
+     * 是否成功
+     */
+    success?: boolean;
+
+    /**
+     * 令牌数
+     */
+    tokens?: number;
+    
+    /**
      * 开始时间
      */
     startTime: number;

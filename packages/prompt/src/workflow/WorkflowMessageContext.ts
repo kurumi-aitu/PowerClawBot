@@ -25,7 +25,14 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
         throw new Error('Method not implemented.');
     }
     
-   
+   /**
+     * 是否成功
+     */
+    public success?: boolean = true;
+    /**
+     * 令牌数
+     */
+    public tokens?: number; 
     /**
      * 系统提示
      */
