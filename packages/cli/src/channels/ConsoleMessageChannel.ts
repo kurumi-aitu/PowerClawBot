@@ -38,7 +38,11 @@ export class ConsoleMessageChannel implements IMessageChannel {
     constructor() {
         // 配置 marked 使用终端渲染器
         this.markdownRenderer = marked;
-        this.markdownRenderer.use(markedTerminal() as any);
+        this.markdownRenderer.use(markedTerminal({
+            // 设置终端宽度，避免异常换行
+            width: process.stdout.columns || 80,
+            reflowText: true,
+        }) as any);
         this.sessionId = Date.now().toString();
     }
 
@@ -61,15 +65,9 @@ export class ConsoleMessageChannel implements IMessageChannel {
      * @param content 消息内容（markdown 格式）
      */
     public async message(content: string): Promise<void> {
-        try {
-            // 将 markdown 内容渲染为终端友好的格式
-            const rendered = await this.markdownRenderer.parse(content);
-            process.stdout.write(rendered);
-        } catch (error) {
-            // 如果渲染失败，降级为直接输出原始内容
-            this.logger?.debug(`[ConsoleMessageChannel] Markdown 渲染失败，使用原始输出: ${error}`);
-            process.stdout.write(content);
-        }
+        // 直接输出内容，因为是流式输出，不适合使用 markdown 渲染
+        // 流式输出每次只传入少量内容（1-2个字），无法正确解析 markdown
+        process.stdout.write(content);
     }
 
     

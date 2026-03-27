@@ -1,0 +1,186 @@
+import { autoWired } from "@xyxandwxx/autofac";
+import { agentManagerId, IAgentManager, ILogger, IMessageHandle, ISkillManager, IToolsManager, IWorkflowPromptContext, loggerId, skillManagerId, toolsManagerId } from "@xyxandwxx/common";
+
+
+
+export class MessageHooker implements IMessageHandle {
+
+    
+    /**
+     * 日志记录器
+     */
+    @autoWired(loggerId)
+    private logger : ILogger | undefined;
+
+    /**
+     * 技能管理器
+     */
+    @autoWired(skillManagerId)
+    private skillManager : ISkillManager | undefined;
+
+    /**
+     * 代理管理器
+     */
+    @autoWired(agentManagerId)
+    private agentManager : IAgentManager | undefined;
+
+    /**
+     * 工具管理器
+     */
+    @autoWired(toolsManagerId)   
+    private toolsManager : IToolsManager | undefined;
+
+    /**
+     * 处理用户消息
+     * @param message 用户消息内容
+     * @param context 工作流上下文
+     */
+    async onUserMessage(message: String, context: IWorkflowPromptContext): Promise<boolean> {
+        const trimmedMessage = message.trim();
+
+        // 处理 /skills 命令
+        if (trimmedMessage === '/skills') {
+            await this.handleSkillsCommand(context);
+            return true;
+        }
+
+        // 处理 /tools 命令
+        if (trimmedMessage === '/tools') {
+            await this.handleToolsCommand(context);
+            return true;
+        }
+
+        // 处理 /agents 命令
+        if (trimmedMessage === '/agents') {
+            await this.handleAgentsCommand(context);
+            return true;
+        }
+
+        // 处理 /execute 命令
+        if (trimmedMessage.startsWith('/execute ')) {
+            await this.handleExecuteCommand(trimmedMessage, context);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 处理 /skills 命令
+     */
+    private async handleSkillsCommand(context: IWorkflowPromptContext): Promise<void> {
+        if (!this.skillManager) {
+            await context.messageChannel?.message('技能管理器未初始化');
+            return;
+        }
+
+        const skills = this.skillManager?.skills || [];
+
+        if (skills.length === 0) {
+            await context.messageChannel?.message('暂无可用技能');
+            return;
+        }
+
+        let markdown = '| 技能名称 | 技能描述 |\n';
+        markdown += '|----------|----------|\n';
+
+        for (const skill of skills) {
+            const name = skill.name || '未命名';
+            const description = skill.describe || '无描述';
+            markdown += `| ${name} | ${description} |\n`;
+        }
+
+        await context.messageChannel?.message(markdown);
+    }
+
+    /**
+     * 处理 /tools 命令
+     */
+    private async handleToolsCommand(context: IWorkflowPromptContext): Promise<void> {
+        if (!this.toolsManager) {
+            await context.messageChannel?.message('工具管理器未初始化');
+            return;
+        }
+
+        const tools = this.toolsManager?.tools || [];
+
+        if (tools.length === 0) {
+            await context.messageChannel?.message('暂无可用工具');
+            return;
+        }
+
+        let markdown = '| 工具名称 | 工具描述 |\n';
+        markdown += '|----------|----------|\n';
+
+        for (const tool of tools) {
+            const name = tool.name || '未命名';
+            const description = tool.describe || '无描述';
+            markdown += `| ${name} | ${description} |\n`;
+        }
+
+        await context.messageChannel?.message(markdown);
+    }
+
+    /**
+     * 处理 /agents 命令
+     */
+    private async handleAgentsCommand(context: IWorkflowPromptContext): Promise<void> {
+        if (!this.agentManager) {
+            await context.messageChannel?.message('代理管理器未初始化');
+            return;
+        }
+
+        const agents = this.agentManager?.agents || [];
+
+        if (agents.length === 0) {
+            await context.messageChannel?.message('暂无可用代理');
+            return;
+        }
+
+        let markdown = '| 代理名称 | 代理描述 |\n';
+        markdown += '|----------|----------|\n';
+
+        for (const agent of agents) {
+            const name = agent.name || '未命名';
+            const description = agent.describe || '无描述';
+            markdown += `| ${name} | ${description} |\n`;
+        }
+
+        await context.messageChannel?.message(markdown);
+    }
+
+    /**
+     * 处理 /execute 命令
+     */
+    private async handleExecuteCommand(message: string, context: IWorkflowPromptContext): Promise<void> {
+        // 解析命令: /execute <toolName> <args>
+        const parts = message.substring(9).trim().split(/\s+/);
+
+        if (parts.length === 0 || parts[0] === '') {
+            await context.messageChannel?.message('请指定要执行的工具名称\n用法: /execute <toolName> <args>');
+            return;
+        }
+
+        const toolName = parts[0];
+        const args = parts.slice(1).join(' ');
+
+        try {
+            this.logger?.info(`执行工具: ${toolName}, 参数: ${args}`);
+
+            const result = await context.callTool(toolName, JSON.parse(args) as Map<string, any>);
+
+            let markdown = `## 工具执行结果\n\n`;
+            markdown += `**工具名称:** ${toolName}\n\n`;
+            markdown += `**执行参数:** ${args || '无'}\n\n`;
+            markdown += `**执行结果:**\n\n\`\`\`\n${JSON.stringify(result, null, 2)}\n\`\`\``;
+
+            await context.messageChannel?.message(markdown);
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            this.logger?.error(`工具执行失败: ${errorMessage}`);
+            await context.messageChannel?.message(`工具执行失败: ${errorMessage}`);
+        }
+    }
+
+
+  
+}
