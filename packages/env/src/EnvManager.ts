@@ -53,13 +53,15 @@ export class EnvManager implements IProcessEnvManager {
         const envDir = path.join(this.config!.rootDir, 'envs');
 
         if(!this.pythonManager) {
-            this.pythonManager = new PythonVersionManager(path.join(envDir, 'python'));
+            this.pythonManager = new PythonVersionManager(path.join(envDir, 'python'), 'https://gitee.com/haogooder/uv/releases/download',
+                'https://pypi.tuna.tsinghua.edu.cn/simple', 'https://cnb.cool/astral-sh/python-build-standalone');
             await this.pythonManager.init();
             this.defaultPythonVersion = await this.pythonManager.installLatestLTS();
         }
         if(!this.nodeManager) {
             const nvmConfig : NVMConfig = {
                 rootDir: path.join(envDir, 'node'),
+                baseUrl: 'https://mirrors.huaweicloud.com/nodejs/'
             };
             this.nodeManager = new NodeManager(nvmConfig);
             await this.nodeManager.initialize();

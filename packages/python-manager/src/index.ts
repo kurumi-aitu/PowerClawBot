@@ -9,8 +9,15 @@ export class PythonVersionManager {
      */
     public uvManager: UvManager;
 
-    constructor(rootDir: string = process.cwd(), baseUrl?: string, indexUrl?: string) {
-        this.uvManager = new UvManager(rootDir, baseUrl, indexUrl);
+    /**
+     * 初始化 Python 版本管理器
+     * @param rootDir 环境根目录
+     * @param baseUrl uv 下载地址
+     * @param indexUrl pypi 索引地址
+     * @param UV_PYTHON_INSTALL_MIRROR uv 安装镜像地址
+     */
+    constructor(rootDir: string = process.cwd(), baseUrl?: string, indexUrl?: string, UV_PYTHON_INSTALL_MIRROR?: string) {
+        this.uvManager = new UvManager(rootDir, baseUrl, indexUrl, UV_PYTHON_INSTALL_MIRROR);
     }
 
     async init(): Promise<void> {

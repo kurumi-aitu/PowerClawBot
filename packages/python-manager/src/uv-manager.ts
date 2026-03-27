@@ -43,12 +43,18 @@ export class UvManager {
    */
   private indexUrl?: string;
 
-  constructor(rootDir: string = process.cwd(), private baseUrl?: string, indexUrl?: string) {
+  /**
+   * uv 安装镜像地址
+   */
+  private UV_PYTHON_INSTALL_MIRROR?: string;
+
+  constructor(rootDir: string = process.cwd(), private baseUrl?: string, indexUrl?: string, UV_PYTHON_INSTALL_MIRROR?: string) {
     this.uvDir = path.join(rootDir, 'uv');
     this.cacheDir = path.join(rootDir, 'uv_cache');
     this.pythonDir = path.join(rootDir, 'python');
     this.toolDir = path.join(rootDir, 'uv_tool');
     this.indexUrl = indexUrl;
+    this.UV_PYTHON_INSTALL_MIRROR = UV_PYTHON_INSTALL_MIRROR;
   }
 
   private getBaseUrl(): string {
@@ -241,6 +247,7 @@ export class UvManager {
 $env:UV_CACHE_DIR="${this.cacheDir}"; 
 $env:UV_TOOL_DIR="${this.toolDir}"; 
 $env:UV_PYTHON_INSTALL_DIR="${this.pythonDir}"; 
+$env:UV_PYTHON_INSTALL_MIRROR="${this.UV_PYTHON_INSTALL_MIRROR || ''}"; 
 ${this.indexUrl ? `$env:UV_INDEX_URL="${this.indexUrl}";` : ''} 
 uv ${command}
 `;
@@ -249,6 +256,7 @@ uv ${command}
 export UV_CACHE_DIR="${this.cacheDir}"
 export UV_TOOL_DIR="${this.toolDir}"
 export UV_PYTHON_INSTALL_DIR="${this.pythonDir}"
+export UV_PYTHON_INSTALL_MIRROR="${this.UV_PYTHON_INSTALL_MIRROR || ''}"
 ${this.indexUrl ? `export UV_INDEX_URL="${this.indexUrl}"` : ''}
 uv ${command}
 `;
