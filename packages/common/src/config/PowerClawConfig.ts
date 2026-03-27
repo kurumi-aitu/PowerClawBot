@@ -42,8 +42,9 @@ export class PowerClawConfig {
         this.loadConfig(configPath);
         // @ts-ignore
         if(this.rootDir === undefined) {
-            this.rootDir = this.getHomeDir();
+            this.rootDir = path.join(this.getHomeDir(), '.power-claw-bot');
         }
+        console.log(`rootDir: ${this.rootDir}`);
     }
 
     /**

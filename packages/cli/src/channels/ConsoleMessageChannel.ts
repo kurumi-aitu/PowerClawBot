@@ -2,6 +2,7 @@ import { autoWired } from "@xyxandwxx/autofac";
 import { IMessageChannel, IMessageEngineContext, IWorkflowPromptContextManager, messageEngineContextId, MessageSession, PowerClawConfig, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
 import { staticModelInfos } from "@xyxandwxx/common";
 import * as readline from "readline";
+import chalk from "chalk";
 
 
 export class ConsoleMessageChannel implements IMessageChannel {
@@ -22,14 +23,14 @@ export class ConsoleMessageChannel implements IMessageChannel {
      * @param error 错误内容
      */
     public async error(error: string): Promise<void> {
-        process.stderr.write(error);
+        process.stderr.write(chalk.red(error));
     }
     
     /**
      * 发送一条完成消息
      */
     public async done(): Promise<void> {
-        process.stdout.write("\n-------------------------------完成---------------------------------\n");
+        process.stdout.write(chalk.green("\n-------------------------------完成---------------------------------\n"));
     }
     /**
      * 发送一条消息
@@ -92,8 +93,8 @@ export class ConsoleMessageChannel implements IMessageChannel {
      * 运行配置流程
      */
     private async runConfigurationFlow(): Promise<void> {
-        await this.message("欢迎使用 Power Claw Bot！");
-        await this.message("让我们开始配置...\n\n");
+        await this.message(chalk.blue("欢迎使用 Power Claw Bot！\n"));
+        await this.message(chalk.blue("让我们开始配置...\n\n"));
 
         // 选择模型
         const selectedModel = await this.promptModelSelection();
@@ -118,21 +119,17 @@ export class ConsoleMessageChannel implements IMessageChannel {
 
             // 保存配置
             await this.config.saveConfig();
-            await this.message("配置已保存！\n\n");
+            await this.message(chalk.green("配置已保存！\n\n"));
         }
 
-        await this.message("配置完成，开始对话...\n\n");
+        await this.message(chalk.green("配置完成，开始对话...\n\n"));
     }
 
     /**
      * 提示用户选择模型
      */
     private async promptModelSelection(): Promise<any> {
-        await this.message("请选择要使用的模型：\n");
-
-        staticModelInfos.forEach((model, index) => {
-            process.stdout.write(`${index + 1}. ${model.id} - ${model.description} (${model.companyName})\n`);
-        });
+        await this.message(chalk.cyan("请选择要使用的模型：\n\n"));
 
         const rl = readline.createInterface({
             input: process.stdin,
@@ -140,15 +137,64 @@ export class ConsoleMessageChannel implements IMessageChannel {
         });
 
         return new Promise((resolve) => {
-            rl.question("请输入模型编号：", (answer) => {
-                rl.close();
-                const index = parseInt(answer) - 1;
-                if (index >= 0 && index < staticModelInfos.length) {
-                    resolve(staticModelInfos[index]);
-                } else {
+            let currentIndex = 0;
+            
+            // 显示模型列表
+            const displayModels = () => {
+                // 清空当前行
+                readline.cursorTo(process.stdout, 0);
+                readline.clearScreenDown(process.stdout);
+                
+                process.stdout.write(chalk.cyan("请选择要使用的模型：\n\n"));
+                
+                staticModelInfos.forEach((model, index) => {
+                    if (index === currentIndex) {
+                        // 高亮显示当前选中的模型
+                        process.stdout.write(chalk.bgBlue.white(`> ${index + 1}. ${model.id} - ${model.description} (${model.companyName})\n`));
+                    } else {
+                        process.stdout.write(`${index + 1}. ${model.id} - ${model.description} (${model.companyName})\n`);
+                    }
+                });
+                
+                process.stdout.write(chalk.yellow("\n使用方向键上下选择，按Enter确认\n"));
+            };
+
+            // 启用原始模式以捕获方向键
+            process.stdin.setRawMode(true);
+            process.stdin.resume();
+
+            // 处理输入
+            process.stdin.on('data', (key) => {
+                const keyStr = key.toString();
+                
+                // 方向键上
+                if (keyStr === '\u001B[A') {
+                    currentIndex = (currentIndex - 1 + staticModelInfos.length) % staticModelInfos.length;
+                    displayModels();
+                }
+                // 方向键下
+                else if (keyStr === '\u001B[B') {
+                    currentIndex = (currentIndex + 1) % staticModelInfos.length;
+                    displayModels();
+                }
+                // Enter键确认
+                else if (keyStr === '\n' || keyStr === '\r') {
+                    process.stdin.setRawMode(false);
+                    process.stdin.pause();
+                    rl.close();
+                    resolve(staticModelInfos[currentIndex]);
+                }
+                // ESC键取消
+                else if (keyStr === '\u001B') {
+                    process.stdin.setRawMode(false);
+                    process.stdin.pause();
+                    rl.close();
                     resolve(null);
                 }
             });
+
+            // 初始显示
+            displayModels();
         });
     }
 
@@ -164,27 +210,27 @@ export class ConsoleMessageChannel implements IMessageChannel {
 
         return new Promise((resolve) => {
             const askForApiKey = () => {
-                rl.question("请输入API密钥（输入'q'退出）：", (answer) => {
+                rl.question(chalk.yellow("请输入API密钥（输入'q'退出）："), (answer) => {
                     if (answer.toLowerCase() === 'q') {
                         if (apiKeys.length > 0) {
                             rl.close();
                             resolve(apiKeys);
                         } else {
-                            process.stdout.write("至少需要提供一个API密钥\n");
+                            process.stdout.write(chalk.red("至少需要提供一个API密钥\n"));
                             askForApiKey();
                         }
                     } else if (answer.trim()) {
                         apiKeys.push(answer.trim());
-                        process.stdout.write("API密钥已添加\n");
+                        process.stdout.write(chalk.green("API密钥已添加\n"));
                         askForApiKey();
                     } else {
-                        process.stdout.write("API密钥不能为空\n");
+                        process.stdout.write(chalk.red("API密钥不能为空\n"));
                         askForApiKey();
                     }
                 });
             };
 
-            process.stdout.write("请输入API密钥，至少提供一个。输入'q'完成添加\n");
+            process.stdout.write(chalk.cyan("请输入API密钥，至少提供一个。输入'q'完成添加\n"));
             askForApiKey();
         });
     }
