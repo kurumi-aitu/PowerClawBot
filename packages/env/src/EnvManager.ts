@@ -15,7 +15,7 @@ export class EnvManager implements IProcessEnvManager {
      * 环境配置
      */
     @autoWired(powerClawConfigId)
-    private config : PowerClawConfig | undefined;
+    public config : PowerClawConfig | undefined;
     /**
      * Python版本管理器
      */
