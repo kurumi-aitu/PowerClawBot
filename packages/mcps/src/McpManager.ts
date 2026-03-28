@@ -1,4 +1,5 @@
-import { ILogger, IToolsLibrary, PowerClawConfig } from "@xyxandwxx/common";
+import { autoWired } from '@xyxandwxx/autofac';
+import { ILogger, IToolsLibrary, loggerId, PowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
 import { MCPClient, MCPClientConfig, MCPClientFactory } from "./mcps";
 import path from "path";
 import fs from "fs";
@@ -13,30 +14,24 @@ export class McpManager {
      /**
       * MCP 服务配置
       */
-    private config : PowerClawConfig;
+     @autoWired(powerClawConfigId)
+    private config : PowerClawConfig | undefined;
     /**
      * 日志记录器
      */
-    private logger : ILogger;
+    @autoWired(loggerId)
+    private logger : ILogger | undefined;
 
-    /**
-     * MCP 客户端管理器
-     * @param config 配置
-     */
-    constructor(config : PowerClawConfig, logger : ILogger) {
-        this.config = config;
-        this.logger = logger;
-    }
 
     /**
      * 加载所有的 MCP 客户端
      */
     public async loadServices() : Promise<void> {
-        const mcpDir = path.join(this.config.rootDir, 'mcps');
+        const mcpDir = path.join(this.config!.rootDir, 'mcps');
         const configPath = path.join(mcpDir, 'mcp.json');
 
         if (!fs.existsSync(configPath)) {
-            this.logger.warn(`MCP 配置文件不存在: ${configPath}`);
+            this.logger?.warn(`MCP 配置文件不存在: ${configPath}`);
             return;
         }
 
@@ -45,7 +40,7 @@ export class McpManager {
             const mcpConfig = JSON.parse(configContent);
 
             if (!mcpConfig.mcpServers || typeof mcpConfig.mcpServers !== 'object') {
-                this.logger.error('MCP 配置文件格式错误: 缺少 mcpServers 字段');
+                this.logger?.error('MCP 配置文件格式错误: 缺少 mcpServers 字段');
                 return;
             }
 
@@ -58,13 +53,13 @@ export class McpManager {
                     const client = MCPClientFactory.createClient(mcpDir, config);
                     await client.connect();
                     this.clients.set(serverName, client);
-                    this.logger.info(`MCP 客户端已加载: ${serverName}`);
+                    this.logger?.info(`MCP 客户端已加载: ${serverName}`);
                 } catch (error) {
-                    this.logger.error(`加载 MCP 客户端失败 ${serverName}:`, error);
+                    this.logger?.error(`加载 MCP 客户端失败 ${serverName}:`, error);
                 }
             }
         } catch (error) {
-            this.logger.error('解析 MCP 配置文件失败:', error);
+            this.logger?.error('解析 MCP 配置文件失败:', error);
         }
     }
 
@@ -102,7 +97,7 @@ export class McpManager {
         for (const [name, client] of this.clients.entries()) {
             disconnectPromises.push(
                 client.disconnect().catch(error => {
-                    this.logger.error(`断开客户端连接失败 ${name}:`, error);
+                    this.logger?.error(`断开客户端连接失败 ${name}:`, error);
                 })
             );
         }

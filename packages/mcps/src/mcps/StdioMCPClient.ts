@@ -20,6 +20,7 @@ export class StdioMCPClient extends BaseMCPClient {
             env: {
                 ...process.env,
             },
+            
         };
 
         return new StdioClientTransport(serverParams);

@@ -10,6 +10,7 @@ import { EnvProcess } from "./EnvProcess";
  * 环境管理器
  */
 export class EnvManager implements IProcessEnvManager {
+    
 
     /**
      * 环境配置
@@ -118,6 +119,13 @@ export class EnvManager implements IProcessEnvManager {
      */
     async runShellCommand(command: string, shell?: string): Promise<string> {
         return await EnvProcess.runShell(command, [], shell);
+    }
+
+    public joinPythonPATH(PATH?: string, version?: string): string {
+        
+    }
+    public joinNodePATH(PATH?: string, version?: string): string {
+        
     }
    
 }

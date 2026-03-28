@@ -33,7 +33,21 @@ export interface IProcessEnvManager {
      * @returns 脚本执行结果
      */
     runShellCommand(command: string, shell?: string): Promise<string>;
+    
+    /**
+     * 合并Python环境变量
+     * @param PATH 环境变量
+     * @param version Python版本
+     * @returns 合并后的环境变量
+     */
+    joinPythonPATH(PATH?: string, version?: string): string;
 
-
+    /**
+     * 合并Node.js环境变量
+     * @param PATH 环境变量
+     * @param version Node.js版本
+     * @returns 合并后的环境变量
+     */
+    joinNodePATH(PATH?: string, version?: string): string;
 }
 
