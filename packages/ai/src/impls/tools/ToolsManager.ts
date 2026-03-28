@@ -85,8 +85,8 @@ export class ToolsManager implements IToolsManager {
             const toolsDir = path.join(this.config!.rootDir, 'tools');
             const dirExists = await fs.access(toolsDir).then(() => true).catch(() => false);
             if (!dirExists) {
-                this.logger?.warn(`工具目录不存在: ${toolsDir}`);
-                return;
+                await fs.mkdir(toolsDir, { recursive: true });
+                this.logger?.info(`创建工具目录: ${toolsDir}`);
             }
             
             // 读取工具库目录
@@ -164,7 +164,7 @@ export class ToolsManager implements IToolsManager {
     /**
      * 添加工具库
      */
-    pushToolLibrary(library: IToolsLibrary): void {
+    public pushToolLibrary(library: IToolsLibrary): void {
         this.toolLibrarys.push(library);
         this.tools.push(... library.tools);
     }

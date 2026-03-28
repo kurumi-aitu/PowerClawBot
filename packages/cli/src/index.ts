@@ -31,15 +31,19 @@ standaloneService.register(powerClawConfigId, new SyncDescriptor(PowerClawConfig
 standaloneService.register(envManagerId, new SyncDescriptor(EnvManager, [], true));
 standaloneService.register(messageHandleId, new SyncDescriptor(MessageHooker, [], true));
 
-
-
 standaloneService.startService();
 
-const rootDir = 'F:\\workspace\\nodejs\\power-claw-bot\\packages\\cli\\test_data';
+(async () =>{
+    await (standaloneService.get(toolsManagerId) as ToolsManager).loadToolsToMemory();
+    await (standaloneService.get(agentManagerId) as AgentManager).loadAgentsToMemory();
+    await (standaloneService.get(skillManagerId) as SkillManager).loadSkillsToMemory();
+    await (standaloneService.get(envManagerId) as EnvManager).init();
 
-
-const channel = standaloneService.get(messageChannelId);
-channel.startChannel();
+    // const rootDir = 'F:\\workspace\\nodejs\\power-claw-bot\\packages\\cli\\test_data';
+    console.log('环境管理器初始化完成!');
+    const channel = standaloneService.get(messageChannelId);
+    channel.startChannel();
+})()
 
 
 

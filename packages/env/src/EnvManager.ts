@@ -44,7 +44,7 @@ export class EnvManager implements IProcessEnvManager {
     /**
      * 初始化环境管理器
      */
-    private async init() : Promise<void> {
+    public async init() : Promise<void> {
         if (!this.config) {
             throw new Error('PowerClawConfig is not initialized');
         }
@@ -57,6 +57,7 @@ export class EnvManager implements IProcessEnvManager {
                 'https://pypi.tuna.tsinghua.edu.cn/simple', 'https://mirrors.ustc.edu.cn/github-release/astral-sh/python-build-standalone/');
             await this.pythonManager.init();
             this.defaultPythonVersion = await this.pythonManager.installLatestLTS();
+            this.logger?.info(`默认Python版本信息 : `, this.defaultPythonVersion);
         }
         if(!this.nodeManager) {
             const nvmConfig : NVMConfig = {
@@ -67,6 +68,7 @@ export class EnvManager implements IProcessEnvManager {
             await this.nodeManager.initialize();
             const defaultNode = await this.nodeManager.installDefault();
             this.defaultNodeVersion = defaultNode;
+            this.logger?.info(`默认Node版本信息 : `, this.defaultNodeVersion);
         }
     }
 

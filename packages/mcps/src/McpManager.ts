@@ -1,4 +1,4 @@
-import { IToolsLibrary, PowerClawConfig } from "@xyxandwxx/common";
+import { ILogger, IToolsLibrary, PowerClawConfig } from "@xyxandwxx/common";
 import { MCPClient, MCPClientConfig, MCPClientFactory } from "./mcps";
 import path from "path";
 import fs from "fs";
@@ -14,13 +14,18 @@ export class McpManager {
       * MCP 服务配置
       */
     private config : PowerClawConfig;
+    /**
+     * 日志记录器
+     */
+    private logger : ILogger;
 
     /**
      * MCP 客户端管理器
      * @param config 配置
      */
-    constructor(config : PowerClawConfig) {
+    constructor(config : PowerClawConfig, logger : ILogger) {
         this.config = config;
+        this.logger = logger;
     }
 
     /**
