@@ -373,6 +373,9 @@ importers:
       '@element-plus/icons-vue':
         specifier: ^2.3.2
         version: 2.3.2(vue@3.5.30(typescript@5.9.3))
+      '@xyxandwxx/common':
+        specifier: file:../common
+        version: link:../common
       axios:
         specifier: ^1.7.9
         version: 1.13.6

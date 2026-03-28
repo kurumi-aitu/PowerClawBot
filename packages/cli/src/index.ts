@@ -7,13 +7,15 @@ import { agentManagerId, Logger, messageChannelId, messageEngineContextId, model
     PowerClawConfig, 
     powerClawConfigId, 
     skillManagerId, toolsManagerId, workflowPromptContextId, workflowPromptContextManagerId, loggerId, LogLevel, 
-    envManagerId} from '@xyxandwxx/common';
+    envManagerId,
+    messageHandleId} from '@xyxandwxx/common';
 import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
 import { MessageEngineContext } from "@xyxandwxx/execute";
 import { WorkflowMessageContext, WorkflowPromptContextManager } from "@xyxandwxx/prompt";
 import { ConsoleMessageChannel } from './channels/ConsoleMessageChannel';
 import { CliLogger } from './logger';
 import { EnvManager } from '@xyxandwxx/env';
+import { MessageHooker } from '@xyxandwxx/prompt';
 
 
 standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true))
@@ -27,6 +29,7 @@ standaloneService.register(workflowPromptContextManagerId, new SyncDescriptor(Wo
 standaloneService.register(modelId, new SyncDescriptor(ModelAI, [], true));
 standaloneService.register(powerClawConfigId, new SyncDescriptor(PowerClawConfig, [], true));
 standaloneService.register(envManagerId, new SyncDescriptor(EnvManager, [], true));
+standaloneService.register(messageHandleId, new SyncDescriptor(MessageHooker, [], true));
 
 
 

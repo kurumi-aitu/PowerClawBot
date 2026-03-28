@@ -9,6 +9,11 @@ export interface IMessageChannel {
     startChannel() : Promise<void>;
 
     /**
+     * ai 一次回答结束
+     */
+    onceDone() : Promise<void>;
+
+    /**
      * 发送一条消息
      * @param message 消息内容
      */
