@@ -119,6 +119,9 @@ export class NodeManager {
         await fs.ensureDir(this.nvmDir);
         await fs.ensureDir(this.nodeDir);
         await fs.ensureDir(this.tempDir);
+
+        // 初始化版本缓存
+        this.versionCache = await this.listAllVersions();
     }
     
     /**
@@ -138,36 +141,17 @@ export class NodeManager {
     async listAllVersions(): Promise<NodeVersion[]> {
         const allVersions = await this.getAllVersions();
         const installedVersions = await this.getInstalledVersions();
-        const installedVersionSet = new Set(installedVersions.map(v => v.version));
+        // 转换到 Map<string, NodeVersion>
+        const installedVersionMap = new Map(installedVersions.map(v => [v.version, v]));
         const platform = this.getPlatform();
         
         return allVersions.map((item: any) => {
-        const isInstalled = installedVersionSet.has(item.version);
-        const versionPath = isInstalled ? path.join(this.nodeDir, item.version) : undefined;
-        
-        let npmPath: string | undefined;
-        let npxPath: string | undefined;
-        
-        if (isInstalled && versionPath) {
-            if (platform === 'win32') {
-            npmPath = path.join(versionPath, 'npm');
-            npxPath = path.join(versionPath, 'npx');
+            const isInstalled = installedVersionMap.has(item.version);
+            if(isInstalled) {
+                return installedVersionMap.get(item.version) as NodeVersion;
             } else {
-            npmPath = path.join(versionPath, 'bin', 'npm');
-            npxPath = path.join(versionPath, 'bin', 'npx');
+                return item;
             }
-        }
-        
-        return {
-            version: item.version,
-            lts: item.lts !== false,
-            date: item.date,
-            files: item.files,
-            installed: isInstalled,
-            path: versionPath,
-            npmPath,
-            npxPath
-        };
         });
     }
 
@@ -333,9 +317,9 @@ export class NodeManager {
     /**
      * 获取指定版本的路径
      */
-    getVersionPath(version: string): string {
+    getVersionPath(version: string): NodeVersion | undefined {
         const normalizedVersion = this.normalizeVersion(version);
-        return path.join(this.nodeDir, normalizedVersion);
+        return this.versionCache.find(item => item.version === normalizedVersion) as NodeVersion | undefined;
     }
 
     /**
@@ -447,21 +431,25 @@ export class NodeManager {
     /**
      * 安装指定版本的 Node.js
      */
-    async install(version: string): Promise<string> {
+    async install(version: string): Promise<NodeVersion> {
         const normalizedVersion = this.normalizeVersion(version);
-        const versionPath = this.getVersionPath(version);
+        const nodeVersion = this.getVersionPath(version);
 
-        if (await fs.pathExists(versionPath)) {
+        if(!nodeVersion) {
+            throw new Error(`版本 ${normalizedVersion} 不存在`);
+        }
+
+        if (nodeVersion.installed) {
             console.log(`版本 ${normalizedVersion} 已经安装`);
-            return versionPath;
+            return nodeVersion;
         }
 
         console.log(`开始安装 Node.js ${normalizedVersion}...`);
-
         try {
             const downloadUrl = await this.getDownloadUrl(version.replace('v', ''));
             const fileName = path.basename(downloadUrl);
             const tempFilePath = path.join(this.tempDir, fileName);
+            const versionPath = path.join(this.nodeDir, normalizedVersion);
 
             console.log(`下载地址: ${downloadUrl}`);
             await this.downloadWithProgress(downloadUrl, tempFilePath);
@@ -475,7 +463,39 @@ export class NodeManager {
             await fs.remove(tempFilePath);
 
             console.log(`✓ Node.js ${normalizedVersion} 安装成功`);
-            return versionPath;
+
+            // 更新版本缓存，标记为已安装并设置路径
+            const platform = this.getPlatform();
+            let nodePath: string;
+            let npmPath: string;
+            let npxPath: string;
+
+            if (platform === 'win32') {
+                nodePath = path.join(versionPath, 'node.exe');
+                npmPath = path.join(versionPath, 'npm');
+                npxPath = path.join(versionPath, 'npx');
+            } else {
+                nodePath = path.join(versionPath, 'bin', 'node');
+                npmPath = path.join(versionPath, 'bin', 'npm');
+                npxPath = path.join(versionPath, 'bin', 'npx');
+            }
+
+            const updatedVersion: NodeVersion = {
+                ...nodeVersion,
+                installed: true,
+                nodeDir: versionPath,
+                path: nodePath,
+                npmPath,
+                npxPath
+            };
+
+            // 更新缓存中的版本信息
+            const index = this.versionCache.findIndex(v => v.version === normalizedVersion);
+            if (index !== -1) {
+                this.versionCache[index] = updatedVersion;
+            }
+
+            return updatedVersion;
         } catch (error) {
             console.error(`安装失败:`, error);
             throw error;
@@ -486,7 +506,7 @@ export class NodeManager {
      * 安装默认的 LTS 版本
      * 如果安装失败，会自动尝试前一个 LTS 版本，直到成功或没有可尝试的版本
      */
-    async installDefault(): Promise<string> {
+    async installDefault(): Promise<NodeVersion> {
         const allVersions = await this.listAllVersions();
         const ltsVersions = allVersions.filter(v => v.lts);
 
@@ -519,14 +539,28 @@ export class NodeManager {
      */
     async uninstall(version: string): Promise<void> {
         const normalizedVersion = this.normalizeVersion(version);
-        const versionPath = this.getVersionPath(version);
+        const nodeVersion = this.getVersionPath(version);
 
-        if (!await fs.pathExists(versionPath)) {
+        if (!nodeVersion || !nodeVersion.installed || !nodeVersion.nodeDir) {
             console.log(`版本 ${normalizedVersion} 未安装`);
             return;
         }
 
-        await fs.remove(versionPath);
+        await fs.remove(nodeVersion.nodeDir);
+
+        // 更新缓存中的版本信息
+        const index = this.versionCache.findIndex(v => v.version === normalizedVersion);
+        if (index !== -1) {
+            this.versionCache[index] = {
+                ...this.versionCache[index],
+                installed: false,
+                nodeDir: undefined,
+                path: undefined,
+                npmPath: undefined,
+                npxPath: undefined
+            };
+        }
+
         console.log(`✓ 已删除版本 ${normalizedVersion}`);
     }
 
@@ -638,20 +672,13 @@ export class NodeManager {
      */
     async runScript(version: string, scriptPath: string, args: string[] = []): Promise<void> {
         const normalizedVersion = this.normalizeVersion(version);
-        const versionPath = this.getVersionPath(version);
+        const nodeVersion = this.getVersionPath(version);
 
-        if (!await fs.pathExists(versionPath)) {
+        if (!nodeVersion || !nodeVersion.installed || !nodeVersion.path) {
             throw new Error(`版本 ${normalizedVersion} 未安装`);
         }
 
-        const platform = this.getPlatform();
-        let nodeExecutable: string;
-
-        if (platform === 'win32') {
-            nodeExecutable = path.join(versionPath, 'node.exe');
-        } else {
-            nodeExecutable = path.join(versionPath, 'bin', 'node');
-        }
+        const nodeExecutable = nodeVersion.path;
 
         if (!await fs.pathExists(nodeExecutable)) {
             throw new Error(`Node.js 可执行文件未找到: ${nodeExecutable}`);

@@ -1,8 +1,8 @@
 import { autoWired } from "@xyxandwxx/autofac";
 import { ILogger, IProcessEnvManager, loggerId, PowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
 import path from "node:path";
-import { PythonVersionManager } from "@xyxandwxx/python-manager";
-import { NodeManager, NVMConfig } from "@xyxandwxx/node-manager";
+import { InstalledPython, PythonVersion, PythonVersionManager } from "@xyxandwxx/python-manager";
+import { NodeManager, NodeVersion, NVMConfig } from "@xyxandwxx/node-manager";
 import { EnvProcess } from "./EnvProcess";
 
 
@@ -34,12 +34,12 @@ export class EnvManager implements IProcessEnvManager {
     /**
      * 默认Python版本
      */
-    private defaultPythonVersion : string | undefined;
+    private defaultPythonVersion : InstalledPython | undefined;
 
     /**
      * 默认Node版本
      */
-    private defaultNodeVersion : string | undefined;
+    private defaultNodeVersion : NodeVersion | undefined;
     
     /**
      * 初始化环境管理器
@@ -65,17 +65,18 @@ export class EnvManager implements IProcessEnvManager {
             };
             this.nodeManager = new NodeManager(nvmConfig);
             await this.nodeManager.initialize();
-            this.defaultNodeVersion = await this.nodeManager.installDefault();
+            const defaultNode = await this.nodeManager.installDefault();
+            this.defaultNodeVersion = defaultNode;
         }
     }
 
     async runShellWithPythonEnv(command: string, args?: string[], shell?: string, version?: string): Promise<string> {
         await this.init();
         if(!version) {
-            version = this.defaultPythonVersion;
+            version = this.defaultPythonVersion?.version;
         }
         if(!version) {
-            version = await this.pythonManager!.installLatestLTS();
+            version = (await this.pythonManager!.installLatestLTS()).version;
         }
         await this.pythonManager!.installPythonVersion(version);
         const pythonExec = await this.pythonManager!.getPythonExePath(version);
@@ -91,18 +92,19 @@ export class EnvManager implements IProcessEnvManager {
     async runShellWithNodeEnv(command: string, args?: string[], shell?: string, version?: string): Promise<string> {
         await this.init();
         if(!version) {
-            version = this.defaultNodeVersion;
+            version = this.defaultNodeVersion?.version;
         }
         if(!version) {
-            version = await this.nodeManager!.installDefault();
+            const defaultNode = await this.nodeManager!.installDefault();
+            version = defaultNode.version;
         }
         await this.nodeManager!.install(version);
-        const nodePath = await this.nodeManager!.getVersionPath(version);
-        if(!nodePath) {
+        const nodeVersion = this.nodeManager!.getVersionPath(version);
+        if(!nodeVersion || !nodeVersion.installed || !nodeVersion.path) {
             throw new Error(`Node version ${version} not found`);
         }
-        // 获取nodePath 所在的目录
-        const nodeDir = path.dirname(nodePath);
+        // 获取node可执行文件所在的目录
+        const nodeDir = path.dirname(nodeVersion.path);
         return await EnvProcess.runShell(command, args, shell, [nodeDir]);
     }
 
