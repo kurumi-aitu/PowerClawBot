@@ -142,7 +142,7 @@ export class PythonVersionManager {
      * @param version 2 级版本号，如 "3.12"
      * @returns python.exe 所在目录的绝对路径，如果版本不存在则返回 undefined
      */
-    async getPythonExePath(version: string): Promise<string | undefined> {
+    async getPythonVersionInfo(version: string): Promise<InstalledPython | undefined> {
         const installedVersions = await this.listInstalledPythonVersions();
 
         // 查找匹配的版本（只比较前两级版本号）
@@ -159,7 +159,7 @@ export class PythonVersionManager {
         });
 
         // 确保返回的是绝对路径
-        return matchedVersion?.path ? path.resolve(matchedVersion.path) : undefined;
+        return matchedVersion;
     }
 }
 

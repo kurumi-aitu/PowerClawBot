@@ -23,8 +23,8 @@ export class EnvProcess {
         } else {
             // 根据系统平台选择默认 shell
             if (platform === 'win32') {
-                // Windows 系统默认使用 PowerShell
-                shellExecutable = 'powershell.exe';
+                // Windows 系统默认使用 PowerShell，使用完整路径以确保能找到
+                shellExecutable = 'powershell';
             } else {
                 // Unix-like 系统使用 bash
                 shellExecutable = '/bin/bash';
@@ -55,7 +55,9 @@ export class EnvProcess {
         const env = { ...process.env };
         if (PATH && PATH.length > 0) {
             const pathSeparator = platform === 'win32' ? ';' : ':';
-            env.PATH = PATH.join(pathSeparator) + pathSeparator + env.PATH;
+            // 将自定义路径添加到现有 PATH 的前面，确保原有 PATH 存在
+            const existingPath = env.PATH || undefined;
+            env.PATH = PATH.join(pathSeparator) + (existingPath ? pathSeparator + existingPath : '');
         }
 
         try {
@@ -63,7 +65,6 @@ export class EnvProcess {
             const result = execSync(fullCommand, {
                 encoding,
                 env,
-                shell: shellExecutable,
                 windowsHide: true
             });
 

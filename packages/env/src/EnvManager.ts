@@ -79,12 +79,12 @@ export class EnvManager implements IProcessEnvManager {
             version = (await this.pythonManager!.installLatestLTS()).version;
         }
         await this.pythonManager!.installPythonVersion(version);
-        const pythonExec = await this.pythonManager!.getPythonExePath(version);
-        if(!pythonExec) {
+        const versionInfo = await this.pythonManager!.getPythonVersionInfo(version);
+        if(!versionInfo) {
             throw new Error(`Python version ${version} not found`);
         }
         // 获取pythonExec 所在的目录
-        const pythonDir = path.dirname(pythonExec);
+        const pythonDir = path.dirname(versionInfo.path);
         console.log('pythonDir:', pythonDir);
         return await EnvProcess.runShell(command, args, shell, [pythonDir]);
 
