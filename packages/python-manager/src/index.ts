@@ -88,8 +88,18 @@ export class PythonVersionManager {
     }
 
     async getPythonVersionPath(version: string): Promise<string> {
-        const output = await this.uvManager.executeUvCommand(`python dir ${version}`);
-        return output.trim();
+        const installedVersions = await this.listInstalledPythonVersions();
+
+        // 查找匹配的版本（完全匹配或前缀匹配）
+        const matchedVersion = installedVersions.find(v => {
+            return v.version === version || v.version.startsWith(version + '.');
+        });
+
+        if (!matchedVersion) {
+            throw new Error(`Python version ${version} is not installed`);
+        }
+
+        return matchedVersion.path;
     }
 
     async uninstallAllPythonVersions(): Promise<void> {
