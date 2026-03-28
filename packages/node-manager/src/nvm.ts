@@ -32,7 +32,7 @@ export class NodeManager {
     private versionCache: NodeVersion[] = [];
 
     constructor(config: NVMConfig = {}) {
-        this.rootDir = config.rootDir || process.cwd();
+        this.rootDir = path.resolve(config.rootDir || process.cwd());
         this.nvmDir = path.join(this.rootDir, '.nvm');
         this.nodeDir = path.join(this.nvmDir, 'node');
         this.tempDir = path.join(this.nvmDir, 'temp');
@@ -526,7 +526,7 @@ export class NodeManager {
     /**
      * 获取指定版本的 Node.js 可执行文件路径
      * @param version Node.js 版本号，支持通配符格式如 "20.x", "22.x"
-     * @returns Node.js 可执行文件的完整路径，如果未安装则返回 undefined
+     * @returns Node.js 可执行文件的完整绝对路径，如果未安装则返回 undefined
      */
     async getNodeExecutablePath(version: string): Promise<string | undefined> {
         // 解析版本号（支持通配符）
@@ -536,7 +536,7 @@ export class NodeManager {
             return undefined;
         }
 
-        const versionPath = path.join(this.nodeDir, resolvedVersion);
+        const versionPath = path.resolve(this.nodeDir, resolvedVersion);
 
         // 检查版本是否已安装
         if (!await fs.pathExists(versionPath)) {
@@ -547,9 +547,9 @@ export class NodeManager {
         let nodeExecutable: string;
 
         if (platform === 'win32') {
-            nodeExecutable = path.join(versionPath, 'node.exe');
+            nodeExecutable = path.resolve(versionPath, 'node.exe');
         } else {
-            nodeExecutable = path.join(versionPath, 'bin', 'node');
+            nodeExecutable = path.resolve(versionPath, 'bin', 'node');
         }
 
         // 检查可执行文件是否存在
