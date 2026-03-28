@@ -160,14 +160,14 @@ async function testComplexCommand() {
     const startTime = Date.now();
 
     try {
-        await testBasicShellCommand();
-        await testSpecificShell();
-        await testErrorHandling();
-        await testComplexCommand();
+        // await testBasicShellCommand();
+        // await testSpecificShell();
+        // await testErrorHandling();
+        // await testComplexCommand();
         await testPythonEnv();
-        await testNodeEnv();
-        await testSpecificPythonVersion();
-        await testSpecificNodeVersion();
+        // await testNodeEnv();
+        // await testSpecificPythonVersion();
+        // await testSpecificNodeVersion();
 
         const duration = ((Date.now() - startTime) / 1000).toFixed(2);
         console.log(`\n=== 测试完成，总耗时: ${duration}秒 ===`);

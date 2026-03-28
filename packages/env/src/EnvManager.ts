@@ -84,6 +84,7 @@ export class EnvManager implements IProcessEnvManager {
         }
         // 获取pythonExec 所在的目录
         const pythonDir = path.dirname(pythonExec);
+        console.log('pythonDir:', pythonDir);
         return await EnvProcess.runShell(command, args, shell, [pythonDir]);
 
     }
