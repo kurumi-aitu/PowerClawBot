@@ -411,17 +411,34 @@ export class NodeManager {
 
     /**
      * 安装默认的 LTS 版本
+     * 如果安装失败，会自动尝试前一个 LTS 版本，直到成功或没有可尝试的版本
      */
     async installDefault(): Promise<string> {
         const allVersions = await this.listAllVersions();
-        const ltsVersion = allVersions.find(v => v.lts);
+        const ltsVersions = allVersions.filter(v => v.lts);
 
-        if (!ltsVersion) {
+        if (ltsVersions.length === 0) {
             throw new Error('未找到 LTS 版本');
         }
 
-        console.log(`默认安装最新 LTS 版本: ${ltsVersion.version}`);
-        return this.install(ltsVersion.version);
+        console.log(`找到 ${ltsVersions.length} 个 LTS 版本，将依次尝试安装`);
+
+        let lastError: Error | undefined;
+
+        for (const ltsVersion of ltsVersions) {
+            try {
+                console.log(`\n尝试安装 LTS 版本: ${ltsVersion.version}`);
+                const result = await this.install(ltsVersion.version);
+                console.log(`✓ 成功安装 LTS 版本: ${ltsVersion.version}`);
+                return result;
+            } catch (error) {
+                lastError = error as Error;
+                console.error(`✗ 安装 ${ltsVersion.version} 失败: ${error instanceof Error ? error.message : String(error)}`);
+                console.log(`将尝试下一个 LTS 版本...`);
+            }
+        }
+
+        throw new Error(`所有 LTS 版本安装均失败。最后一次错误: ${lastError?.message || '未知错误'}`);
     }
 
     /**

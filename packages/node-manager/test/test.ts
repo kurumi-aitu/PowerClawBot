@@ -4,7 +4,7 @@ import { NodeManager } from '../src/nvm';
   console.log('开始测试 NodeManager...\n');
 
   const manager = new NodeManager({
-    rootDir: 'D:\\workspace2\\nodejs-projects\\workflows\\packages\\node-manager\\test_data',
+    rootDir: './test_data',
     baseUrl: 'https://mirrors.huaweicloud.com/nodejs/'
   });
 
