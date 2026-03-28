@@ -1,4 +1,4 @@
-import { ISkillManager } from "@xyxandwxx/common";
+import { ILogger, ISkillManager, loggerId } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { ISkill, PowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
@@ -17,6 +17,12 @@ export class SkillManager implements ISkillManager {
     @autoWired(powerClawConfigId)
     private config: PowerClawConfig | undefined;
 
+    /**
+     * 日志记录器
+     */
+    @autoWired(loggerId)
+    private logger: ILogger | undefined;    
+
 
     public async loadSkillsToMemory(): Promise<void> {
         try {
@@ -24,8 +30,8 @@ export class SkillManager implements ISkillManager {
             
             const dirExists = await fs.access(skillsDir).then(() => true).catch(() => false);
             if (!dirExists) {
-                console.warn(`Skills directory does not exist: ${skillsDir}`);
-                return;
+                await fs.mkdir(skillsDir, { recursive: true });
+                this.logger?.info(`创建技能目录成功: ${skillsDir}`);
             }
 
             const entries = await fs.readdir(skillsDir, { withFileTypes: true });
