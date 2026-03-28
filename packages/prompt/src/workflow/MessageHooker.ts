@@ -95,7 +95,7 @@ export class MessageHooker implements IMessageHandle {
             let description = skill.describe || '无描述';
             // description 最多显示50个字符如果超出则追加显示...
             if (description.length > 50) {
-                description = description.slice(0, 50) + '...';
+                description = description.slice(0, 100) + '...';
             }
             markdown += `| ${name} | ${description}\n`;
         }
@@ -124,7 +124,11 @@ export class MessageHooker implements IMessageHandle {
 
         for (const tool of tools) {
             const name = tool.name || '未命名';
-            const description = tool.describe || '无描述';
+            let description = tool.describe || '无描述';
+            // description 最多显示100个字符如果超出则追加显示...
+            if (description.length > 100) {
+                description = description.slice(0, 100) + '...';
+            }
             markdown += `| ${name} | ${description} |\n`;
         }
 
@@ -152,7 +156,11 @@ export class MessageHooker implements IMessageHandle {
 
         for (const agent of agents) {
             const name = agent.name || '未命名';
-            const description = agent.describe || '无描述';
+            let description = agent.describe || '无描述';
+            // description 最多显示100个字符如果超出则追加显示...
+            if (description.length > 100) {
+                description = description.slice(0, 100) + '...';
+            }
             markdown += `| ${name} | ${description} |\n`;
         }
 

@@ -38,8 +38,8 @@ export class AgentManager implements IAgentManager {
             // 检查代理目录是否存在
             const dirExists = await fs.access(agentsDir).then(() => true).catch(() => false);
             if (!dirExists) {
-                this.logger?.warn(`Agents directory does not exist: ${agentsDir}`);
-                return;
+                await fs.mkdir(agentsDir, { recursive: true });
+                this.logger?.info(`创建代理目录: ${agentsDir}`);
             }
             
             // 读取代理目录下的所有子目录

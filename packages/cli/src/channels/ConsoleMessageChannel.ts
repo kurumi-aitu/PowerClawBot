@@ -52,6 +52,37 @@ export class ConsoleMessageChannel implements IMessageChannel {
     
 
     /**
+     * 显示欢迎标题
+     */
+    private displayWelcomeBanner(): void {
+        const banner = `
+╔══════════════════════════════════════════════════════════════╗
+║                                                              ║
+║        ██████╗  ██████╗ ██╗    ██╗███████╗██████╗          ║
+║        ██╔══██╗██╔═══██╗██║    ██║██╔════╝██╔══██╗         ║
+║        ██████╔╝██║   ██║██║ █╗ ██║█████╗  ██████╔╝         ║
+║        ██╔═══╝ ██║   ██║██║███╗██║██╔══╝  ██╔══██╗         ║
+║        ██║     ╚██████╔╝╚███╔███╔╝███████╗██║  ██║         ║
+║        ╚═╝      ╚═════╝  ╚══╝╚══╝ ╚══════╝╚═╝  ╚═╝         ║
+║                                                              ║
+║            ██████╗██╗      █████╗ ██╗    ██╗                ║
+║           ██╔════╝██║     ██╔══██╗██║    ██║                ║
+║           ██║     ██║     ███████║██║ █╗ ██║                ║
+║           ██║     ██║     ██╔══██║██║███╗██║                ║
+║           ╚██████╗███████╗██║  ██║╚███╔███╔╝                ║
+║            ╚═════╝╚══════╝╚═╝  ╚═╝ ╚══╝╚══╝                 ║
+║                                                              ║
+║                       B O T                                  ║
+║                                                              ║
+║              欢迎使用 Power Claw Bot! 🤖                     ║
+║                                                              ║
+╚══════════════════════════════════════════════════════════════╝
+`;
+        process.stdout.write(chalk.cyan(banner));
+        process.stdout.write(chalk.gray('\n输入 /clear 清屏 | 输入消息开始对话\n\n'));
+    }
+
+    /**
      * 发送一条错误消息
      * @param error 错误内容
      */
@@ -103,6 +134,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
         // 处理 /clear 命令
         if (trimmedMessage === '/clear') {
             console.clear();
+            this.displayWelcomeBanner();
             this.logger?.debug(`[ConsoleMessageChannel] 执行清屏命令`);
             return true;
         }
@@ -121,7 +153,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
         const isFiltered = await this.filterSpecialCommands(message);
         if (isFiltered) {
             return;
-        }
+        } 
 
         this.logger?.debug(`[ConsoleMessageChannel] 开始处理用户消息，sessionId: ${this.sessionId}, message: ${message}`);
 
@@ -156,7 +188,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
             input: process.stdin,
             output: process.stdout
         });
-
+        await this.filterSpecialCommands("/clear");
         rl.on("line", async (input) => {
             await this.handleUserMessage(input);
         });
@@ -197,6 +229,10 @@ export class ConsoleMessageChannel implements IMessageChannel {
         }
 
         await this.message(chalk.green("配置完成，开始对话...\n\n"));
+
+        // 显示欢迎标题
+        console.clear();
+        this.displayWelcomeBanner();
     }
 
     /**
