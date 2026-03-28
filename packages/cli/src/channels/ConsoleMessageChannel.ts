@@ -45,6 +45,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
         }) as any);
         this.sessionId = Date.now().toString();
     }
+    
 
     /**
      * 发送一条错误消息
@@ -60,6 +61,14 @@ export class ConsoleMessageChannel implements IMessageChannel {
     public async done(): Promise<void> {
         process.stdout.write(chalk.green("\n-------------------------------完成---------------------------------\n"));
     }
+    
+    /**
+     * ai 一次回答结束
+     */
+    public async onceDone(): Promise<void> {
+        
+    }
+
     /**
      * 发送一条消息
      * @param content 消息内容（markdown 格式）
