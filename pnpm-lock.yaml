@@ -100,18 +100,15 @@ importers:
       '@xyxandwxx/common':
         specifier: file:../common
         version: link:../common
+      '@xyxandwxx/env':
+        specifier: file:../env
+        version: link:../env
       '@xyxandwxx/execute':
         specifier: file:../execute
         version: link:../execute
-      '@xyxandwxx/node-manager':
-        specifier: file:../node-manager
-        version: link:../node-manager
       '@xyxandwxx/prompt':
         specifier: file:../prompt
         version: link:../prompt
-      '@xyxandwxx/python-manager':
-        specifier: file:../python-manager
-        version: link:../python-manager
       chalk:
         specifier: ^5.3.0
         version: 5.6.2

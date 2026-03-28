@@ -6,13 +6,14 @@ import { standaloneService, SyncDescriptor } from "@xyxandwxx/autofac";
 import { agentManagerId, Logger, messageChannelId, messageEngineContextId, modelId, 
     PowerClawConfig, 
     powerClawConfigId, 
-    skillManagerId, toolsManagerId, workflowPromptContextId, workflowPromptContextManagerId, loggerId, LogLevel } from '@xyxandwxx/common';
+    skillManagerId, toolsManagerId, workflowPromptContextId, workflowPromptContextManagerId, loggerId, LogLevel, 
+    envManagerId} from '@xyxandwxx/common';
 import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
 import { MessageEngineContext } from "@xyxandwxx/execute";
 import { WorkflowMessageContext, WorkflowPromptContextManager } from "@xyxandwxx/prompt";
 import { ConsoleMessageChannel } from './channels/ConsoleMessageChannel';
 import { CliLogger } from './logger';
-
+import { EnvManager } from '@xyxandwxx/env';
 
 
 standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true))
@@ -25,6 +26,8 @@ standaloneService.register(messageEngineContextId, new SyncDescriptor(MessageEng
 standaloneService.register(workflowPromptContextManagerId, new SyncDescriptor(WorkflowPromptContextManager, [], true));
 standaloneService.register(modelId, new SyncDescriptor(ModelAI, [], true));
 standaloneService.register(powerClawConfigId, new SyncDescriptor(PowerClawConfig, [], true));
+standaloneService.register(envManagerId, new SyncDescriptor(EnvManager, [], true));
+
 
 
 standaloneService.startService();
