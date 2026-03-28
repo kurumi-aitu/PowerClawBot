@@ -54,7 +54,7 @@ export class EnvManager implements IProcessEnvManager {
 
         if(!this.pythonManager) {
             this.pythonManager = new PythonVersionManager(path.join(envDir, 'python'), 'https://gitee.com/haogooder/uv/releases/download',
-                'https://pypi.tuna.tsinghua.edu.cn/simple', 'https://cnb.cool/astral-sh/python-build-standalone');
+                'https://pypi.tuna.tsinghua.edu.cn/simple', 'https://mirrors.ustc.edu.cn/github-release/astral-sh/python-build-standalone/');
             await this.pythonManager.init();
             this.defaultPythonVersion = await this.pythonManager.installLatestLTS();
         }
