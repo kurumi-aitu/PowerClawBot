@@ -7,30 +7,99 @@ import { spawn } from 'child_process';
 import * as https from 'https';
 import * as http from 'http';
 
+/**
+ * Node.js 版本信息
+ */
 export interface NodeVersion {
-  version: string;
-  lts: boolean;
-  date: string;
-  files: string[];
-  installed: boolean;
-  path?: string;
-  npxPath?: string;
-  npmPath?: string;
+    /**
+     * Node.js 版本号
+     */
+    version: string;
+    /**
+     * 是否为 LTS 版本
+     */
+    lts: boolean;
+    /**
+     * 发布日期
+     */
+    date: string;
+    /**
+     * 下载文件列表
+     */
+    files: string[];
+    /**
+     * 是否已安装
+     */
+    installed: boolean;
+
+    /**
+     * Node.js 安装目录
+     */
+    nodeDir?: string;
+
+    /**
+     * Node.js 安装路径
+     */
+    path?: string;
+
+    /**
+     * npx 命令路径
+     */
+    npxPath?: string;
+
+    /**
+     * npm 命令路径
+     */
+    npmPath?: string;
 }
 
+/**
+ * Node.js 管理器配置
+ */
 export interface NVMConfig {
+  /**
+   * Node.js 安装目录
+   */
   rootDir?: string;
+  /**
+   * Node.js 下载镜像地址
+   */
   baseUrl?: string;
 }
 
+/**
+ * Node.js 管理器
+ */
 export class NodeManager {
+    /**
+     * Node.js 安装目录
+     */
     private rootDir: string;
+    /**
+     * Node.js 管理器目录
+     */
     private nvmDir: string;
+    /**
+     * Node.js 安装目录
+     */
     private nodeDir: string;
+    /**
+     * Node.js 临时目录
+     */
     private tempDir: string;
+    /**
+     * Node.js 下载镜像地址
+     */
     private downloadBaseUrl: string;
+    /**
+     * Node.js 版本缓存
+     */
     private versionCache: NodeVersion[] = [];
 
+    /**
+     * 构造函数
+     * @param config Node.js 管理器配置
+     */
     constructor(config: NVMConfig = {}) {
         this.rootDir = path.resolve(config.rootDir || process.cwd());
         this.nvmDir = path.join(this.rootDir, '.nvm');

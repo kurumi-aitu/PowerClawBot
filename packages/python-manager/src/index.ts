@@ -103,18 +103,18 @@ export class PythonVersionManager {
     /**
      * 安装最新的 LTS 版本
      */
-    async installLatestLTS(): Promise<string> {
+    async installLatestLTS(): Promise<InstalledPython> {
         const installedVersions = await this.listInstalledPythonVersions();
         const python3Versions = installedVersions.filter(v => v.version.startsWith('3.'));
 
         if (python3Versions.length > 0) {
-            return python3Versions[python3Versions.length - 1].path;
+            return python3Versions[python3Versions.length - 1];
         }
 
         await this.uvManager.executeUvCommand('python install 3');
         const newInstalledVersions = await this.listInstalledPythonVersions();
         if (newInstalledVersions.length > 0) {
-            return newInstalledVersions[newInstalledVersions.length - 1].path;
+            return newInstalledVersions[newInstalledVersions.length - 1];
         }
         throw new Error('无法找到安装的 LTS 版本');
     }
