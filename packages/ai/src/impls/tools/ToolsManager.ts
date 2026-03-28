@@ -148,7 +148,7 @@ export class ToolsManager implements IToolsManager {
             
             // 开始加载所有 mcps 服务
             this.logger?.info(`正在加载 MCP 服务...`);
-            this.mcpManager = new McpManager(this.config!);
+            this.mcpManager = new McpManager(this.config!, this.logger!);
             await this.mcpManager.loadServices();
             this.logger?.info(`MCP 服务加载成功`);
             const libiarys = this.mcpManager.getToolLibrarys();
