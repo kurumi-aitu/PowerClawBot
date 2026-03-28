@@ -5,6 +5,7 @@ import path from "node:path";
 import { ILogger, loggerId, PowerClawConfig, powerClawConfigId, IToolsLibrary, ITools } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 import { Tool } from "./Tool";
+import { FileOperatorToolLibrary } from "../innerTools/FileOperatorToolLibrary";
 
 /**
  * 工具库实现
@@ -85,8 +86,21 @@ export class ToolsManager implements IToolsManager {
     @autoWired(powerClawConfigId)
     private config: PowerClawConfig | undefined;
 
+    /**
+     * 添加工具库
+     * @param toolLibrary 工具库
+     */
+    private addToolLibrary(toolLibrary: IToolsLibrary) {
+        this.toolLibrarys.push(toolLibrary);
+        this.tools.push(...toolLibrary.tools);
+    }
+
     async loadToolsToMemory(): Promise<void> {
         try {
+            // 加载内置工具库
+            this.addToolLibrary(new FileOperatorToolLibrary());
+            
+            // 加载其他工具库
             const toolsDir = path.join(this.config!.rootDir, 'tools');
             const dirExists = await fs.access(toolsDir).then(() => true).catch(() => false);
             if (!dirExists) {
@@ -157,8 +171,7 @@ export class ToolsManager implements IToolsManager {
             await this.mcpManager.loadServices();
             this.logger?.info(`MCP 服务加载成功`);
             const libiarys = this.mcpManager.getToolLibrarys();
-            this.toolLibrarys.push(... libiarys);
-            this.tools.push(... libiarys.flatMap(lib => lib.tools));
+            libiarys.forEach(lib => this.addToolLibrary(lib));
             this.logger?.info(`从 ${this.toolLibrarys.length} 个库中加载了 ${this.tools.length} 个工具`);
 
         } catch (error) {
