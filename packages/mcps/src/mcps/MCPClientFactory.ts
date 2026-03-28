@@ -3,6 +3,7 @@ import { StdioMCPClient } from './StdioMCPClient';
 import { HTTPMCPClient } from './HTTPMCPClient';
 import { SSEMCPClient } from './SSEMCPClient';
 import { WebSocketMCPClient } from './WebSocketMCPClient';
+import { IProcessEnvManager } from '@xyxandwxx/common';
 
 export class MCPClientFactory {
 
@@ -12,10 +13,10 @@ export class MCPClientFactory {
      * @param config 配置
      * @returns MCP 客户端
      */
-    static createClient(baseDir: string, config: MCPClientConfig): MCPClient {
+    static createClient(baseDir: string, config: MCPClientConfig, envManager: IProcessEnvManager): MCPClient {
         switch (config.transportType) {
             case MCPTransportType.STDIO:
-                return new StdioMCPClient(baseDir, config);
+                return new StdioMCPClient(baseDir, config, envManager);
             
             case MCPTransportType.HTTP:
                 return new HTTPMCPClient(config);

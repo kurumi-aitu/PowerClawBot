@@ -121,11 +121,63 @@ export class EnvManager implements IProcessEnvManager {
         return await EnvProcess.runShell(command, [], shell);
     }
 
-    public joinPythonPATH(PATH?: string, version?: string): string {
-        
+    public async joinPythonPATH(PATH?: string, version?: string): Promise<string> {
+        await this.init();
+
+        // 如果没有提供 PATH，则使用当前进程的 PATH
+        const currentPATH = PATH ?? process.env.PATH ?? '';
+
+        // 确定 PATH 分隔符（Windows 使用 ';'，其他系统使用 ':'）
+        const pathSeparator = process.platform === 'win32' ? ';' : ':';
+
+        // 获取 Python 版本
+        if (!version) {
+            version = this.defaultPythonVersion?.version;
+        }
+        if (!version) {
+            version = (await this.pythonManager!.installLatestLTS()).version;
+        }
+
+        // 安装并获取 Python 版本信息
+        await this.pythonManager!.installPythonVersion(version);
+        const versionInfo = await this.pythonManager!.getPythonVersionInfo(version);
+        if (!versionInfo) {
+            throw new Error(`Python version ${version} not found`);
+        }
+
+        // 获取 Python 可执行文件所在的目录
+        const pythonDir = path.dirname(versionInfo.path);
+
+        // 拼接 PATH
+        return `${pythonDir}${pathSeparator}${currentPATH}`;
     }
-    public joinNodePATH(PATH?: string, version?: string): string {
-        
+    public async joinNodePATH(PATH?: string, version?: string): Promise<string> {
+        await this.init();
+
+        // 如果没有提供 PATH，则使用当前进程的 PATH
+        const currentPATH = PATH ?? process.env.PATH ?? '';
+
+        // 确定 PATH 分隔符（Windows 使用 ';'，其他系统使用 ':'）
+        const pathSeparator = process.platform === 'win32' ? ';' : ':';
+
+        // 获取 Node 版本
+        if (!version) {
+            version = this.defaultNodeVersion?.version;
+        }
+        if (!version) {
+            const defaultNode = await this.nodeManager!.installDefault();
+            version = defaultNode.version;
+        }
+
+        // 安装并获取 Node 版本信息
+        await this.nodeManager!.install(version);
+        const nodeVersion = this.nodeManager!.getVersionPath(version);
+        if (!nodeVersion || !nodeVersion.installed || !nodeVersion.path) {
+            throw new Error(`Node version ${version} not found`);
+        }
+
+        // 拼接 PATH
+        return `${nodeVersion.nodeDir}${pathSeparator}${currentPATH}`;
     }
    
 }

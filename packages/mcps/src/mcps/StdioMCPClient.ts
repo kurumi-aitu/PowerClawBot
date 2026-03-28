@@ -2,16 +2,24 @@ import { StdioClientTransport, type StdioServerParameters } from '@modelcontextp
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { MCPClientConfig } from './types';
 import { BaseMCPClient } from './BaseMCPClient';
+import { IProcessEnvManager } from '@xyxandwxx/common';
 
 export class StdioMCPClient extends BaseMCPClient {
-    constructor(private baseDir: string, config: MCPClientConfig) {
+    /**
+     * 环境变量管理器
+     */
+    private envManager : IProcessEnvManager;
+    
+    constructor(private baseDir: string, config: MCPClientConfig, envManager: IProcessEnvManager) {
         super(config);
+        this.envManager = envManager;
         if (!config.command) {
             throw new Error('Command is required for stdio transport');
         }
+        
     }
 
-    createTransport(): Transport {
+    async createTransport(): Promise<Transport> {
         const serverParams: StdioServerParameters = {
             command: this.config.command!,
             args: this.config.args,
@@ -19,6 +27,7 @@ export class StdioMCPClient extends BaseMCPClient {
             // @ts-ignore
             env: {
                 ...process.env,
+                PATH: await this.envManager.joinPythonPATH(await this.envManager.joinNodePATH()),
             },
             
         };

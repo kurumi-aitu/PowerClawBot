@@ -2,7 +2,7 @@
 import 'reflect-metadata';
 
 // 然后导入其他依赖
-import { standaloneService, SyncDescriptor } from "@xyxandwxx/autofac";
+import { createDecorator, standaloneService, SyncDescriptor } from "@xyxandwxx/autofac";
 import { agentManagerId, Logger, messageChannelId, messageEngineContextId, modelId, 
     PowerClawConfig, 
     powerClawConfigId, 
@@ -16,6 +16,7 @@ import { ConsoleMessageChannel } from './channels/ConsoleMessageChannel';
 import { CliLogger } from './logger';
 import { EnvManager } from '@xyxandwxx/env';
 import { MessageHooker } from '@xyxandwxx/prompt';
+import { McpManager } from '@xyxandwxx/mcp';
 
 
 standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true))
@@ -30,6 +31,7 @@ standaloneService.register(modelId, new SyncDescriptor(ModelAI, [], true));
 standaloneService.register(powerClawConfigId, new SyncDescriptor(PowerClawConfig, [], true));
 standaloneService.register(envManagerId, new SyncDescriptor(EnvManager, [], true));
 standaloneService.register(messageHandleId, new SyncDescriptor(MessageHooker, [], true));
+
 
 standaloneService.startService();
 

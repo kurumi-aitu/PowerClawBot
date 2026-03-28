@@ -1,4 +1,4 @@
-import { IToolsManager } from "@xyxandwxx/common";
+import { envManagerId, IProcessEnvManager, IToolsManager } from "@xyxandwxx/common";
 import { McpManager } from '@xyxandwxx/mcps';
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -73,6 +73,11 @@ export class ToolsManager implements IToolsManager {
      * MCP管理器
      */
     private mcpManager : McpManager | undefined;
+    /**
+     * 环境变量管理器
+     */
+    @autoWired(envManagerId)
+    private envManager: IProcessEnvManager | undefined;
 
     /**
      * 配置文件
@@ -148,7 +153,7 @@ export class ToolsManager implements IToolsManager {
             
             // 开始加载所有 mcps 服务
             this.logger?.info(`正在加载 MCP 服务...`);
-            this.mcpManager = new McpManager(this.config!, this.logger!);
+            this.mcpManager = new McpManager(this.config!, this.logger!, this.envManager!);
             await this.mcpManager.loadServices();
             this.logger?.info(`MCP 服务加载成功`);
             const libiarys = this.mcpManager.getToolLibrarys();

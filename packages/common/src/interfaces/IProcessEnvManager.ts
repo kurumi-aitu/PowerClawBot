@@ -40,7 +40,7 @@ export interface IProcessEnvManager {
      * @param version Python版本
      * @returns 合并后的环境变量
      */
-    joinPythonPATH(PATH?: string, version?: string): string;
+    joinPythonPATH(PATH?: string, version?: string): Promise<string>;
 
     /**
      * 合并Node.js环境变量
@@ -48,6 +48,6 @@ export interface IProcessEnvManager {
      * @param version Node.js版本
      * @returns 合并后的环境变量
      */
-    joinNodePATH(PATH?: string, version?: string): string;
+    joinNodePATH(PATH?: string, version?: string): Promise<string>;
 }
 

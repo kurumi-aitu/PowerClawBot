@@ -11,7 +11,7 @@ export class SSEMCPClient extends BaseMCPClient {
         }
     }
 
-    createTransport(): Transport {
+    async createTransport(): Promise<Transport> {
         const url = new URL(this.config.url!);
         
         const options: SSEClientTransportOptions = {

@@ -50,14 +50,14 @@ export abstract class BaseMCPClient implements MCPClient {
     }
 
 
-    abstract createTransport(): Transport;
+    abstract createTransport(): Promise<Transport>;
 
     async connect(): Promise<void> {
         if (this.isConnected()) {
             return;
         }
 
-        const transport = this.createTransport();
+        const transport = await this.createTransport();
         await this.client.connect(transport);
         this.emit('connect');
         

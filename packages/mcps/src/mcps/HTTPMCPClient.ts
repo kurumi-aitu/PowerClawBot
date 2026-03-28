@@ -11,7 +11,7 @@ export class HTTPMCPClient extends BaseMCPClient {
         }
     }
 
-    createTransport(): Transport {
+    async createTransport(): Promise<Transport> {
         const url = new URL(this.config.url!);
         
         const options: StreamableHTTPClientTransportOptions = {

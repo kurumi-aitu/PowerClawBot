@@ -20,6 +20,7 @@
     "@xyxandwxx/common": "file:../common",
     "@xyxandwxx/execute": "file:../execute",
     "@xyxandwxx/prompt": "file:../prompt",
+    "@xyxandwxx/mcp": "file:../mcps",
     "@xyxandwxx/env": "file:../env",
     "chalk": "^5.3.0",
     "marked": "^15.0.8",

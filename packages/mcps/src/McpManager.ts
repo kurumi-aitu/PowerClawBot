@@ -1,5 +1,5 @@
 import { autoWired } from '@xyxandwxx/autofac';
-import { ILogger, IToolsLibrary, loggerId, PowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
+import { ILogger, IProcessEnvManager, IToolsLibrary, loggerId, PowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
 import { MCPClient, MCPClientConfig, MCPClientFactory } from "./mcps";
 import path from "path";
 import fs from "fs";
@@ -14,14 +14,23 @@ export class McpManager {
      /**
       * MCP 服务配置
       */
-     @autoWired(powerClawConfigId)
-    private config : PowerClawConfig | undefined;
+    private config : PowerClawConfig;
     /**
      * 日志记录器
      */
-    @autoWired(loggerId)
-    private logger : ILogger | undefined;
-
+    private logger : ILogger;
+    /**
+     * 环境变量管理器
+     */
+    private envManager : IProcessEnvManager;
+    /**
+     * 构造函数
+     */
+    constructor(config: PowerClawConfig, logger: ILogger, envManager: IProcessEnvManager) {
+        this.config = config;
+        this.logger = logger;
+        this.envManager = envManager;
+    }
 
     /**
      * 加载所有的 MCP 客户端
@@ -50,7 +59,7 @@ export class McpManager {
                 const config = serverConfig as MCPClientConfig;
                 
                 try {
-                    const client = MCPClientFactory.createClient(mcpDir, config);
+                    const client = MCPClientFactory.createClient(mcpDir, config, this.envManager);
                     await client.connect();
                     this.clients.set(serverName, client);
                     this.logger?.info(`MCP 客户端已加载: ${serverName}`);

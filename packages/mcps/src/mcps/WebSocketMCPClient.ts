@@ -11,7 +11,7 @@ export class WebSocketMCPClient extends BaseMCPClient {
         }
     }
 
-    createTransport(): Transport {
+    async createTransport(): Promise<Transport> {
         const url = new URL(this.config.url!);
         return new WebSocketClientTransport(url);
     }
