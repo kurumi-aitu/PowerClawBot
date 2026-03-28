@@ -5,7 +5,6 @@ import { agentManagerId, IAgentManager, ILogger, IMessageHandle, ISkillManager, 
 
 export class MessageHooker implements IMessageHandle {
 
-    
     /**
      * 日志记录器
      */
@@ -41,24 +40,32 @@ export class MessageHooker implements IMessageHandle {
         // 处理 /skills 命令
         if (trimmedMessage === '/skills') {
             await this.handleSkillsCommand(context);
+            // 等待一次回答结束
+            await context.messageChannel?.onceDone();
             return true;
         }
 
         // 处理 /tools 命令
         if (trimmedMessage === '/tools') {
             await this.handleToolsCommand(context);
+            // 等待一次回答结束
+            await context.messageChannel?.onceDone();   
             return true;
         }
 
         // 处理 /agents 命令
         if (trimmedMessage === '/agents') {
             await this.handleAgentsCommand(context);
+            // 等待一次回答结束
+            await context.messageChannel?.onceDone();           
             return true;
         }
 
         // 处理 /execute 命令
         if (trimmedMessage.startsWith('/execute ')) {
             await this.handleExecuteCommand(trimmedMessage, context);
+            // 等待一次回答结束
+            await context.messageChannel?.onceDone();
             return true;
         }
         return false;

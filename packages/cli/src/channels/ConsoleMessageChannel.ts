@@ -34,6 +34,10 @@ export class ConsoleMessageChannel implements IMessageChannel {
      * 会话ID
      */
     private sessionId : string;
+    /**
+     * 当前回答的消息缓存
+     */
+    private currentMessageBuffer: string = "";
 
     constructor() {
         // 配置 marked 使用终端渲染器
@@ -66,7 +70,16 @@ export class ConsoleMessageChannel implements IMessageChannel {
      * ai 一次回答结束
      */
     public async onceDone(): Promise<void> {
-        
+        if (this.currentMessageBuffer.trim()) {
+            // 渲染并输出 markdown
+            const rendered = await this.markdownRenderer.parse(this.currentMessageBuffer);
+            process.stdout.write('\n');
+            process.stdout.write(rendered);
+            process.stdout.write('\n');
+
+            // 清空缓存
+            this.currentMessageBuffer = "";
+        }
     }
 
     /**
@@ -74,9 +87,8 @@ export class ConsoleMessageChannel implements IMessageChannel {
      * @param content 消息内容（markdown 格式）
      */
     public async message(content: string): Promise<void> {
-        // 直接输出内容，因为是流式输出，不适合使用 markdown 渲染
-        // 流式输出每次只传入少量内容（1-2个字），无法正确解析 markdown
-        process.stdout.write(content);
+        // 缓存消息内容，等待 onceDone 事件统一渲染
+        this.currentMessageBuffer += content;
     }
 
     
