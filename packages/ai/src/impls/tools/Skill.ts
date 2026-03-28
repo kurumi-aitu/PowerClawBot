@@ -51,19 +51,20 @@ export class Skill implements ISkill {
      * 加载技能信息
      */
     private async loadSkillInfo(): Promise<void> {
+        const skillMdPath = path.join(this.baseDir, 'skill.md');
+        const skillMdUpperPath = path.join(this.baseDir, 'SKILL.MD');
+        
+        let content = '';
         try {
-            const skillMdPath = path.join(this.baseDir, 'skill.md');
-            const skillMdUpperPath = path.join(this.baseDir, 'SKILL.MD');
-            
-            let content = '';
-            try {
-                content = await fs.readFile(skillMdPath, 'utf-8');
-            } catch {
-                content = await fs.readFile(skillMdUpperPath, 'utf-8');
-            }
-            this.parseSkillContent(content);
-        } catch (error) {
-            console.error('Failed to load skill info:', error);
+            content = await fs.readFile(skillMdPath, 'utf-8');
+        } catch {
+            content = await fs.readFile(skillMdUpperPath, 'utf-8');
+        }
+        this.parseSkillContent(content);
+        if(!this.name && !this.describe) {
+            throw new Error('技能名称和描述不能为空');
+        }
+        if(!this.name) {
             this.name = path.basename(this.baseDir);
         }
     }

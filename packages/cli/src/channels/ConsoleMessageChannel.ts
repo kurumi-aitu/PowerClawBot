@@ -93,11 +93,36 @@ export class ConsoleMessageChannel implements IMessageChannel {
 
     
     /**
+     * 过滤并处理特殊命令
+     * @param message 用户消息
+     * @returns true 表示消息已被过滤处理，false 表示需要继续处理
+     */
+    private async filterSpecialCommands(message: string): Promise<boolean> {
+        const trimmedMessage = message.trim();
+
+        // 处理 /clear 命令
+        if (trimmedMessage === '/clear') {
+            console.clear();
+            this.logger?.debug(`[ConsoleMessageChannel] 执行清屏命令`);
+            return true;
+        }
+
+        // 未匹配任何特殊命令，需要继续处理
+        return false;
+    }
+
+    /**
      * 处理用户消息
      * @param message 用户消息
      * @param sessionId 会话ID
      */
     private async handleUserMessage(message : string) {
+        // 过滤特殊命令
+        const isFiltered = await this.filterSpecialCommands(message);
+        if (isFiltered) {
+            return;
+        }
+
         this.logger?.debug(`[ConsoleMessageChannel] 开始处理用户消息，sessionId: ${this.sessionId}, message: ${message}`);
 
         const session : MessageSession = {

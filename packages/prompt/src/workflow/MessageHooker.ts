@@ -92,8 +92,12 @@ export class MessageHooker implements IMessageHandle {
 
         for (const skill of skills) {
             const name = skill.name || '未命名';
-            const description = skill.describe || '无描述';
-            markdown += `| ${name} | ${description} |\n`;
+            let description = skill.describe || '无描述';
+            // description 最多显示50个字符如果超出则追加显示...
+            if (description.length > 50) {
+                description = description.slice(0, 50) + '...';
+            }
+            markdown += `| ${name} | ${description}\n`;
         }
 
         await context.messageChannel?.message(markdown);

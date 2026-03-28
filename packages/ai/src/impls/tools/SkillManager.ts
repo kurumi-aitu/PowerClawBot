@@ -43,11 +43,11 @@ export class SkillManager implements ISkillManager {
                     const skill = await Skill.create(skillPath);
                     this.skills.push(skill);
                 } catch (error) {
-                    console.error(`Failed to load skill from ${skillPath}:`, error);
+                    this.logger?.error(`Failed to load skill from ${skillPath}:`, error);
                 }
             }
         } catch (error) {
-            console.error('Failed to load skills:', error);
+            this.logger?.error('Failed to load skills:', error);
         }
     }
 
