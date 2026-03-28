@@ -36,7 +36,7 @@ export class McpManager {
         const configPath = path.join(mcpDir, 'mcp.json');
 
         if (!fs.existsSync(configPath)) {
-            console.log(`MCP 配置文件不存在: ${configPath}`);
+            this.logger.warn(`MCP 配置文件不存在: ${configPath}`);
             return;
         }
 
@@ -45,7 +45,7 @@ export class McpManager {
             const mcpConfig = JSON.parse(configContent);
 
             if (!mcpConfig.mcpServers || typeof mcpConfig.mcpServers !== 'object') {
-                console.log('MCP 配置文件格式错误: 缺少 mcpServers 字段');
+                this.logger.error('MCP 配置文件格式错误: 缺少 mcpServers 字段');
                 return;
             }
 
@@ -58,13 +58,13 @@ export class McpManager {
                     const client = MCPClientFactory.createClient(mcpDir, config);
                     await client.connect();
                     this.clients.set(serverName, client);
-                    console.log(`MCP 客户端已加载: ${serverName}`);
+                    this.logger.info(`MCP 客户端已加载: ${serverName}`);
                 } catch (error) {
-                    console.error(`加载 MCP 客户端失败 ${serverName}:`, error);
+                    this.logger.error(`加载 MCP 客户端失败 ${serverName}:`, error);
                 }
             }
         } catch (error) {
-            console.error('解析 MCP 配置文件失败:', error);
+            this.logger.error('解析 MCP 配置文件失败:', error);
         }
     }
 
@@ -102,7 +102,7 @@ export class McpManager {
         for (const [name, client] of this.clients.entries()) {
             disconnectPromises.push(
                 client.disconnect().catch(error => {
-                    console.error(`断开客户端连接失败 ${name}:`, error);
+                    this.logger.error(`断开客户端连接失败 ${name}:`, error);
                 })
             );
         }
