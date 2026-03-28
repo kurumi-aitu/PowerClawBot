@@ -190,11 +190,14 @@ export class NodeManager {
         
         let npmPath: string;
         let npxPath: string;
-        
+        let nodePath: string;
+
         if (platform === 'win32') {
+            nodePath = path.join(versionPath, 'node.exe');
             npmPath = path.join(versionPath, 'npm');
             npxPath = path.join(versionPath, 'npx');
         } else {
+            nodePath = path.join(versionPath, 'bin', 'node');
             npmPath = path.join(versionPath, 'bin', 'npm');
             npxPath = path.join(versionPath, 'bin', 'npx');
         }
@@ -205,7 +208,8 @@ export class NodeManager {
             date: versionInfo ? versionInfo.date : '',
             files: versionInfo ? versionInfo.files : [],
             installed: true,
-            path: versionPath,
+            nodeDir: versionPath,
+            path: nodePath,
             npmPath,
             npxPath
         };
