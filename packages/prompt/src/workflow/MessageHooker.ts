@@ -200,9 +200,9 @@ export class MessageHooker implements IMessageHandle {
             this.logger?.info(`执行工具: ${toolName}, 参数: ${argsString}`);
 
             // 将 args 字符串解析为 JSON 对象
-            const argsObject = JSON.parse(argsString) as Map<string, any>;
-
-            const result = await context.callTool(toolName, argsObject);
+            let argsObject = JSON.parse(argsString) as Record<string, any>;
+            const argsMap = new Map<string, any>(Object.entries(argsObject));
+            const result = await context.callTool(toolName, argsMap);
 
             let markdown = `## 工具执行结果\n\n`;
             markdown += `**工具名称:** ${toolName}\n\n`;

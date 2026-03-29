@@ -81,8 +81,6 @@
 }
 ```
 
-
-
-
+/execute createFile {"filePath":"F:\\workspace\\nodejs\\power-claw-bot\\packages\\cli\\test_data\\test.txt"}
 
 
