@@ -1,4 +1,4 @@
-import { envManagerId, IProcessEnvManager, IToolsManager } from "@xyxandwxx/common";
+import { envManagerId, IProcessEnvManager, IToolsManager, IWorkflowPromptContext } from "@xyxandwxx/common";
 import { McpManager } from '@xyxandwxx/mcps';
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -38,16 +38,17 @@ class ToolsLibrary implements IToolsLibrary {
 
     /**
      * 调用工具
+     * @param context 工作流上下文
      * @param toolName 工具名称
      * @param args 工具参数
      * @returns 工具执行结果
      */
-    async call(toolName: string, args: Map<string, any>): Promise<any> {
+    async call(context: IWorkflowPromptContext, toolName: string, args: Map<string, any>): Promise<any> {
         const tool = this.tools.find(t => t.name === toolName);
         if (!tool) {
             throw new Error(`在库 ${this.name} 中未找到工具: ${toolName}`);
         }
-        return tool.execute(args);
+        return tool.execute(context, args);
     }
 }
 
@@ -204,9 +205,9 @@ export class ToolsManager implements IToolsManager {
      * @param args 工具参数
      * @returns 工具执行结果
      */
-    public async executeTool(toolName: string, args: Map<string, any>): Promise<string> {
+    public async executeTool(context: IWorkflowPromptContext, toolName: string, args: Map<string, any>): Promise<string> {
         const tool = await this.getTool(toolName);
-        return tool.execute(args);
+        return tool.execute(context, args);
     }
 
 

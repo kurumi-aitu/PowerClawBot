@@ -1,4 +1,4 @@
-import { ITools, IToolsLibrary, IParamInfo } from "@xyxandwxx/common";
+import { ITools, IToolsLibrary, IParamInfo, IWorkflowPromptContext } from "@xyxandwxx/common";
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -10,14 +10,14 @@ class FileOperatorTool implements ITools {
     public describe: string;
     public params: IParamInfo[];
     public toolLibrary: IToolsLibrary;
-    private handler: (args: Map<string, any>) => Promise<any>;
+    private handler: (context: IWorkflowPromptContext, args: Map<string, any>) => Promise<any>;
 
     constructor(
         name: string,
         describe: string,
         params: IParamInfo[],
         toolLibrary: IToolsLibrary,
-        handler: (args: Map<string, any>) => Promise<any>
+        handler: (context: IWorkflowPromptContext, args: Map<string, any>) => Promise<any>
     ) {
         this.name = name;
         this.describe = describe;
@@ -26,8 +26,8 @@ class FileOperatorTool implements ITools {
         this.handler = handler;
     }
 
-    async execute(args: Map<string, any>): Promise<any> {
-        return this.handler(args);
+    async execute(context: IWorkflowPromptContext, args: Map<string, any>): Promise<any> {
+        return this.handler(context, args);
     }
 }
 
@@ -66,7 +66,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "encoding", type: "string", description: "文件编码", required: false, default: "utf-8", enum: ["utf-8", "ascii", "base64", "latin1"] }
                 ],
                 this,
-                async (args: Map<string, any>) => {
+                async (context: IWorkflowPromptContext, args: Map<string, any>) => {
                     const filePath = args.get("filePath");
                     const content = args.get("content") || "";
                     const encoding = args.get("encoding") || "utf-8";
@@ -90,7 +90,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "dirPath", type: "string", description: "目录路径", required: true }
                 ],
                 this,
-                async (args: Map<string, any>) => {
+                async (context: IWorkflowPromptContext, args: Map<string, any>) => {
                     const dirPath = args.get("dirPath");
 
                     try {
@@ -110,7 +110,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "filePath", type: "string", description: "文件路径", required: true }
                 ],
                 this,
-                async (args: Map<string, any>) => {
+                async (context: IWorkflowPromptContext, args: Map<string, any>) => {
                     const filePath = args.get("filePath");
 
                     try {
@@ -130,7 +130,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "dirPath", type: "string", description: "目录路径", required: true }
                 ],
                 this,
-                async (args: Map<string, any>) => {
+                async (context: IWorkflowPromptContext, args: Map<string, any>) => {
                     const dirPath = args.get("dirPath");
 
                     try {
@@ -150,7 +150,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "targetPath", type: "string", description: "目标路径", required: true }
                 ],
                 this,
-                async (args: Map<string, any>) => {
+                async (context: IWorkflowPromptContext, args: Map<string, any>) => {
                     const targetPath = args.get("targetPath");
 
                     try {
@@ -172,7 +172,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "encoding", type: "string", description: "文件编码", required: false, default: "utf-8", enum: ["utf-8", "ascii", "base64", "latin1"] }
                 ],
                 this,
-                async (args: Map<string, any>) => {
+                async (context: IWorkflowPromptContext, args: Map<string, any>) => {
                     const filePath = args.get("filePath");
                     const content = args.get("content");
                     const encoding = args.get("encoding") || "utf-8";
@@ -195,7 +195,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "targetPath", type: "string", description: "目标文件路径", required: true }
                 ],
                 this,
-                async (args: Map<string, any>) => {
+                async (context: IWorkflowPromptContext, args: Map<string, any>) => {
                     const sourcePath = args.get("sourcePath");
                     const targetPath = args.get("targetPath");
 
@@ -219,7 +219,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "targetPath", type: "string", description: "目标文件路径", required: true }
                 ],
                 this,
-                async (args: Map<string, any>) => {
+                async (context: IWorkflowPromptContext, args: Map<string, any>) => {
                     const sourcePath = args.get("sourcePath");
                     const targetPath = args.get("targetPath");
 
@@ -241,12 +241,12 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
      * @param toolName 工具名称
      * @param args 工具参数
      */
-    async call(toolName: string, args: Map<string, any>): Promise<any> {
+    async call(context: IWorkflowPromptContext, toolName: string, args: Map<string, any>): Promise<any> {
         const tool = this.tools.find(t => t.name === toolName);
         if (!tool) {
             throw new Error(`工具未找到: ${toolName}`);
         }
-        return tool.execute(args);
+        return tool.execute(context, args);
     }
 }
 

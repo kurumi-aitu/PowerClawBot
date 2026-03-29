@@ -133,7 +133,7 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
         if (!tool) {
             throw new Error(`工具库 ${toolName} 不存在`);
         }
-        return tool.execute(args);
+        return tool.execute(this, args);
     }
 
     /**

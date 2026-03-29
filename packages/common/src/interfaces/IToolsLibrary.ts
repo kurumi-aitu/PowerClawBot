@@ -1,4 +1,5 @@
 import { ITools } from "./ITools";
+import { IWorkflowPromptContext } from "./IWorkflowPromptContext";
 
 /**
  * 工具库接口
@@ -21,9 +22,10 @@ export interface IToolsLibrary {
 
     /**
      * 调用工具
+     * @param context 工作流上下文
      * @param toolName 工具名称
      * @param args 工具参数
      */
-    call(toolName : string, args : Map<string, any>): Promise<any>;
+    call(context : IWorkflowPromptContext, toolName : string, args : Map<string, any>): Promise<any>;
 }
 

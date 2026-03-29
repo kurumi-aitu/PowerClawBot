@@ -1,4 +1,4 @@
-import { InputScheme, IParamInfo, ITools, IToolsLibrary } from "@xyxandwxx/common";
+import { InputScheme, IParamInfo, ITools, IToolsLibrary, IWorkflowPromptContext } from "@xyxandwxx/common";
 import { BaseMCPClient } from "./BaseMCPClient";
 
 export enum MCPTransportType {
@@ -82,8 +82,8 @@ export class MCPTool implements ITools {
      * 调用工具
      * @param args 工具参数
      */
-    execute( args: Map<string, any>): Promise<any> {
-        return this.mcpClient.call(this.name, args);
+    execute(context: IWorkflowPromptContext, args: Map<string, any>): Promise<any> {
+        return this.mcpClient.call(context, this.name, args);
     }
 }
 
@@ -203,7 +203,7 @@ export interface MCPClient extends IToolsLibrary {
     /**
      * 调用工具
      */
-    call(name: string, args: Map<string, any>): Promise<any>;
+    call(context: IWorkflowPromptContext, name: string, args: Map<string, any>): Promise<any>;
     /**
      * 列出资源
      */

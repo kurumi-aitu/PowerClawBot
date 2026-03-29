@@ -1,4 +1,4 @@
-import { ITools } from "@xyxandwxx/common";
+import { ITools, IWorkflowPromptContext } from "@xyxandwxx/common";
 import path from "path";
 import fs from 'node:fs/promises';
 import { InputScheme, IParamInfo, IToolsLibrary } from "@xyxandwxx/common";
@@ -61,7 +61,7 @@ export class Tool implements ITools {
      * @param args 工具参数
      * @returns 工具执行结果
      */
-    public async execute(args: Map<string, any>): Promise<string> {
+    public async execute(context: IWorkflowPromptContext, args: Map<string, any>): Promise<string> {
         try {
             // 读取脚本文件内容
             const scriptContent = await fs.readFile(this.scriptPath, 'utf-8');
