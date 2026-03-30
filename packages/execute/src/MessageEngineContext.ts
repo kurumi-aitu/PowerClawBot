@@ -67,9 +67,8 @@ export class MessageEngineContext implements IMessageEngineContext {
         agentContext.appendMessage(new UserMessage(userMessage));
 
         // 发送用户消息到消息通道
-        if (agentContext.messageChannel) {
-            await agentContext.messageChannel.userMessage(userMessage, agentContext.agent!);
-        }
+
+        await agentContext.messageChannel?.userMessage(userMessage, agentContext.agent!);
 
         let loopCount = 0;
         while (true) {
@@ -84,7 +83,7 @@ export class MessageEngineContext implements IMessageEngineContext {
             // 处理工具调用
             this.logger?.debug(`[MessageEngineContext] 检查是否有工具调用，工具数量: ${assistant.toolCalls?.length || 0}`);
             const hasToolCalls = await this.callFunctions(agentContext, assistant);
-
+            agentContext.messageChannel?.onceDone(agentContext.agent!);
             if (!hasToolCalls) {
                 this.logger?.debug(`[MessageEngineContext] 没有工具调用，退出对话循环`);
                 break;
