@@ -51,6 +51,8 @@ export class MessageEngineContext implements IMessageEngineContext {
         this.logger?.debug(`[MessageEngineContext] 开始保存工作流上下文`);
         await this.workflowContextManager?.saveContext(workflowContext);
         this.logger?.debug(`[MessageEngineContext] 工作流上下文保存完成，消息引擎运行结束`);
+        // 发送完成消息
+        await messageChannel.done();
     }
 
     /**
