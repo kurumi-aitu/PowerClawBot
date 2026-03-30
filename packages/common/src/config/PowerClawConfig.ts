@@ -3,6 +3,7 @@ import { UseModelContext } from "./UseModelContext";
 import fs from "fs";
 import os from "os";
 import { KnowledgeRagConfig } from "./KnowledgeRagConfig";
+import { RuntimeInfo } from "./RuntimeInfo";
 
 export class PowerClawConfig {
 
@@ -20,6 +21,11 @@ export class PowerClawConfig {
      * 是否已加载配置
      */
     public isLoaded : boolean = false;
+    
+    /**
+     * 系统运行时信息
+     */
+    public systemRuntimeInfo : RuntimeInfo;
 
     /**
      * 知识检索配置
@@ -45,6 +51,21 @@ export class PowerClawConfig {
             configPath = path.join(this.rootDir, 'config.json');
             this.loadConfig(configPath);
         }
+
+        this.systemRuntimeInfo = {
+            /**
+             * 主机名
+             */
+            host: os.hostname(),
+            /**
+             * 平台
+             */
+            platform: os.platform(),
+            /**
+             * 架构
+             */
+            arch: os.arch(),
+        };
     }
 
     /**

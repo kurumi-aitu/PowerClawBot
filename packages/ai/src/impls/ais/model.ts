@@ -1,4 +1,4 @@
-import { IParamInfo, IToolsManager, IWorkflowPromptContext, ToolResultMessage } from "@xyxandwxx/common";
+import { IParamInfo, IToolsManager, IWorkflowPromptContext, PowerClawConfig, powerClawConfigId, ToolResultMessage } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@xyxandwxx/common";
 import { IModel } from "@xyxandwxx/common";
@@ -23,6 +23,12 @@ export class ModelAI implements IModel {
      */
     @autoWired(loggerId)
     protected logger : ILogger | undefined;
+
+    /**
+     * 配置
+     */
+    @autoWired(powerClawConfigId)
+    private config: PowerClawConfig | undefined;
 
     /**
      * 处理聊天消息 - 执行单次 API 调用
@@ -224,7 +230,14 @@ export class ModelAI implements IModel {
     
     return`
 ${agentContext.agent!.systemPrompt}
-    
+
+## 系统信息
+| 信息 | 值 |
+| --- | --- |
+| 主机名 | ${this.config?.systemRuntimeInfo?.host || 'N/A'} |
+| 平台 | ${this.config?.systemRuntimeInfo?.platform || 'N/A'} |
+| 架构 | ${this.config?.systemRuntimeInfo?.arch || 'N/A'} |
+
 ## 智能体列表
 | 智能体名称 | 能力描述 |
 | --- | --- |
@@ -269,7 +282,7 @@ ${tools.map(tool => `| ${tool.name} | ${tool.describe} |`).join('\n')}
                 const assistantMessage = message as AssistantMessage;
                 const msg: ChatCompletionMessageParam = {
                     role: 'assistant',
-                    content: assistantMessage.content
+                    content: (!assistantMessage.content || assistantMessage.content === '') ? null : assistantMessage.content
                 };
                 if(assistantMessage.toolCalls && assistantMessage.toolCalls.length > 0) {
                     msg.tool_calls = assistantMessage.toolCalls.map(tc => ({
