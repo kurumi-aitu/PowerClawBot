@@ -10,6 +10,7 @@ import { ISkillManager } from "./ISkillManager";
 import { IToolsManager } from "./IToolsManager";
 import { IAgentManager } from "./IAgentManager";
 import { ITools } from "./ITools";
+import { AgentUseModel } from "@/datastructs";
 
 /**
  * 智能体构建消息上下文接口
@@ -53,7 +54,7 @@ export interface IAgentBuildMessageContext {
     /**
      * 使用模型上下文
      */
-    useModels?: UseModelContext;
+    useModels?: AgentUseModel[];
 
     /**
      * 工作空间目录
@@ -123,7 +124,7 @@ export interface IWorkflowPromptContext {
     /**
      * 使用模型上下文
      */
-    useModels?: UseModelContext;
+    useModels?: UseModelContext[];
 
     /**
      * 工作空间目录

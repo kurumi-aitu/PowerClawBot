@@ -14,16 +14,7 @@ export class PowerClawConfig {
     /**
      * 模型上下文
      */
-    public useModelContext : UseModelContext = {
-        /**
-         * 使用的模型列表
-         */
-        useModels: [],
-        /**
-         * 温度参数
-         */
-        temperature: 1.1,
-    };
+    public useModelContext : UseModelContext[] = [];
     
     /**
      * 是否已加载配置

@@ -58,7 +58,7 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
     /**
      * 模型上下文
      */
-    public useModels?: UseModelContext;
+    public useModels?: UseModelContext[];
 
     /**
      * 消息句柄

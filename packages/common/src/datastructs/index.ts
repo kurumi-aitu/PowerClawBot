@@ -29,3 +29,17 @@ export interface IParamInfo {
     enum?: string[];
 }
 
+
+/**
+ * 智能体使用模型信息
+ */
+export interface AgentUseModel {
+    /**
+     * 模型ID
+     */
+    id: string;
+    /**
+     * 温度
+     */
+    temperature?: number;
+}

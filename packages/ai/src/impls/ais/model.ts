@@ -45,8 +45,21 @@ export class ModelAI implements IModel {
      * 优先使用 当前 context 上提供的模型信息，从context.workflowPromptContext?.useModels 中检索出符合要求的模型信息集合返回，如果context没有提供，则使用 context.workflowPromptContext?.useModels
      * @param context 智能体消息上下文
      */
-    private getUseModelInfos(context : IAgentBuildMessageContext) : UseModelContext {
-        
+    private getUseModelInfos(context : IAgentBuildMessageContext) : UseModelContext[] {
+        if(!context.useModels || context.useModels.length === 0) {
+            return context.workflowPromptContext?.useModels || [];
+        }
+
+        // 模型信息
+        const useModels : UseModelContext[] = []
+
+        for(const info of context.useModels) {
+            const item = context.workflowPromptContext?.useModels?.find(m => m.id === info.id);
+            if(item) {
+                useModels.push(item);
+            }
+        }
+        return useModels;
     }
 
     /**
@@ -56,22 +69,13 @@ export class ModelAI implements IModel {
     protected async callAPIStream(context: IAgentBuildMessageContext): Promise<AssistantMessage> {
         this.logger?.debug(`[ModelAI] 开始调用API流式处理`);
 
-        // 优先从 agent 获取模型配置
-        const agentModels = context.agent?.models || [];
-        const agentTemperature = context.agent?.temperature;
-
-        // 如果 agent 没有指定模型，使用 useModels 中的配置
-        const useModel: UseModelContext = context.useModels!;
-        const modelsToUse = agentModels.length > 0 ? agentModels : useModel.useModels.map(m => m.id);
-        
-
-        this.logger?.debug(`[ModelAI] 模型列表: ${modelsToUse.join(', ')}, 温度: ${temperature}`);
-        const messages: Array<ChatCompletionMessageParam> = buildMessages(context);
-        this.logger?.debug(`[ModelAI] 消息列表构建完成，消息数量: ${messages.length}`);
+        // 获取模型配置上下文
+        const modelsToUse: UseModelContext[] = this.getUseModelInfos(context);
 
         // 遍历所有模型
-        for (const modelId of modelsToUse) {
-            const modelInfo = getStaticModelInfo(modelId);
+        for (const modelInfo of modelsToUse) {
+            const modelId = modelInfo.id;
+            const modelInfo = getStaticModelInfo(modelInfo!.id);
             if (!modelInfo) {
                 this.logger?.warn(`[ModelAI] 未找到模型信息: ${modelId}`);
                 continue;
@@ -159,4 +163,8 @@ export class ModelAI implements IModel {
         throw new Error("所有模型和API Key都失败");
     }
 
+
+    protected async streamMessage(modelContext : UseModelContext, context: IAgentBuildMessageContext): Promise<AssistantMessage> {
+        
+    }
 }

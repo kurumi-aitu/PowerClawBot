@@ -1,4 +1,4 @@
-import { BaseMessage, IAgent, IAgentBuildMessageContext, IMessageChannel, ISkill, IWorkflowPromptContext, MessageSession, UseModelContext } from "@xyxandwxx/common";
+import { AgentUseModel, BaseMessage, IAgent, IAgentBuildMessageContext, IMessageChannel, ISkill, IWorkflowPromptContext, MessageSession, UseModelContext } from "@xyxandwxx/common";
 
 /**
  * 智能体构建消息上下文实现
@@ -42,7 +42,7 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
     /**
      * 使用模型上下文
      */
-    public useModels?: UseModelContext;
+    public useModels?: AgentUseModel[];
 
     /**
      * 工作空间目录
