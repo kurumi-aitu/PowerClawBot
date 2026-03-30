@@ -140,7 +140,7 @@ export interface IWorkflowPromptContext {
     /**
      * 参与本次工作流的所有agent
      */
-    useAgents : IAgent[];
+    agentContexts: IAgentBuildMessageContext[];
 
     /**
      * 获取当前可以使用的智能体列表

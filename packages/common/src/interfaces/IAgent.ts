@@ -32,4 +32,9 @@ export interface IAgent {
      * 代理模型
      */
     models : string[];
+    
+    /**
+     * 代理温度
+     */
+    temperature? : number;
 }

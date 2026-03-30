@@ -1,6 +1,6 @@
 import * as path from 'path';
 import * as fs from 'fs';
-import { ILogger, IMessageChannel, IWorkflowPromptContext, IWorkflowPromptContextManager, loggerId, MessageSession, PowerClawConfig, powerClawConfigId, workflowPromptContextId } from '@xyxandwxx/common';
+import { agentManagerId, IAgentManager, ILogger, IMessageChannel, IWorkflowPromptContext, IWorkflowPromptContextManager, loggerId, MessageSession, PowerClawConfig, powerClawConfigId, workflowPromptContextId } from '@xyxandwxx/common';
 import { WorkflowMessageContext } from './WorkflowMessageContext';
 import { autoWired, standaloneService } from '@xyxandwxx/autofac';
 
@@ -18,6 +18,11 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
      */
     @autoWired(loggerId)
     private logger : ILogger | undefined;
+    /**
+     * 智能体管理器
+     */
+    @autoWired(agentManagerId)
+    private agentManager : IAgentManager | undefined;
 
 
     public async createContext(session: MessageSession, messageChannel: IMessageChannel): Promise<IWorkflowPromptContext> {
