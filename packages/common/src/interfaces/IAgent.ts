@@ -31,7 +31,7 @@ export interface IAgent {
     /**
      * 代理模型
      */
-    models : string[];
+    models? : string[];
     
     /**
      * 代理温度

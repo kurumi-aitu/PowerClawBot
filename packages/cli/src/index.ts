@@ -8,15 +8,15 @@ import { agentManagerId, Logger, messageChannelId, messageEngineContextId, model
     powerClawConfigId, 
     skillManagerId, toolsManagerId, workflowPromptContextId, workflowPromptContextManagerId, loggerId, LogLevel, 
     envManagerId,
-    messageHandleId} from '@xyxandwxx/common';
+    messageHandleId,
+    agentBuildMessageContextId} from '@xyxandwxx/common';
 import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
 import { MessageEngineContext } from "@xyxandwxx/execute";
-import { WorkflowMessageContext, WorkflowPromptContextManager } from "@xyxandwxx/prompt";
+import { AgentBuildMessageContext, WorkflowMessageContext, WorkflowPromptContextManager } from "@xyxandwxx/prompt";
 import { ConsoleMessageChannel } from './channels/ConsoleMessageChannel';
 import { CliLogger } from './logger';
 import { EnvManager } from '@xyxandwxx/env';
 import { MessageHooker } from '@xyxandwxx/prompt';
-import { McpManager } from '@xyxandwxx/mcp';
 
 
 standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true))
@@ -31,6 +31,7 @@ standaloneService.register(modelId, new SyncDescriptor(ModelAI, [], true));
 standaloneService.register(powerClawConfigId, new SyncDescriptor(PowerClawConfig, [], true));
 standaloneService.register(envManagerId, new SyncDescriptor(EnvManager, [], true));
 standaloneService.register(messageHandleId, new SyncDescriptor(MessageHooker, [], true));
+standaloneService.register(agentBuildMessageContextId, new SyncDescriptor(AgentBuildMessageContext, [], true));
 
 
 standaloneService.startService();

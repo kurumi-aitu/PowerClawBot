@@ -6,6 +6,7 @@ import { ILogger, loggerId, PowerClawConfig, powerClawConfigId, IToolsLibrary, I
 import { autoWired } from "@xyxandwxx/autofac";
 import { Tool } from "./Tool";
 import { FileOperatorToolLibrary } from "../innerTools/FileOperatorToolLibrary";
+import { AgentAndSkillsManagerLibrary } from "../innerTools/AgentAndSkillsManagerLibrary";
 
 /**
  * 工具库实现
@@ -100,6 +101,7 @@ export class ToolsManager implements IToolsManager {
         try {
             // 加载内置工具库
             this.addToolLibrary(new FileOperatorToolLibrary());
+            this.addToolLibrary(new AgentAndSkillsManagerLibrary());
             
             // 加载其他工具库
             const toolsDir = path.join(this.config!.rootDir, 'tools');

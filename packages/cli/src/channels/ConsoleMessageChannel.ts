@@ -162,7 +162,8 @@ export class ConsoleMessageChannel implements IMessageChannel {
         if (trimmedMessage === '/clear') {
             console.clear();
             this.displayWelcomeBanner();
-            this.logger?.debug(`[ConsoleMessageChannel] 执行清屏命令`);
+            // 新对话
+            this.sessionId = Date.now().toString();
             return true;
         }
 
@@ -183,10 +184,12 @@ export class ConsoleMessageChannel implements IMessageChannel {
         } 
 
         this.logger?.debug(`[ConsoleMessageChannel] 开始处理用户消息，sessionId: ${this.sessionId}, message: ${message}`);
-
+        
+        // 创建会话sesion
         const session : MessageSession = {
             sessionId: this.sessionId,
             newMessage: message,
+            agentName: 'main',
             documents: [],
             from: "consoleChannel",
             messageId: message,
@@ -215,7 +218,9 @@ export class ConsoleMessageChannel implements IMessageChannel {
             input: process.stdin,
             output: process.stdout
         });
-        await this.filterSpecialCommands("/clear");
+        // await this.filterSpecialCommands("/clear");
+        console.clear();
+        this.displayWelcomeBanner();
         rl.on("line", async (input) => {
             await this.handleUserMessage(input);
         });

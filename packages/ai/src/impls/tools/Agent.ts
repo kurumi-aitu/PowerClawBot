@@ -35,6 +35,17 @@ export class Agent implements IAgent {
      * 技能
      */
     public skills: ISkill[] = [];
+
+    /**
+     * 代理模型
+     */
+    public models?: string[];
+
+    /**
+     * 代理温度
+     */
+    public temperature?: number;
+
     /**
      * 代理目录
      */
@@ -63,11 +74,21 @@ export class Agent implements IAgent {
         agent.name = path.basename(agentDir);
         // 设置代理描述
         agent.describe = agentConfig.describe || '';
-        
+
         // 读取 role.md 文件作为系统提示
         const roleMdPath = path.join(agentDir, 'role.md');
         const roleContent = await fs.readFile(roleMdPath, 'utf8');
         agent.systemPrompt = roleContent;
+
+        // 加载模型配置
+        if (agentConfig.models && Array.isArray(agentConfig.models)) {
+            agent.models = agentConfig.models;
+        }
+
+        // 加载温度配置
+        if (agentConfig.temperature !== undefined && typeof agentConfig.temperature === 'number') {
+            agent.temperature = agentConfig.temperature;
+        }
         
         // 加载工具
         if (agentConfig.tools && Array.isArray(agentConfig.tools)) {

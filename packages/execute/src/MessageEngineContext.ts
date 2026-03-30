@@ -21,11 +21,6 @@ export class MessageEngineContext implements IMessageEngineContext {
     @autoWired(loggerId)
     private logger : ILogger | undefined;
 
-    /**
-     * 智能体管理器
-     */
-    @autoWired(agentManagerId)
-    private agentManager : IAgentManager | undefined;
 
     /**
      * 运行消息引擎
@@ -38,13 +33,16 @@ export class MessageEngineContext implements IMessageEngineContext {
         const workflowContext : IWorkflowPromptContext = await this.workflowContextManager!.createContext(session, messageChannel);
         this.logger?.debug(`[MessageEngineContext] 工作流上下文创建成功`);
 
+        const agentContext = await workflowContext.loadAgentContext(session.agentName);
+
         // 处理用户消息
-        const isHandleMessage = workflowContext.messageHandle && await workflowContext.messageHandle.onUserMessage(session.newMessage, workflowContext);
+        const isHandleMessage = workflowContext.messageHandle && await workflowContext.messageHandle.onUserMessage(session.newMessage, agentContext);
         if(isHandleMessage){
             return;
         }
 
-        await this.runAgent(await workflowContext.loadAgentContext(session.agentName), session.newMessage);
+        // 执行智能体循环
+        await this.runAgent(agentContext, session.newMessage);
 
         // 保存上下文
         this.logger?.debug(`[MessageEngineContext] 开始保存工作流上下文`);
