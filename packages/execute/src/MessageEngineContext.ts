@@ -106,9 +106,7 @@ export class MessageEngineContext implements IMessageEngineContext {
                 this.logger?.debug(`[MessageEngineContext] 存在工具调用，继续下一轮对话`);
             }
 
-            const lastMessage = agentContext.messages[agentContext.messages.length - 1];
-            this.logger?.debug(`[MessageEngineContext] 聊天处理完成m agent : ${agentContext.agent?.name} : ${lastMessage.content}`);
-            return lastMessage;
+            return agentContext.messages[agentContext.messages.length - 1];
         } catch (error) {
             this.logger?.error(`[runAgent] 处理用户消息时出错: `, error);
             // 发送错误消息到消息通道
