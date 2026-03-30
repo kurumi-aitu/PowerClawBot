@@ -9,6 +9,7 @@ import { agentManagerId, Logger, messageChannelId, messageEngineContextId, model
     skillManagerId, toolsManagerId, workflowPromptContextId, workflowPromptContextManagerId, loggerId, LogLevel, 
     envManagerId,
     messageHandleId,
+    CliLogger,
     agentBuildMessageContextId} from '@xyxandwxx/common';
 import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
 import { MessageEngineContext } from "@xyxandwxx/execute";
