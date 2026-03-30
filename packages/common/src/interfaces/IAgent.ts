@@ -21,12 +21,12 @@ export interface IAgent {
     /**
      * 代理工具
      */
-    tools : ITools[];
+    tools? : ITools[];
 
     /**
      * 代理技能
      */
-    skills : ISkill[];
+    skills? : ISkill[];
     
     /**
      * 代理模型

@@ -1,4 +1,4 @@
-
+import 'reflect-metadata';
 export * from "./config/RuntimeInfo";
 export * from "./config/PowerClawConfig";
 export * from "./config/StaticModelInfo";
@@ -27,6 +27,6 @@ export * from './interfaces/IModel';
 export * from './serverId';
 export * from './datastructs';
 export * from './interfaces/IMessageEngineContext';
-export * from './impls/logger';
 export * from './interfaces/IWorkflowPromptContextManager';
 export * from './interfaces/IProcessEnvManager';
+export * from './impls/logger/index';

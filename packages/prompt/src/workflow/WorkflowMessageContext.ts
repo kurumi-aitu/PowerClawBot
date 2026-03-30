@@ -1,29 +1,14 @@
 import 'reflect-metadata';
-import { autoWired, standaloneService } from '@xyxandwxx/autofac';
-import { IWorkflowPromptContext, IAgentBuildMessageContext, MessageSession, IAgent, IMessageChannel, IMessageHandle, ISkill, UseModelContext, ITools, IAgentManager, ISkillManager, IToolsManager, skillManagerId, agentManagerId, toolsManagerId, messageHandleId, agentBuildMessageContextId } from '@xyxandwxx/common';
+import { IWorkflowPromptContext, IAgentBuildMessageContext, MessageSession, IAgent, IMessageChannel, IMessageHandle, ISkill, UseModelContext, ITools, IAgentManager, ISkillManager, IToolsManager, skillManagerId, agentManagerId, toolsManagerId, messageHandleId, 
+    // agentBuildMessageContextId
+ } from '@xyxandwxx/common';
 import path from 'path';
+import { AgentBuildMessageContext } from './AgentBuildMessageContext';
 
 /**
  * 工作流消息上下文
  */
 export class WorkflowMessageContext implements IWorkflowPromptContext {
-    
-    
-    /**
-     * 技能管理器
-     */
-    @autoWired(skillManagerId)
-    public skillManager?: ISkillManager | undefined;
-    /**
-     * 工具管理器
-     */
-    @autoWired(toolsManagerId)
-    public toolsManager?: IToolsManager | undefined;
-    /**
-     * 代理管理器
-     */
-    @autoWired(agentManagerId)
-    public agentManager?: IAgentManager | undefined;
     
     /**
      * 是否成功
@@ -61,12 +46,6 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
     public useModels?: UseModelContext[];
 
     /**
-     * 消息句柄
-     */
-    @autoWired(messageHandleId)
-    public messageHandle?: IMessageHandle;
-
-    /**
      * 消息通道
      */
     public messageChannel?: IMessageChannel;
@@ -75,6 +54,15 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
      * 参与本次工作流的所有 agent 上下文
      */
     public agentContexts: IAgentBuildMessageContext[] = [];
+
+    constructor(
+        private skillManager: ISkillManager,
+        private toolsManager: IToolsManager,
+        private agentManager: IAgentManager,
+        public messageHandle: IMessageHandle,
+    ) {
+
+    }
 
     /**
      * 获取当前可以使用的智能体列表
@@ -118,7 +106,7 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
             
         }
 
-        const agentContext = standaloneService.get<IAgentBuildMessageContext>(agentBuildMessageContextId);
+        const agentContext = new AgentBuildMessageContext();
         agentContext.agent = agent;
         agentContext.workflowPromptContext = this;
         agentContext.session = this.session;

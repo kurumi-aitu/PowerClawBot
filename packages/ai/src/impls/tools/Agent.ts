@@ -29,12 +29,12 @@ export class Agent implements IAgent {
     /**
      * 工具
      */
-    public tools: ITools[] = [];
+    public tools?: ITools[];
 
     /**
      * 技能
      */
-    public skills: ISkill[] = [];
+    public skills?: ISkill[];
 
     /**
      * 代理模型
@@ -95,6 +95,9 @@ export class Agent implements IAgent {
             for (const toolName of agentConfig.tools) {
                 const tool = await toolsManager.getTool(toolName);
                 if (tool) {
+                    if(!agent.tools) {
+                        agent.tools = [];
+                    }
                     agent.tools.push(tool);
                 }
             }
@@ -105,6 +108,9 @@ export class Agent implements IAgent {
             for (const skillName of agentConfig.skills) {
                 const skill = await skillManager.getSkill(skillName);
                 if (skill) {
+                    if(!agent.skills) {
+                        agent.skills = [];
+                    }
                     agent.skills.push(skill);
                 }
             }

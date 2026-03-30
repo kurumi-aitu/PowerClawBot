@@ -1,3 +1,4 @@
+import 'reflect-metadata';
 import { autoWired } from "@xyxandwxx/autofac";
 import chalk from "chalk";
 import path from "node:path";
@@ -17,6 +18,9 @@ interface LogTask {
     level: LogLevel;
 }
 
+/**
+ * CLI日志记录器
+ */
 export class CliLogger implements ILogger {
     /**
      * 日志级别
@@ -295,4 +299,5 @@ export class CliLogger implements ILogger {
         this.log(LogLevel.Error, 'ERROR', chalk.red, ...message);
     }
 }
+
 

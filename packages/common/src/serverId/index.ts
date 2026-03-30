@@ -23,11 +23,12 @@ export const toolsManagerId = createDecorator<IToolsManager>('toolsManager');
 export const nodeManagerId = createDecorator<NodeManager>('nodeManager');
 export const powerClawConfigId = createDecorator<PowerClawConfig>('powerClawConfig');
 export const pythonManagerId = createDecorator<PythonVersionManager>('pythonVersionManager');
-export const workflowPromptContextId = createDecorator<IWorkflowPromptContext>('workflowPromptContext');
+
 export const workflowPromptContextManagerId = createDecorator<IWorkflowPromptContextManager>('workflowPromptContextManager');
 export const messageEngineContextId = createDecorator<IMessageEngineContext>('messageEngineContext');
 export const messageChannelId = createDecorator<IMessageChannel>('messageChannel');
 export const modelId = createDecorator<IModel>('model');
 export const messageHandleId = createDecorator<IMessageHandle>('messageHandle');
 export const envManagerId = createDecorator<IProcessEnvManager>('envManager');
-export const agentBuildMessageContextId = createDecorator<IAgentBuildMessageContext>('agentBuildMessageContext');
+// export const agentBuildMessageContextId = createDecorator<IAgentBuildMessageContext>('agentBuildMessageContext');
+// export const workflowPromptContextId = createDecorator<IWorkflowPromptContext>('workflowPromptContext');

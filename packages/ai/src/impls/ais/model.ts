@@ -1,11 +1,12 @@
-import { IToolsManager } from "@xyxandwxx/common";
+import { IParamInfo, IToolsManager, IWorkflowPromptContext, ToolResultMessage } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@xyxandwxx/common";
 import { IModel } from "@xyxandwxx/common";
 import { loggerId, AssistantMessage, IAgentBuildMessageContext, getStaticModelInfo, ILogger, MessageRole, UseModelContext } from "@xyxandwxx/common";
 import { OpenAI } from "openai";
-import { ChatCompletionMessageParam } from "openai/resources.mjs";
-import { buildMessages } from "@/handles";
+import { ChatCompletionMessageParam, ChatCompletionTool } from "openai/resources.mjs";
+import { exit } from "process";
+import { sleep } from "openai/core.mjs";
 
 export class ModelAI implements IModel {
     /**
@@ -79,8 +80,7 @@ export class ModelAI implements IModel {
             for (let i = 0; i < modelContext.apiKeys.length; i++) {
                 this.logger?.debug(`[ModelAI] 尝试第 ${i + 1}/${modelContext.apiKeys.length} 个API Key`);
                 try {
-                    const result = await this.streamMessage(modelContext, context);
-                    return result;
+                    return await this.streamMessage(modelContext, context);
                 } catch (error) {
                     console.error(error);
                     const errorMessage = error instanceof Error ? error.message : JSON.stringify(error);
@@ -121,8 +121,9 @@ export class ModelAI implements IModel {
         }
 
         // 构建消息
-        const messages = buildMessages(context);
-        const temperature = modelContext.temperature ?? 0.7;
+        const messages = this.buildMessages(context);
+
+        const temperature = modelContext.temperature ?? 1;
 
         // 创建OpenAI客户端
         this.logger?.debug(`[ModelAI] 创建OpenAI客户端，baseURL: ${staticModelInfo.baseUrl}, model: ${staticModelInfo.modelName}, temperature: ${temperature}`);
@@ -178,4 +179,125 @@ export class ModelAI implements IModel {
         this.logger?.debug(`[ModelAI] 流式响应接收完成`);
         return assistant;
     }
+
+
+    /**
+     * 构建系统提示
+     * 
+     * @param context 工作流提示上下文
+     * @returns 系统提示
+     */
+    private buildSystemPrompt(context : IWorkflowPromptContext, agentContext : IAgentBuildMessageContext) : string {
+        const agents = context.getAgents();
+        const skills = agentContext.agent?.skills || context.getSkills();
+        const tools = agentContext.agent?.tools || context.getTools();
+    
+    return`
+${agentContext.agent!.systemPrompt}
+    
+## 智能体列表
+| 智能体名称 | 能力描述 |
+| --- | --- |
+${agents.map(agent => `| ${agent.name} | ${agent.describe} |`).join('\n')}
+
+## 技能列表
+| 技能名称 | 能力描述 | 
+| --- | --- |
+${skills.map(skill => `| ${skill.name} | ${skill.describe} |`).join('\n')}
+
+## 工具列表
+| 工具名称 | 能力描述 | 
+| --- | --- |
+${tools.map(tool => `| ${tool.name} | ${tool.describe} |`).join('\n')}
+
+## 提示
+- 你可以在[临时工作目录](${agentContext.workspaceDir}) 中增删改文件, 所有临时文件都必须在该目录下。
+`
+}
+    
+    /**
+     * 构建消息列表
+     *
+     * @param context 智能体构建消息上下文
+     * @returns 消息列表
+     */
+    private buildMessages(context : IAgentBuildMessageContext)  : Array<ChatCompletionMessageParam> {
+        const messages : ChatCompletionMessageParam[] = []
+    
+        messages.push({
+            role: 'system',
+            content: this.buildSystemPrompt(context.workflowPromptContext!, context)
+        })
+
+        context.messages.forEach(message => {
+            if(message.role === MessageRole.User) {
+                messages.push({
+                    role: 'user',
+                    content: message.content
+                })
+            } else if(message.role === MessageRole.Assistant) {
+                const assistantMessage = message as AssistantMessage;
+                const msg: ChatCompletionMessageParam = {
+                    role: 'assistant',
+                    content: assistantMessage.content
+                };
+                if(assistantMessage.toolCalls && assistantMessage.toolCalls.length > 0) {
+                    msg.tool_calls = assistantMessage.toolCalls.map(tc => ({
+                        id: tc.id,
+                        type: "function" as const,
+                        function: {
+                            name: tc.name,
+                            arguments: tc.arguments
+                        }
+                    }));
+                }
+                messages.push(msg);
+            } else if(message.role === MessageRole.ToolResult) {
+                const toolMessage = message as ToolResultMessage;
+                messages.push({
+                    role: 'tool',
+                    content: toolMessage.content,
+                    tool_call_id: toolMessage.callId
+                })
+            }
+        })
+    
+        // 注意：这里无法直接输出日志，因为是纯函数。日志已在调用方添加
+        return messages;
+    }
+    
+    /**
+     * 构建工具列表
+     *
+     * @param context 智能体构建消息上下文
+     * @returns 工具列表
+     */
+    private buildTools(context : IAgentBuildMessageContext) : Array<ChatCompletionTool> {
+        const tools = context.agent?.tools || context.workflowPromptContext?.getTools() || [];
+        return tools.map(tool => ({
+            type: "function" as const,
+            function: {
+                name: tool.name,
+                description: tool.describe,
+                parameters: Array.isArray(tool.params) ? {
+                    type: "object",
+                    properties: tool.params.reduce((props, param : IParamInfo) => {
+                        props[param.name] = {
+                            type: param.type,
+                            description: param.description
+                        };
+                        if (param.default !== undefined) {
+                            props[param.name].default = param.default;
+                        }
+                        if (param.enum) {
+                            props[param.name].enum = param.enum;
+                        }
+                        return props;
+                    }, {} as Record<string, any>),
+                    required: tool.params.filter(param => param.required).map(param => param.name)
+                } : tool.params as any
+            }
+        }));
+    }
+    
 }

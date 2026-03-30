@@ -81,8 +81,9 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
      * @returns 工具执行结果
      */
     async callTool(toolName: string, args: Map<string, any>): Promise<string> {
+        const tools = this.agent?.tools || this.workflowPromptContext?.getTools() || [];
         // 首先在 agent 的工具中查找
-        const agentTool = this.agent?.tools.find(tool => tool.name === toolName);
+        const agentTool = tools.find(tool => tool.name === toolName);
         if (agentTool) {
             return agentTool.execute(this, args);
         }

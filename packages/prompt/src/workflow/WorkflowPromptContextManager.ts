@@ -1,6 +1,12 @@
 import * as path from 'path';
 import * as fs from 'fs';
-import { agentBuildMessageContextId, agentManagerId, IAgentBuildMessageContext, IAgentManager, ILogger, IMessageChannel, ISkillManager, IWorkflowPromptContext, IWorkflowPromptContextManager, loggerId, MessageSession, PowerClawConfig, powerClawConfigId, skillManagerId, workflowPromptContextId } from '@xyxandwxx/common';
+import { 
+    // agentBuildMessageContextId,
+     agentManagerId, IAgentBuildMessageContext, IAgentManager, ILogger, IMessageChannel, IMessageHandle, ISkillManager, IToolsManager, IWorkflowPromptContext, 
+      loggerId, MessageSession, PowerClawConfig, powerClawConfigId, skillManagerId, toolsManagerId, 
+    //  workflowPromptContextId,
+     messageHandleId, 
+     IWorkflowPromptContextManager} from '@xyxandwxx/common';
 import { WorkflowMessageContext } from './WorkflowMessageContext';
 import { AgentBuildMessageContext } from './AgentBuildMessageContext';
 import { autoWired, standaloneService } from '@xyxandwxx/autofac';
@@ -30,6 +36,16 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
      */
     @autoWired(skillManagerId)
     private skillManager : ISkillManager | undefined;
+    /**
+     * 工具管理器
+     */
+    @autoWired(toolsManagerId)
+    private toolsManager : IToolsManager | undefined;
+    /**
+     * 消息句柄
+     */
+    @autoWired(messageHandleId)
+    private messageHandle : IMessageHandle | undefined;
 
 
     public async createContext(session: MessageSession, messageChannel: IMessageChannel): Promise<IWorkflowPromptContext> {
@@ -49,7 +65,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
         } else {
             this.logger?.debug(`[WorkflowPromptContextManager] 未找到已存在的上下文文件，创建新上下文`);
             // 获取工作流上下文实例
-            buildContext = standaloneService.get(workflowPromptContextId);
+            buildContext = new WorkflowMessageContext(this.skillManager!, this.toolsManager!, this.agentManager!, this.messageHandle!);
 
             // 设置工作空间目录
             buildContext.workspaceDir = path.join(this.config!.rootDir, 'workflow_contexts', session.sessionId, 'workspace');
@@ -86,7 +102,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             const contextData = JSON.parse(fs.readFileSync(contextFile, 'utf8'));
 
             // 创建工作流上下文实例
-            const buildContext: IWorkflowPromptContext = standaloneService.get(workflowPromptContextId);
+            const buildContext: IWorkflowPromptContext = new WorkflowMessageContext(this.skillManager!, this.toolsManager!, this.agentManager!, this.messageHandle!);
 
             // 设置基本字段
             buildContext.workspaceDir = contextData.workspaceDir;
@@ -114,7 +130,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
                     const agent = await this.agentManager!.getAgent(agentName);
 
                     // 创建 AgentBuildMessageContext
-                    const agentContext = standaloneService.get<IAgentBuildMessageContext>(agentBuildMessageContextId); //new AgentBuildMessageContext(agent, buildContext);
+                    const agentContext = new AgentBuildMessageContext();
                     agentContext.agent = agent;
                     agentContext.workflowPromptContext = buildContext;
                     agentContext.messages = agentData.messages || [];
