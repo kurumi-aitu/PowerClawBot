@@ -1,9 +1,12 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { ILogger, LogLevel, PowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
 import chalk from "chalk";
 import path from "node:path";
 import fs from "node:fs";
 import lockfile from "proper-lockfile";
+import { powerClawConfigId } from "@/serverId";
+import { LogLevel } from "@/enums";
+import { ILogger } from "@/interfaces/ILogger";
+import { PowerClawConfig } from "@/config/PowerClawConfig";
 
 
 /**

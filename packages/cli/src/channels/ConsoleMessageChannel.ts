@@ -250,9 +250,10 @@ export class ConsoleMessageChannel implements IMessageChannel {
 
         // 更新配置
         if (this.config) {
-            this.config.useModelContext.useModels = [{
+            this.config.useModelContext = [{
                 id: selectedModel.id,
-                apiKeys: apiKeys
+                apiKeys: apiKeys,
+                temperature: 0.7
             }];
 
             // 保存配置

@@ -27,6 +27,6 @@ export * from './interfaces/IModel';
 export * from './serverId';
 export * from './datastructs';
 export * from './interfaces/IMessageEngineContext';
-export * from './impls';
+export * from './impls/logger';
 export * from './interfaces/IWorkflowPromptContextManager';
 export * from './interfaces/IProcessEnvManager';

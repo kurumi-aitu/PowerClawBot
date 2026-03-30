@@ -14,7 +14,6 @@ import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai
 import { MessageEngineContext } from "@xyxandwxx/execute";
 import { AgentBuildMessageContext, WorkflowMessageContext, WorkflowPromptContextManager } from "@xyxandwxx/prompt";
 import { ConsoleMessageChannel } from './channels/ConsoleMessageChannel';
-import { CliLogger } from './logger';
 import { EnvManager } from '@xyxandwxx/env';
 import { MessageHooker } from '@xyxandwxx/prompt';
 
