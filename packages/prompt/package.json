@@ -13,10 +13,10 @@
   "packageManager": "pnpm@10.31.0",
   "devDependencies": {
     "tsc-alias": "^1.8.15",
-    "typescript": "^5.9.3",
-    "@xyxandwxx/common": "file:../common"
+    "typescript": "^5.9.3"
   },
   "dependencies": {
+    "@xyxandwxx/common": "file:../common",
     "@xyxandwxx/autofac": "latest",
     "reflect-metadata": "^0.2.2"
   }

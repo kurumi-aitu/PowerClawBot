@@ -280,13 +280,13 @@ importers:
       '@xyxandwxx/autofac':
         specifier: latest
         version: 0.0.2
+      '@xyxandwxx/common':
+        specifier: file:../common
+        version: link:../common
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
     devDependencies:
-      '@xyxandwxx/common':
-        specifier: file:../common
-        version: link:../common
       tsc-alias:
         specifier: ^1.8.15
         version: 1.8.16

@@ -95,10 +95,6 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
         const tools = this.agent?.tools || this.workflowPromptContext?.getTools() || [];
         // 首先在 agent 的工具中查找
         let agentTool = tools.find(tool => tool.name === toolName);
-        if (agentTool) {
-            return agentTool.execute(this, args);
-        }
-
         // 如果 agent 中没有，尝试从 workflowPromptContext 获取
         if (!agentTool && this.workflowPromptContext) {
             const workflowTools = this.workflowPromptContext.getTools();
@@ -107,8 +103,6 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
 
         if(agentTool) {
             const res = await agentTool.execute(this, args);
-            // this.logger?.debug('工具执行结果:', res);
-            // this.logger?.debug(`type: ${typeof res}, res === undefined || res == null: ${res === undefined || res == null}`);
             // todo 如果是 string, number, boolean 还有其他常量值，则直接转字符串返回，其他都使用 JSON.stringify 转换
             if(res === undefined || res == null) {
                 return '';
