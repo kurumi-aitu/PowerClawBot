@@ -145,7 +145,7 @@ export class ModelAI implements IModel {
 
         // 构建消息
         const messages = this.buildMessages(context);
-        this.logger?.debug(`[ModelAI, ${context.agent?.name}] : ${JSON.stringify(messages, null, 2)}`);
+        // this.logger?.debug(`[ModelAI, ${context.agent?.name}] : ${JSON.stringify(messages, null, 2)}`);
         // 构建工具列表
         const tools = this.buildTools(context);
 
