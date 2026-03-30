@@ -38,15 +38,13 @@ export class MessageEngineContext implements IMessageEngineContext {
 
         const agentContext = await workflowContext.loadAgentContext(session.agentName);
 
+        this.logger?.debug(`[MessageEngineContext, ${agentContext.agent?.name}] channel -> ${agentContext.messageChannel === undefined}`);
         // 处理用户消息
         const isHandleMessage = workflowContext.messageHandle && await workflowContext.messageHandle.onUserMessage(session.newMessage, agentContext);
-        if(isHandleMessage){
-            return;
+        if(!isHandleMessage){
+            // 执行智能体循环
+            await this.runAgent(agentContext, session.newMessage);
         }
-
-        // 执行智能体循环
-        await this.runAgent(agentContext, session.newMessage);
-
         // 保存上下文
         this.logger?.debug(`[MessageEngineContext] 开始保存工作流上下文`);
         await this.workflowContextManager?.saveContext(workflowContext);

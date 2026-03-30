@@ -201,7 +201,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
             this.logger?.debug(`[ConsoleMessageChannel] 消息处理完成`);
         } catch (error) {
             this.logger?.debug(`[ConsoleMessageChannel] 消息处理出错: ${error}`);
-            throw error;
+            // throw error;
         }
     }
 

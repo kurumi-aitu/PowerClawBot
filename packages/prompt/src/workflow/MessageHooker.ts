@@ -41,7 +41,7 @@ export class MessageHooker implements IMessageHandle {
         if (trimmedMessage === '/skills') {
             await this.handleSkillsCommand(context);
             // 等待一次回答结束
-            await context.messageChannel?.onceDone(context.agent!);
+            await context.messageChannel!.onceDone(context.agent!);
             return true;
         }
 
@@ -49,7 +49,7 @@ export class MessageHooker implements IMessageHandle {
         if (trimmedMessage === '/tools') {
             await this.handleToolsCommand(context);
             // 等待一次回答结束
-            await context.messageChannel?.onceDone(context.agent!);   
+            await context.messageChannel!.onceDone(context.agent!);   
             return true;
         }
 
@@ -57,7 +57,7 @@ export class MessageHooker implements IMessageHandle {
         if (trimmedMessage === '/agents') {
             await this.handleAgentsCommand(context);
             // 等待一次回答结束
-            await context.messageChannel?.onceDone(context.agent!);           
+            await context.messageChannel!.onceDone(context.agent!);           
             return true;
         }
 
@@ -65,7 +65,7 @@ export class MessageHooker implements IMessageHandle {
         if (trimmedMessage.startsWith('/execute ')) {
             await this.handleExecuteCommand(trimmedMessage, context);
             // 等待一次回答结束
-            await context.messageChannel?.onceDone(context.agent!);
+            await context.messageChannel!.onceDone(context.agent!); 
             return true;
         }
         return false;
@@ -76,14 +76,14 @@ export class MessageHooker implements IMessageHandle {
      */
     private async handleSkillsCommand(context: IAgentBuildMessageContext): Promise<void> {
         if (!this.skillManager) {
-            await context.messageChannel?.assistantMessage('技能管理器未初始化', context.agent!);
+            await context.messageChannel!.assistantMessage('技能管理器未初始化', context.agent!);
             return;
         }
 
         const skills = this.skillManager?.skills || [];
 
         if (skills.length === 0) {
-            await context.messageChannel?.assistantMessage('暂无可用技能', context.agent!);
+            await context.messageChannel!.assistantMessage('暂无可用技能', context.agent!);
             return;
         }
 
@@ -100,7 +100,7 @@ export class MessageHooker implements IMessageHandle {
             markdown += `| ${name} | ${description}\n`;
         }
 
-        await context.messageChannel?.assistantMessage(markdown, context.agent!);
+        await context.messageChannel!.assistantMessage(markdown, context.agent!);
     }
 
     /**
@@ -108,14 +108,14 @@ export class MessageHooker implements IMessageHandle {
      */
     private async handleToolsCommand(context: IAgentBuildMessageContext): Promise<void> {
         if (!this.toolsManager) {
-            await context.messageChannel?.assistantMessage('工具管理器未初始化', context.agent!);
+            await context.messageChannel!.assistantMessage('工具管理器未初始化', context.agent!);
             return;
         }
 
         const tools = this.toolsManager?.tools || [];
 
         if (tools.length === 0) {
-            await context.messageChannel?.assistantMessage('暂无可用工具', context.agent!);
+            await context.messageChannel!.assistantMessage('暂无可用工具', context.agent!);
             return;
         }
 
@@ -132,7 +132,7 @@ export class MessageHooker implements IMessageHandle {
             markdown += `| ${name} | ${description} |\n`;
         }
 
-        await context.messageChannel?.assistantMessage(markdown, context.agent!);
+        await context.messageChannel!.assistantMessage(markdown, context.agent!);
     }
 
     /**
@@ -140,14 +140,14 @@ export class MessageHooker implements IMessageHandle {
      */
     private async handleAgentsCommand(context: IAgentBuildMessageContext): Promise<void> {
         if (!this.agentManager) {
-            await context.messageChannel?.assistantMessage('代理管理器未初始化', context.agent!);
+            await context.messageChannel!.assistantMessage('代理管理器未初始化', context.agent!);
             return;
         }
 
         const agents = this.agentManager?.agents || [];
 
         if (agents.length === 0) {
-            await context.messageChannel?.assistantMessage('暂无可用代理', context.agent!);
+            await context.messageChannel!.assistantMessage('暂无可用代理', context.agent!);
             return;
         }
 
@@ -164,7 +164,7 @@ export class MessageHooker implements IMessageHandle {
             markdown += `| ${name} | ${description} |\n`;
         }
 
-        await context.messageChannel?.assistantMessage(markdown, context.agent!);
+        await context.messageChannel!.assistantMessage(markdown, context.agent!);
     }
 
     /**
@@ -192,7 +192,7 @@ export class MessageHooker implements IMessageHandle {
         }
 
         if (!toolName) {
-            await context.messageChannel?.assistantMessage('请指定要执行的工具名称\n用法: /execute <toolName> <args>', context.agent!);
+            await context.messageChannel!.assistantMessage('请指定要执行的工具名称\n用法: /execute <toolName> <args>', context.agent!);
             return;
         }
 
@@ -210,11 +210,11 @@ export class MessageHooker implements IMessageHandle {
             markdown += `**执行参数:** ${argsString}\n\n`;
             markdown += `**执行结果:**\n\n\`\`\`\n${JSON.stringify(result, null, 2)}\n\`\`\``;
 
-            await context.messageChannel?.assistantMessage(markdown, context.agent!);
+            await context.messageChannel!.assistantMessage(markdown, context.agent!);
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : String(error);
             this.logger?.error(`工具执行失败: ${errorMessage}`);
-            await context.messageChannel?.assistantMessage(`工具执行失败: ${errorMessage}`, context.agent!);
+            await context.messageChannel!.assistantMessage(`工具执行失败: ${errorMessage}`, context.agent!);
         }
     }
 

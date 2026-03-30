@@ -54,7 +54,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
         this.logger?.debug(`[WorkflowPromptContextManager] 开始创建工作流上下文，sessionId: ${session.sessionId}`);
 
         // 尝试加载已存在的上下文
-        const existingContext = await this.loadContext(session.sessionId);
+        const existingContext = await this.loadContext(session.sessionId, messageChannel);
 
         let buildContext: IWorkflowPromptContext;
 
@@ -85,7 +85,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
         return buildContext;
     }
 
-    public async loadContext(sessionId: string): Promise<IWorkflowPromptContext | null> {
+    public async loadContext(sessionId: string, messageChannel: IMessageChannel): Promise<IWorkflowPromptContext | null> {
         this.logger?.debug(`[WorkflowPromptContextManager] 开始加载工作流上下文，sessionId: ${sessionId}`);
 
         // 上下文保存目录
@@ -112,6 +112,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             buildContext.endTime = contextData.endTime;
             buildContext.tokens = contextData.tokens;
             buildContext.useModels = this.config?.useModelContext;
+            buildContext.messageChannel = messageChannel;
 
             // 加载各个智能体的上下文
             const agentNames: string[] = contextData.agentNames || [];
@@ -141,6 +142,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
                     agentContext.startTime = agentData.startTime;
                     agentContext.endTime = agentData.endTime;
                     agentContext.workspaceDir = agentData.workspaceDir;
+                    agentContext.messageChannel = messageChannel;
                     agentContext.tokensUsage = agentData.tokensUsage || undefined;
 
                     // 如果有技能名称，加载技能
