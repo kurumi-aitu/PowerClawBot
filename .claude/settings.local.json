@@ -5,7 +5,9 @@
       "Bash(pnpm build:*)",
       "Bash(pnpm start:*)",
       "Bash(pnpm add:*)",
-      "Bash(npm install:*)"
+      "Bash(npm install:*)",
+      "Bash(npx tsc:*)",
+      "Bash(npm run:*)"
     ]
   }
 }

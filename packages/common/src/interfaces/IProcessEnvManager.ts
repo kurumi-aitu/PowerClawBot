@@ -8,13 +8,13 @@ export interface IProcessEnvManager {
      * 列出已安装的Python版本
      * @returns 已安装的Python版本列表
      */
-    listInstalledPythonVersions : Promise<string[]>;
+    listInstalledPythonVersions() : Promise<string[]>;
 
     /**
      * 列出已安装的Node.js版本
      * @returns 已安装的Node.js版本列表
      */
-    listInstalledNodeVersions : Promise<string[]>;
+    listInstalledNodeVersions() : Promise<string[]>;
 
     /**
      * 运行Shell命令并设置Python环境变量
