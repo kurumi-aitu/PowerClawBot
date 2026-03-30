@@ -81,9 +81,7 @@ export class ModelAI implements IModel {
                     const result = await this.streamMessage(modelContext, context);
                     return result;
                 } catch (error) {
-                    // 记录错误并继续尝试下一个API Key
-                    const errorMessage = error instanceof Error ? error.message : JSON.stringify(error);
-                    this.logger?.error(`[ModelAI] API Key ${i + 1} 失败: ${errorMessage}`);
+                    this.logger?.error(`[ModelAI] API Key ${i + 1} 失败: `, error);
                     continue;
                 }
             }
