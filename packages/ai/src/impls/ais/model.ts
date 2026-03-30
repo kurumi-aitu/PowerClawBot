@@ -80,9 +80,9 @@ export class ModelAI implements IModel {
                 this.logger?.debug(`[ModelAI] 尝试第 ${i + 1}/${modelContext.apiKeys.length} 个API Key`);
                 try {
                     const result = await this.streamMessage(modelContext, context);
-                    this.logger?.debug(`[ModelAI] API Key ${i + 1} 调用成功`);
                     return result;
                 } catch (error) {
+                    console.error(error);
                     const errorMessage = error instanceof Error ? error.message : JSON.stringify(error);
                     this.logger?.error(`[ModelAI] 模型 ${modelContext.id} 的第 ${i + 1}/${modelContext.apiKeys.length} 个API Key失败: ${errorMessage}`);
                     // 如果还有更多API Key，继续尝试
