@@ -139,6 +139,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
                     agentContext.startTime = agentData.startTime;
                     agentContext.endTime = agentData.endTime;
                     agentContext.workspaceDir = agentData.workspaceDir;
+                    agentContext.tokensUsage = agentData.tokensUsage || undefined;
 
                     // 如果有技能名称，加载技能
                     if (agentData.skillName) {
@@ -201,7 +202,8 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
                 startTime: agentContext.startTime,
                 endTime: agentContext.endTime,
                 workspaceDir: agentContext.workspaceDir,
-                skillName: agentContext.skill ? agentContext.skill.name : null
+                skillName: agentContext.skill ? agentContext.skill.name : null,
+                tokensUsage: agentContext.tokensUsage || null            
             };
 
             this.logger?.debug(`[WorkflowPromptContextManager] 保存智能体上下文: ${agentContext.agent!.name}, 消息数量: ${agentContext.messages.length}`);

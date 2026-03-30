@@ -34,6 +34,23 @@ export class ModelAI implements IModel {
         try {
             const result = await this.callAPIStream(context);
             this.logger?.debug(`[ModelAI] API 调用完成，助手响应长度: ${result.content?.length || 0}, 工具调用数: ${result.toolCalls?.length || 0}`);
+
+            // 统计 tokens 并累加到 context
+            if (result.usage) {
+                if (!context.tokensUsage) {
+                    context.tokensUsage = {
+                        promptTokens: 0,
+                        completionTokens: 0,
+                        totalTokens: 0
+                    };
+                }
+                context.tokensUsage.promptTokens += result.usage.promptTokens || 0;
+                context.tokensUsage.completionTokens += result.usage.completionTokens || 0;
+                context.tokensUsage.totalTokens += result.usage.totalTokens || 0;
+                this.logger?.debug(`[ModelAI] Tokens 统计 - 提示: ${result.usage.promptTokens}, 完成: ${result.usage.completionTokens}, 总计: ${result.usage.totalTokens}`);
+                this.logger?.debug(`[ModelAI] 累计 Tokens - 提示: ${context.tokensUsage.promptTokens}, 完成: ${context.tokensUsage.completionTokens}, 总计: ${context.tokensUsage.totalTokens}`);
+            }
+
             return result;
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "Unknown error occurred";
@@ -123,6 +140,9 @@ export class ModelAI implements IModel {
         // 构建消息
         const messages = this.buildMessages(context);
 
+        // 构建工具列表
+        const tools = this.buildTools(context);
+
         const temperature = modelContext.temperature ?? 1;
 
         // 创建OpenAI客户端
@@ -134,12 +154,14 @@ export class ModelAI implements IModel {
         });
 
         // 使用 OpenAI SDK 进行流式调用
-        this.logger?.debug(`[ModelAI] 开始调用API...`);
+        this.logger?.debug(`[ModelAI] 开始调用API，工具数量: ${tools.length}...`);
         const stream = await openai.chat.completions.create({
             model: staticModelInfo.modelName,
             messages: messages,
             temperature: temperature,
+            tools: tools.length > 0 ? tools : undefined,
             stream: true,
+            stream_options: { include_usage: true }, // 启用流式响应中的 usage 统计
         });
 
         this.logger?.debug(`[ModelAI] API调用成功，开始接收流式响应`);
@@ -173,6 +195,14 @@ export class ModelAI implements IModel {
                         }
                     }
                 }
+            }
+            // 获取 usage 信息（在流式响应的最后一个 chunk 中）
+            if (chunk.usage) {
+                assistant.usage = {
+                    promptTokens: chunk.usage.prompt_tokens || 0,
+                    completionTokens: chunk.usage.completion_tokens || 0,
+                    totalTokens: chunk.usage.total_tokens || 0
+                };
             }
         }
 

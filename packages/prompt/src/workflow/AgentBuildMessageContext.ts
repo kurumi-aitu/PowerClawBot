@@ -1,4 +1,4 @@
-import { AgentUseModel, BaseMessage, IAgent, IAgentBuildMessageContext, IMessageChannel, ISkill, IWorkflowPromptContext, MessageSession, UseModelContext } from "@xyxandwxx/common";
+import { AgentUseModel, BaseMessage, IAgent, IAgentBuildMessageContext, IMessageChannel, ISkill, IWorkflowPromptContext, MessageSession, TokensUsage, UseModelContext } from "@xyxandwxx/common";
 
 /**
  * 智能体构建消息上下文实现
@@ -23,6 +23,11 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
      * 令牌数
      */
     public tokens?: number;
+
+    /**
+     * 令牌使用统计
+     */
+    public tokensUsage?: TokensUsage;
 
     /**
      * 开始时间

@@ -42,12 +42,32 @@ export interface CallFunction {
     arguments: string;
 }
 
+export interface TokensUsage {
+    /**
+     * 提示词使用的 token 数量
+     */
+    promptTokens: number;
+    /**
+     * 完成消息使用的 token 数量
+     */
+    completionTokens: number;
+    /**
+     * 总 token 数量
+     */
+    totalTokens: number;
+}
+
 export class AssistantMessage extends BaseMessage {
 
     /**
      * 助手消息函数调用列表
      */
     toolCalls: CallFunction[] | undefined;
+
+    /**
+     * Token 使用统计
+     */
+    usage?: TokensUsage;
 
     /**
      * 构造函数

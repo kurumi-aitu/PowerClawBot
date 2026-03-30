@@ -1,4 +1,4 @@
-import { BaseMessage } from "@/messages/message";
+import { BaseMessage, TokensUsage } from "@/messages/message";
 import { MessageSession } from "@/messages/MessageSession";
 import { IAgent } from "./IAgent";
 import { ISkill } from "./ISkill";
@@ -35,6 +35,11 @@ export interface IAgentBuildMessageContext {
      * 令牌数
      */
     tokens? : number;
+
+    /**
+     * Token 使用统计（累加）
+     */
+    tokensUsage?: TokensUsage;
 
     /**
      * 开始时间
