@@ -28,4 +28,8 @@ export interface IAgent {
      */
     skills : ISkill[];
     
+    /**
+     * 代理模型
+     */
+    models : string[];
 }

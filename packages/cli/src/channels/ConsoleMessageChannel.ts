@@ -1,5 +1,5 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { ILogger, IMessageChannel, IMessageEngineContext, IWorkflowPromptContextManager, loggerId, messageEngineContextId, MessageSession, PowerClawConfig, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
+import { IAgent, ILogger, IMessageChannel, IMessageEngineContext, IWorkflowPromptContextManager, loggerId, messageEngineContextId, MessageSession, PowerClawConfig, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
 import { staticModelInfos } from "@xyxandwxx/common";
 import * as readline from "readline";
 import chalk from "chalk";
@@ -58,23 +58,23 @@ export class ConsoleMessageChannel implements IMessageChannel {
         const banner = `
 ╔══════════════════════════════════════════════════════════════╗
 ║                                                              ║
-║        ██████╗  ██████╗ ██╗    ██╗███████╗██████╗          ║
-║        ██╔══██╗██╔═══██╗██║    ██║██╔════╝██╔══██╗         ║
-║        ██████╔╝██║   ██║██║ █╗ ██║█████╗  ██████╔╝         ║
-║        ██╔═══╝ ██║   ██║██║███╗██║██╔══╝  ██╔══██╗         ║
-║        ██║     ╚██████╔╝╚███╔███╔╝███████╗██║  ██║         ║
-║        ╚═╝      ╚═════╝  ╚══╝╚══╝ ╚══════╝╚═╝  ╚═╝         ║
+║        ██████╗  ██████╗ ██╗    ██╗███████╗██████╗            ║
+║        ██╔══██╗██╔═══██╗██║    ██║██╔════╝██╔══██╗           ║
+║        ██████╔╝██║   ██║██║ █╗ ██║█████╗  ██████╔╝           ║
+║        ██╔═══╝ ██║   ██║██║███╗██║██╔══╝  ██╔══██╗           ║
+║        ██║     ╚██████╔╝╚███╔███╔╝███████╗██║  ██║           ║
+║        ╚═╝      ╚═════╝  ╚══╝╚══╝ ╚══════╝╚═╝  ╚═╝           ║
 ║                                                              ║
-║            ██████╗██╗      █████╗ ██╗    ██╗                ║
-║           ██╔════╝██║     ██╔══██╗██║    ██║                ║
-║           ██║     ██║     ███████║██║ █╗ ██║                ║
-║           ██║     ██║     ██╔══██║██║███╗██║                ║
-║           ╚██████╗███████╗██║  ██║╚███╔███╔╝                ║
-║            ╚═════╝╚══════╝╚═╝  ╚═╝ ╚══╝╚══╝                 ║
+║            ██████╗██╗      █████╗ ██╗    ██╗                 ║
+║           ██╔════╝██║     ██╔══██╗██║    ██║                 ║
+║           ██║     ██║     ███████║██║ █╗ ██║                 ║
+║           ██║     ██║     ██╔══██║██║███╗██║                 ║
+║           ╚██████╗███████╗██║  ██║╚███╔███╔╝                 ║
+║            ╚═════╝╚══════╝╚═╝  ╚═╝ ╚══╝╚══╝                  ║
 ║                                                              ║
 ║                       B O T                                  ║
 ║                                                              ║
-║              欢迎使用 Power Claw Bot! 🤖                     ║
+║              欢迎使用 Power Claw Bot! 🤖🤖🤖                 ║
 ║                                                              ║
 ╚══════════════════════════════════════════════════════════════╝
 `;
@@ -100,7 +100,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
     /**
      * ai 一次回答结束
      */
-    public async onceDone(): Promise<void> {
+    public async onceDone(agent : IAgent): Promise<void> {
         if (this.currentMessageBuffer.trim()) {
             // 渲染并输出 markdown
             const rendered = await this.markdownRenderer.parse(this.currentMessageBuffer);
@@ -117,9 +117,13 @@ export class ConsoleMessageChannel implements IMessageChannel {
      * 发送一条消息
      * @param content 消息内容（markdown 格式）
      */
-    public async message(content: string): Promise<void> {
+    public async assistantMessage(content: string, agent : IAgent): Promise<void> {
         // 缓存消息内容，等待 onceDone 事件统一渲染
         this.currentMessageBuffer += content;
+    }
+
+    public async userMessage(message: string, agent : IAgent): Promise<void> {
+        
     }
 
     

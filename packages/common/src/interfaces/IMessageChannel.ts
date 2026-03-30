@@ -1,3 +1,4 @@
+import { IAgent } from "./IAgent";
 
 /**
  * 消息通道接口
@@ -10,14 +11,23 @@ export interface IMessageChannel {
 
     /**
      * ai 一次回答结束
+     * @param agent 智能体
      */
-    onceDone() : Promise<void>;
+    onceDone(agent : IAgent) : Promise<void>;
+    
+    /**
+     * 发送一条用户消息
+     * @param message 消息内容
+     * @param agent 智能体
+     */
+    userMessage(message : String, agent : IAgent) : Promise<void>;
 
     /**
      * 发送一条消息
      * @param message 消息内容
+     * @param agent 智能体
      */
-    message(message : String) : Promise<void>;
+    assistantMessage(message : String, agent : IAgent) : Promise<void>;
 
     /**
      * 发送一条错误消息

@@ -14,14 +14,12 @@ import { ITools } from "./ITools";
  * 工作流提示上下文接口
  */
 export interface IWorkflowPromptContext {
-    /**
-     * 系统提示
-     */
-    systemPrompt?: string;
+
     /**
      * 消息列表
      */
     messages: BaseMessage[];
+
     /**
      * 是否成功
      */
@@ -36,14 +34,17 @@ export interface IWorkflowPromptContext {
      * 开始时间
      */
     startTime: number;
+
     /**
      * 结束时间
      */
     endTime: number;
+
     /**
      * 会话
      */
     session?: MessageSession;
+
     /**
      * 使用模型上下文
      */
@@ -65,15 +66,12 @@ export interface IWorkflowPromptContext {
      * 推送智能体
      */
     pushAgent(agent: IAgent): void;
-    /**
-     * 弹出智能体
-     */
-    popAgent(): IAgent;
 
     /**
      * 查看当前智能体
      */
     peekAgent(): IAgent | undefined;
+    
     /**
      * 推送技能
      */
@@ -84,10 +82,6 @@ export interface IWorkflowPromptContext {
      */
     peekSkill(): ISkill | undefined;
 
-    /**
-     * 弹出技能
-     */
-    popSkill(): ISkill;
     /**
      * 追加消息
      */
