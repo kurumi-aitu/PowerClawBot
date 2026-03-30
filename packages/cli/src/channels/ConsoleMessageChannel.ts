@@ -35,9 +35,9 @@ export class ConsoleMessageChannel implements IMessageChannel {
      */
     private sessionId : string;
     /**
-     * 当前回答的消息缓存
+     * 当前回答的消息缓存（按agent name存储）
      */
-    private currentMessageBuffer: string = "";
+    private agentMessageBuffers: Map<string, string> = new Map();
 
     constructor() {
         // 配置 marked 使用终端渲染器
@@ -101,29 +101,52 @@ export class ConsoleMessageChannel implements IMessageChannel {
      * ai 一次回答结束
      */
     public async onceDone(agent : IAgent): Promise<void> {
-        if (this.currentMessageBuffer.trim()) {
-            // 渲染并输出 markdown
-            const rendered = await this.markdownRenderer.parse(this.currentMessageBuffer);
+        const agentName = agent.name;
+        const messageBuffer = this.agentMessageBuffers.get(agentName);
+
+        if (messageBuffer && messageBuffer.trim()) {
+            // 输出 agent 标识头部
             process.stdout.write('\n');
+            process.stdout.write(chalk.magenta(`[${agentName}] 的回复:\n`));
+
+            // 渲染并输出 markdown
+            const rendered = await this.markdownRenderer.parse(messageBuffer);
             process.stdout.write(rendered);
             process.stdout.write('\n');
 
-            // 清空缓存
-            this.currentMessageBuffer = "";
+            // 清空该 agent 的缓存
+            this.agentMessageBuffers.delete(agentName);
         }
     }
 
     /**
-     * 发送一条消息
-     * @param content 消息内容（markdown 格式）
+     * 发送一条用户消息
+     * @param message 用户消息内容
+     * @param agent 智能体
      */
-    public async assistantMessage(content: string, agent : IAgent): Promise<void> {
-        // 缓存消息内容，等待 onceDone 事件统一渲染
-        this.currentMessageBuffer += content;
+    public async userMessage(message: string, agent : IAgent): Promise<void> {
+        // 输出用户消息提示符和内容
+        process.stdout.write(chalk.blue('\n[用户] '));
+        process.stdout.write(message);
+        process.stdout.write('\n\n');
+
+        // 输出agent标识，表示agent开始回复
+        process.stdout.write(chalk.magenta(`[${agent.name}] `));
     }
 
-    public async userMessage(message: string, agent : IAgent): Promise<void> {
-        
+    /**
+     * 发送一条助手消息（流式）
+     * @param content 消息内容（markdown 格式）
+     * @param agent 智能体
+     */
+    public async assistantMessage(content: string, agent : IAgent): Promise<void> {
+        const agentName = agent.name;
+
+        // 获取或初始化该 agent 的消息缓存
+        const currentBuffer = this.agentMessageBuffers.get(agentName) || "";
+
+        // 追加消息内容到该 agent 的缓存中
+        this.agentMessageBuffers.set(agentName, currentBuffer + content);
     }
 
     
@@ -202,8 +225,8 @@ export class ConsoleMessageChannel implements IMessageChannel {
      * 运行配置流程
      */
     private async runConfigurationFlow(): Promise<void> {
-        await this.message(chalk.blue("欢迎使用 Power Claw Bot！\n"));
-        await this.message(chalk.blue("让我们开始配置...\n\n"));
+        process.stdout.write(chalk.blue("欢迎使用 Power Claw Bot！\n"));
+        process.stdout.write(chalk.blue("让我们开始配置...\n\n"));
 
         // 选择模型
         const selectedModel = await this.promptModelSelection();
@@ -229,10 +252,10 @@ export class ConsoleMessageChannel implements IMessageChannel {
 
             // 保存配置
             await this.config.saveConfig();
-            await this.message(chalk.green("配置已保存！\n\n"));
+            process.stdout.write(chalk.green("配置已保存！\n\n"));
         }
 
-        await this.message(chalk.green("配置完成，开始对话...\n\n"));
+        process.stdout.write(chalk.green("配置完成，开始对话...\n\n"));
 
         // 显示欢迎标题
         console.clear();

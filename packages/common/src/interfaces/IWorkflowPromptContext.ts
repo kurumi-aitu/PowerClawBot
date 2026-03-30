@@ -10,15 +10,87 @@ import { ISkillManager } from "./ISkillManager";
 import { IToolsManager } from "./IToolsManager";
 import { IAgentManager } from "./IAgentManager";
 import { ITools } from "./ITools";
+
+/**
+ * 智能体构建消息上下文接口
+ */
+export interface IAgentBuildMessageContext {
+
+    /**
+     * 智能体
+     */
+    agent: IAgent;
+
+    /**
+     * 消息
+     */
+    message: BaseMessage [];
+    /**
+     * 是否成功
+     */
+    success?: boolean;
+
+    /**
+     * 令牌数
+     */
+    tokens? : number;
+
+    /**
+     * 开始时间
+     */
+    startTime: number;
+
+    /**
+     * 结束时间
+     */
+    endTime: number;
+
+    /**
+     * 会话
+     */
+    session?: MessageSession;
+
+    /**
+     * 使用模型上下文
+     */
+    useModels?: UseModelContext;
+
+    /**
+     * 工作空间目录
+     */
+    workspaceDir?: string;
+
+    /**
+     * 消息通道
+     */
+    messageChannel?: IMessageChannel;
+
+    /**
+     * 当前使用的技能
+     */
+    skill? : ISkill;
+
+    /**
+     * 工作流提示上下文
+     */
+    workflowPromptContext?: IWorkflowPromptContext;
+
+    /**
+     * 追加消息
+     */
+    appendMessage(message: BaseMessage): void;
+
+    /**
+     * 调用工具
+     */
+    callTool(toolName: string, args: Map<string, any>): Promise<string>;
+}
+
+
 /**
  * 工作流提示上下文接口
  */
 export interface IWorkflowPromptContext {
-
-    /**
-     * 消息列表
-     */
-    messages: BaseMessage[];
 
     /**
      * 是否成功
@@ -49,50 +121,27 @@ export interface IWorkflowPromptContext {
      * 使用模型上下文
      */
     useModels?: UseModelContext;
+
     /**
      * 工作空间目录
      */
     workspaceDir?: string;
+
     /**
      * 消息处理回调列表
      */
     messageHandle?: IMessageHandle;
+
     /**
      * 消息通道
      */
     messageChannel?: IMessageChannel;
 
     /**
-     * 推送智能体
+     * 参与本次工作流的所有agent
      */
-    pushAgent(agent: IAgent): void;
+    useAgents : IAgent[];
 
-    /**
-     * 查看当前智能体
-     */
-    peekAgent(): IAgent | undefined;
-    
-    /**
-     * 推送技能
-     */
-    pushSkill(skill: ISkill): void;
-
-    /**
-     * 查看当前技能
-     */
-    peekSkill(): ISkill | undefined;
-
-    /**
-     * 追加消息
-     */
-    appendMessage(message: BaseMessage): void;
-
-
-    /**
-     * 调用工具
-     */
-    callTool(toolName: string, args: Map<string, any>): Promise<string>;
-    
     /**
      * 获取当前可以使用的智能体列表
      */
