@@ -1,5 +1,5 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { agentManagerId, IAgentManager, ILogger, IMessageHandle, ISkillManager, IToolsManager, IWorkflowPromptContext, loggerId, skillManagerId, toolsManagerId } from "@xyxandwxx/common";
+import { agentManagerId, IAgentBuildMessageContext, IAgentManager, ILogger, IMessageHandle, ISkillManager, IToolsManager, IWorkflowPromptContext, loggerId, skillManagerId, toolsManagerId } from "@xyxandwxx/common";
 
 
 
@@ -34,7 +34,7 @@ export class MessageHooker implements IMessageHandle {
      * @param message 用户消息内容
      * @param context 工作流上下文
      */
-    async onUserMessage(message: String, context: IWorkflowPromptContext): Promise<boolean> {
+    async onUserMessage(message: String, context: IAgentBuildMessageContext): Promise<boolean> {
         const trimmedMessage = message.trim();
 
         // 处理 /skills 命令
@@ -74,7 +74,7 @@ export class MessageHooker implements IMessageHandle {
     /**
      * 处理 /skills 命令
      */
-    private async handleSkillsCommand(context: IWorkflowPromptContext): Promise<void> {
+    private async handleSkillsCommand(context: IAgentBuildMessageContext): Promise<void> {
         if (!this.skillManager) {
             await context.messageChannel?.message('技能管理器未初始化');
             return;
@@ -106,7 +106,7 @@ export class MessageHooker implements IMessageHandle {
     /**
      * 处理 /tools 命令
      */
-    private async handleToolsCommand(context: IWorkflowPromptContext): Promise<void> {
+    private async handleToolsCommand(context: IAgentBuildMessageContext): Promise<void> {
         if (!this.toolsManager) {
             await context.messageChannel?.message('工具管理器未初始化');
             return;
@@ -138,7 +138,7 @@ export class MessageHooker implements IMessageHandle {
     /**
      * 处理 /agents 命令
      */
-    private async handleAgentsCommand(context: IWorkflowPromptContext): Promise<void> {
+    private async handleAgentsCommand(context: IAgentBuildMessageContext): Promise<void> {
         if (!this.agentManager) {
             await context.messageChannel?.message('代理管理器未初始化');
             return;
@@ -170,7 +170,7 @@ export class MessageHooker implements IMessageHandle {
     /**
      * 处理 /execute 命令
      */
-    private async handleExecuteCommand(message: string, context: IWorkflowPromptContext): Promise<void> {
+    private async handleExecuteCommand(message: string, context: IAgentBuildMessageContext): Promise<void> {
         // 解析命令: /execute <toolName> <args>
         // 移除 "/execute " 前缀
         const commandContent = message.substring(9).trim();

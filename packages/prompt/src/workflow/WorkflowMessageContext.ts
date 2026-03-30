@@ -1,7 +1,7 @@
 import 'reflect-metadata';
-import { autoWired } from '@xyxandwxx/autofac';
-import { RuntimeInfo, IWorkflowPromptContext, BaseMessage, MessageSession, IAgent, IMessageChannel, IMessageHandle, ISkill, UseModelContext, ITools, IAgentManager, ISkillManager, IToolsManager, skillManagerId, agentManagerId, toolsManagerId, messageHandleId } from '@xyxandwxx/common';
-import { IToolsLibrary } from '@xyxandwxx/common/dist/interfaces/IToolsLibrary';
+import { autoWired, standaloneService } from '@xyxandwxx/autofac';
+import { IWorkflowPromptContext, IAgentBuildMessageContext, MessageSession, IAgent, IMessageChannel, IMessageHandle, ISkill, UseModelContext, ITools, IAgentManager, ISkillManager, IToolsManager, skillManagerId, agentManagerId, toolsManagerId, messageHandleId, agentBuildMessageContextId } from '@xyxandwxx/common';
+import path from 'path';
 
 /**
  * 工作流消息上下文
@@ -24,117 +24,57 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
      */
     @autoWired(agentManagerId)
     public agentManager?: IAgentManager | undefined;
-    getCurrentTools(): ITools[] {
-        throw new Error('Method not implemented.');
-    }
     
-   /**
+    /**
      * 是否成功
      */
     public success?: boolean = true;
+
     /**
      * 令牌数
      */
-    public tokens?: number; 
-    /**
-     * 系统提示
-     */
-    public systemPrompt?: string = '';
-    /**
-     * 消息列表
-     */
-    public messages: BaseMessage[] = [];
+    public tokens?: number;
+
     /**
      * 开始时间
      */
     public startTime: number = Date.now();
+
     /**
      * 结束时间
      */
     public endTime: number = Date.now();
-    /**
-     * 消息会话
-     */
-    public session?: MessageSession;
-    /**
-     * 工作空间目录
-     */
-    public workspaceDir?: string = '';
-    /**
-     * 运行时信息
-     */
-    public runtimeInfo?: RuntimeInfo;
 
     /**
      * 消息会话
      */
-    public messageSession?: MessageSession;
+    public session?: MessageSession;
+
+    /**
+     * 工作空间目录
+     */
+    public workspaceDir?: string = '';
 
     /**
      * 模型上下文
      */
     public useModels?: UseModelContext;
+
     /**
      * 消息句柄
      */
     @autoWired(messageHandleId)
-    public messageHandle?: IMessageHandle;  
+    public messageHandle?: IMessageHandle;
+
     /**
      * 消息通道
      */
-    public messageChannel?: IMessageChannel;    
-    
-    /**
-     * 代理列表
-     */
-    public agents: IAgent[] = [];
+    public messageChannel?: IMessageChannel;
 
     /**
-     * 技能列表
+     * 参与本次工作流的所有 agent 上下文
      */
-    public skills: ISkill[] = [];
-
-    
-    peekAgent(): IAgent | undefined {
-        return this.agents[this.agents.length - 1];
-    }
-    
-    peekSkill(): ISkill | undefined {
-        return this.skills[this.skills.length - 1];
-    }
-
-    pushAgent(agent: IAgent): void {
-        this.agents.push(agent);
-    }
-    popAgent(): IAgent {
-        return this.agents.pop()!;
-    }
-    pushSkill(skill: ISkill): void {
-        this.skills.push(skill);
-    }
-    popSkill(): ISkill {
-        return this.skills.pop()!;
-    }
-    appendMessage(message: BaseMessage): void {
-        this.messages.push(message);
-    }
-
-    /**
-     * 查找工具库
-     */
-    findToolLibrary(toolName: string): ITools | undefined {
-        return this.getTools().find(tool => tool.name === toolName);
-    }
-    /**
-     * 调用工具
-     */
-    callTool(toolName: string, args: Map<string, any>): Promise<string> {
-        const tool = this.findToolLibrary(toolName);
-        if (!tool) {
-            throw new Error(`工具库 ${toolName} 不存在`);
-        }
-        return tool.execute(this, args);
-    }
+    public agentContexts: IAgentBuildMessageContext[] = [];
 
     /**
      * 获取当前可以使用的智能体列表
@@ -152,12 +92,49 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
      * 获取当前可以使用的工具列表
      */
     getTools(): ITools[] {
-        const targetTools = [];
-        const backTools: Map<string, ITools> = new Map((this.toolsManager?.tools || []).map(tool => [tool.name, tool]));
-        targetTools.push(...backTools.values());
-        targetTools.push(...(this.peekAgent()?.tools || []));
-        return targetTools;
+        return this.toolsManager?.tools || [];
     }
-    
+
+    /**
+     * 加载智能体上下文
+     * @param agentName 智能体名称（可选，如果未提供则使用第一个可用的智能体）
+     * @returns 智能体上下文
+     */
+    async loadAgentContext(agentName?: string): Promise<IAgentBuildMessageContext> {
+        // 如果已经存在该智能体的上下文，直接返回
+        if (agentName) {
+            const existingContext = this.agentContexts.find(ac => ac.agent?.name === agentName);
+            if (existingContext) {
+                return existingContext;
+            }
+        } 
+        // 创建新的智能体上下文
+        let agent: IAgent;
+        if (agentName) {
+            // 根据名称获取智能体
+            agent = await this.agentManager!.getAgent(agentName) || this.agentManager!.getAgent('main');
+        } else {
+            agent = await this.agentManager!.getAgent('main');
+            
+        }
+
+        const agentContext = standaloneService.get<IAgentBuildMessageContext>(agentBuildMessageContextId);
+        agentContext.agent = agent;
+        agentContext.workflowPromptContext = this;
+        agentContext.session = this.session;
+        agentContext.useModels = this.useModels;
+        agentContext.messageChannel = this.messageChannel;
+        agentContext.startTime = Date.now();
+        agentContext.endTime = 0;
+
+        // 设置工作空间目录
+        agentContext.workspaceDir = path.join(this.workspaceDir!, agent.name);
+
+        // 添加到上下文列表
+        this.agentContexts.push(agentContext);
+
+        return agentContext;
+    }
+
 }
 

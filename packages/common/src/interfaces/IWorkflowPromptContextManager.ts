@@ -12,6 +12,13 @@ export interface IWorkflowPromptContextManager {
     createContext(session : MessageSession, messageChannel: IMessageChannel): Promise<IWorkflowPromptContext>;
 
     /**
+     * 加载上下文
+     * @param sessionId 会话ID
+     * @returns 工作流上下文，如果不存在则返回null
+     */
+    loadContext(sessionId: string): Promise<IWorkflowPromptContext | null>;
+
+    /**
      * 保存上下文
      */
     saveContext(context: IWorkflowPromptContext): Promise<void>;

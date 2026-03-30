@@ -1,6 +1,6 @@
 import { ITools } from "./ITools";
 import { IToolsLibrary } from "./IToolsLibrary";
-import { IWorkflowPromptContext } from "./IWorkflowPromptContext";
+import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext";
 
 /**
  * 工具管理器
@@ -28,12 +28,12 @@ export interface IToolsManager {
 
     /**
      * 执行工具
-     * @param context 工作流上下文
+     * @param context 智能体构建消息上下文
      * @param toolName 工具名称
      * @param args 工具参数
      * @returns 工具执行结果
      */
-    executeTool(context: IWorkflowPromptContext, toolName: string, args: Map<string, any>): Promise<string>;
+    executeTool(context: IAgentBuildMessageContext, toolName: string, args: Map<string, any>): Promise<string>;
 
 }
 

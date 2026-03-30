@@ -19,12 +19,12 @@ export interface IAgentBuildMessageContext {
     /**
      * 智能体
      */
-    agent: IAgent;
+    agent?: IAgent;
 
     /**
      * 消息
      */
-    message: BaseMessage [];
+    messages: BaseMessage [];
     /**
      * 是否成功
      */
@@ -38,12 +38,12 @@ export interface IAgentBuildMessageContext {
     /**
      * 开始时间
      */
-    startTime: number;
+    startTime?: number;
 
     /**
      * 结束时间
      */
-    endTime: number;
+    endTime?: number;
 
     /**
      * 会话
@@ -82,6 +82,9 @@ export interface IAgentBuildMessageContext {
 
     /**
      * 调用工具
+     * @param toolName 工具名称
+     * @param args 参数
+     * @returns 工具执行结果
      */
     callTool(toolName: string, args: Map<string, any>): Promise<string>;
 }
@@ -156,4 +159,12 @@ export interface IWorkflowPromptContext {
      * 获取当前可以使用的工具列表
      */
     getTools(): ITools[];
+
+    /**
+     * 加载智能体上下文
+     * @param agentName 智能体名称
+     * @returns 智能体上下文
+     */
+    loadAgentContext(agentName? : string): Promise<IAgentBuildMessageContext>;
+    
 }

@@ -26,5 +26,10 @@ export interface MessageSession {
      * 消息ID
      */
     messageId : string;
+
+    /**
+     * 智能体名称
+     */
+    agentName? : string;
 }
 
