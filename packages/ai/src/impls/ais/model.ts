@@ -165,6 +165,7 @@ export class ModelAI implements IModel {
             model: staticModelInfo.modelName,
             messages: messages,
             temperature: temperature,
+            reasoning_effort: staticModelInfo.reasoning ? 'low' : undefined,
             tools: tools.length > 0 ? tools : undefined,
             stream: true,
             stream_options: { include_usage: true }, // 启用流式响应中的 usage 统计
@@ -172,18 +173,44 @@ export class ModelAI implements IModel {
 
         this.logger?.debug(`[ModelAI] API调用成功，开始接收流式响应`);
         const assistant = new AssistantMessage('');
+        let reasoningStarted = false; // 标记推理内容是否已开始
+        let reasoningEnded = false;   // 标记推理内容是否已结束
 
         for await (const chunk of stream) {
             const delta = chunk.choices[0]?.delta;
             if (delta) {
+                // 处理推理内容 (thinking 模式)
+                // 使用类型断言访问 reasoning_content 字段（OpenAI SDK 类型定义可能未包含此字段）
+                const reasoningContent = (delta as any).reasoning_content;
+                if (reasoningContent) {
+                    // 首次接收推理内容时，发送折叠区域的开始标签
+                    if (!reasoningStarted) {
+                        reasoningStarted = true;
+                        if (context.messageChannel) {
+                            await context.messageChannel.assistantMessage('\n\n<details>\n<summary>💭 推理过程</summary>\n\n', context.agent!);
+                        }
+                    }
+                    assistant.reasonContent += reasoningContent;
+                    if (context.messageChannel) {
+                        await context.messageChannel.assistantMessage(reasoningContent, context.agent!);
+                    }
+                } else if (reasoningStarted && !reasoningEnded) {
+                    // 如果推理已经开始但本次 chunk 没有推理内容，说明推理结束了
+                    reasoningEnded = true;
+                    if (context.messageChannel) {
+                        await context.messageChannel.assistantMessage('\n</details>\n\n', context.agent!);
+                    }
+                }
+
                 if (delta.content) {
                     assistant.content += delta.content;
                     if (context.messageChannel) {
                         await context.messageChannel.assistantMessage(delta.content, context.agent!);
                     }
                 }
+                // 处理拒绝内容（与 reasoning_content 不同）
                 if (delta.refusal) {
-                    assistant.reasonContent += delta.refusal;
+                    this.logger?.warn(`[ModelAI] 模型拒绝回答: ${delta.refusal}`);
                 }
                 if (delta.tool_calls) {
                     if (!assistant.toolCalls) {
@@ -285,9 +312,13 @@ ${tools.map(tool => `| ${tool.name} | ${tool.describe} |`).join('\n')}
                 const assistantMessage = message as AssistantMessage;
                 const msg: ChatCompletionMessageParam = {
                     role: 'assistant',
-                    content: (!assistantMessage.content || assistantMessage.content === '') ? '' : assistantMessage.content,
-                    refusal: assistantMessage.reasonContent || ''
+                    content: (!assistantMessage.content || assistantMessage.content === '') ? '' : assistantMessage.content
                 };
+                // 添加推理内容（thinking 模式）
+                // 使用类型断言，因为 OpenAI SDK 类型定义可能未包含 reasoning_content 字段
+                if (assistantMessage.reasonContent) {
+                    (msg as any).reasoning_content = assistantMessage.reasonContent;
+                }
                 if(assistantMessage.toolCalls && assistantMessage.toolCalls.length > 0) {
                     msg.tool_calls = assistantMessage.toolCalls.map(tc => ({
                         id: tc.id,
