@@ -13,7 +13,9 @@ import { agentManagerId, messageChannelId, messageEngineContextId, modelId,
     // workflowPromptContextId,
     // agentBuildMessageContextId,
     IWorkflowPromptContext,
-    ILogger} from '@xyxandwxx/common';
+    ILogger,
+    workflowPromptContextId,
+    agentBuildMessageContextId} from '@xyxandwxx/common';
 import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
 import { MessageEngineContext } from "@xyxandwxx/execute";
 import { AgentBuildMessageContext, WorkflowMessageContext, WorkflowPromptContextManager } from "@xyxandwxx/prompt";
@@ -32,8 +34,8 @@ standaloneService.register(modelId, new SyncDescriptor(ModelAI, [], true));
 standaloneService.register(powerClawConfigId, new SyncDescriptor(PowerClawConfig, [], true));
 standaloneService.register(envManagerId, new SyncDescriptor(EnvManager, [], true));
 standaloneService.register(messageHandleId, new SyncDescriptor(MessageHooker, [], true));
-// standaloneService.register(agentBuildMessageContextId, new SyncDescriptor(AgentBuildMessageContext, [], true));
-// standaloneService.register(workflowPromptContextId, new SyncDescriptor(WorkflowMessageContext, [], true));
+standaloneService.register(agentBuildMessageContextId, new SyncDescriptor(AgentBuildMessageContext, [], true));
+standaloneService.register(workflowPromptContextId, new SyncDescriptor(WorkflowMessageContext, [], true));
 
 
 standaloneService.startService();

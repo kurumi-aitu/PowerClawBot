@@ -129,7 +129,7 @@ export class MessageEngineContext implements IMessageEngineContext {
                     // 调用工具
                     this.logger?.debug(`[MessageEngineContext] 开始调用工具: ${toolCall.name}`);
                     const toolResult = await agentContext.callTool(toolCall.name, argsMap);
-                    this.logger?.debug(`[MessageEngineContext] 工具调用成功，结果长度: ${toolResult?.length || 0}`);
+                    this.logger?.debug(`[MessageEngineContext] 工具调用成功，结果: `, toolResult, typeof toolResult);
 
                     // 工具执行后的Markdown结果
                     if (agentContext.messageChannel) {

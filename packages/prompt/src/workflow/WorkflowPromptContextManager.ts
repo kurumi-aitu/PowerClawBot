@@ -6,7 +6,9 @@ import {
       loggerId, MessageSession, PowerClawConfig, powerClawConfigId, skillManagerId, toolsManagerId, 
     //  workflowPromptContextId,
      messageHandleId, 
-     IWorkflowPromptContextManager} from '@xyxandwxx/common';
+     IWorkflowPromptContextManager,
+     workflowPromptContextId,
+     agentBuildMessageContextId} from '@xyxandwxx/common';
 import { WorkflowMessageContext } from './WorkflowMessageContext';
 import { AgentBuildMessageContext } from './AgentBuildMessageContext';
 import { autoWired, standaloneService } from '@xyxandwxx/autofac';
@@ -65,7 +67,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
         } else {
             this.logger?.debug(`[WorkflowPromptContextManager] 未找到已存在的上下文文件，创建新上下文`);
             // 获取工作流上下文实例
-            buildContext = new WorkflowMessageContext(this.skillManager!, this.toolsManager!, this.agentManager!, this.messageHandle!);
+            buildContext = standaloneService.get<IWorkflowPromptContext>(workflowPromptContextId);
 
             // 设置工作空间目录
             buildContext.workspaceDir = path.join(this.config!.rootDir, 'workflow_contexts', session.sessionId, 'workspace');
@@ -102,7 +104,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             const contextData = JSON.parse(fs.readFileSync(contextFile, 'utf8'));
 
             // 创建工作流上下文实例
-            const buildContext: IWorkflowPromptContext = new WorkflowMessageContext(this.skillManager!, this.toolsManager!, this.agentManager!, this.messageHandle!);
+            const buildContext: IWorkflowPromptContext = standaloneService.get<IWorkflowPromptContext>(workflowPromptContextId);
 
             // 设置基本字段
             buildContext.workspaceDir = contextData.workspaceDir;
@@ -130,7 +132,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
                     const agent = await this.agentManager!.getAgent(agentName);
 
                     // 创建 AgentBuildMessageContext
-                    const agentContext = new AgentBuildMessageContext();
+                    const agentContext = standaloneService.get<IAgentBuildMessageContext>(agentBuildMessageContextId);
                     agentContext.agent = agent;
                     agentContext.workflowPromptContext = buildContext;
                     agentContext.messages = agentData.messages || [];

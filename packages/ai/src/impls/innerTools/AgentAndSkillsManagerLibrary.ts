@@ -1,6 +1,6 @@
 
 import { standaloneService } from "@xyxandwxx/autofac";
-import { ITools, IToolsLibrary, IParamInfo, IWorkflowPromptContext, IAgentBuildMessageContext, IMessageEngineContext, messageEngineContextId } from "@xyxandwxx/common";
+import { ITools, IToolsLibrary, IParamInfo, IWorkflowPromptContext, IAgentBuildMessageContext, IMessageEngineContext, messageEngineContextId, ISkillManager, IAgentManager } from "@xyxandwxx/common";
 
 
 /**
@@ -46,7 +46,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
      */
     public tools: ITools[];
 
-    constructor() {
+    constructor(private skillManager: ISkillManager, private agentManager: IAgentManager) {
         this.tools = this.initializeTools();
     }
 
@@ -67,19 +67,15 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     const skillName = args.get("skillName");
                     try {
                         // 从技能管理器获取技能
-                        const skillManager = (context as any).skillManager;
-                        if (!skillManager) {
-                            return { success: false, message: "技能管理器未初始化" };
-                        }
 
-                        const skill = await skillManager.getSkill(skillName);
+                        const skill = await this.skillManager.getSkill(skillName);
                         if (!skill) {
                             return { success: false, message: `技能不存在: ${skillName}` };
                         }
 
                         // 加载技能到上下文
                         context.skill = skill;
-                        return { success: true, message: `技能加载成功: ${skillName}`, skill: { name: skill.name, description: skill.description } };
+                        return { success: true, message: `技能加载成功: ${skillName}` };
                     } catch (error: any) {
                         return { success: false, message: `技能加载失败: ${error.message}` };
                     }

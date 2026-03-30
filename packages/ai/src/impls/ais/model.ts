@@ -145,7 +145,7 @@ export class ModelAI implements IModel {
 
         // 构建消息
         const messages = this.buildMessages(context);
-
+        this.logger?.debug(`[ModelAI] 消息内容: ${JSON.stringify(messages, null, 2)}`);
         // 构建工具列表
         const tools = this.buildTools(context);
 
@@ -282,7 +282,7 @@ ${tools.map(tool => `| ${tool.name} | ${tool.describe} |`).join('\n')}
                 const assistantMessage = message as AssistantMessage;
                 const msg: ChatCompletionMessageParam = {
                     role: 'assistant',
-                    content: (!assistantMessage.content || assistantMessage.content === '') ? null : assistantMessage.content
+                    content: (!assistantMessage.content || assistantMessage.content === '') ? '' : assistantMessage.content
                 };
                 if(assistantMessage.toolCalls && assistantMessage.toolCalls.length > 0) {
                     msg.tool_calls = assistantMessage.toolCalls.map(tc => ({

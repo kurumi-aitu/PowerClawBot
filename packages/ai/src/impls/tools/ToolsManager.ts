@@ -1,4 +1,4 @@
-import { envManagerId, IAgentBuildMessageContext, IProcessEnvManager, IToolsManager, IWorkflowPromptContext } from "@xyxandwxx/common";
+import { agentManagerId, envManagerId, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId } from "@xyxandwxx/common";
 import { McpManager } from '@xyxandwxx/mcps';
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -90,6 +90,18 @@ export class ToolsManager implements IToolsManager {
     private config: PowerClawConfig | undefined;
 
     /**
+     * 技能管理器
+     */
+    @autoWired(skillManagerId)
+    private skillManager: ISkillManager | undefined;
+
+    /**
+     * 代理管理器
+     */
+    @autoWired(agentManagerId)
+    private agentManager: IAgentManager | undefined;
+
+    /**
      * 添加工具库
      * @param toolLibrary 工具库
      */
@@ -102,7 +114,7 @@ export class ToolsManager implements IToolsManager {
         try {
             // 加载内置工具库
             this.addToolLibrary(new FileOperatorToolLibrary());
-            this.addToolLibrary(new AgentAndSkillsManagerLibrary());
+            this.addToolLibrary(new AgentAndSkillsManagerLibrary(this.skillManager!, this.agentManager!));
             this.addToolLibrary(new EnvManagerToolLibrary(this.envManager!));
             
             // 加载其他工具库

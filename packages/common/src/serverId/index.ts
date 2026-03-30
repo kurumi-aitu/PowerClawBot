@@ -30,5 +30,5 @@ export const messageChannelId = createDecorator<IMessageChannel>('messageChannel
 export const modelId = createDecorator<IModel>('model');
 export const messageHandleId = createDecorator<IMessageHandle>('messageHandle');
 export const envManagerId = createDecorator<IProcessEnvManager>('envManager');
-// export const agentBuildMessageContextId = createDecorator<IAgentBuildMessageContext>('agentBuildMessageContext');
-// export const workflowPromptContextId = createDecorator<IWorkflowPromptContext>('workflowPromptContext');
+export const agentBuildMessageContextId = createDecorator<IAgentBuildMessageContext>('agentBuildMessageContext');
+export const workflowPromptContextId = createDecorator<IWorkflowPromptContext>('workflowPromptContext');

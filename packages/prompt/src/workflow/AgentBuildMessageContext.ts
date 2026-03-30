@@ -1,4 +1,5 @@
-import { AgentUseModel, BaseMessage, IAgent, IAgentBuildMessageContext, IMessageChannel, ISkill, IWorkflowPromptContext, MessageSession, TokensUsage, UseModelContext } from "@xyxandwxx/common";
+import { autoWired } from "@xyxandwxx/autofac";
+import { AgentUseModel, BaseMessage, IAgent, IAgentBuildMessageContext, ILogger, IMessageChannel, ISkill, IWorkflowPromptContext, loggerId, MessageSession, TokensUsage, UseModelContext } from "@xyxandwxx/common";
 
 /**
  * 智能体构建消息上下文实现
@@ -68,6 +69,11 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
      * 工作流提示上下文
      */
     public workflowPromptContext?: IWorkflowPromptContext;
+    /**
+     * 日志记录器
+     */
+    @autoWired(loggerId)
+    private logger : ILogger | undefined;
 
 
     /**
@@ -88,20 +94,28 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
     async callTool(toolName: string, args: Map<string, any>): Promise<string> {
         const tools = this.agent?.tools || this.workflowPromptContext?.getTools() || [];
         // 首先在 agent 的工具中查找
-        const agentTool = tools.find(tool => tool.name === toolName);
+        let agentTool = tools.find(tool => tool.name === toolName);
         if (agentTool) {
             return agentTool.execute(this, args);
         }
 
         // 如果 agent 中没有，尝试从 workflowPromptContext 获取
-        if (this.workflowPromptContext) {
+        if (!agentTool && this.workflowPromptContext) {
             const workflowTools = this.workflowPromptContext.getTools();
-            const tool = workflowTools.find(t => t.name === toolName);
-            if (tool) {
-                return tool.execute(this, args);
-            }
+            agentTool = workflowTools.find(t => t.name === toolName);
         }
 
-        throw new Error(`工具 ${toolName} 不存在`);
+        if(agentTool) {
+            const res = await agentTool.execute(this, args);
+            // this.logger?.debug('工具执行结果:', res);
+            // this.logger?.debug(`type: ${typeof res}, res === undefined || res == null: ${res === undefined || res == null}`);
+            // todo 如果是 string, number, boolean 还有其他常量值，则直接转字符串返回，其他都使用 JSON.stringify 转换
+            if(res === undefined || res == null) {
+                return '';
+            }
+            return typeof res === 'string' || typeof res === 'number' || typeof res === 'boolean' ? res.toString() : JSON.stringify(res);
+        }
+
+        return JSON.stringify({ error: `工具 ${toolName} 不存在` });
     }
 }
