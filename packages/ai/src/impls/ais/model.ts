@@ -73,80 +73,13 @@ export class ModelAI implements IModel {
         const modelsToUse: UseModelContext[] = this.getUseModelInfos(context);
 
         // 遍历所有模型
-        for (const modelInfo of modelsToUse) {
-            const modelId = modelInfo.id;
-            const modelInfo = getStaticModelInfo(modelInfo!.id);
-            if (!modelInfo) {
-                this.logger?.warn(`[ModelAI] 未找到模型信息: ${modelId}`);
-                continue;
-            }
-
-            // 从 useModel 中查找对应的模型配置以获取 API Keys
-            const modelConfig = useModel.useModels.find(m => m.id === modelId);
-            if (!modelConfig || !modelConfig.apiKeys || modelConfig.apiKeys.length === 0) {
-                this.logger?.warn(`[ModelAI] 模型 ${modelId} 没有配置 API Keys`);
-                continue;
-            }
-
-            this.logger?.debug(`[ModelAI] 尝试使用模型: ${modelId}, API Key数量: ${modelConfig.apiKeys.length}`);
-
+        for (const modelContext of modelsToUse) {
             // 遍历当前模型的所有API Key
-            for (let i = 0; i < modelConfig.apiKeys.length; i++) {
-                const apiKey = modelConfig.apiKeys[i];
+            for (let i = 0; i < modelContext.apiKeys.length; i++) {
                 this.logger?.debug(`[ModelAI] 尝试第 ${i + 1} 个API Key`);
                 try {
-                    // 创建OpenAI客户端
-                    this.logger?.debug(`[ModelAI] 创建OpenAI客户端，baseURL: ${modelInfo.baseUrl}, model: ${modelInfo.modelName}, temperature: ${temperature}`);
-                    const openai = new OpenAI({
-                        apiKey: apiKey,
-                        baseURL: modelInfo.baseUrl,
-                    });
-
-                    // 使用 OpenAI SDK 进行流式调用
-                    this.logger?.debug(`[ModelAI] 开始调用API...`);
-                    const stream = await openai.chat.completions.create({
-                        model: modelInfo.modelName,
-                        messages: messages,
-                        temperature: temperature,
-                        stream: true,
-                    });
-
-                    this.logger?.debug(`[ModelAI] API调用成功，开始接收流式响应`);
-                    const assistant = new AssistantMessage('');
-
-                    for await (const chunk of stream) {
-                        const delta = chunk.choices[0]?.delta;
-                        if (delta) {
-                            if (delta.content) {
-                                assistant.content += delta.content;
-                                if (context.messageChannel) {
-                                    await context.messageChannel.assistantMessage(delta.content, context.agent!);
-                                }
-                            }
-                            if (delta.tool_calls) {
-                                if (!assistant.toolCalls) {
-                                    assistant.toolCalls = [];
-                                }
-                                for (const toolCall of delta.tool_calls) {
-                                    if (toolCall.index !== undefined) {
-                                        if (!assistant.toolCalls[toolCall.index]) {
-                                            assistant.toolCalls[toolCall.index] = {
-                                                id: toolCall.id || "",
-                                                name: toolCall.function?.name || "",
-                                                arguments: ""
-                                            };
-                                        }
-                                        if (toolCall.function?.arguments) {
-                                            assistant.toolCalls[toolCall.index].arguments += toolCall.function.arguments;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    this.logger?.debug(`[ModelAI] 流式响应接收完成`);
-                    return assistant;
+                    const result = await this.streamMessage(modelContext, context);
+                    return result;
                 } catch (error) {
                     // 记录错误并继续尝试下一个API Key
                     const errorMessage = error instanceof Error ? error.message : JSON.stringify(error);
@@ -155,7 +88,7 @@ export class ModelAI implements IModel {
                 }
             }
             // 当前模型的所有API Key都失败，尝试下一个模型
-            this.logger?.error(`[ModelAI] 模型 ${modelId} 的所有API Key都失败`);
+            this.logger?.error(`[ModelAI] 模型 ${modelContext.id} 的所有API Key都失败`);
         }
 
         // 所有模型和API Key都失败
@@ -163,8 +96,78 @@ export class ModelAI implements IModel {
         throw new Error("所有模型和API Key都失败");
     }
 
+    /**
+     * 执行单次模型对话的流式处理
+     * @param modelContext 模型配置上下文
+     * @param context 智能体构建消息上下文
+     */
+    protected async streamMessage(modelContext: UseModelContext, context: IAgentBuildMessageContext): Promise<AssistantMessage> {
+        const staticModelInfo = getStaticModelInfo(modelContext.id);
+        if (!staticModelInfo) {
+            throw new Error(`未找到模型信息: ${modelContext.id}`);
+        }
 
-    protected async streamMessage(modelContext : UseModelContext, context: IAgentBuildMessageContext): Promise<AssistantMessage> {
-        
+        // 获取当前使用的 API Key（第一个可用的）
+        const apiKey = modelContext.apiKeys?.[0];
+        if (!apiKey) {
+            throw new Error(`模型 ${modelContext.id} 没有可用的 API Key`);
+        }
+
+        // 构建消息
+        const messages = buildMessages(context);
+        const temperature = modelContext.temperature ?? 1.3;
+
+        // 创建OpenAI客户端
+        this.logger?.debug(`[ModelAI] 创建OpenAI客户端，baseURL: ${staticModelInfo.baseUrl}, model: ${staticModelInfo.modelName}, temperature: ${temperature}`);
+        const openai = new OpenAI({
+            apiKey: apiKey,
+            baseURL: staticModelInfo.baseUrl,
+        });
+
+        // 使用 OpenAI SDK 进行流式调用
+        this.logger?.debug(`[ModelAI] 开始调用API...`);
+        const stream = await openai.chat.completions.create({
+            model: staticModelInfo.modelName,
+            messages: messages,
+            temperature: temperature,
+            stream: true,
+        });
+
+        this.logger?.debug(`[ModelAI] API调用成功，开始接收流式响应`);
+        const assistant = new AssistantMessage('');
+
+        for await (const chunk of stream) {
+            const delta = chunk.choices[0]?.delta;
+            if (delta) {
+                if (delta.content) {
+                    assistant.content += delta.content;
+                    if (context.messageChannel) {
+                        await context.messageChannel.assistantMessage(delta.content, context.agent!);
+                    }
+                }
+                if (delta.tool_calls) {
+                    if (!assistant.toolCalls) {
+                        assistant.toolCalls = [];
+                    }
+                    for (const toolCall of delta.tool_calls) {
+                        if (toolCall.index !== undefined) {
+                            if (!assistant.toolCalls[toolCall.index]) {
+                                assistant.toolCalls[toolCall.index] = {
+                                    id: toolCall.id || "",
+                                    name: toolCall.function?.name || "",
+                                    arguments: ""
+                                };
+                            }
+                            if (toolCall.function?.arguments) {
+                                assistant.toolCalls[toolCall.index].arguments += toolCall.function.arguments;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        this.logger?.debug(`[ModelAI] 流式响应接收完成`);
+        return assistant;
     }
 }
