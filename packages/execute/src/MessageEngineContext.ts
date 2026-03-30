@@ -40,8 +40,7 @@ export class MessageEngineContext implements IMessageEngineContext {
 
         this.logger?.debug(`[MessageEngineContext, ${agentContext.agent?.name}] channel -> ${agentContext.messageChannel === undefined}`);
         // 处理用户消息
-        const isHandleMessage = workflowContext.messageHandle && await workflowContext.messageHandle.onUserMessage(session.newMessage, agentContext);
-        if(!isHandleMessage){
+        if(!await this.handleMessage(session.newMessage, agentContext)){
             // 执行智能体循环
             await this.runAgent(agentContext, session.newMessage);
         }
@@ -54,46 +53,68 @@ export class MessageEngineContext implements IMessageEngineContext {
     }
 
     /**
-     * 执行智能体循环
+     * 处理用户消息
+     * @param userMessage 用户消息
      * @param agentContext 智能体上下文
+     * @returns 是否处理成功
      */
+    private async handleMessage(userMessage: string, agentContext: IAgentBuildMessageContext) : Promise<boolean> {
+        try {
+            // 调用消息处理函数
+            const isHandleMessage = agentContext.workflowPromptContext?.messageHandle && await agentContext.workflowPromptContext.messageHandle.onUserMessage(userMessage, agentContext);
+            return isHandleMessage || false;
+        } catch (error) {
+            this.logger?.error(`[MessageEngineContext] 处理用户消息时出错: ${error}`);
+            // 发送错误消息到消息通道
+            await agentContext.messageChannel?.assistantMessage(`处理用户消息时出错: ${JSON.stringify(error)}`, agentContext.agent!);
+            return true;
+        }
+    }
+
     public async runAgent(
         agentContext: IAgentBuildMessageContext, 
         userMessage: string
     ): Promise<BaseMessage> {
-           // 获取模型
-        const model : IModel = standaloneService.get(modelId);
-        this.logger?.debug(`[MessageEngineContext] 添加用户消息: ${userMessage}`);
-        agentContext.appendMessage(new UserMessage(userMessage));
+        try {
+            // 获取模型
+            const model : IModel = standaloneService.get(modelId);
+            this.logger?.debug(`[MessageEngineContext] 添加用户消息: ${userMessage}`);
+            agentContext.appendMessage(new UserMessage(userMessage));
 
-        // 发送用户消息到消息通道
-        await agentContext.messageChannel?.userMessage(userMessage, agentContext.agent!);
+            // 发送用户消息到消息通道
+            await agentContext.messageChannel?.userMessage(userMessage, agentContext.agent!);
 
-        let loopCount = 0;
-        while (true) {
-            loopCount++;
-            this.logger?.debug(`[MessageEngineContext] 开始第 ${loopCount} 次对话循环`);
+            let loopCount = 0;
+            while (true) {
+                loopCount++;
+                this.logger?.debug(`[MessageEngineContext] 开始第 ${loopCount} 次对话循环`);
 
-            // 调用模型进行单次对话
-            const assistant = await model.chat(agentContext);
-            agentContext.appendMessage(assistant);
-            this.logger?.debug(`[MessageEngineContext] API调用完成，助手响应长度: ${assistant.content?.length || 0}`);
+                // 调用模型进行单次对话
+                const assistant = await model.chat(agentContext);
+                agentContext.appendMessage(assistant);
+                this.logger?.debug(`[MessageEngineContext] API调用完成，助手响应长度: ${assistant.content?.length || 0}`);
 
-            // 处理工具调用
-            this.logger?.debug(`[MessageEngineContext] 检查是否有工具调用，工具数量: ${assistant.toolCalls?.length || 0}`);
-            const hasToolCalls = await this.callFunctions(agentContext, assistant);
-            agentContext.messageChannel?.onceDone(agentContext.agent!);
-            if (!hasToolCalls) {
-                this.logger?.debug(`[MessageEngineContext] 没有工具调用，退出对话循环`);
-                break;
+                // 处理工具调用
+                this.logger?.debug(`[MessageEngineContext] 检查是否有工具调用，工具数量: ${assistant.toolCalls?.length || 0}`);
+                const hasToolCalls = await this.callFunctions(agentContext, assistant);
+                agentContext.messageChannel?.onceDone(agentContext.agent!);
+                if (!hasToolCalls) {
+                    this.logger?.debug(`[MessageEngineContext] 没有工具调用，退出对话循环`);
+                    break;
+                }
+
+                this.logger?.debug(`[MessageEngineContext] 存在工具调用，继续下一轮对话`);
             }
 
-            this.logger?.debug(`[MessageEngineContext] 存在工具调用，继续下一轮对话`);
+            const lastMessage = agentContext.messages[agentContext.messages.length - 1];
+            this.logger?.debug(`[MessageEngineContext] 聊天处理完成m agent : ${agentContext.agent?.name} : ${lastMessage.content}`);
+            return lastMessage;
+        } catch (error) {
+            this.logger?.error(`[runAgent] 处理用户消息时出错: `, error);
+            // 发送错误消息到消息通道
+            await agentContext.messageChannel?.assistantMessage(`处理用户消息时出错: ${JSON.stringify(error)}`, agentContext.agent!);
+            return new AssistantMessage(`处理用户消息时出错: ${JSON.stringify(error)}`);
         }
-
-        const lastMessage = agentContext.messages[agentContext.messages.length - 1];
-        this.logger?.debug(`[MessageEngineContext] 聊天处理完成m agent : ${agentContext.agent?.name} : ${lastMessage.content}`);
-        return lastMessage;
     }
 
     /**
