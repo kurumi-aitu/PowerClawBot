@@ -182,6 +182,9 @@ export class ModelAI implements IModel {
                         await context.messageChannel.assistantMessage(delta.content, context.agent!);
                     }
                 }
+                if (delta.refusal) {
+                    assistant.reasonContent += delta.refusal;
+                }
                 if (delta.tool_calls) {
                     if (!assistant.toolCalls) {
                         assistant.toolCalls = [];
@@ -282,7 +285,8 @@ ${tools.map(tool => `| ${tool.name} | ${tool.describe} |`).join('\n')}
                 const assistantMessage = message as AssistantMessage;
                 const msg: ChatCompletionMessageParam = {
                     role: 'assistant',
-                    content: (!assistantMessage.content || assistantMessage.content === '') ? '' : assistantMessage.content
+                    content: (!assistantMessage.content || assistantMessage.content === '') ? '' : assistantMessage.content,
+                    refusal: assistantMessage.reasonContent || ''
                 };
                 if(assistantMessage.toolCalls && assistantMessage.toolCalls.length > 0) {
                     msg.tool_calls = assistantMessage.toolCalls.map(tc => ({
