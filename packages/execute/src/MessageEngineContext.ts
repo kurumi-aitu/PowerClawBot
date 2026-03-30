@@ -24,6 +24,9 @@ export class MessageEngineContext implements IMessageEngineContext {
 
     /**
      * 运行消息引擎
+     * @param session 会话上下文
+     * @param messageChannel 消息通道
+     * @returns 消息引擎运行结果
      */
     async run(session : MessageSession, messageChannel : IMessageChannel) : Promise<void> {
         this.logger?.debug(`[MessageEngineContext] 开始运行消息引擎，sessionId: ${session.sessionId}, from: ${session.from}`);
@@ -59,15 +62,11 @@ export class MessageEngineContext implements IMessageEngineContext {
         userMessage: string
     ): Promise<BaseMessage> {
            // 获取模型
-        this.logger?.debug(`[MessageEngineContext] 开始获取模型实例`);
         const model : IModel = standaloneService.get(modelId);
-        this.logger?.debug(`[MessageEngineContext] 模型实例获取成功`);
-
         this.logger?.debug(`[MessageEngineContext] 添加用户消息: ${userMessage}`);
         agentContext.appendMessage(new UserMessage(userMessage));
 
         // 发送用户消息到消息通道
-
         await agentContext.messageChannel?.userMessage(userMessage, agentContext.agent!);
 
         let loopCount = 0;
@@ -92,8 +91,9 @@ export class MessageEngineContext implements IMessageEngineContext {
             this.logger?.debug(`[MessageEngineContext] 存在工具调用，继续下一轮对话`);
         }
 
-        this.logger?.debug(`[MessageEngineContext] 聊天处理完成，共执行 ${loopCount} 轮对话`);
-        return agentContext.messages[agentContext.messages.length - 1];
+        const lastMessage = agentContext.messages[agentContext.messages.length - 1];
+        this.logger?.debug(`[MessageEngineContext] 聊天处理完成m agent : ${agentContext.agent?.name} : ${lastMessage.content}`);
+        return lastMessage;
     }
 
     /**

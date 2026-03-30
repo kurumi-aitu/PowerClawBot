@@ -30,12 +30,12 @@ standaloneService.register(skillManagerId, new SyncDescriptor(SkillManager, [], 
 standaloneService.register(toolsManagerId, new SyncDescriptor(ToolsManager, [], true));
 standaloneService.register(messageEngineContextId, new SyncDescriptor(MessageEngineContext, [], true));
 standaloneService.register(workflowPromptContextManagerId, new SyncDescriptor(WorkflowPromptContextManager, [], true));
-standaloneService.register(modelId, new SyncDescriptor(ModelAI, [], true));
 standaloneService.register(powerClawConfigId, new SyncDescriptor(PowerClawConfig, [], true));
 standaloneService.register(envManagerId, new SyncDescriptor(EnvManager, [], true));
 standaloneService.register(messageHandleId, new SyncDescriptor(MessageHooker, [], true));
-standaloneService.register(agentBuildMessageContextId, new SyncDescriptor(AgentBuildMessageContext, [], true));
-standaloneService.register(workflowPromptContextId, new SyncDescriptor(WorkflowMessageContext, [], true));
+standaloneService.register(modelId, new SyncDescriptor(ModelAI, [], false));
+standaloneService.register(agentBuildMessageContextId, new SyncDescriptor(AgentBuildMessageContext, [], false));
+standaloneService.register(workflowPromptContextId, new SyncDescriptor(WorkflowMessageContext, [], false));
 
 
 standaloneService.startService();

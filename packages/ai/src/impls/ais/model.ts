@@ -145,14 +145,14 @@ export class ModelAI implements IModel {
 
         // 构建消息
         const messages = this.buildMessages(context);
-        this.logger?.debug(`[ModelAI] 消息内容: ${JSON.stringify(messages, null, 2)}`);
+        this.logger?.debug(`[ModelAI, ${context.agent?.name}] : ${JSON.stringify(messages, null, 2)}`);
         // 构建工具列表
         const tools = this.buildTools(context);
 
         const temperature = modelContext.temperature ?? 1;
 
         // 创建OpenAI客户端
-        this.logger?.debug(`[ModelAI] 创建OpenAI客户端，baseURL: ${staticModelInfo.baseUrl}, model: ${staticModelInfo.modelName}, temperature: ${temperature}`);
+        // this.logger?.debug(`[ModelAI] 创建OpenAI客户端，baseURL: ${staticModelInfo.baseUrl}, model: ${staticModelInfo.modelName}, temperature: ${temperature}`);
         const openai = new OpenAI({
             apiKey: apiKey,
             baseURL: staticModelInfo.baseUrl,
@@ -160,7 +160,6 @@ export class ModelAI implements IModel {
         });
 
         // 使用 OpenAI SDK 进行流式调用
-        this.logger?.debug(`[ModelAI] 开始调用API，工具数量: ${tools.length}...`);
         const stream = await openai.chat.completions.create({
             model: staticModelInfo.modelName,
             messages: messages,
