@@ -7,6 +7,7 @@ import { autoWired } from "@xyxandwxx/autofac";
 import { Tool } from "./Tool";
 import { FileOperatorToolLibrary } from "../innerTools/FileOperatorToolLibrary";
 import { AgentAndSkillsManagerLibrary } from "../innerTools/AgentAndSkillsManagerLibrary";
+import { EnvManagerToolLibrary } from "../innerTools/EnvManagerToolLibrary";
 
 /**
  * 工具库实现
@@ -102,6 +103,7 @@ export class ToolsManager implements IToolsManager {
             // 加载内置工具库
             this.addToolLibrary(new FileOperatorToolLibrary());
             this.addToolLibrary(new AgentAndSkillsManagerLibrary());
+            this.addToolLibrary(new EnvManagerToolLibrary(this.envManager!));
             
             // 加载其他工具库
             const toolsDir = path.join(this.config!.rootDir, 'tools');

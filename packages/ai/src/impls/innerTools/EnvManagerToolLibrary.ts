@@ -41,7 +41,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
     /**
      * 工具库描述
      */
-    public describe: string = "提供Python、Node.js和Shell命令的环境管理和执行功能";
+    public describe: string = "提供Python、Node.js和Shell命令的环境管理和执行功能，包括版本列表查询、命令执行等";
 
     /**
      * 工具库工具列表
@@ -60,7 +60,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
             // 1. 运行Python命令工具
             new EnvManagerTool(
                 "runPythonCommand",
-                "在具有Python环境变量中运行Shell命令，自动设置Python环境变量,如果python版本不存在则会进行下载安装",
+                "在具有Python环境变量中运行Shell命令，自动设置Python环境变量,如果python版本不存在则会进行下载安装,如果不指定版本则使用默认安装的版本",
                 [
                     { name: "command", type: "string", description: "要执行的命令", required: true },
                     { name: "args", type: "array", description: "命令参数数组（可选）", required: false },
@@ -95,7 +95,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
             // 2. 运行Node.js命令工具
             new EnvManagerTool(
                 "runNodeCommand",
-                "在Node.js环境变量中运行Shell命令，自动设置Node.js环境变量,如果node版本不存在会进行下载安装",
+                "在Node.js环境变量中运行Shell命令，自动设置Node.js环境变量,如果node版本不存在会进行下载安装,如果不指定版本则使用默认安装的版本",
                 [
                     { name: "command", type: "string", description: "要执行的命令", required: true },
                     { name: "args", type: "array", description: "命令参数数组（可选）", required: false },
@@ -152,6 +152,58 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                             success: false,
                             error: error.message,
                             message: `Shell命令执行失败: ${error.message}`
+                        };
+                    }
+                }
+            ),
+
+            // 4. 列出已安装的Python版本工具
+            new EnvManagerTool(
+                "listInstalledPythonVersions",
+                "列出所有已安装的Python版本",
+                [],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    try {
+                        const versions = await this.envManager.listInstalledPythonVersions();
+
+                        return {
+                            success: true,
+                            versions: versions,
+                            count: versions.length,
+                            message: `找到 ${versions.length} 个已安装的Python版本`
+                        };
+                    } catch (error: any) {
+                        return {
+                            success: false,
+                            error: error.message,
+                            message: `获取Python版本列表失败: ${error.message}`
+                        };
+                    }
+                }
+            ),
+
+            // 5. 列出已安装的Node.js版本工具
+            new EnvManagerTool(
+                "listInstalledNodeVersions",
+                "列出所有已安装的Node.js版本",
+                [],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    try {
+                        const versions = await this.envManager.listInstalledNodeVersions();
+
+                        return {
+                            success: true,
+                            versions: versions,
+                            count: versions.length,
+                            message: `找到 ${versions.length} 个已安装的Node.js版本`
+                        };
+                    } catch (error: any) {
+                        return {
+                            success: false,
+                            error: error.message,
+                            message: `获取Node.js版本列表失败: ${error.message}`
                         };
                     }
                 }

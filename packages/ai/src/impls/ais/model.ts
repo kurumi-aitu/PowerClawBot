@@ -42,6 +42,14 @@ export class ModelAI implements IModel {
     }
 
     /**
+     * 优先使用 当前 context 上提供的模型信息，从context.workflowPromptContext?.useModels 中检索出符合要求的模型信息集合返回，如果context没有提供，则使用 context.workflowPromptContext?.useModels
+     * @param context 智能体消息上下文
+     */
+    private getUseModelInfos(context : IAgentBuildMessageContext) : UseModelContext {
+        
+    }
+
+    /**
      * 调用API流式处理
      * @param context 智能体构建消息上下文
      */
@@ -49,13 +57,13 @@ export class ModelAI implements IModel {
         this.logger?.debug(`[ModelAI] 开始调用API流式处理`);
 
         // 优先从 agent 获取模型配置
-        const agentModels = context.agent!.models || [];
-        const agentTemperature = context.agent!.temperature;
+        const agentModels = context.agent?.models || [];
+        const agentTemperature = context.agent?.temperature;
 
         // 如果 agent 没有指定模型，使用 useModels 中的配置
         const useModel: UseModelContext = context.useModels!;
         const modelsToUse = agentModels.length > 0 ? agentModels : useModel.useModels.map(m => m.id);
-        const temperature = agentTemperature ?? useModel.temperature ?? 1.3;
+        
 
         this.logger?.debug(`[ModelAI] 模型列表: ${modelsToUse.join(', ')}, 温度: ${temperature}`);
         const messages: Array<ChatCompletionMessageParam> = buildMessages(context);
