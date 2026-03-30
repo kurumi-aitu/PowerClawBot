@@ -9,7 +9,7 @@ export interface IMessageHandle {
      * @param context 工作流上下文
      */
     onUserMessage(message : String, context : IAgentBuildMessageContext) : Promise<boolean>;
-    
+
 
 }
 

@@ -1,5 +1,7 @@
 
-import { ITools, IToolsLibrary, IParamInfo, IWorkflowPromptContext } from "@xyxandwxx/common";
+import { standaloneService } from "@xyxandwxx/autofac";
+import { ITools, IToolsLibrary, IParamInfo, IWorkflowPromptContext, IAgentBuildMessageContext, IMessageEngineContext, messageEngineContextId } from "@xyxandwxx/common";
+
 
 /**
  * 代理和技能管理工具
@@ -9,14 +11,14 @@ class AgentAndSkillsTool implements ITools {
     public describe: string;
     public params: IParamInfo[];
     public toolLibrary: IToolsLibrary;
-    private handler: (context: IWorkflowPromptContext, args: Map<string, any>) => Promise<any>;
+    private handler: (context: IAgentBuildMessageContext, args: Map<string, any>) => Promise<any>;
 
     constructor(
         name: string,
         describe: string,
         params: IParamInfo[],
         toolLibrary: IToolsLibrary,
-        handler: (context: IWorkflowPromptContext, args: Map<string, any>) => Promise<any>
+        handler: (context: IAgentBuildMessageContext, args: Map<string, any>) => Promise<any>
     ) {
         this.name = name;
         this.describe = describe;
@@ -25,7 +27,7 @@ class AgentAndSkillsTool implements ITools {
         this.handler = handler;
     }
 
-    async execute(context: IWorkflowPromptContext, args: Map<string, any>): Promise<any> {
+    async execute(context: IAgentBuildMessageContext, args: Map<string, any>): Promise<any> {
         return this.handler(context, args);
     }
 }
@@ -61,9 +63,8 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     { name: "skillName", type: "string", description: "要加载的技能名称", required: true }
                 ],
                 this,
-                async (context: IWorkflowPromptContext, args: Map<string, any>) => {
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
                     const skillName = args.get("skillName");
-
                     try {
                         // 从技能管理器获取技能
                         const skillManager = (context as any).skillManager;
@@ -77,7 +78,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                         }
 
                         // 加载技能到上下文
-                        context.pushSkill(skill);
+                        context.skill = skill;
                         return { success: true, message: `技能加载成功: ${skillName}`, skill: { name: skill.name, description: skill.description } };
                     } catch (error: any) {
                         return { success: false, message: `技能加载失败: ${error.message}` };
@@ -85,49 +86,23 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 }
             ),
 
-            // 2. 加载代理工具
+            // 2. 运行代理工具
             new AgentAndSkillsTool(
-                "loadAgent",
-                "根据代理名称加载代理到当前上下文，使代理及其工具可用",
+                "runAgent",
+                "根据智能体名称运行智能体代理，使代理及其工具可用，让智能体执行指定任务",
                 [
-                    { name: "agentName", type: "string", description: "要加载的代理名称", required: true }
+                    { name: "agentName", type: "string", description: "要运行的智能体名称", required: true },
+                    { name: "message", type: "string", description: "要发送给智能体的消息", required: true }
                 ],
                 this,
-                async (context: IWorkflowPromptContext, args: Map<string, any>) => {
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
                     const agentName = args.get("agentName");
-
-                    try {
-                        // 检查代理是否已经加载
-                        const currentAgent = context.peekAgent();
-                        if (currentAgent) {
-                            return { success: false, message: `已有代理加载中: ${currentAgent.name}，请先卸载当前代理` };
-                        }
-
-                        // 从代理管理器获取代理
-                        const agentManager = (context as any).agentManager;
-                        if (!agentManager) {
-                            return { success: false, message: "代理管理器未初始化" };
-                        }
-
-                        const agent = await agentManager.getAgent(agentName);
-                        if (!agent) {
-                            return { success: false, message: `代理不存在: ${agentName}` };
-                        }
-
-                        // 加载代理到上下文
-                        context.pushAgent(agent);
-                        return {
-                            success: true,
-                            message: `代理加载成功: ${agentName}`,
-                            agent: {
-                                name: agent.name,
-                                description: agent.description,
-                                toolsCount: agent.tools?.length || 0
-                            }
-                        };
-                    } catch (error: any) {
-                        return { success: false, message: `代理加载失败: ${error.message}` };
+                    
+                    const agentContext = await context.workflowPromptContext?.loadAgentContext(agentName);
+                    if (!agentContext) {
+                        return { success: false, message: `代理不存在: ${agentName}` };
                     }
+                    return (await standaloneService.get<IMessageEngineContext>(messageEngineContextId).runAgent(agentContext, args.get("message") as string)).content;
                 }
             ),
             
@@ -140,7 +115,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
      * @param toolName 工具名称
      * @param args 工具参数
      */
-    public async call(context: IWorkflowPromptContext, toolName: string, args: Map<string, any>): Promise<any> {
+    public async call(context: IAgentBuildMessageContext, toolName: string, args: Map<string, any>): Promise<any> {
         const tool = this.tools.find(t => t.name === toolName);
         if (!tool) {
             throw new Error(`工具未找到: ${toolName}`);
