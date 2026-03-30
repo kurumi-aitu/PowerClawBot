@@ -10,7 +10,7 @@ import { EnvProcess } from "./EnvProcess";
  * 环境管理器
  */
 export class EnvManager implements IProcessEnvManager {
-    
+
 
     /**
      * 环境配置
@@ -41,6 +41,7 @@ export class EnvManager implements IProcessEnvManager {
      * 默认Node版本
      */
     private defaultNodeVersion : NodeVersion | undefined;
+    
     
     /**
      * 初始化环境管理器
@@ -73,6 +74,24 @@ export class EnvManager implements IProcessEnvManager {
         }
     }
 
+    /**
+     * 列出已安装的Python版本
+     * @returns 已安装的Python版本列表
+     */
+    public async listInstalledPythonVersions() : Promise<string[]> {
+        await this.init();
+        return (await this.pythonManager!.listInstalledPythonVersions()).map(version => version.version);
+    }
+    
+    /**
+     * 列出已安装的Node.js版本
+     * @returns 已安装的Node.js版本列表
+     */
+    public async listInstalledNodeVersions() : Promise<string[]> {
+        await this.init();
+        return (await this.nodeManager!.getInstalledVersions()).map(version => version.version);
+    }
+    
     async runShellWithPythonEnv(command: string, args?: string[], shell?: string, version?: string): Promise<string> {
         await this.init();
         if(!version) {
