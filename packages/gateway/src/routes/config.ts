@@ -7,19 +7,53 @@ const logger = standaloneService.get<ILogger>(loggerId);
 const config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
 
 /**
+ * 对 API Key 进行脱敏处理，保留前4位和后4位，中间用 * 替换
+ */
+function maskApiKey(apiKey: string | undefined): string | undefined {
+    if (!apiKey || apiKey.length <= 8) {
+        return apiKey;
+    }
+    const start = apiKey.substring(0, 4);
+    const end = apiKey.substring(apiKey.length - 4);
+    const masked = '*'.repeat(apiKey.length - 8);
+    return `${start}${masked}${end}`;
+}
+
+/**
+ * 对配置中的所有 API Key 进行脱敏
+ */
+function maskConfigApiKeys(config: any): any {
+    if (!config || !config.useModelContext) {
+        return config;
+    }
+
+    return {
+        ...config,
+        useModelContext: config.useModelContext.map((model: any) => ({
+            ...model,
+            apiKey: maskApiKey(model.apiKey)
+        }))
+    };
+}
+
+/**
  * 获取配置信息
  */
 router.get('/', async (req: Request, res: Response) => {
     try {
-        // console.log('request config:', config);
+        const configData = {
+            knowledgeRagConfig: config?.knowledgeRagConfig,
+            systemRuntimeInfo: config?.systemRuntimeInfo,
+            useModelContext: config?.useModelContext || [],
+            version: config?.version
+        };
+
+        // 对 API Key 进行脱敏处理
+        const maskedConfig = maskConfigApiKeys(configData);
+
         res.json({
             success: true,
-            data: {
-                knowledgeRagConfig: config?.knowledgeRagConfig,
-                systemRuntimeInfo: config?.systemRuntimeInfo,
-                useModelContext: config?.useModelContext || [],
-                version: config?.version
-            }
+            data: maskedConfig
         });
     } catch (error) {
         logger?.error('[ConfigRoute] Error getting config:', error);
