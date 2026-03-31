@@ -12,7 +12,14 @@ export interface IWorkflowPromptContextManager {
     createContext(session : MessageSession, messageChannel: IMessageChannel): Promise<IWorkflowPromptContext>;
 
     /**
+     * 获取上下文
+     */
+    getContext(session : MessageSession): Promise<IWorkflowPromptContext | undefined>;
+
+    /**
      * 保存上下文
      */
     saveContext(context: IWorkflowPromptContext): Promise<void>;
+
+
 }
