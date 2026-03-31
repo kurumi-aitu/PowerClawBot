@@ -1,5 +1,25 @@
 <template>
   <div class="chat-container">
+    <!-- Chat Header with Agent Selector -->
+    <div class="chat-header">
+      <div class="header-content">
+        <span class="agent-label">{{ t('chat.current_agent') }}</span>
+        <el-select
+          v-model="chatStore.currentAgent"
+          class="agent-selector"
+          :placeholder="t('chat.select_agent')"
+        >
+          <el-option
+            v-for="agent in agents"
+            :key="agent.name"
+            :label="agent.name === 'main' ? `${agent.name} (Default)` : agent.name"
+            :value="agent.name"
+          />
+        </el-select>
+      </div>
+    </div>
+
+    <!-- Messages Area -->
     <div class="messages-area">
       <div
         v-for="(msg, index) in chatStore.messages"
@@ -14,6 +34,7 @@
       </div>
     </div>
 
+    <!-- Input Area -->
     <div class="input-area">
       <el-input
         v-model="inputMessage"
@@ -33,15 +54,39 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useChatStore } from '../../stores/chat';
 import { useI18n } from 'vue-i18n';
+import { ElMessage } from 'element-plus';
 import MarkdownIt from 'markdown-it';
+import axios from 'axios';
+
+interface Agent {
+  name: string;
+  description: string;
+}
 
 const { t } = useI18n();
 const chatStore = useChatStore();
 const inputMessage = ref('');
+const agents = ref<Agent[]>([]);
 const md = new MarkdownIt();
 
-onMounted(() => {
+onMounted(async () => {
   chatStore.connect();
+
+  // Load agents list from API
+  try {
+    const response = await axios.get('/api/agents');
+    agents.value = response.data;
+
+    // Ensure 'main' agent exists in list
+    if (!agents.value.find(a => a.name === 'main')) {
+      agents.value.unshift({ name: 'main', description: 'Default agent' });
+    }
+  } catch (error) {
+    console.error('Failed to load agents:', error);
+    ElMessage.error(t('chat.load_agents_error'));
+    // Fallback to 'main' agent
+    agents.value = [{ name: 'main', description: 'Default agent' }];
+  }
 });
 
 onUnmounted(() => {
@@ -70,6 +115,30 @@ const formatTime = (timestamp: string) => {
   flex-direction: column;
 }
 
+/* Chat Header Styles */
+.chat-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--el-border-color);
+  background-color: var(--el-bg-color);
+}
+
+.header-content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.agent-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--el-text-color-regular);
+}
+
+.agent-selector {
+  width: 200px;
+}
+
+/* Messages Area Styles */
 .messages-area {
   flex: 1;
   overflow-y: auto;
@@ -102,6 +171,7 @@ const formatTime = (timestamp: string) => {
   color: #666;
 }
 
+/* Input Area Styles */
 .input-area {
   padding: 20px;
   border-top: 1px solid var(--el-border-color);

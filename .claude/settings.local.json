@@ -21,7 +21,13 @@
       "Bash(curl -I \"https://www.modelscope.cn/damo/nlp_corom_sentence-embedding_chinese-base.git/resolve/master/tokenizer_config.json\")",
       "Bash(curl -I \"https://modelscope.cn/models/damo/nlp_corom_sentence-embedding_chinese-base/resolve/master/tokenizer_config.json\")",
       "Bash(curl:*)",
-      "Bash(find packages/web-ui/src -type f -name *.vue -o -name *.ts)"
+      "Bash(find packages/web-ui/src -type f -name *.vue -o -name *.ts)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(taskkill /F /FI \"WINDOWTITLE eq npm*\")",
+      "Bash(npx vue-tsc:*)",
+      "Bash(pkill:*)",
+      "Bash(taskkill //F //IM node.exe)"
     ]
   }
 }
