@@ -1,9 +1,18 @@
 <template>
   <el-container class="main-layout">
     <el-aside :width="isCollapsed ? '64px' : '200px'" class="sidebar">
-      <div class="logo" @click="isCollapsed = !isCollapsed">
+      <div
+        class="logo"
+        role="button"
+        tabindex="0"
+        :aria-label="isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+        :aria-expanded="!isCollapsed"
+        @click="toggleSidebar"
+        @keydown.enter="toggleSidebar"
+        @keydown.space.prevent="toggleSidebar"
+      >
         <div class="logo-content">
-          <span class="logo-icon">🐱</span>
+          <span class="logo-icon" aria-hidden="true">🐱</span>
           <transition name="fade">
             <h2 v-show="!isCollapsed" class="logo-text">PowerClawBot</h2>
           </transition>
@@ -24,12 +33,21 @@
         >
           <el-icon><component :is="route.meta.icon" /></el-icon>
           <template #title>
-            <span>{{ t(`menu.${route.name?.toString().toLowerCase()}`) }}</span>
+            <span>{{ t(`menu.${typeof route.name === 'string' ? route.name.toLowerCase() : 'unknown'}`) }}</span>
           </template>
         </el-menu-item>
       </el-menu>
 
-      <div class="collapse-trigger" @click="isCollapsed = !isCollapsed">
+      <div
+        class="collapse-trigger"
+        role="button"
+        tabindex="0"
+        :aria-label="isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+        :aria-expanded="!isCollapsed"
+        @click="toggleSidebar"
+        @keydown.enter="toggleSidebar"
+        @keydown.space.prevent="toggleSidebar"
+      >
         <el-icon>
           <Expand v-if="isCollapsed" />
           <Fold v-else />
@@ -74,6 +92,10 @@ const themeStore = useThemeStore();
 
 const isDark = computed(() => themeStore.isDark);
 const isCollapsed = ref(false);
+
+const toggleSidebar = () => {
+  isCollapsed.value = !isCollapsed.value;
+};
 
 const menuRoutes = computed(() => {
   return router.getRoutes().filter(r => r.meta?.title);
@@ -121,6 +143,7 @@ const currentTitle = computed(() => {
   margin: 0;
   font-size: 18px;
   background: linear-gradient(45deg, #ff6b35, #f7931e);
+  background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   white-space: nowrap;
