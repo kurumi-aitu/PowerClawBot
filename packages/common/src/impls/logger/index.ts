@@ -63,6 +63,11 @@ export class CliLogger implements ILogger {
      */
     private writeLock: Promise<void> = Promise.resolve();
 
+    /**
+     * 日志回调函数列表
+     */
+    private callbacks: Set<(message: string) => void> = new Set();
+
     constructor(logLevel : LogLevel) {
         this.logLevel = logLevel;
     }
@@ -281,6 +286,16 @@ export class CliLogger implements ILogger {
             // 队列处理失败，输出到控制台
             console.error('Failed to process log queue:', err);
         });
+
+        // 调用所有注册的回调函数
+        this.callbacks.forEach(callback => {
+            try {
+                callback(output);
+            } catch (error) {
+                // 回调函数执行失败，不影响日志记录
+                console.error('Log callback error:', error);
+            }
+        });
     }
 
     debug(...message: any[]): void {
@@ -297,6 +312,14 @@ export class CliLogger implements ILogger {
 
     error(...message: any[]): void {
         this.log(LogLevel.Error, 'ERROR', chalk.red, ...message);
+    }
+
+    registerCallback(callback: (message: string) => void): void {
+        this.callbacks.add(callback);
+    }
+
+    unregisterCallback(callback: (message: string) => void): void {
+        this.callbacks.delete(callback);
     }
 }
 

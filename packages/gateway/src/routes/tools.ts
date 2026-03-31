@@ -36,7 +36,7 @@ router.get('/', async (req: Request, res: Response) => {
 router.get('/:name', async (req: Request, res: Response) => {
     try {
         const { name } = req.params;
-        const tool = await toolsManager?.getTool(name);
+        const tool = await toolsManager?.getTool(name as string);
 
         if (!tool) {
             res.status(404).json({
@@ -87,7 +87,9 @@ router.post('/test', async (req: Request, res: Response) => {
             });
         }
 
-        // TODO: 需要创建一个临时的 context 来执行工具
+        // @ts-ignore
+        const callResult = await toolsManager?.executeTool(undefined, toolName as string, argsMap);
+
         // 目前先返回一个占位响应
         logger?.warn('[ToolsRoute] Tool test execution not fully implemented yet');
 
@@ -96,7 +98,7 @@ router.post('/test', async (req: Request, res: Response) => {
             message: 'Tool test endpoint (execution to be implemented)',
             data: {
                 toolName,
-                args
+                result: callResult
             }
         });
     } catch (error) {

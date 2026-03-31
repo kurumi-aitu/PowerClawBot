@@ -29,6 +29,16 @@ export interface ILogger {
      * @param message 日志消息
      */
     error(...message: any[]) : void;
+    
+    /**
+     * 注册日志回调函数
+     * @param callback 回调函数
+     */
+    registerCallback(callback : (message: string) => void) : void;
 
-
+    /**
+     * 注销日志回调函数
+     * @param callback 回调函数
+     */
+    unregisterCallback(callback : (message: string) => void) : void;
 }

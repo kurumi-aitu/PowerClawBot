@@ -12,6 +12,8 @@ const sseClients: Set<Response> = new Set();
 const logBuffer: string[] = [];
 const MAX_LOG_BUFFER_SIZE = 1000;
 
+
+
 // 添加日志到缓冲区
 export function addLogToBuffer(log: string): void {
     logBuffer.push(log);
@@ -30,6 +32,8 @@ export function addLogToBuffer(log: string): void {
     });
 }
 
+logger.registerCallback(addLogToBuffer);
+
 /**
  * SSE 日志推送
  */
@@ -45,7 +49,7 @@ router.get('/sse', (req: Request, res: Response) => {
 
     // 发送历史日志
     logBuffer.forEach(log => {
-        res.write(`data: ${JSON.stringify({ log, timestamp: new Date().toISOString() })}\n\n`);
+        res.write(log);
     });
 
     // 添加客户端到集合

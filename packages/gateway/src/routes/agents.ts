@@ -56,33 +56,51 @@ router.get('/:name', async (req: Request, res: Response) => {
 
 /**
  * 创建智能体
- * TODO: 需要实现智能体的持久化保存
  */
 router.post('/', async (req: Request, res: Response) => {
     try {
         const agentData = req.body;
 
         // 验证必填字段
-        if (!agentData.name || !agentData.describe) {
+        if (!agentData.name || !agentData.describe || !agentData.systemPrompt) {
             res.status(400).json({
                 success: false,
-                error: 'Name and describe are required'
+                error: 'Name, describe and systemPrompt are required'
             });
             return;
         }
 
-        // TODO: 实现智能体创建逻辑
-        
-        // 这里需要将智能体保存到文件系统
-        logger?.warn('[AgentsRoute] Create agent not fully implemented yet');
+        // 创建智能体对象
+        const agent = {
+            name: agentData.name,
+            describe: agentData.describe,
+            systemPrompt: agentData.systemPrompt,
+            models: agentData.models,
+            temperature: agentData.temperature,
+            tools: agentData.tools,
+            skills: agentData.skills
+        };
 
-        res.json({
+        // 调用 AgentManager 创建智能体（同时保存到内存和文件系统）
+        const createdAgent = await agentManager?.createAgent(agent);
+
+        res.status(201).json({
             success: true,
-            message: 'Agent creation endpoint (to be implemented)',
-            data: agentData
+            message: 'Agent created successfully',
+            data: createdAgent
         });
-    } catch (error) {
+    } catch (error: any) {
         logger?.error('[AgentsRoute] Error creating agent:', error);
+
+        // 处理已存在的情况
+        if (error?.message?.includes('已存在')) {
+            res.status(409).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
         res.status(500).json({
             success: false,
             error: 'Failed to create agent'
@@ -92,23 +110,54 @@ router.post('/', async (req: Request, res: Response) => {
 
 /**
  * 更新智能体
- * TODO: 需要实现智能体的持久化更新
  */
 router.put('/:name', async (req: Request, res: Response) => {
     try {
         const { name } = req.params;
         const agentData = req.body;
 
-        // TODO: 实现智能体更新逻辑
-        logger?.warn('[AgentsRoute] Update agent not fully implemented yet');
+        // 先读取现有的智能体
+        const existingAgent = await agentManager?.getAgent(name as string);
+
+        if (!existingAgent) {
+            res.status(404).json({
+                success: false,
+                error: 'Agent not found'
+            });
+            return;
+        }
+
+        // 合并更新的字段，保持原有值如果没有提供新值
+        const updatedAgent = {
+            name: name as string, // 名称不可修改，使用路径参数
+            describe: agentData.describe !== undefined ? agentData.describe : existingAgent.describe,
+            systemPrompt: agentData.systemPrompt !== undefined ? agentData.systemPrompt : existingAgent.systemPrompt,
+            models: agentData.models !== undefined ? agentData.models : existingAgent.models,
+            temperature: agentData.temperature !== undefined ? agentData.temperature : existingAgent.temperature,
+            tools: agentData.tools !== undefined ? agentData.tools : existingAgent.tools,
+            skills: agentData.skills !== undefined ? agentData.skills : existingAgent.skills
+        };
+
+        // 调用 AgentManager 更新智能体（同时更新内存和文件系统）
+        const result = await agentManager?.updateAgent(updatedAgent);
 
         res.json({
             success: true,
-            message: 'Agent update endpoint (to be implemented)',
-            data: { name, ...agentData }
+            message: 'Agent updated successfully',
+            data: result
         });
-    } catch (error) {
+    } catch (error: any) {
         logger?.error('[AgentsRoute] Error updating agent:', error);
+
+        // 处理不存在的情况
+        if (error?.message?.includes('not found')) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
         res.status(500).json({
             success: false,
             error: 'Failed to update agent'
@@ -118,18 +167,17 @@ router.put('/:name', async (req: Request, res: Response) => {
 
 /**
  * 删除智能体
- * TODO: 需要实现智能体的持久化删除
  */
 router.delete('/:name', async (req: Request, res: Response) => {
     try {
         const { name } = req.params;
 
-        // TODO: 实现智能体删除逻辑
-        logger?.warn('[AgentsRoute] Delete agent not fully implemented yet');
+        // 调用 AgentManager 删除智能体（同时删除内存和文件系统）
+        await agentManager?.deleteAgent(name as string);
 
         res.json({
             success: true,
-            message: 'Agent delete endpoint (to be implemented)',
+            message: 'Agent deleted successfully',
             data: { name }
         });
     } catch (error) {

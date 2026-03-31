@@ -62,7 +62,7 @@ router.get('/', async (req: Request, res: Response) => {
 router.get('/:name', async (req: Request, res: Response) => {
     try {
         const { name } = req.params;
-        const skill = await skillManager?.getSkill(name);
+        const skill = await skillManager?.getSkill(name as string);
 
         if (!skill) {
             res.status(404).json({
@@ -92,31 +92,48 @@ router.get('/:name', async (req: Request, res: Response) => {
 
 /**
  * 创建技能
- * TODO: 需要实现技能的持久化保存
  */
 router.post('/', async (req: Request, res: Response) => {
     try {
         const skillData = req.body;
 
         // 验证必填字段
-        if (!skillData.name || !skillData.describe) {
+        if (!skillData.name || !skillData.describe || !skillData.prompt) {
             res.status(400).json({
                 success: false,
-                error: 'Name and describe are required'
+                error: 'Name, describe and prompt are required'
             });
             return;
         }
 
-        // TODO: 实现技能创建逻辑
-        logger?.warn('[SkillsRoute] Create skill not fully implemented yet');
+        // 创建技能对象
+        const skill = {
+            name: skillData.name,
+            describe: skillData.describe,
+            prompt: skillData.prompt,
+            global: skillData.global !== undefined ? skillData.global : true
+        };
 
-        res.json({
+        // 调用 SkillManager 创建技能（同时保存到内存和文件系统）
+        const createdSkill = await skillManager?.createSkill(skill as any);
+
+        res.status(201).json({
             success: true,
-            message: 'Skill creation endpoint (to be implemented)',
-            data: skillData
+            message: 'Skill created successfully',
+            data: createdSkill
         });
-    } catch (error) {
+    } catch (error: any) {
         logger?.error('[SkillsRoute] Error creating skill:', error);
+
+        // 处理已存在的情况
+        if (error?.message?.includes('already exists')) {
+            res.status(409).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
         res.status(500).json({
             success: false,
             error: 'Failed to create skill'
@@ -126,23 +143,51 @@ router.post('/', async (req: Request, res: Response) => {
 
 /**
  * 更新技能
- * TODO: 需要实现技能的持久化更新
  */
 router.put('/:name', async (req: Request, res: Response) => {
     try {
         const { name } = req.params;
         const skillData = req.body;
 
-        // TODO: 实现技能更新逻辑
-        logger?.warn('[SkillsRoute] Update skill not fully implemented yet');
+        // 先读取现有的技能
+        const existingSkill = await skillManager?.getSkill(name as string);
+
+        if (!existingSkill) {
+            res.status(404).json({
+                success: false,
+                error: 'Skill not found'
+            });
+            return;
+        }
+
+        // 合并更新的字段，保持原有值如果没有提供新值
+        const updatedSkill = {
+            name: name as string, // 名称不可修改，使用路径参数
+            describe: skillData.describe !== undefined ? skillData.describe : existingSkill.describe,
+            prompt: skillData.prompt !== undefined ? skillData.prompt : existingSkill.prompt,
+            global: skillData.global !== undefined ? skillData.global : existingSkill.global
+        };
+
+        // 调用 SkillManager 更新技能（同时更新内存和文件系统）
+        const result = await skillManager?.updateSkill(updatedSkill as any);
 
         res.json({
             success: true,
-            message: 'Skill update endpoint (to be implemented)',
-            data: { name, ...skillData }
+            message: 'Skill updated successfully',
+            data: result
         });
-    } catch (error) {
+    } catch (error: any) {
         logger?.error('[SkillsRoute] Error updating skill:', error);
+
+        // 处理不存在的情况
+        if (error?.message?.includes('not found')) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
         res.status(500).json({
             success: false,
             error: 'Failed to update skill'
@@ -152,18 +197,17 @@ router.put('/:name', async (req: Request, res: Response) => {
 
 /**
  * 删除技能
- * TODO: 需要实现技能的持久化删除
  */
 router.delete('/:name', async (req: Request, res: Response) => {
     try {
         const { name } = req.params;
 
-        // TODO: 实现技能删除逻辑
-        logger?.warn('[SkillsRoute] Delete skill not fully implemented yet');
+        // 调用 SkillManager 删除技能（同时删除内存和文件系统）
+        await skillManager?.deleteSkill(name as string);
 
         res.json({
             success: true,
-            message: 'Skill delete endpoint (to be implemented)',
+            message: 'Skill deleted successfully',
             data: { name }
         });
     } catch (error) {

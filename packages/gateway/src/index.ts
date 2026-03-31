@@ -28,7 +28,6 @@ import { EnvManager } from '@xyxandwxx/env';
 import { GatewayServer } from './server';
 import router from './routes';
 import { WebSocketMessageChannel } from './channels/WebSocketMessageChannel';
-import { WebLoggerService } from './services/LoggerService';
 
 // 注册基础 Logger
 standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true));
@@ -78,7 +77,7 @@ standaloneService.startService();
         // 启动服务器
         await server.start();
         logger?.info('[Gateway] Gateway server is ready');
-        
+
     } catch (error) {
         logger?.error('[Gateway] Failed to start gateway server:', error);
         process.exit(1);
