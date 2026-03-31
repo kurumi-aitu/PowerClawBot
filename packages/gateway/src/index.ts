@@ -32,16 +32,6 @@ import { WebLoggerService } from './services/LoggerService';
 
 // 注册基础 Logger
 standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true));
-
-// 启动服务，获取基础 logger 并用 WebLoggerService 包装
-standaloneService.startService();
-const baseLogger = standaloneService.get<ILogger>(loggerId);
-if (baseLogger) {
-    const webLogger = new WebLoggerService(baseLogger);
-    // 重新注册为 WebLoggerService
-    standaloneService.register(loggerId, webLogger as any, true);
-}
-
 // 注册其他服务
 standaloneService.register(agentManagerId, new SyncDescriptor(AgentManager, [], true));
 standaloneService.register(skillManagerId, new SyncDescriptor(SkillManager, [], true));
@@ -55,6 +45,7 @@ standaloneService.register(modelId, new SyncDescriptor(ModelAI, [], false));
 standaloneService.register(agentBuildMessageContextId, new SyncDescriptor(AgentBuildMessageContext, [], false));
 standaloneService.register(workflowPromptContextId, new SyncDescriptor(WorkflowMessageContext, [], false));
 
+standaloneService.startService();
 (async () => {
     const logger = standaloneService.get<ILogger>(loggerId);
 
@@ -87,7 +78,7 @@ standaloneService.register(workflowPromptContextId, new SyncDescriptor(WorkflowM
         // 启动服务器
         await server.start();
         logger?.info('[Gateway] Gateway server is ready');
-
+        
     } catch (error) {
         logger?.error('[Gateway] Failed to start gateway server:', error);
         process.exit(1);

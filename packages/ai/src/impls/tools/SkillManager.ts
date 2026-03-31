@@ -6,6 +6,7 @@ import { autoWired } from "@xyxandwxx/autofac";
 import { Skill } from "./Skill";
 
 export class SkillManager implements ISkillManager {
+    
     /**
      * 技能列表
      */
@@ -57,5 +58,13 @@ export class SkillManager implements ISkillManager {
             throw new Error(`Skill not found: ${skillName}`);
         }
         return skill;
+    }
+
+    createSkill(skill: ISkill): Promise<ISkill> {
+    }
+    deleteSkill(skillName: string): Promise<void> {
+    }
+    updateSkill(skill: ISkill): Promise<ISkill> {
+        
     }
 }

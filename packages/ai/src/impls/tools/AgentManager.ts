@@ -5,6 +5,7 @@ import { IAgent, IAgentManager, ILogger, ISkillManager, IToolsManager, loggerId,
 import { autoWired } from "@xyxandwxx/autofac";
 
 export class AgentManager implements IAgentManager {
+    
     /**
      * 代理列表
      */
@@ -67,5 +68,15 @@ export class AgentManager implements IAgentManager {
             throw new Error(`Agent not found: ${agentName}`);
         }
         return agent;
+    }
+
+    createAgent(agent: IAgent): Promise<IAgent> {
+        
+    }
+    deleteAgent(agentName: string): Promise<void> {
+        
+    }
+    updateAgent(agent: IAgent): Promise<IAgent> {
+        
     }
 }

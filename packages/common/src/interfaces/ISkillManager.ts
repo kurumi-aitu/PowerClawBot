@@ -18,5 +18,23 @@ export interface ISkillManager {
      */
     getSkill(skillName : string): Promise<ISkill>;
 
+    /**
+     * 创建技能
+     * @param skill 技能实例
+     */
+    createSkill(skill : ISkill): Promise<ISkill>;
+
+    /**
+     * 删除技能
+     * @param skillName 技能名称
+     */
+    deleteSkill(skillName : string): Promise<void>;
+
+    /**
+     * 更新技能
+     * @param skill 技能实例
+     */
+    updateSkill(skill : ISkill): Promise<ISkill>;
+    
 }
 

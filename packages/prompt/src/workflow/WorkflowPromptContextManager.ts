@@ -85,7 +85,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
         return buildContext;
     }
 
-    public async loadContext(sessionId: string, messageChannel: IMessageChannel): Promise<IWorkflowPromptContext | null> {
+    public async loadContext(sessionId: string, messageChannel: IMessageChannel | undefined): Promise<IWorkflowPromptContext | undefined> {
         this.logger?.debug(`[WorkflowPromptContextManager] 开始加载工作流上下文，sessionId: ${sessionId}`);
 
         // 上下文保存目录
@@ -95,7 +95,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
         // 检查上下文文件是否存在
         if (!fs.existsSync(contextFile)) {
             this.logger?.debug(`[WorkflowPromptContextManager] 上下文文件不存在: ${contextFile}`);
-            return null;
+            return undefined;
         }
 
         try {
@@ -161,8 +161,17 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             return buildContext;
         } catch (error) {
             this.logger?.error(`[WorkflowPromptContextManager] 加载工作流上下文失败: ${error}`);
-            return null;
+            return undefined;
         }
+    }
+
+    /**
+     * 获取工作流上下文
+     * @param session 会话对象
+     * @returns 工作流上下文实例或 null
+     */
+    public async getContext(session: MessageSession): Promise<IWorkflowPromptContext | undefined> {
+        return await this.loadContext(session.sessionId, undefined);
     }
 
 

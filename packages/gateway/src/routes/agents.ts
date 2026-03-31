@@ -31,7 +31,7 @@ router.get('/', async (req: Request, res: Response) => {
 router.get('/:name', async (req: Request, res: Response) => {
     try {
         const { name } = req.params;
-        const agent = await agentManager?.getAgent(name);
+        const agent = await agentManager?.getAgent(name as string);
 
         if (!agent) {
             res.status(404).json({

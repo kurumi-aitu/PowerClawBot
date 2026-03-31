@@ -16,5 +16,23 @@ export interface IAgentManager {
      * 加载智能体
      */
     getAgent(agentName : string): Promise<IAgent>;
+
+    /**
+     * 创建智能体
+     * @param agent 智能体实例
+     */
+    createAgent(agent : IAgent): Promise<IAgent>;
+
+    /**
+     * 删除智能体
+     * @param agentName 智能体名称
+     */
+    deleteAgent(agentName : string): Promise<void>;
+    
+    /**
+     * 更新智能体
+     * @param agent 智能体实例
+     */
+    updateAgent(agent : IAgent): Promise<IAgent>;
 }
 
