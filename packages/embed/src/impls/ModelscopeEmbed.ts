@@ -19,7 +19,7 @@ export interface ModelscopeEmbedConfig {
     cacheDir?: string;
     /**
      * Modelscope 镜像地址
-     * @default "https://www.modelscope.cn"
+     * @default "https://modelscope.cn"
      */
     modelscopeUrl?: string;
 }
@@ -36,7 +36,7 @@ export class ModelscopeEmbed implements ITextEmbedding {
         this.model = config.model || "damo/nlp_corom_sentence-embedding_chinese-base";
         this.quantized = config.quantized ?? true;
         this.cacheDir = config.cacheDir;
-        this.modelscopeUrl = config.modelscopeUrl || "https://www.modelscope.cn";
+        this.modelscopeUrl = config.modelscopeUrl || "https://modelscope.cn";
     }
 
     /**
@@ -61,9 +61,10 @@ export class ModelscopeEmbed implements ITextEmbedding {
         }
 
         // 配置 Modelscope 作为模型源
-        // Transformers.js 支持通过设置 remoteHost 来使用 Modelscope
+        // Transformers.js 会将 filename 单独追加到模板后面
+        // Modelscope 格式: https://modelscope.cn/models/{model}/resolve/master/{filename}
         env.remoteHost = this.modelscopeUrl;
-        env.remotePathTemplate = "{model}/resolve/{revision}/{file}";
+        env.remotePathTemplate = "models/{model}/resolve/{revision}/";
 
         // 创建特征提取管道
         // dtype 参数用于控制模型精度：fp32 = 全精度，默认使用量化模型

@@ -12,7 +12,15 @@
       "mcp__plugin_context7_context7__query-docs",
       "Bash(pnpm audit:*)",
       "Bash(npm audit:*)",
-      "WebSearch"
+      "WebSearch",
+      "Bash(pnpm why:*)",
+      "Bash(pnpm rebuild:*)",
+      "Bash(npx tsx:*)",
+      "Bash(pnpm remove:*)",
+      "Bash(curl -I \"https://www.modelscope.cn/api/v1/models/damo/nlp_corom_sentence-embedding_chinese-base/repo?Revision=main&FilePath=tokenizer_config.json\")",
+      "Bash(curl -I \"https://www.modelscope.cn/damo/nlp_corom_sentence-embedding_chinese-base.git/resolve/master/tokenizer_config.json\")",
+      "Bash(curl -I \"https://modelscope.cn/models/damo/nlp_corom_sentence-embedding_chinese-base/resolve/master/tokenizer_config.json\")",
+      "Bash(curl:*)"
     ]
   }
 }

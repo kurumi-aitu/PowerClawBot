@@ -14,8 +14,8 @@
     "packages/**"
   ],
   "dependencies": {
-    "@xyxandwxx/autofac": "latest",
-    "@types/express": "^5.0.6"
+    "@types/express": "^5.0.6",
+    "@xyxandwxx/autofac": "latest"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
