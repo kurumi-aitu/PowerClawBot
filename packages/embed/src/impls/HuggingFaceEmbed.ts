@@ -53,33 +53,14 @@ export class HuggingFaceEmbed implements ITextEmbedding {
         }
 
         // 创建特征提取管道
-        this.extractor = await pipeline("feature-extraction", this.model, {
-            quantized: this.quantized,
-        });
-    }
+        // dtype 参数用于控制模型精度：fp32 = 全精度，默认使用量化模型
+        const options: any = this.quantized ? {} : { dtype: "fp32" };
 
-    /**
-     * 对文本进行平均池化
-     */
-    private meanPooling(output: any): number[] {
-        const embeddings = output.tolist()[0];
-        const dim = embeddings[0].length;
-        const result = new Array(dim).fill(0);
-
-        // 计算平均值
-        for (const embedding of embeddings) {
-            for (let i = 0; i < dim; i++) {
-                result[i] += embedding[i];
-            }
-        }
-
-        // 归一化
-        const len = embeddings.length;
-        for (let i = 0; i < dim; i++) {
-            result[i] /= len;
-        }
-
-        return result;
+        this.extractor = await pipeline(
+            "feature-extraction",
+            this.model,
+            options
+        ) as FeatureExtractionPipeline;
     }
 
     async embed(text: string): Promise<number[]> {
@@ -94,8 +75,12 @@ export class HuggingFaceEmbed implements ITextEmbedding {
             normalize: true,
         });
 
-        // 返回嵌入向量
-        return Array.from(output.data);
+        // 将张量转换为数组
+        // output 是一个张量，tolist() 返回嵌套数组
+        const result = output.tolist();
+
+        // 对于单个文本，返回第一个元素（扁平化的嵌入向量）
+        return Array.isArray(result[0]) ? result[0] : result;
     }
 
     async embeds(texts: string[]): Promise<number[][]> {
@@ -105,14 +90,14 @@ export class HuggingFaceEmbed implements ITextEmbedding {
             throw new Error("Model not initialized");
         }
 
-        // 批量处理
-        const results: number[][] = [];
-        for (const text of texts) {
-            const embedding = await this.embed(text);
-            results.push(embedding);
-        }
+        // 批量处理：pipeline 支持传入数组
+        const output = await this.extractor(texts, {
+            pooling: "mean",
+            normalize: true,
+        });
 
-        return results;
+        // 将张量转换为数组
+        return output.tolist() as number[][];
     }
 
     /**
