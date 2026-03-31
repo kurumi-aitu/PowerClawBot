@@ -113,7 +113,7 @@ export class AgentManager implements IAgentManager {
         return agent;
     }
 
-    async getEnabledAgents(): Promise<IAgent[]> {
+    getEnabledAgents(): IAgent[] {
         return this.agents.filter(agent => agent.isEnabled);
     }
 

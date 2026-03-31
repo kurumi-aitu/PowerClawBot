@@ -1,18 +1,18 @@
 import { Router, Request, Response } from 'express';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { IMessageEngineContext, messageEngineContextId, ILogger, loggerId } from '@xyxandwxx/common';
+import { IMessageEngineContext, messageEngineContextId, ILogger, loggerId, workflowPromptContextManagerId, IWorkflowPromptContextManager, IWorkflowPromptContext } from '@xyxandwxx/common';
 
 const router = Router();
 const logger = standaloneService.get<ILogger>(loggerId);
-const messageEngineContext = standaloneService.get<IMessageEngineContext>(messageEngineContextId);
+const workflowPromptContextManager = standaloneService.get<IWorkflowPromptContextManager>(workflowPromptContextManagerId);
 
 /**
  * 获取当前活动 session 的上下文信息
  */
 router.get('/current', async (req: Request, res: Response) => {
     try {
-        // 从消息引擎获取当前的工作流上下文
-        const context = messageEngineContext?.getCurrentContext();
+        // todo 需要传入 sessionId
+        const context = await workflowPromptContextManager?.getContext();
 
         if (!context) {
             res.json({

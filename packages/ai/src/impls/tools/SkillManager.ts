@@ -104,7 +104,7 @@ export class SkillManager implements ISkillManager {
         return skill;
     }
 
-    async getEnabledSkills(): Promise<ISkill[]> {
+    getEnabledSkills(): ISkill[] {
         return this.skills.filter(skill => skill.isEnabled);
     }
 

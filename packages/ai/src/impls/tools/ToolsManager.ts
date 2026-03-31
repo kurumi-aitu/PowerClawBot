@@ -255,7 +255,7 @@ export class ToolsManager implements IToolsManager {
         return tool;
     }
 
-    async getEnabledTools(): Promise<ITools[]> {
+    getEnabledTools(): ITools[] {
         return this.tools.filter(tool => tool.isEnabled);
     }
 

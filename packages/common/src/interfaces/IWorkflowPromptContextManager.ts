@@ -13,8 +13,9 @@ export interface IWorkflowPromptContextManager {
 
     /**
      * 获取上下文
+     * @param sessionId 会话 ID
      */
-    getContext(session : MessageSession): Promise<IWorkflowPromptContext | undefined>;
+    getContext(sessionId : string): Promise<IWorkflowPromptContext | undefined>;
 
     /**
      * 保存上下文

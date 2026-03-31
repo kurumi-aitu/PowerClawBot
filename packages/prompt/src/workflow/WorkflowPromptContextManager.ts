@@ -169,8 +169,8 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
      * @param session 会话对象
      * @returns 工作流上下文实例或 null
      */
-    public async getContext(session: MessageSession): Promise<IWorkflowPromptContext | undefined> {
-        return await this.loadContext(session.sessionId, undefined);
+    public async getContext(sessionId: string): Promise<IWorkflowPromptContext | undefined> {
+        return await this.loadContext(sessionId, undefined);
     }
 
 
