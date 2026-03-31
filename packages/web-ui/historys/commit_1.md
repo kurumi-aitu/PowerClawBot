@@ -38,3 +38,6 @@ export interface UseModelContext {
 ```
 - - 展示的 apikey 必须是加密的 * 只需要展示这个已经配置过了
 - - 但是允许用户添加新的 apikey
+
+6. 智能体配置界面
+- - [示例效果图](packages\web-ui\images\智能体管理界面.jpg)
