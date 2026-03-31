@@ -28,4 +28,14 @@ export class OpenAIEmbed implements ITextEmbedding {
 
         return response.data[0].embedding;
     }
+
+    async embeds(texts: string[]): Promise<number[][]> {
+        const response = await this.client.embeddings.create({
+            model: this.model,
+            input: texts,
+            encoding_format: "float",
+        });
+
+        return response.data.map(item => item.embedding);
+    }
 }
