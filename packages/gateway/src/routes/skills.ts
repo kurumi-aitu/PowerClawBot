@@ -246,8 +246,17 @@ router.post('/:name/disable', async (req: Request, res: Response) => {
             message: `Skill ${disabled ? 'disabled' : 'enabled'} successfully`,
             data: { name, disabled }
         });
-    } catch (error) {
+    } catch (error: any) {
         logger?.error('[SkillsRoute] Error toggling skill:', error);
+
+        if (error?.message?.includes('not found')) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
         res.status(500).json({
             success: false,
             error: 'Failed to toggle skill'

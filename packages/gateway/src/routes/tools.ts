@@ -127,9 +127,9 @@ router.post('/:name/disable', async (req: Request, res: Response) => {
         }
 
         if (disabled) {
-            await toolsManager?.disableTool(name as string);
+            await toolsManager?.disableTool(name);
         } else {
-            await toolsManager?.enableTool(name as string);
+            await toolsManager?.enableTool(name);
         }
 
         res.json({
@@ -137,8 +137,17 @@ router.post('/:name/disable', async (req: Request, res: Response) => {
             message: `Tool ${disabled ? 'disabled' : 'enabled'} successfully`,
             data: { name, disabled }
         });
-    } catch (error) {
+    } catch (error: any) {
         logger?.error('[ToolsRoute] Error toggling tool:', error);
+
+        if (error?.message?.includes('not found')) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
         res.status(500).json({
             success: false,
             error: 'Failed to toggle tool'

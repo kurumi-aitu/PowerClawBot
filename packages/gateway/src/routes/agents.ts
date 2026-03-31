@@ -206,9 +206,9 @@ router.post('/:name/disable', async (req: Request, res: Response) => {
         }
 
         if (disabled) {
-            await agentManager?.disableAgent(name as string);
+            await agentManager?.disableAgent(name);
         } else {
-            await agentManager?.enableAgent(name as string);
+            await agentManager?.enableAgent(name);
         }
 
         res.json({
@@ -216,8 +216,17 @@ router.post('/:name/disable', async (req: Request, res: Response) => {
             message: `Agent ${disabled ? 'disabled' : 'enabled'} successfully`,
             data: { name, disabled }
         });
-    } catch (error) {
+    } catch (error: any) {
         logger?.error('[AgentsRoute] Error toggling agent:', error);
+
+        if (error?.message?.includes('not found')) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
         res.status(500).json({
             success: false,
             error: 'Failed to toggle agent'
