@@ -1,11 +1,18 @@
 <template>
   <el-container class="main-layout">
-    <el-aside width="200px" class="sidebar">
-      <div class="logo">
-        <h2>Power Claw Bot</h2>
+    <el-aside :width="isCollapsed ? '64px' : '200px'" class="sidebar">
+      <div class="logo" @click="isCollapsed = !isCollapsed">
+        <div class="logo-content">
+          <span class="logo-icon">🐱</span>
+          <transition name="fade">
+            <h2 v-show="!isCollapsed" class="logo-text">PowerClawBot</h2>
+          </transition>
+        </div>
       </div>
+
       <el-menu
         :default-active="activeMenu"
+        :collapse="isCollapsed"
         router
         :background-color="isDark ? '#1f1f1f' : '#ffffff'"
         :text-color="isDark ? '#ffffff' : '#303133'"
@@ -16,9 +23,18 @@
           :index="route.path"
         >
           <el-icon><component :is="route.meta.icon" /></el-icon>
-          <span>{{ t(`menu.${route.name?.toString().toLowerCase()}`) }}</span>
+          <template #title>
+            <span>{{ t(`menu.${route.name?.toString().toLowerCase()}`) }}</span>
+          </template>
         </el-menu-item>
       </el-menu>
+
+      <div class="collapse-trigger" @click="isCollapsed = !isCollapsed">
+        <el-icon>
+          <Expand v-if="isCollapsed" />
+          <Fold v-else />
+        </el-icon>
+      </div>
     </el-aside>
 
     <el-container>
@@ -29,6 +45,7 @@
             <el-switch
               v-model="isDark"
               @change="themeStore.toggleTheme"
+              :class="{ 'theme-animating': themeStore.isAnimating }"
               :active-action-icon="Moon"
               :inactive-action-icon="Sunny"
             />
@@ -44,11 +61,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useThemeStore } from '../stores/theme';
-import { Moon, Sunny } from '@element-plus/icons-vue';
+import { Moon, Sunny, Expand, Fold } from '@element-plus/icons-vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -56,6 +73,7 @@ const { t } = useI18n();
 const themeStore = useThemeStore();
 
 const isDark = computed(() => themeStore.isDark);
+const isCollapsed = ref(false);
 
 const menuRoutes = computed(() => {
   return router.getRoutes().filter(r => r.meta?.title);
@@ -75,20 +93,72 @@ const currentTitle = computed(() => {
 
 .sidebar {
   border-right: 1px solid var(--el-border-color);
+  transition: width 0.3s ease;
+  position: relative;
 }
 
 .logo {
   padding: 20px;
   text-align: center;
   border-bottom: 1px solid var(--el-border-color);
+  cursor: pointer;
+  user-select: none;
 }
 
-.logo h2 {
+.logo-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.logo-icon {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.logo-text {
   margin: 0;
   font-size: 18px;
-  background: linear-gradient(45deg, #409eff, #67c23a);
+  background: linear-gradient(45deg, #ff6b35, #f7931e);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
+  white-space: nowrap;
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.collapse-trigger {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 50%;
+  background-color: var(--el-fill-color-light);
+  transition: all 0.3s ease;
+}
+
+.collapse-trigger:hover {
+  background-color: var(--el-fill-color);
+  transform: translateX(-50%) scale(1.1);
+}
+
+.collapse-trigger .el-icon {
+  font-size: 18px;
 }
 
 .header {
@@ -112,5 +182,18 @@ const currentTitle = computed(() => {
 
 .main-content {
   background-color: var(--el-bg-color-page);
+}
+
+.theme-animating {
+  animation: theme-pulse 0.6s ease-in-out;
+}
+
+@keyframes theme-pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.2);
+  }
 }
 </style>
