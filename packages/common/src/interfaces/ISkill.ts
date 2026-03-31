@@ -1,6 +1,12 @@
 
 
 export interface ISkill {
+
+    /**
+     * 代理是否启用 (如果 undefined 则默认启用)
+     */
+    isEnabled? : boolean;
+    
     /**
      * 是否全局技能
      */

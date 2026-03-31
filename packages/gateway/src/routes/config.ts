@@ -11,10 +11,10 @@ const config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
  */
 router.get('/', async (req: Request, res: Response) => {
     try {
+        // console.log('request config:', config);
         res.json({
             success: true,
             data: {
-                rootDir: config?.rootDir,
                 knowledgeRagConfig: config?.knowledgeRagConfig,
                 systemRuntimeInfo: config?.systemRuntimeInfo,
                 useModelContext: config?.useModelContext || [],

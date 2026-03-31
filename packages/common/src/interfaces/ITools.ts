@@ -7,6 +7,10 @@ import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPr
  * 工具接口
  */
 export interface ITools {
+    /**
+     * 工具是否启用 (如果 undefined 则默认启用)
+     */
+    isEnabled? : boolean;
 
     /**
      * 工具名称

@@ -34,5 +34,10 @@ export interface IAgentManager {
      * @param agent 智能体实例
      */
     updateAgent(agent : IAgent): Promise<IAgent>;
+
+    /**
+     * 获取所有启用的智能体
+     */
+    getEnabledAgents(): IAgent[];
 }
 

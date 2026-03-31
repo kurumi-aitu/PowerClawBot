@@ -33,6 +33,7 @@
     "@types/cors": "^2.8.17",
     "@types/node": "^25.5.0",
     "tsc-alias": "^1.8.15",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "@types/multer": "^2.1.0"
   }
 }

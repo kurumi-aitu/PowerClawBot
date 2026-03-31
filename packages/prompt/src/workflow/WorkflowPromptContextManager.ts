@@ -137,7 +137,6 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
                     agentContext.agent = agent;
                     agentContext.workflowPromptContext = buildContext;
                     agentContext.messages = agentData.messages || [];
-                    agentContext.success = agentData.success;
                     agentContext.tokens = agentData.tokens;
                     agentContext.startTime = agentData.startTime;
                     agentContext.endTime = agentData.endTime;
@@ -210,7 +209,6 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             // 构建智能体上下文数据
             const agentData = {
                 messages: agentContext.messages,
-                success: agentContext.success,
                 tokens: agentContext.tokens || 0,
                 startTime: agentContext.startTime,
                 endTime: agentContext.endTime,

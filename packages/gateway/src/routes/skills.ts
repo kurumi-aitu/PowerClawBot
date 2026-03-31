@@ -11,7 +11,7 @@ const skillManager = standaloneService.get<ISkillManager>(skillManagerId);
 
 // 配置 multer 用于文件上传
 const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
+    destination: (req: Request, file, cb) => {
         // TODO: 从配置中获取上传目录
         const uploadDir = path.join(process.cwd(), 'uploads', 'skills');
         if (!fs.existsSync(uploadDir)) {

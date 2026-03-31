@@ -35,5 +35,9 @@ export interface IToolsManager {
      */
     executeTool(context: IAgentBuildMessageContext, toolName: string, args: Map<string, any>): Promise<string>;
 
+    /**
+     * 获取所有启用的工具
+     */
+    getEnabledTools(): ITools[];
 }
 

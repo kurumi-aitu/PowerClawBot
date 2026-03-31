@@ -36,5 +36,9 @@ export interface ISkillManager {
      */
     updateSkill(skill : ISkill): Promise<ISkill>;
     
+    /**
+     * 获取所有启用的技能
+     */
+    getEnabledSkills(): ISkill[];
 }
 

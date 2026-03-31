@@ -5,6 +5,11 @@ import { ISkill } from './ISkill';
 export interface IAgent {
 
     /**
+     * 代理是否启用 (如果 undefined 则默认启用)
+     */
+    isEnabled? : boolean;
+
+    /**
      * 代理图标
      */
     icon? : string;
