@@ -25,8 +25,6 @@ import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai
 import { MessageEngineContext } from "@xyxandwxx/execute";
 import { AgentBuildMessageContext, WorkflowMessageContext, WorkflowPromptContextManager, MessageHooker } from "@xyxandwxx/prompt";
 import { EnvManager } from '@xyxandwxx/env';
-import { GatewayServer } from './server';
-import router from './routes';
 import { WebSocketMessageChannel } from './channels/WebSocketMessageChannel';
 
 // 注册基础 Logger
@@ -46,6 +44,9 @@ standaloneService.register(workflowPromptContextId, new SyncDescriptor(WorkflowM
 
 standaloneService.startService();
 (async () => {
+    const router = require('./routes');
+    const { GatewayServer } = require('./server');
+    
     const logger = standaloneService.get<ILogger>(loggerId);
 
     try {
@@ -65,7 +66,7 @@ standaloneService.startService();
 
         // 设置 WebSocket 连接处理
         const wss = server.getWebSocketServer();
-        wss.on('connection', (ws, req) => {
+        wss.on('connection', (ws , req) => {
             const sessionId = `session-${Date.now()}-${Math.random().toString(36).substring(7)}`;
             logger?.info(`[Gateway] WebSocket client connected: ${sessionId}`);
 
