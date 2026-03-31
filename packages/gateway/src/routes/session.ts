@@ -12,7 +12,7 @@ const workflowPromptContextManager = standaloneService.get<IWorkflowPromptContex
 router.get('/current', async (req: Request, res: Response) => {
     try {
         // todo 需要传入 sessionId
-        const context = await workflowPromptContextManager?.getContext();
+        const context = await workflowPromptContextManager?.getContext('');
 
         if (!context) {
             res.json({

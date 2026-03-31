@@ -206,7 +206,13 @@ export class AgentManager implements IAgentManager {
         });
     }
 
-    async disableAgent(agentName: string): Promise<void> {
+    /**
+     * 修改智能体状态
+     * @param agentName 智能体名称
+     * @param isEnabled 是否启用
+     * @returns 
+     */
+    private modifyState(agentName : string, isEnabled : boolean) : Promise<void> {
         return this.withLock(async () => {
             // 查找智能体
             const agent = this.agents.find(a => a.name === agentName);
@@ -215,7 +221,7 @@ export class AgentManager implements IAgentManager {
             }
 
             // 设置为禁用状态
-            agent.isEnabled = false;
+            agent.isEnabled = isEnabled;
 
             // 添加到内存缓存的禁用列表（去重）
             if (!this.disabledAgents.includes(agentName)) {
@@ -235,6 +241,14 @@ export class AgentManager implements IAgentManager {
             await fs.writeFile(agentsJsonPath, JSON.stringify(agentsConfig, null, 2), 'utf8');
             this.logger?.info(`Agent ${agentName} 已被禁用并更新配置文件`);
         });
+    }
+
+    async disableAgent(agentName: string): Promise<void> {
+        return this.modifyState(agentName, false);
+    }
+
+    async enableAgent(agentName: string): Promise<void> {
+        return this.modifyState(agentName, true);
     }
 
     /**

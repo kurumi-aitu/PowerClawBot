@@ -46,5 +46,11 @@ export interface ISkillManager {
      * @param skillName 技能名称
      */
     disableSkill(skillName: string): Promise<void>;
+
+    /**
+     * 启用技能
+     * @param skillName 技能名称
+     */
+    enableSkill(skillName: string): Promise<void>;
 }
 

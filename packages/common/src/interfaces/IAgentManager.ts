@@ -45,5 +45,11 @@ export interface IAgentManager {
      * @param agentName 智能体名称
      */
     disableAgent(agentName: string): Promise<void>;
+
+    /**
+     * 启用智能体
+     * @param agentName 智能体名称
+     */
+    enableAgent(agentName: string): Promise<void>;
 }
 

@@ -45,5 +45,11 @@ export interface IToolsManager {
      * @param toolName 工具名称
      */
     disableTool(toolName: string): Promise<void>;
+
+    /**
+     * 启用工具
+     * @param toolName 工具名称
+     */
+    enableTool(toolName: string): Promise<void>;
 }
 

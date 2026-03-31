@@ -107,6 +107,12 @@ export class ToolsManager implements IToolsManager {
     private agentManager: IAgentManager | undefined;
 
     /**
+     * 操作锁
+     */
+    private operationLock: Promise<void> | undefined = Promise.resolve();
+
+    /**
+     * 
      * 添加工具库
      * @param toolLibrary 工具库
      */
@@ -270,34 +276,62 @@ export class ToolsManager implements IToolsManager {
         return tool.execute(context, args);
     }
 
-    async disableTool(toolName: string): Promise<void> {
-        // 查找工具
-        const tool = this.tools.find(t => t.name === toolName);
-        if (!tool) {
-            throw new Error(`Tool not found: ${toolName}`);
-        }
+    private async modifyState(toolName: string, isEnabled: boolean) : Promise<void> {
+        return this.withLock(async () => {
+            // 查找工具
+            const tool = this.tools.find(t => t.name === toolName);
+            if (!tool) {
+                throw new Error(`Tool not found: ${toolName}`);
+            }
 
-        // 设置为禁用状态
-        tool.isEnabled = false;
+            // 设置为禁用状态
+            tool.isEnabled = isEnabled;
 
-        // 添加到内存缓存的禁用列表（去重）
-        if (!this.disabledTools.includes(toolName)) {
-            this.disabledTools.push(toolName);
-        }
+            // 添加到内存缓存的禁用列表（去重）
+            if (!this.disabledTools.includes(toolName)) {
+                this.disabledTools.push(toolName);
+            }
 
-        // 更新配置文件
-        const toolsDir = path.join(this.config!.rootDir, 'tools');
-        const toolsJsonPath = path.join(toolsDir, 'tools.json');
+            // 更新配置文件
+            const toolsDir = path.join(this.config!.rootDir, 'tools');
+            const toolsJsonPath = path.join(toolsDir, 'tools.json');
 
-        // 使用内存中的禁用列表更新配置文件
-        const toolsConfig = {
-            disabledTools: this.disabledTools
-        };
+            // 使用内存中的禁用列表更新配置文件
+            const toolsConfig = {
+                disabledTools: this.disabledTools
+            };
 
-        // 写回文件
-        await fs.writeFile(toolsJsonPath, JSON.stringify(toolsConfig, null, 2), 'utf8');
-        this.logger?.info(`Tool ${toolName} 已被禁用并更新配置文件`);
+            // 写回文件
+            await fs.writeFile(toolsJsonPath, JSON.stringify(toolsConfig, null, 2), 'utf8');
+            this.logger?.info(`Tool ${toolName} 已被禁用并更新配置文件`);
+        });
+
     }
 
+    async disableTool(toolName: string): Promise<void> {
+        await this.modifyState(toolName, false);
+    }
+
+    async enableTool(toolName: string): Promise<void> {
+        await this.modifyState(toolName, true);
+    }
+
+    /**
+     * 使用锁执行操作，保证线程安全
+     */
+    private async withLock<T>(operation: () => Promise<T>): Promise<T> {
+        const previousLock = this.operationLock;
+        let resolveLock: () => void;
+        this.operationLock = new Promise(resolve => {
+            resolveLock = resolve;
+        });
+
+        try {
+            await previousLock;
+            return await operation();
+        } finally {
+            resolveLock!();
+        }
+    }
 
 }

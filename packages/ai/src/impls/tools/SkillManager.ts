@@ -187,7 +187,13 @@ description: ${skill.describe}
 ${skill.prompt}`;
     }
 
-    async disableSkill(skillName: string): Promise<void> {
+    /**
+     * 修改技能状态
+     * @param skillName 技能名称
+     * @param isEnabled 是否启用
+     * @returns 
+     */
+    private modifyState(skillName : string, isEnabled : boolean) : Promise<void> {
         return this.withLock(async () => {
             // 查找技能
             const skill = this.skills.find(s => s.name === skillName);
@@ -196,7 +202,7 @@ ${skill.prompt}`;
             }
 
             // 设置为禁用状态
-            skill.isEnabled = false;
+            skill.isEnabled = isEnabled;
 
             // 添加到内存缓存的禁用列表（去重）
             if (!this.disabledSkills.includes(skillName)) {
@@ -216,6 +222,14 @@ ${skill.prompt}`;
             await fs.writeFile(skillsJsonPath, JSON.stringify(skillsConfig, null, 2), 'utf8');
             this.logger?.info(`Skill ${skillName} 已被禁用并更新配置文件`);
         });
+    }
+
+    async disableSkill(skillName: string): Promise<void> {
+        return this.modifyState(skillName, false);
+    }
+
+    async enableSkill(skillName: string): Promise<void> {
+        return this.modifyState(skillName, true);
     }
 
     /**

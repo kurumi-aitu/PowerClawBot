@@ -27,7 +27,8 @@
       "Bash(taskkill /F /FI \"WINDOWTITLE eq npm*\")",
       "Bash(npx vue-tsc:*)",
       "Bash(pkill:*)",
-      "Bash(taskkill //F //IM node.exe)"
+      "Bash(taskkill //F //IM node.exe)",
+      "Bash(npm test:*)"
     ]
   }
 }
