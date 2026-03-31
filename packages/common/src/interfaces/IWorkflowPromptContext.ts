@@ -26,10 +26,6 @@ export interface IAgentBuildMessageContext {
      * 消息
      */
     messages: BaseMessage [];
-    /**
-     * 是否成功
-     */
-    success?: boolean;
 
     /**
      * 令牌数
@@ -100,11 +96,6 @@ export interface IAgentBuildMessageContext {
  * 工作流提示上下文接口
  */
 export interface IWorkflowPromptContext {
-
-    /**
-     * 是否成功
-     */
-    success?: boolean;
 
     /**
      * 令牌数

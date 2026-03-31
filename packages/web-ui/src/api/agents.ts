@@ -3,9 +3,10 @@ import api, { type ApiResponse } from './index';
 export interface Agent {
     name: string;
     describe: string;
+    icon?: string;
     systemPrompt: string;
-    tools?: any[];
-    skills?: any[];
+    tools?: string[];
+    skills?: string[];
     models?: string[];
     temperature?: number;
 }

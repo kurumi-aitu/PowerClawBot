@@ -4,6 +4,7 @@ import { ref } from 'vue';
 export const useThemeStore = defineStore('theme', () => {
     const isDark = ref<boolean>(false);
     const isAnimating = ref<boolean>(false);
+    const rippleOrigin = ref<{ x: number; y: number } | null>(null);
 
     // 从 localStorage 加载主题
     const loadTheme = () => {
@@ -13,7 +14,15 @@ export const useThemeStore = defineStore('theme', () => {
     };
 
     // 切换主题
-    const toggleTheme = () => {
+    const toggleTheme = (event?: MouseEvent) => {
+        // 记录点击位置用于扩散动画
+        if (event) {
+            rippleOrigin.value = {
+                x: event.clientX,
+                y: event.clientY
+            };
+        }
+
         isAnimating.value = true;
         isDark.value = !isDark.value;
         applyTheme();
@@ -22,7 +31,8 @@ export const useThemeStore = defineStore('theme', () => {
         // 动画结束后重置状态
         setTimeout(() => {
             isAnimating.value = false;
-        }, 300);
+            rippleOrigin.value = null;
+        }, 600);
     };
 
     // 应用主题
@@ -40,6 +50,7 @@ export const useThemeStore = defineStore('theme', () => {
     return {
         isDark,
         isAnimating,
+        rippleOrigin,
         toggleTheme
     };
 });

@@ -1,33 +1,344 @@
 <template>
   <div class="agents-container">
-    <el-button type="primary" @click="showCreateDialog">{{ t('agents.create') }}</el-button>
+    <!-- Left Sidebar: Agent List -->
+    <div class="agents-sidebar">
+      <div class="sidebar-header">
+        <h3>{{ t('agents.list') }}</h3>
+        <el-button
+          type="primary"
+          size="small"
+          circle
+          @click="createNewAgent"
+        >
+          <el-icon><Plus /></el-icon>
+        </el-button>
+      </div>
 
-    <el-table :data="agents" style="margin-top: 20px">
-      <el-table-column prop="name" :label="t('agents.name')" />
-      <el-table-column prop="describe" :label="t('agents.describe')" />
-      <el-table-column :label="t('common.actions')" width="180">
-        <template #default="{ row }">
-          <el-button size="small" @click="editAgent(row)">{{ t('common.edit') }}</el-button>
-          <el-button size="small" type="danger" @click="deleteAgent(row.name)">
-            {{ t('common.delete') }}
-          </el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+      <el-scrollbar class="agents-list">
+        <div
+          v-for="agent in agents"
+          :key="agent.name"
+          :class="['agent-item', { 'is-active': selectedAgent?.name === agent.name }]"
+          @click="selectAgent(agent)"
+        >
+          <AgentIcon :emoji="agent.icon || '🤖'" size="medium" />
+          <div class="agent-item-info">
+            <span class="agent-item-name">{{ agent.name }}</span>
+            <el-tag v-if="agent.name === 'main'" size="small" type="success">
+              DEFAULT
+            </el-tag>
+          </div>
+        </div>
+      </el-scrollbar>
+    </div>
+
+    <!-- Right Panel: Configuration Tabs -->
+    <div class="agents-main">
+      <div v-if="selectedAgent" class="config-panel">
+        <div class="panel-header">
+          <div class="header-left">
+            <AgentIcon :emoji="selectedAgent.icon || '🤖'" size="large" />
+            <div>
+              <h2 class="agent-title">{{ selectedAgent.name }}</h2>
+              <p class="agent-desc">{{ selectedAgent.describe }}</p>
+            </div>
+          </div>
+          <div class="header-actions">
+            <el-button @click="editBasicInfo">
+              <el-icon><Edit /></el-icon>
+              {{ t('common.edit') }}
+            </el-button>
+            <el-button
+              v-if="selectedAgent.name !== 'main'"
+              type="danger"
+              @click="deleteAgent"
+            >
+              <el-icon><Delete /></el-icon>
+              {{ t('common.delete') }}
+            </el-button>
+          </div>
+        </div>
+
+        <el-tabs v-model="activeTab" class="config-tabs">
+          <!-- Tab 1: Role Configuration -->
+          <el-tab-pane :label="t('agents.role_config')" name="role">
+            <div class="tab-content">
+              <MarkdownEditor
+                v-model="agentForm.systemPrompt"
+                :placeholder="t('agents.role_placeholder')"
+              />
+              <div class="tab-actions">
+                <el-button type="primary" @click="saveAgent" :loading="saving">
+                  <el-icon><Check /></el-icon>
+                  {{ t('common.save') }}
+                </el-button>
+              </div>
+            </div>
+          </el-tab-pane>
+
+          <!-- Tab 2: Skills Configuration -->
+          <el-tab-pane :label="t('agents.skills_config')" name="skills">
+            <div class="tab-content">
+              <el-skeleton :loading="loadingSkills" animated :count="6">
+                <template #default>
+                  <div class="config-grid">
+                    <ConfigCard
+                      v-for="skill in availableSkills"
+                      :key="skill.name"
+                      :title="skill.name"
+                      :description="skill.describe"
+                      :icon="MagicStick"
+                      v-model="skillsMap[skill.name]"
+                      @update:model-value="toggleSkill(skill.name, $event)"
+                    />
+                  </div>
+                </template>
+              </el-skeleton>
+              <div class="tab-actions">
+                <el-button type="primary" @click="saveAgent" :loading="saving">
+                  <el-icon><Check /></el-icon>
+                  {{ t('common.save') }}
+                </el-button>
+              </div>
+            </div>
+          </el-tab-pane>
+
+          <!-- Tab 3: Tools Configuration -->
+          <el-tab-pane :label="t('agents.tools_config')" name="tools">
+            <div class="tab-content">
+              <el-skeleton :loading="loadingTools" animated :count="6">
+                <template #default>
+                  <div class="config-grid">
+                    <ConfigCard
+                      v-for="tool in availableTools"
+                      :key="tool.name"
+                      :title="tool.name"
+                      :description="tool.describe"
+                      :icon="Tools"
+                      v-model="toolsMap[tool.name]"
+                      @update:model-value="toggleTool(tool.name, $event)"
+                    />
+                  </div>
+                </template>
+              </el-skeleton>
+              <div class="tab-actions">
+                <el-button type="primary" @click="saveAgent" :loading="saving">
+                  <el-icon><Check /></el-icon>
+                  {{ t('common.save') }}
+                </el-button>
+              </div>
+            </div>
+          </el-tab-pane>
+
+          <!-- Tab 4: Models Configuration -->
+          <el-tab-pane :label="t('agents.models_config')" name="models">
+            <div class="tab-content">
+              <el-skeleton :loading="loadingModels" animated :count="4">
+                <template #default>
+                  <div class="config-grid">
+                    <ConfigCard
+                      v-for="model in configuredModels"
+                      :key="model.id"
+                      :title="model.id"
+                      :description="`${t('models.temperature')}: ${model.temperature}`"
+                      :icon="Connection"
+                      v-model="modelsMap[model.id]"
+                      @update:model-value="toggleModel(model.id, $event)"
+                    />
+                  </div>
+                </template>
+              </el-skeleton>
+              <div class="tab-actions">
+                <el-button type="primary" @click="saveAgent" :loading="saving">
+                  <el-icon><Check /></el-icon>
+                  {{ t('common.save') }}
+                </el-button>
+              </div>
+            </div>
+          </el-tab-pane>
+
+          <!-- Tab 5: Overview -->
+          <el-tab-pane :label="t('agents.overview')" name="overview">
+            <div class="tab-content overview-content">
+              <el-descriptions :column="1" border>
+                <el-descriptions-item :label="t('agents.name')">
+                  {{ selectedAgent.name }}
+                </el-descriptions-item>
+                <el-descriptions-item :label="t('agents.describe')">
+                  {{ selectedAgent.describe }}
+                </el-descriptions-item>
+                <el-descriptions-item :label="t('agents.icon')">
+                  <AgentIcon :emoji="selectedAgent.icon || '🤖'" size="small" />
+                  {{ selectedAgent.icon || '🤖' }}
+                </el-descriptions-item>
+                <el-descriptions-item :label="t('agents.role_config')">
+                  <div class="overview-preview">
+                    {{ selectedAgent.systemPrompt || t('agents.no_role') }}
+                  </div>
+                </el-descriptions-item>
+                <el-descriptions-item :label="t('agents.skills_config')">
+                  <el-tag
+                    v-for="skill in agentForm.skills"
+                    :key="skill"
+                    size="small"
+                    style="margin-right: 8px; margin-bottom: 4px;"
+                  >
+                    {{ skill }}
+                  </el-tag>
+                  <span v-if="!agentForm.skills || agentForm.skills.length === 0">
+                    {{ t('agents.no_skills') }}
+                  </span>
+                </el-descriptions-item>
+                <el-descriptions-item :label="t('agents.tools_config')">
+                  <el-tag
+                    v-for="tool in agentForm.tools"
+                    :key="tool"
+                    size="small"
+                    type="success"
+                    style="margin-right: 8px; margin-bottom: 4px;"
+                  >
+                    {{ tool }}
+                  </el-tag>
+                  <span v-if="!agentForm.tools || agentForm.tools.length === 0">
+                    {{ t('agents.no_tools') }}
+                  </span>
+                </el-descriptions-item>
+                <el-descriptions-item :label="t('agents.models_config')">
+                  <el-tag
+                    v-for="model in agentForm.models"
+                    :key="model"
+                    size="small"
+                    type="warning"
+                    style="margin-right: 8px; margin-bottom: 4px;"
+                  >
+                    {{ model }}
+                  </el-tag>
+                  <span v-if="!agentForm.models || agentForm.models.length === 0">
+                    {{ t('agents.no_models') }}
+                  </span>
+                </el-descriptions-item>
+              </el-descriptions>
+            </div>
+          </el-tab-pane>
+        </el-tabs>
+      </div>
+
+      <el-empty v-else :description="t('agents.select_agent')" />
+    </div>
+
+    <!-- Basic Info Edit Dialog -->
+    <el-dialog
+      v-model="basicInfoDialogVisible"
+      :title="isCreating ? t('agents.create') : t('agents.edit_basic')"
+      width="500px"
+      :close-on-click-modal="false"
+    >
+      <el-form :model="basicInfoForm" label-width="100px">
+        <el-form-item :label="t('agents.name')">
+          <el-input
+            v-model="basicInfoForm.name"
+            :disabled="!isCreating"
+            :placeholder="t('agents.name_placeholder')"
+          />
+        </el-form-item>
+        <el-form-item :label="t('agents.icon')">
+          <div style="display: flex; gap: 12px; align-items: center;">
+            <el-input
+              v-model="basicInfoForm.icon"
+              :placeholder="t('agents.icon_placeholder')"
+              style="flex: 1;"
+            />
+            <AgentIcon :emoji="basicInfoForm.icon || '🤖'" size="medium" />
+          </div>
+        </el-form-item>
+        <el-form-item :label="t('agents.describe')">
+          <el-input
+            v-model="basicInfoForm.describe"
+            type="textarea"
+            :rows="3"
+            :placeholder="t('agents.describe_placeholder')"
+          />
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="basicInfoDialogVisible = false">
+          {{ t('common.cancel') }}
+        </el-button>
+        <el-button type="primary" @click="saveBasicInfo" :loading="saving">
+          {{ t('common.save') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed, watch, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { agentsApi, type Agent } from '../../api/agents';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection
+} from '@element-plus/icons-vue';
+import { agentsApi } from '../../api/agents';
+import { skillsApi } from '../../api/skills';
+import { toolsApi } from '../../api/tools';
+import { configApi } from '../../api/config';
+import type { ISkill, ITools, UseModelContext } from '@xyxandwxx/common';
+import AgentIcon from '../../components/AgentIcon.vue';
+import ConfigCard from '../../components/ConfigCard.vue';
+import MarkdownEditor from '../../components/MarkdownEditor.vue';
+
+const Tools = ToolsIcon;
+
+interface Agent {
+  name: string;
+  describe: string;
+  icon?: string;
+  systemPrompt: string;
+  tools?: string[];
+  skills?: string[];
+  models?: string[];
+  temperature?: number;
+}
 
 const { t } = useI18n();
+
 const agents = ref<Agent[]>([]);
+const selectedAgent = ref<Agent | null>(null);
+const activeTab = ref('role');
+const basicInfoDialogVisible = ref(false);
+const isCreating = ref(false);
+const saving = ref(false);
+
+const availableSkills = ref<ISkill[]>([]);
+const availableTools = ref<ITools[]>([]);
+const configuredModels = ref<UseModelContext[]>([]);
+
+const loadingSkills = ref(false);
+const loadingTools = ref(false);
+const loadingModels = ref(false);
+
+const agentForm = reactive({
+  systemPrompt: '',
+  skills: [] as string[],
+  tools: [] as string[],
+  models: [] as string[]
+});
+
+const basicInfoForm = ref({
+  name: '',
+  icon: '',
+  describe: ''
+});
+
+const skillsMap = reactive<Record<string, boolean>>({});
+const toolsMap = reactive<Record<string, boolean>>({});
+const modelsMap = reactive<Record<string, boolean>>({});
 
 onMounted(async () => {
   await loadAgents();
+  await loadAllResources();
 });
 
 const loadAgents = async () => {
@@ -35,37 +346,402 @@ const loadAgents = async () => {
     const res = await agentsApi.getAll();
     if (res.success && res.data) {
       agents.value = res.data;
+      if (agents.value.length > 0 && !selectedAgent.value) {
+        selectAgent(agents.value[0]);
+      }
     }
   } catch (error) {
+    console.error('Failed to load agents:', error);
     ElMessage.error(t('common.error'));
   }
 };
 
-const showCreateDialog = () => {
-  // TODO: 实现创建对话框
-  ElMessage.info('Create agent dialog (to be implemented)');
-};
+const loadAllResources = async () => {
+  loadingSkills.value = true;
+  loadingTools.value = true;
+  loadingModels.value = true;
 
-const editAgent = (agent: Agent) => {
-  // TODO: 实现编辑对话框
-  ElMessage.info('Edit agent dialog (to be implemented)');
-};
-
-const deleteAgent = async (name: string) => {
   try {
-    const res = await agentsApi.delete(name);
+    const [skillsRes, toolsRes, configRes] = await Promise.all([
+      skillsApi.getAll(),
+      toolsApi.getAll(),
+      configApi.get()
+    ]);
+
+    if (skillsRes.success && skillsRes.data) {
+      availableSkills.value = skillsRes.data;
+    }
+
+    if (toolsRes.success && toolsRes.data) {
+      availableTools.value = toolsRes.data;
+    }
+
+    if (configRes.success && configRes.data?.useModelContext) {
+      configuredModels.value = configRes.data.useModelContext;
+    }
+  } catch (error) {
+    console.error('Failed to load resources:', error);
+  } finally {
+    loadingSkills.value = false;
+    loadingTools.value = false;
+    loadingModels.value = false;
+  }
+};
+
+const selectAgent = (agent: Agent) => {
+  selectedAgent.value = agent;
+  agentForm.systemPrompt = agent.systemPrompt || '';
+  agentForm.skills = [...(agent.skills || [])];
+  agentForm.tools = [...(agent.tools || [])];
+  agentForm.models = [...(agent.models || [])];
+
+  // 更新映射
+  updateMaps();
+};
+
+const updateMaps = () => {
+  // Skills map
+  availableSkills.value.forEach(skill => {
+    skillsMap[skill.name] = agentForm.skills.includes(skill.name);
+  });
+
+  // Tools map
+  availableTools.value.forEach(tool => {
+    toolsMap[tool.name] = agentForm.tools.includes(tool.name);
+  });
+
+  // Models map
+  configuredModels.value.forEach(model => {
+    modelsMap[model.id] = agentForm.models.includes(model.id);
+  });
+};
+
+const toggleSkill = (skillName: string, enabled: boolean) => {
+  if (enabled && !agentForm.skills.includes(skillName)) {
+    agentForm.skills.push(skillName);
+  } else if (!enabled) {
+    const index = agentForm.skills.indexOf(skillName);
+    if (index > -1) agentForm.skills.splice(index, 1);
+  }
+};
+
+const toggleTool = (toolName: string, enabled: boolean) => {
+  if (enabled && !agentForm.tools.includes(toolName)) {
+    agentForm.tools.push(toolName);
+  } else if (!enabled) {
+    const index = agentForm.tools.indexOf(toolName);
+    if (index > -1) agentForm.tools.splice(index, 1);
+  }
+};
+
+const toggleModel = (modelId: string, enabled: boolean) => {
+  if (enabled && !agentForm.models.includes(modelId)) {
+    agentForm.models.push(modelId);
+  } else if (!enabled) {
+    const index = agentForm.models.indexOf(modelId);
+    if (index > -1) agentForm.models.splice(index, 1);
+  }
+};
+
+const createNewAgent = () => {
+  isCreating.value = true;
+  basicInfoForm.value = {
+    name: '',
+    icon: '🤖',
+    describe: ''
+  };
+  basicInfoDialogVisible.value = true;
+};
+
+const editBasicInfo = () => {
+  if (!selectedAgent.value) return;
+  isCreating.value = false;
+  basicInfoForm.value = {
+    name: selectedAgent.value.name,
+    icon: selectedAgent.value.icon || '',
+    describe: selectedAgent.value.describe
+  };
+  basicInfoDialogVisible.value = true;
+};
+
+const saveBasicInfo = async () => {
+  if (!basicInfoForm.value.name.trim()) {
+    ElMessage.warning(t('agents.name_required'));
+    return;
+  }
+
+  saving.value = true;
+  try {
+    if (isCreating.value) {
+      const newAgent: Agent = {
+        name: basicInfoForm.value.name,
+        describe: basicInfoForm.value.describe,
+        icon: basicInfoForm.value.icon,
+        systemPrompt: '',
+        skills: [],
+        tools: [],
+        models: []
+      };
+
+      const res = await agentsApi.create(newAgent);
+      if (res.success) {
+        ElMessage.success(t('common.create_success'));
+        basicInfoDialogVisible.value = false;
+        await loadAgents();
+        if (res.data) {
+          selectAgent(res.data);
+        }
+      }
+    } else {
+      if (!selectedAgent.value) return;
+
+      const res = await agentsApi.update(selectedAgent.value.name, {
+        describe: basicInfoForm.value.describe,
+        icon: basicInfoForm.value.icon
+      });
+
+      if (res.success) {
+        ElMessage.success(t('common.save_success'));
+        basicInfoDialogVisible.value = false;
+        await loadAgents();
+      }
+    }
+  } catch (error) {
+    console.error('Failed to save basic info:', error);
+    ElMessage.error(t('common.error'));
+  } finally {
+    saving.value = false;
+  }
+};
+
+const saveAgent = async () => {
+  if (!selectedAgent.value) return;
+
+  saving.value = true;
+  try {
+    const updateData = {
+      systemPrompt: agentForm.systemPrompt,
+      skills: agentForm.skills,
+      tools: agentForm.tools,
+      models: agentForm.models
+    };
+
+    const res = await agentsApi.update(selectedAgent.value.name, updateData);
     if (res.success) {
-      ElMessage.success(t('common.success'));
+      ElMessage.success(t('common.save_success'));
+      await loadAgents();
+    } else {
+      ElMessage.error(t('common.save_failed'));
+    }
+  } catch (error) {
+    console.error('Failed to save agent:', error);
+    ElMessage.error(t('common.error'));
+  } finally {
+    saving.value = false;
+  }
+};
+
+const deleteAgent = async () => {
+  if (!selectedAgent.value || selectedAgent.value.name === 'main') return;
+
+  try {
+    await ElMessageBox.confirm(
+      t('agents.delete_confirm', { name: selectedAgent.value.name }),
+      t('common.warning'),
+      {
+        confirmButtonText: t('common.confirm'),
+        cancelButtonText: t('common.cancel'),
+        type: 'warning'
+      }
+    );
+
+    const res = await agentsApi.delete(selectedAgent.value.name);
+    if (res.success) {
+      ElMessage.success(t('common.delete_success'));
+      selectedAgent.value = null;
       await loadAgents();
     }
   } catch (error) {
-    ElMessage.error(t('common.error'));
+    if (error !== 'cancel') {
+      console.error('Failed to delete agent:', error);
+      ElMessage.error(t('common.error'));
+    }
   }
 };
+
+// 监听资源加载完成后更新映射
+watch([availableSkills, availableTools, configuredModels], () => {
+  if (selectedAgent.value) {
+    updateMaps();
+  }
+});
 </script>
 
 <style scoped>
 .agents-container {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+}
+
+.agents-sidebar {
+  width: 250px;
+  border-right: 1px solid var(--el-border-color);
+  display: flex;
+  flex-direction: column;
+  background-color: var(--el-bg-color);
+}
+
+.sidebar-header {
   padding: 20px;
+  border-bottom: 1px solid var(--el-border-color);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sidebar-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.agents-list {
+  flex: 1;
+  padding: 12px;
+}
+
+.agent-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  margin-bottom: 8px;
+}
+
+.agent-item:hover {
+  background-color: var(--el-fill-color-light);
+}
+
+.agent-item.is-active {
+  background-color: var(--el-color-primary-light-9);
+  border: 1px solid var(--el-color-primary-light-7);
+}
+
+.agent-item-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.agent-item-name {
+  font-weight: 500;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agents-main {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.config-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.panel-header {
+  padding: 24px;
+  border-bottom: 1px solid var(--el-border-color);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: var(--el-bg-color);
+}
+
+.header-left {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.agent-title {
+  margin: 0 0 4px 0;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.agent-desc {
+  margin: 0;
+  font-size: 14px;
+  color: var(--el-text-color-secondary);
+}
+
+.header-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.config-tabs {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.config-tabs :deep(.el-tabs__content) {
+  flex: 1;
+  overflow: hidden;
+}
+
+.config-tabs :deep(.el-tab-pane) {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.tab-content {
+  padding: 24px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.config-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.tab-actions {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--el-border-color);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.overview-content {
+  max-width: 900px;
+}
+
+.overview-preview {
+  max-height: 200px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 13px;
+  line-height: 1.6;
 }
 </style>

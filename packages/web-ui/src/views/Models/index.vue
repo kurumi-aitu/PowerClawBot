@@ -1,28 +1,433 @@
 <template>
   <div class="models-container">
-    <el-table :data="models">
-      <el-table-column prop="id" label="Model ID" />
-      <el-table-column prop="companyName" label="Company" />
-      <el-table-column prop="description" label="Description" />
-    </el-table>
+    <div class="models-header">
+      <div>
+        <h2>{{ t('models.title') }}</h2>
+        <p class="subtitle">{{ t('models.subtitle') }}</p>
+      </div>
+      <el-button @click="loadData" :loading="loading">
+        <el-icon><Refresh /></el-icon>
+        {{ t('common.refresh') }}
+      </el-button>
+    </div>
+
+    <el-skeleton :loading="loading" animated :count="6">
+      <template #default>
+        <div class="models-grid">
+          <el-card
+            v-for="model in models"
+            :key="model.id"
+            class="model-card"
+            :class="{ 'is-configured': isConfigured(model.id) }"
+            shadow="hover"
+            @click="selectModel(model)"
+          >
+            <div class="model-header">
+              <div class="model-info">
+                <h3 class="model-name">{{ model.id }}</h3>
+                <span class="model-company">{{ model.companyName }}</span>
+              </div>
+              <el-tag v-if="isConfigured(model.id)" type="success" size="small">
+                {{ t('models.configured') }}
+              </el-tag>
+              <el-tag v-else type="info" size="small">
+                {{ t('models.not_configured') }}
+              </el-tag>
+            </div>
+
+            <p class="model-description">{{ model.description || t('models.no_description') }}</p>
+
+            <div v-if="isConfigured(model.id)" class="model-config-info">
+              <div class="config-item">
+                <span class="config-label">{{ t('models.api_keys') }}:</span>
+                <span class="config-value">{{ getModelConfig(model.id)?.apiKeys.length || 0 }} {{ t('models.keys') }}</span>
+              </div>
+              <div class="config-item">
+                <span class="config-label">{{ t('models.temperature') }}:</span>
+                <span class="config-value">{{ getModelConfig(model.id)?.temperature || 0.7 }}</span>
+              </div>
+            </div>
+          </el-card>
+        </div>
+      </template>
+    </el-skeleton>
+
+    <!-- Model Configuration Dialog -->
+    <el-dialog
+      v-model="dialogVisible"
+      :title="selectedModel?.id"
+      width="600px"
+      :close-on-click-modal="false"
+    >
+      <div v-if="selectedModel">
+        <el-form :model="configForm" label-width="120px">
+          <!-- API Keys Section -->
+          <el-form-item :label="t('models.api_keys')">
+            <div class="api-keys-section">
+              <div v-if="modelConfig" class="api-keys-list">
+                <el-tag
+                  v-for="(key, index) in modelConfig.apiKeys"
+                  :key="index"
+                  closable
+                  @close="removeApiKey(index)"
+                  class="api-key-tag"
+                >
+                  {{ maskApiKey(key) }}
+                </el-tag>
+              </div>
+              <el-button
+                type="primary"
+                size="small"
+                @click="showAddKeyDialog = true"
+              >
+                <el-icon><Plus /></el-icon>
+                {{ t('models.add_key') }}
+              </el-button>
+            </div>
+          </el-form-item>
+
+          <!-- Temperature Section -->
+          <el-form-item :label="t('models.temperature')">
+            <el-slider
+              v-model="configForm.temperature"
+              :min="0"
+              :max="2"
+              :step="0.1"
+              show-input
+            />
+            <p class="form-tip">{{ t('models.temperature_tip') }}</p>
+          </el-form-item>
+        </el-form>
+      </div>
+
+      <template #footer>
+        <el-button @click="dialogVisible = false">
+          {{ t('common.cancel') }}
+        </el-button>
+        <el-button type="primary" @click="saveConfig" :loading="saving">
+          {{ t('common.save') }}
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- Add API Key Dialog -->
+    <el-dialog
+      v-model="showAddKeyDialog"
+      :title="t('models.add_key')"
+      width="500px"
+      :close-on-click-modal="false"
+    >
+      <el-form :model="newKeyForm" label-width="100px">
+        <el-form-item :label="t('models.api_key')">
+          <el-input
+            v-model="newKeyForm.apiKey"
+            type="password"
+            show-password
+            :placeholder="t('models.key_placeholder')"
+          />
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="showAddKeyDialog = false">
+          {{ t('common.cancel') }}
+        </el-button>
+        <el-button type="primary" @click="addApiKey">
+          {{ t('common.add') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { modelsApi } from '../../api/models';
-import type { ModelInfo } from '@xyxandwxx/common';
+import { configApi } from '../../api/config';
+import type { ModelInfo, UseModelContext, PowerClawConfig } from '@xyxandwxx/common';
+import { ElMessage } from 'element-plus';
+import { Refresh, Plus } from '@element-plus/icons-vue';
+
+const { t } = useI18n();
 
 const models = ref<ModelInfo[]>([]);
+const config = ref<PowerClawConfig | null>(null);
+const selectedModel = ref<ModelInfo | null>(null);
+const dialogVisible = ref(false);
+const showAddKeyDialog = ref(false);
+const loading = ref(false);
+const saving = ref(false);
 
-onMounted(async () => {
-  const res = await modelsApi.getAll();
-  if (res.success && res.data) models.value = res.data;
+const configForm = ref({
+  temperature: 0.7
 });
+
+const newKeyForm = ref({
+  apiKey: ''
+});
+
+const modelConfig = computed(() => {
+  if (!selectedModel.value || !config.value?.useModelContext) return null;
+  return config.value.useModelContext.find(
+    (ctx: UseModelContext) => ctx.id === selectedModel.value?.id
+  );
+});
+
+onMounted(() => {
+  loadData();
+});
+
+const loadData = async () => {
+  loading.value = true;
+  try {
+    const [modelsRes, configRes] = await Promise.all([
+      modelsApi.getAll(),
+      configApi.get()
+    ]);
+
+    if (modelsRes.success && modelsRes.data) {
+      models.value = modelsRes.data;
+    }
+
+    if (configRes.success && configRes.data) {
+      config.value = configRes.data;
+    }
+  } catch (error) {
+    console.error('Failed to load data:', error);
+    ElMessage.error(t('common.error'));
+  } finally {
+    loading.value = false;
+  }
+};
+
+const isConfigured = (modelId: string): boolean => {
+  if (!config.value?.useModelContext) return false;
+  return config.value.useModelContext.some(
+    (ctx: UseModelContext) => ctx.id === modelId
+  );
+};
+
+const getModelConfig = (modelId: string): UseModelContext | undefined => {
+  return config.value?.useModelContext?.find(
+    (ctx: UseModelContext) => ctx.id === modelId
+  );
+};
+
+const selectModel = (model: ModelInfo) => {
+  selectedModel.value = model;
+  const existingConfig = getModelConfig(model.id);
+  configForm.value.temperature = existingConfig?.temperature || 0.7;
+  dialogVisible.value = true;
+};
+
+const maskApiKey = (key: string): string => {
+  if (!key || key.length < 8) return '********';
+  return `${key.slice(0, 4)}${'*'.repeat(Math.min(12, key.length - 8))}${key.slice(-4)}`;
+};
+
+const addApiKey = () => {
+  if (!newKeyForm.value.apiKey.trim()) {
+    ElMessage.warning(t('models.key_required'));
+    return;
+  }
+
+  if (!selectedModel.value || !config.value) return;
+
+  const existingConfig = config.value.useModelContext?.find(
+    (ctx: UseModelContext) => ctx.id === selectedModel.value?.id
+  );
+
+  if (existingConfig) {
+    existingConfig.apiKeys.push(newKeyForm.value.apiKey);
+  } else {
+    if (!config.value.useModelContext) {
+      config.value.useModelContext = [];
+    }
+    config.value.useModelContext.push({
+      id: selectedModel.value.id,
+      apiKeys: [newKeyForm.value.apiKey],
+      temperature: configForm.value.temperature
+    });
+  }
+
+  newKeyForm.value.apiKey = '';
+  showAddKeyDialog.value = false;
+  ElMessage.success(t('models.key_added'));
+};
+
+const removeApiKey = (index: number) => {
+  if (!modelConfig.value) return;
+  modelConfig.value.apiKeys.splice(index, 1);
+  ElMessage.success(t('models.key_removed'));
+};
+
+const saveConfig = async () => {
+  if (!config.value || !selectedModel.value) return;
+
+  const existingConfig = config.value.useModelContext?.find(
+    (ctx: UseModelContext) => ctx.id === selectedModel.value?.id
+  );
+
+  if (existingConfig) {
+    existingConfig.temperature = configForm.value.temperature;
+  } else {
+    ElMessage.warning(t('models.add_key_first'));
+    return;
+  }
+
+  saving.value = true;
+  try {
+    const res = await configApi.update(config.value);
+    if (res.success) {
+      ElMessage.success(t('common.save_success'));
+      dialogVisible.value = false;
+      await loadData();
+    } else {
+      ElMessage.error(t('common.save_failed'));
+    }
+  } catch (error) {
+    console.error('Failed to save config:', error);
+    ElMessage.error(t('common.error'));
+  } finally {
+    saving.value = false;
+  }
+};
 </script>
 
 <style scoped>
 .models-container {
-  padding: 20px;
+  padding: 24px;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.models-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 24px;
+}
+
+.models-header h2 {
+  margin: 0 0 8px 0;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 14px;
+  color: var(--el-text-color-secondary);
+}
+
+.models-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+  gap: 20px;
+}
+
+.model-card {
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border: 2px solid transparent;
+}
+
+.model-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.model-card.is-configured {
+  border-color: var(--el-color-success-light);
+  background-color: var(--el-color-success-light-9);
+}
+
+.model-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 12px;
+  gap: 12px;
+}
+
+.model-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.model-name {
+  margin: 0 0 4px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-company {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  background-color: var(--el-fill-color-light);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.model-description {
+  margin: 0 0 16px 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.5;
+  min-height: 40px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.model-config-info {
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.config-item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.config-label {
+  color: var(--el-text-color-secondary);
+}
+
+.config-value {
+  color: var(--el-text-color-primary);
+  font-weight: 500;
+}
+
+.api-keys-section {
+  width: 100%;
+}
+
+.api-keys-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.api-key-tag {
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 12px;
+}
+
+.form-tip {
+  margin: 8px 0 0 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 </style>

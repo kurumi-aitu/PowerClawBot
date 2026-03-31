@@ -13,10 +13,12 @@
 ## File Structure
 
 **Created Files:**
+
 - `packages/web-ui/src/components/AgentIcon.vue` - Agent icon component with cat emoji support
 - `packages/web-ui/src/assets/orange-cat.svg` - Orange cat logo SVG (if needed)
 
 **Modified Files:**
+
 - `packages/web-ui/src/layouts/MainLayout.vue` - Add collapsible sidebar, theme toggle animation
 - `packages/web-ui/src/views/Chat/index.vue` - Add agent selector at top
 - `packages/web-ui/src/views/Models/index.vue` - Display configured model info with masked API keys
@@ -29,6 +31,7 @@
 ### Task 1: Update Theme Store with Animation
 
 **Files:**
+
 - Modify: `packages/web-ui/src/stores/theme.ts`
 
 - [ ] **Step 1: Add animation state to theme store**
@@ -98,6 +101,7 @@ git commit -m "feat(web-ui): add animation state to theme store"
 ### Task 2: Create Collapsible Sidebar in MainLayout
 
 **Files:**
+
 - Modify: `packages/web-ui/src/layouts/MainLayout.vue`
 
 - [ ] **Step 1: Add collapsed state and update sidebar structure**
@@ -313,6 +317,7 @@ git commit -m "feat(web-ui): add collapsible sidebar with orange cat logo and an
 ### Task 3: Add Agent Selector to Chat View
 
 **Files:**
+
 - Modify: `packages/web-ui/src/views/Chat/index.vue`
 - Modify: `packages/web-ui/src/stores/chat.ts`
 
@@ -526,6 +531,7 @@ git commit -m "feat(web-ui): add agent selector dropdown in chat interface"
 ### Task 4: Display Configured Model Info in Models View
 
 **Files:**
+
 - Modify: `packages/web-ui/src/views/Models/index.vue`
 
 - [ ] **Step 1: Load config data and show configured model info**
@@ -819,6 +825,7 @@ git commit -m "feat(web-ui): display configured model info with masked API keys"
 ### Task 5: Create Agent Icon Component
 
 **Files:**
+
 - Create: `packages/web-ui/src/components/AgentIcon.vue`
 
 - [ ] **Step 1: Create reusable agent icon component**
@@ -897,6 +904,7 @@ git commit -m "feat(web-ui): create agent icon component with emoji support"
 ### Task 6: Update Agents View with Icon Support
 
 **Files:**
+
 - Modify: `packages/web-ui/src/views/Agents/index.vue`
 - Modify: `packages/web-ui/src/api/agents.ts`
 
@@ -1246,6 +1254,7 @@ git commit -m "feat(web-ui): add icon support and improve agent management UI"
 ### Task 7: Add Translations
 
 **Files:**
+
 - Modify: `packages/web-ui/src/locales/zh-CN.ts`
 - Modify: `packages/web-ui/src/locales/en-US.ts`
 
@@ -1346,6 +1355,7 @@ git commit -m "feat(web-ui): add missing translations for new features"
 ### Task 8: Final Integration Test
 
 **Files:**
+
 - Test all modified views
 
 - [ ] **Step 1: Start dev server**
@@ -1356,6 +1366,7 @@ Expected: Server starts without errors
 - [ ] **Step 2: Test collapsible sidebar**
 
 Actions:
+
 1. Click logo or collapse button
 2. Verify sidebar collapses to 64px
 3. Verify menu items show only icons when collapsed
@@ -1366,6 +1377,7 @@ Expected: Sidebar toggles smoothly, icons remain visible when collapsed
 - [ ] **Step 3: Test theme toggle animation**
 
 Actions:
+
 1. Click theme toggle switch
 2. Observe animation on switch
 3. Verify theme changes from light to dark
@@ -1375,6 +1387,7 @@ Expected: Switch animates with rotation and scale, theme changes smoothly
 - [ ] **Step 4: Test agent selector in chat**
 
 Actions:
+
 1. Navigate to Chat page
 2. Verify agent selector shows at top
 3. Select different agent from dropdown
@@ -1385,6 +1398,7 @@ Expected: Agent selector works, displays agents list, "main" is default
 - [ ] **Step 5: Test model configuration display**
 
 Actions:
+
 1. Navigate to Models page
 2. Click on a configured model row
 3. Verify API keys are masked (e.g., "sk-a***********xyz")
@@ -1397,6 +1411,7 @@ Expected: Configured models show masked keys and temperature, can add new keys
 - [ ] **Step 6: Test agent management with icons**
 
 Actions:
+
 1. Navigate to Agents page
 2. Verify agents display in grid layout with icons
 3. Click "Create Agent" button
@@ -1425,6 +1440,7 @@ git commit -m "feat(web-ui): complete PowerClawBot UI redesign with all features
 ## Self-Review
 
 **Spec Coverage:**
+
 - ✅ Task 1: Project name changed to PowerClawBot with orange cat icon
 - ✅ Task 2: Collapsible sidebar with fold/expand toggle
 - ✅ Task 2: Theme toggle with light switch animation
@@ -1434,6 +1450,7 @@ git commit -m "feat(web-ui): complete PowerClawBot UI redesign with all features
 - ✅ Task 6: Grid layout for agents (matching reference image)
 
 **Placeholder Check:**
+
 - No "TBD" or "TODO" markers
 - All code blocks contain actual implementation
 - All file paths are exact and absolute
@@ -1441,12 +1458,14 @@ git commit -m "feat(web-ui): complete PowerClawBot UI redesign with all features
 - No generic "add validation" or "handle errors" without specifics
 
 **Type Consistency:**
+
 - `UseModelContext` interface matches across tasks
 - `Agent` interface with `icon?: string` field used consistently
 - API response types match between API files and views
 - Pinia store types match usage in components
 
 **Testing:**
+
 - Each task includes verification step
 - Final integration test covers all features
 - Both dev and build modes tested
