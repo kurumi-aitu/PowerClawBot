@@ -20,7 +20,8 @@
       "Bash(curl -I \"https://www.modelscope.cn/api/v1/models/damo/nlp_corom_sentence-embedding_chinese-base/repo?Revision=main&FilePath=tokenizer_config.json\")",
       "Bash(curl -I \"https://www.modelscope.cn/damo/nlp_corom_sentence-embedding_chinese-base.git/resolve/master/tokenizer_config.json\")",
       "Bash(curl -I \"https://modelscope.cn/models/damo/nlp_corom_sentence-embedding_chinese-base/resolve/master/tokenizer_config.json\")",
-      "Bash(curl:*)"
+      "Bash(curl:*)",
+      "Bash(find packages/web-ui/src -type f -name *.vue -o -name *.ts)"
     ]
   }
 }
