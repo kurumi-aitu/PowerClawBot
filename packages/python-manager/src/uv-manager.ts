@@ -2,7 +2,7 @@ import * as fs from 'fs-extra';
 import * as path from 'path';
 import axios from 'axios';
 import * as tar from 'tar';
-import * as unzipper from 'unzipper';
+import AdmZip from 'adm-zip';
 import { createWriteStream } from 'fs';
 import { pipeline } from 'stream/promises';
 import type { UvConfig } from './types';
@@ -206,12 +206,8 @@ export class UvManager {
   }
 
   private async extractZip(zipPath: string, targetDir: string): Promise<void> {
-    return new Promise((resolve, reject) => {
-      fs.createReadStream(zipPath)
-        .pipe(unzipper.Extract({ path: targetDir }))
-        .on('close', resolve)
-        .on('error', reject);
-    });
+    const zip = new AdmZip(zipPath);
+    zip.extractAllTo(targetDir, true);
   }
 
   private async extractTar(tarPath: string, targetDir: string): Promise<void> {
