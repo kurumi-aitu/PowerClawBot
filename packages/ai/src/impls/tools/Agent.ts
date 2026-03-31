@@ -20,7 +20,7 @@ export class Agent implements IAgent {
      * 代理名称
      */
     public name: string = '';
-    
+
     /**
      * 描述
      */
@@ -30,6 +30,11 @@ export class Agent implements IAgent {
      * 系统提示
      */
     public systemPrompt: string = '';
+
+    /**
+     * 是否启用
+     */
+    public isEnabled: boolean = true;
 
     /**
      * 工具

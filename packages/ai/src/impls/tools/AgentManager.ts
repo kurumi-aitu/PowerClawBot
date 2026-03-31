@@ -11,6 +11,10 @@ export class AgentManager implements IAgentManager {
      */
     public agents: IAgent[] = [];
     /**
+     * 禁用的智能体名称列表（内存缓存）
+     */
+    public disabledAgents: string[] = [];
+    /**
      * 配置
      */
     @autoWired(powerClawConfigId)
@@ -38,7 +42,7 @@ export class AgentManager implements IAgentManager {
 
     async loadAgentsToMemory(): Promise<void> {
         const agentsDir = path.join(this.config!.rootDir, 'agents');
-        
+
         try {
             // 检查代理目录是否存在
             const dirExists = await fs.access(agentsDir).then(() => true).catch(() => false);
@@ -46,11 +50,11 @@ export class AgentManager implements IAgentManager {
                 await fs.mkdir(agentsDir, { recursive: true });
                 this.logger?.info(`创建代理目录: ${agentsDir}`);
             }
-            
+
             // 读取代理目录下的所有子目录
             const entries = await fs.readdir(agentsDir, { withFileTypes: true });
             const agentDirs = entries.filter(entry => entry.isDirectory());
-            
+
             // 加载每个代理
             for (const agentDir of agentDirs) {
                 const agentPath = path.join(agentsDir, agentDir.name);
@@ -60,6 +64,41 @@ export class AgentManager implements IAgentManager {
                 } catch (error) {
                     this.logger?.error(`Failed to load agent from ${agentPath}: ${error}`);
                 }
+            }
+
+            // 读取 agents.json 配置文件，处理禁用的智能体
+            const agentsJsonPath = path.join(agentsDir, 'agents.json');
+            try {
+                // 检查文件是否存在，不存在则创建
+                const fileExists = await fs.access(agentsJsonPath).then(() => true).catch(() => false);
+                if (!fileExists) {
+                    const emptyConfig = { disabledAgents: [] };
+                    await fs.writeFile(agentsJsonPath, JSON.stringify(emptyConfig, null, 2), 'utf8');
+                    this.logger?.info(`创建空配置文件: ${agentsJsonPath}`);
+                }
+
+                const agentsJsonContent = await fs.readFile(agentsJsonPath, 'utf8');
+                const agentsConfig = JSON.parse(agentsJsonContent);
+
+                // 缓存禁用列表到内存
+                if (agentsConfig.disabledAgents && Array.isArray(agentsConfig.disabledAgents)) {
+                    this.disabledAgents = [...agentsConfig.disabledAgents];
+
+                    // 设置智能体的 isEnabled 状态
+                    for (const disabledAgentName of this.disabledAgents) {
+                        const agent = this.agents.find(a => a.name === disabledAgentName);
+                        if (agent) {
+                            agent.isEnabled = false;
+                            this.logger?.info(`Agent ${disabledAgentName} 已被禁用`);
+                        }
+                    }
+                } else {
+                    this.disabledAgents = [];
+                }
+            } catch (error) {
+                // 如果文件不存在或解析失败，不影响加载流程
+                this.logger?.info(`未找到或无法解析 agents.json: ${error}`);
+                this.disabledAgents = [];
             }
         } catch (error) {
             this.logger?.error('Failed to load agents:' + error);
@@ -72,6 +111,10 @@ export class AgentManager implements IAgentManager {
             throw new Error(`Agent not found: ${agentName}`);
         }
         return agent;
+    }
+
+    async getEnabledAgents(): Promise<IAgent[]> {
+        return this.agents.filter(agent => agent.isEnabled);
     }
 
     async createAgent(agent: IAgent): Promise<IAgent> {
@@ -160,6 +203,37 @@ export class AgentManager implements IAgentManager {
             this.logger?.info(`Agent updated: ${agent.name}`);
 
             return agent;
+        });
+    }
+
+    async disableAgent(agentName: string): Promise<void> {
+        return this.withLock(async () => {
+            // 查找智能体
+            const agent = this.agents.find(a => a.name === agentName);
+            if (!agent) {
+                throw new Error(`Agent not found: ${agentName}`);
+            }
+
+            // 设置为禁用状态
+            agent.isEnabled = false;
+
+            // 添加到内存缓存的禁用列表（去重）
+            if (!this.disabledAgents.includes(agentName)) {
+                this.disabledAgents.push(agentName);
+            }
+
+            // 更新配置文件
+            const agentsDir = path.join(this.config!.rootDir, 'agents');
+            const agentsJsonPath = path.join(agentsDir, 'agents.json');
+
+            // 使用内存中的禁用列表更新配置文件
+            const agentsConfig = {
+                disabledAgents: this.disabledAgents
+            };
+
+            // 写回文件
+            await fs.writeFile(agentsJsonPath, JSON.stringify(agentsConfig, null, 2), 'utf8');
+            this.logger?.info(`Agent ${agentName} 已被禁用并更新配置文件`);
         });
     }
 

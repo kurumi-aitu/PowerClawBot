@@ -20,7 +20,7 @@ export class Tool implements ITools {
      * 工具名称
      */
     public name: string = '';
-    
+
     /**
      * 工具描述
      */
@@ -35,6 +35,11 @@ export class Tool implements ITools {
      * 工具类型
      */
     public type: string = 'js';
+
+    /**
+     * 是否启用
+     */
+    public isEnabled: boolean = true;
 
     constructor(toolLibrary: IToolsLibrary) {
         this.toolLibrary = toolLibrary;

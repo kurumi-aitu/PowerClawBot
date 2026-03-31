@@ -39,5 +39,11 @@ export interface IToolsManager {
      * 获取所有启用的工具
      */
     getEnabledTools(): ITools[];
+
+    /**
+     * 禁用工具
+     * @param toolName 工具名称
+     */
+    disableTool(toolName: string): Promise<void>;
 }
 

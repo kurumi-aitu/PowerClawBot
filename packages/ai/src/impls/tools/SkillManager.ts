@@ -13,6 +13,11 @@ export class SkillManager implements ISkillManager {
     public skills: ISkill[] = [];
 
     /**
+     * 禁用的技能名称列表（内存缓存）
+     */
+    public disabledSkills: string[] = [];
+
+    /**
      * 配置项
      */
     @autoWired(powerClawConfigId)
@@ -32,7 +37,7 @@ export class SkillManager implements ISkillManager {
     public async loadSkillsToMemory(): Promise<void> {
         try {
             const skillsDir = path.join(this.config!.rootDir, 'skills');
-            
+
             const dirExists = await fs.access(skillsDir).then(() => true).catch(() => false);
             if (!dirExists) {
                 await fs.mkdir(skillsDir, { recursive: true });
@@ -51,6 +56,41 @@ export class SkillManager implements ISkillManager {
                     this.logger?.error(`Failed to load skill from ${skillPath}:`, error);
                 }
             }
+
+            // 读取 skills.json 配置文件，处理禁用的技能
+            const skillsJsonPath = path.join(skillsDir, 'skills.json');
+            try {
+                // 检查文件是否存在，不存在则创建
+                const fileExists = await fs.access(skillsJsonPath).then(() => true).catch(() => false);
+                if (!fileExists) {
+                    const emptyConfig = { disabledSkills: [] };
+                    await fs.writeFile(skillsJsonPath, JSON.stringify(emptyConfig, null, 2), 'utf8');
+                    this.logger?.info(`创建空配置文件: ${skillsJsonPath}`);
+                }
+
+                const skillsJsonContent = await fs.readFile(skillsJsonPath, 'utf8');
+                const skillsConfig = JSON.parse(skillsJsonContent);
+
+                // 缓存禁用列表到内存
+                if (skillsConfig.disabledSkills && Array.isArray(skillsConfig.disabledSkills)) {
+                    this.disabledSkills = [...skillsConfig.disabledSkills];
+
+                    // 设置技能的 isEnabled 状态
+                    for (const disabledSkillName of this.disabledSkills) {
+                        const skill = this.skills.find(s => s.name === disabledSkillName);
+                        if (skill) {
+                            skill.isEnabled = false;
+                            this.logger?.info(`Skill ${disabledSkillName} 已被禁用`);
+                        }
+                    }
+                } else {
+                    this.disabledSkills = [];
+                }
+            } catch (error) {
+                // 如果文件不存在或解析失败，不影响加载流程
+                this.logger?.info(`未找到或无法解析 skills.json: ${error}`);
+                this.disabledSkills = [];
+            }
         } catch (error) {
             this.logger?.error('Failed to load skills:', error);
         }
@@ -62,6 +102,10 @@ export class SkillManager implements ISkillManager {
             throw new Error(`Skill not found: ${skillName}`);
         }
         return skill;
+    }
+
+    async getEnabledSkills(): Promise<ISkill[]> {
+        return this.skills.filter(skill => skill.isEnabled);
     }
 
     async createSkill(skill: ISkill): Promise<ISkill> {
@@ -141,6 +185,37 @@ description: ${skill.describe}
 ---
 
 ${skill.prompt}`;
+    }
+
+    async disableSkill(skillName: string): Promise<void> {
+        return this.withLock(async () => {
+            // 查找技能
+            const skill = this.skills.find(s => s.name === skillName);
+            if (!skill) {
+                throw new Error(`Skill not found: ${skillName}`);
+            }
+
+            // 设置为禁用状态
+            skill.isEnabled = false;
+
+            // 添加到内存缓存的禁用列表（去重）
+            if (!this.disabledSkills.includes(skillName)) {
+                this.disabledSkills.push(skillName);
+            }
+
+            // 更新配置文件
+            const skillsDir = path.join(this.config!.rootDir, 'skills');
+            const skillsJsonPath = path.join(skillsDir, 'skills.json');
+
+            // 使用内存中的禁用列表更新配置文件
+            const skillsConfig = {
+                disabledSkills: this.disabledSkills
+            };
+
+            // 写回文件
+            await fs.writeFile(skillsJsonPath, JSON.stringify(skillsConfig, null, 2), 'utf8');
+            this.logger?.info(`Skill ${skillName} 已被禁用并更新配置文件`);
+        });
     }
 
     /**

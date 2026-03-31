@@ -44,5 +44,9 @@
 ```
 4. [model](packages/ai/src/impls/ais/Model.ts) 使用以上方法获取启用的智能体，技能，工具的时候需要根据 isEnabled 字段进行筛选
 
-
-
+5. 如果不存在 agents/agents.json 文件，需要创建一个空文件
+6. 如果不存在 skills/skills.json 文件，需要创建一个空文件
+7. 如果不存在 tools/tools.json 文件，需要创建一个空文件
+8. 给 IAgentManager, ISkillManager, IToolsManager 新增 disabledAgents, disabledSkills, disabledTools 函数, 参数是 智能体名称，技能名称，工具名称对应的内容
+9. 给 AgentManager, SkillManager, ToolManager 新增 disabledAgent, disabledSkill, disabledTool 方法实现, 禁用对应的智能体，技能，工具,然后更新对应的 json 文件，需要考虑线程安全问题
+10. 给 AgentManager, SkillManager, ToolManager 新增 disabledAgents : string[], disabledSkills : string[], disabledTools : string[] 字段第一次加载的时候缓存进来，后续在内存中维护这个列表来管理禁用的智能体，技能，工具。disabledAgent, disabledSkill, disabledTool 方法被调用后，需要更新对应的 json 文件，

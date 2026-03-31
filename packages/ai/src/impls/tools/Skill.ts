@@ -8,7 +8,7 @@ export class Skill implements ISkill {
      * 是否全局技能
      */
     public global : boolean = true;
-    
+
     /**
      * 技能名称
      */
@@ -20,7 +20,11 @@ export class Skill implements ISkill {
     /**
      * 技能提示词
      */
-    public prompt : string; 
+    public prompt : string;
+    /**
+     * 是否启用
+     */
+    public isEnabled: boolean = true;
     /**
      * 技能基础目录
      */

@@ -55,8 +55,8 @@ class ToolsLibrary implements IToolsLibrary {
 }
 
 export class ToolsManager implements IToolsManager {
-    
-    
+
+
     /**
      * 工具列表
      */
@@ -66,6 +66,11 @@ export class ToolsManager implements IToolsManager {
      * 工具库
      */
     public toolLibrarys: IToolsLibrary[] = [];
+
+    /**
+     * 禁用的工具名称列表（内存缓存）
+     */
+    public disabledTools: string[] = [];
 
     /**
      * 日志记录器
@@ -116,7 +121,7 @@ export class ToolsManager implements IToolsManager {
             this.addToolLibrary(new FileOperatorToolLibrary());
             this.addToolLibrary(new AgentAndSkillsManagerLibrary(this.skillManager!, this.agentManager!));
             this.addToolLibrary(new EnvManagerToolLibrary(this.envManager!));
-            
+
             // 加载其他工具库
             const toolsDir = path.join(this.config!.rootDir, 'tools');
             const dirExists = await fs.access(toolsDir).then(() => true).catch(() => false);
@@ -124,33 +129,33 @@ export class ToolsManager implements IToolsManager {
                 await fs.mkdir(toolsDir, { recursive: true });
                 this.logger?.info(`创建工具目录: ${toolsDir}`);
             }
-            
+
             // 读取工具库目录
             const toolLibraryDirs = await fs.readdir(toolsDir, { withFileTypes: true });
             this.logger?.info(`在 ${toolsDir} 中找到 ${toolLibraryDirs.length} 个工具库`);
-            
+
             for (const dir of toolLibraryDirs) {
                 if (dir.isDirectory()) {
                     const toolLibraryPath = path.join(toolsDir, dir.name);
                     const toolsJsonPath = path.join(toolLibraryPath, 'tools.json');
-                    
+
                     // 检查 tools.json 文件是否存在
                     const toolsJsonExists = await fs.access(toolsJsonPath).then(() => true).catch(() => false);
                     if (!toolsJsonExists) {
                         this.logger?.warn(`在 ${toolLibraryPath} 中未找到 tools.json`);
                         continue;
                     }
-                    
+
                     // 读取 tools.json 文件
                     const toolsJsonContent = await fs.readFile(toolsJsonPath, 'utf-8');
                     const toolsConfig = JSON.parse(toolsJsonContent);
-                    
+
                     // 创建工具库实例
                     const toolLibrary = new ToolsLibrary(
                         toolsConfig.name || dir.name,
                         toolsConfig.describe || ''
                     );
-                    
+
                     // 加载工具
                     if (toolsConfig.tools && Array.isArray(toolsConfig.tools)) {
                         for (const toolConfig of toolsConfig.tools) {
@@ -161,27 +166,27 @@ export class ToolsManager implements IToolsManager {
                                 this.logger?.warn(`工具脚本不存在: ${scriptPath}`);
                                 continue;
                             }
-                            
+
                             // 创建工具实例
                             const tool = await Tool.create({
                                 ...toolConfig,
                                 path: scriptPath
                             }, toolLibrary);
-                            
+
                             // 添加到工具列表
                             this.tools.push(tool);
                             // 添加到工具库
                             toolLibrary.tools.push(tool);
                         }
                     }
-                    
+
                     // 添加到工具库列表
                     this.toolLibrarys.push(toolLibrary);
                 }
             }
-            
+
             this.logger?.info(`从 ${this.toolLibrarys.length} 个库中加载了 ${this.tools.length} 个工具`);
-            
+
             // 开始加载所有 mcps 服务
             this.logger?.info(`正在加载 MCP 服务...`);
             this.mcpManager = new McpManager(this.config!, this.logger!, this.envManager!);
@@ -190,6 +195,41 @@ export class ToolsManager implements IToolsManager {
             const libiarys = this.mcpManager.getToolLibrarys();
             libiarys.forEach(lib => this.addToolLibrary(lib));
             this.logger?.info(`从 ${this.toolLibrarys.length} 个库中加载了 ${this.tools.length} 个工具`);
+
+            // 读取 tools.json 配置文件，处理禁用的工具
+            const toolsJsonPath = path.join(toolsDir, 'tools.json');
+            try {
+                // 检查文件是否存在，不存在则创建
+                const fileExists = await fs.access(toolsJsonPath).then(() => true).catch(() => false);
+                if (!fileExists) {
+                    const emptyConfig = { disabledTools: [] };
+                    await fs.writeFile(toolsJsonPath, JSON.stringify(emptyConfig, null, 2), 'utf8');
+                    this.logger?.info(`创建空配置文件: ${toolsJsonPath}`);
+                }
+
+                const toolsJsonContent = await fs.readFile(toolsJsonPath, 'utf8');
+                const toolsConfig = JSON.parse(toolsJsonContent);
+
+                // 缓存禁用列表到内存
+                if (toolsConfig.disabledTools && Array.isArray(toolsConfig.disabledTools)) {
+                    this.disabledTools = [...toolsConfig.disabledTools];
+
+                    // 设置工具的 isEnabled 状态
+                    for (const disabledToolName of this.disabledTools) {
+                        const tool = this.tools.find(t => t.name === disabledToolName);
+                        if (tool) {
+                            tool.isEnabled = false;
+                            this.logger?.info(`Tool ${disabledToolName} 已被禁用`);
+                        }
+                    }
+                } else {
+                    this.disabledTools = [];
+                }
+            } catch (error) {
+                // 如果文件不存在或解析失败，不影响加载流程
+                this.logger?.info(`未找到或无法解析 tools/tools.json: ${error}`);
+                this.disabledTools = [];
+            }
 
         } catch (error) {
             this.logger?.error(`加载工具失败: ${JSON.stringify(error)}`);
@@ -215,6 +255,10 @@ export class ToolsManager implements IToolsManager {
         return tool;
     }
 
+    async getEnabledTools(): Promise<ITools[]> {
+        return this.tools.filter(tool => tool.isEnabled);
+    }
+
     /**
      * 执行工具
      * @param toolName 工具名称
@@ -224,6 +268,35 @@ export class ToolsManager implements IToolsManager {
     public async executeTool(context: IAgentBuildMessageContext, toolName: string, args: Map<string, any>): Promise<string> {
         const tool = await this.getTool(toolName);
         return tool.execute(context, args);
+    }
+
+    async disableTool(toolName: string): Promise<void> {
+        // 查找工具
+        const tool = this.tools.find(t => t.name === toolName);
+        if (!tool) {
+            throw new Error(`Tool not found: ${toolName}`);
+        }
+
+        // 设置为禁用状态
+        tool.isEnabled = false;
+
+        // 添加到内存缓存的禁用列表（去重）
+        if (!this.disabledTools.includes(toolName)) {
+            this.disabledTools.push(toolName);
+        }
+
+        // 更新配置文件
+        const toolsDir = path.join(this.config!.rootDir, 'tools');
+        const toolsJsonPath = path.join(toolsDir, 'tools.json');
+
+        // 使用内存中的禁用列表更新配置文件
+        const toolsConfig = {
+            disabledTools: this.disabledTools
+        };
+
+        // 写回文件
+        await fs.writeFile(toolsJsonPath, JSON.stringify(toolsConfig, null, 2), 'utf8');
+        this.logger?.info(`Tool ${toolName} 已被禁用并更新配置文件`);
     }
 
 

@@ -40,5 +40,11 @@ export interface ISkillManager {
      * 获取所有启用的技能
      */
     getEnabledSkills(): ISkill[];
+
+    /**
+     * 禁用技能
+     * @param skillName 技能名称
+     */
+    disableSkill(skillName: string): Promise<void>;
 }
 

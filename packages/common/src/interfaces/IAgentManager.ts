@@ -39,5 +39,11 @@ export interface IAgentManager {
      * 获取所有启用的智能体
      */
     getEnabledAgents(): IAgent[];
+
+    /**
+     * 禁用智能体
+     * @param agentName 智能体名称
+     */
+    disableAgent(agentName: string): Promise<void>;
 }
 

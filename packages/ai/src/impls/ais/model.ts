@@ -252,14 +252,14 @@ export class ModelAI implements IModel {
 
     /**
      * 构建系统提示
-     * 
+     *
      * @param context 工作流提示上下文
      * @returns 系统提示
      */
     private async buildSystemPrompt(context : IWorkflowPromptContext, agentContext : IAgentBuildMessageContext) : Promise<string> {
         const agents = await Promise.all(agentContext.agent?.subAgents?.map(async subAgentName => await this.agentManager?.getAgent(subAgentName)) || context.getAgents());
-        const skills = agentContext.agent?.skills || context.getSkills();
-        const tools = agentContext.agent?.tools || context.getTools();
+        const skills = (agentContext.agent?.skills || context.getSkills()).filter(skill => skill.isEnabled);
+        const tools = (agentContext.agent?.tools || context.getTools()).filter(tool => tool.isEnabled);
     
     return`
 ${agentContext.agent!.systemPrompt}
@@ -354,7 +354,7 @@ ${tools.map(tool => `| ${tool.name} | ${tool.describe} |`).join('\n')}
      * @returns 工具列表
      */
     private buildTools(context : IAgentBuildMessageContext) : Array<ChatCompletionTool> {
-        const tools = context.agent?.tools || context.workflowPromptContext?.getTools() || [];
+        const tools = (context.agent?.tools || context.workflowPromptContext?.getTools() || []).filter(tool => tool.isEnabled);
         return tools.map(tool => ({
             type: "function" as const,
             function: {
