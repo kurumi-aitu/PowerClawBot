@@ -47,6 +47,11 @@ export class Agent implements IAgent {
     public models?: string[];
 
     /**
+     * 代理子代理
+     */
+    public subAgents?: string[];
+
+    /**
      * 代理温度
      */
     public temperature?: number;
@@ -158,6 +163,11 @@ export class Agent implements IAgent {
                     agent.skills.push(skill);
                 }
             }
+        }
+
+        // 加载子代理
+        if (agentConfig.subAgents && Array.isArray(agentConfig.subAgents)) {
+            agent.subAgents = agentConfig.subAgents;
         }
 
         return agent;

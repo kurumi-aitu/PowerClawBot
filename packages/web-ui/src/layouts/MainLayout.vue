@@ -60,6 +60,12 @@
         <div class="header-content">
           <h3>{{ currentTitle }}</h3>
           <div class="header-actions">
+            <el-tooltip :content="connectionStatus.text" placement="bottom">
+              <div class="connection-status">
+                <span class="status-dot" :style="{ backgroundColor: connectionStatus.color }"></span>
+                <span class="status-text">{{ connectionStatus.text }}</span>
+              </div>
+            </el-tooltip>
             <span class="version-text">v{{ version }}</span>
             <div class="theme-toggle-wrapper" @click="handleThemeToggle">
               <span class="bulb-icon" :class="{ 'bulb-on': !isDark, 'bulb-off': isDark }">
@@ -91,6 +97,7 @@ import { computed, ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useThemeStore } from '../stores/theme';
+import { useChatStore } from '../stores/chat';
 import { Expand, Fold } from '@element-plus/icons-vue';
 import { configApi } from '../api/config';
 
@@ -98,10 +105,22 @@ const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
 const themeStore = useThemeStore();
+const chatStore = useChatStore();
 
 const isDark = computed(() => themeStore.isDark);
 const isCollapsed = ref(false);
 const version = ref('2026.03.31');
+
+// 连接状态计算
+const connectionStatus = computed(() => {
+  if (chatStore.isConnected && chatStore.httpHealthy) {
+    return { text: t('status.connected'), color: '#67c23a', icon: '🟢' };
+  } else if (!chatStore.httpHealthy) {
+    return { text: t('status.disconnected'), color: '#f56c6c', icon: '🔴' };
+  } else {
+    return { text: t('status.connecting'), color: '#e6a23c', icon: '🟡' };
+  }
+});
 
 // 加载版本号
 onMounted(async () => {
@@ -243,6 +262,42 @@ const currentTitle = computed(() => {
   display: flex;
   gap: 15px;
   align-items: center;
+}
+
+.connection-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background-color: var(--el-fill-color-light);
+  transition: all 0.3s ease;
+}
+
+.connection-status:hover {
+  background-color: var(--el-fill-color);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.status-text {
+  font-size: 12px;
+  color: var(--el-text-color-regular);
+  font-weight: 500;
 }
 
 .version-text {

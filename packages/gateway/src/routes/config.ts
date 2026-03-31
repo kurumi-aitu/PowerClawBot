@@ -16,7 +16,9 @@ router.get('/', async (req: Request, res: Response) => {
             data: {
                 rootDir: config?.rootDir,
                 knowledgeRagConfig: config?.knowledgeRagConfig,
-                systemRuntimeInfo: config?.systemRuntimeInfo
+                systemRuntimeInfo: config?.systemRuntimeInfo,
+                useModelContext: config?.useModelContext || [],
+                version: config?.version
             }
         });
     } catch (error) {
@@ -43,6 +45,11 @@ router.put('/', async (req: Request, res: Response) => {
             };
         }
 
+        // 更新模型配置
+        if (updates.useModelContext && config) {
+            config.useModelContext = updates.useModelContext;
+        }
+
         // 保存配置
         await config?.saveConfig();
 
@@ -52,7 +59,9 @@ router.put('/', async (req: Request, res: Response) => {
             data: {
                 rootDir: config?.rootDir,
                 knowledgeRagConfig: config?.knowledgeRagConfig,
-                systemRuntimeInfo: config?.systemRuntimeInfo
+                systemRuntimeInfo: config?.systemRuntimeInfo,
+                useModelContext: config?.useModelContext || [],
+                version: config?.version
             }
         });
     } catch (error) {

@@ -192,6 +192,8 @@ const loadData = async () => {
 
     if (configRes.success && configRes.data) {
       config.value = configRes.data;
+      console.log('Loaded config:', config.value);
+      console.log('useModelContext:', config.value.useModelContext);
     }
   } catch (error) {
     console.error('Failed to load data:', error);
@@ -202,15 +204,22 @@ const loadData = async () => {
 };
 
 const isConfigured = (modelId: string): boolean => {
-  if (!config.value?.useModelContext) return false;
+  if (!config.value?.useModelContext || !Array.isArray(config.value.useModelContext)) {
+    return false;
+  }
+  // 使用不区分大小写的匹配，并 trim 处理空格
+  const normalizedModelId = modelId.trim().toLowerCase();
   return config.value.useModelContext.some(
-    (ctx: UseModelContext) => ctx.id === modelId
+    (ctx: UseModelContext) => ctx.id.trim().toLowerCase() === normalizedModelId &&
+                              ctx.apiKeys && ctx.apiKeys.length > 0
   );
 };
 
 const getModelConfig = (modelId: string): UseModelContext | undefined => {
-  return config.value?.useModelContext?.find(
-    (ctx: UseModelContext) => ctx.id === modelId
+  if (!config.value?.useModelContext) return undefined;
+  const normalizedModelId = modelId.trim().toLowerCase();
+  return config.value.useModelContext.find(
+    (ctx: UseModelContext) => ctx.id.trim().toLowerCase() === normalizedModelId
   );
 };
 

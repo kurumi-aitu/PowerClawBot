@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
+import axios from 'axios';
 
 export interface Message {
     type: 'user' | 'assistant' | 'system' | 'error';
@@ -12,8 +13,10 @@ export const useChatStore = defineStore('chat', () => {
     const messages = ref<Message[]>([]);
     const ws = ref<WebSocket | null>(null);
     const isConnected = ref<boolean>(false);
+    const httpHealthy = ref<boolean>(false);
     const currentAgent = ref<string>('main');
     const sessionId = ref<string>('');
+    let healthCheckTimer: number | null = null;
 
     // 连接 WebSocket
     const connect = () => {
@@ -23,6 +26,7 @@ export const useChatStore = defineStore('chat', () => {
         ws.value.onopen = () => {
             isConnected.value = true;
             console.log('WebSocket connected');
+            startHealthCheck();
         };
 
         ws.value.onmessage = (event) => {
@@ -50,11 +54,14 @@ export const useChatStore = defineStore('chat', () => {
 
         if (type === 'system') {
             sessionId.value = sid || '';
-            addMessage({
-                type: 'system',
-                content: message,
-                timestamp
-            });
+            // 过滤掉 "Connected to Power Claw Bot" 消息，不在聊天界面展示
+            if (message !== 'Connected to Power Claw Bot') {
+                addMessage({
+                    type: 'system',
+                    content: message,
+                    timestamp
+                });
+            }
         } else if (type === 'assistant_message') {
             addMessage({
                 type: 'assistant',
@@ -102,9 +109,40 @@ export const useChatStore = defineStore('chat', () => {
 
     // 断开连接
     const disconnect = () => {
+        stopHealthCheck();
         if (ws.value) {
             ws.value.close();
             ws.value = null;
+        }
+    };
+
+    // 启动健康检查
+    const startHealthCheck = () => {
+        // 立即执行一次
+        checkHealth();
+        // 每 10 秒检查一次
+        healthCheckTimer = window.setInterval(() => {
+            checkHealth();
+        }, 10000);
+    };
+
+    // 停止健康检查
+    const stopHealthCheck = () => {
+        if (healthCheckTimer !== null) {
+            clearInterval(healthCheckTimer);
+            healthCheckTimer = null;
+        }
+        httpHealthy.value = false;
+    };
+
+    // 检查健康状态
+    const checkHealth = async () => {
+        try {
+            const response = await axios.get('/api/health', { timeout: 5000 });
+            httpHealthy.value = response.data.success === true;
+        } catch (error) {
+            httpHealthy.value = false;
+            console.error('Health check failed:', error);
         }
     };
 
@@ -116,6 +154,7 @@ export const useChatStore = defineStore('chat', () => {
     return {
         messages,
         isConnected,
+        httpHealthy,
         currentAgent,
         sessionId,
         connect,

@@ -1,4 +1,4 @@
-import { IParamInfo, IToolsManager, IWorkflowPromptContext, PowerClawConfig, powerClawConfigId, ToolResultMessage } from "@xyxandwxx/common";
+import { agentManagerId, IAgentManager, IParamInfo, IToolsManager, IWorkflowPromptContext, PowerClawConfig, powerClawConfigId, ToolResultMessage } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@xyxandwxx/common";
 import { IModel } from "@xyxandwxx/common";
@@ -17,6 +17,11 @@ export class ModelAI implements IModel {
      */
     @autoWired(toolsManagerId)
     protected toolsManager: IToolsManager | null = null;
+    /**
+     * 代理管理器
+     */
+    @autoWired(agentManagerId)
+    protected agentManager: IAgentManager | null = null;
     /**
      * 日志记录器
      */
@@ -143,7 +148,7 @@ export class ModelAI implements IModel {
         }
 
         // 构建消息
-        const messages = this.buildMessages(context);
+        const messages = await this.buildMessages(context);
         // this.logger?.debug(`[ModelAI, ${context.agent?.name}] : ${JSON.stringify(messages, null, 2)}`);
         // 构建工具列表
         const tools = this.buildTools(context);
@@ -251,8 +256,8 @@ export class ModelAI implements IModel {
      * @param context 工作流提示上下文
      * @returns 系统提示
      */
-    private buildSystemPrompt(context : IWorkflowPromptContext, agentContext : IAgentBuildMessageContext) : string {
-        const agents = context.getAgents();
+    private async buildSystemPrompt(context : IWorkflowPromptContext, agentContext : IAgentBuildMessageContext) : Promise<string> {
+        const agents = await Promise.all(agentContext.agent?.subAgents?.map(async subAgentName => await this.agentManager?.getAgent(subAgentName)) || context.getAgents());
         const skills = agentContext.agent?.skills || context.getSkills();
         const tools = agentContext.agent?.tools || context.getTools();
     
@@ -269,7 +274,7 @@ ${agentContext.agent!.systemPrompt}
 ## 智能体列表
 | 智能体名称 | 能力描述 |
 | --- | --- |
-${agents.map(agent => `| ${agent.name} | ${agent.describe} |`).join('\n')}
+${agents.map(agent => `| ${agent?.name || ''} | ${agent?.describe || ''} |`).join('\n')}
 
 ## 技能列表
 | 技能名称 | 能力描述 | 
@@ -292,12 +297,12 @@ ${tools.map(tool => `| ${tool.name} | ${tool.describe} |`).join('\n')}
      * @param context 智能体构建消息上下文
      * @returns 消息列表
      */
-    private buildMessages(context : IAgentBuildMessageContext)  : Array<ChatCompletionMessageParam> {
+    private async buildMessages(context : IAgentBuildMessageContext)  : Promise<Array<ChatCompletionMessageParam>> {
         const messages : ChatCompletionMessageParam[] = []
     
         messages.push({
             role: 'system',
-            content: this.buildSystemPrompt(context.workflowPromptContext!, context)
+            content: await this.buildSystemPrompt(context.workflowPromptContext!, context)
         })
 
         context.messages.forEach(message => {

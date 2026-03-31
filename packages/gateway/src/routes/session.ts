@@ -1,0 +1,58 @@
+import { Router, Request, Response } from 'express';
+import { standaloneService } from '@xyxandwxx/autofac';
+import { IMessageEngineContext, messageEngineContextId, ILogger, loggerId } from '@xyxandwxx/common';
+
+const router = Router();
+const logger = standaloneService.get<ILogger>(loggerId);
+const messageEngineContext = standaloneService.get<IMessageEngineContext>(messageEngineContextId);
+
+/**
+ * 获取当前活动 session 的上下文信息
+ */
+router.get('/current', async (req: Request, res: Response) => {
+    try {
+        // 从消息引擎获取当前的工作流上下文
+        const context = messageEngineContext?.getCurrentContext();
+
+        if (!context) {
+            res.json({
+                success: true,
+                data: null,
+                message: 'No active session'
+            });
+            return;
+        }
+
+        // 返回上下文数据
+        res.json({
+            success: true,
+            data: {
+                tokens: context.tokens,
+                startTime: context.startTime,
+                endTime: context.endTime,
+                useModels: context.useModels,
+                workspaceDir: context.workspaceDir,
+                agentContexts: context.agentContexts?.map(agentCtx => ({
+                    agent: agentCtx.agent ? {
+                        name: agentCtx.agent.name,
+                        describe: agentCtx.agent.describe
+                    } : null,
+                    tokens: agentCtx.tokens,
+                    tokensUsage: agentCtx.tokensUsage,
+                    startTime: agentCtx.startTime,
+                    endTime: agentCtx.endTime,
+                    useModels: agentCtx.useModels,
+                    messagesCount: agentCtx.messages?.length || 0
+                })) || []
+            }
+        });
+    } catch (error) {
+        logger?.error('[SessionRoute] Error getting session context:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to get session context'
+        });
+    }
+});
+
+export default router;

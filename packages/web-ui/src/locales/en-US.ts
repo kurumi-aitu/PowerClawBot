@@ -20,6 +20,11 @@ export default {
         delete_success: 'Deleted successfully',
         actions: 'Actions'
     },
+    status: {
+        connected: 'Connected',
+        disconnected: 'Disconnected',
+        connecting: 'Connecting'
+    },
     menu: {
         chat: 'Chat',
         dashboard: 'Dashboard',
@@ -113,6 +118,26 @@ export default {
         title: 'Log Management',
         clear: 'Clear Logs',
         auto_scroll: 'Auto Scroll'
+    },
+    dashboard: {
+        title: 'Global Usage Overview',
+        subtitle: 'View detailed usage statistics for the current session',
+        total_tokens: 'Total Tokens',
+        start_time: 'Start Time',
+        workspace_dir: 'Workspace Directory',
+        agent_count: 'Agent Count',
+        models_used: 'Models Used',
+        model_id: 'Model ID',
+        temperature: 'Temperature',
+        agent_consumption: 'Agent Consumption',
+        unknown_agent: 'Unknown Agent',
+        messages_count: 'Messages',
+        prompt_tokens: 'Prompt Tokens',
+        completion_tokens: 'Completion Tokens',
+        end_time: 'End Time',
+        used_models: 'Used Models',
+        no_agents: 'No agent data available',
+        no_session: 'No active session'
     },
     settings: {
         title: 'Settings',

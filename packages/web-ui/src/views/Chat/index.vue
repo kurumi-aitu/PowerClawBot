@@ -96,8 +96,9 @@ onMounted(async () => {
   // Load agents list from API
   try {
     const response = await axios.get('/api/agents');
-    agents.value = response.data;
+    agents.value = response.data.data;
 
+    console.log('Loaded agents:', agents);
     // Ensure 'main' agent exists in list
     if (!agents.value.find(a => a.name === 'main')) {
       agents.value.unshift({ name: 'main', description: 'Default agent' });

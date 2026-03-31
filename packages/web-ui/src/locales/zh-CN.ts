@@ -20,6 +20,11 @@ export default {
         delete_success: '删除成功',
         actions: '操作'
     },
+    status: {
+        connected: '已连接',
+        disconnected: '未连接',
+        connecting: '连接中'
+    },
     menu: {
         chat: '聊天',
         dashboard: '全局使用概览',
@@ -113,6 +118,26 @@ export default {
         title: '日志管理',
         clear: '清空日志',
         auto_scroll: '自动滚动'
+    },
+    dashboard: {
+        title: '全局使用概览',
+        subtitle: '查看当前会话的详细使用情况',
+        total_tokens: '总消耗 Tokens',
+        start_time: '开始时间',
+        workspace_dir: '工作空间目录',
+        agent_count: 'Agent 数量',
+        models_used: '使用的模型',
+        model_id: '模型 ID',
+        temperature: '温度',
+        agent_consumption: 'Agent 消耗情况',
+        unknown_agent: '未知 Agent',
+        messages_count: '消息数',
+        prompt_tokens: '输入 Tokens',
+        completion_tokens: '输出 Tokens',
+        end_time: '结束时间',
+        used_models: '使用的模型',
+        no_agents: '暂无 Agent 数据',
+        no_session: '暂无活动会话'
     },
     settings: {
         title: '设置',
