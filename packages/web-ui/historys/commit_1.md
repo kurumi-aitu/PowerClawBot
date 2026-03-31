@@ -13,3 +13,28 @@
 - - 添加切换智能体的下拉框在聊天界面顶部
 - - 默认选择 main 智能体
 
+5. AI模型配置界面
+- - 当选中某个模型的时候，需要根据 PowerClawConfig.useModelContext 中对应的模型配置信息，展示当前模型已经配置的，apikey,和 温度
+- 
+``` typescript
+/**
+ * 使用的模型
+ */
+export interface UseModelContext {
+    /**
+     * 模型ID
+     */
+    id: string;
+    /**
+     * API密钥 以及备选密钥
+     */
+    apiKeys: string[];
+    /**
+     * 模型温度
+     */
+    temperature: number;
+}
+
+```
+- - 展示的 apikey 必须是加密的 * 只需要展示这个已经配置过了
+- - 但是允许用户添加新的 apikey

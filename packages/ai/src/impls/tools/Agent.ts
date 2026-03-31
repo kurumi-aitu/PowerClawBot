@@ -87,7 +87,41 @@ export class Agent implements IAgent {
 
         // 加载图标
         if(agentConfig.icon) {
-            
+            let iconPath: string;
+
+            // 判断是相对路径还是绝对路径
+            if (path.isAbsolute(agentConfig.icon)) {
+                iconPath = agentConfig.icon;
+            } else {
+                // 相对路径，相对于 agentDir
+                iconPath = path.join(agentDir, agentConfig.icon);
+            }
+
+            try {
+                // 读取图标文件并转换为 base64
+                const iconBuffer = await fs.readFile(iconPath);
+                const iconBase64 = iconBuffer.toString('base64');
+
+                // 根据文件扩展名确定 MIME 类型
+                const ext = path.extname(iconPath).toLowerCase();
+                const mimeTypes: Record<string, string> = {
+                    '.png': 'image/png',
+                    '.jpg': 'image/jpeg',
+                    '.jpeg': 'image/jpeg',
+                    '.gif': 'image/gif',
+                    '.svg': 'image/svg+xml',
+                    '.webp': 'image/webp',
+                    '.ico': 'image/x-icon'
+                };
+
+                const mimeType = mimeTypes[ext] || 'image/png';
+
+                // 存储为 data URL 格式
+                agent.icon = `data:${mimeType};base64,${iconBase64}`;
+            } catch (error) {
+                console.warn(`Failed to load icon from ${iconPath}:`, error);
+                // 图标加载失败不影响代理的其他功能，只记录警告
+            }
         }
 
         // 加载模型配置
