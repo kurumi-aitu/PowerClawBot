@@ -189,4 +189,40 @@ router.delete('/:name', async (req: Request, res: Response) => {
     }
 });
 
+/**
+ * 禁用/启用智能体
+ */
+router.post('/:name/disable', async (req: Request, res: Response) => {
+    try {
+        const { name } = req.params;
+        const { disabled } = req.body;
+
+        if (typeof disabled !== 'boolean') {
+            res.status(400).json({
+                success: false,
+                error: 'disabled field must be a boolean'
+            });
+            return;
+        }
+
+        if (disabled) {
+            await agentManager?.disableAgent(name as string);
+        } else {
+            await agentManager?.enableAgent(name as string);
+        }
+
+        res.json({
+            success: true,
+            message: `Agent ${disabled ? 'disabled' : 'enabled'} successfully`,
+            data: { name, disabled }
+        });
+    } catch (error) {
+        logger?.error('[AgentsRoute] Error toggling agent:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to toggle agent'
+        });
+    }
+});
+
 export default router;

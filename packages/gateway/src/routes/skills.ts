@@ -220,6 +220,42 @@ router.delete('/:name', async (req: Request, res: Response) => {
 });
 
 /**
+ * 禁用/启用技能
+ */
+router.post('/:name/disable', async (req: Request, res: Response) => {
+    try {
+        const { name } = req.params;
+        const { disabled } = req.body;
+
+        if (typeof disabled !== 'boolean') {
+            res.status(400).json({
+                success: false,
+                error: 'disabled field must be a boolean'
+            });
+            return;
+        }
+
+        if (disabled) {
+            await skillManager?.disableSkill(name as string);
+        } else {
+            await skillManager?.enableSkill(name as string);
+        }
+
+        res.json({
+            success: true,
+            message: `Skill ${disabled ? 'disabled' : 'enabled'} successfully`,
+            data: { name, disabled }
+        });
+    } catch (error) {
+        logger?.error('[SkillsRoute] Error toggling skill:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to toggle skill'
+        });
+    }
+});
+
+/**
  * 上传技能资源文件
  */
 router.post('/upload', upload.single('file'), async (req: Request, res: Response) => {

@@ -110,4 +110,40 @@ router.post('/test', async (req: Request, res: Response) => {
     }
 });
 
+/**
+ * 禁用/启用工具
+ */
+router.post('/:name/disable', async (req: Request, res: Response) => {
+    try {
+        const { name } = req.params;
+        const { disabled } = req.body;
+
+        if (typeof disabled !== 'boolean') {
+            res.status(400).json({
+                success: false,
+                error: 'disabled field must be a boolean'
+            });
+            return;
+        }
+
+        if (disabled) {
+            await toolsManager?.disableTool(name as string);
+        } else {
+            await toolsManager?.enableTool(name as string);
+        }
+
+        res.json({
+            success: true,
+            message: `Tool ${disabled ? 'disabled' : 'enabled'} successfully`,
+            data: { name, disabled }
+        });
+    } catch (error) {
+        logger?.error('[ToolsRoute] Error toggling tool:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to toggle tool'
+        });
+    }
+});
+
 export default router;
