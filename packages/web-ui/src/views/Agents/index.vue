@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { agentsApi, Agent } from '../../api/agents';
+import { agentsApi, type Agent } from '../../api/agents';
 import { ElMessage } from 'element-plus';
 
 const { t } = useI18n();

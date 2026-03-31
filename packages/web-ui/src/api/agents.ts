@@ -1,4 +1,4 @@
-import api, { ApiResponse } from './index';
+import api, { type ApiResponse } from './index';
 
 export interface Agent {
     name: string;

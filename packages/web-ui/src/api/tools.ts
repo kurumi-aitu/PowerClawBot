@@ -1,18 +1,14 @@
-import api, { ApiResponse } from './index';
+import type { ITools } from '@xyxandwxx/common';
+import api, { type ApiResponse } from './index';
 
-export interface Tool {
-    name: string;
-    describe: string;
-    params: any;
-    toolLibrary: string;
-}
+
 
 export const toolsApi = {
     // 获取所有工具
-    getAll: () => api.get<any, ApiResponse<Tool[]>>('/tools'),
+    getAll: () => api.get<any, ApiResponse<ITools[]>>('/tools'),
 
     // 获取单个工具
-    getOne: (name: string) => api.get<any, ApiResponse<Tool>>(`/tools/${name}`),
+    getOne: (name: string) => api.get<any, ApiResponse<ITools>>(`/tools/${name}`),
 
     // 测试工具
     test: (toolName: string, args: any) =>

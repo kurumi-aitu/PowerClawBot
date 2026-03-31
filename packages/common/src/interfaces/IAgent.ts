@@ -3,6 +3,12 @@ import { ITools } from './ITools';
 import { ISkill } from './ISkill';
 
 export interface IAgent {
+
+    /**
+     * 代理图标
+     */
+    icon? : string;
+    
     /**
      * 代理名称
      */

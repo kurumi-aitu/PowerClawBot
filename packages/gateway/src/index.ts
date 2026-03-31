@@ -1,52 +1,17 @@
 // 首先导入 reflect-metadata，确保在所有装饰器执行之前加载
 import 'reflect-metadata';
-
-// 然后导入其他依赖
-import { standaloneService, SyncDescriptor } from "@xyxandwxx/autofac";
-import {
-    agentManagerId,
-    messageEngineContextId,
-    modelId,
-    PowerClawConfig,
-    powerClawConfigId,
-    skillManagerId,
-    toolsManagerId,
-    workflowPromptContextManagerId,
-    loggerId,
-    LogLevel,
-    envManagerId,
-    messageHandleId,
-    CliLogger,
-    ILogger,
-    workflowPromptContextId,
-    agentBuildMessageContextId
-} from '@xyxandwxx/common';
-import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
-import { MessageEngineContext } from "@xyxandwxx/execute";
-import { AgentBuildMessageContext, WorkflowMessageContext, WorkflowPromptContextManager, MessageHooker } from "@xyxandwxx/prompt";
+import { standaloneService } from "@xyxandwxx/autofac";
+import '@/start/register';
+import { agentManagerId, envManagerId, ILogger, loggerId, skillManagerId, toolsManagerId } from '@xyxandwxx/common';
+import router from './routes';
+import { GatewayServer } from './server';
+import { AgentManager, SkillManager, ToolsManager } from '@xyxandwxx/ai';
 import { EnvManager } from '@xyxandwxx/env';
+import { IncomingMessage } from 'http';
 import { WebSocketMessageChannel } from './channels/WebSocketMessageChannel';
+import { WebSocket } from 'ws';
 
-// 注册基础 Logger
-standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true));
-// 注册其他服务
-standaloneService.register(agentManagerId, new SyncDescriptor(AgentManager, [], true));
-standaloneService.register(skillManagerId, new SyncDescriptor(SkillManager, [], true));
-standaloneService.register(toolsManagerId, new SyncDescriptor(ToolsManager, [], true));
-standaloneService.register(messageEngineContextId, new SyncDescriptor(MessageEngineContext, [], true));
-standaloneService.register(workflowPromptContextManagerId, new SyncDescriptor(WorkflowPromptContextManager, [], true));
-standaloneService.register(powerClawConfigId, new SyncDescriptor(PowerClawConfig, [], true));
-standaloneService.register(envManagerId, new SyncDescriptor(EnvManager, [], true));
-standaloneService.register(messageHandleId, new SyncDescriptor(MessageHooker, [], true));
-standaloneService.register(modelId, new SyncDescriptor(ModelAI, [], false));
-standaloneService.register(agentBuildMessageContextId, new SyncDescriptor(AgentBuildMessageContext, [], false));
-standaloneService.register(workflowPromptContextId, new SyncDescriptor(WorkflowMessageContext, [], false));
-
-standaloneService.startService();
 (async () => {
-    const router = require('./routes');
-    const { GatewayServer } = require('./server');
-    
     const logger = standaloneService.get<ILogger>(loggerId);
 
     try {
@@ -66,7 +31,7 @@ standaloneService.startService();
 
         // 设置 WebSocket 连接处理
         const wss = server.getWebSocketServer();
-        wss.on('connection', (ws , req) => {
+        wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
             const sessionId = `session-${Date.now()}-${Math.random().toString(36).substring(7)}`;
             logger?.info(`[Gateway] WebSocket client connected: ${sessionId}`);
 

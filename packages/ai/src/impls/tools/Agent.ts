@@ -11,6 +11,11 @@ import * as path from 'path';
  * @param skills 技能
  */
 export class Agent implements IAgent {
+
+    /**
+     * 代理图标
+     */
+    public icon?: string;
     /**
      * 代理名称
      */
@@ -79,6 +84,11 @@ export class Agent implements IAgent {
         const roleMdPath = path.join(agentDir, 'role.md');
         const roleContent = await fs.readFile(roleMdPath, 'utf8');
         agent.systemPrompt = roleContent;
+
+        // 加载图标
+        if(agentConfig.icon) {
+            
+        }
 
         // 加载模型配置
         if (agentConfig.models && Array.isArray(agentConfig.models)) {

@@ -1,22 +1,6 @@
-import api, { ApiResponse } from './index';
+import type { ModelInfo, UseModelContext } from '@xyxandwxx/common';
+import api, { type ApiResponse } from './index';
 
-export interface ModelInfo {
-    id: string;
-    companyName: string;
-    vendor: string;
-    modelName: string;
-    description: string;
-    baseUrl: string;
-    supports: string[];
-    reasoning: boolean;
-    maxContextTokenLength: number;
-}
-
-export interface UseModelContext {
-    id: string;
-    apiKeys: string[];
-    temperature: number;
-}
 
 export const modelsApi = {
     // 获取所有支持的模型

@@ -13,9 +13,10 @@
 import { ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { skillsApi } from '../../api/skills';
+import type { ISkill } from '@xyxandwxx/common';
 
 const { t } = useI18n();
-const skills = ref([]);
+const skills = ref<ISkill[]>([]);
 
 onMounted(async () => {
   const res = await skillsApi.getAll();

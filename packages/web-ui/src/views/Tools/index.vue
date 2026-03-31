@@ -16,8 +16,9 @@
 import { ref, onMounted } from 'vue';
 import { toolsApi } from '../../api/tools';
 import { ElMessage } from 'element-plus';
+import type { ITools } from '@xyxandwxx/common';
 
-const tools = ref([]);
+const tools = ref<ITools[]>([]);
 
 onMounted(async () => {
   const res = await toolsApi.getAll();

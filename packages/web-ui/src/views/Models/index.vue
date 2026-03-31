@@ -11,8 +11,9 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { modelsApi } from '../../api/models';
+import type { ModelInfo } from '@xyxandwxx/common';
 
-const models = ref([]);
+const models = ref<ModelInfo[]>([]);
 
 onMounted(async () => {
   const res = await modelsApi.getAll();

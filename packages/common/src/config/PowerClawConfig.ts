@@ -28,6 +28,11 @@ export class PowerClawConfig {
     public systemRuntimeInfo : RuntimeInfo;
 
     /**
+     * 版本号
+     */
+    public version : string = '2026.03.31';
+
+    /**
      * 知识检索配置
      */
     public knowledgeRagConfig : KnowledgeRagConfig = {
