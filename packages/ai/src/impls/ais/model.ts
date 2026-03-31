@@ -6,7 +6,6 @@ import { loggerId, AssistantMessage, IAgentBuildMessageContext, getStaticModelIn
 import { OpenAI } from "openai";
 import { ChatCompletionMessageParam, ChatCompletionTool } from "openai/resources.mjs";
 import { exit } from "process";
-import { sleep } from "openai/core.mjs";
 
 export class ModelAI implements IModel {
     /**
