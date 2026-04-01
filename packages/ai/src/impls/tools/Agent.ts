@@ -62,6 +62,21 @@ export class Agent implements IAgent {
     public temperature?: number;
 
     /**
+     * 是否允许调用所有子智能体
+     */
+    public allowAllAgents?: boolean;
+
+    /**
+     * 是否允许调用所有工具
+     */
+    public allowAllTools?: boolean;
+
+    /**
+     * 是否允许调用所有技能
+     */
+    public allowAllSkills?: boolean;
+
+    /**
      * 代理目录
      */
     public baseDir: string;
@@ -73,9 +88,14 @@ export class Agent implements IAgent {
 
 
     public async getSubAgents(agentManager: IAgentManager): Promise<IAgent[]> {
-        if(!this.subAgents) {
+        // 如果允许调用所有子智能体，返回所有启用的智能体
+        if(this.allowAllAgents) {
             return agentManager.getEnabledAgents();
-        }    
+        }
+        // 如果没有配置子智能体列表，返回空数组
+        if(!this.subAgents) {
+            return [];
+        }
         const ags : IAgent[] = []
         await Promise.all(this.subAgents.map(async (subAgentName) => {
             const subAgent = await agentManager.getAgent(subAgentName);
@@ -87,9 +107,14 @@ export class Agent implements IAgent {
     }
 
     public async getTools(toolsManager: IToolsManager): Promise<ITools[]> {
-        if(!this.tools) {
+        // 如果允许调用所有工具，返回所有启用的工具
+        if(this.allowAllTools) {
             return toolsManager.getEnabledTools();
-        }    
+        }
+        // 如果没有配置工具列表，返回空数组
+        if(!this.tools) {
+            return [];
+        }
         const tools : ITools[] = []
         await Promise.all(this.tools.map(async (toolName) => {
             const tool = await toolsManager.getTool(toolName);
@@ -100,9 +125,14 @@ export class Agent implements IAgent {
         return tools;
     }
     public async getSkills(skillManager: ISkillManager): Promise<ISkill[]> {
-        if(!this.skills) {
+        // 如果允许调用所有技能，返回所有启用的技能
+        if(this.allowAllSkills) {
             return skillManager.getEnabledSkills();
-        }    
+        }
+        // 如果没有配置技能列表，返回空数组
+        if(!this.skills) {
+            return [];
+        }
         const skills : ISkill[] = []
         await Promise.all(this.skills.map(async (skillName) => {
             const skill = await skillManager.getSkill(skillName);
@@ -200,6 +230,11 @@ export class Agent implements IAgent {
         if (agentConfig.subAgents && Array.isArray(agentConfig.subAgents)) {
             agent.subAgents = agentConfig.subAgents;
         }
+
+        // 加载 allowAll 字段，设置默认值
+        agent.allowAllAgents = agentConfig.allowAllAgents ?? false;
+        agent.allowAllTools = agentConfig.allowAllTools ?? true;
+        agent.allowAllSkills = agentConfig.allowAllSkills ?? true;
 
         return agent;
     }

@@ -167,11 +167,16 @@ export class SkillManager implements ISkillManager {
             const skillMdPath = path.join(skillDir, 'skill.md');
             await fs.writeFile(skillMdPath, skillContent, 'utf-8');
 
-            // 更新内存
-            this.skills[existingIndex] = skill;
+            // 更新内存中的对象属性，而不是直接替换对象
+            const existingSkill = this.skills[existingIndex];
+            existingSkill.describe = skill.describe;
+            existingSkill.prompt = skill.prompt;
+            if (skill.isEnabled !== undefined) {
+                existingSkill.isEnabled = skill.isEnabled;
+            }
             this.logger?.info(`Skill updated: ${skill.name}`);
 
-            return skill;
+            return existingSkill;
         });
     }
 

@@ -86,6 +86,23 @@
           <!-- Tab 2: Skills Configuration -->
           <el-tab-pane :label="t('agents.skills_config')" name="skills">
             <div class="tab-content">
+              <div class="tab-control-section">
+                <el-alert
+                  type="info"
+                  :closable="false"
+                  show-icon
+                >
+                  <div class="control-row">
+                    <div class="control-info">
+                      <span class="control-label">{{ t('agents.allow_all_skills') }}</span>
+                      <span class="control-desc">{{ t('agents.allow_all_skills_desc') }}</span>
+                    </div>
+                    <el-switch
+                      v-model="agentForm.allowAllSkills"
+                    />
+                  </div>
+                </el-alert>
+              </div>
               <el-skeleton :loading="loadingSkills" animated :count="6">
                 <template #default>
                   <div class="config-grid">
@@ -96,6 +113,7 @@
                       :description="skill.describe"
                       :icon="MagicStick"
                       v-model="skillsMap[skill.name]"
+                      :disabled="agentForm.allowAllSkills"
                       @update:model-value="toggleSkill(skill.name, $event)"
                     />
                   </div>
@@ -113,6 +131,23 @@
           <!-- Tab 3: Tools Configuration -->
           <el-tab-pane :label="t('agents.tools_config')" name="tools">
             <div class="tab-content">
+              <div class="tab-control-section">
+                <el-alert
+                  type="info"
+                  :closable="false"
+                  show-icon
+                >
+                  <div class="control-row">
+                    <div class="control-info">
+                      <span class="control-label">{{ t('agents.allow_all_tools') }}</span>
+                      <span class="control-desc">{{ t('agents.allow_all_tools_desc') }}</span>
+                    </div>
+                    <el-switch
+                      v-model="agentForm.allowAllTools"
+                    />
+                  </div>
+                </el-alert>
+              </div>
               <el-skeleton :loading="loadingTools" animated :count="6">
                 <template #default>
                   <div class="config-grid">
@@ -123,6 +158,7 @@
                       :description="tool.describe"
                       :icon="Tools"
                       v-model="toolsMap[tool.name]"
+                      :disabled="agentForm.allowAllTools"
                       @update:model-value="toggleTool(tool.name, $event)"
                     />
                   </div>
@@ -167,6 +203,23 @@
           <!-- Tab 5: Sub-Agents Configuration -->
           <el-tab-pane :label="t('agents.sub_agents_config')" name="subAgents">
             <div class="tab-content">
+              <div class="tab-control-section">
+                <el-alert
+                  type="info"
+                  :closable="false"
+                  show-icon
+                >
+                  <div class="control-row">
+                    <div class="control-info">
+                      <span class="control-label">{{ t('agents.allow_all_agents') }}</span>
+                      <span class="control-desc">{{ t('agents.allow_all_agents_desc') }}</span>
+                    </div>
+                    <el-switch
+                      v-model="agentForm.allowAllAgents"
+                    />
+                  </div>
+                </el-alert>
+              </div>
               <div class="config-grid">
                 <ConfigCard
                   v-for="agent in availableSubAgents"
@@ -175,6 +228,7 @@
                   :description="agent.describe"
                   :icon="Connection"
                   v-model="subAgentsMap[agent.name]"
+                  :disabled="agentForm.allowAllAgents"
                   @update:model-value="toggleSubAgent(agent.name, $event)"
                 />
               </div>
@@ -357,7 +411,10 @@ const agentForm = reactive({
   skills: [] as string[],
   tools: [] as string[],
   models: [] as string[],
-  subAgents: [] as string[]
+  subAgents: [] as string[],
+  allowAllAgents: false,
+  allowAllTools: true,
+  allowAllSkills: true
 });
 
 const basicInfoForm = ref({
@@ -430,6 +487,9 @@ const selectAgent = (agent: IAgent) => {
   agentForm.tools = [...(agent.tools || [])];
   agentForm.models = [...(agent.models || [])];
   agentForm.subAgents = [...(agent.subAgents || [])];
+  agentForm.allowAllAgents = agent.allowAllAgents ?? false;
+  agentForm.allowAllTools = agent.allowAllTools ?? true;
+  agentForm.allowAllSkills = agent.allowAllSkills ?? true;
 
   // 更新映射
   updateMaps();
@@ -580,7 +640,10 @@ const saveAgent = async () => {
       skills: agentForm.skills,
       tools: agentForm.tools,
       models: agentForm.models,
-      subAgents: agentForm.subAgents
+      subAgents: agentForm.subAgents,
+      allowAllAgents: agentForm.allowAllAgents,
+      allowAllTools: agentForm.allowAllTools,
+      allowAllSkills: agentForm.allowAllSkills
     };
 
     const res = await agentsApi.update(selectedAgent.value.name, updateData);
@@ -822,5 +885,35 @@ watch([availableSkills, availableTools, configuredModels], () => {
   word-break: break-word;
   font-size: 13px;
   line-height: 1.6;
+}
+
+.tab-control-section {
+  margin-bottom: 24px;
+}
+
+.control-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.control-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.control-label {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+}
+
+.control-desc {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.5;
 }
 </style>

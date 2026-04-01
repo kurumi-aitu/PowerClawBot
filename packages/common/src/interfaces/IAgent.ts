@@ -50,11 +50,26 @@ export interface IAgent {
      * 代理子代理名称
      */
     subAgents? : string[];
-    
+
     /**
      * 代理温度
      */
     temperature? : number;
+
+    /**
+     * 是否允许调用所有子智能体（默认 false）
+     */
+    allowAllAgents? : boolean;
+
+    /**
+     * 是否允许调用所有工具（默认 true）
+     */
+    allowAllTools? : boolean;
+
+    /**
+     * 是否允许调用所有技能（默认 true）
+     */
+    allowAllSkills? : boolean;
 
     /**
      * 获取子代理

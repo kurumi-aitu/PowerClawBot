@@ -70,19 +70,8 @@ router.post('/', async (req: Request, res: Response) => {
             return;
         }
 
-        // 创建智能体对象
-        const agent = {
-            name: agentData.name,
-            describe: agentData.describe,
-            systemPrompt: agentData.systemPrompt,
-            models: agentData.models,
-            temperature: agentData.temperature,
-            tools: agentData.tools,
-            skills: agentData.skills
-        };
-
         // 调用 AgentManager 创建智能体（同时保存到内存和文件系统）
-        const createdAgent = await agentManager?.createAgent(agent);
+        const createdAgent = await agentManager?.createAgent(agentData as IAgent);
 
         res.status(201).json({
             success: true,
@@ -127,20 +116,8 @@ router.put('/:name', async (req: Request, res: Response) => {
             return;
         }
 
-        // 合并更新的字段，保持原有值如果没有提供新值
-        // @ts-ignore
-        const updatedAgent : IAgent = {
-            name: name as string, // 名称不可修改，使用路径参数
-            describe: agentData.describe !== undefined ? agentData.describe : existingAgent.describe,
-            systemPrompt: agentData.systemPrompt !== undefined ? agentData.systemPrompt : existingAgent.systemPrompt,
-            models: agentData.models !== undefined ? agentData.models : existingAgent.models,
-            temperature: agentData.temperature !== undefined ? agentData.temperature : existingAgent.temperature,
-            tools: agentData.tools !== undefined ? agentData.tools : existingAgent.tools,
-            skills: agentData.skills !== undefined ? agentData.skills : existingAgent.skills,
-        };
-
         // 调用 AgentManager 更新智能体（同时更新内存和文件系统）
-        const result = await agentManager?.updateAgent(updatedAgent);
+        const result = await agentManager?.updateAgent(agentData as IAgent);
 
         res.json({
             success: true,

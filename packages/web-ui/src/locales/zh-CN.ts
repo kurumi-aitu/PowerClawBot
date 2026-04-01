@@ -82,7 +82,13 @@ export default {
         no_models: '未配置模型',
         no_sub_agents: '未配置子智能体',
         enabled_success: '智能体已启用',
-        disabled_success: '智能体已禁用'
+        disabled_success: '智能体已禁用',
+        allow_all_agents: '允许调用所有子智能体',
+        allow_all_agents_desc: '开启后将自动获取所有启用的子智能体，无需手动选择',
+        allow_all_tools: '允许调用所有工具',
+        allow_all_tools_desc: '开启后将自动获取所有启用的工具，无需手动选择',
+        allow_all_skills: '允许调用所有技能',
+        allow_all_skills_desc: '开启后将自动获取所有启用的技能，无需手动选择'
     },
     skills: {
         title: '技能管理',

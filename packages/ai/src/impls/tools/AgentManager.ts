@@ -138,6 +138,9 @@ export class AgentManager implements IAgentManager {
                 skills: agent.skills,
                 subAgents: agent.subAgents,
                 icon: agent.icon,
+                allowAllAgents: agent.allowAllAgents,
+                allowAllTools: agent.allowAllTools,
+                allowAllSkills: agent.allowAllSkills,
             };
             const agentJsonPath = path.join(agentDir, 'agent.json');
             await fs.writeFile(agentJsonPath, JSON.stringify(agentConfig, null, 2), 'utf-8');
@@ -194,6 +197,9 @@ export class AgentManager implements IAgentManager {
                 skills: agent.skills,
                 subAgents: agent.subAgents,
                 icon: agent.icon,
+                allowAllAgents: agent.allowAllAgents,
+                allowAllTools: agent.allowAllTools,
+                allowAllSkills: agent.allowAllSkills,
             };
             const agentJsonPath = path.join(agentDir, 'agent.json');
             await fs.writeFile(agentJsonPath, JSON.stringify(agentConfig, null, 2), 'utf-8');
@@ -202,11 +208,22 @@ export class AgentManager implements IAgentManager {
             const roleMdPath = path.join(agentDir, 'role.md');
             await fs.writeFile(roleMdPath, agent.systemPrompt || '', 'utf-8');
 
-            // 更新内存
-            this.agents[existingIndex] = agent;
+            // 更新内存中的对象属性，而不是直接替换对象
+            const existingAgent = this.agents[existingIndex];
+            existingAgent.describe = agent.describe;
+            existingAgent.models = agent.models;
+            existingAgent.temperature = agent.temperature;
+            existingAgent.tools = agent.tools;
+            existingAgent.skills = agent.skills;
+            existingAgent.subAgents = agent.subAgents;
+            existingAgent.icon = agent.icon;
+            existingAgent.systemPrompt = agent.systemPrompt;
+            existingAgent.allowAllAgents = agent.allowAllAgents;
+            existingAgent.allowAllTools = agent.allowAllTools;
+            existingAgent.allowAllSkills = agent.allowAllSkills;
             this.logger?.info(`Agent updated: ${agent.name}`);
 
-            return agent;
+            return existingAgent;
         });
     }
 

@@ -82,7 +82,13 @@ export default {
         no_models: 'No models configured',
         no_sub_agents: 'No sub-agents configured',
         enabled_success: 'Agent enabled',
-        disabled_success: 'Agent disabled'
+        disabled_success: 'Agent disabled',
+        allow_all_agents: 'Allow All Sub-Agents',
+        allow_all_agents_desc: 'When enabled, automatically grants access to all enabled sub-agents',
+        allow_all_tools: 'Allow All Tools',
+        allow_all_tools_desc: 'When enabled, automatically grants access to all enabled tools',
+        allow_all_skills: 'Allow All Skills',
+        allow_all_skills_desc: 'When enabled, automatically grants access to all enabled skills'
     },
     skills: {
         title: 'Skill Management',
