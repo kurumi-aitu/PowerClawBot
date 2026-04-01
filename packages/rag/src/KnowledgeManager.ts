@@ -375,7 +375,198 @@ export class KnowledgeManager implements IKnowledgeManager {
         }
     }
     async updateKnowledge(knowledge: IKnowledgeMate): Promise<IKnowledgeMate> {
-        throw new Error('Method not implemented.');
+        // 初始化数据库
+        await this.init();
+
+        // 验证输入
+        this.validateKnowledge(knowledge);
+
+        if (!knowledge.id || knowledge.id.trim() === '') {
+            throw new InvalidKnowledgeError('Knowledge ID is required for update');
+        }
+
+        // 获取现有知识库记录
+        let existingKnowledge: IKnowledgeMate;
+        let existingRecord: any;
+        try {
+            const results = await this.knowledgeTable!
+                .search()
+                .filter(`id = '${knowledge.id}'`)
+                .limit(1)
+                .execute();
+
+            if (!results || results.length === 0) {
+                throw new KnowledgeNotFoundError(knowledge.id);
+            }
+
+            existingRecord = results[0];
+            existingKnowledge = this.parseKnowledgeRecord(existingRecord);
+        } catch (error) {
+            if (error instanceof KnowledgeNotFoundError) {
+                throw error;
+            }
+            throw new DatabaseError(`Failed to get existing knowledge: ${error}`);
+        }
+
+        // 获取新文档内容
+        const newContent = knowledge.documentUrl;
+        if (!newContent || newContent.trim() === '') {
+            throw new InvalidKnowledgeError('Document content is empty');
+        }
+
+        // 计算新内容哈希
+        const newContentHash = computeHash(newContent);
+        const oldContentHash = existingRecord.contentHash || '';
+
+        // 更新时间戳
+        knowledge.updatedAt = Date.now();
+        knowledge.createdAt = existingKnowledge.createdAt; // 保留原创建时间
+
+        // 如果内容未变，只更新元数据
+        if (newContentHash === oldContentHash) {
+            const updateRecord = {
+                id: knowledge.id,
+                name: knowledge.name,
+                description: knowledge.description,
+                tags: JSON.stringify(knowledge.tags),
+                createdAt: knowledge.createdAt,
+                updatedAt: knowledge.updatedAt,
+                documentUrl: knowledge.documentUrl,
+                contentHash: oldContentHash
+            };
+
+            try {
+                // LanceDB 不支持直接更新，需要删除后重新插入
+                await this.knowledgeTable!.delete(`id = '${knowledge.id}'`);
+                await this.knowledgeTable!.add([updateRecord]);
+            } catch (error) {
+                throw new DatabaseError(`Failed to update knowledge metadata: ${error}`);
+            }
+
+            return knowledge;
+        }
+
+        // 内容已变，执行智能差异更新
+        this.validateEmbedding();
+
+        // 切割新文档
+        const newChunks = this.textSplitter.splitText(newContent);
+        if (newChunks.length === 0) {
+            throw new InvalidKnowledgeError('Document splitting resulted in no chunks');
+        }
+
+        // 计算新切片的哈希
+        const newChunkHashes = new Map<string, string>();
+        newChunks.forEach(chunk => {
+            const hash = computeHash(chunk);
+            newChunkHashes.set(hash, chunk);
+        });
+
+        // 获取现有切片
+        let existingSlices: any[];
+        try {
+            existingSlices = await this.sliceTable!
+                .search()
+                .filter(`knowledgeId = '${knowledge.id}'`)
+                .limit(10000)
+                .execute();
+        } catch (error) {
+            existingSlices = [];
+        }
+
+        // 构建旧切片哈希集合
+        const oldChunkHashes = new Set<string>();
+        const oldSlicesByHash = new Map<string, any>();
+        existingSlices.forEach(slice => {
+            const hash = slice.contentHash || '';
+            oldChunkHashes.add(hash);
+            oldSlicesByHash.set(hash, slice);
+        });
+
+        // 计算差异
+        const hashesToDelete: string[] = [];
+        const hashesToAdd: string[] = [];
+
+        // 找出要删除的（旧有但新无）
+        oldChunkHashes.forEach(hash => {
+            if (!newChunkHashes.has(hash)) {
+                hashesToDelete.push(hash);
+            }
+        });
+
+        // 找出要添加的（新有但旧无）
+        newChunkHashes.forEach((chunk, hash) => {
+            if (!oldChunkHashes.has(hash)) {
+                hashesToAdd.push(hash);
+            }
+        });
+
+        // 删除过时切片
+        if (hashesToDelete.length > 0) {
+            try {
+                for (const hash of hashesToDelete) {
+                    const slice = oldSlicesByHash.get(hash);
+                    if (slice && slice.id) {
+                        await this.sliceTable!.delete(`id = '${slice.id}'`);
+                    }
+                }
+            } catch (error) {
+                throw new DatabaseError(`Failed to delete old slices: ${error}`);
+            }
+        }
+
+        // 添加新切片
+        if (hashesToAdd.length > 0) {
+            const chunksToAdd = hashesToAdd.map(hash => newChunkHashes.get(hash)!);
+
+            // 生成向量
+            let vectors: number[][];
+            try {
+                vectors = await this.textEmbedding!.embeds(chunksToAdd);
+            } catch (error) {
+                throw new EmbeddingError(`Failed to generate embeddings for new chunks: ${error}`);
+            }
+
+            // 插入新切片
+            const now = Date.now();
+            const newSliceRecords = chunksToAdd.map((chunk, index) => ({
+                id: uuidv4(),
+                knowledgeId: knowledge.id,
+                content: chunk,
+                contentHash: computeHash(chunk),
+                vector: vectors[index],
+                tags: JSON.stringify(knowledge.tags),
+                createdAt: now,
+                updatedAt: now
+            }));
+
+            try {
+                await this.sliceTable!.add(newSliceRecords);
+            } catch (error) {
+                throw new DatabaseError(`Failed to insert new slices: ${error}`);
+            }
+        }
+
+        // 更新知识库元数据
+        const updateRecord = {
+            id: knowledge.id,
+            name: knowledge.name,
+            description: knowledge.description,
+            tags: JSON.stringify(knowledge.tags),
+            createdAt: knowledge.createdAt,
+            updatedAt: knowledge.updatedAt,
+            documentUrl: knowledge.documentUrl,
+            contentHash: newContentHash
+        };
+
+        try {
+            await this.knowledgeTable!.delete(`id = '${knowledge.id}'`);
+            await this.knowledgeTable!.add([updateRecord]);
+        } catch (error) {
+            throw new DatabaseError(`Failed to update knowledge record: ${error}`);
+        }
+
+        return knowledge;
     }
     async queryKnowledges(query: string): Promise<IKnowledgeMateSlice[]> {
         // 初始化数据库
