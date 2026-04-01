@@ -59,7 +59,7 @@ export class AgentManager implements IAgentManager {
             for (const agentDir of agentDirs) {
                 const agentPath = path.join(agentsDir, agentDir.name);
                 try {
-                    const agent = await Agent.loadAgent(agentPath, this.skillManager!, this.toolsManager!);
+                    const agent = await Agent.loadAgent(agentPath);
                     this.agents.push(agent);
                 } catch (error) {
                     this.logger?.error(`Failed to load agent from ${agentPath}: ${error}`);
@@ -134,8 +134,10 @@ export class AgentManager implements IAgentManager {
                 describe: agent.describe,
                 models: agent.models,
                 temperature: agent.temperature,
-                tools: agent.tools?.map(t => t.name) || [],
-                skills: agent.skills?.map(s => s.name) || []
+                tools: agent.tools,
+                skills: agent.skills,
+                subAgents: agent.subAgents,
+                icon: agent.icon,
             };
             const agentJsonPath = path.join(agentDir, 'agent.json');
             await fs.writeFile(agentJsonPath, JSON.stringify(agentConfig, null, 2), 'utf-8');
@@ -188,8 +190,10 @@ export class AgentManager implements IAgentManager {
                 describe: agent.describe,
                 models: agent.models,
                 temperature: agent.temperature,
-                tools: agent.tools?.map(t => t.name) || [],
-                skills: agent.skills?.map(s => s.name) || []
+                tools: agent.tools,
+                skills: agent.skills,
+                subAgents: agent.subAgents,
+                icon: agent.icon,
             };
             const agentJsonPath = path.join(agentDir, 'agent.json');
             await fs.writeFile(agentJsonPath, JSON.stringify(agentConfig, null, 2), 'utf-8');

@@ -26,7 +26,6 @@ export const useChatStore = defineStore('chat', () => {
         ws.value.onopen = () => {
             isConnected.value = true;
             console.log('WebSocket connected');
-            startHealthCheck();
         };
 
         ws.value.onmessage = (event) => {
@@ -109,7 +108,6 @@ export const useChatStore = defineStore('chat', () => {
 
     // 断开连接
     const disconnect = () => {
-        stopHealthCheck();
         if (ws.value) {
             ws.value.close();
             ws.value = null;
@@ -160,6 +158,8 @@ export const useChatStore = defineStore('chat', () => {
         connect,
         sendMessage,
         disconnect,
-        clearMessages
+        clearMessages,
+        startHealthCheck,
+        stopHealthCheck
     };
 });

@@ -1,4 +1,4 @@
-import { IAgent, ISkill, ISkillManager, ITools, IToolsManager } from "@xyxandwxx/common";
+import { IAgent, IAgentManager, ISkill, ISkillManager, ITools, IToolsManager } from "@xyxandwxx/common";
 import * as fs from 'fs/promises';
 import * as path from 'path';
 
@@ -39,12 +39,12 @@ export class Agent implements IAgent {
     /**
      * 工具
      */
-    public tools?: ITools[];
+    public tools?: string[];
 
     /**
      * 技能
      */
-    public skills?: ISkill[];
+    public skills?: string[];
 
     /**
      * 代理模型
@@ -71,13 +71,55 @@ export class Agent implements IAgent {
         this.baseDir = agentDir;
     }
 
+
+    public async getSubAgents(agentManager: IAgentManager): Promise<IAgent[]> {
+        if(!this.subAgents) {
+            return agentManager.getEnabledAgents();
+        }    
+        const ags : IAgent[] = []
+        await Promise.all(this.subAgents.map(async (subAgentName) => {
+            const subAgent = await agentManager.getAgent(subAgentName);
+            if(subAgent) {
+                ags.push(subAgent);
+            }
+        }))
+        return ags;
+    }
+
+    public async getTools(toolsManager: IToolsManager): Promise<ITools[]> {
+        if(!this.tools) {
+            return toolsManager.getEnabledTools();
+        }    
+        const tools : ITools[] = []
+        await Promise.all(this.tools.map(async (toolName) => {
+            const tool = await toolsManager.getTool(toolName);
+            if(tool) {
+                tools.push(tool);
+            }
+        }))
+        return tools;
+    }
+    public async getSkills(skillManager: ISkillManager): Promise<ISkill[]> {
+        if(!this.skills) {
+            return skillManager.getEnabledSkills();
+        }    
+        const skills : ISkill[] = []
+        await Promise.all(this.skills.map(async (skillName) => {
+            const skill = await skillManager.getSkill(skillName);
+            if(skill) {
+                skills.push(skill);
+            }
+        }))
+        return skills;
+    }
+
     /**
      * 加载代理
      * @param agentDir 代理目录
      * @param skillManager 技能管理器
      * @param toolsManager 工具管理器
      */
-    static async loadAgent(agentDir : string, skillManager : ISkillManager, toolsManager : IToolsManager) : Promise<Agent> {
+    static async loadAgent(agentDir : string) : Promise<Agent> {
         const agent = new Agent(agentDir);
         
         // 读取 agent.json 配置文件
@@ -146,28 +188,12 @@ export class Agent implements IAgent {
         
         // 加载工具
         if (agentConfig.tools && Array.isArray(agentConfig.tools)) {
-            for (const toolName of agentConfig.tools) {
-                const tool = await toolsManager.getTool(toolName);
-                if (tool) {
-                    if(!agent.tools) {
-                        agent.tools = [];
-                    }
-                    agent.tools.push(tool);
-                }
-            }
+            agent.tools = agentConfig.tools;
         }
         
         // 加载技能
         if (agentConfig.skills && Array.isArray(agentConfig.skills)) {
-            for (const skillName of agentConfig.skills) {
-                const skill = await skillManager.getSkill(skillName);
-                if (skill) {
-                    if(!agent.skills) {
-                        agent.skills = [];
-                    }
-                    agent.skills.push(skill);
-                }
-            }
+            agent.skills = agentConfig.skills;
         }
 
         // 加载子代理

@@ -19,6 +19,10 @@ export const skillsApi = {
     // 删除技能
     delete: (name: string) => api.delete<any, ApiResponse>(`/skills/${name}`),
 
+    // 禁用/启用技能
+    disable: (name: string, disabled: boolean) =>
+        api.post<any, ApiResponse>(`/skills/${name}/disable`, { disabled }),
+
     // 上传文件
     upload: (file: File) => {
         const formData = new FormData();

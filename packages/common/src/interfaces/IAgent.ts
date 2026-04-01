@@ -1,6 +1,8 @@
-import { describe } from 'node:test';
-import { ITools } from './ITools';
-import { ISkill } from './ISkill';
+import { IAgentManager } from "./IAgentManager";
+import { ISkillManager } from "./ISkillManager";
+import { ISkill } from "./ISkill";
+import { ITools } from "./ITools";
+import { IToolsManager } from "./IToolsManager";
 
 export interface IAgent {
 
@@ -30,14 +32,14 @@ export interface IAgent {
     systemPrompt : string;
 
     /**
-     * 代理工具
+     * 代理工具名称列表
      */
-    tools? : ITools[];
+    tools? : string[];
 
     /**
      * 代理技能
      */
-    skills? : ISkill[];
+    skills? : string[];
     
     /**
      * 代理模型
@@ -53,4 +55,19 @@ export interface IAgent {
      * 代理温度
      */
     temperature? : number;
+
+    /**
+     * 获取子代理
+     */
+    getSubAgents(agentManager : IAgentManager) : Promise<IAgent[]>;
+
+    /**
+     * 获取工具
+     */
+    getTools(toolsManager : IToolsManager) : Promise<ITools[]>;
+
+    /**
+     * 获取技能
+     */
+    getSkills(skillManager : ISkillManager) : Promise<ISkill[]>;
 }

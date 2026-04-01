@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { IAgentManager, agentManagerId, ILogger, loggerId } from '@xyxandwxx/common';
+import { IAgentManager, agentManagerId, ILogger, loggerId, IAgent, ISkill, ISkillManager, ITools, IToolsManager } from '@xyxandwxx/common';
 
 const router = Router();
 const logger = standaloneService.get<ILogger>(loggerId);
@@ -128,14 +128,15 @@ router.put('/:name', async (req: Request, res: Response) => {
         }
 
         // 合并更新的字段，保持原有值如果没有提供新值
-        const updatedAgent = {
+        // @ts-ignore
+        const updatedAgent : IAgent = {
             name: name as string, // 名称不可修改，使用路径参数
             describe: agentData.describe !== undefined ? agentData.describe : existingAgent.describe,
             systemPrompt: agentData.systemPrompt !== undefined ? agentData.systemPrompt : existingAgent.systemPrompt,
             models: agentData.models !== undefined ? agentData.models : existingAgent.models,
             temperature: agentData.temperature !== undefined ? agentData.temperature : existingAgent.temperature,
             tools: agentData.tools !== undefined ? agentData.tools : existingAgent.tools,
-            skills: agentData.skills !== undefined ? agentData.skills : existingAgent.skills
+            skills: agentData.skills !== undefined ? agentData.skills : existingAgent.skills,
         };
 
         // 调用 AgentManager 更新智能体（同时更新内存和文件系统）
@@ -206,9 +207,9 @@ router.post('/:name/disable', async (req: Request, res: Response) => {
         }
 
         if (disabled) {
-            await agentManager?.disableAgent(name);
+            await agentManager?.disableAgent(name as string);
         } else {
-            await agentManager?.enableAgent(name);
+            await agentManager?.enableAgent(name as string);
         }
 
         res.json({

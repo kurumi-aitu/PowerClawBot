@@ -1,4 +1,4 @@
-import { agentManagerId, IAgentManager, IParamInfo, IToolsManager, IWorkflowPromptContext, PowerClawConfig, powerClawConfigId, ToolResultMessage } from "@xyxandwxx/common";
+import { agentManagerId, IAgentManager, IParamInfo, ISkillManager, IToolsManager, IWorkflowPromptContext, PowerClawConfig, powerClawConfigId, skillManagerId, ToolResultMessage } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@xyxandwxx/common";
 import { IModel } from "@xyxandwxx/common";
@@ -22,6 +22,11 @@ export class ModelAI implements IModel {
      */
     @autoWired(agentManagerId)
     protected agentManager: IAgentManager | null = null;
+    /**
+     * 技能管理器
+     */
+    @autoWired(skillManagerId)
+    protected skillManager: ISkillManager | null = null;
     /**
      * 日志记录器
      */
@@ -151,7 +156,7 @@ export class ModelAI implements IModel {
         const messages = await this.buildMessages(context);
         // this.logger?.debug(`[ModelAI, ${context.agent?.name}] : ${JSON.stringify(messages, null, 2)}`);
         // 构建工具列表
-        const tools = this.buildTools(context);
+        const tools = await this.buildTools(context);
 
         const temperature = modelContext.temperature ?? 1;
 
@@ -257,9 +262,9 @@ export class ModelAI implements IModel {
      * @returns 系统提示
      */
     private async buildSystemPrompt(context : IWorkflowPromptContext, agentContext : IAgentBuildMessageContext) : Promise<string> {
-        const agents = await Promise.all(agentContext.agent?.subAgents?.map(async subAgentName => await this.agentManager?.getAgent(subAgentName)) || context.getAgents());
-        const skills = (agentContext.agent?.skills || context.getSkills()).filter(skill => skill.isEnabled);
-        const tools = (agentContext.agent?.tools || context.getTools()).filter(tool => tool.isEnabled);
+        const agents = await agentContext.agent?.getSubAgents(this.agentManager!);
+        const skills = await agentContext.agent?.getSkills(this.skillManager!);
+        const tools = await agentContext.agent?.getTools(this.toolsManager!);
     
     return`
 ${agentContext.agent!.systemPrompt}
@@ -274,17 +279,17 @@ ${agentContext.agent!.systemPrompt}
 ## 智能体列表
 | 智能体名称 | 能力描述 |
 | --- | --- |
-${agents.map(agent => `| ${agent?.name || ''} | ${agent?.describe || ''} |`).join('\n')}
+${agents?.map(agent => `| ${agent?.name || ''} | ${agent?.describe || ''} |`).join('\n')}
 
 ## 技能列表
 | 技能名称 | 能力描述 | 
 | --- | --- |
-${skills.map(skill => `| ${skill.name} | ${skill.describe} |`).join('\n')}
+${skills?.map(skill => `| ${skill?.name || ''} | ${skill?.describe || ''} |`).join('\n')}
 
 ## 工具列表
 | 工具名称 | 能力描述 | 
 | --- | --- |
-${tools.map(tool => `| ${tool.name} | ${tool.describe} |`).join('\n')}
+${tools?.map(tool => `| ${tool?.name || ''} | ${tool?.describe || ''} |`).join('\n')}
 
 ## 提示
 - 你可以在[临时工作目录](${agentContext.workspaceDir}) 中增删改文件, 所有临时文件都必须在该目录下。
@@ -353,9 +358,9 @@ ${tools.map(tool => `| ${tool.name} | ${tool.describe} |`).join('\n')}
      * @param context 智能体构建消息上下文
      * @returns 工具列表
      */
-    private buildTools(context : IAgentBuildMessageContext) : Array<ChatCompletionTool> {
-        const tools = (context.agent?.tools || context.workflowPromptContext?.getTools() || []).filter(tool => tool.isEnabled);
-        return tools.map(tool => ({
+    private async buildTools(context : IAgentBuildMessageContext) : Promise<Array<ChatCompletionTool>> {
+        const tools = await context.agent?.getTools(this.toolsManager!);
+        return tools!.map(tool => ({
             type: "function" as const,
             function: {
                 name: tool.name,
@@ -380,5 +385,4 @@ ${tools.map(tool => `| ${tool.name} | ${tool.describe} |`).join('\n')}
             }
         }));
     }
-    
 }

@@ -66,6 +66,7 @@ export default {
         skills_config: '技能配置',
         tools_config: '工具配置',
         models_config: '模型配置',
+        sub_agents_config: '子智能体配置',
         overview: '总览',
         edit_basic: '编辑基本信息',
         select_agent: '请选择一个智能体',
@@ -78,21 +79,31 @@ export default {
         no_role: '未配置角色',
         no_skills: '未配置技能',
         no_tools: '未配置工具',
-        no_models: '未配置模型'
+        no_models: '未配置模型',
+        no_sub_agents: '未配置子智能体',
+        enabled_success: '智能体已启用',
+        disabled_success: '智能体已禁用'
     },
     skills: {
         title: '技能管理',
+        list: '技能列表',
         create: '创建技能',
         name: '名称',
         describe: '描述',
         prompt: '提示词',
         global: '全局技能',
-        upload_resource: '上传资源'
+        upload_resource: '上传资源',
+        enabled_success: '技能已启用',
+        disabled_success: '技能已禁用'
     },
     tools: {
         title: '工具管理',
-        test: '测试工具',
-        test_params: '测试参数'
+        list: '工具列表',
+        test: '测试',
+        test_params: '测试参数',
+        test_todo: '待实现',
+        enabled_success: '工具已启用',
+        disabled_success: '工具已禁用'
     },
     models: {
         title: 'AI模型配置',

@@ -127,9 +127,9 @@ router.post('/:name/disable', async (req: Request, res: Response) => {
         }
 
         if (disabled) {
-            await toolsManager?.disableTool(name);
+            await toolsManager?.disableTool(name as string);
         } else {
-            await toolsManager?.enableTool(name);
+            await toolsManager?.enableTool(name as string);
         }
 
         res.json({

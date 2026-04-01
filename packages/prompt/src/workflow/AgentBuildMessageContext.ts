@@ -1,5 +1,5 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { AgentUseModel, BaseMessage, IAgent, IAgentBuildMessageContext, ILogger, IMessageChannel, ISkill, IWorkflowPromptContext, loggerId, MessageSession, TokensUsage, UseModelContext } from "@xyxandwxx/common";
+import { AgentUseModel, BaseMessage, IAgent, IAgentBuildMessageContext, ILogger, IMessageChannel, ISkill, IToolsManager, IWorkflowPromptContext, loggerId, MessageSession, TokensUsage, toolsManagerId, UseModelContext } from "@xyxandwxx/common";
 
 /**
  * 智能体构建消息上下文实现
@@ -75,6 +75,11 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
     @autoWired(loggerId)
     private logger : ILogger | undefined;
 
+    /**
+     * 工具管理器
+     */
+    @autoWired(toolsManagerId)
+    private toolsManager: IToolsManager | undefined;
 
     /**
      * 追加消息
@@ -92,7 +97,10 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
      * @returns 工具执行结果
      */
     async callTool(toolName: string, args: Map<string, any>): Promise<string> {
-        const tools = this.agent?.tools || this.workflowPromptContext?.getTools() || [];
+        const tools = await this.agent?.getTools(this.toolsManager!);
+        if(!tools) {
+            return `未找到工具 : ${toolName}`;
+        }
         // 首先在 agent 的工具中查找
         let agentTool = tools.find(tool => tool.name === toolName);
         // 如果 agent 中没有，尝试从 workflowPromptContext 获取

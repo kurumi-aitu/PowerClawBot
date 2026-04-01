@@ -66,6 +66,7 @@ export default {
         skills_config: 'Skills',
         tools_config: 'Tools',
         models_config: 'Models',
+        sub_agents_config: 'Sub-Agents',
         overview: 'Overview',
         edit_basic: 'Edit Basic Info',
         select_agent: 'Please select an agent',
@@ -78,21 +79,31 @@ export default {
         no_role: 'No role configured',
         no_skills: 'No skills configured',
         no_tools: 'No tools configured',
-        no_models: 'No models configured'
+        no_models: 'No models configured',
+        no_sub_agents: 'No sub-agents configured',
+        enabled_success: 'Agent enabled',
+        disabled_success: 'Agent disabled'
     },
     skills: {
         title: 'Skill Management',
+        list: 'Skill List',
         create: 'Create Skill',
         name: 'Name',
         describe: 'Description',
         prompt: 'Prompt',
         global: 'Global Skill',
-        upload_resource: 'Upload Resource'
+        upload_resource: 'Upload Resource',
+        enabled_success: 'Skill enabled',
+        disabled_success: 'Skill disabled'
     },
     tools: {
         title: 'Tool Management',
-        test: 'Test Tool',
-        test_params: 'Test Parameters'
+        list: 'Tool List',
+        test: 'Test',
+        test_params: 'Test Parameters',
+        test_todo: 'To be implemented',
+        enabled_success: 'Tool enabled',
+        disabled_success: 'Tool disabled'
     },
     models: {
         title: 'Model Configuration',

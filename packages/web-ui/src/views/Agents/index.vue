@@ -18,7 +18,7 @@
         <div
           v-for="agent in agents"
           :key="agent.name"
-          :class="['agent-item', { 'is-active': selectedAgent?.name === agent.name }]"
+          :class="['agent-item', { 'is-active': selectedAgent?.name === agent.name, 'is-disabled': agent.isEnabled === false }]"
           @click="selectAgent(agent)"
         >
           <AgentIcon :emoji="agent.icon || '🤖'" size="medium" />
@@ -28,6 +28,13 @@
               DEFAULT
             </el-tag>
           </div>
+          <el-switch
+            v-if="agent.name !== 'main'"
+            :model-value="agent.isEnabled !== false"
+            size="small"
+            @click.stop
+            @change="(value: boolean) => toggleAgentEnabled(agent.name, value)"
+          />
         </div>
       </el-scrollbar>
     </div>
@@ -157,7 +164,30 @@
             </div>
           </el-tab-pane>
 
-          <!-- Tab 5: Overview -->
+          <!-- Tab 5: Sub-Agents Configuration -->
+          <el-tab-pane :label="t('agents.sub_agents_config')" name="subAgents">
+            <div class="tab-content">
+              <div class="config-grid">
+                <ConfigCard
+                  v-for="agent in availableSubAgents"
+                  :key="agent.name"
+                  :title="agent.name"
+                  :description="agent.describe"
+                  :icon="Connection"
+                  v-model="subAgentsMap[agent.name]"
+                  @update:model-value="toggleSubAgent(agent.name, $event)"
+                />
+              </div>
+              <div class="tab-actions">
+                <el-button type="primary" @click="saveAgent" :loading="saving">
+                  <el-icon><Check /></el-icon>
+                  {{ t('common.save') }}
+                </el-button>
+              </div>
+            </div>
+          </el-tab-pane>
+
+          <!-- Tab 6: Overview -->
           <el-tab-pane :label="t('agents.overview')" name="overview">
             <div class="tab-content overview-content">
               <el-descriptions :column="1" border>
@@ -215,6 +245,20 @@
                   </el-tag>
                   <span v-if="!agentForm.models || agentForm.models.length === 0">
                     {{ t('agents.no_models') }}
+                  </span>
+                </el-descriptions-item>
+                <el-descriptions-item :label="t('agents.sub_agents_config')">
+                  <el-tag
+                    v-for="subAgent in agentForm.subAgents"
+                    :key="subAgent"
+                    size="small"
+                    type="info"
+                    style="margin-right: 8px; margin-bottom: 4px;"
+                  >
+                    {{ subAgent }}
+                  </el-tag>
+                  <span v-if="!agentForm.subAgents || agentForm.subAgents.length === 0">
+                    {{ t('agents.no_sub_agents') }}
                   </span>
                 </el-descriptions-item>
               </el-descriptions>
@@ -284,28 +328,17 @@ import { agentsApi } from '../../api/agents';
 import { skillsApi } from '../../api/skills';
 import { toolsApi } from '../../api/tools';
 import { configApi } from '../../api/config';
-import type { ISkill, ITools, UseModelContext } from '@xyxandwxx/common';
+import type { IAgent, ISkill, ITools, UseModelContext } from '@xyxandwxx/common';
 import AgentIcon from '../../components/AgentIcon.vue';
 import ConfigCard from '../../components/ConfigCard.vue';
 import MarkdownEditor from '../../components/MarkdownEditor.vue';
 
 const Tools = ToolsIcon;
 
-interface Agent {
-  name: string;
-  describe: string;
-  icon?: string;
-  systemPrompt: string;
-  tools?: string[];
-  skills?: string[];
-  models?: string[];
-  temperature?: number;
-}
-
 const { t } = useI18n();
 
-const agents = ref<Agent[]>([]);
-const selectedAgent = ref<Agent | null>(null);
+const agents = ref<IAgent[]>([]);
+const selectedAgent = ref<IAgent | null>(null);
 const activeTab = ref('role');
 const basicInfoDialogVisible = ref(false);
 const isCreating = ref(false);
@@ -323,7 +356,8 @@ const agentForm = reactive({
   systemPrompt: '',
   skills: [] as string[],
   tools: [] as string[],
-  models: [] as string[]
+  models: [] as string[],
+  subAgents: [] as string[]
 });
 
 const basicInfoForm = ref({
@@ -335,6 +369,7 @@ const basicInfoForm = ref({
 const skillsMap = reactive<Record<string, boolean>>({});
 const toolsMap = reactive<Record<string, boolean>>({});
 const modelsMap = reactive<Record<string, boolean>>({});
+const subAgentsMap = reactive<Record<string, boolean>>({});
 
 onMounted(async () => {
   await loadAgents();
@@ -388,12 +423,13 @@ const loadAllResources = async () => {
   }
 };
 
-const selectAgent = (agent: Agent) => {
+const selectAgent = (agent: IAgent) => {
   selectedAgent.value = agent;
   agentForm.systemPrompt = agent.systemPrompt || '';
   agentForm.skills = [...(agent.skills || [])];
   agentForm.tools = [...(agent.tools || [])];
   agentForm.models = [...(agent.models || [])];
+  agentForm.subAgents = [...(agent.subAgents || [])];
 
   // 更新映射
   updateMaps();
@@ -413,6 +449,11 @@ const updateMaps = () => {
   // Models map
   configuredModels.value.forEach(model => {
     modelsMap[model.id] = agentForm.models.includes(model.id);
+  });
+
+  // Sub-agents map
+  availableSubAgents.value.forEach(agent => {
+    subAgentsMap[agent.name] = agentForm.subAgents.includes(agent.name);
   });
 };
 
@@ -442,6 +483,21 @@ const toggleModel = (modelId: string, enabled: boolean) => {
     if (index > -1) agentForm.models.splice(index, 1);
   }
 };
+
+const toggleSubAgent = (agentName: string, enabled: boolean) => {
+  if (enabled && !agentForm.subAgents.includes(agentName)) {
+    agentForm.subAgents.push(agentName);
+  } else if (!enabled) {
+    const index = agentForm.subAgents.indexOf(agentName);
+    if (index > -1) agentForm.subAgents.splice(index, 1);
+  }
+};
+
+// 计算可用的子智能体（排除当前智能体）
+const availableSubAgents = computed(() => {
+  if (!selectedAgent.value) return [];
+  return agents.value.filter(agent => agent.name !== selectedAgent.value?.name);
+});
 
 const createNewAgent = () => {
   isCreating.value = true;
@@ -473,7 +529,7 @@ const saveBasicInfo = async () => {
   saving.value = true;
   try {
     if (isCreating.value) {
-      const newAgent: Agent = {
+      const newAgent: IAgent = {
         name: basicInfoForm.value.name,
         describe: basicInfoForm.value.describe,
         icon: basicInfoForm.value.icon,
@@ -523,7 +579,8 @@ const saveAgent = async () => {
       systemPrompt: agentForm.systemPrompt,
       skills: agentForm.skills,
       tools: agentForm.tools,
-      models: agentForm.models
+      models: agentForm.models,
+      subAgents: agentForm.subAgents
     };
 
     const res = await agentsApi.update(selectedAgent.value.name, updateData);
@@ -566,6 +623,19 @@ const deleteAgent = async () => {
       console.error('Failed to delete agent:', error);
       ElMessage.error(t('common.error'));
     }
+  }
+};
+
+const toggleAgentEnabled = async (name: string, enabled: boolean) => {
+  try {
+    const res = await agentsApi.disable(name, !enabled);
+    if (res.success) {
+      ElMessage.success(t(enabled ? 'agents.enabled_success' : 'agents.disabled_success'));
+      await loadAgents();
+    }
+  } catch (error) {
+    console.error('Failed to toggle agent:', error);
+    ElMessage.error(t('common.error'));
   }
 };
 
@@ -631,6 +701,14 @@ watch([availableSkills, availableTools, configuredModels], () => {
   border: 1px solid var(--el-color-primary-light-7);
 }
 
+.agent-item.is-disabled {
+  opacity: 0.5;
+}
+
+.agent-item.is-disabled .agent-item-name {
+  text-decoration: line-through;
+}
+
 .agent-item-info {
   flex: 1;
   min-width: 0;
@@ -694,6 +772,7 @@ watch([availableSkills, availableTools, configuredModels], () => {
 }
 
 .config-tabs {
+  margin-left: 20px;
   flex: 1;
   display: flex;
   flex-direction: column;

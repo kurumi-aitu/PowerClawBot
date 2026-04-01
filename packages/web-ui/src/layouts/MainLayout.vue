@@ -111,14 +111,12 @@ const isDark = computed(() => themeStore.isDark);
 const isCollapsed = ref(false);
 const version = ref('2026.03.31');
 
-// 连接状态计算
+// 连接状态计算（优先显示 HTTP 健康状态）
 const connectionStatus = computed(() => {
-  if (chatStore.isConnected && chatStore.httpHealthy) {
+  if (chatStore.httpHealthy) {
     return { text: t('status.connected'), color: '#67c23a', icon: '🟢' };
-  } else if (!chatStore.httpHealthy) {
-    return { text: t('status.disconnected'), color: '#f56c6c', icon: '🔴' };
   } else {
-    return { text: t('status.connecting'), color: '#e6a23c', icon: '🟡' };
+    return { text: t('status.disconnected'), color: '#f56c6c', icon: '🔴' };
   }
 });
 

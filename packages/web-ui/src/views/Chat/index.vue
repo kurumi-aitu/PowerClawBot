@@ -219,19 +219,15 @@ const formatTime = (timestamp: string) => {
 }
 
 .message.user {
-  background-color: #e3f2fd;
+  background-color: var(--el-color-primary-light-9);
 }
 
 .message.assistant {
-  background-color: #f5f5f5;
-}
-
-.dark .message.assistant {
-  background-color: #2d2d2d;
+  background-color: var(--el-fill-color-light);
 }
 
 .message.error {
-  background-color: #ffebee;
+  background-color: var(--el-color-error-light-9);
 }
 
 .message-header {

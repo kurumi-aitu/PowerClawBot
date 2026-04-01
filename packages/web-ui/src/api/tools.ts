@@ -12,5 +12,9 @@ export const toolsApi = {
 
     // 测试工具
     test: (toolName: string, args: any) =>
-        api.post<any, ApiResponse>('/tools/test', { toolName, args })
+        api.post<any, ApiResponse>('/tools/test', { toolName, args }),
+
+    // 禁用/启用工具
+    disable: (name: string, disabled: boolean) =>
+        api.post<any, ApiResponse>(`/tools/${name}/disable`, { disabled })
 };

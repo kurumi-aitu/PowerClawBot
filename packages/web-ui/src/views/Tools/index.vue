@@ -1,37 +1,196 @@
 <template>
   <div class="tools-container">
-    <el-table :data="tools">
-      <el-table-column prop="name" label="Name" />
-      <el-table-column prop="describe" label="Description" />
-      <el-table-column label="Actions" width="150">
-        <template #default="{ row }">
-          <el-button size="small" @click="testTool(row.name)">Test</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+    <div class="tools-header">
+      <h3>{{ t('tools.list') }}</h3>
+    </div>
+
+    <el-scrollbar class="tools-content">
+      <div class="config-grid">
+        <el-card
+          v-for="tool in tools"
+          :key="tool.name"
+          class="tool-card"
+          :class="{ 'is-disabled': tool.isEnabled === false }"
+          shadow="hover"
+        >
+          <div class="card-header">
+            <div class="card-info">
+              <div class="card-icon">
+                <el-icon><Tools /></el-icon>
+              </div>
+              <div class="card-text">
+                <h4 class="card-title">{{ tool.name }}</h4>
+                <p class="card-description">{{ tool.describe }}</p>
+              </div>
+            </div>
+            <div class="card-actions">
+              <el-switch
+                :model-value="tool.isEnabled !== false"
+                @change="(value: boolean) => toggleToolEnabled(tool.name, value)"
+              />
+            </div>
+          </div>
+          <div class="card-footer">
+            <el-button size="small" @click="testTool(tool.name)">
+              <el-icon><VideoPlay /></el-icon>
+              {{ t('tools.test') }}
+            </el-button>
+          </div>
+        </el-card>
+      </div>
+    </el-scrollbar>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { toolsApi } from '../../api/tools';
+import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
+import { Tools, VideoPlay } from '@element-plus/icons-vue';
+import { toolsApi } from '../../api/tools';
 import type { ITools } from '@xyxandwxx/common';
 
+const { t } = useI18n();
 const tools = ref<ITools[]>([]);
 
 onMounted(async () => {
-  const res = await toolsApi.getAll();
-  if (res.success && res.data) tools.value = res.data;
+  await loadTools();
 });
 
+const loadTools = async () => {
+  try {
+    const res = await toolsApi.getAll();
+    if (res.success && res.data) {
+      tools.value = res.data;
+    }
+  } catch (error) {
+    console.error('Failed to load tools:', error);
+    ElMessage.error(t('common.error'));
+  }
+};
+
+const toggleToolEnabled = async (name: string, enabled: boolean) => {
+  try {
+    const res = await toolsApi.disable(name, !enabled);
+    if (res.success) {
+      ElMessage.success(t(enabled ? 'tools.enabled_success' : 'tools.disabled_success'));
+      await loadTools();
+    }
+  } catch (error) {
+    console.error('Failed to toggle tool:', error);
+    ElMessage.error(t('common.error'));
+  }
+};
+
 const testTool = (name: string) => {
-  ElMessage.info(`Test tool: ${name} (to be implemented)`);
+  ElMessage.info(`${t('tools.test')}: ${name} (${t('tools.test_todo')})`);
 };
 </script>
 
 <style scoped>
 .tools-container {
-  padding: 20px;
+  padding: 24px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.tools-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.tools-header h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.tools-content {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.config-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.tool-card {
+  transition: all 0.3s ease;
+  border: 2px solid transparent;
+}
+
+.tool-card:hover {
+  transform: translateY(-2px);
+}
+
+.tool-card.is-disabled {
+  opacity: 0.5;
+}
+
+.tool-card.is-disabled .card-title {
+  text-decoration: line-through;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.card-info {
+  display: flex;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.card-icon {
+  font-size: 24px;
+  color: var(--el-color-success);
+  flex-shrink: 0;
+}
+
+.card-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.card-title {
+  margin: 0 0 4px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-description {
+  margin: 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-footer {
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
 }
 </style>

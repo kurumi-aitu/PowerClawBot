@@ -1,5 +1,19 @@
 <script setup lang="ts">
+import { onMounted, onUnmounted } from 'vue';
 import MainLayout from './layouts/MainLayout.vue';
+import { useChatStore } from './stores/chat';
+
+const chatStore = useChatStore();
+
+// 在应用启动时开始健康检查
+onMounted(() => {
+  chatStore.startHealthCheck();
+});
+
+// 应用销毁时停止健康检查
+onUnmounted(() => {
+  chatStore.stopHealthCheck();
+});
 </script>
 
 <template>
@@ -12,6 +26,26 @@ import MainLayout from './layouts/MainLayout.vue';
   --bg-secondary: #f5f5f5;
   --text-primary: #303133;
   --text-secondary: #606266;
+
+  /* Element Plus 变量 */
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #f5f5f5;
+  --el-bg-color-overlay: #ffffff;
+  --el-text-color-primary: #303133;
+  --el-text-color-regular: #606266;
+  --el-text-color-secondary: #909399;
+  --el-text-color-placeholder: #a8abb2;
+  --el-border-color: #dcdfe6;
+  --el-border-color-light: #e4e7ed;
+  --el-border-color-lighter: #ebeef5;
+  --el-border-color-extra-light: #f2f6fc;
+  --el-fill-color: #f0f2f5;
+  --el-fill-color-light: #f5f7fa;
+  --el-fill-color-lighter: #fafafa;
+  --el-fill-color-extra-light: #fafcff;
+  --el-fill-color-dark: #ebedf0;
+  --el-fill-color-darker: #e6e8eb;
+  --el-fill-color-blank: #ffffff;
 }
 
 .dark {
@@ -19,6 +53,26 @@ import MainLayout from './layouts/MainLayout.vue';
   --bg-secondary: #2d2d2d;
   --text-primary: #ffffff;
   --text-secondary: #d0d0d0;
+
+  /* Element Plus 暗色主题变量 */
+  --el-bg-color: #1f1f1f;
+  --el-bg-color-page: #141414;
+  --el-bg-color-overlay: #1d1e1f;
+  --el-text-color-primary: #e5eaf3;
+  --el-text-color-regular: #cfd3dc;
+  --el-text-color-secondary: #a3a6ad;
+  --el-text-color-placeholder: #8d9095;
+  --el-border-color: #4c4d4f;
+  --el-border-color-light: #414243;
+  --el-border-color-lighter: #363637;
+  --el-border-color-extra-light: #2b2b2c;
+  --el-fill-color: #303030;
+  --el-fill-color-light: #262727;
+  --el-fill-color-lighter: #1d1d1d;
+  --el-fill-color-extra-light: #191919;
+  --el-fill-color-dark: #39393a;
+  --el-fill-color-darker: #424243;
+  --el-fill-color-blank: #000000;
 }
 
 * {
