@@ -10,7 +10,7 @@ export interface KnowledgeRagConfig {
     /**
      * 嵌入模式
      */
-    embeddingMode : 'openai' | 'local' | 'modelscope';
+    embeddingMode : 'openai' | 'local' | 'modelscope' | 'huggingface';
 
 
     /**
