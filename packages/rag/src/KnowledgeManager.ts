@@ -290,16 +290,62 @@ export class KnowledgeManager implements IKnowledgeManager {
 
         return knowledge;
     }
-    async listKnowledge(): Promise<IKnowledgeMate[]> {
-        throw new Error('Method not implemented.');
+    async getKnowledge(knowledgeId: string): Promise<IKnowledgeMate> {
+        // 初始化数据库
+        await this.init();
+
+        if (!knowledgeId || knowledgeId.trim() === '') {
+            throw new InvalidKnowledgeError('Knowledge ID is required');
+        }
+
+        try {
+            const results = await this.knowledgeTable!
+                .search()
+                .filter(`id = '${knowledgeId}'`)
+                .limit(1)
+                .execute();
+
+            if (!results || results.length === 0) {
+                throw new KnowledgeNotFoundError(knowledgeId);
+            }
+
+            return this.parseKnowledgeRecord(results[0]);
+        } catch (error) {
+            if (error instanceof KnowledgeNotFoundError) {
+                throw error;
+            }
+            throw new DatabaseError(`Failed to get knowledge: ${error}`);
+        }
     }
+
+    async listKnowledge(): Promise<IKnowledgeMate[]> {
+        // 初始化数据库
+        await this.init();
+
+        try {
+            const results = await this.knowledgeTable!
+                .search()
+                .limit(1000) // 限制返回数量
+                .execute();
+
+            if (!results || results.length === 0) {
+                return [];
+            }
+
+            // 转换并按 updatedAt 降序排序
+            const knowledges = results.map(record => this.parseKnowledgeRecord(record));
+            knowledges.sort((a, b) => b.updatedAt - a.updatedAt);
+
+            return knowledges;
+        } catch (error) {
+            throw new DatabaseError(`Failed to list knowledge: ${error}`);
+        }
+    }
+
     async deleteKnowledge(knowledgeId: string): Promise<void> {
         throw new Error('Method not implemented.');
     }
     async updateKnowledge(knowledge: IKnowledgeMate): Promise<IKnowledgeMate> {
-        throw new Error('Method not implemented.');
-    }
-    async getKnowledge(knowledgeId: string): Promise<IKnowledgeMate> {
         throw new Error('Method not implemented.');
     }
     async queryKnowledges(query: string): Promise<IKnowledgeMateSlice[]> {
