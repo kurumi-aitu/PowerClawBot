@@ -55,6 +55,10 @@
               <el-icon><Edit /></el-icon>
               {{ t('common.edit') }}
             </el-button>
+            <el-button type="primary" @click="saveAgent" :loading="saving">
+              <el-icon><Check /></el-icon>
+              {{ t('common.save') }}
+            </el-button>
             <el-button
               v-if="selectedAgent.name !== 'main'"
               type="danger"
@@ -74,12 +78,6 @@
                 v-model="agentForm.systemPrompt"
                 :placeholder="t('agents.role_placeholder')"
               />
-              <div class="tab-actions">
-                <el-button type="primary" @click="saveAgent" :loading="saving">
-                  <el-icon><Check /></el-icon>
-                  {{ t('common.save') }}
-                </el-button>
-              </div>
             </div>
           </el-tab-pane>
 
@@ -119,12 +117,6 @@
                   </div>
                 </template>
               </el-skeleton>
-              <div class="tab-actions">
-                <el-button type="primary" @click="saveAgent" :loading="saving">
-                  <el-icon><Check /></el-icon>
-                  {{ t('common.save') }}
-                </el-button>
-              </div>
             </div>
           </el-tab-pane>
 
@@ -164,12 +156,6 @@
                   </div>
                 </template>
               </el-skeleton>
-              <div class="tab-actions">
-                <el-button type="primary" @click="saveAgent" :loading="saving">
-                  <el-icon><Check /></el-icon>
-                  {{ t('common.save') }}
-                </el-button>
-              </div>
             </div>
           </el-tab-pane>
 
@@ -191,12 +177,6 @@
                   </div>
                 </template>
               </el-skeleton>
-              <div class="tab-actions">
-                <el-button type="primary" @click="saveAgent" :loading="saving">
-                  <el-icon><Check /></el-icon>
-                  {{ t('common.save') }}
-                </el-button>
-              </div>
             </div>
           </el-tab-pane>
 
@@ -231,12 +211,6 @@
                   :disabled="agentForm.allowAllAgents"
                   @update:model-value="toggleSubAgent(agent.name, $event)"
                 />
-              </div>
-              <div class="tab-actions">
-                <el-button type="primary" @click="saveAgent" :loading="saving">
-                  <el-icon><Check /></el-icon>
-                  {{ t('common.save') }}
-                </el-button>
               </div>
             </div>
           </el-tab-pane>
@@ -864,14 +838,6 @@ watch([availableSkills, availableTools, configuredModels], () => {
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 16px;
   margin-bottom: 24px;
-}
-
-.tab-actions {
-  margin-top: 24px;
-  padding-top: 24px;
-  border-top: 1px solid var(--el-border-color);
-  display: flex;
-  justify-content: flex-end;
 }
 
 .overview-content {
