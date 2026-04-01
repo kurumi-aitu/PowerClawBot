@@ -97,7 +97,7 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
      * @returns 工具执行结果
      */
     async callTool(toolName: string, args: Map<string, any>): Promise<string> {
-        const tools = await this.agent?.getTools(this.toolsManager!);
+        const tools = await this.toolsManager!.getTools(this.agent!);
         if(!tools) {
             return `未找到工具 : ${toolName}`;
         }
