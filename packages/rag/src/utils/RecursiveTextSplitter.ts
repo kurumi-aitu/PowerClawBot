@@ -135,10 +135,35 @@ export class RecursiveTextSplitter {
     }
 
     /**
-     * 合并小块并添加重叠（待实现）
+     * 合并小块并添加重叠
+     * @param splits 初始分割结果
+     * @returns 添加重叠后的文本块
      */
     private mergeSplits(splits: string[]): string[] {
-        // 占位实现
-        return splits;
+        if (splits.length === 0) {
+            return [];
+        }
+
+        if (this.chunkOverlap === 0) {
+            return splits;
+        }
+
+        const result: string[] = [];
+
+        for (let i = 0; i < splits.length; i++) {
+            let chunk = splits[i];
+
+            // 如果不是第一个块，添加前一个块的尾部作为重叠
+            if (i > 0 && this.chunkOverlap > 0) {
+                const prevChunk = splits[i - 1];
+                const overlapStart = Math.max(0, prevChunk.length - this.chunkOverlap);
+                const overlap = prevChunk.slice(overlapStart);
+                chunk = overlap + chunk;
+            }
+
+            result.push(chunk);
+        }
+
+        return result;
     }
 }
