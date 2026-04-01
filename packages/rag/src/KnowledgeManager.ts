@@ -10,7 +10,7 @@ import {
 } from "@xyxandwxx/common";
 import { autoWired, paramInject } from '@xyxandwxx/autofac';
 import { v4 as uuidv4 } from "uuid";
-import { connect, Connection, Table } from "vectordb";
+import { connect, Connection, Table } from "@lancedb/lancedb";
 import { RecursiveTextSplitter } from "./utils/RecursiveTextSplitter";
 import { computeHash } from "./utils/hash";
 import {
@@ -72,8 +72,8 @@ export class KnowledgeManager implements IKnowledgeManager {
 
         // 创建文本分割器
         this.textSplitter = new RecursiveTextSplitter(
-            this.knowledgeRagConfig.chunkSize,
-            this.knowledgeRagConfig.chunkOverlap
+            this.knowledgeRagConfig.chunkSize ?? 1000,
+            this.knowledgeRagConfig.chunkOverlap ?? 200
         );
     }
 
@@ -81,17 +81,17 @@ export class KnowledgeManager implements IKnowledgeManager {
      * 验证配置参数
      */
     private validateConfig(): void {
-        if (this.knowledgeRagConfig.topK <= 0) {
+        if ((this.knowledgeRagConfig.topK ?? 0) <= 0) {
             throw new InvalidKnowledgeError('topK must be greater than 0');
         }
-        if (this.knowledgeRagConfig.confidenceThreshold < 0 ||
-            this.knowledgeRagConfig.confidenceThreshold > 1) {
+        if ((this.knowledgeRagConfig.confidenceThreshold ?? 0) < 0 ||
+            (this.knowledgeRagConfig.confidenceThreshold ?? 1) > 1) {
             throw new InvalidKnowledgeError('confidenceThreshold must be between 0 and 1');
         }
-        if (this.knowledgeRagConfig.chunkSize <= 0) {
+        if ((this.knowledgeRagConfig.chunkSize ?? 0) <= 0) {
             throw new InvalidKnowledgeError('chunkSize must be greater than 0');
         }
-        if (this.knowledgeRagConfig.chunkOverlap < 0) {
+        if ((this.knowledgeRagConfig.chunkOverlap ?? 0) < 0) {
             throw new InvalidKnowledgeError('chunkOverlap cannot be negative');
         }
     }
@@ -200,7 +200,7 @@ export class KnowledgeManager implements IKnowledgeManager {
 
         // 检查 ID 是否已存在
         try {
-            const existing = await this.knowledgeTable!
+            const existing = await (this.knowledgeTable! as any)
                 .search()
                 .filter(`id = '${knowledge.id}'`)
                 .limit(1)
@@ -299,7 +299,7 @@ export class KnowledgeManager implements IKnowledgeManager {
         }
 
         try {
-            const results = await this.knowledgeTable!
+            const results = await (this.knowledgeTable! as any)
                 .search()
                 .filter(`id = '${knowledgeId}'`)
                 .limit(1)
@@ -323,7 +323,7 @@ export class KnowledgeManager implements IKnowledgeManager {
         await this.init();
 
         try {
-            const results = await this.knowledgeTable!
+            const results = await (this.knowledgeTable! as any)
                 .search()
                 .limit(1000) // 限制返回数量
                 .execute();
@@ -333,8 +333,8 @@ export class KnowledgeManager implements IKnowledgeManager {
             }
 
             // 转换并按 updatedAt 降序排序
-            const knowledges = results.map(record => this.parseKnowledgeRecord(record));
-            knowledges.sort((a, b) => b.updatedAt - a.updatedAt);
+            const knowledges = results.map((record: any) => this.parseKnowledgeRecord(record));
+            knowledges.sort((a: IKnowledgeMate, b: IKnowledgeMate) => b.updatedAt - a.updatedAt);
 
             return knowledges;
         } catch (error) {
@@ -389,7 +389,7 @@ export class KnowledgeManager implements IKnowledgeManager {
         let existingKnowledge: IKnowledgeMate;
         let existingRecord: any;
         try {
-            const results = await this.knowledgeTable!
+            const results = await (this.knowledgeTable! as any)
                 .search()
                 .filter(`id = '${knowledge.id}'`)
                 .limit(1)
@@ -465,7 +465,7 @@ export class KnowledgeManager implements IKnowledgeManager {
         // 获取现有切片
         let existingSlices: any[];
         try {
-            existingSlices = await this.sliceTable!
+            existingSlices = await (this.sliceTable! as any)
                 .search()
                 .filter(`knowledgeId = '${knowledge.id}'`)
                 .limit(10000)
@@ -588,9 +588,9 @@ export class KnowledgeManager implements IKnowledgeManager {
 
         // 执行向量搜索
         try {
-            const results = await this.sliceTable!
+            const results = await (this.sliceTable! as any)
                 .search(queryVector)
-                .limit(this.knowledgeRagConfig.topK)
+                .limit(this.knowledgeRagConfig.topK ?? 5)
                 .execute();
 
             if (!results || results.length === 0) {
@@ -599,11 +599,11 @@ export class KnowledgeManager implements IKnowledgeManager {
 
             // 转换结果并过滤低置信度
             const slices = results
-                .map(record => {
+                .map((record: any) => {
                     const distance = record._distance || 0;
                     return this.parseSliceRecord(record, distance);
                 })
-                .filter(slice => slice.confidence >= this.knowledgeRagConfig.confidenceThreshold);
+                .filter((slice: IKnowledgeMateSlice) => slice.confidence >= (this.knowledgeRagConfig.confidenceThreshold ?? 0.7));
 
             return slices;
         } catch (error) {
