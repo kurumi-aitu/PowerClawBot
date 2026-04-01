@@ -244,9 +244,10 @@ export class AgentManager implements IAgentManager {
 
             // 设置为禁用状态
             agent.isEnabled = isEnabled;
-
-            // 添加到内存缓存的禁用列表（去重）
-            if (!this.disabledAgents.includes(agentName)) {
+            
+            if(isEnabled && this.disabledAgents.includes(agentName)) {
+                this.disabledAgents = this.disabledAgents.filter(name => name !== agentName);
+            } else if(!isEnabled && !this.disabledAgents.includes(agentName)) {
                 this.disabledAgents.push(agentName);
             }
 

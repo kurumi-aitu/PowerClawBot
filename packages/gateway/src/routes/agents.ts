@@ -116,8 +116,24 @@ router.put('/:name', async (req: Request, res: Response) => {
             return;
         }
 
+        // 合并更新数据，确保包含 name 字段和所有必要的字段
+        const updateData: IAgent = {
+            name: name as string,
+            describe: agentData.describe ?? existingAgent.describe,
+            systemPrompt: agentData.systemPrompt ?? existingAgent.systemPrompt,
+            models: agentData.models ?? existingAgent.models,
+            temperature: agentData.temperature ?? existingAgent.temperature,
+            tools: agentData.tools ?? existingAgent.tools,
+            skills: agentData.skills ?? existingAgent.skills,
+            subAgents: agentData.subAgents ?? existingAgent.subAgents,
+            icon: agentData.icon ?? existingAgent.icon,
+            allowAllAgents: agentData.allowAllAgents ?? existingAgent.allowAllAgents,
+            allowAllTools: agentData.allowAllTools ?? existingAgent.allowAllTools,
+            allowAllSkills: agentData.allowAllSkills ?? existingAgent.allowAllSkills,
+        };
+
         // 调用 AgentManager 更新智能体（同时更新内存和文件系统）
-        const result = await agentManager?.updateAgent(agentData as IAgent);
+        const result = await agentManager?.updateAgent(updateData);
 
         res.json({
             success: true,
