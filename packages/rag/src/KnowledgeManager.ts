@@ -343,7 +343,36 @@ export class KnowledgeManager implements IKnowledgeManager {
     }
 
     async deleteKnowledge(knowledgeId: string): Promise<void> {
-        throw new Error('Method not implemented.');
+        // 初始化数据库
+        await this.init();
+
+        if (!knowledgeId || knowledgeId.trim() === '') {
+            throw new InvalidKnowledgeError('Knowledge ID is required');
+        }
+
+        // 验证知识库是否存在
+        try {
+            await this.getKnowledge(knowledgeId);
+        } catch (error) {
+            if (error instanceof KnowledgeNotFoundError) {
+                throw error;
+            }
+            throw new DatabaseError(`Failed to verify knowledge existence: ${error}`);
+        }
+
+        // 先删除切片
+        try {
+            await this.sliceTable!.delete(`knowledgeId = '${knowledgeId}'`);
+        } catch (error) {
+            throw new DatabaseError(`Failed to delete slices: ${error}`);
+        }
+
+        // 再删除知识库
+        try {
+            await this.knowledgeTable!.delete(`id = '${knowledgeId}'`);
+        } catch (error) {
+            throw new DatabaseError(`Failed to delete knowledge: ${error}`);
+        }
     }
     async updateKnowledge(knowledge: IKnowledgeMate): Promise<IKnowledgeMate> {
         throw new Error('Method not implemented.');
