@@ -11,12 +11,14 @@
     "rag",
     "knowledge-base",
     "nodejs",
-    "typescript"
+    "typescript",
+    "lancedb"
   ],
   "author": "xyxandwxx",
   "license": "ISC",
   "packageManager": "pnpm@10.31.0",
   "dependencies": {
+    "@lancedb/lancedb": "^0.4.0",
     "openai": "^4.68.0",
     "uuid": "^9.0.0"
   },
