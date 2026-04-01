@@ -3,7 +3,10 @@
 ## 技术栈
 - nodejs
 - typescript
-- LanceDB 
+- LanceDB  向量数据库
+
+## 注意
+- 使用现有的 textEmbedding 字段来进行文本到向量的映射
 
 ## 功能
 - 知识库体系
