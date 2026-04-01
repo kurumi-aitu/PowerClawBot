@@ -233,9 +233,13 @@ class ModelScopeEmbedding(EmbeddingProvider):
     def embed(self, text: str) -> List[float]:
         """使用 ModelScope 生成向量"""
         try:
+            # 确保文本是有效的字符串
+            if not isinstance(text, str):
+                text = str(text)
+
             # 编码文本
             inputs = self.tokenizer(
-                text,
+                [text],  # 传入列表格式
                 return_tensors='pt',
                 padding=True,
                 truncation=True,

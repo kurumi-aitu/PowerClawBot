@@ -9,6 +9,7 @@ import json
 import logging
 from typing import Optional
 from jsonrpcserver import Success, Error, method, serve, Result
+from oslash.either import Right, Left
 from embedding import EmbeddingProvider
 from vector import validate_embedding
 
@@ -113,6 +114,10 @@ def start_stdio_server(provider: EmbeddingProvider):
     logger.info(f"模型: {provider.model_name}")
 
     # 主循环：读取 stdin，处理请求，输出到 stdout
+    # 确保 stdin 使用 UTF-8 编码
+    sys.stdin.reconfigure(encoding='utf-8')
+    sys.stdout.reconfigure(encoding='utf-8')
+
     while True:
         try:
             # 从 stdin 读取一行
@@ -168,18 +173,24 @@ def start_stdio_server(provider: EmbeddingProvider):
                     result = embed(text)
 
                     # 构造响应
-                    if isinstance(result, Success):
+                    # Success 返回 Right (Either 的成功类型)
+                    # Error 返回 Left (Either 的错误类型)
+                    if isinstance(result, Right):
+                        # Success 对象，_value 包含 SuccessResult
+                        success_result = result._value
                         response = {
                             "jsonrpc": "2.0",
-                            "result": result.result,
+                            "result": success_result.result,
                             "id": request_id
                         }
-                    elif isinstance(result, Error):
+                    elif isinstance(result, Left):
+                        # Error 对象，_error 包含 ErrorResult
+                        error_result = result._error
                         response = {
                             "jsonrpc": "2.0",
                             "error": {
-                                "code": result.code,
-                                "message": result.message
+                                "code": error_result.code,
+                                "message": error_result.message
                             },
                             "id": request_id
                         }
