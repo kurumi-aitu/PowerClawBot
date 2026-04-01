@@ -8,6 +8,7 @@
 import argparse
 import logging
 import sys
+from pathlib import Path
 from typing import NoReturn
 
 from embedding import create_embedding_provider
@@ -63,6 +64,9 @@ def parse_arguments() -> argparse.Namespace:
 
   # 使用魔搭社区模型
   python main.py --embedding-mode modelscope --model-name damo/nlp_corom_sentence-embedding_chinese-base
+
+  # 指定根目录（所有缓存和日志文件都存放在此）
+  python main.py --embedding-mode local --root-dir /path/to/cache
         """
     )
 
@@ -104,6 +108,13 @@ def parse_arguments() -> argparse.Namespace:
         help="日志文件路径。默认: embedding_service.log"
     )
 
+    parser.add_argument(
+        "--root-dir",
+        type=str,
+        default="",
+        help="根目录，所有下载内容和生成的文件都存放在此目录。默认: main.py 所在目录的 .cache 子目录"
+    )
+
     return parser.parse_args()
 
 
@@ -112,14 +123,28 @@ def main() -> NoReturn:
     # 解析参数
     args = parse_arguments()
 
+    # 处理 root_dir
+    if args.root_dir:
+        root_dir = Path(args.root_dir)
+    else:
+        # 默认使用 main.py 所在目录的 .cache 子目录
+        root_dir = Path(__file__).parent / ".cache"
+
+    # 确保 root_dir 存在
+    root_dir.mkdir(parents=True, exist_ok=True)
+
+    # 处理日志文件路径（相对于 root_dir）
+    log_file = root_dir / args.log_file
+
     # 配置日志
-    setup_logging(args.log_file, args.log_level)
+    setup_logging(str(log_file), args.log_level)
     logger = logging.getLogger(__name__)
 
     try:
         logger.info("=" * 60)
         logger.info("文本向量映射服务启动")
         logger.info("=" * 60)
+        logger.info(f"根目录: {root_dir.absolute()}")
         logger.info(f"嵌入模式: {args.embedding_mode}")
         logger.info(f"模型名称: {args.model_name}")
         logger.info(f"API 密钥: {'已设置' if args.api_key else '未设置'}")
@@ -129,7 +154,8 @@ def main() -> NoReturn:
         provider = create_embedding_provider(
             mode=args.embedding_mode,
             model_name=args.model_name,
-            api_key=args.api_key if args.api_key else None
+            api_key=args.api_key if args.api_key else None,
+            cache_dir=str(root_dir)
         )
 
         logger.info(f"嵌入提供者创建成功: {provider.__class__.__name__}")

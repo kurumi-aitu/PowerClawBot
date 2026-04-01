@@ -18,16 +18,18 @@ logger = logging.getLogger(__name__)
 class EmbeddingProvider(ABC):
     """嵌入提供者抽象基类"""
 
-    def __init__(self, model_name: str, api_key: Optional[str] = None):
+    def __init__(self, model_name: str, api_key: Optional[str] = None, cache_dir: Optional[str] = None):
         """
         初始化嵌入提供者
 
         Args:
             model_name: 模型名称
             api_key: API 密钥（可选）
+            cache_dir: 缓存目录（可选）
         """
         self.model_name = model_name
         self.api_key = api_key
+        self.cache_dir = cache_dir
 
     @abstractmethod
     def embed(self, text: str) -> List[float]:
@@ -56,12 +58,17 @@ class EmbeddingProvider(ABC):
 class LocalEmbedding(EmbeddingProvider):
     """本地 sentence-transformers 嵌入提供者"""
 
-    def __init__(self, model_name: str, api_key: Optional[str] = None):
-        super().__init__(model_name, api_key)
+    def __init__(self, model_name: str, api_key: Optional[str] = None, cache_dir: Optional[str] = None):
+        super().__init__(model_name, api_key, cache_dir)
         try:
             from sentence_transformers import SentenceTransformer
             logger.info(f"加载本地模型: {model_name}")
-            self.model = SentenceTransformer(model_name)
+            # 如果提供了 cache_dir，则使用它作为模型缓存目录
+            if cache_dir:
+                logger.info(f"使用缓存目录: {cache_dir}")
+                self.model = SentenceTransformer(model_name, cache_folder=cache_dir)
+            else:
+                self.model = SentenceTransformer(model_name)
             logger.info("本地模型加载成功")
         except Exception as e:
             logger.error(f"本地模型加载失败: {str(e)}")
@@ -85,8 +92,8 @@ class LocalEmbedding(EmbeddingProvider):
 class OpenAIEmbedding(EmbeddingProvider):
     """OpenAI API 嵌入提供者"""
 
-    def __init__(self, model_name: str, api_key: Optional[str] = None):
-        super().__init__(model_name, api_key)
+    def __init__(self, model_name: str, api_key: Optional[str] = None, cache_dir: Optional[str] = None):
+        super().__init__(model_name, api_key, cache_dir)
         try:
             from openai import OpenAI
             if not api_key:
@@ -128,15 +135,21 @@ class OpenAIEmbedding(EmbeddingProvider):
 class HuggingFaceEmbedding(EmbeddingProvider):
     """Hugging Face transformers 嵌入提供者"""
 
-    def __init__(self, model_name: str, api_key: Optional[str] = None):
-        super().__init__(model_name, api_key)
+    def __init__(self, model_name: str, api_key: Optional[str] = None, cache_dir: Optional[str] = None):
+        super().__init__(model_name, api_key, cache_dir)
         try:
             from transformers import AutoModel, AutoTokenizer
             import torch
 
             logger.info(f"加载 Hugging Face 模型: {model_name}")
-            self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-            self.model = AutoModel.from_pretrained(model_name)
+            # 如果提供了 cache_dir，则使用它作为模型缓存目录
+            if cache_dir:
+                logger.info(f"使用缓存目录: {cache_dir}")
+                self.tokenizer = AutoTokenizer.from_pretrained(model_name, cache_dir=cache_dir)
+                self.model = AutoModel.from_pretrained(model_name, cache_dir=cache_dir)
+            else:
+                self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+                self.model = AutoModel.from_pretrained(model_name)
             self.torch = torch
 
             # 获取模型配置以确定向量维度
@@ -181,15 +194,33 @@ class HuggingFaceEmbedding(EmbeddingProvider):
 class ModelScopeEmbedding(EmbeddingProvider):
     """魔搭社区 ModelScope 嵌入提供者"""
 
-    def __init__(self, model_name: str, api_key: Optional[str] = None):
-        super().__init__(model_name, api_key)
+    def __init__(self, model_name: str, api_key: Optional[str] = None, cache_dir: Optional[str] = None):
+        super().__init__(model_name, api_key, cache_dir)
         try:
+            import sys
+            import os
             from modelscope import AutoModel, AutoTokenizer
             import torch
 
             logger.info(f"加载 ModelScope 模型: {model_name}")
-            self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-            self.model = AutoModel.from_pretrained(model_name)
+
+            # 重定向 stdout 到 stderr，防止 ModelScope 的下载信息污染 JSON-RPC 通信
+            original_stdout = sys.stdout
+            sys.stdout = sys.stderr
+
+            try:
+                # 如果提供了 cache_dir，则使用它作为模型缓存目录
+                if cache_dir:
+                    logger.info(f"使用缓存目录: {cache_dir}")
+                    self.tokenizer = AutoTokenizer.from_pretrained(model_name, cache_dir=cache_dir)
+                    self.model = AutoModel.from_pretrained(model_name, cache_dir=cache_dir)
+                else:
+                    self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+                    self.model = AutoModel.from_pretrained(model_name)
+            finally:
+                # 恢复 stdout
+                sys.stdout = original_stdout
+
             self.torch = torch
 
             # 获取模型配置以确定向量维度
@@ -234,7 +265,8 @@ class ModelScopeEmbedding(EmbeddingProvider):
 def create_embedding_provider(
     mode: str,
     model_name: str,
-    api_key: Optional[str] = None
+    api_key: Optional[str] = None,
+    cache_dir: Optional[str] = None
 ) -> EmbeddingProvider:
     """
     工厂函数：根据模式创建对应的嵌入提供者
@@ -243,6 +275,7 @@ def create_embedding_provider(
         mode: 嵌入模式 (local, openai, huggingface, modelscope)
         model_name: 模型名称
         api_key: API 密钥（可选）
+        cache_dir: 缓存目录（可选）
 
     Returns:
         嵌入提供者实例
@@ -253,13 +286,13 @@ def create_embedding_provider(
     mode = mode.lower()
 
     if mode == "local":
-        return LocalEmbedding(model_name, api_key)
+        return LocalEmbedding(model_name, api_key, cache_dir)
     elif mode == "openai":
-        return OpenAIEmbedding(model_name, api_key)
+        return OpenAIEmbedding(model_name, api_key, cache_dir)
     elif mode in ["huggingface", "hangface"]:  # 兼容旧的拼写
-        return HuggingFaceEmbedding(model_name, api_key)
+        return HuggingFaceEmbedding(model_name, api_key, cache_dir)
     elif mode == "modelscope":
-        return ModelScopeEmbedding(model_name, api_key)
+        return ModelScopeEmbedding(model_name, api_key, cache_dir)
     else:
         raise ValueError(
             f"不支持的嵌入模式: {mode}. "
