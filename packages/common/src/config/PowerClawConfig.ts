@@ -36,10 +36,14 @@ export class PowerClawConfig {
      * 知识检索配置
      */
     public knowledgeRagConfig : KnowledgeRagConfig = {
-        chromaUrl: 'http://localhost:8000',
+        dbPath: path.join(os.homedir(), '.power-claw-bot', 'lancedb'),
         embeddingMode: 'openai',
         modelName: 'text-embedding-ada-002',
         openaiApiKey: '',
+        topK: 5,
+        confidenceThreshold: 0.7,
+        chunkSize: 1000,
+        chunkOverlap: 200
     };
 
     /**
