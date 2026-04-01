@@ -378,6 +378,45 @@ export class KnowledgeManager implements IKnowledgeManager {
         throw new Error('Method not implemented.');
     }
     async queryKnowledges(query: string): Promise<IKnowledgeMateSlice[]> {
-        throw new Error('Method not implemented.');
+        // 初始化数据库
+        await this.init();
+
+        // 验证输入和向量化服务
+        if (!query || query.trim() === '') {
+            return [];
+        }
+        this.validateEmbedding();
+
+        // 生成查询向量
+        let queryVector: number[];
+        try {
+            queryVector = await this.textEmbedding!.embed(query);
+        } catch (error) {
+            throw new EmbeddingError(`Failed to generate query embedding: ${error}`);
+        }
+
+        // 执行向量搜索
+        try {
+            const results = await this.sliceTable!
+                .search(queryVector)
+                .limit(this.knowledgeRagConfig.topK)
+                .execute();
+
+            if (!results || results.length === 0) {
+                return [];
+            }
+
+            // 转换结果并过滤低置信度
+            const slices = results
+                .map(record => {
+                    const distance = record._distance || 0;
+                    return this.parseSliceRecord(record, distance);
+                })
+                .filter(slice => slice.confidence >= this.knowledgeRagConfig.confidenceThreshold);
+
+            return slices;
+        } catch (error) {
+            throw new DatabaseError(`Failed to query knowledge: ${error}`);
+        }
     }
 }
