@@ -1,21 +1,260 @@
 import { paramInject } from '@xyxandwxx/autofac';
 import { ITextEmbedding, PowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
+import { spawn, ChildProcess } from 'child_process';
+import * as path from 'path';
+import { EventEmitter } from 'events';
 
+/**
+ * JSON-RPC 请求格式
+ */
+interface JsonRpcRequest {
+    jsonrpc: '2.0';
+    method: string;
+    params: Record<string, any>;
+    id: number;
+}
 
+/**
+ * JSON-RPC 响应格式
+ */
+interface JsonRpcResponse {
+    jsonrpc: '2.0';
+    result?: any;
+    error?: {
+        code: number;
+        message: string;
+    };
+    id: number;
+}
+
+/**
+ * 文本向量转换实现类
+ * 通过 JSON-RPC 协议调用 Python 后端进行文本向量化
+ */
 export class TextEmbedding implements ITextEmbedding {
+    private pythonProcess: ChildProcess | null = null;
+    private requestId = 0;
+    private pendingRequests = new Map<number, {
+        resolve: (value: any) => void;
+        reject: (error: Error) => void;
+    }>();
+    private buffer = '';
+    private isInitialized = false;
+    private initPromise: Promise<void> | null = null;
+    private eventEmitter = new EventEmitter();
 
     constructor(@paramInject(powerClawConfigId) private config: PowerClawConfig) {
-
+        this.eventEmitter.setMaxListeners(100);
     }
 
+    /**
+     * 初始化 Python 进程
+     */
+    private async initialize(): Promise<void> {
+        if (this.isInitialized) {
+            return;
+        }
 
-    embed(text: string): Promise<number[]> {
+        if (this.initPromise) {
+            return this.initPromise;
+        }
 
+        this.initPromise = this._doInitialize();
+        return this.initPromise;
     }
 
-    embeds(texts: string[]): Promise<number[][]> {
+    private async _doInitialize(): Promise<void> {
+        const ragConfig = this.config.knowledgeRagConfig;
 
+        if (!ragConfig.stdioConfig) {
+            throw new Error('stdioConfig is not configured in knowledgeRagConfig');
+        }
+
+        const { runAs, args, executePath, PATH } = ragConfig.stdioConfig;
+
+        // 构建命令参数
+        const spawnArgs = [
+            executePath,
+            '--embedding-mode', ragConfig.embeddingMode,
+            '--model-name', ragConfig.modelName,
+            ...args
+        ];
+
+        // 如果是 OpenAI 模式，添加 API Key
+        if (ragConfig.embeddingMode === 'openai' && ragConfig.openaiApiKey) {
+            spawnArgs.push('--api-key', ragConfig.openaiApiKey);
+        }
+
+        // 设置环境变量
+        const env = { ...process.env };
+        if (PATH) {
+            env.PATH = `${PATH}${path.delimiter}${env.PATH || ''}`;
+        }
+
+        // 启动 Python 进程
+        const command = runAs === 'python' ? (PATH || 'python') : 'node';
+        this.pythonProcess = spawn(command, spawnArgs, {
+            env,
+            stdio: ['pipe', 'pipe', 'pipe']
+        });
+
+        // 监听 stdout 数据
+        if (this.pythonProcess.stdout) {
+            this.pythonProcess.stdout.on('data', (data: Buffer) => {
+                this.handleStdoutData(data);
+            });
+        }
+
+        // 监听 stderr 错误日志（不影响主流程）
+        if (this.pythonProcess.stderr) {
+            this.pythonProcess.stderr.on('data', (data: Buffer) => {
+                console.error('[Python stderr]:', data.toString());
+            });
+        }
+
+        // 监听进程退出
+        this.pythonProcess.on('exit', (code, signal) => {
+            console.error(`Python process exited with code ${code}, signal ${signal}`);
+            this.cleanup();
+        });
+
+        // 监听错误
+        this.pythonProcess.on('error', (error) => {
+            console.error('Python process error:', error);
+            this.cleanup();
+        });
+
+        // 等待进程启动（简单的延迟）
+        await new Promise(resolve => setTimeout(resolve, 1000));
+
+        this.isInitialized = true;
     }
- 
+
+    /**
+     * 处理 stdout 数据
+     */
+    private handleStdoutData(data: Buffer): void {
+        this.buffer += data.toString();
+
+        // 按行分割并处理
+        const lines = this.buffer.split('\n');
+        // 保留最后一个不完整的行
+        this.buffer = lines.pop() || '';
+
+        for (const line of lines) {
+            const trimmedLine = line.trim();
+            if (!trimmedLine) continue;
+
+            try {
+                const response: JsonRpcResponse = JSON.parse(trimmedLine);
+                this.handleResponse(response);
+            } catch (error) {
+                console.error('Failed to parse JSON-RPC response:', trimmedLine, error);
+            }
+        }
+    }
+
+    /**
+     * 处理 JSON-RPC 响应
+     */
+    private handleResponse(response: JsonRpcResponse): void {
+        const pending = this.pendingRequests.get(response.id);
+        if (!pending) {
+            console.warn('Received response for unknown request ID:', response.id);
+            return;
+        }
+
+        this.pendingRequests.delete(response.id);
+
+        if (response.error) {
+            pending.reject(new Error(`JSON-RPC Error ${response.error.code}: ${response.error.message}`));
+        } else {
+            pending.resolve(response.result);
+        }
+    }
+
+    /**
+     * 发送 JSON-RPC 请求
+     */
+    private async sendRequest(method: string, params: Record<string, any>): Promise<any> {
+        await this.initialize();
+
+        if (!this.pythonProcess || !this.pythonProcess.stdin) {
+            throw new Error('Python process is not available');
+        }
+
+        const id = ++this.requestId;
+        const request: JsonRpcRequest = {
+            jsonrpc: '2.0',
+            method,
+            params,
+            id
+        };
+
+        return new Promise((resolve, reject) => {
+            // 设置超时
+            const timeout = setTimeout(() => {
+                this.pendingRequests.delete(id);
+                reject(new Error('Request timeout'));
+            }, 30000); // 30 秒超时
+
+            this.pendingRequests.set(id, {
+                resolve: (value) => {
+                    clearTimeout(timeout);
+                    resolve(value);
+                },
+                reject: (error) => {
+                    clearTimeout(timeout);
+                    reject(error);
+                }
+            });
+
+            // 发送请求
+            const requestStr = JSON.stringify(request) + '\n';
+            this.pythonProcess!.stdin!.write(requestStr, 'utf8');
+        });
+    }
+
+    /**
+     * 文本向量转换
+     */
+    async embed(text: string): Promise<number[]> {
+        const result = await this.sendRequest('embed', { text });
+        return result.embedding;
+    }
+
+    /**
+     * 批量文本向量转换
+     */
+    async embeds(texts: string[]): Promise<number[][]> {
+        const promises = texts.map(text => this.embed(text));
+        return Promise.all(promises);
+    }
+
+    /**
+     * 清理资源
+     */
+    private cleanup(): void {
+        this.isInitialized = false;
+        this.initPromise = null;
+
+        // 拒绝所有待处理的请求
+        for (const [id, pending] of this.pendingRequests.entries()) {
+            pending.reject(new Error('Python process terminated'));
+        }
+        this.pendingRequests.clear();
+
+        if (this.pythonProcess) {
+            this.pythonProcess.kill();
+            this.pythonProcess = null;
+        }
+    }
+
+    /**
+     * 销毁实例
+     */
+    destroy(): void {
+        this.cleanup();
+    }
 }
 

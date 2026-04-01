@@ -37,7 +37,13 @@
       "Bash(.venv/Scripts/python.exe main.py --embedding-mode modelscope --model-name damo/nlp_corom_sentence-embedding_chinese-base --root-dir ./.cache)",
       "Bash(.venv/Scripts/python.exe -c \"from jsonrpcserver import Success, Error; s = Success\\({''test'': 123}\\); print\\(type\\(s\\)\\); print\\(dir\\(s\\)\\); print\\(hasattr\\(s, ''result''\\)\\)\")",
       "Bash(.venv/Scripts/python.exe -c \"from jsonrpcserver import Success, Error; s = Success\\({''test'': 123}\\); e = Error\\(-1, ''err''\\); print\\(''Success:'', s._value\\); print\\(''Error code:'', hasattr\\(e, ''code''\\)\\); print\\(''Error:'', e._value if hasattr\\(e, ''_value''\\) else ''no _value''\\)\")",
-      "Bash(.venv/Scripts/python.exe -c \"from jsonrpcserver import Success, Error; from oslash.either import Right, Left; s = Success\\({''test'': 123}\\); e = Error\\(-1, ''err''\\); print\\(''Success is Right:'', isinstance\\(s, Right\\)\\); print\\(''Error is Left:'', isinstance\\(e, Left\\)\\); print\\(''Success value:'', s._value\\); print\\(''Error value:'', e\\)\")"
+      "Bash(.venv/Scripts/python.exe -c \"from jsonrpcserver import Success, Error; from oslash.either import Right, Left; s = Success\\({''test'': 123}\\); e = Error\\(-1, ''err''\\); print\\(''Success is Right:'', isinstance\\(s, Right\\)\\); print\\(''Error is Left:'', isinstance\\(e, Left\\)\\); print\\(''Success value:'', s._value\\); print\\(''Error value:'', e\\)\")",
+      "Bash(pnpm run:*)",
+      "Bash(uv --version)",
+      "Bash(uv lock:*)",
+      "Bash(uv tree:*)",
+      "Bash(grep -E \"\\\\.\\(toml|lock|md|py|ps1|gitignore|python-version\\)$|Makefile\")",
+      "Bash(uv pip:*)"
     ]
   }
 }
