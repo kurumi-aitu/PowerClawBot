@@ -1,6 +1,7 @@
 import { PowerClawConfig } from "@/config/PowerClawConfig";
 import { IAgentManager } from "@/interfaces/IAgentManager";
 import { IAI } from "@/interfaces/IAI";
+import { IKnowledgeManager } from "@/interfaces/IKnowledge";
 import { ILogger } from "@/interfaces/ILogger";
 import { IMessageChannel } from "@/interfaces/IMessageChannel";
 import { IMessageEngineContext } from "@/interfaces/IMessageEngineContext";
@@ -34,3 +35,4 @@ export const envManagerId = createDecorator<IProcessEnvManager>('envManager');
 export const agentBuildMessageContextId = createDecorator<IAgentBuildMessageContext>('agentBuildMessageContext');
 export const workflowPromptContextId = createDecorator<IWorkflowPromptContext>('workflowPromptContext');
 export const textEmbeddingId = createDecorator<ITextEmbedding>('embed');
+export const knowledgeManagerId = createDecorator<IKnowledgeManager>('knowledgeManager');

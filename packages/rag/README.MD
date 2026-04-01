@@ -3,10 +3,7 @@
 ## 技术栈
 - nodejs
 - typescript
-- modelcontextprotocol/sdk
-- Chroma
-- OpenAI
-- LangChain
+- LanceDB 
 
 ## 功能
 - 知识库体系
