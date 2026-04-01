@@ -185,9 +185,110 @@ export class KnowledgeManager implements IKnowledgeManager {
         };
     }
 
-    // 方法实现占位
     async addKnowledge(knowledge: IKnowledgeMate): Promise<IKnowledgeMate> {
-        throw new Error('Method not implemented.');
+        // 初始化数据库
+        await this.init();
+
+        // 验证输入
+        this.validateKnowledge(knowledge);
+        this.validateEmbedding();
+
+        // 生成 ID（如果需要）
+        if (!knowledge.id || knowledge.id.trim() === '') {
+            knowledge.id = uuidv4();
+        }
+
+        // 检查 ID 是否已存在
+        try {
+            const existing = await this.knowledgeTable!
+                .search()
+                .filter(`id = '${knowledge.id}'`)
+                .limit(1)
+                .execute();
+
+            if (existing && existing.length > 0) {
+                throw new InvalidKnowledgeError(`Knowledge with ID ${knowledge.id} already exists`);
+            }
+        } catch (error) {
+            if (!(error instanceof InvalidKnowledgeError)) {
+                // 表可能为空，忽略查询错误
+            } else {
+                throw error;
+            }
+        }
+
+        // 获取文档内容（假设 documentUrl 包含文本内容）
+        const documentContent = knowledge.documentUrl;
+        if (!documentContent || documentContent.trim() === '') {
+            throw new InvalidKnowledgeError('Document content is empty');
+        }
+
+        // 计算文档内容哈希
+        const contentHash = computeHash(documentContent);
+
+        // 切割文档
+        const chunks = this.textSplitter.splitText(documentContent);
+        if (chunks.length === 0) {
+            throw new InvalidKnowledgeError('Document splitting resulted in no chunks');
+        }
+
+        // 生成向量
+        let vectors: number[][];
+        try {
+            vectors = await this.textEmbedding!.embeds(chunks);
+        } catch (error) {
+            throw new EmbeddingError(`Failed to generate embeddings: ${error}`);
+        }
+
+        // 设置时间戳
+        const now = Date.now();
+        knowledge.createdAt = now;
+        knowledge.updatedAt = now;
+
+        // 插入知识库记录
+        const knowledgeRecord = {
+            id: knowledge.id,
+            name: knowledge.name,
+            description: knowledge.description,
+            tags: JSON.stringify(knowledge.tags),
+            createdAt: knowledge.createdAt,
+            updatedAt: knowledge.updatedAt,
+            documentUrl: knowledge.documentUrl,
+            contentHash: contentHash
+        };
+
+        try {
+            await this.knowledgeTable!.add([knowledgeRecord]);
+        } catch (error) {
+            throw new DatabaseError(`Failed to insert knowledge: ${error}`);
+        }
+
+        // 插入切片记录
+        const sliceRecords = chunks.map((chunk, index) => ({
+            id: uuidv4(),
+            knowledgeId: knowledge.id,
+            content: chunk,
+            contentHash: computeHash(chunk),
+            vector: vectors[index],
+            tags: JSON.stringify(knowledge.tags),
+            createdAt: now,
+            updatedAt: now
+        }));
+
+        try {
+            await this.sliceTable!.add(sliceRecords);
+        } catch (error) {
+            // 回滚：删除已插入的知识库记录
+            try {
+                await this.knowledgeTable!.delete(`id = '${knowledge.id}'`);
+            } catch (rollbackError) {
+                // 记录但不抛出回滚错误
+                console.error('Failed to rollback knowledge record:', rollbackError);
+            }
+            throw new DatabaseError(`Failed to insert slices: ${error}`);
+        }
+
+        return knowledge;
     }
     async listKnowledge(): Promise<IKnowledgeMate[]> {
         throw new Error('Method not implemented.');
