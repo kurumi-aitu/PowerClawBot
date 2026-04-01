@@ -138,6 +138,7 @@ class HuggingFaceEmbedding(EmbeddingProvider):
     def __init__(self, model_name: str, api_key: Optional[str] = None, cache_dir: Optional[str] = None):
         super().__init__(model_name, api_key, cache_dir)
         try:
+            import os
             from transformers import AutoModel, AutoTokenizer
             import torch
 
@@ -145,8 +146,14 @@ class HuggingFaceEmbedding(EmbeddingProvider):
             # 如果提供了 cache_dir，则使用它作为模型缓存目录
             if cache_dir:
                 logger.info(f"使用缓存目录: {cache_dir}")
-                self.tokenizer = AutoTokenizer.from_pretrained(model_name, cache_dir=cache_dir)
-                self.model = AutoModel.from_pretrained(model_name, cache_dir=cache_dir)
+                # 设置 Hugging Face 相关环境变量，确保所有临时文件都在 cache_dir 下
+                hf_cache_dir = os.path.join(cache_dir, 'huggingface')
+                os.makedirs(hf_cache_dir, exist_ok=True)
+                os.environ['TRANSFORMERS_CACHE'] = hf_cache_dir
+                os.environ['HF_HOME'] = hf_cache_dir
+                os.environ['HF_HUB_CACHE'] = os.path.join(hf_cache_dir, 'hub')
+                self.tokenizer = AutoTokenizer.from_pretrained(model_name, cache_dir=hf_cache_dir)
+                self.model = AutoModel.from_pretrained(model_name, cache_dir=hf_cache_dir)
             else:
                 self.tokenizer = AutoTokenizer.from_pretrained(model_name)
                 self.model = AutoModel.from_pretrained(model_name)
@@ -204,6 +211,13 @@ class ModelScopeEmbedding(EmbeddingProvider):
 
             logger.info(f"加载 ModelScope 模型: {model_name}")
 
+            # 如果提供了 cache_dir，则设置 ModelScope 缓存目录环境变量
+            if cache_dir:
+                modelscope_cache_dir = os.path.join(cache_dir, 'modelscope')
+                os.makedirs(modelscope_cache_dir, exist_ok=True)
+                os.environ['MODELSCOPE_CACHE'] = modelscope_cache_dir
+                logger.info(f"使用缓存目录: {modelscope_cache_dir}")
+
             # 重定向 stdout 到 stderr，防止 ModelScope 的下载信息污染 JSON-RPC 通信
             original_stdout = sys.stdout
             sys.stdout = sys.stderr
@@ -211,9 +225,8 @@ class ModelScopeEmbedding(EmbeddingProvider):
             try:
                 # 如果提供了 cache_dir，则使用它作为模型缓存目录
                 if cache_dir:
-                    logger.info(f"使用缓存目录: {cache_dir}")
-                    self.tokenizer = AutoTokenizer.from_pretrained(model_name, cache_dir=cache_dir)
-                    self.model = AutoModel.from_pretrained(model_name, cache_dir=cache_dir)
+                    self.tokenizer = AutoTokenizer.from_pretrained(model_name, cache_dir=modelscope_cache_dir)
+                    self.model = AutoModel.from_pretrained(model_name, cache_dir=modelscope_cache_dir)
                 else:
                     self.tokenizer = AutoTokenizer.from_pretrained(model_name)
                     self.model = AutoModel.from_pretrained(model_name)
