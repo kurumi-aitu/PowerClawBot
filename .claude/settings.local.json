@@ -28,7 +28,12 @@
       "Bash(npx vue-tsc:*)",
       "Bash(pkill:*)",
       "Bash(taskkill //F //IM node.exe)",
-      "Bash(npm test:*)"
+      "Bash(npm test:*)",
+      "Bash(.venv/Scripts/python.exe test_embedding_service.py)",
+      "Bash(.venv/Scripts/python.exe -c \"from embedding import create_embedding_provider; from vector import normalize_vector; from jsonrpc_server import EmbeddingService; print\\(''所有模块导入成功''\\)\")",
+      "Bash(.venv/Scripts/python.exe -c \":*)",
+      "Bash(.venv/Scripts/python.exe quick_test.py)",
+      "Bash(.venv/Scripts/python.exe verify.py)"
     ]
   }
 }
