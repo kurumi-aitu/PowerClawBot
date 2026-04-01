@@ -43,7 +43,12 @@
       "Bash(uv lock:*)",
       "Bash(uv tree:*)",
       "Bash(grep -E \"\\\\.\\(toml|lock|md|py|ps1|gitignore|python-version\\)$|Makefile\")",
-      "Bash(uv pip:*)"
+      "Bash(uv pip:*)",
+      "Bash(npx ts-node:*)",
+      "Bash(cd:*)",
+      "Bash(node -e \"const {computeHash} = require\\(''./packages/rag/dist/utils/hash''\\); console.log\\(computeHash\\(''test''\\)\\); console.log\\(computeHash\\(''test''\\).length\\);\")",
+      "Bash(node --input-type=module -e \"import crypto from ''crypto''; const computeHash = \\(content\\) => crypto.createHash\\(''sha256''\\).update\\(content, ''utf8''\\).digest\\(''hex''\\); console.log\\(''Hash of test:'', computeHash\\(''test''\\)\\); console.log\\(''Length:'', computeHash\\(''test''\\).length\\); console.log\\(''Hash of empty:'', computeHash\\(''''\\)\\); console.log\\(''Hash of 中文:'', computeHash\\(''中文测试''\\)\\);\")",
+      "Bash(find /f/workspace/nodejs/power-claw-bot -name *plan*.md -type f)"
     ]
   }
 }
