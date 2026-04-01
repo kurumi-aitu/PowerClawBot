@@ -55,11 +55,83 @@ export class RecursiveTextSplitter {
     }
 
     /**
-     * 递归分割逻辑（待实现）
+     * 递归分割逻辑
+     * @param text 要分割的文本
+     * @param separators 可用的分隔符列表
+     * @returns 分割后的文本片段
      */
     private recursiveSplit(text: string, separators: string[]): string[] {
-        // 占位实现
-        return [text];
+        // 如果文本足够小，直接返回
+        if (text.length <= this.chunkSize) {
+            return [text];
+        }
+
+        // 如果没有更多分隔符，按字符硬切
+        if (separators.length === 0) {
+            const result: string[] = [];
+            for (let i = 0; i < text.length; i += this.chunkSize) {
+                result.push(text.slice(i, i + this.chunkSize));
+            }
+            return result;
+        }
+
+        // 尝试当前分隔符
+        const separator = separators[0];
+        const remainingSeparators = separators.slice(1);
+
+        // 如果分隔符为空字符串，按字符切割
+        if (separator === '') {
+            return this.recursiveSplit(text, []);
+        }
+
+        // 使用当前分隔符切割
+        const parts = text.split(separator);
+
+        // 如果切割失败（只有一个部分），尝试下一个分隔符
+        if (parts.length === 1) {
+            return this.recursiveSplit(text, remainingSeparators);
+        }
+
+        // 合并部分，确保不超过 chunkSize
+        const result: string[] = [];
+        let currentChunk = '';
+
+        for (let i = 0; i < parts.length; i++) {
+            const part = parts[i];
+            const partWithSep = i < parts.length - 1 ? part + separator : part;
+
+            // 如果单个部分就超过了 chunkSize，需要递归切割
+            if (partWithSep.length > this.chunkSize) {
+                // 先保存当前累积的块
+                if (currentChunk.length > 0) {
+                    result.push(currentChunk);
+                    currentChunk = '';
+                }
+                // 递归切割这个大部分
+                const subSplits = this.recursiveSplit(partWithSep, remainingSeparators);
+                result.push(...subSplits);
+                continue;
+            }
+
+            // 检查添加这部分是否会超过 chunkSize
+            if (currentChunk.length + partWithSep.length > this.chunkSize) {
+                // 保存当前块，开始新块
+                if (currentChunk.length > 0) {
+                    result.push(currentChunk);
+                }
+                currentChunk = partWithSep;
+            } else {
+                // 添加到当前块
+                currentChunk += partWithSep;
+            }
+        }
+
+        // 保存最后一个块
+        if (currentChunk.length > 0) {
+            result.push(currentChunk);
+        }
+
+        return result;
     }
 
     /**
