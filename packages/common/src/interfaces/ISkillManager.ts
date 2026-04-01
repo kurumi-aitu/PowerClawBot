@@ -1,3 +1,4 @@
+import { IAgent } from "./IAgent";
 import { ISkill } from "./ISkill";
 
 
@@ -52,5 +53,11 @@ export interface ISkillManager {
      * @param skillName 技能名称
      */
     enableSkill(skillName: string): Promise<void>;
+
+    /**
+     * 获取智能体技能
+     * @param agent 智能体实例
+     */
+    getSkills(agent : IAgent) : Promise<ISkill[]>;
 }
 

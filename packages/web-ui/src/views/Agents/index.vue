@@ -382,7 +382,7 @@ import { agentsApi } from '../../api/agents';
 import { skillsApi } from '../../api/skills';
 import { toolsApi } from '../../api/tools';
 import { configApi } from '../../api/config';
-import type { IAgent, ISkill, ITools, UseModelContext } from '@xyxandwxx/common';
+import type { IAgent, IAgentManager, ISkill, ISkillManager, ITools, IToolsManager, UseModelContext } from '@xyxandwxx/common';
 import AgentIcon from '../../components/AgentIcon.vue';
 import ConfigCard from '../../components/ConfigCard.vue';
 import MarkdownEditor from '../../components/MarkdownEditor.vue';
@@ -596,7 +596,7 @@ const saveBasicInfo = async () => {
         systemPrompt: '',
         skills: [],
         tools: [],
-        models: []
+        models: [],
       };
 
       const res = await agentsApi.create(newAgent);

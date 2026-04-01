@@ -1,4 +1,5 @@
 import { IAgent } from "./IAgent";
+import { ITools } from "./ITools";
 
 
 export interface IAgentManager {
@@ -51,5 +52,12 @@ export interface IAgentManager {
      * @param agentName 智能体名称
      */
     enableAgent(agentName: string): Promise<void>;
+
+    /**
+     * 获取子代理
+     * @param agent 智能体名称或实例
+     */
+    getSubAgents(agent : string | IAgent) : Promise<IAgent[]>;
+
 }
 

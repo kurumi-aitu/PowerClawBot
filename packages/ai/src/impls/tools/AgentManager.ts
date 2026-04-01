@@ -5,6 +5,7 @@ import { IAgent, IAgentManager, ILogger, ISkillManager, IToolsManager, loggerId,
 import { autoWired } from "@xyxandwxx/autofac";
 
 export class AgentManager implements IAgentManager {
+    
 
     /**
      * 代理列表
@@ -288,5 +289,36 @@ export class AgentManager implements IAgentManager {
         } finally {
             resolveLock!();
         }
+    }
+
+    /**
+     * 获取智能体的子智能体
+     * @param agentInfo 智能体名称或智能体对象
+     * @returns 子智能体列表或空数组
+     * @param agentInfo 智能体名称或智能体对象
+     */
+    public async getSubAgents(agentInfo: string | IAgent): Promise<IAgent[]> {
+        const agent = typeof agentInfo === 'string' ? (await this.getAgent(agentInfo)) : agentInfo;
+
+        if(!agent) {
+            throw new Error(`没有找到智能体: ${agentInfo}`);
+        }
+
+        // 如果允许调用所有子智能体，返回所有启用的智能体
+        if(agent.allowAllAgents) {
+            return this.getEnabledAgents();
+        }
+        // 如果没有配置子智能体列表，返回空数组
+        if(!agent.subAgents) {
+            return [];
+        }
+        const ags : IAgent[] = []
+        await Promise.all(agent.subAgents.map(async (subAgentName) => {
+            const subAgent = await this.getAgent(subAgentName);
+            if(subAgent) {
+                ags.push(subAgent);
+            }
+        }))
+        return ags;
     }
 }

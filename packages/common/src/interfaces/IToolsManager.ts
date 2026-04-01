@@ -1,3 +1,4 @@
+import { IAgent } from "./IAgent";
 import { ITools } from "./ITools";
 import { IToolsLibrary } from "./IToolsLibrary";
 import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext";
@@ -51,5 +52,11 @@ export interface IToolsManager {
      * @param toolName 工具名称
      */
     enableTool(toolName: string): Promise<void>;
+
+    /**
+     * 获取智能体工具
+     * @param agent 智能体实例
+     */
+    getTools(agent : IAgent) : Promise<ITools[]>;
 }
 

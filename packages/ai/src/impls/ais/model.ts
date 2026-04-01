@@ -262,9 +262,9 @@ export class ModelAI implements IModel {
      * @returns 系统提示
      */
     private async buildSystemPrompt(context : IWorkflowPromptContext, agentContext : IAgentBuildMessageContext) : Promise<string> {
-        const agents = await agentContext.agent?.getSubAgents(this.agentManager!);
-        const skills = await agentContext.agent?.getSkills(this.skillManager!);
-        const tools = await agentContext.agent?.getTools(this.toolsManager!);
+        const agents = await this.agentManager!.getSubAgents(agentContext.agent!);
+        const skills = await this.skillManager!.getSkills(agentContext.agent!);
+        const tools = await this.toolsManager!.getTools(agentContext.agent!);
     
     return`
 ${agentContext.agent!.systemPrompt}
@@ -359,7 +359,7 @@ ${tools?.map(tool => `| ${tool?.name || ''} | ${tool?.describe || ''} |`).join('
      * @returns 工具列表
      */
     private async buildTools(context : IAgentBuildMessageContext) : Promise<Array<ChatCompletionTool>> {
-        const tools = await context.agent?.getTools(this.toolsManager!);
+        const tools = await this.toolsManager!.getTools(context.agent!);
         return tools!.map(tool => ({
             type: "function" as const,
             function: {

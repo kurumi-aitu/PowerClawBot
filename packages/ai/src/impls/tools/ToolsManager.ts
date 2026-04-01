@@ -1,4 +1,4 @@
-import { agentManagerId, envManagerId, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId } from "@xyxandwxx/common";
+import { agentManagerId, envManagerId, IAgent, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId } from "@xyxandwxx/common";
 import { McpManager } from '@xyxandwxx/mcps';
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -334,4 +334,22 @@ export class ToolsManager implements IToolsManager {
         }
     }
 
+    public async getTools(agent: IAgent): Promise<ITools[]> {
+        // 如果允许调用所有工具，返回所有启用的工具
+        if(agent.allowAllTools) {
+            return this.getEnabledTools();
+        }
+        // 如果没有配置工具列表，返回空数组
+        if(!agent.tools) {
+            return [];
+        }
+        const tools : ITools[] = []
+        await Promise.all(agent.tools.map(async (toolName) => {
+            const tool = await this.getTool(toolName);
+            if(tool) {
+                tools.push(tool);
+            }
+        }))
+        return tools;
+    }
 }

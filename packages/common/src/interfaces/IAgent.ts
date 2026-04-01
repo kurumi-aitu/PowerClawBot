@@ -71,18 +71,4 @@ export interface IAgent {
      */
     allowAllSkills? : boolean;
 
-    /**
-     * 获取子代理
-     */
-    getSubAgents(agentManager : IAgentManager) : Promise<IAgent[]>;
-
-    /**
-     * 获取工具
-     */
-    getTools(toolsManager : IToolsManager) : Promise<ITools[]>;
-
-    /**
-     * 获取技能
-     */
-    getSkills(skillManager : ISkillManager) : Promise<ISkill[]>;
 }

@@ -1,4 +1,4 @@
-import { ILogger, ISkillManager, loggerId } from "@xyxandwxx/common";
+import { IAgent, ILogger, ISkillManager, loggerId } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { ISkill, PowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
@@ -235,6 +235,30 @@ ${skill.prompt}`;
 
     async enableSkill(skillName: string): Promise<void> {
         return this.modifyState(skillName, true);
+    }
+
+    /**
+     * 获取智能体的技能
+     * @param agent 智能体
+     * @returns 技能列表或空数组
+     */
+    public async getSkills(agent: IAgent): Promise<ISkill[]> {
+        // 如果允许调用所有技能，返回所有启用的技能
+        if(agent.allowAllSkills) {
+            return this.getEnabledSkills();
+        }
+        // 如果没有配置技能列表，返回空数组
+        if(!agent.skills) {
+            return [];
+        }
+        const skills : ISkill[] = []
+        await Promise.all(agent.skills.map(async (skillName) => {
+            const skill = await this.getSkill(skillName);
+            if(skill) {
+                skills.push(skill);
+            }
+        }))
+        return skills;
     }
 
     /**
