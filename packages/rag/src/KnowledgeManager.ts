@@ -132,6 +132,59 @@ export class KnowledgeManager implements IKnowledgeManager {
         }
     }
 
+    /**
+     * 验证知识库数据
+     */
+    private validateKnowledge(knowledge: IKnowledgeMate): void {
+        if (!knowledge.name || knowledge.name.trim() === '') {
+            throw new InvalidKnowledgeError('Name is required');
+        }
+        if (!knowledge.documentUrl || knowledge.documentUrl.trim() === '') {
+            throw new InvalidKnowledgeError('Document URL is required');
+        }
+    }
+
+    /**
+     * 验证向量化服务是否可用
+     */
+    private validateEmbedding(): void {
+        if (!this.textEmbedding) {
+            throw new EmbeddingError('Text embedding service is not available');
+        }
+    }
+
+    /**
+     * 将数据库记录转换为 IKnowledgeMate
+     */
+    private parseKnowledgeRecord(record: any): IKnowledgeMate {
+        return {
+            id: String(record.id || ''),
+            name: String(record.name || ''),
+            description: String(record.description || ''),
+            tags: JSON.parse(String(record.tags || '[]')),
+            createdAt: Number(record.createdAt || 0),
+            updatedAt: Number(record.updatedAt || 0),
+            documentUrl: String(record.documentUrl || '')
+        };
+    }
+
+    /**
+     * 将数据库记录转换为 IKnowledgeMateSlice
+     */
+    private parseSliceRecord(record: any, distance: number): IKnowledgeMateSlice {
+        const confidence = Math.max(0, Math.min(1, 1 - distance));
+
+        return {
+            id: String(record.id || ''),
+            knowledgeId: String(record.knowledgeId || ''),
+            content: String(record.content || ''),
+            createdAt: Number(record.createdAt || 0),
+            updatedAt: Number(record.updatedAt || 0),
+            tags: JSON.parse(String(record.tags || '[]')),
+            confidence: confidence
+        };
+    }
+
     // 方法实现占位
     async addKnowledge(knowledge: IKnowledgeMate): Promise<IKnowledgeMate> {
         throw new Error('Method not implemented.');
