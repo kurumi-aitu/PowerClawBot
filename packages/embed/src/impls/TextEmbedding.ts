@@ -61,7 +61,6 @@ export class TextEmbedding implements ITextEmbedding {
     constructor(
         @paramInject(powerClawConfigId) private config: PowerClawConfig) {
         this.eventEmitter.setMaxListeners(100);
-        
     }
 
     /**
