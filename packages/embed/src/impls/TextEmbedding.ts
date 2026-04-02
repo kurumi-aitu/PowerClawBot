@@ -1,8 +1,12 @@
 import { autoWired, paramInject } from '@xyxandwxx/autofac';
-import { envManagerId, IProcessEnvManager, ITextEmbedding, PowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
+import { envManagerId, ILogger, IProcessEnvManager, ITextEmbedding, loggerId, PowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
 import { spawn, ChildProcess } from 'child_process';
 import * as path from 'path';
+import * as fs from 'fs';
+import { promisify } from 'util';
 import { EventEmitter } from 'events';
+
+const execAsync = promisify(require('child_process').exec);
 
 /**
  * JSON-RPC 请求格式
@@ -48,6 +52,11 @@ export class TextEmbedding implements ITextEmbedding {
      */
     @autoWired(envManagerId)
     private envManager : IProcessEnvManager | undefined;
+    /**
+     * 日志记录器
+     */
+    @autoWired(loggerId)
+    private logger : ILogger | undefined;
 
     constructor(
         @paramInject(powerClawConfigId) private config: PowerClawConfig) {
@@ -71,12 +80,80 @@ export class TextEmbedding implements ITextEmbedding {
         return this.initPromise;
     }
 
+    /**
+     * 确保 Python 项目已被 uv 初始化
+     */
+    private async ensureUvInitialized(executePath: string): Promise<void> {
+        const projectDir = path.dirname(executePath);
+
+        // 检查项目是否已经被 uv 初始化
+        const uvLockPath = path.join(projectDir, 'uv.lock');
+        const venvPath = path.join(projectDir, '.venv');
+        const pyprojectPath = path.join(projectDir, 'pyproject.toml');
+
+        // 如果 uv.lock 或 .venv 存在，认为已经初始化
+        const isInitialized = fs.existsSync(uvLockPath) || fs.existsSync(venvPath);
+
+        if (isInitialized) {
+            console.log('[TextEmbedding] UV project already initialized');
+            return;
+        }
+
+        // 如果没有初始化且 envManager 可用，进行初始化
+        if (!this.envManager) {
+            console.warn('[TextEmbedding] UV not initialized and envManager is undefined, skipping initialization');
+            return;
+        }
+
+        console.log('[TextEmbedding] Initializing UV project...');
+
+        // 使用 envManager 拼接 uv 到环境变量
+        const uvEnv = await this.envManager.joinUvPATH();
+
+        try {
+            // 检查是否存在 pyproject.toml
+            if (!fs.existsSync(pyprojectPath)) {
+                console.log('[TextEmbedding] No pyproject.toml found, running uv init...');
+                await execAsync('uv init', {
+                    cwd: projectDir,
+                    env: { ...process.env,
+                        PATH: uvEnv
+                     }
+                });
+            }
+
+            // 运行 uv sync 来初始化虚拟环境和安装依赖
+            console.log('[TextEmbedding] Running uv sync...');
+            const { stdout, stderr } = await execAsync('uv sync', {
+                cwd: projectDir,
+                env: { ...process.env,
+                    PATH: uvEnv
+                }
+            });
+
+            if (stdout) {
+                console.log('[TextEmbedding] uv sync stdout:', stdout);
+            }
+            if (stderr) {
+                console.warn('[TextEmbedding] uv sync stderr:', stderr);
+            }
+
+            console.log('[TextEmbedding] UV project initialized successfully');
+        } catch (error: any) {
+            console.error('[TextEmbedding] Failed to initialize UV project:', error.message);
+            throw new Error(`UV initialization failed: ${error.message}`);
+        }
+    }
+
     private async _doInitialize(): Promise<void> {
         const ragConfig = this.config.knowledgeRagConfig;
 
         if(!ragConfig.executePath) {
             throw new Error('没有配置外部可执行文件或者脚本入口文件路径！');
         }
+
+        // 检查并初始化 uv 项目
+        await this.ensureUvInitialized(ragConfig.executePath);
 
         // 构建命令参数
         const spawnArgs = [
