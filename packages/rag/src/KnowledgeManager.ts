@@ -137,7 +137,29 @@ export class KnowledgeManager implements IKnowledgeManager {
 
             // 创建或打开 knowledge_bases 表
             if (tableNames.includes(KNOWLEDGE_COLLECTION)) {
-                this.knowledgeTable = await this.db.openTable(KNOWLEDGE_COLLECTION);
+                try {
+                    this.knowledgeTable = await this.db.openTable(KNOWLEDGE_COLLECTION);
+                } catch (error) {
+                    // 表损坏，删除并重新创建
+                    try {
+                        await this.db.dropTable(KNOWLEDGE_COLLECTION);
+                    } catch (dropError) {
+                        // 忽略删除失败
+                    }
+                    // 重新创建表
+                    const initialKnowledge = {
+                        id: '__init__',
+                        name: '__init__',
+                        description: '__init__',
+                        tags: '[]',
+                        createdAt: 0,
+                        updatedAt: 0,
+                        documentUrl: '__init__',
+                        contentHash: '__init__'
+                    };
+                    this.knowledgeTable = await this.db.createTable(KNOWLEDGE_COLLECTION, [initialKnowledge]);
+                    await this.knowledgeTable.delete(`id = '__init__'`);
+                }
             } else {
                 // 创建表时提供初始记录以建立 schema
                 const initialKnowledge = {
@@ -157,7 +179,29 @@ export class KnowledgeManager implements IKnowledgeManager {
 
             // 创建或打开 knowledge_slices 表
             if (tableNames.includes(SLICE_COLLECTION)) {
-                this.sliceTable = await this.db.openTable(SLICE_COLLECTION);
+                try {
+                    this.sliceTable = await this.db.openTable(SLICE_COLLECTION);
+                } catch (error) {
+                    // 表损坏，删除并重新创建
+                    try {
+                        await this.db.dropTable(SLICE_COLLECTION);
+                    } catch (dropError) {
+                        // 忽略删除失败
+                    }
+                    // 重新创建表
+                    const initialSlice = {
+                        id: '__init__',
+                        knowledgeId: '__init__',
+                        content: '__init__',
+                        contentHash: '__init__',
+                        vector: Array(786).fill(0),
+                        tags: '[]',
+                        createdAt: 0,
+                        updatedAt: 0
+                    };
+                    this.sliceTable = await this.db.createTable(SLICE_COLLECTION, [initialSlice]);
+                    await this.sliceTable.delete(`id = '__init__'`);
+                }
             } else {
                 // 创建表时提供初始记录以建立 schema (包含向量字段)
                 const initialSlice = {
