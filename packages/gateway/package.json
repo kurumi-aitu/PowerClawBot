@@ -21,6 +21,8 @@
     "@xyxandwxx/prompt": "file:../prompt",
     "@xyxandwxx/mcp": "file:../mcps",
     "@xyxandwxx/env": "file:../env",
+    "@xyxandwxx/rag": "file:../rag",
+    "@xyxandwxx/knowledge": "file:../embed",
     "express": "^4.21.2",
     "ws": "^8.18.0",
     "cors": "^2.8.5",

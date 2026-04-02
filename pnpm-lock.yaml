@@ -260,12 +260,18 @@ importers:
       '@xyxandwxx/execute':
         specifier: file:../execute
         version: link:../execute
+      '@xyxandwxx/knowledge':
+        specifier: file:../embed
+        version: link:../embed
       '@xyxandwxx/mcp':
         specifier: file:../mcps
         version: link:../mcps
       '@xyxandwxx/prompt':
         specifier: file:../prompt
         version: link:../prompt
+      '@xyxandwxx/rag':
+        specifier: file:../rag
+        version: link:../rag
       cors:
         specifier: ^2.8.5
         version: 2.8.6
