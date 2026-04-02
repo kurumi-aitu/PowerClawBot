@@ -85,7 +85,9 @@ export class TextEmbedding implements ITextEmbedding {
 
         this.pythonProcess = spawn('python', spawnArgs, {
             stdio: ['pipe', 'pipe', 'pipe'],
-            
+            env: {
+                ...process.env
+            }
         });
 
         // 监听 stdout 数据
@@ -124,7 +126,8 @@ export class TextEmbedding implements ITextEmbedding {
      * 处理 stdout 数据
      */
     private handleStdoutData(data: Buffer): void {
-        this.buffer += data.toString();
+        // 显式使用 UTF-8 解码，与 Python 端的 PYTHONIOENCODING 保持一致
+        this.buffer += data.toString('utf8');
 
         // 按行分割并处理
         const lines = this.buffer.split('\n');
