@@ -5,7 +5,10 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc --project tsconfig_build.json && tsc-alias --project tsconfig_build.json",
-    "dev": "ts-node src/index.ts"
+    "dev": "ts-node src/index.ts",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "keywords": [
     "rag",
@@ -19,14 +22,18 @@
   "packageManager": "pnpm@10.31.0",
   "dependencies": {
     "@lancedb/lancedb": "^0.4.0",
+    "@xyxandwxx/autofac": "^0.0.2",
     "openai": "^4.68.0",
     "uuid": "^9.0.0"
   },
   "devDependencies": {
-    "tsc-alias": "^1.8.15",
     "@types/uuid": "^9.0.0",
+    "@vitest/coverage-v8": "^2.1.8",
     "@xyxandwxx/common": "file:../common",
+    "@xyxandwxx/embed": "file:../embed",
     "ts-node": "^10.9.2",
-    "typescript": "^5.9.3"
+    "tsc-alias": "^1.8.15",
+    "typescript": "^5.9.3",
+    "vitest": "^2.1.8"
   }
 }
