@@ -48,24 +48,7 @@ export interface KnowledgeRagConfig {
     chunkOverlap?: number;
 
     /**
-     * 外部 Stdio 程序配置
+     * 可执行文件或者脚本入口文件路径
      */
-    stdioConfig? : {
-        /**
-         * 运行方式
-         */
-        runAs : 'python' | 'node';
-        /**
-         * 运行参数
-         */
-        args : string[];
-        /**
-         * 可执行文件或者脚本入口文件路径
-         */
-        executePath : string;
-        /**
-         * 追加的环境变量路径 如 pyhthon.exe npm npx 等
-         */
-        PATH? : string;
-    }
+    executePath?: string;
 }

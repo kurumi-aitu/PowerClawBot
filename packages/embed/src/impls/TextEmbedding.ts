@@ -66,18 +66,16 @@ export class TextEmbedding implements ITextEmbedding {
     private async _doInitialize(): Promise<void> {
         const ragConfig = this.config.knowledgeRagConfig;
 
-        if (!ragConfig.stdioConfig) {
-            throw new Error('stdioConfig is not configured in knowledgeRagConfig');
+        if(!ragConfig.executePath) {
+            throw new Error('没有配置外部可执行文件或者脚本入口文件路径！');
         }
-
-        const { runAs, args, executePath, PATH } = ragConfig.stdioConfig;
 
         // 构建命令参数
         const spawnArgs = [
-            executePath,
+            ragConfig.executePath,
             '--embedding-mode', ragConfig.embeddingMode,
             '--model-name', ragConfig.modelName,
-            ...args
+            '--root-dir', path.join(this.config.rootDir, '.cache'),
         ];
 
         // 如果是 OpenAI 模式，添加 API Key
@@ -85,17 +83,9 @@ export class TextEmbedding implements ITextEmbedding {
             spawnArgs.push('--api-key', ragConfig.openaiApiKey);
         }
 
-        // 设置环境变量
-        const env = { ...process.env };
-        if (PATH) {
-            env.PATH = `${PATH}${path.delimiter}${env.PATH || ''}`;
-        }
-
-        // 启动 Python 进程
-        const command = runAs === 'python' ? (PATH || 'python') : 'node';
-        this.pythonProcess = spawn(command, spawnArgs, {
-            env,
-            stdio: ['pipe', 'pipe', 'pipe']
+        this.pythonProcess = spawn('python', spawnArgs, {
+            stdio: ['pipe', 'pipe', 'pipe'],
+            
         });
 
         // 监听 stdout 数据

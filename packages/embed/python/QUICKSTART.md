@@ -28,6 +28,7 @@ uv sync
 ```
 
 这会：
+
 - 自动创建虚拟环境（`.venv/`）
 - 安装所有项目依赖
 - 锁定依赖版本确保一致性
@@ -189,14 +190,14 @@ uv pip list          # 查看已安装包
 
 ### 命令行参数
 
-| 参数 | 说明 | 默认值 |
-|------|------|--------|
-| `--embedding-mode` | 嵌入模式 (local/openai/huggingface/modelscope) | local |
-| `--model-name` | 模型名称 | all-MiniLM-L6-v2 |
-| `--api-key` | API 密钥（OpenAI 等） | - |
-| `--log-level` | 日志级别 (DEBUG/INFO/WARNING/ERROR/CRITICAL) | INFO |
-| `--log-file` | 日志文件路径 | embedding_service.log |
-| `--root-dir` | 根目录（缓存和日志） | .cache |
+| 参数                 | 说明                                           | 默认值                |
+| -------------------- | ---------------------------------------------- | --------------------- |
+| `--embedding-mode` | 嵌入模式 (local/openai/huggingface/modelscope) | local                 |
+| `--model-name`     | 模型名称                                       | all-MiniLM-L6-v2      |
+| `--api-key`        | API 密钥（OpenAI 等）                          | -                     |
+| `--log-level`      | 日志级别 (DEBUG/INFO/WARNING/ERROR/CRITICAL)   | INFO                  |
+| `--log-file`       | 日志文件路径                                   | embedding_service.log |
+| `--root-dir`       | 根目录（缓存和日志）                           | .cache                |
 
 ### 环境变量
 
@@ -262,6 +263,7 @@ uv pip list --outdated
 ### 问题 1: uv 命令未找到
 
 **解决方案**：
+
 ```bash
 # 重新安装 uv
 curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -277,6 +279,7 @@ uv 会自动管理虚拟环境，无需手动激活。直接使用 `uv run` 即�
 ### 问题 3: 依赖安装失败
 
 **解决方案**：
+
 ```bash
 # 清理缓存
 uv cache clean
@@ -288,6 +291,7 @@ uv sync --index-url https://pypi.tuna.tsinghua.edu.cn/simple
 ### 问题 4: 模型下载失败
 
 **解决方案**：
+
 ```bash
 # 设置 Hugging Face 镜像
 export HF_ENDPOINT="https://hf-mirror.com"
@@ -299,38 +303,46 @@ os.environ['HF_ENDPOINT'] = 'https://hf-mirror.com'
 ## 开发工作流
 
 ### 1. 克隆项目
+
 ```bash
 git clone <repo-url>
 cd packages/embed/python
 ```
 
 ### 2. 安装依赖
+
 ```bash
 uv sync --all-extras
 ```
 
 ### 3. 开发代码
+
 编辑源码...
 
 ### 4. 格式化和检查
+
 ```bash
 uv run black .
 uv run ruff check --fix .
 ```
 
 ### 5. 运行测试
+
 ```bash
 uv run pytest
 ```
 
 ### 6. 添加新依赖
+
 编辑 `pyproject.toml`，然后：
+
 ```bash
 uv lock
 uv sync
 ```
 
 ### 7. 提交代码
+
 ```bash
 git add .
 git commit -m "your message"
