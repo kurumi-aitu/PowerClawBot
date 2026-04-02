@@ -437,9 +437,6 @@ importers:
       '@xyxandwxx/common':
         specifier: file:../common
         version: link:../common
-      '@xyxandwxx/embed':
-        specifier: file:../embed
-        version: link:../embed
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@25.5.0)(typescript@5.9.3)
