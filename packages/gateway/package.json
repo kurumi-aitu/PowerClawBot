@@ -19,7 +19,7 @@
     "@xyxandwxx/common": "file:../common",
     "@xyxandwxx/env": "file:../env",
     "@xyxandwxx/execute": "file:../execute",
-    "@xyxandwxx/knowledge": "file:../embed",
+    "@xyxandwxx/embed": "file:../embed",
     "@xyxandwxx/mcp": "file:../mcps",
     "@xyxandwxx/prompt": "file:../prompt",
     "@xyxandwxx/rag": "file:../rag",

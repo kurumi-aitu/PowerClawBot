@@ -282,15 +282,15 @@ importers:
       '@xyxandwxx/common':
         specifier: file:../common
         version: link:../common
+      '@xyxandwxx/embed':
+        specifier: file:../embed
+        version: link:../embed
       '@xyxandwxx/env':
         specifier: file:../env
         version: link:../env
       '@xyxandwxx/execute':
         specifier: file:../execute
         version: link:../execute
-      '@xyxandwxx/knowledge':
-        specifier: file:../embed
-        version: link:../embed
       '@xyxandwxx/mcp':
         specifier: file:../mcps
         version: link:../mcps

@@ -66,7 +66,7 @@ export class TextEmbedding implements ITextEmbedding {
     /**
      * 初始化 Python 进程
      */
-    private async initialize(): Promise<void> {
+    public async initialize(): Promise<void> {
         if (this.isInitialized) {
             return;
         }
@@ -146,17 +146,18 @@ export class TextEmbedding implements ITextEmbedding {
 
     private async _doInitialize(): Promise<void> {
         const ragConfig = this.config.knowledgeRagConfig;
+        const executePath = path.join(this.config.rootDir, 'knowledge', 'python', 'main.py');
 
-        if(!ragConfig.executePath) {
+        if(!fs.existsSync(executePath)) {
             throw new Error('没有配置外部可执行文件或者脚本入口文件路径！');
         }
 
         // 检查并初始化 uv 项目
-        await this.ensureUvInitialized(ragConfig.executePath);
+        await this.ensureUvInitialized(executePath);
 
         // 构建命令参数
         const spawnArgs = [
-            ragConfig.executePath,
+            executePath,
             '--embedding-mode', ragConfig.embeddingMode,
             '--model-name', ragConfig.modelName,
             '--root-dir', path.join(this.config.rootDir, '.cache'),

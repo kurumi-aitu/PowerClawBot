@@ -6,7 +6,6 @@ import { KnowledgeManager } from "../src/KnowledgeManager";
 function createTestConfig(dbPath: string): PowerClawConfig {
     return {
         knowledgeRagConfig: {
-            dbPath: dbPath,
             topK: 5,
             confidenceThreshold: 0.05, // 降低阈值以适应 Mock embedding 的特性
             chunkSize: 1000,

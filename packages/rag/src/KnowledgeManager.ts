@@ -1,10 +1,10 @@
-import { KnowledgeRagConfig } from './../../common/src/config/KnowledgeRagConfig';
 import {
     IKnowledgeManager,
     IKnowledgeMate,
     IKnowledgeMateSlice,
     ITextEmbedding,
     textEmbeddingId,
+    KnowledgeRagConfig,
     PowerClawConfig,
     powerClawConfigId
 } from "@xyxandwxx/common";
@@ -19,6 +19,7 @@ import {
     EmbeddingError,
     DatabaseError
 } from "./errors/KnowledgeErrors";
+import path from 'path';
 
 const KNOWLEDGE_COLLECTION = "knowledge_bases";
 const SLICE_COLLECTION = "knowledge_slices";
@@ -104,7 +105,7 @@ export class KnowledgeManager implements IKnowledgeManager {
     /**
      * 初始化数据库连接和表
      */
-    private async init(): Promise<void> {
+    public async init(): Promise<void> {
         // 如果已经初始化,直接返回
         if (this.initialized) {
             return;
@@ -130,7 +131,7 @@ export class KnowledgeManager implements IKnowledgeManager {
     private async doInit(): Promise<void> {
         try {
             // 连接 LanceDB
-            this.db = await connect(this.knowledgeRagConfig.dbPath);
+            this.db = await connect(path.join(this.config.rootDir, 'knowledge', 'db'));
 
             // 获取现有表列表
             const tableNames = await this.db.tableNames();

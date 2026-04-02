@@ -34,7 +34,6 @@ class MockTextEmbedding implements ITextEmbedding {
 function createTestConfig(dbPath: string): PowerClawConfig {
     return {
         knowledgeRagConfig: {
-            dbPath: dbPath,
             topK: 5,
             confidenceThreshold: 0.05, // 降低阈值以适应 Mock embedding 的特性
             chunkSize: 1000,
@@ -57,6 +56,7 @@ function createTestKnowledge(overrides?: Partial<IKnowledgeMate>): IKnowledgeMat
         documentUrl: 'This is a test document content. It contains some information about testing. ' +
             'We need to make sure the knowledge manager works correctly. ' +
             'This document should be split into chunks for embedding.',
+        documentType: 'text',
         ...overrides,
     };
 }

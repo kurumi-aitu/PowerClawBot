@@ -33,3 +33,4 @@ export * from './impls/logger/index';
 export * from './interfaces/ITextEmbedding';
 export * from './databaseId';
 export * from './interfaces/IDataBase';
+export * from './config/KnowledgeRagConfig';

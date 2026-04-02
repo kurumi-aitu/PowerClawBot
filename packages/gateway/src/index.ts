@@ -2,7 +2,7 @@
 import 'reflect-metadata';
 import { standaloneService } from "@xyxandwxx/autofac";
 import '@/start/register';
-import { agentManagerId, envManagerId, ILogger, loggerId, skillManagerId, toolsManagerId } from '@xyxandwxx/common';
+import { agentManagerId, envManagerId, ILogger, knowledgeManagerId, loggerId, skillManagerId, textEmbeddingId, toolsManagerId } from '@xyxandwxx/common';
 import router from './routes';
 import { GatewayServer } from './server';
 import { AgentManager, SkillManager, ToolsManager } from '@xyxandwxx/ai';
@@ -10,6 +10,8 @@ import { EnvManager } from '@xyxandwxx/env';
 import { IncomingMessage } from 'http';
 import { WebSocketMessageChannel } from './channels/WebSocketMessageChannel';
 import { WebSocket } from 'ws';
+import { KnowledgeManager } from '@xyxandwxx/rag';
+import { TextEmbedding } from '@xyxandwxx/embed';
 
 (async () => {
     const logger = standaloneService.get<ILogger>(loggerId);
@@ -21,6 +23,8 @@ import { WebSocket } from 'ws';
         await (standaloneService.get(agentManagerId) as AgentManager).loadAgentsToMemory();
         await (standaloneService.get(skillManagerId) as SkillManager).loadSkillsToMemory();
         await (standaloneService.get(envManagerId) as EnvManager).init();
+        await (standaloneService.get(knowledgeManagerId) as KnowledgeManager).init();
+        await (standaloneService.get(textEmbeddingId) as TextEmbedding).initialize();
         logger?.info('[Gateway] All resources loaded successfully');
 
         // 创建并启动 Gateway 服务器

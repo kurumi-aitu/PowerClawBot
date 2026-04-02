@@ -4,11 +4,6 @@
  */
 export interface KnowledgeRagConfig {
     /**
-     * 向量数据库存储路径（原 chromaUrl）
-     */
-    dbPath: string;
-
-    /**
      * 嵌入模式
      */
     embeddingMode : 'openai' | 'local' | 'modelscope' | 'huggingface';

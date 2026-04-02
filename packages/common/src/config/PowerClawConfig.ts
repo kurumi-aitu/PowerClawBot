@@ -36,12 +36,11 @@ export class PowerClawConfig {
      * 知识检索配置
      */
     public knowledgeRagConfig : KnowledgeRagConfig = {
-        dbPath: path.join(os.homedir(), '.power-claw-bot', 'lancedb'),
-        embeddingMode: 'openai',
-        modelName: 'text-embedding-ada-002',
+        embeddingMode: 'modelscope',
+        modelName: 'damo/nlp_corom_sentence-embedding_chinese-base',
         openaiApiKey: '',
         topK: 5,
-        confidenceThreshold: 0.7,
+        confidenceThreshold: 0.05,
         chunkSize: 1000,
         chunkOverlap: 200
     };
@@ -86,7 +85,9 @@ export class PowerClawConfig {
             const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
             this.rootDir = config.rootDir;
             this.useModelContext = config.useModelContext;
-            this.knowledgeRagConfig = config.knowledgeRagConfig;
+            if(config.knowledgeRagConfig) {
+                this.knowledgeRagConfig = config.knowledgeRagConfig;
+            }
             this.isLoaded = true;
         } else {
             this.rootDir = this.getHomeDir();
