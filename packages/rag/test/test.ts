@@ -68,7 +68,7 @@ describe('KnowledgeManager', () => {
 
     beforeEach(() => {
         // 创建临时数据库路径
-        testDbPath = path.join(__dirname, `.test-db-${Date.now()}`);
+        testDbPath = path.join(__dirname, `./test_data/.test-db-${Date.now()}`);
 
         // 创建配置和实例
         const config = createTestConfig(testDbPath);
