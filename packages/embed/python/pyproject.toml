@@ -3,88 +3,33 @@ name = "power-claw-embedding-service"
 version = "0.1.0"
 description = "文本向量映射服务 - 支持多种嵌入模式"
 readme = "README.MD"
-requires-python = ">=3.8"
 license = { text = "ISC" }
 authors = [
     { name = "xyxandwxx", email = "xyxandwxx@example.com" }
 ]
 keywords = ["embedding", "text-embedding", "vector", "rag", "nlp"]
-classifiers = [
-    "Development Status :: 4 - Beta",
-    "Intended Audience :: Developers",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-]
-
+requires-python = ">=3.11"
 dependencies = [
-    "sentence-transformers>=2.2.0",
-    "openai>=1.0.0",
-    "transformers>=4.30.0",
-    "torch>=2.0.0",
-    "modelscope>=1.9.0",
     "jsonrpcserver>=5.0.0",
-    "oslash>=0.6.3",
+    "modelscope>=1.9.0",
     "numpy>=1.24.0",
+    "openai>=1.0.0",
     "requests>=2.28.0",
-]
-
-[project.optional-dependencies]
-dev = [
-    "pytest>=7.0.0",
-    "pytest-asyncio>=0.21.0",
-    "black>=23.0.0",
-    "ruff>=0.1.0",
+    "sentence-transformers>=2.2.0",
+    "torch>=2.0.0",
+    "transformers>=4.30.0",
 ]
 
 [project.scripts]
 embedding-service = "main:main"
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[dependency-groups]
-# 开发依赖组（uv 新格式）
-dev = [
-    "pytest>=7.0.0",
-    "pytest-asyncio>=0.21.0",
-    "black>=23.0.0",
-    "ruff>=0.1.0",
-]
 
 [tool.uv]
 # 指定索引 URL（可选，用于加速下载）
 index-url = "https://pypi.tuna.tsinghua.edu.cn/simple"
 
-[tool.black]
-line-length = 100
-target-version = ['py38', 'py39', 'py310', 'py311']
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
 
-[tool.ruff.lint]
-select = [
-    "E",   # pycodestyle errors
-    "W",   # pycodestyle warnings
-    "F",   # pyflakes
-    "I",   # isort
-    "B",   # flake8-bugbear
-    "C4",  # flake8-comprehensions
-]
-ignore = [
-    "E501",  # line too long (handled by black)
-    "B008",  # do not perform function calls in argument defaults
-]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-python_files = "test_*.py"
-python_classes = "Test*"
-python_functions = "test_*"
-addopts = "-v --tb=short"

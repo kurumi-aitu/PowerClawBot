@@ -10,8 +10,6 @@ import { EnvProcess } from "./EnvProcess";
  * 环境管理器
  */
 export class EnvManager implements IProcessEnvManager {
-    
-
 
     /**
      * 环境配置
@@ -42,12 +40,18 @@ export class EnvManager implements IProcessEnvManager {
      * 默认Node版本
      */
     private defaultNodeVersion : NodeVersion | undefined;
-    
+    /**
+     * 是否初始化
+     */
+    private isInitialized : boolean = false;
     
     /**
      * 初始化环境管理器
      */
     public async init() : Promise<void> {
+        if (this.isInitialized) {
+            return;
+        }
         if (!this.config) {
             throw new Error('PowerClawConfig is not initialized');
         }
@@ -73,6 +77,7 @@ export class EnvManager implements IProcessEnvManager {
             this.defaultNodeVersion = defaultNode;
             this.logger?.info(`默认Node版本信息 : `, this.defaultNodeVersion);
         }
+        this.isInitialized = true;
     }
 
     /**
