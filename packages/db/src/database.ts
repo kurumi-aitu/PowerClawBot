@@ -1,13 +1,14 @@
 import { IDataBase } from '@xyxandwxx/common';
 import { Entity, QueryBuilder, UpdateBuilder } from '@xyxandwxx/common';
-import sqlite3 from 'sqlite3';
-import { open, Database as SqliteDatabase } from 'sqlite';
+import BetterSqlite3 from 'better-sqlite3';
+import * as path from 'path';
+import * as fs from 'fs';
 
 /**
- * SQLite 数据库实现类
+ * SQLite 数据库实现类 (使用 better-sqlite3)
  */
 export class Database implements IDataBase {
-    private db: SqliteDatabase | null = null;
+    private db: BetterSqlite3.Database | null = null;
     private dbPath: string;
     private tables: Map<string, Entity<any>> = new Map();
 
@@ -31,11 +32,15 @@ export class Database implements IDataBase {
     public async initDataBase(): Promise<void> {
         console.log('[Database] 正在初始化数据库...');
 
-        // 打开数据库连接
-        this.db = await open({
-            filename: this.dbPath,
-            driver: sqlite3.Database
-        });
+        // 确保数据库目录存在
+        const dbDir = path.dirname(this.dbPath);
+        if (!fs.existsSync(dbDir)) {
+            fs.mkdirSync(dbDir, { recursive: true });
+            console.log(`[Database] 创建数据库目录: ${dbDir}`);
+        }
+
+        // 打开数据库连接 (同步)
+        this.db = new BetterSqlite3(this.dbPath);
 
         console.log(`[Database] 数据库连接成功: ${this.dbPath}`);
 
@@ -56,19 +61,19 @@ export class Database implements IDataBase {
         for (const [tableName, table] of this.tables.entries()) {
             try {
                 // 检查表是否存在
-                const tableExists = await this.checkTableExists(tableName);
+                const tableExists = this.checkTableExists(tableName);
 
                 if (!tableExists) {
                     // 表不存在，创建表
                     console.log(`[Database] 创建表: ${tableName}`);
                     const createSQL = table.toCreateTableSQL();
                     console.log(`[Database] SQL: ${createSQL}`);
-                    await db.exec(createSQL);
+                    db.exec(createSQL);
                     console.log(`[Database] ✓ 表 ${tableName} 创建成功`);
                 } else {
                     // 表已存在，检查并更新字段
                     console.log(`[Database] 表 ${tableName} 已存在，检查字段...`);
-                    await this.syncTableColumns(tableName, table);
+                    this.syncTableColumns(tableName, table);
                 }
             } catch (error) {
                 console.error(`[Database] ✗ 同步表 ${tableName} 失败:`, error);
@@ -82,12 +87,11 @@ export class Database implements IDataBase {
     /**
      * 检查表是否存在
      */
-    private async checkTableExists(tableName: string): Promise<boolean> {
+    private checkTableExists(tableName: string): boolean {
         const db = this.ensureConnected();
-        const result = await db.get(
-            `SELECT name FROM sqlite_master WHERE type='table' AND name=?`,
-            [tableName]
-        );
+        const result = db.prepare(
+            `SELECT name FROM sqlite_master WHERE type='table' AND name=?`
+        ).get(tableName);
         return !!result;
     }
 
@@ -95,12 +99,12 @@ export class Database implements IDataBase {
      * 同步表字段（添加缺失的字段）
      * 注意：SQLite 不支持删除或修改字段，只能添加新字段
      */
-    private async syncTableColumns(tableName: string, table: Entity<any>): Promise<void> {
+    private syncTableColumns(tableName: string, table: Entity<any>): void {
         const db = this.ensureConnected();
 
         // 获取现有字段
-        const existingColumns = await db.all(`PRAGMA table_info(${tableName})`);
-        const existingColumnNames = new Set(existingColumns.map((col: any) => col.name));
+        const existingColumns = db.pragma(`table_info(${tableName})`) as Array<{ name: string }>;
+        const existingColumnNames = new Set(existingColumns.map((col) => col.name));
 
         // 查找需要添加的字段
         const columnsToAdd = table.columns.filter(field => !existingColumnNames.has(field.name));
@@ -139,7 +143,7 @@ export class Database implements IDataBase {
                 }
 
                 console.log(`[Database] 添加字段: ${alterSQL}`);
-                await db.exec(alterSQL);
+                db.exec(alterSQL);
                 console.log(`[Database] ✓ 字段 ${tableName}.${field.name} 添加成功`);
             } catch (error) {
                 console.error(`[Database] ✗ 添加字段 ${tableName}.${field.name} 失败:`, error);
@@ -161,7 +165,7 @@ export class Database implements IDataBase {
      */
     public async close(): Promise<void> {
         if (this.db) {
-            await this.db.close();
+            this.db.close();
             this.db = null;
         }
     }
@@ -169,7 +173,7 @@ export class Database implements IDataBase {
     /**
      * 确保数据库已连接
      */
-    private ensureConnected(): SqliteDatabase {
+    private ensureConnected(): BetterSqlite3.Database {
         if (!this.db) {
             throw new Error('数据库未初始化，请先调用 init() 方法');
         }
@@ -179,7 +183,6 @@ export class Database implements IDataBase {
     /**
      * 查询数据库表中的数据
      * @template T - 查询字段
-     * @template E - 数据库表结构 接口
      * @param query 查询构建器
      * @returns 查询结果数组
      */
@@ -190,7 +193,8 @@ export class Database implements IDataBase {
         console.log('[Database] 执行查询:', sql);
 
         try {
-            const rows = await db.all(sql);
+            const stmt = db.prepare(sql);
+            const rows = stmt.all();
             return rows as T[];
         } catch (error) {
             console.error('[Database] 查询失败:', error);
@@ -219,11 +223,12 @@ export class Database implements IDataBase {
         console.log('[Database] 执行插入:', sql, values);
 
         try {
-            const result = await db.run(sql, values);
+            const stmt = db.prepare(sql);
+            const result = stmt.run(...values);
 
             // 如果有自增 ID，返回包含 ID 的对象
-            if (result.lastID) {
-                return { ...entity, id: result.lastID } as E;
+            if (result.lastInsertRowid) {
+                return { ...entity, id: result.lastInsertRowid } as E;
             }
 
             return entity;
@@ -246,7 +251,8 @@ export class Database implements IDataBase {
         console.log('[Database] 执行删除:', sql);
 
         try {
-            const result = await db.run(sql);
+            const stmt = db.prepare(sql);
+            const result = stmt.run();
             return result.changes || 0;
         } catch (error) {
             console.error('[Database] 删除失败:', error);
@@ -267,7 +273,8 @@ export class Database implements IDataBase {
         console.log('[Database] 执行更新:', sql);
 
         try {
-            const result = await db.run(sql);
+            const stmt = db.prepare(sql);
+            const result = stmt.run();
             return result.changes || 0;
         } catch (error) {
             console.error('[Database] 更新失败:', error);
@@ -280,7 +287,7 @@ export class Database implements IDataBase {
      */
     public async exec(sql: string): Promise<void> {
         const db = this.ensureConnected();
-        await db.exec(sql);
+        db.exec(sql);
     }
 
     /**
@@ -288,7 +295,9 @@ export class Database implements IDataBase {
      */
     public async run(sql: string, params?: any[]): Promise<number> {
         const db = this.ensureConnected();
-        return (await db.run(sql, params)).changes || 0;
+        const stmt = db.prepare(sql);
+        const result = stmt.run(...(params || []));
+        return result.changes || 0;
     }
 
     /**
@@ -296,7 +305,8 @@ export class Database implements IDataBase {
      */
     public async all<T = any>(sql: string, params?: any[]): Promise<T[]> {
         const db = this.ensureConnected();
-        return await db.all(sql, params);
+        const stmt = db.prepare(sql);
+        return stmt.all(...(params || [])) as T[];
     }
 
     /**
@@ -304,6 +314,7 @@ export class Database implements IDataBase {
      */
     public async get<T = any>(sql: string, params?: any[]): Promise<T | undefined> {
         const db = this.ensureConnected();
-        return await db.get(sql, params);
+        const stmt = db.prepare(sql);
+        return stmt.get(...(params || [])) as T | undefined;
     }
 }

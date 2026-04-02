@@ -17,13 +17,13 @@
   "devDependencies": {
     "@types/node": "^25.5.0",
     "tsc-alias": "^1.8.15",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "@types/better-sqlite3": "^7.6.13"
   },
   "dependencies": {
     "@xyxandwxx/autofac": "latest",
     "@xyxandwxx/common": "file:../common",
-    "sql.js": "^1.14.1",
-    "sqlite": "^5.1.1",
-    "sqlite3": "^6.0.1"
+    "better-sqlite3": "^12.8.0",
+    "sql.js": "^1.14.1"
   }
 }
