@@ -30,7 +30,7 @@ import { WebSocketMessageChannel } from '../channels/WebSocketMessageChannel';
 import { WebSocket } from 'ws';
 import { IncomingMessage } from 'http';
 import { KnowledgeManager } from "@xyxandwxx/rag";
-import { TextEmbedding } from "@xyxandwxx/knowledge";
+import { TextEmbedding } from "@xyxandwxx/embed";
 
 // 注册基础 Logger
 standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true));

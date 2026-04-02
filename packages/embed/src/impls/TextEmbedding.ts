@@ -163,16 +163,19 @@ export class TextEmbedding implements ITextEmbedding {
             '--root-dir', path.join(this.config.rootDir, '.cache'),
         ];
 
+        this.logger?.debug(`[TextEmbedding] Spawn command : ${executePath} ${spawnArgs.join(' ')}}`);
+
         // 如果是 OpenAI 模式，添加 API Key
         if (ragConfig.embeddingMode === 'openai' && ragConfig.openaiApiKey) {
             spawnArgs.push('--api-key', ragConfig.openaiApiKey);
         }
-
-        this.pythonProcess = spawn('python', spawnArgs, {
+        this.logger?.debug(`[TextEmbedding] PATH : ${await this.envManager?.joinUvPATH()}`);
+        this.pythonProcess = spawn('uv run python', spawnArgs, {
             stdio: ['pipe', 'pipe', 'pipe'],
             env: {
                 ...process.env,
-                PYTHONIOENCODING: 'utf-8'
+                PYTHONIOENCODING: 'utf-8',
+                PATH: await this.envManager?.joinUvPATH()
             }
         });
 
