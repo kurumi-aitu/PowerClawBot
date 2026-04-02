@@ -257,7 +257,8 @@ export class KnowledgeManager implements IKnowledgeManager {
             tags: JSON.parse(String(record.tags || '[]')),
             createdAt: Number(record.createdAt || 0),
             updatedAt: Number(record.updatedAt || 0),
-            documentUrl: String(record.documentUrl || '')
+            documentUrl: String(record.documentUrl || ''),
+            documentType: 'text'
         };
     }
 

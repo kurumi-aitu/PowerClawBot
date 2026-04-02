@@ -32,3 +32,4 @@ export * from './interfaces/IProcessEnvManager';
 export * from './impls/logger/index';
 export * from './interfaces/ITextEmbedding';
 export * from './databaseId';
+export * from './interfaces/IDataBase';
