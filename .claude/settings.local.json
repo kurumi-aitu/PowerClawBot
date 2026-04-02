@@ -50,7 +50,13 @@
       "Bash(node --input-type=module -e \"import crypto from ''crypto''; const computeHash = \\(content\\) => crypto.createHash\\(''sha256''\\).update\\(content, ''utf8''\\).digest\\(''hex''\\); console.log\\(''Hash of test:'', computeHash\\(''test''\\)\\); console.log\\(''Length:'', computeHash\\(''test''\\).length\\); console.log\\(''Hash of empty:'', computeHash\\(''''\\)\\); console.log\\(''Hash of 中文:'', computeHash\\(''中文测试''\\)\\);\")",
       "Bash(find /f/workspace/nodejs/power-claw-bot -name *plan*.md -type f)",
       "Bash(pnpm --filter @xyxandwxx/power-claw-gateway build)",
-      "Bash(pnpm type-check:*)"
+      "Bash(pnpm type-check:*)",
+      "Bash(pnpm test:*)",
+      "Bash(pnpm list:*)",
+      "Bash(tsx test/database_test_simple.ts)",
+      "Bash(tsx:*)",
+      "Bash(pnpm exec:*)",
+      "Bash(pnpm test:full)"
     ]
   }
 }

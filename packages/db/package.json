@@ -7,8 +7,6 @@
   "scripts": {
     "build": "tsc --project tsconfig_build.json && tsc-alias --project tsconfig_build.json",
     "dev": "tsx watch src/index.ts",
-    "test": "tsx test/database_test.ts",
-    "test:chat": "tsx test/chat_test.ts",
     "server": "tsx src/server/index.ts",
     "prepare": "pnpm run build"
   },
