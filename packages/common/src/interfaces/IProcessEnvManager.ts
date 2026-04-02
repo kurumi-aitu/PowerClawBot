@@ -53,6 +53,13 @@ export interface IProcessEnvManager {
     joinPythonPATH(PATH?: string, version?: string): Promise<string>;
 
     /**
+     * 合并Uv环境变量
+     * @param PATH 环境变量
+     * @returns 合并后的环境变量
+     */
+    joinUvPATH(PATH?: string): Promise<string>;
+
+    /**
      * 合并Node.js环境变量
      * @param PATH 环境变量
      * @param version Node.js版本

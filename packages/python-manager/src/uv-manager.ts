@@ -21,7 +21,7 @@ export class UvManager {
   /**
    * uv 安装目录
    */
-  private uvDir: string;
+  public uvDir: string;
 
   /**
    * uv 缓存目录

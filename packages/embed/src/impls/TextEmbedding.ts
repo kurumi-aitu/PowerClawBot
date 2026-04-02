@@ -1,5 +1,5 @@
-import { paramInject } from '@xyxandwxx/autofac';
-import { ITextEmbedding, PowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
+import { autoWired, paramInject } from '@xyxandwxx/autofac';
+import { envManagerId, IProcessEnvManager, ITextEmbedding, PowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
 import { spawn, ChildProcess } from 'child_process';
 import * as path from 'path';
 import { EventEmitter } from 'events';
@@ -43,8 +43,16 @@ export class TextEmbedding implements ITextEmbedding {
     private initPromise: Promise<void> | null = null;
     private eventEmitter = new EventEmitter();
 
-    constructor(@paramInject(powerClawConfigId) private config: PowerClawConfig) {
+    /**
+     * 环境变量管理器
+     */
+    @autoWired(envManagerId)
+    private envManager : IProcessEnvManager | undefined;
+
+    constructor(
+        @paramInject(powerClawConfigId) private config: PowerClawConfig) {
         this.eventEmitter.setMaxListeners(100);
+        
     }
 
     /**
@@ -86,7 +94,8 @@ export class TextEmbedding implements ITextEmbedding {
         this.pythonProcess = spawn('python', spawnArgs, {
             stdio: ['pipe', 'pipe', 'pipe'],
             env: {
-                ...process.env
+                ...process.env,
+                PYTHONIOENCODING: 'utf-8'
             }
         });
 
@@ -100,7 +109,7 @@ export class TextEmbedding implements ITextEmbedding {
         // 监听 stderr 错误日志（不影响主流程）
         if (this.pythonProcess.stderr) {
             this.pythonProcess.stderr.on('data', (data: Buffer) => {
-                console.error('[Python stderr]:', data.toString());
+                console.error('[Python stderr]:', data.toString('utf8'));
             });
         }
 
@@ -212,6 +221,11 @@ export class TextEmbedding implements ITextEmbedding {
      * 文本向量转换
      */
     async embed(text: string): Promise<number[]> {
+        // 处理空字符串：返回零向量（768 维）
+        if (!text || text.trim().length === 0) {
+            return new Array(768).fill(0);
+        }
+
         const result = await this.sendRequest('embed', { text });
         return result.embedding;
     }

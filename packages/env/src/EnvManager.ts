@@ -10,6 +10,7 @@ import { EnvProcess } from "./EnvProcess";
  * 环境管理器
  */
 export class EnvManager implements IProcessEnvManager {
+    
 
 
     /**
@@ -199,5 +200,21 @@ export class EnvManager implements IProcessEnvManager {
         return `${nodeVersion.nodeDir}${pathSeparator}${currentPATH}`;
     }
    
+    /**
+     * 合并Uv环境变量
+     * @param PATH 环境变量
+     * @returns 合并后的环境变量
+     */
+    public async joinUvPATH(PATH?: string): Promise<string> {
+        await this.init();
+        // 如果没有提供 PATH，则使用当前进程的 PATH
+        const currentPATH = PATH ?? process.env.PATH ?? '';
+        // 确定 PATH 分隔符（Windows 使用 ';'，其他系统使用 ':'）
+        const pathSeparator = process.platform === 'win32' ? ';' : ':';
+        // 获取 Uv 可执行文件所在的目录
+        const uvDir = path.dirname(this.pythonManager!.uvManager.getUvPath());
+        // 拼接 PATH
+        return `${uvDir}${pathSeparator}${currentPATH}`;
+    }
 }
 
