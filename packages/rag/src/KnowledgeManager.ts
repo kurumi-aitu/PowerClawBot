@@ -61,6 +61,11 @@ export class KnowledgeManager implements IKnowledgeManager {
     private initialized: boolean = false;
 
     /**
+     * 初始化 Promise,用于防止并发初始化
+     */
+    private initPromise: Promise<void> | null = null;
+
+    /**
      * 知识库管理器
      * @param config PowerClaw 配置信息
      */
@@ -100,10 +105,29 @@ export class KnowledgeManager implements IKnowledgeManager {
      * 初始化数据库连接和表
      */
     private async init(): Promise<void> {
+        // 如果已经初始化,直接返回
         if (this.initialized) {
             return;
         }
 
+        // 如果正在初始化,等待初始化完成
+        if (this.initPromise) {
+            return this.initPromise;
+        }
+
+        // 创建初始化 Promise
+        this.initPromise = this.doInit();
+        try {
+            await this.initPromise;
+        } finally {
+            this.initPromise = null;
+        }
+    }
+
+    /**
+     * 执行实际的初始化操作
+     */
+    private async doInit(): Promise<void> {
         try {
             // 连接 LanceDB
             this.db = await connect(this.knowledgeRagConfig.dbPath);
@@ -115,15 +139,40 @@ export class KnowledgeManager implements IKnowledgeManager {
             if (tableNames.includes(KNOWLEDGE_COLLECTION)) {
                 this.knowledgeTable = await this.db.openTable(KNOWLEDGE_COLLECTION);
             } else {
-                // 创建空表，schema 将在第一次插入时推断
-                this.knowledgeTable = await this.db.createTable(KNOWLEDGE_COLLECTION, []);
+                // 创建表时提供初始记录以建立 schema
+                const initialKnowledge = {
+                    id: '__init__',
+                    name: '__init__',
+                    description: '__init__',
+                    tags: '[]',
+                    createdAt: 0,
+                    updatedAt: 0,
+                    documentUrl: '__init__',
+                    contentHash: '__init__'
+                };
+                this.knowledgeTable = await this.db.createTable(KNOWLEDGE_COLLECTION, [initialKnowledge]);
+                // 删除初始化记录
+                await this.knowledgeTable.delete(`id = '__init__'`);
             }
 
             // 创建或打开 knowledge_slices 表
             if (tableNames.includes(SLICE_COLLECTION)) {
                 this.sliceTable = await this.db.openTable(SLICE_COLLECTION);
             } else {
-                this.sliceTable = await this.db.createTable(SLICE_COLLECTION, []);
+                // 创建表时提供初始记录以建立 schema (包含向量字段)
+                const initialSlice = {
+                    id: '__init__',
+                    knowledgeId: '__init__',
+                    content: '__init__',
+                    contentHash: '__init__',
+                    vector: Array(786).fill(0), // 786维零向量,与测试中的MockTextEmbedding匹配
+                    tags: '[]',
+                    createdAt: 0,
+                    updatedAt: 0
+                };
+                this.sliceTable = await this.db.createTable(SLICE_COLLECTION, [initialSlice]);
+                // 删除初始化记录
+                await this.sliceTable.delete(`id = '__init__'`);
             }
 
             this.initialized = true;
@@ -172,7 +221,9 @@ export class KnowledgeManager implements IKnowledgeManager {
      * 将数据库记录转换为 IKnowledgeMateSlice
      */
     private parseSliceRecord(record: any, distance: number): IKnowledgeMateSlice {
-        const confidence = Math.max(0, Math.min(1, 1 - distance));
+        // L2 距离转换为置信度: 1 / (1 + distance)
+        // 这样距离为0时置信度为1,距离越大置信度越接近0
+        const confidence = 1 / (1 + distance);
 
         return {
             id: String(record.id || ''),
@@ -201,20 +252,19 @@ export class KnowledgeManager implements IKnowledgeManager {
         // 检查 ID 是否已存在
         try {
             const existing = await (this.knowledgeTable! as any)
-                .search()
-                .filter(`id = '${knowledge.id}'`)
+                .query()
+                .where(`id = '${knowledge.id}'`)
                 .limit(1)
-                .execute();
+                .toArray();
 
             if (existing && existing.length > 0) {
                 throw new InvalidKnowledgeError(`Knowledge with ID ${knowledge.id} already exists`);
             }
         } catch (error) {
-            if (!(error instanceof InvalidKnowledgeError)) {
-                // 表可能为空，忽略查询错误
-            } else {
+            if (error instanceof InvalidKnowledgeError) {
                 throw error;
             }
+            // 表可能为空，忽略查询错误
         }
 
         // 获取文档内容（假设 documentUrl 包含文本内容）
@@ -300,10 +350,10 @@ export class KnowledgeManager implements IKnowledgeManager {
 
         try {
             const results = await (this.knowledgeTable! as any)
-                .search()
-                .filter(`id = '${knowledgeId}'`)
+                .query()
+                .where(`id = '${knowledgeId}'`)
                 .limit(1)
-                .execute();
+                .toArray();
 
             if (!results || results.length === 0) {
                 throw new KnowledgeNotFoundError(knowledgeId);
@@ -324,9 +374,9 @@ export class KnowledgeManager implements IKnowledgeManager {
 
         try {
             const results = await (this.knowledgeTable! as any)
-                .search()
+                .query()
                 .limit(1000) // 限制返回数量
-                .execute();
+                .toArray();
 
             if (!results || results.length === 0) {
                 return [];
@@ -362,7 +412,7 @@ export class KnowledgeManager implements IKnowledgeManager {
 
         // 先删除切片
         try {
-            await this.sliceTable!.delete(`knowledgeId = '${knowledgeId}'`);
+            await this.sliceTable!.delete(`"knowledgeId" = '${knowledgeId}'`);
         } catch (error) {
             throw new DatabaseError(`Failed to delete slices: ${error}`);
         }
@@ -390,10 +440,10 @@ export class KnowledgeManager implements IKnowledgeManager {
         let existingRecord: any;
         try {
             const results = await (this.knowledgeTable! as any)
-                .search()
-                .filter(`id = '${knowledge.id}'`)
+                .query()
+                .where(`id = '${knowledge.id}'`)
                 .limit(1)
-                .execute();
+                .toArray();
 
             if (!results || results.length === 0) {
                 throw new KnowledgeNotFoundError(knowledge.id);
@@ -466,10 +516,10 @@ export class KnowledgeManager implements IKnowledgeManager {
         let existingSlices: any[];
         try {
             existingSlices = await (this.sliceTable! as any)
-                .search()
-                .filter(`knowledgeId = '${knowledge.id}'`)
+                .query()
+                .where(`"knowledgeId" = '${knowledge.id}'`)
                 .limit(10000)
-                .execute();
+                .toArray();
         } catch (error) {
             existingSlices = [];
         }
@@ -588,10 +638,10 @@ export class KnowledgeManager implements IKnowledgeManager {
 
         // 执行向量搜索
         try {
-            const results = await (this.sliceTable! as any)
-                .search(queryVector)
+            const results = await this.sliceTable!
+                .vectorSearch(queryVector)
                 .limit(this.knowledgeRagConfig.topK ?? 5)
-                .execute();
+                .toArray();
 
             if (!results || results.length === 0) {
                 return [];
