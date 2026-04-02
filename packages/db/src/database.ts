@@ -20,7 +20,7 @@ export class Database implements IDataBase {
      * @template E - 数据库表结构 接口
      * @param table 数据库表配置
      */
-    public registerTable<E extends Entity<any>>(table: E): void {
+    public registerTable<E>(table: Entity<E>): void {
         console.log(`[Database] 注册表: ${table.name}`);
         this.tables.set(table.name, table);
     }
@@ -183,7 +183,7 @@ export class Database implements IDataBase {
      * @param query 查询构建器
      * @returns 查询结果数组
      */
-    public async query<T extends Entity<E>, E>(query: QueryBuilder<T>): Promise<E[]> {
+    public async query<T>(query: QueryBuilder<T>): Promise<T[]> {
         const db = this.ensureConnected();
         const sql = query.toSql();
 
@@ -191,7 +191,7 @@ export class Database implements IDataBase {
 
         try {
             const rows = await db.all(sql);
-            return rows as E[];
+            return rows as T[];
         } catch (error) {
             console.error('[Database] 查询失败:', error);
             throw error;
@@ -239,7 +239,7 @@ export class Database implements IDataBase {
      * @param query 删除查询构建器
      * @returns 删除的行数
      */
-    public async delete<E extends Entity<any>>(query: QueryBuilder<E>): Promise<number> {
+    public async delete<E>(query: QueryBuilder<E>): Promise<number> {
         const db = this.ensureConnected();
         const sql = query.toSql().replace(/^SELECT .+ FROM/, 'DELETE FROM');
 
@@ -260,7 +260,7 @@ export class Database implements IDataBase {
      * @param update 更新构建器
      * @returns 更新的行数
      */
-    public async update<E extends Entity<any>>(update: UpdateBuilder<E>): Promise<number> {
+    public async update<E>(update: UpdateBuilder<E>): Promise<number> {
         const db = this.ensureConnected();
         const sql = update.toSql();
 

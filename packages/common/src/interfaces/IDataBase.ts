@@ -8,7 +8,7 @@ export interface IDataBase {
      * @template E - 数据库表结构 接口
      * @param table 数据库表配置
      */
-    registerTable<E extends Entity<any>>(table: E): void;
+    registerTable<E>(table: Entity<E>): void;
     
     /**
      * 初始化数据库连接
@@ -22,7 +22,7 @@ export interface IDataBase {
      * @param query 查询构建器
      * @returns 查询结果数组
      */
-    query<T extends Entity<E>, E>(query: QueryBuilder<T>): Promise<E[]>;
+    query<T>(query: QueryBuilder<T>): Promise<T[]>;
 
     /**
      * 向数据库表中添加数据
@@ -39,7 +39,7 @@ export interface IDataBase {
      * @param query 删除查询构建器
      * @returns 删除的行数
      */
-    delete<E extends Entity<any>>(query: QueryBuilder<E>): Promise<number>;
+    delete<E>(query: QueryBuilder<E>): Promise<number>;
 
     /**
      * 更新数据库表中的数据
@@ -47,7 +47,7 @@ export interface IDataBase {
      * @param update 更新构建器
      * @returns 更新的行数
      */
-    update<E extends Entity<any>>(update: UpdateBuilder<E>): Promise<number>;
+    update<E>(update: UpdateBuilder<E>): Promise<number>;
 
 }
 

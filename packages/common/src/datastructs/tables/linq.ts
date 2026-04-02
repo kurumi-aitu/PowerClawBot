@@ -25,7 +25,7 @@ function getFieldName<T>(selector: Selector<T>): string {
 /**
  * 数据通用基类
  */
-export abstract class Linq<T extends Entity<any>> {
+export abstract class Linq<T> {
     /**
      * 表
      */
@@ -133,7 +133,7 @@ export abstract class Linq<T extends Entity<any>> {
 }
 
 
-export class QueryBuilder<T extends Entity<any>> extends Linq<T> {
+export class QueryBuilder<T> extends Linq<T> {
     /**
      * 选择的字段
      */
@@ -164,7 +164,7 @@ export class QueryBuilder<T extends Entity<any>> extends Linq<T> {
     }
 }
 
-export class UpdateBuilder<T extends Entity<any>> extends Linq<T> {
+export class UpdateBuilder<T> extends Linq<T> {
     /**
      * 更新字段
      */
@@ -201,7 +201,7 @@ export class UpdateBuilder<T extends Entity<any>> extends Linq<T> {
     }
 }
 
-export class DeleteBuilder<T extends Entity<any>> extends Linq<T> {
+export class DeleteBuilder<T> extends Linq<T> {
     /**
      * 转换为 SQL 语句
      */
