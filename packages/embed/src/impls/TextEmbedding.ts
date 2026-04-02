@@ -95,17 +95,17 @@ export class TextEmbedding implements ITextEmbedding {
         const isInitialized = fs.existsSync(uvLockPath) || fs.existsSync(venvPath);
 
         if (isInitialized) {
-            console.log('[TextEmbedding] UV project already initialized');
+            this.logger?.info('[TextEmbedding] UV project already initialized');
             return;
         }
 
         // 如果没有初始化且 envManager 可用，进行初始化
         if (!this.envManager) {
-            console.warn('[TextEmbedding] UV not initialized and envManager is undefined, skipping initialization');
+            this.logger?.warn('[TextEmbedding] UV not initialized and envManager is undefined, skipping initialization');
             return;
         }
 
-        console.log('[TextEmbedding] Initializing UV project...');
+        this.logger?.info('[TextEmbedding] Initializing UV project...');
 
         // 使用 envManager 拼接 uv 到环境变量
         const uvEnv = await this.envManager.joinUvPATH();
@@ -113,7 +113,7 @@ export class TextEmbedding implements ITextEmbedding {
         try {
             // 检查是否存在 pyproject.toml
             if (!fs.existsSync(pyprojectPath)) {
-                console.log('[TextEmbedding] No pyproject.toml found, running uv init...');
+                this.logger?.info('[TextEmbedding] No pyproject.toml found, running uv init...');
                 await execAsync('uv init', {
                     cwd: projectDir,
                     env: { ...process.env,
@@ -123,7 +123,7 @@ export class TextEmbedding implements ITextEmbedding {
             }
 
             // 运行 uv sync 来初始化虚拟环境和安装依赖
-            console.log('[TextEmbedding] Running uv sync...');
+            this.logger?.info('[TextEmbedding] Running uv sync...');
             const { stdout, stderr } = await execAsync('uv sync', {
                 cwd: projectDir,
                 env: { ...process.env,
@@ -132,15 +132,15 @@ export class TextEmbedding implements ITextEmbedding {
             });
 
             if (stdout) {
-                console.log('[TextEmbedding] uv sync stdout:', stdout);
+                this.logger?.info('[TextEmbedding] uv sync stdout:', stdout);
             }
             if (stderr) {
-                console.warn('[TextEmbedding] uv sync stderr:', stderr);
+                this.logger?.warn('[TextEmbedding] uv sync stderr:', stderr);
             }
 
-            console.log('[TextEmbedding] UV project initialized successfully');
+            this.logger?.info('[TextEmbedding] UV project initialized successfully');
         } catch (error: any) {
-            console.error('[TextEmbedding] Failed to initialize UV project:', error.message);
+            this.logger?.error('[TextEmbedding] Failed to initialize UV project:', error.message);
             throw new Error(`UV initialization failed: ${error.message}`);
         }
     }
@@ -186,19 +186,19 @@ export class TextEmbedding implements ITextEmbedding {
         // 监听 stderr 错误日志（不影响主流程）
         if (this.pythonProcess.stderr) {
             this.pythonProcess.stderr.on('data', (data: Buffer) => {
-                console.error('[Python stderr]:', data.toString('utf8'));
+                this.logger?.error('[Python stderr]:', data.toString('utf8'));
             });
         }
 
         // 监听进程退出
         this.pythonProcess.on('exit', (code, signal) => {
-            console.error(`Python process exited with code ${code}, signal ${signal}`);
+            this.logger?.error(`Python process exited with code ${code}, signal ${signal}`);
             this.cleanup();
         });
 
         // 监听错误
         this.pythonProcess.on('error', (error) => {
-            console.error('Python process error:', error);
+            this.logger?.error('Python process error:', error);
             this.cleanup();
         });
 
@@ -228,7 +228,7 @@ export class TextEmbedding implements ITextEmbedding {
                 const response: JsonRpcResponse = JSON.parse(trimmedLine);
                 this.handleResponse(response);
             } catch (error) {
-                console.error('Failed to parse JSON-RPC response:', trimmedLine, error);
+                this.logger?.error('Failed to parse JSON-RPC response:', trimmedLine, error);
             }
         }
     }
@@ -239,7 +239,7 @@ export class TextEmbedding implements ITextEmbedding {
     private handleResponse(response: JsonRpcResponse): void {
         const pending = this.pendingRequests.get(response.id);
         if (!pending) {
-            console.warn('Received response for unknown request ID:', response.id);
+            this.logger?.warn('Received response for unknown request ID:', response.id);
             return;
         }
 
