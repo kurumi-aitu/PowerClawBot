@@ -1,4 +1,5 @@
 import { databaseManager, userRepository, Repository } from '../src';
+import { DatabaseConfig } from '@xyxandwxx/common/src/databaseId/database_config';
 
 interface TestItem {
   id?: number;
@@ -16,29 +17,18 @@ async function testDatabase() {
 
     // 测试动态创建表
     console.log('\n测试动态创建表...');
-    await databaseManager.createTable('test_items', {
-      id: {
-        type: 'INTEGER',
-        constraints: ['PRIMARY KEY', 'AUTOINCREMENT']
-      },
-      name: {
-        type: 'TEXT',
-        constraints: ['NOT NULL']
-      },
-      type: {
-        type: 'TEXT',
-        constraints: ['NOT NULL']
-      },
-      value: {
-        type: 'REAL',
-        constraints: ['NOT NULL']
-      }
-    });
+    const testTableConfig = new DatabaseConfig<TestItem>('test_items', [
+      { name: 'id', type: 'INTEGER', isPrimaryKey: true },
+      { name: 'name', type: 'TEXT', nullable: false },
+      { name: 'type', type: 'TEXT', nullable: false },
+      { name: 'value', type: 'REAL', nullable: false }
+    ]);
+    await databaseManager.createTable(testTableConfig);
     console.log('表创建成功！');
 
     // 测试泛型仓库
     console.log('\n测试泛型仓库...');
-    const testRepository = new Repository<TestItem>('test_items');
+    const testRepository = new Repository<TestItem>(testTableConfig);
 
     // 测试插入数据
     console.log('插入测试数据...');
@@ -80,8 +70,7 @@ async function testDatabase() {
       username: 'testuser',
       email: 'test@example.com',
       password: 'hashedpassword',
-      role: 'user',
-      status: 'active'
+      role: 'user'
     });
     console.log('用户创建成功:', user);
 

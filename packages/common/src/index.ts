@@ -31,3 +31,4 @@ export * from './interfaces/IWorkflowPromptContextManager';
 export * from './interfaces/IProcessEnvManager';
 export * from './impls/logger/index';
 export * from './interfaces/ITextEmbedding';
+export * from './databaseId';

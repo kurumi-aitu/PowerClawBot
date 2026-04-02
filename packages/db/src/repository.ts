@@ -1,20 +1,22 @@
 import { databaseManager } from './database';
+import { DatabaseConfig } from '@xyxandwxx/common';
 
 interface Entity {
   id?: number;
 }
 
 export class Repository<T extends Entity> {
-  constructor(private tableName: string) {}
+  constructor(private tableConfig: DatabaseConfig<T>) {}
 
   async create(data: Omit<T, 'id'>): Promise<T> {
     const db = databaseManager.database;
+    const tableName = this.tableConfig.tableName;
     const keys = Object.keys(data);
     const values = Object.values(data);
     const placeholders = keys.map(() => '?').join(', ');
 
     const result = await db.run(
-      `INSERT INTO ${this.tableName} (${keys.join(', ')}) VALUES (${placeholders})`,
+      `INSERT INTO ${tableName} (${keys.join(', ')}) VALUES (${placeholders})`,
       values
     );
 
@@ -26,25 +28,28 @@ export class Repository<T extends Entity> {
 
   async findById(id: number): Promise<T | null> {
     const db = databaseManager.database;
-    const result = await db.get<T>(`SELECT * FROM ${this.tableName} WHERE id = ?`, [id]);
+    const tableName = this.tableConfig.tableName;
+    const result = await db.get<T>(`SELECT * FROM ${tableName} WHERE id = ?`, [id]);
     return result || null;
   }
 
   async findAll(): Promise<T[]> {
     const db = databaseManager.database;
-    const result = await db.all(`SELECT * FROM ${this.tableName}`);
+    const tableName = this.tableConfig.tableName;
+    const result = await db.all(`SELECT * FROM ${tableName}`);
     return result as T[];
   }
 
   async find(conditions: Partial<T>): Promise<T[]> {
     const db = databaseManager.database;
+    const tableName = this.tableConfig.tableName;
     const whereClause = Object.entries(conditions)
       .map(([key]) => `${key} = ?`)
       .join(' AND ');
     const values = Object.values(conditions);
 
     const result = await db.all(
-      `SELECT * FROM ${this.tableName} WHERE ${whereClause}`,
+      `SELECT * FROM ${tableName} WHERE ${whereClause}`,
       values
     );
     return result as T[];
@@ -52,13 +57,14 @@ export class Repository<T extends Entity> {
 
   async update(id: number, data: Partial<T>): Promise<T | null> {
     const db = databaseManager.database;
+    const tableName = this.tableConfig.tableName;
     const setClause = Object.entries(data)
       .map(([key]) => `${key} = ?`)
       .join(', ');
     const values = [...Object.values(data), id];
 
     const result = await db.run(
-      `UPDATE ${this.tableName} SET ${setClause} WHERE id = ?`,
+      `UPDATE ${tableName} SET ${setClause} WHERE id = ?`,
       values
     );
 
@@ -70,12 +76,14 @@ export class Repository<T extends Entity> {
 
   async delete(id: number): Promise<boolean> {
     const db = databaseManager.database;
-    const result = await db.run(`DELETE FROM ${this.tableName} WHERE id = ?`, [id]);
+    const tableName = this.tableConfig.tableName;
+    const result = await db.run(`DELETE FROM ${tableName} WHERE id = ?`, [id]);
     return Boolean(result.changes && result.changes > 0);
   }
 
   async findByType(type: string, conditions: Partial<T> = {}): Promise<T[]> {
     const db = databaseManager.database;
+    const tableName = this.tableConfig.tableName;
     const whereConditions = ["type = ?"];
     const values = [type];
 
@@ -86,7 +94,7 @@ export class Repository<T extends Entity> {
 
     const whereClause = whereConditions.join(' AND ');
     const result = await db.all(
-      `SELECT * FROM ${this.tableName} WHERE ${whereClause}`,
+      `SELECT * FROM ${tableName} WHERE ${whereClause}`,
       values
     );
     return result as T[];

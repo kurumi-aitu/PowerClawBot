@@ -6,6 +6,7 @@ import configRouter from './config';
 import modelsRouter from './models';
 import logsRouter from './logs';
 import sessionRouter from './session';
+import knowledgeRouter from './knowledge';
 
 const router = Router();
 
@@ -17,6 +18,7 @@ router.use('/config', configRouter);
 router.use('/models', modelsRouter);
 router.use('/logs', logsRouter);
 router.use('/session', sessionRouter);
+router.use('/knowledge', knowledgeRouter);
 
 // 健康检查端点
 router.get('/health', (req, res) => {

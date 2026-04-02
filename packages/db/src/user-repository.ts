@@ -1,17 +1,17 @@
 import { Repository } from './repository';
-import { User } from './models/user';
 import { databaseManager } from './database';
+import { userTable } from '@xyxandwxx/common/src/databaseId';
+import { User } from '@xyxandwxx/common';
 
 export class UserRepository extends Repository<User> {
   constructor() {
-    super('users');
+    super(userTable);
   }
 
   async createUser(userData: Omit<User, 'id' | 'created_at' | 'updated_at'>): Promise<User> {
     return await this.create({
       ...userData,
-      role: userData.role || 'user',
-      status: userData.status || 'active'
+      role: userData.role || 'user'
     });
   }
 

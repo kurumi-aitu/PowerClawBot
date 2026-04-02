@@ -37,6 +37,14 @@ export interface IKnowledgeMate {
      * 知识库文档URL
      */
     documentUrl : string;
+
+    /**
+     * 文档类型区分符
+     * - 'url': documentUrl 是一个网页 URL
+     * - 'file': documentUrl 是本地文件路径
+     * - 'text': documentUrl 存储内联 Markdown 内容
+     */
+    documentType: 'url' | 'file' | 'text';
 }
 
 /**

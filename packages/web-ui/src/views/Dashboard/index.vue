@@ -170,7 +170,7 @@ const loadData = async () => {
   loading.value = true;
   try {
     const res = await sessionApi.getSessionOverview();
-    if (res.success) {
+    if (res.success && res.data) {
       sessionData.value = res.data;
     } else {
       ElMessage.error(t('common.error'));

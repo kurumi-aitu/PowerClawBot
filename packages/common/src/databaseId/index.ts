@@ -1,14 +1,13 @@
-import { User } from '../datastructs/tables/User';
-import { DatabaseConfig, DatabaseField } from './database_config';
+import { User } from '../datastructs/tables/user';
+import { Entity, DatabaseField } from './database_config';
 
-export { DatabaseConfig, DatabaseField };
+export { Entity, DatabaseField };
 
-export const userTable = new DatabaseConfig<User>('users', [
+export const userTable = new Entity<User>('users', [
     { name: 'id', type: 'INTEGER', isPrimaryKey: true },
     { name: 'username', type: 'TEXT', nullable: false },
     { name: 'password', type: 'TEXT', nullable: false },
     { name: 'role', type: 'TEXT', nullable: false, defaultValue: 'user' },
-    { name: 'status', type: 'TEXT', nullable: false, defaultValue: 'active' },
     { name: 'created_at', type: 'TIMESTAMP', defaultValue: 'CURRENT_TIMESTAMP' },
     { name: 'updated_at', type: 'TIMESTAMP', defaultValue: 'CURRENT_TIMESTAMP' },
 ], '用户表');

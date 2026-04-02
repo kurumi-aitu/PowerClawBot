@@ -37,12 +37,14 @@ export interface DatabaseField {
  * 数据库配置
  * @template T - 数据库表结构 接口
  */
-export class DatabaseConfig<T> {
+export class Entity<T> {
     /**
      * 数据库表名
      */
     public tableName: string;
-
+    /**
+     * 数据库表字段数组
+     */
     public fields: DatabaseField[];
 
     /**

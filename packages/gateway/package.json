@@ -17,25 +17,28 @@
     "@xyxandwxx/ai": "file:../ai",
     "@xyxandwxx/autofac": "latest",
     "@xyxandwxx/common": "file:../common",
-    "@xyxandwxx/execute": "file:../execute",
-    "@xyxandwxx/prompt": "file:../prompt",
-    "@xyxandwxx/mcp": "file:../mcps",
     "@xyxandwxx/env": "file:../env",
-    "@xyxandwxx/rag": "file:../rag",
+    "@xyxandwxx/execute": "file:../execute",
     "@xyxandwxx/knowledge": "file:../embed",
-    "express": "^4.21.2",
-    "ws": "^8.18.0",
+    "@xyxandwxx/mcp": "file:../mcps",
+    "@xyxandwxx/prompt": "file:../prompt",
+    "@xyxandwxx/rag": "file:../rag",
+    "axios": "^1.13.6",
     "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "express-validator": "^7.3.2",
     "multer": "^2.1.1",
-    "reflect-metadata": "^0.2.2"
+    "pdf-parse": "^2.4.5",
+    "reflect-metadata": "^0.2.2",
+    "ws": "^8.18.0"
   },
   "devDependencies": {
-    "@types/express": "^5.0.0",
-    "@types/ws": "^8.5.13",
     "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/multer": "^2.1.0",
     "@types/node": "^25.5.0",
+    "@types/ws": "^8.5.13",
     "tsc-alias": "^1.8.15",
-    "typescript": "^5.9.3",
-    "@types/multer": "^2.1.0"
+    "typescript": "^5.9.3"
   }
 }

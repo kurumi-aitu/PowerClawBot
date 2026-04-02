@@ -7,7 +7,7 @@
   "scripts": {
     "build": "tsc --project tsconfig_build.json && tsc-alias --project tsconfig_build.json",
     "dev": "tsx watch src/index.ts",
-    "test": "tsx src/index.ts",
+    "test": "tsx test/database_test.ts",
     "test:chat": "tsx test/chat_test.ts",
     "server": "tsx src/server/index.ts",
     "prepare": "pnpm run build"
@@ -18,12 +18,13 @@
   "packageManager": "pnpm@10.28.2",
   "devDependencies": {
     "@types/node": "^25.5.0",
-    "typescript": "^5.9.3",
-    "tsc-alias": "^1.8.15"
+    "tsc-alias": "^1.8.15",
+    "typescript": "^5.9.3"
   },
   "dependencies": {
     "@xyxandwxx/autofac": "latest",
     "@xyxandwxx/common": "file:../common",
+    "sql.js": "^1.14.1",
     "sqlite": "^5.1.1",
     "sqlite3": "^6.0.1"
   }

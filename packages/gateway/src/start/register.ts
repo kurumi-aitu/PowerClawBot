@@ -18,7 +18,9 @@ import {
     CliLogger,
     ILogger,
     workflowPromptContextId,
-    agentBuildMessageContextId
+    agentBuildMessageContextId,
+    knowledgeManagerId,
+    textEmbeddingId
 } from '@xyxandwxx/common';
 import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
 import { MessageEngineContext } from "@xyxandwxx/execute";
@@ -27,6 +29,8 @@ import { EnvManager } from '@xyxandwxx/env';
 import { WebSocketMessageChannel } from '../channels/WebSocketMessageChannel';
 import { WebSocket } from 'ws';
 import { IncomingMessage } from 'http';
+import { KnowledgeManager } from "@xyxandwxx/rag";
+import { TextEmbedding } from "@xyxandwxx/knowledge";
 
 // 注册基础 Logger
 standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true));
@@ -42,6 +46,7 @@ standaloneService.register(messageHandleId, new SyncDescriptor(MessageHooker, []
 standaloneService.register(modelId, new SyncDescriptor(ModelAI, [], false));
 standaloneService.register(agentBuildMessageContextId, new SyncDescriptor(AgentBuildMessageContext, [], false));
 standaloneService.register(workflowPromptContextId, new SyncDescriptor(WorkflowMessageContext, [], false));
-
+standaloneService.register(knowledgeManagerId, new SyncDescriptor(KnowledgeManager, [], true));
+standaloneService.register(textEmbeddingId, new SyncDescriptor(TextEmbedding, [], true));
 
 standaloneService.startService();

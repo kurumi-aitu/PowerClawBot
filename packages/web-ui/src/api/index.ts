@@ -42,3 +42,12 @@ export interface ApiResponse<T = any> {
     message?: string;
     error?: string;
 }
+
+// 导出所有 API 模块
+export { agentsApi } from './agents';
+export { toolsApi } from './tools';
+export { skillsApi } from './skills';
+export { modelsApi } from './models';
+export { configApi } from './config';
+export { sessionApi } from './session';
+export { knowledgeApi } from './knowledge';

@@ -42,6 +42,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'AI模型配置', icon: 'Connection' }
     },
     {
+        path: '/knowledge',
+        name: 'Knowledge',
+        component: () => import('../views/Knowledge/index.vue'),
+        meta: { title: '知识库管理', icon: 'Collection' }
+    },
+    {
         path: '/logs',
         name: 'Logs',
         component: () => import('../views/Logs/index.vue'),

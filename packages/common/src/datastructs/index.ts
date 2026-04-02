@@ -1,4 +1,4 @@
-
+export * from './tables';
 /**
  * 工具参数信息
  */
