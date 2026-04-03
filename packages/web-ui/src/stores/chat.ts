@@ -73,7 +73,7 @@ export const useChatStore = defineStore('chat', () => {
             wsPath,
             WS_CONFIG.RECONNECT_DELAY
         );
-
+        transport.showLog = true;
         // 设置连接事件
         transport.onConnectedEvent = () => {
             console.log('[Chat] WebSocket connected');
@@ -167,7 +167,6 @@ export const useChatStore = defineStore('chat', () => {
             console.log(`[Chat] Agent ${agentName} completed`);
             // 如果是当前正在等待的agent完成，可以更新状态
         });
-
         return transport;
     };
 

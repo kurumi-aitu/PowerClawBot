@@ -5,7 +5,7 @@ import { verifyToken } from '../utils/auth';
 import { WebTransportServer } from "./transport/WsTransport";
 import { BaseController, RequestAttribute } from "@xyxandwxx/transport";
 
-export class WebSocketMessageChannel extends BaseController implements IMessageChannel {
+export class WebSocketMessageChannel implements IMessageChannel {
     /**
      * WebSocket 传输通道
      */
@@ -52,8 +52,6 @@ export class WebSocketMessageChannel extends BaseController implements IMessageC
     private onAuthSuccess: (() => void) | undefined;
 
     constructor(ws: WebSocket, token: string, sessionId?: string) {
-        super('messageChannel');
-
         this.logger = standaloneService.get<ILogger>(loggerId);
         this.messageEngineContext = standaloneService.get<IMessageEngineContext>(messageEngineContextId);
         this.contextManager = standaloneService.get<IWorkflowPromptContextManager>(workflowPromptContextManagerId);
@@ -64,7 +62,9 @@ export class WebSocketMessageChannel extends BaseController implements IMessageC
 
         // 创建 transport 并注册控制器
         this.transport = new WebTransportServer(this.username, ws as any);
-        this.transport.registerController(this);
+        this.transport.registerHandleMethodWithThis('messageChannel/fromWebUserMessage', this.fromWebUserMessage, this);
+        this.transport.registerHandleMethodWithThis('messageChannel/onPong', this.onPong, this);
+        this.transport.registerHandleMethodWithThis('messageChannel/auth', this.handleAuth, this);
         this.transport.showLog = false;
     }
 
@@ -75,7 +75,6 @@ export class WebSocketMessageChannel extends BaseController implements IMessageC
      * 前端通过 transport.request('messageChannel/fromWebUserMessage', [userMessage]) 调用
      * @param message 用户消息
      */
-    @RequestAttribute('messageChannel', 'fromWebUserMessage')
     public async fromWebUserMessage(message: string): Promise<void> {
         if (!this.authenticated) {
             this.logger?.warn('[WebSocketChannel] Received message before authentication');
@@ -110,7 +109,6 @@ export class WebSocketMessageChannel extends BaseController implements IMessageC
      * 处理 Pong 消息（心跳响应）
      * 前端通过 transport.request('messageChannel/onPong') 或 transport.send('messageChannel/onPong') 调用
      */
-    @RequestAttribute('messageChannel', 'onPong')
     public async onPong(): Promise<boolean> {
         // this.logger?.debug('[WebSocketChannel] Pong received');
         return true;
@@ -122,7 +120,6 @@ export class WebSocketMessageChannel extends BaseController implements IMessageC
      * @param accessToken 访问令牌
      * @param clientSessionId 客户端传来的 sessionId（可选）
      */
-    @RequestAttribute('messageChannel', 'auth')
     public async handleAuth(accessToken: string, clientSessionId?: string): Promise<{ success: boolean; sessionId: string; username?: string; message?: string }> {
         try {
             if (!accessToken) {
@@ -203,11 +200,7 @@ export class WebSocketMessageChannel extends BaseController implements IMessageC
      * 启动消息通道
      */
     public async startChannel(): Promise<void> {
-        this.logger?.debug(`[WebSocketChannel] Starting channel, waiting for authentication...`);
-
-        // 启动 transport（开始监听 WebSocket 消息）
         await this.transport.start();
-
         this.logger?.debug(`[WebSocketChannel] Channel started for session ${this.sessionId}, user: ${this.username}`);
     }
 
