@@ -67,7 +67,8 @@
       "Bash(grep -l \"@types/node\" packages/*/package.json)",
       "Bash(grep -E \"\\(Done|error|WARN|Failed|prepare\\\\$\\)\")",
       "Bash(node -e \"try { const db = require\\('better-sqlite3'\\); console.log\\('✓ better-sqlite3 loaded successfully'\\); } catch\\(e\\) { console.error\\('✗ Failed:', e.message\\); }\")",
-      "Bash(pnpm test:run)"
+      "Bash(pnpm test:run)",
+      "Bash(grep -rn \"fields:\" node_modules/.pnpm/apache-arrow*/*/node_modules/apache-arrow/type.d.ts)"
     ]
   }
 }

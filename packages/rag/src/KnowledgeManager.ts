@@ -141,6 +141,11 @@ export class KnowledgeManager implements IKnowledgeManager {
             if (tableNames.includes(KNOWLEDGE_COLLECTION)) {
                 try {
                     this.knowledgeTable = await this.db.openTable(KNOWLEDGE_COLLECTION);
+                    // 检查 schema 是否需要迁移
+                    const hasDocumentType = await this.checkTableSchema(this.knowledgeTable, ['documentType']);
+                    if (!hasDocumentType) {
+                        await this.migrateKnowledgeTableSchema();
+                    }
                 } catch (error) {
                     // 表损坏，删除并重新创建
                     try {
@@ -226,6 +231,77 @@ export class KnowledgeManager implements IKnowledgeManager {
             this.initialized = true;
         } catch (error) {
             throw new DatabaseError(`Failed to initialize database: ${error}`);
+        }
+    }
+
+    /**
+     * 检查表的 schema 是否包含所需字段
+     */
+    private async checkTableSchema(table: Table, requiredFields: string[]): Promise<boolean> {
+        try {
+            const schema = await table.schema();
+            const fieldNames = (schema.names || []) as string[];
+            return requiredFields.every(field => fieldNames.includes(field));
+        } catch (error) {
+            return false;
+        }
+    }
+
+    /**
+     * 迁移 knowledge_bases 表 schema，兼容旧数据
+     */
+    private async migrateKnowledgeTableSchema(): Promise<void> {
+        // 读取现有数据
+        let existingData: any[] = [];
+        try {
+            existingData = await (this.knowledgeTable! as any)
+                .query()
+                .limit(10000)
+                .toArray();
+        } catch (error) {
+            existingData = [];
+        }
+
+        // 删除旧表
+        try {
+            await this.db!.dropTable(KNOWLEDGE_COLLECTION);
+        } catch (dropError) {
+            // 忽略删除失败
+        }
+
+        // 创建新表
+        const initialKnowledge = {
+            id: '__init__',
+            name: '__init__',
+            description: '__init__',
+            tags: '[]',
+            createdAt: 0,
+            updatedAt: 0,
+            documentUrl: '__init__',
+            documentType: 'text',
+            contentHash: '__init__'
+        };
+        this.knowledgeTable = await this.db!.createTable(KNOWLEDGE_COLLECTION, [initialKnowledge]);
+        await this.knowledgeTable.delete(`id = '__init__'`);
+
+        // 迁移旧数据（旧数据默认 documentType 为 text）
+        if (existingData.length > 0) {
+            const migratedData = existingData
+                .filter(record => record.id !== '__init__')
+                .map(record => ({
+                    id: String(record.id || ''),
+                    name: String(record.name || ''),
+                    description: String(record.description || ''),
+                    tags: String(record.tags || '[]'),
+                    createdAt: Number(record.createdAt || 0),
+                    updatedAt: Number(record.updatedAt || 0),
+                    documentUrl: String(record.documentUrl || ''),
+                    documentType: 'text',
+                    contentHash: String(record.contentHash || '')
+                }));
+            if (migratedData.length > 0) {
+                await this.knowledgeTable.add(migratedData);
+            }
         }
     }
 
