@@ -90,8 +90,8 @@ const extraTagsCount = computed(() => {
 });
 
 // 获取标签颜色
-const getTagType = (index: number): 'success' | 'info' | 'warning' | 'danger' | '' => {
-    const types: Array<'success' | 'info' | 'warning' | 'danger' | ''> = ['', 'success', 'info', 'warning', 'danger'];
+const getTagType = (index: number): 'primary' | 'success' | 'info' | 'warning' | 'danger' => {
+    const types: Array<'primary' | 'success' | 'info' | 'warning' | 'danger'> = ['primary', 'success', 'info', 'warning', 'danger'];
     return types[index % types.length];
 };
 
