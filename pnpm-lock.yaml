@@ -275,7 +275,7 @@ importers:
     dependencies:
       '@xyxandwxx/ai':
         specifier: file:../ai
-        version: file:packages/ai(@cfworker/json-schema@4.1.1)
+        version: link:../ai
       '@xyxandwxx/autofac':
         specifier: latest
         version: 0.0.2
@@ -301,8 +301,8 @@ importers:
         specifier: file:../rag
         version: link:../rag
       '@xyxandwxx/transport':
-        specifier: ^0.0.15
-        version: 0.0.15
+        specifier: ^0.0.16
+        version: 0.0.16
       axios:
         specifier: ^1.13.6
         version: 1.13.6
@@ -529,8 +529,8 @@ importers:
         specifier: file:../common
         version: link:../common
       '@xyxandwxx/transport':
-        specifier: ^0.0.15
-        version: 0.0.15
+        specifier: ^0.0.16
+        version: 0.0.16
       axios:
         specifier: ^1.7.9
         version: 1.13.6
@@ -1730,27 +1730,11 @@ packages:
   '@vueuse/shared@12.0.0':
     resolution: {integrity: sha512-3i6qtcq2PIio5i/vVYidkkcgvmTjCqrf26u+Fd4LhnbBmIT6FN8y6q/GJERp8lfcB9zVEfjdV0Br0443qZuJpw==}
 
-  '@xyxandwxx/ai@file:packages/ai':
-    resolution: {directory: packages/ai, type: directory}
-
   '@xyxandwxx/autofac@0.0.2':
     resolution: {integrity: sha512-WmAiHJQb6UUWRWPrrunqDB2iULMCrpJJb/VoYz2Kun+jaGzqiSO1LTdWdx7TDSByH0m2EpPXhhDlBmCefRxRjg==}
 
-  '@xyxandwxx/common@file:packages/common':
-    resolution: {directory: packages/common, type: directory}
-
-  '@xyxandwxx/mcps@file:packages/mcps':
-    resolution: {directory: packages/mcps, type: directory}
-
-  '@xyxandwxx/node-manager@file:packages/node-manager':
-    resolution: {directory: packages/node-manager, type: directory}
-
-  '@xyxandwxx/python-manager@file:packages/python-manager':
-    resolution: {directory: packages/python-manager, type: directory}
-    hasBin: true
-
-  '@xyxandwxx/transport@0.0.15':
-    resolution: {integrity: sha512-TxI481NRQKGxA95y5dy/ciUm0nWWCQ3TI5Dq4lRWNMjM6COe/Y1mZd4UjOVffKLByo5xC2iqAc6mxHPLNkIKwA==}
+  '@xyxandwxx/transport@0.0.16':
+    resolution: {integrity: sha512-7MTeOnU3kbI07kClvyPppxJJIrPVrMgT23Z8odi6ObjIR5fJ0smm6tpU1MKwd0qSiOJC6KBVABccA/I+CRxZiQ==}
 
   abort-controller@3.0.0:
     resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
@@ -4719,76 +4703,11 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@xyxandwxx/ai@file:packages/ai(@cfworker/json-schema@4.1.1)':
-    dependencies:
-      '@xyxandwxx/autofac': 0.0.2
-      '@xyxandwxx/common': file:packages/common
-      '@xyxandwxx/mcps': file:packages/mcps(@cfworker/json-schema@4.1.1)(zod@3.25.76)
-      cors: 2.8.6
-      cross-spawn: 7.0.6
-      express: 5.2.1
-      multer: 2.1.1
-      openai: 6.33.0(ws@8.20.0)(zod@3.25.76)
-      reflect-metadata: 0.2.2
-      safeify: 5.0.6
-      ws: 8.20.0
-      zod: 3.25.76
-    transitivePeerDependencies:
-      - '@cfworker/json-schema'
-      - bufferutil
-      - debug
-      - supports-color
-      - utf-8-validate
-
   '@xyxandwxx/autofac@0.0.2':
     dependencies:
       reflect-metadata: 0.2.2
 
-  '@xyxandwxx/common@file:packages/common':
-    dependencies:
-      '@xyxandwxx/autofac': 0.0.2
-      '@xyxandwxx/node-manager': file:packages/node-manager
-      '@xyxandwxx/python-manager': file:packages/python-manager
-      chalk: 5.6.2
-      proper-lockfile: 4.1.2
-      reflect-metadata: 0.2.2
-    transitivePeerDependencies:
-      - debug
-
-  '@xyxandwxx/mcps@file:packages/mcps(@cfworker/json-schema@4.1.1)(zod@3.25.76)':
-    dependencies:
-      '@modelcontextprotocol/sdk': 1.27.1(@cfworker/json-schema@4.1.1)(zod@3.25.76)
-      '@xyxandwxx/common': file:packages/common
-      typescript: 5.9.3
-    transitivePeerDependencies:
-      - '@cfworker/json-schema'
-      - debug
-      - supports-color
-      - zod
-
-  '@xyxandwxx/node-manager@file:packages/node-manager':
-    dependencies:
-      adm-zip: 0.5.16
-      axios: 1.13.6
-      fs-extra: 11.3.4
-      tar: 7.5.12
-      typescript: 5.9.3
-    transitivePeerDependencies:
-      - debug
-
-  '@xyxandwxx/python-manager@file:packages/python-manager':
-    dependencies:
-      adm-zip: 0.5.16
-      axios: 1.13.6
-      chalk: 5.6.2
-      commander: 12.1.0
-      fs-extra: 11.3.4
-      tar: 7.5.12
-      typescript: 5.9.3
-    transitivePeerDependencies:
-      - debug
-
-  '@xyxandwxx/transport@0.0.15':
+  '@xyxandwxx/transport@0.0.16':
     dependencies:
       uuid: 13.0.0
 

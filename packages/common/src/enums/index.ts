@@ -23,6 +23,10 @@ export enum MessageRole {
      * 命令消息
      */
     Command = "command",
+    /**
+     * 错误消息
+     */
+    Error = "error",
 }
 
 

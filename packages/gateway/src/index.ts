@@ -40,11 +40,13 @@ import { initDefaultAdmin } from './start/initDefaultAdmin';
         // 设置 WebSocket 连接处理
         const wss = server.getWebSocketServer();
         wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
-            const sessionId = `session-${Date.now()}-${Math.random().toString(36).substring(7)}`;
-            logger?.info(`[Gateway] WebSocket client connected: ${sessionId}`);
+            // 从 URL 查询参数中获取 token 和 sessionId
+            const url = new URL(req.url || '', `http://${req.headers.host}`);
+            const token = url.searchParams.get('token') || '';
+            const sessionId = url.searchParams.get('sessionId') || undefined;
 
             // 创建 WebSocket 消息通道
-            const channel = new WebSocketMessageChannel(ws, sessionId);
+            const channel = new WebSocketMessageChannel(ws, token, sessionId);
             channel.startChannel();
         });
 

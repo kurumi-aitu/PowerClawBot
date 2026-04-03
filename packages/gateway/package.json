@@ -23,7 +23,7 @@
     "@xyxandwxx/mcp": "file:../mcps",
     "@xyxandwxx/prompt": "file:../prompt",
     "@xyxandwxx/rag": "file:../rag",
-    "@xyxandwxx/transport": "^0.0.15",
+    "@xyxandwxx/transport": "^0.0.16",
     "axios": "^1.13.6",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
