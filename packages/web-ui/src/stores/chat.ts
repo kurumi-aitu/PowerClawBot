@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import axios from 'axios';
+import { useUserStore } from './user';
 
 export interface Message {
     type: 'user' | 'assistant' | 'system' | 'error';
@@ -17,14 +18,23 @@ export const useChatStore = defineStore('chat', () => {
     const currentAgent = ref<string>('main');
     const sessionId = ref<string>('');
     let healthCheckTimer: number | null = null;
+    let reconnectTimer: number | null = null;
+    let reconnectAttempts = 0;
+    const MAX_RECONNECT_ATTEMPTS = 5;
+    const RECONNECT_DELAY = 3000;
 
     // 连接 WebSocket
-    const connect = (accessToken?: string) => {
+    const connect = async (accessToken?: string) => {
+        // 如果已有连接，先断开
+        if (ws.value) {
+            ws.value.close();
+            ws.value = null;
+        }
+
         const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:3000/ws';
         ws.value = new WebSocket(wsUrl);
 
         ws.value.onopen = () => {
-            isConnected.value = true;
             console.log('WebSocket connected');
 
             // 发送认证消息
@@ -46,9 +56,14 @@ export const useChatStore = defineStore('chat', () => {
             }
         };
 
-        ws.value.onclose = () => {
+        ws.value.onclose = (event) => {
             isConnected.value = false;
-            console.log('WebSocket disconnected');
+            console.log('WebSocket disconnected, code:', event.code, 'reason:', event.reason);
+
+            // 如果不是正常关闭，尝试重连
+            if (event.code !== 1000 && event.code !== 1001) {
+                scheduleReconnect();
+            }
         };
 
         ws.value.onerror = (error) => {
@@ -56,11 +71,65 @@ export const useChatStore = defineStore('chat', () => {
         };
     };
 
+    // 调度重连
+    const scheduleReconnect = () => {
+        if (reconnectTimer) return;
+        if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+            console.error('Max reconnect attempts reached');
+            return;
+        }
+
+        reconnectAttempts++;
+        console.log(`Scheduling reconnect attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS} in ${RECONNECT_DELAY}ms`);
+
+        reconnectTimer = window.setTimeout(async () => {
+            reconnectTimer = null;
+
+            const userStore = useUserStore();
+            if (!userStore.isLoggedIn) {
+                console.log('User not logged in, skipping reconnect');
+                return;
+            }
+
+            try {
+                // 尝试刷新 token
+                console.log('Refreshing token before reconnect...');
+                await userStore.refresh();
+
+                // 使用新 token 重新连接
+                if (userStore.accessToken) {
+                    console.log('Reconnecting with new token...');
+                    await connect(userStore.accessToken);
+                }
+            } catch (error) {
+                console.error('Failed to refresh token or reconnect:', error);
+                // 刷新失败，可能需要重新登录
+                if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
+                    scheduleReconnect();
+                }
+            }
+        }, RECONNECT_DELAY);
+    };
+
+    // 重置重连计数
+    const resetReconnectAttempts = () => {
+        reconnectAttempts = 0;
+    };
+
     // 处理消息
     const handleMessage = (data: any) => {
         const { type, message, agent, sessionId: sid, timestamp } = data;
 
-        if (type === 'system') {
+        if (type === 'auth_success') {
+            isConnected.value = true;
+            resetReconnectAttempts();
+            console.log('WebSocket authenticated successfully');
+        } else if (type === 'auth_error') {
+            isConnected.value = false;
+            console.error('WebSocket authentication failed:', message);
+            // 认证失败，尝试刷新 token 重连
+            scheduleReconnect();
+        } else if (type === 'system') {
             sessionId.value = sid || '';
             // 过滤掉 "Connected to Power Claw Bot" 消息，不在聊天界面展示
             if (message !== 'Connected to Power Claw Bot') {
@@ -117,10 +186,16 @@ export const useChatStore = defineStore('chat', () => {
 
     // 断开连接
     const disconnect = () => {
+        // 清除重连定时器
+        if (reconnectTimer) {
+            clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+        }
         if (ws.value) {
             ws.value.close();
             ws.value = null;
         }
+        isConnected.value = false;
     };
 
     // 启动健康检查
@@ -169,6 +244,7 @@ export const useChatStore = defineStore('chat', () => {
         disconnect,
         clearMessages,
         startHealthCheck,
-        stopHealthCheck
+        stopHealthCheck,
+        resetReconnectAttempts
     };
 });

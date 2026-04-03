@@ -116,7 +116,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue';
+import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -146,7 +146,7 @@ const connectionStatus = computed(() => {
   }
 });
 
-// 加载版本号
+// 加载版本号并初始化 WebSocket
 onMounted(async () => {
   try {
     const res = await configApi.get();
@@ -156,6 +156,17 @@ onMounted(async () => {
   } catch (error) {
     console.error('Failed to load version:', error);
   }
+
+  // 初始化 WebSocket 连接
+  if (userStore.isLoggedIn && userStore.accessToken) {
+    chatStore.connect(userStore.accessToken);
+    chatStore.startHealthCheck();
+  }
+});
+
+onUnmounted(() => {
+  chatStore.disconnect();
+  chatStore.stopHealthCheck();
 });
 
 const toggleSidebar = () => {
