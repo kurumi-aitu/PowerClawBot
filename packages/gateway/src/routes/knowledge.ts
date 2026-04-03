@@ -168,6 +168,12 @@ router.post('/', [
 
         const { name, description, documentUrl, documentType, content } = req.body;
         let { tags } = req.body;
+        logger?.debug(`tags: ${tags}`);
+        logger?.debug(`documentType: ${documentType}`);
+        logger?.debug(`content: ${content}`);
+        logger?.debug(`documentUrl: ${documentUrl}`);
+        logger?.debug(`name: ${name}`);
+        logger?.debug(`description: ${description}`);
 
         // 解析 tags（FormData 中可能是 JSON 字符串）
         if (typeof tags === 'string') {
@@ -433,6 +439,12 @@ router.post('/import', upload.single('file'), [
 
         const { type, url, name, description } = req.body;
         let { tags } = req.body;
+
+        logger?.debug(`type: ${type}`);
+        logger?.debug(`url: ${url}`);
+        logger?.debug(`name: ${name}`);
+        logger?.debug(`description: ${description}`);
+        logger?.debug(`tags: ${tags}`);
 
         // 解析 tags（FormData 中可能是 JSON 字符串）
         if (typeof tags === 'string') {
