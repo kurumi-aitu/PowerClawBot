@@ -34,10 +34,10 @@ export interface IKnowledgeManager {
     /**
      * 查询知识库
      * @param query 查询字符串
-     * @param knowledgeId 可选，指定只查询某个知识库下的切片
+     * @param knowledgeIds 可选，指定只查询某些知识库下的切片
      * @returns 查询结果 知识库切片
      */
-    queryKnowledges(query : string, knowledgeId? : string) : Promise<IKnowledgeMateSlice[]>;
+    queryKnowledges(query : string, knowledgeIds? : string[]) : Promise<IKnowledgeMateSlice[]>;
     
 }
 

@@ -440,7 +440,7 @@ describe('KnowledgeManager', () => {
 
             // 带 knowledgeId 查询应只返回该知识库下的切片
             // 使用与文档内容相同的查询字符串，使 Mock embedding 生成相同向量（distance=0）
-            const result = await knowledgeManager.queryKnowledges(docContent, added.id);
+            const result = await knowledgeManager.queryKnowledges(docContent, [added.id]);
             expect(result.length).toBeGreaterThan(0);
             result.forEach(slice => {
                 expect(slice.knowledgeId).toBe(added.id);

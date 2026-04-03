@@ -777,7 +777,7 @@ export class KnowledgeManager implements IKnowledgeManager {
 
         return knowledge;
     }
-    async queryKnowledges(query: string, knowledgeId?: string): Promise<IKnowledgeMateSlice[]> {
+    async queryKnowledges(query: string, knowledgeIds?: string[]): Promise<IKnowledgeMateSlice[]> {
         // 初始化数据库
         await this.init();
 
@@ -801,9 +801,10 @@ export class KnowledgeManager implements IKnowledgeManager {
                 .vectorSearch(queryVector)
                 .limit(this.knowledgeRagConfig.topK ?? 5);
 
-            // 如果指定了 knowledgeId，添加过滤条件
-            if (knowledgeId) {
-                searchQuery = (searchQuery as any).where(`\`knowledgeId\` = '${knowledgeId}'`);
+            // 如果指定了 knowledgeIds，添加过滤条件
+            if (knowledgeIds && knowledgeIds.length > 0) {
+                const escapedIds = knowledgeIds.map(id => `'${id.replace(/'/g, "''")}'`).join(', ');
+                searchQuery = (searchQuery as any).where(`\`knowledgeId\` IN (${escapedIds})`);
             }
 
             const results = await searchQuery.toArray();

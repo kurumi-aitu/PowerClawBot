@@ -627,7 +627,15 @@ router.get('/export', [
  */
 router.get('/search', [
     query('q').isString().notEmpty().withMessage('Query is required'),
-    query('knowledgeId').optional().isString()
+    query('knowledgeIds').optional().custom((value) => {
+        if (typeof value === 'string') {
+            return value.split(',').every(id => id.trim().length > 0);
+        }
+        if (Array.isArray(value)) {
+            return value.every(id => typeof id === 'string' && id.trim().length > 0);
+        }
+        return false;
+    }).withMessage('knowledgeIds must be a comma-separated string or array of non-empty strings')
 ], async (req: Request, res: Response) => {
     try {
         const errors = validationResult(req);
@@ -641,8 +649,13 @@ router.get('/search', [
         }
 
         const searchQuery = req.query.q as string;
-        const knowledgeId = req.query.knowledgeId as string | undefined;
-        const results = await knowledgeManager?.queryKnowledges(searchQuery, knowledgeId) || [];
+        const knowledgeIdsParam = req.query.knowledgeIds as string | string[] | undefined;
+        const knowledgeIds = knowledgeIdsParam
+            ? (typeof knowledgeIdsParam === 'string'
+                ? knowledgeIdsParam.split(',').map(id => id.trim())
+                : knowledgeIdsParam.map(id => id.trim()))
+            : undefined;
+        const results = await knowledgeManager?.queryKnowledges(searchQuery, knowledgeIds) || [];
 
         res.json({
             success: true,
