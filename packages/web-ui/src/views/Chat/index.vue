@@ -315,43 +315,60 @@ const getMessageLabel = (msg: ChatMessage) => {
 }
 
 .message {
-  margin-bottom: 15px;
-  padding: 12px 16px;
-  border-radius: 8px;
+  margin-bottom: 20px;
+  padding: 16px 20px;
+  border-radius: 20px;
   cursor: pointer;
   transition: all 0.2s ease;
-  border: 2px solid transparent;
+  border: 3px solid;
+  box-shadow:
+    0 4px 6px rgba(0, 0, 0, 0.1),
+    0 2px 4px rgba(0, 0, 0, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .message:hover {
-  transform: translateX(2px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
+  box-shadow:
+    0 10px 15px rgba(0, 0, 0, 0.15),
+    0 4px 6px rgba(0, 0, 0, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .message.message-selected {
   border-color: var(--el-color-primary);
-  box-shadow: 0 2px 12px rgba(64, 158, 255, 0.3);
+  box-shadow:
+    0 0 0 2px var(--el-color-primary-light-8),
+    0 10px 20px rgba(64, 158, 255, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .message.user {
-  background-color: var(--el-color-primary-light-9);
+  background: linear-gradient(135deg, var(--el-color-primary-light-8) 0%, var(--el-color-primary-light-9) 100%);
+  border-color: var(--el-color-primary-light-5);
   margin-left: 40px;
+  border-bottom-right-radius: 6px;
 }
 
 .message.assistant {
-  background-color: var(--el-fill-color-light);
+  background: linear-gradient(135deg, var(--el-fill-color) 0%, var(--el-fill-color-light) 100%);
+  border-color: var(--el-border-color-darker);
   margin-right: 40px;
+  border-bottom-left-radius: 6px;
 }
 
 .message.error {
-  background-color: var(--el-color-error-light-9);
+  background: linear-gradient(135deg, var(--el-color-error-light-8) 0%, var(--el-color-error-light-9) 100%);
+  border-color: var(--el-color-error-light-5);
   margin-right: 40px;
+  border-bottom-left-radius: 6px;
 }
 
 .message.system {
-  background-color: var(--el-color-info-light-9);
+  background: linear-gradient(135deg, var(--el-color-info-light-8) 0%, var(--el-color-info-light-9) 100%);
+  border-color: var(--el-color-info-light-5);
   text-align: center;
-  margin: 10px 40px;
+  margin: 10px 60px;
 }
 
 .message-header {
@@ -448,23 +465,48 @@ const getMessageLabel = (msg: ChatMessage) => {
   display: flex;
   gap: 12px;
   flex-direction: column;
+  background-color: var(--el-bg-color);
 }
 
 .error-banner {
   margin-bottom: 8px;
 }
 
-.chat-input {
+.chat-input :deep(.el-textarea__inner) {
+  border-radius: 16px;
+  border: 3px solid var(--el-border-color-darker);
+  padding: 16px 20px;
+  background: linear-gradient(135deg, var(--el-fill-color-lighter) 0%, var(--el-bg-color) 100%);
+  box-shadow:
+    0 4px 6px rgba(0, 0, 0, 0.08),
+    0 2px 4px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
   transition: all 0.3s ease;
+  font-size: 15px;
+  line-height: 1.6;
 }
 
 .chat-input:hover :deep(.el-textarea__inner) {
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  border-color: var(--el-color-primary-light-5);
+  box-shadow:
+    0 8px 12px rgba(0, 0, 0, 0.12),
+    0 4px 6px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transform: translateY(-1px);
 }
 
 .chat-input:focus-within :deep(.el-textarea__inner) {
-  box-shadow: 0 2px 16px rgba(64, 158, 255, 0.2);
   border-color: var(--el-color-primary);
+  box-shadow:
+    0 0 0 3px var(--el-color-primary-light-8),
+    0 8px 16px rgba(64, 158, 255, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transform: translateY(-1px);
+}
+
+.chat-input :deep(.el-textarea__inner::placeholder) {
+  color: var(--el-text-color-placeholder);
+  font-size: 14px;
 }
 
 .button-group {

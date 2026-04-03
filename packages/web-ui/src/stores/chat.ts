@@ -181,6 +181,35 @@ export const useChatStore = defineStore('chat', () => {
             console.log(`[Chat] Agent ${agentName} completed`);
             // 如果是当前正在等待的agent完成，可以更新状态
         });
+
+        // 处理会话历史消息（认证成功后加载）
+        transport.registerHandleMethod('onWeb/sessionHistory', (historyMessages: Array<{
+            role: string;
+            content: string;
+            agent: string;
+            timestamp: number;
+        }>) => {
+            console.log(`[Chat] Received ${historyMessages.length} history messages`);
+
+            // 清空现有消息
+            clearMessages();
+
+            // 将历史消息转换为 ChatMessage 格式并添加
+            for (const msg of historyMessages) {
+                const chatMessage: ChatMessage = {
+                    id: `${sessionId.value}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+                    type: msg.role as MessageType,
+                    content: msg.content,
+                    agent: msg.agent || currentAgent.value,
+                    timestamp: new Date(msg.timestamp).toISOString(),
+                    isStreaming: false
+                };
+                messages.value.push(chatMessage);
+            }
+
+            console.log('[Chat] History messages loaded');
+        });
+
         return transport;
     };
 

@@ -13,6 +13,10 @@ export class BaseMessage {
      * 推理的消息内容
      */
     public reasonContent: string;
+    /**
+     * 消息时间戳
+     */
+    public timestamp: number = Date.now();
 
     /**
      * 构造函数

@@ -174,6 +174,9 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
             this.logger?.info(`[WebSocketChannel] User authenticated: ${this.username}, sessionId: ${this.sessionId}`);
 
+            // 加载并发送历史消息
+            await this.loadAndSendSessionHistory();
+
             // 触发认证成功回调
             this.onAuthSuccess?.();
 
@@ -319,6 +322,61 @@ export class WebSocketMessageChannel implements IMessageChannel {
     private extractUsernameFromSessionId(sessionId: string): string {
         const match = sessionId.match(/^(.+?)(\d+)$/);
         return match ? match[1] : '';
+    }
+
+    /**
+     * 加载并发送会话历史消息给前端
+     */
+    private async loadAndSendSessionHistory(): Promise<void> {
+        try {
+            // 加载当前 session 的上下文
+            const context = await this.contextManager?.getContext(this.sessionId);
+            if (!context || !context.agentContexts || context.agentContexts.length === 0) {
+                this.logger?.debug(`[WebSocketChannel] No history found for session: ${this.sessionId}`);
+                return;
+            }
+
+            // 收集所有历史消息
+            const historyMessages: Array<{
+                role: string;
+                content: string;
+                agent: string;
+                timestamp: number;
+            }> = [];
+
+            for (const agentContext of context.agentContexts) {
+                const agentName = agentContext.agent?.name || 'main';
+
+                // 遍历该智能体的所有消息
+                for (const msg of agentContext.messages) {
+                    // 只发送用户和助手消息（过滤系统消息和工具消息）
+                    if (msg.role === 'user' || msg.role === 'assistant') {
+                        historyMessages.push({
+                            role: msg.role,
+                            content: msg.content,
+                            agent: agentName,
+                            timestamp: msg.timestamp
+                        });
+                    }
+                }
+            }
+
+            if (historyMessages.length === 0) {
+                this.logger?.debug(`[WebSocketChannel] No user/assistant messages in history`);
+                return;
+            }
+
+            // 按时间戳排序（如果有的话）
+            historyMessages.sort((a, b) => a.timestamp - b.timestamp);
+
+            this.logger?.info(`[WebSocketChannel] Sending ${historyMessages.length} history messages to frontend`);
+
+            // 发送历史消息给前端
+            await this.sendNotification('onWeb/sessionHistory', historyMessages);
+        } catch (error) {
+            this.logger?.error('[WebSocketChannel] Failed to load and send session history:', error);
+            // 发送历史消息失败不应该影响认证流程，所以只记录错误
+        }
     }
 
     /**
