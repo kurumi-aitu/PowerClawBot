@@ -54,6 +54,7 @@ export default {
         disconnected: '未连接',
         empty_message: '开始一段新的对话吧',
         not_connected: '未连接到服务器，请检查网络',
+        session_expired: '登录已过期，请重新登录',
         message_type: {
             user: '我',
             assistant: '助手',

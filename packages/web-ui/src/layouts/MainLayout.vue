@@ -139,7 +139,7 @@ const version = ref('2026.03.31');
 
 // 连接状态计算（优先显示 HTTP 健康状态）
 const connectionStatus = computed(() => {
-  if (chatStore.httpHealthy) {
+  if (chatStore.isConnected) {
     return { text: t('status.connected'), color: '#67c23a', icon: '🟢' };
   } else {
     return { text: t('status.disconnected'), color: '#f56c6c', icon: '🔴' };

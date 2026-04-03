@@ -16,6 +16,16 @@ export interface ChatMessage {
     isStreaming?: boolean; // 是否正在流式接收中
 }
 
+export type AuthErrorCode = 'TOKEN_EXPIRED' | 'TOKEN_INVALID' | 'TOKEN_MISSING' | 'AUTH_FAILED';
+
+export interface AuthResult {
+    success: boolean;
+    sessionId: string;
+    username?: string;
+    message?: string;
+    code?: AuthErrorCode;
+}
+
 // ==================== 配置常量 ====================
 
 const WS_CONFIG = {
@@ -26,19 +36,17 @@ const WS_CONFIG = {
     HEALTH_CHECK_INTERVAL: 10000
 } as const;
 
-const FILTERED_SYSTEM_MESSAGES = ['Connected to Power Claw Bot'];
-
 // ==================== Store 定义 ====================
 
 export const useChatStore = defineStore('chat', () => {
     // ------------------ State ------------------
     const messages = ref<ChatMessage[]>([]);
     const isConnected = ref(false);
-    const httpHealthy = ref(false);
     const currentAgent = ref('main');
     const sessionId = ref('');
     const isLoading = ref(false); // 是否正在等待AI回复
     const connectionError = ref<string | null>(null);
+    const authErrorCode = ref<AuthErrorCode | null>(null); // 认证错误码
 
     // Transport 实例 - 具备自动重连功能
     let transport: WebSocketTransport | null = null;
@@ -52,6 +60,10 @@ export const useChatStore = defineStore('chat', () => {
     // ------------------ 计算属性 ------------------
     const currentMessages = computed(() => {
         return messages.value;
+    });
+
+    const isTokenExpired = computed(() => {
+        return authErrorCode.value === 'TOKEN_EXPIRED' || authErrorCode.value === 'TOKEN_INVALID';
     });
 
     // ------------------ 初始化 Transport ------------------
@@ -74,6 +86,8 @@ export const useChatStore = defineStore('chat', () => {
             WS_CONFIG.RECONNECT_DELAY
         );
         transport.showLog = true;
+        transport.timeout = -1;
+
         // 设置连接事件
         transport.onConnectedEvent = () => {
             console.log('[Chat] WebSocket connected');
@@ -187,6 +201,7 @@ export const useChatStore = defineStore('chat', () => {
 
         console.log('[Chat] Connecting...');
         connectionError.value = null;
+        authErrorCode.value = null;
 
         try {
             // 初始化 transport
@@ -226,6 +241,7 @@ export const useChatStore = defineStore('chat', () => {
         }
         isConnected.value = false;
         isAuthenticated = false;
+        authErrorCode.value = null;
         console.log('[Chat] Disconnected');
     };
 
@@ -235,26 +251,40 @@ export const useChatStore = defineStore('chat', () => {
         if (!transport) return;
 
         try {
-            const result = await transport.request<{
-                success: boolean;
-                sessionId: string;
-                username?: string;
-                message?: string;
-            }>('messageChannel/auth', [accessToken, sessionId.value || undefined]);
+            const result = await transport.request<AuthResult>('messageChannel/auth', [accessToken, sessionId.value || undefined]);
 
             if (result.success) {
                 isAuthenticated = true;
+                authErrorCode.value = null;
                 sessionId.value = result.sessionId;
+                connectionError.value = null;
                 console.log('[Chat] Authenticated successfully:', result.username);
             } else {
+                // 认证失败，记录错误码
+                authErrorCode.value = result.code || 'AUTH_FAILED';
                 isAuthenticated = false;
-                connectionError.value = '认证失败: ' + result.message;
-                console.error('[Chat] Authentication failed:', result.message);
+
+                // 根据错误码处理
+                switch (result.code) {
+                    case 'TOKEN_EXPIRED':
+                        connectionError.value = '登录已过期，请重新登录';
+                        break;
+                    case 'TOKEN_INVALID':
+                        connectionError.value = '登录凭证无效，请重新登录';
+                        break;
+                    case 'TOKEN_MISSING':
+                        connectionError.value = '缺少登录凭证，请重新登录';
+                        break;
+                    default:
+                        connectionError.value = '认证失败: ' + (result.message || '未知错误');
+                }
+
+                console.error('[Chat] Authentication failed:', result.code, result.message);
             }
         } catch (error) {
-            isAuthenticated = false;
-            connectionError.value = '认证错误: ' + (error as Error).message;
             console.error('[Chat] Authentication error:', error);
+            authErrorCode.value = 'AUTH_FAILED';
+            connectionError.value = '认证错误: ' + (error as Error).message;
         }
     };
 
@@ -332,14 +362,15 @@ export const useChatStore = defineStore('chat', () => {
         // State
         messages,
         isConnected,
-        httpHealthy,
         currentAgent,
         sessionId,
         isLoading,
         connectionError,
+        authErrorCode,
 
         // Computed
         currentMessages,
+        isTokenExpired,
 
         // Actions
         connect,

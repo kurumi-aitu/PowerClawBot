@@ -120,11 +120,11 @@ export class WebSocketMessageChannel implements IMessageChannel {
      * @param accessToken 访问令牌
      * @param clientSessionId 客户端传来的 sessionId（可选）
      */
-    public async handleAuth(accessToken: string, clientSessionId?: string): Promise<{ success: boolean; sessionId: string; username?: string; message?: string }> {
+    public async handleAuth(accessToken: string, clientSessionId?: string): Promise<{ success: boolean; sessionId: string; username?: string; message?: string; code?: string }> {
         try {
             if (!accessToken) {
                 this.logger?.error('[WebSocketChannel] Access token is required');
-                return { success: false, sessionId: this.sessionId, message: 'Access token is required' };
+                return { success: false, sessionId: this.sessionId, message: 'Access token is required', code: 'TOKEN_MISSING' };
             }
 
             // 验证 JWT token
@@ -186,10 +186,33 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
         } catch (error) {
             this.logger?.error('[WebSocketChannel] Authentication failed:', error);
+
+            // 检测 JWT 过期错误
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            if (errorMessage.includes('jwt expired') || errorMessage.includes('expired')) {
+                return {
+                    success: false,
+                    sessionId: this.sessionId,
+                    code: 'TOKEN_EXPIRED',
+                    message: 'Token has expired, please login again'
+                };
+            }
+
+            // 检测 JWT 无效错误
+            if (errorMessage.includes('invalid') || errorMessage.includes('signature')) {
+                return {
+                    success: false,
+                    sessionId: this.sessionId,
+                    code: 'TOKEN_INVALID',
+                    message: 'Token is invalid, please login again'
+                };
+            }
+
             return {
                 success: false,
                 sessionId: this.sessionId,
-                message: 'Authentication failed: Invalid or expired token'
+                code: 'AUTH_FAILED',
+                message: 'Authentication failed: ' + errorMessage
             };
         }
     }

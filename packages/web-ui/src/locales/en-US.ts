@@ -54,6 +54,7 @@ export default {
         disconnected: 'Disconnected',
         empty_message: 'Start a new conversation',
         not_connected: 'Not connected to server, please check your network',
+        session_expired: 'Session expired, please login again',
         message_type: {
             user: 'Me',
             assistant: 'Assistant',

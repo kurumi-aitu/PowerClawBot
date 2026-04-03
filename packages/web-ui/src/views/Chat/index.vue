@@ -92,6 +92,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue';
+import { useRouter } from 'vue-router';
 import { useChatStore, type ChatMessage } from '../../stores/chat';
 import { useUserStore } from '../../stores/user';
 import { useI18n } from 'vue-i18n';
@@ -106,6 +107,7 @@ interface Agent {
 }
 
 const { t } = useI18n();
+const router = useRouter();
 const chatStore = useChatStore();
 const userStore = useUserStore();
 const inputMessage = ref('');
@@ -126,6 +128,30 @@ watch(() => chatStore.messages.length, () => {
 watch(() => chatStore.messages, () => {
   scrollToBottom();
 }, { deep: true });
+
+// 监听认证错误码，自动跳转到登录页
+watch(() => chatStore.authErrorCode, (code) => {
+  if (code === 'TOKEN_EXPIRED' || code === 'TOKEN_INVALID' || code === 'TOKEN_MISSING') {
+    ElMessage.error(t('chat.session_expired'));
+    // 清除用户状态
+    userStore.logout();
+    // 跳转到登录页
+    setTimeout(() => {
+      router.push({ name: 'Login' });
+    }, 1500);
+  }
+});
+
+// 监听用户登录状态
+watch(() => userStore.isLoggedIn, (isLoggedIn) => {
+  if (!isLoggedIn) {
+    // 用户已登出，断开连接
+    chatStore.disconnect();
+  } else {
+    // 用户已登录，尝试连接
+    chatStore.connect(userStore.accessToken!);
+  }
+});
 
 const scrollToBottom = () => {
   nextTick(() => {

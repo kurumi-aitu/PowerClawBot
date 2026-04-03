@@ -5,7 +5,7 @@ import { IJwtPayload, ITokenResponse } from '@xyxandwxx/common';
 export const JWT_SECRET = process.env.JWT_SECRET || 'power-claw-bot-default-secret-change-in-production';
 
 /** 访问令牌有效期 */
-export const ACCESS_TOKEN_EXPIRY = '15m';
+export const ACCESS_TOKEN_EXPIRY = '15h';
 
 /** 刷新令牌有效期 */
 export const REFRESH_TOKEN_EXPIRY = '7d';
