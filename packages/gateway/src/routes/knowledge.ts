@@ -626,7 +626,8 @@ router.get('/export', [
  * GET /api/knowledge/search?q=query
  */
 router.get('/search', [
-    query('q').isString().notEmpty().withMessage('Query is required')
+    query('q').isString().notEmpty().withMessage('Query is required'),
+    query('knowledgeId').optional().isString()
 ], async (req: Request, res: Response) => {
     try {
         const errors = validationResult(req);
@@ -640,7 +641,8 @@ router.get('/search', [
         }
 
         const searchQuery = req.query.q as string;
-        const results = await knowledgeManager?.queryKnowledges(searchQuery) || [];
+        const knowledgeId = req.query.knowledgeId as string | undefined;
+        const results = await knowledgeManager?.queryKnowledges(searchQuery, knowledgeId) || [];
 
         res.json({
             success: true,

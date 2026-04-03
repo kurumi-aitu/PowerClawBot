@@ -569,7 +569,7 @@ export class KnowledgeManager implements IKnowledgeManager {
 
         // 先删除切片
         try {
-            await this.sliceTable!.delete(`"knowledgeId" = '${knowledgeId}'`);
+            await this.sliceTable!.delete(`\`knowledgeId\` = '${knowledgeId}'`);
         } catch (error) {
             throw new DatabaseError(`Failed to delete slices: ${error}`);
         }
@@ -675,7 +675,7 @@ export class KnowledgeManager implements IKnowledgeManager {
         try {
             existingSlices = await (this.sliceTable! as any)
                 .query()
-                .where(`"knowledgeId" = '${knowledge.id}'`)
+                .where(`\`knowledgeId\` = '${knowledge.id}'`)
                 .limit(10000)
                 .toArray();
         } catch (error) {
@@ -777,7 +777,7 @@ export class KnowledgeManager implements IKnowledgeManager {
 
         return knowledge;
     }
-    async queryKnowledges(query: string): Promise<IKnowledgeMateSlice[]> {
+    async queryKnowledges(query: string, knowledgeId?: string): Promise<IKnowledgeMateSlice[]> {
         // 初始化数据库
         await this.init();
 
@@ -797,10 +797,16 @@ export class KnowledgeManager implements IKnowledgeManager {
 
         // 执行向量搜索
         try {
-            const results = await this.sliceTable!
+            let searchQuery = this.sliceTable!
                 .vectorSearch(queryVector)
-                .limit(this.knowledgeRagConfig.topK ?? 5)
-                .toArray();
+                .limit(this.knowledgeRagConfig.topK ?? 5);
+
+            // 如果指定了 knowledgeId，添加过滤条件
+            if (knowledgeId) {
+                searchQuery = (searchQuery as any).where(`\`knowledgeId\` = '${knowledgeId}'`);
+            }
+
+            const results = await searchQuery.toArray();
 
             if (!results || results.length === 0) {
                 return [];

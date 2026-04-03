@@ -428,6 +428,25 @@ describe('KnowledgeManager', () => {
             expect(result.length).toBeLessThanOrEqual(5);
         });
 
+        it('应该支持按 knowledgeId 过滤查询', async () => {
+            const docContent = 'Rust is a systems programming language with memory safety guarantees.';
+            const added = await knowledgeManager.addKnowledge(
+                createTestKnowledge({
+                    id: 'filter-test-id',
+                    name: 'Rust Guide',
+                    documentUrl: docContent,
+                })
+            );
+
+            // 带 knowledgeId 查询应只返回该知识库下的切片
+            // 使用与文档内容相同的查询字符串，使 Mock embedding 生成相同向量（distance=0）
+            const result = await knowledgeManager.queryKnowledges(docContent, added.id);
+            expect(result.length).toBeGreaterThan(0);
+            result.forEach(slice => {
+                expect(slice.knowledgeId).toBe(added.id);
+            });
+        });
+
         it('应该在嵌入服务不可用时抛出错误', async () => {
             (knowledgeManager as any).textEmbedding = undefined;
 
