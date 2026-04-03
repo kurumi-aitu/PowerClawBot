@@ -3,312 +3,361 @@ import { ref } from 'vue';
 import axios from 'axios';
 import { useUserStore } from './user';
 
+// ==================== 类型定义 ====================
+
+export type MessageType = 'user' | 'assistant' | 'system' | 'error';
+
 export interface Message {
-    type: 'user' | 'assistant' | 'system' | 'error';
+    type: MessageType;
     content: string;
     agent?: string;
     timestamp: string;
 }
 
+interface WebSocketMessage {
+    type: string;
+    message?: string;
+    agent?: string;
+    sessionId?: string;
+    timestamp?: string;
+}
+
+// ==================== 配置常量 ====================
+
+const WS_CONFIG = {
+    URL: import.meta.env.VITE_WS_URL || 'ws://localhost:3000/ws',
+    MAX_RECONNECT_ATTEMPTS: 5,
+    RECONNECT_DELAY: 3000,
+    HEARTBEAT_INTERVAL: 30000,  // 30秒发送一次心跳
+    HEARTBEAT_TIMEOUT: 10000,   // 10秒没收到pong就认为断开
+    HEALTH_CHECK_INTERVAL: 10000
+} as const;
+
+const WS_MESSAGE_TYPE = {
+    AUTH: 'auth',
+    AUTH_SUCCESS: 'auth_success',
+    AUTH_ERROR: 'auth_error',
+    PING: 'ping',
+    PONG: 'pong',
+    SYSTEM: 'system',
+    USER_MESSAGE: 'user_message',
+    ASSISTANT_MESSAGE: 'assistant_message',
+    ERROR: 'error'
+} as const;
+
+const FILTERED_SYSTEM_MESSAGES = ['Connected to Power Claw Bot'];
+
+// ==================== Store 定义 ====================
+
 export const useChatStore = defineStore('chat', () => {
+    // ------------------ State ------------------
     const messages = ref<Message[]>([]);
     const ws = ref<WebSocket | null>(null);
-    const isConnected = ref<boolean>(false);
-    const httpHealthy = ref<boolean>(false);
-    const currentAgent = ref<string>('main');
-    const sessionId = ref<string>('');
-    let healthCheckTimer: number | null = null;
-    let reconnectTimer: number | null = null;
-    let heartbeatTimer: number | null = null;
-    let heartbeatTimeoutTimer: number | null = null;
+    const isConnected = ref(false);
+    const httpHealthy = ref(false);
+    const currentAgent = ref('main');
+    const sessionId = ref('');
+
+    // ------------------ 定时器状态 ------------------
+    const timers = {
+        healthCheck: null as number | null,
+        reconnect: null as number | null,
+        heartbeat: null as number | null,
+        heartbeatTimeout: null as number | null
+    };
+
     let reconnectAttempts = 0;
-    const MAX_RECONNECT_ATTEMPTS = 5;
-    const RECONNECT_DELAY = 3000;
-    const HEARTBEAT_INTERVAL = 30000; // 30秒发送一次心跳
-    const HEARTBEAT_TIMEOUT = 10000; // 10秒没收到pong就认为断开
 
-    // 连接 WebSocket
-    const connect = async (accessToken?: string) => {
-        // 停止之前的心跳
-        stopHeartbeat();
+    // ------------------ 工具函数 ------------------
 
-        // 如果已有连接，先断开
-        if (ws.value) {
-            ws.value.close();
-            ws.value = null;
-        }
-
-        const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:3000/ws';
-        ws.value = new WebSocket(wsUrl);
-
-        ws.value.onopen = () => {
-            console.log('WebSocket connected');
-
-            // 发送认证消息
-            if (accessToken) {
-                ws.value?.send(JSON.stringify({
-                    type: 'auth',
-                    accessToken,
-                    sessionId: sessionId.value || undefined
-                }));
-            }
-
-            // 启动心跳
-            startHeartbeat();
-        };
-
-
-
-        ws.value.onmessage = (event) => {
-            try {
-                const data = JSON.parse(event.data);
-                handleMessage(data);
-            } catch (error) {
-                console.error('Failed to parse WebSocket message:', error);
-            }
-        };
-
-        ws.value.onclose = (event) => {
-            isConnected.value = false;
-            stopHeartbeat();
-            console.log('WebSocket disconnected, code:', event.code, 'reason:', event.reason);
-
-            // 如果不是正常关闭，尝试重连
-            if (event.code !== 1000 && event.code !== 1001) {
-                scheduleReconnect();
-            }
-        };
-
-        ws.value.onerror = (error) => {
-            console.error('WebSocket error:', error);
-        };
-    };
-
-    // 启动心跳
-    const startHeartbeat = () => {
-        if (heartbeatTimer) {
-            clearInterval(heartbeatTimer);
-        }
-        if (heartbeatTimeoutTimer) {
-            clearTimeout(heartbeatTimeoutTimer);
-            heartbeatTimeoutTimer = null;
-        }
-        heartbeatTimer = window.setInterval(() => {
-            if (ws.value && ws.value.readyState === WebSocket.OPEN) {
-                // 发送ping消息
-                try {
-                    ws.value.send(JSON.stringify({ type: 'ping' }));
-                    // 设置心跳超时定时器
-                    if (heartbeatTimeoutTimer) {
-                        clearTimeout(heartbeatTimeoutTimer);
-                    }
-                    heartbeatTimeoutTimer = window.setTimeout(() => {
-                        console.error('Heartbeat timeout, reconnecting...');
-                        if (ws.value) {
-                            ws.value.close();
-                        }
-                    }, HEARTBEAT_TIMEOUT);
-                } catch (error) {
-                    console.error('Failed to send heartbeat:', error);
-                }
-            }
-        }, HEARTBEAT_INTERVAL);
-    };
-
-    // 停止心跳
-    const stopHeartbeat = () => {
-        if (heartbeatTimer) {
-            clearInterval(heartbeatTimer);
-            heartbeatTimer = null;
-        }
-        if (heartbeatTimeoutTimer) {
-            clearTimeout(heartbeatTimeoutTimer);
-            heartbeatTimeoutTimer = null;
+    const clearTimer = (timerKey: keyof typeof timers) => {
+        const timer = timers[timerKey];
+        if (timer !== null) {
+            timerKey === 'healthCheck' || timerKey === 'heartbeat'
+                ? clearInterval(timer)
+                : clearTimeout(timer);
+            timers[timerKey] = null;
         }
     };
 
-    // 调度重连
-    const scheduleReconnect = () => {
-        if (reconnectTimer) return;
-        if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-            console.error('Max reconnect attempts reached');
-            return;
-        }
-
-        reconnectAttempts++;
-        console.log(`Scheduling reconnect attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS} in ${RECONNECT_DELAY}ms`);
-
-        reconnectTimer = window.setTimeout(async () => {
-            reconnectTimer = null;
-
-            const userStore = useUserStore();
-            if (!userStore.isLoggedIn) {
-                console.log('User not logged in, skipping reconnect');
-                return;
-            }
-
-            try {
-                // 尝试刷新 token
-                console.log('Refreshing token before reconnect...');
-                await userStore.refresh();
-
-                // 使用新 token 重新连接
-                if (userStore.accessToken) {
-                    console.log('Reconnecting with new token...');
-                    await connect(userStore.accessToken);
-                }
-            } catch (error) {
-                console.error('Failed to refresh token or reconnect:', error);
-                // 刷新失败，可能需要重新登录
-                if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
-                    scheduleReconnect();
-                }
-            }
-        }, RECONNECT_DELAY);
+    const clearAllTimers = () => {
+        (Object.keys(timers) as Array<keyof typeof timers>).forEach(clearTimer);
     };
 
-    // 重置重连计数
-    const resetReconnectAttempts = () => {
-        reconnectAttempts = 0;
-    };
+    // ------------------ 消息管理 ------------------
 
-    // 处理消息
-    const handleMessage = (data: any) => {
-        const { type, message, agent, sessionId: sid, timestamp } = data;
-
-        if (type === 'auth_success') {
-            isConnected.value = true;
-            resetReconnectAttempts();
-            console.log('WebSocket authenticated successfully');
-        } else if (type === 'auth_error') {
-            isConnected.value = false;
-            console.error('WebSocket authentication failed:', message);
-            // 认证失败，尝试刷新 token 重连
-            scheduleReconnect();
-        } else if (type === 'system') {
-            sessionId.value = sid || '';
-            // 过滤掉 "Connected to Power Claw Bot" 消息，不在聊天界面展示
-            if (message !== 'Connected to Power Claw Bot') {
-                addMessage({
-                    type: 'system',
-                    content: message,
-                    timestamp
-                });
-            }
-        } else if (type === 'assistant_message') {
-            addMessage({
-                type: 'assistant',
-                content: message,
-                agent,
-                timestamp
-            });
-        } else if (type === 'error') {
-            addMessage({
-                type: 'error',
-                content: message,
-                timestamp
-            });
-        } else if (type === 'pong') {
-            // 收到服务器的pong响应，清除心跳超时定时器
-            if (heartbeatTimeoutTimer) {
-                clearTimeout(heartbeatTimeoutTimer);
-                heartbeatTimeoutTimer = null;
-            }
-        }
-    };
-
-    // 添加消息
     const addMessage = (message: Message) => {
         messages.value.push(message);
     };
 
-    // 发送消息
-    const sendMessage = (content: string, agent: string = 'main', documents: any[] = []) => {
-        if (!ws.value || !isConnected.value) {
-            console.error('WebSocket not connected');
+    const clearMessages = () => {
+        messages.value = [];
+    };
+
+    const createUserMessage = (content: string, agent: string): Message => ({
+        type: 'user',
+        content,
+        agent,
+        timestamp: new Date().toISOString()
+    });
+
+    // ------------------ WebSocket 生命周期 ------------------
+
+    const connect = async (accessToken?: string) => {
+        // 避免重复连接
+        if(isConnected.value) return;
+        console.trace('[WebSocket] Connecting...');
+        stopHeartbeat();
+        closeExistingConnection();
+
+        ws.value = new WebSocket(WS_CONFIG.URL);
+        setupWebSocketHandlers(ws.value, accessToken);
+    };
+
+    const closeExistingConnection = () => {
+        if (ws.value) {
+            ws.value.close();
+            ws.value = null;
+        }
+    };
+
+    const disconnect = () => {
+        clearTimer('reconnect');
+        stopHeartbeat();
+        closeExistingConnection();
+        isConnected.value = false;
+    };
+
+    // ------------------ WebSocket 事件处理 ------------------
+
+    const setupWebSocketHandlers = (socket: WebSocket, accessToken?: string) => {
+        socket.onopen = () => {
+            console.log('[WebSocket] Connected');
+            sendAuthMessage(accessToken);
+            startHeartbeat();
+        };
+
+        socket.onmessage = (event) => {
+            try {
+                const data: WebSocketMessage = JSON.parse(event.data);
+                handleMessage(data);
+            } catch (error) {
+                console.error('[WebSocket] Failed to parse message:', error);
+            }
+        };
+
+        socket.onclose = (event) => {
+            isConnected.value = false;
+            stopHeartbeat();
+            console.log(`[WebSocket] Disconnected (code: ${event.code}, reason: ${event.reason})`);
+
+            if (!isNormalClose(event.code)) {
+                scheduleReconnect();
+            }
+        };
+
+        socket.onerror = (error) => {
+            console.error('[WebSocket] Error:', error);
+        };
+    };
+
+    const isNormalClose = (code: number) => code === 1000 || code === 1001;
+
+    const sendAuthMessage = (accessToken?: string) => {
+        if (!accessToken || !ws.value) return;
+
+        ws.value.send(JSON.stringify({
+            type: WS_MESSAGE_TYPE.AUTH,
+            accessToken,
+            sessionId: sessionId.value || undefined
+        }));
+    };
+
+    // ------------------ 消息类型处理 ------------------
+
+    const handleMessage = (data: WebSocketMessage) => {
+        const handlers: Record<string, () => void> = {
+            [WS_MESSAGE_TYPE.AUTH_SUCCESS]: () => handleAuthSuccess(),
+            [WS_MESSAGE_TYPE.AUTH_ERROR]: () => handleAuthError(data.message),
+            [WS_MESSAGE_TYPE.SYSTEM]: () => handleSystemMessage(data),
+            [WS_MESSAGE_TYPE.ASSISTANT_MESSAGE]: () => handleAssistantMessage(data),
+            [WS_MESSAGE_TYPE.ERROR]: () => handleErrorMessage(data),
+            [WS_MESSAGE_TYPE.PONG]: () => handlePong()
+        };
+
+        handlers[data.type]?.();
+    };
+
+    const handleAuthSuccess = () => {
+        isConnected.value = true;
+        reconnectAttempts = 0;
+        console.log('[WebSocket] Authenticated successfully');
+    };
+
+    const handleAuthError = (message?: string) => {
+        isConnected.value = false;
+        console.error('[WebSocket] Authentication failed:', message);
+        scheduleReconnect();
+    };
+
+    const handleSystemMessage = (data: WebSocketMessage) => {
+        sessionId.value = data.sessionId || '';
+
+        if (data.message && !FILTERED_SYSTEM_MESSAGES.includes(data.message)) {
+            addMessage({
+                type: 'system',
+                content: data.message,
+                timestamp: data.timestamp!
+            });
+        }
+    };
+
+    const handleAssistantMessage = (data: WebSocketMessage) => {
+        addMessage({
+            type: 'assistant',
+            content: data.message!,
+            agent: data.agent,
+            timestamp: data.timestamp!
+        });
+    };
+
+    const handleErrorMessage = (data: WebSocketMessage) => {
+        addMessage({
+            type: 'error',
+            content: data.message!,
+            timestamp: data.timestamp!
+        });
+    };
+
+    const handlePong = () => {
+        clearTimer('heartbeatTimeout');
+    };
+
+    // ------------------ 心跳机制 ------------------
+
+    const startHeartbeat = () => {
+        stopHeartbeat();
+
+        timers.heartbeat = window.setInterval(() => {
+            if (ws.value?.readyState === WebSocket.OPEN) {
+                sendPing();
+            }
+        }, WS_CONFIG.HEARTBEAT_INTERVAL);
+    };
+
+    const stopHeartbeat = () => {
+        clearTimer('heartbeat');
+        clearTimer('heartbeatTimeout');
+    };
+
+    const sendPing = () => {
+        try {
+            ws.value!.send(JSON.stringify({ type: WS_MESSAGE_TYPE.PING }));
+            timers.heartbeatTimeout = window.setTimeout(() => {
+                console.error('[WebSocket] Heartbeat timeout, reconnecting...');
+                ws.value?.close();
+            }, WS_CONFIG.HEARTBEAT_TIMEOUT);
+        } catch (error) {
+            console.error('[WebSocket] Failed to send heartbeat:', error);
+        }
+    };
+
+    // ------------------ 重连机制 ------------------
+
+    const scheduleReconnect = () => {
+        if (timers.reconnect) return;
+        if (reconnectAttempts >= WS_CONFIG.MAX_RECONNECT_ATTEMPTS) {
+            console.error('[WebSocket] Max reconnect attempts reached');
             return;
         }
 
-        // 添加用户消息到列表
-        addMessage({
-            type: 'user',
-            content,
-            agent,
-            timestamp: new Date().toISOString()
-        });
+        reconnectAttempts++;
+        console.log(`[WebSocket] Reconnecting ${reconnectAttempts}/${WS_CONFIG.MAX_RECONNECT_ATTEMPTS} in ${WS_CONFIG.RECONNECT_DELAY}ms`);
 
-        // 发送到服务器
+        timers.reconnect = window.setTimeout(attemptReconnect, WS_CONFIG.RECONNECT_DELAY);
+    };
+
+    const attemptReconnect = async () => {
+        timers.reconnect = null;
+
+        const userStore = useUserStore();
+        if (!userStore.isLoggedIn) {
+            console.log('[WebSocket] User not logged in, skipping reconnect');
+            return;
+        }
+
+        try {
+            console.log('[WebSocket] Refreshing token before reconnect...');
+            await userStore.refresh();
+
+            if (userStore.accessToken) {
+                console.log('[WebSocket] Reconnecting with new token...');
+                await connect(userStore.accessToken);
+            }
+        } catch (error) {
+            console.error('[WebSocket] Failed to refresh token or reconnect:', error);
+            if (reconnectAttempts < WS_CONFIG.MAX_RECONNECT_ATTEMPTS) {
+                scheduleReconnect();
+            }
+        }
+    };
+
+    // ------------------ 发送消息 ------------------
+
+    const sendMessage = (content: string, agent: string = 'main', documents: unknown[] = []) => {
+        if (!ws.value || !isConnected.value) {
+            console.error('[WebSocket] Not connected');
+            return;
+        }
+
+        addMessage(createUserMessage(content, agent));
+
         ws.value.send(JSON.stringify({
-            type: 'user_message',
+            type: WS_MESSAGE_TYPE.USER_MESSAGE,
             content,
             agentName: agent,
             documents
         }));
     };
 
-    // 断开连接
-    const disconnect = () => {
-        // 清除重连定时器
-        if (reconnectTimer) {
-            clearTimeout(reconnectTimer);
-            reconnectTimer = null;
-        }
-        // 停止心跳
-        stopHeartbeat();
-        if (ws.value) {
-            ws.value.close();
-            ws.value = null;
-        }
-        isConnected.value = false;
-    };
+    // ------------------ 健康检查 ------------------
 
-    // 启动健康检查
     const startHealthCheck = () => {
-        // 立即执行一次
         checkHealth();
-        // 每 10 秒检查一次
-        healthCheckTimer = window.setInterval(() => {
-            checkHealth();
-        }, 10000);
+        timers.healthCheck = window.setInterval(checkHealth, WS_CONFIG.HEALTH_CHECK_INTERVAL);
     };
 
-    // 停止健康检查
     const stopHealthCheck = () => {
-        if (healthCheckTimer !== null) {
-            clearInterval(healthCheckTimer);
-            healthCheckTimer = null;
-        }
+        clearTimer('healthCheck');
         httpHealthy.value = false;
     };
 
-    // 检查健康状态
     const checkHealth = async () => {
         try {
             const response = await axios.get('/api/health', { timeout: 5000 });
             httpHealthy.value = response.data.success === true;
         } catch (error) {
             httpHealthy.value = false;
-            console.error('Health check failed:', error);
+            console.error('[Health] Check failed:', error);
         }
     };
 
-    // 清空消息
-    const clearMessages = () => {
-        messages.value = [];
-    };
+    // ------------------ 暴露的 API ------------------
 
     return {
+        // State
         messages,
         isConnected,
         httpHealthy,
         currentAgent,
         sessionId,
+
+        // Actions
         connect,
-        sendMessage,
         disconnect,
+        sendMessage,
         clearMessages,
         startHealthCheck,
-        stopHealthCheck,
-        resetReconnectAttempts
+        stopHealthCheck
     };
 });
