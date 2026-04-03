@@ -2,7 +2,7 @@
 import 'reflect-metadata';
 import { standaloneService } from "@xyxandwxx/autofac";
 import '@/start/register';
-import { agentManagerId, envManagerId, ILogger, knowledgeManagerId, loggerId, skillManagerId, textEmbeddingId, toolsManagerId } from '@xyxandwxx/common';
+import { agentManagerId, envManagerId, ILogger, knowledgeManagerId, loggerId, skillManagerId, textEmbeddingId, toolsManagerId, userManagerId } from '@xyxandwxx/common';
 import router from './routes';
 import { GatewayServer } from './server';
 import { AgentManager, SkillManager, ToolsManager } from '@xyxandwxx/ai';
@@ -12,19 +12,23 @@ import { WebSocketMessageChannel } from './channels/WebSocketMessageChannel';
 import { WebSocket } from 'ws';
 import { KnowledgeManager } from '@xyxandwxx/rag';
 import { TextEmbedding } from '@xyxandwxx/embed';
+import { UserManager } from './managers/UserManager';
+import { initDefaultAdmin } from './start/initDefaultAdmin';
 
 (async () => {
     const logger = standaloneService.get<ILogger>(loggerId);
 
     try {
-        // 初始化工具、智能体、技能、环境变量
-        logger?.info('[Gateway] Loading tools, agents, skills...');
+        // 初始化工具、智能体、技能、环境变量、用户
+        logger?.info('[Gateway] Loading tools, agents, skills, users...');
         await (standaloneService.get(toolsManagerId) as ToolsManager).loadToolsToMemory();
         await (standaloneService.get(agentManagerId) as AgentManager).loadAgentsToMemory();
         await (standaloneService.get(skillManagerId) as SkillManager).loadSkillsToMemory();
         await (standaloneService.get(envManagerId) as EnvManager).init();
         await (standaloneService.get(knowledgeManagerId) as KnowledgeManager).init();
         await (standaloneService.get(textEmbeddingId) as TextEmbedding).initialize();
+        await (standaloneService.get(userManagerId) as UserManager).loadUsersToMemory();
+        await initDefaultAdmin();
         logger?.info('[Gateway] All resources loaded successfully');
 
         // 创建并启动 Gateway 服务器

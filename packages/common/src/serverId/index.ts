@@ -3,6 +3,7 @@ import { IAgentManager } from "@/interfaces/IAgentManager";
 import { IAI } from "@/interfaces/IAI";
 import { IKnowledgeManager } from "@/interfaces/IKnowledge";
 import { ILogger } from "@/interfaces/ILogger";
+import { IUserManager } from "@/interfaces/IUser";
 import { IMessageChannel } from "@/interfaces/IMessageChannel";
 import { IMessageEngineContext } from "@/interfaces/IMessageEngineContext";
 import { IMessageHandle } from "@/interfaces/IMessageHandle";
@@ -36,3 +37,4 @@ export const agentBuildMessageContextId = createDecorator<IAgentBuildMessageCont
 export const workflowPromptContextId = createDecorator<IWorkflowPromptContext>('workflowPromptContext');
 export const textEmbeddingId = createDecorator<ITextEmbedding>('embed');
 export const knowledgeManagerId = createDecorator<IKnowledgeManager>('knowledgeManager');
+export const userManagerId = createDecorator<IUserManager>('userManager');

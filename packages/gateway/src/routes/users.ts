@@ -1,0 +1,358 @@
+import { Router, Request, Response } from 'express';
+import { body, validationResult } from 'express-validator';
+import { standaloneService } from '@xyxandwxx/autofac';
+import { userManagerId, IUserManager, ILogger, loggerId } from '@xyxandwxx/common';
+import { generateTokenPair, verifyToken } from '../utils/auth';
+import { hashPassword } from '../utils/passwordHash';
+import { authenticateToken, requireAdmin } from '../middlewares/authMiddleware';
+
+const router = Router();
+
+/**
+ * 用户注册
+ * POST /api/users/register
+ */
+router.post('/register', [
+    body('username')
+        .isString()
+        .trim()
+        .isLength({ min: 3, max: 30 })
+        .matches(/^[a-zA-Z0-9_-]+$/)
+        .withMessage('Username must be 3-30 characters and contain only letters, numbers, underscores, and hyphens'),
+    body('password')
+        .isString()
+        .isLength({ min: 6 })
+        .withMessage('Password must be at least 6 characters'),
+    body('role')
+        .optional()
+        .isIn(['admin', 'user'])
+        .withMessage('Role must be admin or user')
+], async (req: Request, res: Response) => {
+    try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            res.status(400).json({
+                success: false,
+                error: 'Invalid parameters',
+                details: errors.array()
+            });
+            return;
+        }
+
+        const { username, password, role = 'user' } = req.body;
+
+        const userManager = standaloneService.get<IUserManager>(userManagerId);
+        const logger = standaloneService.get<ILogger>(loggerId);
+
+        // 检查用户名是否已存在
+        try {
+            await userManager?.getUser(username);
+            res.status(409).json({
+                success: false,
+                error: 'Username already exists'
+            });
+            return;
+        } catch {
+            // 用户不存在，继续注册
+        }
+
+        // 创建新用户
+        const newUser = await userManager?.createUser({
+            username,
+            passwordHash: await hashPassword(password),
+            role,
+            isEnabled: true
+        });
+
+        logger?.info(`[UserRoute] User registered: ${username}`);
+
+        // 返回用户信息（不含密码哈希）
+        res.status(201).json({
+            success: true,
+            message: 'User registered successfully',
+            data: {
+                id: newUser!.id,
+                username: newUser!.username,
+                role: newUser!.role,
+                createdAt: newUser!.createdAt
+            }
+        });
+
+    } catch (error) {
+        const logger = standaloneService.get<ILogger>(loggerId);
+        logger?.error('[UserRoute] Registration error:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to register user'
+        });
+    }
+});
+
+/**
+ * 用户登录
+ * POST /api/users/login
+ */
+router.post('/login', [
+    body('username').isString().trim().notEmpty(),
+    body('password').isString().notEmpty()
+], async (req: Request, res: Response) => {
+    try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            res.status(400).json({
+                success: false,
+                error: 'Invalid parameters',
+                details: errors.array()
+            });
+            return;
+        }
+
+        const { username, password } = req.body;
+
+        const userManager = standaloneService.get<IUserManager>(userManagerId);
+        const logger = standaloneService.get<ILogger>(loggerId);
+
+        // 获取用户
+        let user;
+        try {
+            user = await userManager?.getUser(username);
+        } catch {
+            res.status(401).json({
+                success: false,
+                error: 'Invalid username or password'
+            });
+            return;
+        }
+
+        // 检查用户是否被禁用
+        if (!user!.isEnabled) {
+            res.status(403).json({
+                success: false,
+                error: 'User account is disabled'
+            });
+            return;
+        }
+
+        // 验证密码
+        const isPasswordValid = await userManager?.verifyPassword(username, password);
+        if (!isPasswordValid) {
+            res.status(401).json({
+                success: false,
+                error: 'Invalid username or password'
+            });
+            return;
+        }
+
+        // 更新最后登录时间
+        user!.lastLoginAt = Date.now();
+        await userManager?.updateUser(user!);
+
+        // 生成 token
+        const tokens = generateTokenPair(user!.id, user!.username, user!.role);
+
+        logger?.info(`[UserRoute] User logged in: ${username}`);
+
+        res.json({
+            success: true,
+            message: 'Login successful',
+            data: {
+                user: {
+                    id: user!.id,
+                    username: user!.username,
+                    role: user!.role
+                },
+                ...tokens
+            }
+        });
+
+    } catch (error) {
+        const logger = standaloneService.get<ILogger>(loggerId);
+        logger?.error('[UserRoute] Login error:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to login'
+        });
+    }
+});
+
+/**
+ * 刷新访问令牌
+ * POST /api/users/refresh
+ */
+router.post('/refresh', [
+    body('refreshToken').isString().notEmpty()
+], async (req: Request, res: Response) => {
+    try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            res.status(400).json({
+                success: false,
+                error: 'Invalid parameters',
+                details: errors.array()
+            });
+            return;
+        }
+
+        const { refreshToken } = req.body;
+
+        // 验证 refresh token
+        const payload = verifyToken(refreshToken);
+
+        // 生成新的 token 对
+        const tokens = generateTokenPair(payload.userId, payload.username, payload.role);
+
+        res.json({
+            success: true,
+            message: 'Token refreshed successfully',
+            data: tokens
+        });
+
+    } catch (error) {
+        res.status(403).json({
+            success: false,
+            error: 'Invalid or expired refresh token'
+        });
+    }
+});
+
+/**
+ * 退出登录
+ * POST /api/users/logout
+ * 注意：JWT 是无状态的，客户端只需删除本地 token 即可
+ * 此端点主要用于日志记录
+ */
+router.post('/logout', authenticateToken, async (req: Request, res: Response) => {
+    const logger = standaloneService.get<ILogger>(loggerId);
+    logger?.info(`[UserRoute] User logged out: ${req.user?.username}`);
+
+    res.json({
+        success: true,
+        message: 'Logout successful'
+    });
+});
+
+/**
+ * 获取当前用户信息
+ * GET /api/users/me
+ */
+router.get('/me', authenticateToken, async (req: Request, res: Response) => {
+    try {
+        const userManager = standaloneService.get<IUserManager>(userManagerId);
+
+        const user = await userManager?.getUserById(req.user!.userId);
+
+        res.json({
+            success: true,
+            data: {
+                id: user!.id,
+                username: user!.username,
+                role: user!.role,
+                isEnabled: user!.isEnabled,
+                createdAt: user!.createdAt,
+                lastLoginAt: user!.lastLoginAt
+            }
+        });
+
+    } catch (error) {
+        const logger = standaloneService.get<ILogger>(loggerId);
+        logger?.error('[UserRoute] Get user info error:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to get user information'
+        });
+    }
+});
+
+/**
+ * 更新当前用户信息
+ * PUT /api/users/me
+ */
+router.put('/me', authenticateToken, [
+    body('password')
+        .optional()
+        .isString()
+        .isLength({ min: 6 })
+        .withMessage('Password must be at least 6 characters')
+], async (req: Request, res: Response) => {
+    try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            res.status(400).json({
+                success: false,
+                error: 'Invalid parameters',
+                details: errors.array()
+            });
+            return;
+        }
+
+        const { password } = req.body;
+
+        const userManager = standaloneService.get<IUserManager>(userManagerId);
+        const logger = standaloneService.get<ILogger>(loggerId);
+
+        const user = await userManager?.getUserById(req.user!.userId);
+
+        // 更新密码
+        if (password) {
+            await userManager?.updatePassword(user!.username, password);
+            logger?.info(`[UserRoute] Password updated: ${user!.username}`);
+        }
+
+        res.json({
+            success: true,
+            message: 'User information updated successfully'
+        });
+
+    } catch (error) {
+        const logger = standaloneService.get<ILogger>(loggerId);
+        logger?.error('[UserRoute] Update user info error:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to update user information'
+        });
+    }
+});
+
+/**
+ * 注销当前用户
+ * DELETE /api/users/me
+ */
+router.delete('/me', authenticateToken, async (req: Request, res: Response) => {
+    try {
+        const userManager = standaloneService.get<IUserManager>(userManagerId);
+        const logger = standaloneService.get<ILogger>(loggerId);
+
+        // 防止删除最后一个管理员
+        if (req.user!.role === 'admin') {
+            const allUsers = userManager!.users;
+            const adminCount = allUsers.filter(u => u.role === 'admin' && u.isEnabled).length;
+
+            if (adminCount <= 1) {
+                res.status(403).json({
+                    success: false,
+                    error: 'Cannot delete the last admin account'
+                });
+                return;
+            }
+        }
+
+        await userManager?.deleteUser(req.user!.username);
+
+        logger?.info(`[UserRoute] User deleted: ${req.user!.username}`);
+
+        res.json({
+            success: true,
+            message: 'User account deleted successfully'
+        });
+
+    } catch (error) {
+        const logger = standaloneService.get<ILogger>(loggerId);
+        logger?.error('[UserRoute] Delete user error:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to delete user account'
+        });
+    }
+});
+
+export default router;

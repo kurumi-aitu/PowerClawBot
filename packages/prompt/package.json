@@ -18,6 +18,7 @@
   "dependencies": {
     "@xyxandwxx/common": "file:../common",
     "@xyxandwxx/autofac": "latest",
-    "reflect-metadata": "^0.2.2"
+    "reflect-metadata": "^0.2.2",
+    "lru-cache": "^10.0.0"
   }
 }

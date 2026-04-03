@@ -137,7 +137,19 @@ router.get('/:id', [
 router.post('/', [
     body('name').isString().notEmpty().withMessage('Name is required'),
     body('description').optional().isString(),
-    body('tags').optional().isArray(),
+    body('tags')
+        .optional()
+        .custom((value) => {
+            if (typeof value === 'string') {
+                try {
+                    const parsed = JSON.parse(value);
+                    return Array.isArray(parsed);
+                } catch {
+                    throw new Error('tags must be a valid JSON array');
+                }
+            }
+            return Array.isArray(value);
+        }),
     body('documentUrl').optional().isString(),
     body('documentType').isIn(['url', 'file', 'text']).withMessage('documentType must be url, file, or text'),
     body('content').optional().isString()
@@ -153,7 +165,17 @@ router.post('/', [
             return;
         }
 
-        const { name, description, tags, documentUrl, documentType, content } = req.body;
+        const { name, description, documentUrl, documentType, content } = req.body;
+        let { tags } = req.body;
+
+        // 解析 tags（FormData 中可能是 JSON 字符串）
+        if (typeof tags === 'string') {
+            try {
+                tags = JSON.parse(tags);
+            } catch {
+                tags = [];
+            }
+        }
 
         // 如果是 text 类型，需要提供 content
         if (documentType === 'text') {
@@ -218,7 +240,19 @@ router.put('/:id', [
     param('id').isString(),
     body('name').optional().isString(),
     body('description').optional().isString(),
-    body('tags').optional().isArray(),
+    body('tags')
+        .optional()
+        .custom((value) => {
+            if (typeof value === 'string') {
+                try {
+                    const parsed = JSON.parse(value);
+                    return Array.isArray(parsed);
+                } catch {
+                    throw new Error('tags must be a valid JSON array');
+                }
+            }
+            return Array.isArray(value);
+        }),
     body('documentUrl').optional().isString(),
     body('documentType').optional().isIn(['url', 'file', 'text']),
     body('content').optional().isString()
@@ -235,7 +269,17 @@ router.put('/:id', [
         }
 
         const { id } = req.params;
-        const { name, description, tags, documentUrl, documentType, content } = req.body;
+        const { name, description, documentUrl, documentType, content } = req.body;
+        let { tags } = req.body;
+
+        // 解析 tags（FormData 中可能是 JSON 字符串）
+        if (typeof tags === 'string') {
+            try {
+                tags = JSON.parse(tags);
+            } catch {
+                tags = undefined;
+            }
+        }
 
         // 获取现有知识
         const existingKnowledge = await knowledgeManager?.getKnowledge(id as string);
@@ -374,7 +418,17 @@ router.post('/import', upload.single('file'), [
             return;
         }
 
-        const { type, url, name, description, tags } = req.body;
+        const { type, url, name, description } = req.body;
+        let { tags } = req.body;
+
+        // 解析 tags（FormData 中可能是 JSON 字符串）
+        if (typeof tags === 'string') {
+            try {
+                tags = JSON.parse(tags);
+            } catch {
+                tags = [];
+            }
+        }
 
         if (type === 'url') {
             // 从 URL 导入

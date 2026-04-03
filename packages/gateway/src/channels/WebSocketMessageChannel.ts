@@ -1,12 +1,22 @@
-import { IAgent, IMessageChannel, IMessageEngineContext, ILogger, messageEngineContextId, loggerId, MessageSession } from "@xyxandwxx/common";
+import { IAgent, IMessageChannel, IMessageEngineContext, ILogger, messageEngineContextId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId } from "@xyxandwxx/common";
 import { WebSocket } from 'ws';
 import { standaloneService } from "@xyxandwxx/autofac";
+import { verifyToken } from '../utils/auth';
 
 export class WebSocketMessageChannel implements IMessageChannel {
     private ws: WebSocket;
     private sessionId: string;
     private logger: ILogger | undefined;
     private messageEngineContext: IMessageEngineContext | undefined;
+
+    /** 是否已认证 */
+    private authenticated: boolean = false;
+
+    /** 用户名 */
+    private username: string | undefined;
+
+    /** 用户 ID */
+    private userId: string | undefined;
 
     constructor(ws: WebSocket, sessionId: string) {
         this.ws = ws;
@@ -19,20 +29,30 @@ export class WebSocketMessageChannel implements IMessageChannel {
      * 启动消息通道
      */
     public async startChannel(): Promise<void> {
-        this.logger?.debug(`[WebSocketChannel] Starting channel for session ${this.sessionId}`);
+        this.logger?.debug(`[WebSocketChannel] Starting channel, waiting for authentication...`);
 
-        // 发送欢迎消息
-        this.ws.send(JSON.stringify({
-            type: 'system',
-            message: 'Connected to Power Claw Bot',
-            sessionId: this.sessionId,
-            timestamp: new Date().toISOString()
-        }));
+        // 不立即发送欢迎消息，等待认证
 
         // 监听客户端消息
         this.ws.on('message', async (data: Buffer) => {
             try {
                 const message = JSON.parse(data.toString());
+
+                // 未认证时只接受认证消息
+                if (!this.authenticated) {
+                    if (message.type === 'auth') {
+                        await this.handleAuth(message);
+                    } else {
+                        this.ws.send(JSON.stringify({
+                            type: 'auth_error',
+                            message: 'Authentication required',
+                            timestamp: new Date().toISOString()
+                        }));
+                    }
+                    return;
+                }
+
+                // 已认证，处理正常消息
                 await this.handleClientMessage(message);
             } catch (error) {
                 this.logger?.error('[WebSocketChannel] Error handling message:', error);
@@ -42,7 +62,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
         // 监听连接关闭
         this.ws.on('close', () => {
-            this.logger?.debug(`[WebSocketChannel] Connection closed for session ${this.sessionId}`);
+            this.logger?.debug(`[WebSocketChannel] Connection closed for session ${this.sessionId}, user: ${this.username}`);
         });
 
         // 监听错误
@@ -134,5 +154,96 @@ export class WebSocketMessageChannel implements IMessageChannel {
      */
     public isActive(): boolean {
         return this.ws.readyState === WebSocket.OPEN;
+    }
+
+    /**
+     * 处理认证消息
+     * @param message 认证消息
+     */
+    private async handleAuth(message: any): Promise<void> {
+        try {
+            const { accessToken, sessionId } = message;
+
+            if (!accessToken) {
+                this.ws.send(JSON.stringify({
+                    type: 'auth_error',
+                    message: 'Access token is required',
+                    timestamp: new Date().toISOString()
+                }));
+                this.ws.close();
+                return;
+            }
+
+            // 验证 JWT token
+            const payload = verifyToken(accessToken);
+            this.username = payload.username;
+            this.userId = payload.userId;
+
+            // 恢复或创建 sessionId
+            const contextManager = standaloneService.get<IWorkflowPromptContextManager>(workflowPromptContextManagerId);
+
+            if (sessionId) {
+                // 验证 sessionId 是否属于该用户
+                const extractedUser = this.extractUsernameFromSessionId(sessionId);
+                if (extractedUser !== this.username) {
+                    this.ws.send(JSON.stringify({
+                        type: 'auth_error',
+                        message: 'Invalid sessionId for this user',
+                        timestamp: new Date().toISOString()
+                    }));
+                    this.ws.close();
+                    return;
+                }
+                this.sessionId = sessionId;
+            } else {
+                // 获取最新会话或创建新会话
+                const latestSession = await contextManager?.getUserLatestSession(this.username);
+                this.sessionId = latestSession || this.generateSessionId(this.username);
+            }
+
+            this.authenticated = true;
+
+            // 发送认证成功消息
+            this.ws.send(JSON.stringify({
+                type: 'auth_success',
+                sessionId: this.sessionId,
+                username: this.username,
+                message: 'Authentication successful',
+                timestamp: new Date().toISOString()
+            }));
+
+            this.logger?.info(`[WebSocketChannel] User authenticated: ${this.username}, sessionId: ${this.sessionId}`);
+
+        } catch (error) {
+            this.logger?.error('[WebSocketChannel] Authentication failed:', error);
+            this.ws.send(JSON.stringify({
+                type: 'auth_error',
+                message: 'Authentication failed: Invalid or expired token',
+                timestamp: new Date().toISOString()
+            }));
+            this.ws.close();
+        }
+    }
+
+    /**
+     * 生成 sessionId
+     * 格式：<username><timestamp>
+     * @param username 用户名
+     * @returns sessionId
+     * @private
+     */
+    private generateSessionId(username: string): string {
+        return `${username}${Date.now()}`;
+    }
+
+    /**
+     * 从 sessionId 中提取用户名
+     * @param sessionId 会话 ID
+     * @returns 用户名
+     * @private
+     */
+    private extractUsernameFromSessionId(sessionId: string): string {
+        const match = sessionId.match(/^(.+?)(\d+)$/);
+        return match ? match[1] : '';
     }
 }

@@ -22,5 +22,11 @@ export interface IWorkflowPromptContextManager {
      */
     saveContext(context: IWorkflowPromptContext): Promise<void>;
 
+    /**
+     * 获取用户的最新会话 ID
+     * @param username 用户名
+     * @returns 最新的 sessionId，如果不存在则返回 undefined
+     */
+    getUserLatestSession(username: string): Promise<string | undefined>;
 
 }

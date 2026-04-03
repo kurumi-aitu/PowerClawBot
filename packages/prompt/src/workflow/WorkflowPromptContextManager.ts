@@ -1,17 +1,18 @@
 import * as path from 'path';
 import * as fs from 'fs';
-import { 
+import {
     // agentBuildMessageContextId,
-     agentManagerId, IAgentBuildMessageContext, IAgentManager, ILogger, IMessageChannel, IMessageHandle, ISkillManager, IToolsManager, IWorkflowPromptContext, 
-      loggerId, MessageSession, PowerClawConfig, powerClawConfigId, skillManagerId, toolsManagerId, 
+     agentManagerId, IAgentBuildMessageContext, IAgentManager, ILogger, IMessageChannel, IMessageHandle, ISkillManager, IToolsManager, IWorkflowPromptContext,
+      loggerId, MessageSession, PowerClawConfig, powerClawConfigId, skillManagerId, toolsManagerId,
     //  workflowPromptContextId,
-     messageHandleId, 
+     messageHandleId,
      IWorkflowPromptContextManager,
      workflowPromptContextId,
      agentBuildMessageContextId} from '@xyxandwxx/common';
 import { WorkflowMessageContext } from './WorkflowMessageContext';
 import { AgentBuildMessageContext } from './AgentBuildMessageContext';
 import { autoWired, standaloneService } from '@xyxandwxx/autofac';
+import { ContextCache } from './ContextCache';
 
 
 export class WorkflowPromptContextManager implements IWorkflowPromptContextManager {
@@ -27,6 +28,11 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
      */
     @autoWired(loggerId)
     private logger : ILogger | undefined;
+
+    /**
+     * 上下文缓存
+     */
+    private contextCache: ContextCache = new ContextCache();
     /**
      * 智能体管理器
      */
@@ -87,6 +93,18 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
 
     public async loadContext(sessionId: string, messageChannel: IMessageChannel | undefined): Promise<IWorkflowPromptContext | undefined> {
         this.logger?.debug(`[WorkflowPromptContextManager] 开始加载工作流上下文，sessionId: ${sessionId}`);
+
+        // 先查缓存
+        const cachedContext = this.contextCache.get(sessionId);
+        if (cachedContext) {
+            this.logger?.debug(`[WorkflowPromptContextManager] 从缓存加载上下文成功`);
+            // 更新 messageChannel
+            cachedContext.messageChannel = messageChannel;
+            for (const agentContext of cachedContext.agentContexts) {
+                agentContext.messageChannel = messageChannel;
+            }
+            return cachedContext;
+        }
 
         // 上下文保存目录
         const contextDir = path.join(this.config!.rootDir, 'workflow_contexts', sessionId);
@@ -157,6 +175,12 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             }
 
             this.logger?.debug(`[WorkflowPromptContextManager] 工作流上下文加载完成，智能体数量: ${buildContext.agentContexts.length}`);
+
+            // 存入缓存
+            const username = this.extractUsernameFromSessionId(sessionId);
+            this.contextCache.set(sessionId, buildContext, username);
+            this.logger?.debug(`[WorkflowPromptContextManager] 上下文已缓存，username: ${username}`);
+
             return buildContext;
         } catch (error) {
             this.logger?.error(`[WorkflowPromptContextManager] 加载工作流上下文失败: ${error}`);
@@ -221,8 +245,76 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             fs.writeFileSync(agentFile, JSON.stringify(agentData, null, 2), 'utf8');
         }
 
+        // 更新缓存
+        const sessionId = context.session?.sessionId || '';
+        const username = this.extractUsernameFromSessionId(sessionId);
+        this.contextCache.set(sessionId, context, username);
+        this.logger?.debug(`[WorkflowPromptContextManager] 缓存已更新`);
+
         this.logger?.debug(`[WorkflowPromptContextManager] 工作流上下文保存完成`);
     }
- 
+
+    /**
+     * 获取用户的最新会话 ID
+     * @param username 用户名
+     * @returns 最新的 sessionId，如果不存在则返回 undefined
+     */
+    public async getUserLatestSession(username: string): Promise<string | undefined> {
+        this.logger?.debug(`[WorkflowPromptContextManager] 查找用户最新会话: ${username}`);
+
+        const contextsDir = path.join(this.config!.rootDir, 'workflow_contexts');
+
+        // 检查目录是否存在
+        if (!fs.existsSync(contextsDir)) {
+            this.logger?.debug(`[WorkflowPromptContextManager] workflow_contexts 目录不存在`);
+            return undefined;
+        }
+
+        try {
+            const entries = fs.readdirSync(contextsDir, { withFileTypes: true });
+
+            let latestSessionId: string | undefined;
+            let latestTimestamp = 0;
+
+            for (const entry of entries) {
+                if (entry.isDirectory() && entry.name.startsWith(username)) {
+                    // 从目录名提取时间戳（格式：<username><timestamp>）
+                    const match = entry.name.match(/^.+?(\d+)$/);
+                    if (match) {
+                        const timestamp = parseInt(match[1]);
+                        if (timestamp > latestTimestamp) {
+                            latestTimestamp = timestamp;
+                            latestSessionId = entry.name;
+                        }
+                    }
+                }
+            }
+
+            if (latestSessionId) {
+                this.logger?.debug(`[WorkflowPromptContextManager] 找到最新会话: ${latestSessionId}`);
+            } else {
+                this.logger?.debug(`[WorkflowPromptContextManager] 未找到用户的会话`);
+            }
+
+            return latestSessionId;
+        } catch (error) {
+            this.logger?.error(`[WorkflowPromptContextManager] 查找最新会话失败: ${error}`);
+            return undefined;
+        }
+    }
+
+    /**
+     * 从 sessionId 中提取用户名
+     * sessionId 格式：<username><timestamp>
+     * @param sessionId 会话 ID
+     * @returns 用户名
+     * @private
+     */
+    private extractUsernameFromSessionId(sessionId: string): string {
+        // 从后往前找第一个非数字字符
+        const match = sessionId.match(/^(.+?)(\d+)$/);
+        return match ? match[1] : sessionId;
+    }
+
 }
 

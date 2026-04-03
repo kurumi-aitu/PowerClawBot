@@ -19,6 +19,8 @@ export * from './enums';
 
 export * from './mate/IKnowledgeMate';
 export * from './interfaces/IKnowledge';
+export * from './interfaces/IUser';
+export * from './interfaces/IAuth';
 export * from './interfaces/IWorkflowPromptContext';
 export * from './messages/MessageSession';
 export * from './messages/message';
