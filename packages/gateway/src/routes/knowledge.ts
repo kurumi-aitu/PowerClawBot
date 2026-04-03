@@ -406,7 +406,19 @@ router.post('/import', upload.single('file'), [
     body('url').if(body('type').equals('url')).isURL().withMessage('Invalid URL'),
     body('name').optional().isString(),
     body('description').optional().isString(),
-    body('tags').optional().isArray()
+    body('tags')
+        .optional()
+        .custom((value) => {
+            if (typeof value === 'string') {
+                try {
+                    const parsed = JSON.parse(value);
+                    return Array.isArray(parsed);
+                } catch {
+                    throw new Error('tags must be a valid JSON array');
+                }
+            }
+            return Array.isArray(value);
+        })
 ], async (req: Request, res: Response) => {
     try {
         const errors = validationResult(req);
