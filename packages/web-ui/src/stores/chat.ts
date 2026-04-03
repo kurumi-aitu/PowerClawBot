@@ -26,6 +26,11 @@ export interface AuthResult {
     code?: AuthErrorCode;
 }
 
+export interface Agent {
+    name: string;
+    description: string;
+}
+
 // ==================== 配置常量 ====================
 
 const WS_CONFIG = {
@@ -47,6 +52,7 @@ export const useChatStore = defineStore('chat', () => {
     const isLoading = ref(false); // 是否正在等待AI回复
     const connectionError = ref<string | null>(null);
     const authErrorCode = ref<AuthErrorCode | null>(null); // 认证错误码
+    const agents = ref<Agent[]>([{ name: 'main', description: 'Default agent' }]); // 当前会话的 agents 列表
 
     // Transport 实例 - 具备自动重连功能
     let transport: WebSocketTransport | null = null;
@@ -56,6 +62,28 @@ export const useChatStore = defineStore('chat', () => {
 
     // 当前正在接收的AI消息索引
     let currentAssistantMessageIndex: number | null = null;
+
+    // ------------------ Agent 管理 ------------------
+    const addAgent = (agent: Agent) => {
+        // 检查是否已存在
+        if (!agents.value.find(a => a.name === agent.name)) {
+            agents.value.push(agent);
+            console.log('[Chat] New agent added:', agent.name);
+        }
+    };
+
+    const setAgents = (newAgents: Agent[]) => {
+        agents.value = newAgents;
+        // 确保 main agent 存在
+        if (!agents.value.find(a => a.name === 'main')) {
+            agents.value.unshift({ name: 'main', description: 'Default agent' });
+        }
+        console.log('[Chat] Agents list updated:', agents.value.map(a => a.name));
+    };
+
+    const clearAgents = () => {
+        agents.value = [{ name: 'main', description: 'Default agent' }];
+    };
 
     // ------------------ 计算属性 ------------------
     const currentMessages = computed(() => {
@@ -177,9 +205,12 @@ export const useChatStore = defineStore('chat', () => {
         });
 
         // 处理特定智能体回答完成
-        transport.registerHandleMethod('onWeb/agentDone', (agentName: string) => {
+        transport.registerHandleMethod('onWeb/agentDone', (agentName: string, agentDescription?: string) => {
             console.log(`[Chat] Agent ${agentName} completed`);
             // 如果是当前正在等待的agent完成，可以更新状态
+
+            // 如果是一个新的 agent，添加到列表
+            addAgent({ name: agentName, description: agentDescription || '' });
         });
 
         // 处理会话历史消息（认证成功后加载）
@@ -188,6 +219,9 @@ export const useChatStore = defineStore('chat', () => {
             content: string;
             agent: string;
             timestamp: number;
+        }>, historyAgents?: Array<{
+            name: string;
+            description: string;
         }>) => {
             console.log(`[Chat] Received ${historyMessages.length} history messages`);
 
@@ -205,6 +239,11 @@ export const useChatStore = defineStore('chat', () => {
                     isStreaming: false
                 };
                 messages.value.push(chatMessage);
+            }
+
+            // 更新 agents 列表
+            if (historyAgents && historyAgents.length > 0) {
+                setAgents(historyAgents.map(a => ({ name: a.name, description: a.description })));
             }
 
             console.log('[Chat] History messages loaded');
@@ -370,6 +409,9 @@ export const useChatStore = defineStore('chat', () => {
         // 清空消息
         clearMessages();
 
+        // 清空 agents 列表
+        clearAgents();
+
         // 生成新的 sessionId（后端会在下次认证时创建新的）
         const oldSessionId = sessionId.value;
         sessionId.value = '';
@@ -396,6 +438,7 @@ export const useChatStore = defineStore('chat', () => {
         isLoading,
         connectionError,
         authErrorCode,
+        agents,
 
         // Computed
         currentMessages,
@@ -407,6 +450,9 @@ export const useChatStore = defineStore('chat', () => {
         sendMessage,
         clearMessages,
         startNewSession,
-        addMessage
+        addMessage,
+        addAgent,
+        setAgents,
+        clearAgents
     };
 });

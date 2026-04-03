@@ -235,7 +235,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
      * @param agent 智能体
      */
     public async onceDone(agent: IAgent): Promise<void> {
-        await this.sendNotification('onWeb/agentDone', agent.name);
+        await this.sendNotification('onWeb/agentDone', agent.name, agent.describe);
     }
 
     /**
@@ -371,8 +371,19 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
             this.logger?.info(`[WebSocketChannel] Sending ${historyMessages.length} history messages to frontend`);
 
-            // 发送历史消息给前端
-            await this.sendNotification('onWeb/sessionHistory', historyMessages);
+            // 收集所有参与过的 agents
+            const agents = context.agentContexts
+                .map(ac => ({
+                    name: ac.agent?.name || 'main',
+                    description: ac.agent?.describe || ''
+                }))
+                .filter((agent, index, self) =>
+                    // 去重
+                    index === self.findIndex(a => a.name === agent.name)
+                );
+
+            // 发送历史消息和 agents 列表给前端
+            await this.sendNotification('onWeb/sessionHistory', historyMessages, agents);
         } catch (error) {
             this.logger?.error('[WebSocketChannel] Failed to load and send session history:', error);
             // 发送历史消息失败不应该影响认证流程，所以只记录错误

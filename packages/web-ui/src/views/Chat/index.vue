@@ -91,7 +91,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue';
+import { ref, onMounted, onUnmounted, watch, nextTick, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useChatStore, type ChatMessage } from '../../stores/chat';
 import { useUserStore } from '../../stores/user';
@@ -99,19 +99,13 @@ import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { DocumentAdd, Promotion } from '@element-plus/icons-vue';
 import MarkdownIt from 'markdown-it';
-import axios from 'axios';
-
-interface Agent {
-  name: string;
-  description: string;
-}
 
 const { t } = useI18n();
 const router = useRouter();
 const chatStore = useChatStore();
 const userStore = useUserStore();
 const inputMessage = ref('');
-const agents = ref<Agent[]>([]);
+const agents = computed(() => chatStore.agents);
 const selectedMessageIndex = ref<number | null>(null);
 const messagesContainer = ref<HTMLElement | null>(null);
 const md = new MarkdownIt({
@@ -162,23 +156,8 @@ const scrollToBottom = () => {
 };
 
 onMounted(async () => {
-  // 加载 agents 列表
-  try {
-    const response = await axios.get('/api/agents');
-    agents.value = response.data.data;
-
-    console.log('Loaded agents:', agents.value);
-    // 确保 'main' agent 存在
-    if (!agents.value.find(a => a.name === 'main')) {
-      agents.value.unshift({ name: 'main', description: 'Default agent' });
-    }
-  } catch (error) {
-    console.error('Failed to load agents:', error);
-    // Fallback to 'main' agent
-    agents.value = [{ name: 'main', description: 'Default agent' }];
-  }
-
   // 连接 WebSocket
+  // agents 列表会在认证成功后通过 sessionHistory 消息自动加载
   if (userStore.accessToken) {
     await chatStore.connect(userStore.accessToken);
   }
