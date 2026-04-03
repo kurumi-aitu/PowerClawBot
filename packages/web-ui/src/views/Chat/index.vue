@@ -368,6 +368,7 @@ const getMessageLabel = (msg: ChatMessage) => {
 }
 
 .message-content {
+  margin-left: 8px;
   line-height: 1.6;
 }
 
