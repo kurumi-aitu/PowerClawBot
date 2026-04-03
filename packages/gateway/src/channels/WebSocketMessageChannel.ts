@@ -53,6 +53,11 @@ export class WebSocketMessageChannel implements IMessageChannel {
                 }
 
                 // 已认证，处理正常消息
+                if (message.type === 'ping') {
+                    // 回复 pong
+                    this.ws.send(JSON.stringify({ type: 'pong', timestamp: new Date().toISOString() }));
+                    return;
+                }
                 await this.handleClientMessage(message);
             } catch (error) {
                 this.logger?.error('[WebSocketChannel] Error handling message:', error);

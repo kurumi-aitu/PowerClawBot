@@ -19,12 +19,18 @@ export const useChatStore = defineStore('chat', () => {
     const sessionId = ref<string>('');
     let healthCheckTimer: number | null = null;
     let reconnectTimer: number | null = null;
+    let heartbeatTimer: number | null = null;
     let reconnectAttempts = 0;
     const MAX_RECONNECT_ATTEMPTS = 5;
     const RECONNECT_DELAY = 3000;
+    const HEARTBEAT_INTERVAL = 30000; // 30秒发送一次心跳
+    const HEARTBEAT_TIMEOUT = 10000; // 10秒没收到pong就认为断开
 
     // 连接 WebSocket
     const connect = async (accessToken?: string) => {
+        // 停止之前的心跳
+        stopHeartbeat();
+
         // 如果已有连接，先断开
         if (ws.value) {
             ws.value.close();
@@ -45,6 +51,18 @@ export const useChatStore = defineStore('chat', () => {
                     sessionId: sessionId.value || undefined
                 }));
             }
+
+            // 启动心跳
+            startHeartbeat();
+        };
+
+        // 处理pong消息
+        ws.value.onping = () => {
+            console.log('WebSocket received ping');
+        };
+
+        ws.value.onpong = () => {
+            console.log('WebSocket received pong');
         };
 
         ws.value.onmessage = (event) => {
@@ -58,6 +76,7 @@ export const useChatStore = defineStore('chat', () => {
 
         ws.value.onclose = (event) => {
             isConnected.value = false;
+            stopHeartbeat();
             console.log('WebSocket disconnected, code:', event.code, 'reason:', event.reason);
 
             // 如果不是正常关闭，尝试重连
@@ -69,6 +88,31 @@ export const useChatStore = defineStore('chat', () => {
         ws.value.onerror = (error) => {
             console.error('WebSocket error:', error);
         };
+    };
+
+    // 启动心跳
+    const startHeartbeat = () => {
+        if (heartbeatTimer) {
+            clearInterval(heartbeatTimer);
+        }
+        heartbeatTimer = window.setInterval(() => {
+            if (ws.value && ws.value.readyState === WebSocket.OPEN) {
+                // 发送ping消息
+                try {
+                    ws.value.send(JSON.stringify({ type: 'ping' }));
+                } catch (error) {
+                    console.error('Failed to send heartbeat:', error);
+                }
+            }
+        }, HEARTBEAT_INTERVAL);
+    };
+
+    // 停止心跳
+    const stopHeartbeat = () => {
+        if (heartbeatTimer) {
+            clearInterval(heartbeatTimer);
+            heartbeatTimer = null;
+        }
     };
 
     // 调度重连
@@ -191,6 +235,8 @@ export const useChatStore = defineStore('chat', () => {
             clearTimeout(reconnectTimer);
             reconnectTimer = null;
         }
+        // 停止心跳
+        stopHeartbeat();
         if (ws.value) {
             ws.value.close();
             ws.value = null;
