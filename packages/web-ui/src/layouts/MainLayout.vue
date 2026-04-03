@@ -160,13 +160,11 @@ onMounted(async () => {
   // 初始化 WebSocket 连接
   if (userStore.isLoggedIn && userStore.accessToken) {
     chatStore.connect(userStore.accessToken);
-    chatStore.startHealthCheck();
   }
 });
 
 onUnmounted(() => {
   chatStore.disconnect();
-  chatStore.stopHealthCheck();
 });
 
 const toggleSidebar = () => {

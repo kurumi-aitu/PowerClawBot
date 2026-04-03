@@ -84,6 +84,9 @@ export class WebSocketMessageChannel extends BaseController implements IMessageC
 
         this.logger?.debug(`[WebSocketChannel] Received user message: ${message}`);
 
+        // 先发送用户消息确认给前端
+        await this.sendNotification('onWeb/userMessage', message, 'main');
+
         // 创建会话对象
         const session: MessageSession = {
             sessionId: this.sessionId,
@@ -95,7 +98,12 @@ export class WebSocketMessageChannel extends BaseController implements IMessageC
         };
 
         // 通过消息引擎处理
-        await this.messageEngineContext?.run(session, this);
+        try {
+            await this.messageEngineContext?.run(session, this);
+        } catch (error) {
+            this.logger?.error('[WebSocketChannel] Message processing error:', error);
+            await this.error(`Message processing failed: ${error instanceof Error ? error.message : String(error)}`);
+        }
     }
 
     /**
@@ -208,10 +216,7 @@ export class WebSocketMessageChannel extends BaseController implements IMessageC
      * @param agent 智能体
      */
     public async onceDone(agent: IAgent): Promise<void> {
-        await this.sendNotification('agent_done', {
-            agent: agent.name,
-            timestamp: new Date().toISOString()
-        });
+        await this.sendNotification('onWeb/agentDone', agent.name);
     }
 
     /**
@@ -219,12 +224,8 @@ export class WebSocketMessageChannel extends BaseController implements IMessageC
      * @param message 消息内容
      * @param agent 智能体
      */
-    public async userMessage(message: String, agent: IAgent): Promise<void> {
-        await this.sendNotification('user_message', {
-            message: message.toString(),
-            agent: agent.name,
-            timestamp: new Date().toISOString()
-        });
+    public async userMessage(message: string, agent: IAgent): Promise<void> {
+        await this.sendNotification('onWeb/userMessage', message, agent.name);
     }
 
     /**
@@ -233,11 +234,7 @@ export class WebSocketMessageChannel extends BaseController implements IMessageC
      * @param agent 智能体
      */
     public async assistantMessage(message: String, agent: IAgent): Promise<void> {
-        await this.sendNotification('assistant_message', {
-            message: message.toString(),
-            agent: agent.name,
-            timestamp: new Date().toISOString()
-        });
+        await this.sendNotification('onWeb/assistantMessage', message.toString(), agent.name);
     }
 
     /**
@@ -245,37 +242,32 @@ export class WebSocketMessageChannel extends BaseController implements IMessageC
      * @param error 错误内容
      */
     public async error(error: String): Promise<void> {
-        await this.sendNotification('error', {
-            message: error.toString(),
-            timestamp: new Date().toISOString()
-        });
+        await this.sendNotification('onWeb/errorMessage', error.toString());
     }
 
     /**
      * 发送完成消息到前端
      */
     public async done(): Promise<void> {
-        await this.sendNotification('done', {
-            timestamp: new Date().toISOString()
-        });
+        await this.sendNotification('onWeb/done');
     }
 
     // ==================== 私有辅助方法 ====================
 
     /**
      * 发送通知消息到前端
-     * @param type 消息类型
-     * @param data 消息数据
+     * 使用 request 调用前端的处理方法
+     * @param method 方法路径
+     * @param args 参数列表
      */
-    private async sendNotification(type: string, data: Record<string, any>): Promise<void> {
+    private async sendNotification(method: string, ...args: any[]): Promise<void> {
         try {
-            // 使用 request 方式发送消息，或者使用底层的 postMessage
-            // 这里我们使用 request 调用前端的处理方法（如果前端有注册）
-            // 或者使用自定义的消息格式通过 transport 发送
-            const message = JSON.stringify({ type, ...data });
-            (this.transport as any).middler?.postMessage(message);
+            // 使用 request 方式调用前端注册的处理方法
+            // 前端使用 transport.registerHandleMethod('onWeb/xxx', handler) 注册
+            await this.transport.request(method, args);
         } catch (err) {
-            this.logger?.error('[WebSocketChannel] Failed to send notification:', err);
+            // 前端可能没有注册对应的处理器，记录日志但不抛出错误
+            this.logger?.debug(`[WebSocketChannel] Failed to send notification to ${method}:`, err);
         }
     }
 

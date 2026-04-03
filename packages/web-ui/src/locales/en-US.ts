@@ -49,7 +49,17 @@ export default {
         new_conversation_confirm: 'Start a new conversation? Current messages will be cleared.',
         already_empty: 'Conversation is already empty',
         conversation_cleared: 'Conversation cleared',
-        load_agents_error: 'Failed to load agents'
+        load_agents_error: 'Failed to load agents',
+        connected: 'Connected',
+        disconnected: 'Disconnected',
+        empty_message: 'Start a new conversation',
+        not_connected: 'Not connected to server, please check your network',
+        message_type: {
+            user: 'Me',
+            assistant: 'Assistant',
+            error: 'Error',
+            system: 'System'
+        }
     },
     agents: {
         title: 'Agent Management',

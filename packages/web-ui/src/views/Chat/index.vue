@@ -17,26 +17,46 @@
           />
         </el-select>
       </div>
+      <div class="connection-status" :class="{ connected: chatStore.isConnected }">
+        <el-tag :type="chatStore.isConnected ? 'success' : 'danger'" size="small">
+          {{ chatStore.isConnected ? t('chat.connected') : t('chat.disconnected') }}
+        </el-tag>
+      </div>
     </div>
 
     <!-- Messages Area -->
     <div class="messages-area" ref="messagesContainer">
+      <div v-if="chatStore.messages.length === 0" class="empty-state">
+        <el-empty :description="t('chat.empty_message')" />
+      </div>
       <div
         v-for="(msg, index) in chatStore.messages"
-        :key="index"
+        :key="msg.id || index"
         :class="['message', msg.type, { 'message-selected': selectedMessageIndex === index }]"
         @click="selectMessage(index)"
       >
         <div class="message-header">
-          <span class="message-agent">{{ msg.agent || msg.type }}</span>
+          <span class="message-agent">{{ getMessageLabel(msg) }}</span>
           <span class="message-time">{{ formatTime(msg.timestamp) }}</span>
         </div>
         <div class="message-content" v-html="renderMarkdown(msg.content)"></div>
+        <div v-if="msg.isStreaming" class="streaming-indicator">
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+        </div>
+      </div>
+      <!-- 加载指示器 -->
+      <div v-if="chatStore.isLoading" class="loading-message">
+        <el-skeleton :rows="2" animated />
       </div>
     </div>
 
     <!-- Input Area -->
     <div class="input-area">
+      <div v-if="chatStore.connectionError" class="error-banner">
+        <el-alert :title="chatStore.connectionError" type="error" :closable="false" show-icon />
+      </div>
       <el-input
         v-model="inputMessage"
         type="textarea"
@@ -44,6 +64,7 @@
         class="chat-input"
         :placeholder="t('chat.input_placeholder')"
         @keydown.ctrl.enter="sendMessage"
+        :disabled="!chatStore.isConnected || chatStore.isLoading"
       />
       <div class="button-group">
         <el-button
@@ -58,7 +79,8 @@
           type="primary"
           class="send-btn"
           @click="sendMessage"
-          :disabled="!chatStore.isConnected"
+          :disabled="!chatStore.isConnected || !inputMessage.trim() || chatStore.isLoading"
+          :loading="chatStore.isLoading"
         >
           <el-icon><Promotion /></el-icon>
           <span>{{ t('chat.send') }}</span>
@@ -69,8 +91,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
-import { useChatStore } from '../../stores/chat';
+import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue';
+import { useChatStore, type ChatMessage } from '../../stores/chat';
+import { useUserStore } from '../../stores/user';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { DocumentAdd, Promotion } from '@element-plus/icons-vue';
@@ -84,33 +107,72 @@ interface Agent {
 
 const { t } = useI18n();
 const chatStore = useChatStore();
+const userStore = useUserStore();
 const inputMessage = ref('');
 const agents = ref<Agent[]>([]);
 const selectedMessageIndex = ref<number | null>(null);
 const messagesContainer = ref<HTMLElement | null>(null);
-const md = new MarkdownIt();
+const md = new MarkdownIt({
+  html: true,
+  linkify: true,
+  typographer: true
+});
+
+// 监听消息变化，自动滚动到底部
+watch(() => chatStore.messages.length, () => {
+  scrollToBottom();
+});
+
+watch(() => chatStore.messages, () => {
+  scrollToBottom();
+}, { deep: true });
+
+const scrollToBottom = () => {
+  nextTick(() => {
+    if (messagesContainer.value) {
+      messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
+    }
+  });
+};
 
 onMounted(async () => {
-  // Load agents list from API
+  // 加载 agents 列表
   try {
     const response = await axios.get('/api/agents');
     agents.value = response.data.data;
 
-    console.log('Loaded agents:', agents);
-    // Ensure 'main' agent exists in list
+    console.log('Loaded agents:', agents.value);
+    // 确保 'main' agent 存在
     if (!agents.value.find(a => a.name === 'main')) {
       agents.value.unshift({ name: 'main', description: 'Default agent' });
     }
   } catch (error) {
     console.error('Failed to load agents:', error);
-    ElMessage.error(t('chat.load_agents_error'));
     // Fallback to 'main' agent
     agents.value = [{ name: 'main', description: 'Default agent' }];
   }
+
+  // 连接 WebSocket
+  if (userStore.accessToken) {
+    await chatStore.connect(userStore.accessToken);
+  }
+
+  // 初始滚动
+  scrollToBottom();
+});
+
+onUnmounted(() => {
+  // 组件卸载时断开连接
+  chatStore.disconnect();
 });
 
 const sendMessage = () => {
   if (!inputMessage.value.trim()) return;
+  if (!chatStore.isConnected) {
+    ElMessage.warning(t('chat.not_connected'));
+    return;
+  }
+
   chatStore.sendMessage(inputMessage.value, chatStore.currentAgent);
   inputMessage.value = '';
   selectedMessageIndex.value = null;
@@ -137,8 +199,8 @@ const startNewConversation = async () => {
       }
     );
 
-    // 清空消息
-    chatStore.messages = [];
+    // 调用 store 的方法开始新会话
+    await chatStore.startNewSession();
     inputMessage.value = '';
     selectedMessageIndex.value = null;
     ElMessage.success(t('chat.conversation_cleared'));
@@ -148,11 +210,29 @@ const startNewConversation = async () => {
 };
 
 const renderMarkdown = (content: string) => {
+  if (!content) return '';
   return md.render(content);
 };
 
 const formatTime = (timestamp: string) => {
-  return new Date(timestamp).toLocaleTimeString();
+  if (!timestamp) return '';
+  const date = new Date(timestamp);
+  return date.toLocaleTimeString();
+};
+
+const getMessageLabel = (msg: ChatMessage) => {
+  switch (msg.type) {
+    case 'user':
+      return t('chat.message_type.user');
+    case 'assistant':
+      return msg.agent || t('chat.message_type.assistant');
+    case 'error':
+      return t('chat.message_type.error');
+    case 'system':
+      return t('chat.message_type.system');
+    default:
+      return msg.type;
+  }
 };
 </script>
 
@@ -168,6 +248,9 @@ const formatTime = (timestamp: string) => {
   padding: 16px 20px;
   border-bottom: 1px solid var(--el-border-color);
   background-color: var(--el-bg-color);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
 .header-content {
@@ -186,11 +269,23 @@ const formatTime = (timestamp: string) => {
   width: 200px;
 }
 
+.connection-status {
+  display: flex;
+  align-items: center;
+}
+
 /* Messages Area Styles */
 .messages-area {
   flex: 1;
   overflow-y: auto;
   padding: 20px;
+}
+
+.empty-state {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .message {
@@ -214,14 +309,23 @@ const formatTime = (timestamp: string) => {
 
 .message.user {
   background-color: var(--el-color-primary-light-9);
+  margin-left: 40px;
 }
 
 .message.assistant {
   background-color: var(--el-fill-color-light);
+  margin-right: 40px;
 }
 
 .message.error {
   background-color: var(--el-color-error-light-9);
+  margin-right: 40px;
+}
+
+.message.system {
+  background-color: var(--el-color-info-light-9);
+  text-align: center;
+  margin: 10px 40px;
 }
 
 .message-header {
@@ -236,8 +340,79 @@ const formatTime = (timestamp: string) => {
   color: #999;
 }
 
+.message-agent {
+  font-weight: 500;
+  color: var(--el-color-primary);
+}
+
 .message-content {
   line-height: 1.6;
+}
+
+.message-content :deep(p) {
+  margin: 0 0 8px 0;
+}
+
+.message-content :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.message-content :deep(code) {
+  background-color: var(--el-fill-color);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: monospace;
+}
+
+.message-content :deep(pre) {
+  background-color: var(--el-fill-color);
+  padding: 12px;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+.message-content :deep(pre code) {
+  background: none;
+  padding: 0;
+}
+
+/* Streaming Indicator */
+.streaming-indicator {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 4px 0;
+}
+
+.streaming-indicator .dot {
+  width: 6px;
+  height: 6px;
+  background-color: var(--el-color-primary);
+  border-radius: 50%;
+  animation: bounce 1.4s infinite ease-in-out both;
+}
+
+.streaming-indicator .dot:nth-child(1) {
+  animation-delay: -0.32s;
+}
+
+.streaming-indicator .dot:nth-child(2) {
+  animation-delay: -0.16s;
+}
+
+@keyframes bounce {
+  0%, 80%, 100% {
+    transform: scale(0);
+  }
+  40% {
+    transform: scale(1);
+  }
+}
+
+/* Loading Message */
+.loading-message {
+  margin-right: 40px;
+  padding: 12px 16px;
 }
 
 /* Input Area Styles */
@@ -247,6 +422,10 @@ const formatTime = (timestamp: string) => {
   display: flex;
   gap: 12px;
   flex-direction: column;
+}
+
+.error-banner {
+  margin-bottom: 8px;
 }
 
 .chat-input {

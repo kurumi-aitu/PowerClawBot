@@ -1,11 +1,20 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { useUserStore } from './user';
 import { WebSocketTransport } from '@xyxandwxx/transport';
 
 // ==================== 类型定义 ====================
 
 export type MessageType = 'user' | 'assistant' | 'system' | 'error';
+
+export interface ChatMessage {
+    id: string;
+    type: MessageType;
+    content: string;
+    agent: string;
+    timestamp: string;
+    isStreaming?: boolean; // 是否正在流式接收中
+}
 
 // ==================== 配置常量 ====================
 
@@ -23,66 +32,154 @@ const FILTERED_SYSTEM_MESSAGES = ['Connected to Power Claw Bot'];
 
 export const useChatStore = defineStore('chat', () => {
     // ------------------ State ------------------
-    const messages = ref<[]>([]);
+    const messages = ref<ChatMessage[]>([]);
     const isConnected = ref(false);
     const httpHealthy = ref(false);
     const currentAgent = ref('main');
     const sessionId = ref('');
+    const isLoading = ref(false); // 是否正在等待AI回复
+    const connectionError = ref<string | null>(null);
 
     // Transport 实例 - 具备自动重连功能
-    const transport = new WebSocketTransport(
-        'fromWeb',
-        WS_CONFIG.HOST,
-        WS_CONFIG.PORT,
-        WS_CONFIG.PATH + '?token=' + useUserStore().accessToken + (sessionId.value ? '&sessionId=' + sessionId.value : ''),
-        WS_CONFIG.RECONNECT_DELAY
-    );
+    let transport: WebSocketTransport | null = null;
 
     // 是否已认证
     let isAuthenticated = false;
 
+    // 当前正在接收的AI消息索引
+    let currentAssistantMessageIndex: number | null = null;
+
+    // ------------------ 计算属性 ------------------
+    const currentMessages = computed(() => {
+        return messages.value;
+    });
+
+    // ------------------ 初始化 Transport ------------------
+    const initTransport = () => {
+        if (transport) {
+            transport.dispose();
+        }
+
+        const userStore = useUserStore();
+        const token = userStore.accessToken;
+
+        // 构建 WebSocket URL
+        const wsPath = `${WS_CONFIG.PATH}?token=${token}${sessionId.value ? '&sessionId=' + sessionId.value : ''}`;
+
+        transport = new WebSocketTransport(
+            'fromWeb',
+            WS_CONFIG.HOST,
+            WS_CONFIG.PORT,
+            wsPath,
+            WS_CONFIG.RECONNECT_DELAY
+        );
+
+        // 设置连接事件
+        transport.onConnectedEvent = () => {
+            console.log('[Chat] WebSocket connected');
+            isConnected.value = true;
+            connectionError.value = null;
+
+            // 重新认证
+            if (token && !isAuthenticated) {
+                authenticate(token);
+            }
+        };
+
+        transport.onDisconnectedEvent = () => {
+            console.log('[Chat] WebSocket disconnected');
+            isConnected.value = false;
+            isAuthenticated = false;
+        };
+
+        transport.onReconnectedEvent = () => {
+            console.log('[Chat] WebSocket reconnected');
+            // 重连后需要重新认证
+            isAuthenticated = false;
+            if (token) {
+                authenticate(token);
+            }
+        };
+
+        // ------------------ 注册消息处理器 ------------------
+
+        // 处理用户消息确认（后端已接收）
+        transport.registerHandleMethod('onWeb/userMessage', (message: string, agentName: string) => {
+            console.log('[Chat] User message confirmed:', message, 'agent:', agentName);
+            // 可以在这里更新消息状态，如"已发送"
+        });
+
+        // 处理助手消息（流式接收）
+        transport.registerHandleMethod('onWeb/assistantMessage', (message: string, agentName: string) => {
+            console.log('[Chat] Assistant message chunk:', message);
+
+            if (currentAssistantMessageIndex === null) {
+                // 开始新的助手消息
+                const newMessage: ChatMessage = {
+                    id: `${sessionId.value}-${Date.now()}`,
+                    type: 'assistant',
+                    content: message,
+                    agent: agentName || currentAgent.value,
+                    timestamp: new Date().toISOString(),
+                    isStreaming: true
+                };
+                messages.value.push(newMessage);
+                currentAssistantMessageIndex = messages.value.length - 1;
+            } else {
+                // 追加到现有消息
+                const msg = messages.value[currentAssistantMessageIndex];
+                if (msg) {
+                    msg.content += message;
+                }
+            }
+        });
+
+        // 处理错误消息
+        transport.registerHandleMethod('onWeb/errorMessage', (error: string) => {
+            console.error('[Chat] Error message:', error);
+            messages.value.push({
+                id: `${sessionId.value}-${Date.now()}`,
+                type: 'error',
+                content: error,
+                agent: currentAgent.value,
+                timestamp: new Date().toISOString()
+            });
+            isLoading.value = false;
+            currentAssistantMessageIndex = null;
+        });
+
+        // 处理所有AI回答完成
+        transport.registerHandleMethod('onWeb/done', () => {
+            console.log('[Chat] All responses completed');
+            isLoading.value = false;
+            // 结束当前流式消息
+            if (currentAssistantMessageIndex !== null) {
+                const msg = messages.value[currentAssistantMessageIndex];
+                if (msg) {
+                    msg.isStreaming = false;
+                }
+                currentAssistantMessageIndex = null;
+            }
+        });
+
+        // 处理特定智能体回答完成
+        transport.registerHandleMethod('onWeb/agentDone', (agentName: string) => {
+            console.log(`[Chat] Agent ${agentName} completed`);
+            // 如果是当前正在等待的agent完成，可以更新状态
+        });
+
+        return transport;
+    };
+
     // ------------------ 消息管理 ------------------
-    const addMessage = (message) => {
+    const addMessage = (message: ChatMessage) => {
         messages.value.push(message);
     };
 
     const clearMessages = () => {
         messages.value = [];
+        currentAssistantMessageIndex = null;
     };
-
-    transport.onConnectedEvent = () => {
-        console.log('[Chat] Reconnected');
-    }
-
-    transport.onDisconnectedEvent = () => {
-        console.log('[Chat] Disconnected');
-    }
-
-    // ------------------ Transport 事件处理 ------------------
-    // 处理用户消息
-    transport.registerHandleMethod('onWeb/userMessage', (message : string, agentName : string) => {
-        // todo 特定 agent 接受到的输入消息
-    })
-
-    // 处理助手消息
-    transport.registerHandleMethod('onWeb/assistantMessage', (message : string, agentName : string) => {
-        // todo 处理特定agent 回答的结果
-    })
-
-    transport.registerHandleMethod('onWeb/errorMessage', (error : string) => {
-        // todo 处理错误消息
-        
-    })
-
-    transport.registerHandleMethod('onWeb/done', () => {
-        // AI 所有回答完成
-        console.log('[Chat] All responses completed');
-    })
-
-    transport.registerHandleMethod('onWeb/agentDone', (agentName : string) => {
-        // 特定智能体回答完成
-        console.log(`[Chat] Agent ${agentName} completed`);    
-    })
 
     // ------------------ 连接生命周期 ------------------
     const connect = async (accessToken?: string) => {
@@ -90,28 +187,44 @@ export const useChatStore = defineStore('chat', () => {
         if (isConnected.value && isAuthenticated) return;
 
         console.log('[Chat] Connecting...');
+        connectionError.value = null;
 
-        // 启动 transport（自动重连已内置）
-        await transport.start();
+        try {
+            // 初始化 transport
+            if (!transport) {
+                initTransport();
+            }
 
-        // 等待连接建立
-        const connected = await transport.waitForConnect(5000);
-        if (!connected) {
-            console.error('[Chat] Failed to connect');
-            return;
-        }
+            // 启动 transport（自动重连已内置）
+            await transport!.start();
 
-        isConnected.value = true;
-        console.log('[Chat] Connected');
+            // 等待连接建立
+            const connected = await transport!.waitForConnect(5000);
+            if (!connected) {
+                console.error('[Chat] Failed to connect');
+                connectionError.value = '连接失败，正在尝试重连...';
+                return;
+            }
 
-        // 发送认证请求
-        if (accessToken) {
-            await authenticate(accessToken);
+            isConnected.value = true;
+            console.log('[Chat] Connected');
+
+            // 发送认证请求
+            const token = accessToken || useUserStore().accessToken;
+            if (token) {
+                await authenticate(token);
+            }
+        } catch (error) {
+            console.error('[Chat] Connection error:', error);
+            connectionError.value = '连接错误: ' + (error as Error).message;
         }
     };
 
     const disconnect = () => {
-        transport.dispose();
+        if (transport) {
+            transport.dispose();
+            transport = null;
+        }
         isConnected.value = false;
         isAuthenticated = false;
         console.log('[Chat] Disconnected');
@@ -120,6 +233,8 @@ export const useChatStore = defineStore('chat', () => {
     // ------------------ 认证 ------------------
 
     const authenticate = async (accessToken: string) => {
+        if (!transport) return;
+
         try {
             const result = await transport.request<{
                 success: boolean;
@@ -132,13 +247,14 @@ export const useChatStore = defineStore('chat', () => {
                 isAuthenticated = true;
                 sessionId.value = result.sessionId;
                 console.log('[Chat] Authenticated successfully:', result.username);
-
             } else {
                 isAuthenticated = false;
+                connectionError.value = '认证失败: ' + result.message;
                 console.error('[Chat] Authentication failed:', result.message);
             }
         } catch (error) {
             isAuthenticated = false;
+            connectionError.value = '认证错误: ' + (error as Error).message;
             console.error('[Chat] Authentication error:', error);
         }
     };
@@ -148,18 +264,68 @@ export const useChatStore = defineStore('chat', () => {
     const sendMessage = async (content: string, agent: string = 'main', documents: unknown[] = []) => {
         if (!isConnected.value || !isAuthenticated) {
             console.error('[Chat] Not connected or not authenticated');
+            connectionError.value = '未连接或未认证，请先登录';
+            return;
+        }
+
+        if (!content.trim()) {
             return;
         }
 
         try {
+            // 先添加用户消息到列表
+            const userMessage: ChatMessage = {
+                id: `${sessionId.value}-${Date.now()}`,
+                type: 'user',
+                content: content.trim(),
+                agent: agent,
+                timestamp: new Date().toISOString()
+            };
+            messages.value.push(userMessage);
+
+            // 设置加载状态
+            isLoading.value = true;
+            currentAgent.value = agent;
+
             // 使用 transport 发送消息到后端
-            await transport.request('messageChannel/fromWebUserMessage', [content]);
+            await transport!.request('messageChannel/fromWebUserMessage', [content.trim()]);
+
+            console.log('[Chat] Message sent successfully');
         } catch (error) {
             console.error('[Chat] Failed to send message:', error);
-            
+            connectionError.value = '发送消息失败: ' + (error as Error).message;
+            isLoading.value = false;
+
+            // 添加错误消息
+            messages.value.push({
+                id: `${sessionId.value}-${Date.now()}`,
+                type: 'error',
+                content: '发送消息失败: ' + (error as Error).message,
+                agent: agent,
+                timestamp: new Date().toISOString()
+            });
         }
     };
 
+    // ------------------ 开始新会话 ------------------
+    const startNewSession = async () => {
+        // 清空消息
+        clearMessages();
+
+        // 生成新的 sessionId（后端会在下次认证时创建新的）
+        const oldSessionId = sessionId.value;
+        sessionId.value = '';
+
+        // 如果已连接，需要重新认证以创建新会话
+        if (isConnected.value && isAuthenticated) {
+            const token = useUserStore().accessToken;
+            if (token) {
+                await authenticate(token);
+            }
+        }
+
+        console.log('[Chat] New session started, old session:', oldSessionId);
+    };
 
     // ------------------ 暴露的 API ------------------
 
@@ -170,11 +336,18 @@ export const useChatStore = defineStore('chat', () => {
         httpHealthy,
         currentAgent,
         sessionId,
+        isLoading,
+        connectionError,
+
+        // Computed
+        currentMessages,
 
         // Actions
         connect,
         disconnect,
         sendMessage,
-        clearMessages
+        clearMessages,
+        startNewSession,
+        addMessage
     };
 });

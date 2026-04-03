@@ -25,15 +25,11 @@ watch(() => userStore.isLoggedIn, (loggedIn) => {
 
 // 在应用启动时开始健康检查
 onMounted(() => {
-  chatStore.startHealthCheck();
   // 初始化用户信息
   userStore.initFromStorage();
 });
 
-// 应用销毁时停止健康检查
-onUnmounted(() => {
-  chatStore.stopHealthCheck();
-});
+
 </script>
 
 <template>

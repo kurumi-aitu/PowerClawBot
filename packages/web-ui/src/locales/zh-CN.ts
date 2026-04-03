@@ -49,7 +49,17 @@ export default {
         new_conversation_confirm: '确定要开始新对话吗？当前对话记录将被清空。',
         already_empty: '对话已经是空的了',
         conversation_cleared: '对话已清空',
-        load_agents_error: '加载智能体列表失败'
+        load_agents_error: '加载智能体列表失败',
+        connected: '已连接',
+        disconnected: '未连接',
+        empty_message: '开始一段新的对话吧',
+        not_connected: '未连接到服务器，请检查网络',
+        message_type: {
+            user: '我',
+            assistant: '助手',
+            error: '错误',
+            system: '系统'
+        }
     },
     agents: {
         title: '智能体管理',
