@@ -19,8 +19,8 @@ function createTestConfig(dbPath: string): PowerClawConfig {
  */
 class MockTextEmbedding implements ITextEmbedding {
     async embed(text: string): Promise<number[]> {
-        // 返回固定长度的向量（模拟 786 维）
-        return Array(786).fill(0).map((_, i) => Math.sin(i * 0.01 + text.length * 0.001));
+        // 返回固定长度的向量（模拟 768 维）
+        return Array(768).fill(0).map((_, i) => Math.sin(i * 0.01 + text.length * 0.001));
     }
 
     async embeds(texts: string[]): Promise<number[][]> {

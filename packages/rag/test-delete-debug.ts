@@ -6,7 +6,7 @@ import * as path from 'path';
 
 class MockTextEmbedding implements ITextEmbedding {
     async embed(text: string): Promise<number[]> {
-        return Array(786).fill(0).map((_, i) => Math.sin(i * 0.01 + text.length * 0.001));
+        return Array(768).fill(0).map((_, i) => Math.sin(i * 0.01 + text.length * 0.001));
     }
     async embeds(texts: string[]): Promise<number[][]> {
         return Promise.all(texts.map(text => this.embed(text)));

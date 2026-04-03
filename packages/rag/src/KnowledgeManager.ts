@@ -195,7 +195,7 @@ export class KnowledgeManager implements IKnowledgeManager {
                         knowledgeId: '__init__',
                         content: '__init__',
                         contentHash: '__init__',
-                        vector: Array(786).fill(0),
+                        vector: Array(768).fill(0),
                         tags: '[]',
                         createdAt: 0,
                         updatedAt: 0
@@ -210,7 +210,7 @@ export class KnowledgeManager implements IKnowledgeManager {
                     knowledgeId: '__init__',
                     content: '__init__',
                     contentHash: '__init__',
-                    vector: Array(786).fill(0), // 786维零向量,与测试中的MockTextEmbedding匹配
+                    vector: Array(768).fill(0), // 768维零向量,与实际嵌入模型输出维度匹配
                     tags: '[]',
                     createdAt: 0,
                     updatedAt: 0
