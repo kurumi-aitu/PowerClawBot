@@ -159,10 +159,25 @@ export default {
     },
     settings: {
         title: '设置',
+        subtitle: '管理应用配置和偏好设置',
         theme: '主题',
         language: '语言',
         dark_mode: '深色模式',
-        light_mode: '浅色模式'
+        light_mode: '浅色模式',
+        knowledge_rag_title: '知识库配置',
+        knowledge_rag_subtitle: '配置知识检索和文本向量化参数',
+        embedding_mode: '嵌入模式',
+        model_name: '模型名称',
+        openai_api_key: 'OpenAI API Key',
+        openai_api_key_placeholder: '请输入 OpenAI API Key',
+        openai_api_key_tip: '仅在嵌入模式选择 OpenAI 时需要填写',
+        top_k: '最大检索结果数',
+        confidence_threshold: '置信度阈值',
+        chunk_size: '分块大小',
+        chunk_overlap: '分块重叠',
+        execute_path: '执行路径',
+        execute_path_placeholder: '请输入可执行文件或脚本路径',
+        execute_path_tip: '本地嵌入模型时需要指定的执行入口路径'
     },
     knowledge: {
         title: '知识库管理',

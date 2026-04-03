@@ -23,17 +23,29 @@ function maskApiKey(apiKey: string | undefined): string | undefined {
  * 对配置中的所有 API Key 进行脱敏
  */
 function maskConfigApiKeys(config: any): any {
-    if (!config || !config.useModelContext) {
+    if (!config) {
         return config;
     }
 
-    return {
-        ...config,
-        useModelContext: config.useModelContext.map((model: any) => ({
+    const masked = { ...config };
+
+    // 对模型配置中的 API Key 脱敏
+    if (config.useModelContext) {
+        masked.useModelContext = config.useModelContext.map((model: any) => ({
             ...model,
             apiKey: maskApiKey(model.apiKey)
-        }))
-    };
+        }));
+    }
+
+    // 对知识检索配置中的 OpenAI API Key 脱敏
+    if (config.knowledgeRagConfig?.openaiApiKey) {
+        masked.knowledgeRagConfig = {
+            ...config.knowledgeRagConfig,
+            openaiApiKey: maskApiKey(config.knowledgeRagConfig.openaiApiKey)
+        };
+    }
+
+    return masked;
 }
 
 /**
@@ -73,6 +85,11 @@ router.put('/', async (req: Request, res: Response) => {
 
         // 更新知识检索配置
         if (updates.knowledgeRagConfig && config) {
+            const incomingOpenaiKey = updates.knowledgeRagConfig.openaiApiKey;
+            // 如果传入的 API Key 是脱敏的（包含 *），保留原值
+            if (incomingOpenaiKey && incomingOpenaiKey.includes('*')) {
+                updates.knowledgeRagConfig.openaiApiKey = config.knowledgeRagConfig.openaiApiKey;
+            }
             config.knowledgeRagConfig = {
                 ...config.knowledgeRagConfig,
                 ...updates.knowledgeRagConfig

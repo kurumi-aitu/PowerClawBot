@@ -159,10 +159,25 @@ export default {
     },
     settings: {
         title: 'Settings',
+        subtitle: 'Manage application configuration and preferences',
         theme: 'Theme',
         language: 'Language',
         dark_mode: 'Dark Mode',
-        light_mode: 'Light Mode'
+        light_mode: 'Light Mode',
+        knowledge_rag_title: 'Knowledge Base Configuration',
+        knowledge_rag_subtitle: 'Configure knowledge retrieval and text embedding parameters',
+        embedding_mode: 'Embedding Mode',
+        model_name: 'Model Name',
+        openai_api_key: 'OpenAI API Key',
+        openai_api_key_placeholder: 'Enter OpenAI API Key',
+        openai_api_key_tip: 'Only required when embedding mode is set to OpenAI',
+        top_k: 'Max Retrieval Results',
+        confidence_threshold: 'Confidence Threshold',
+        chunk_size: 'Chunk Size',
+        chunk_overlap: 'Chunk Overlap',
+        execute_path: 'Execution Path',
+        execute_path_placeholder: 'Enter executable or script path',
+        execute_path_tip: 'Execution entry path required for local embedding models'
     },
     knowledge: {
         title: 'Knowledge Management',
