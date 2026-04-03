@@ -20,6 +20,7 @@ import {
     DatabaseError
 } from "./errors/KnowledgeErrors";
 import path from 'path';
+import { promises as fs } from 'fs';
 
 const KNOWLEDGE_COLLECTION = "knowledge_bases";
 const SLICE_COLLECTION = "knowledge_slices";
@@ -156,6 +157,7 @@ export class KnowledgeManager implements IKnowledgeManager {
                         createdAt: 0,
                         updatedAt: 0,
                         documentUrl: '__init__',
+                        documentType: 'text',
                         contentHash: '__init__'
                     };
                     this.knowledgeTable = await this.db.createTable(KNOWLEDGE_COLLECTION, [initialKnowledge]);
@@ -171,6 +173,7 @@ export class KnowledgeManager implements IKnowledgeManager {
                     createdAt: 0,
                     updatedAt: 0,
                     documentUrl: '__init__',
+                    documentType: 'text',
                     contentHash: '__init__'
                 };
                 this.knowledgeTable = await this.db.createTable(KNOWLEDGE_COLLECTION, [initialKnowledge]);
@@ -236,6 +239,37 @@ export class KnowledgeManager implements IKnowledgeManager {
         if (!knowledge.documentUrl || knowledge.documentUrl.trim() === '') {
             throw new InvalidKnowledgeError('Document URL is required');
         }
+        if (!knowledge.documentType || !['url', 'file', 'text'].includes(knowledge.documentType)) {
+            throw new InvalidKnowledgeError('documentType must be url, file, or text');
+        }
+    }
+
+    /**
+     * 根据 documentType 获取文档内容
+     */
+    private async getDocumentContent(knowledge: IKnowledgeMate): Promise<string> {
+        switch (knowledge.documentType) {
+            case 'text':
+                return knowledge.documentUrl;
+            case 'file':
+                try {
+                    return await fs.readFile(knowledge.documentUrl, 'utf-8');
+                } catch (error) {
+                    throw new InvalidKnowledgeError(`Failed to read file: ${error}`);
+                }
+            case 'url':
+                try {
+                    const response = await fetch(knowledge.documentUrl);
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                    return await response.text();
+                } catch (error) {
+                    throw new InvalidKnowledgeError(`Failed to fetch URL: ${error}`);
+                }
+            default:
+                throw new InvalidKnowledgeError('Invalid documentType');
+        }
     }
 
     /**
@@ -259,7 +293,7 @@ export class KnowledgeManager implements IKnowledgeManager {
             createdAt: Number(record.createdAt || 0),
             updatedAt: Number(record.updatedAt || 0),
             documentUrl: String(record.documentUrl || ''),
-            documentType: 'text'
+            documentType: (record.documentType as 'url' | 'file' | 'text') || 'text'
         };
     }
 
@@ -313,8 +347,8 @@ export class KnowledgeManager implements IKnowledgeManager {
             // 表可能为空，忽略查询错误
         }
 
-        // 获取文档内容（假设 documentUrl 包含文本内容）
-        const documentContent = knowledge.documentUrl;
+        // 获取文档内容
+        const documentContent = await this.getDocumentContent(knowledge);
         if (!documentContent || documentContent.trim() === '') {
             throw new InvalidKnowledgeError('Document content is empty');
         }
@@ -350,6 +384,7 @@ export class KnowledgeManager implements IKnowledgeManager {
             createdAt: knowledge.createdAt,
             updatedAt: knowledge.updatedAt,
             documentUrl: knowledge.documentUrl,
+            documentType: knowledge.documentType,
             contentHash: contentHash
         };
 
@@ -505,7 +540,7 @@ export class KnowledgeManager implements IKnowledgeManager {
         }
 
         // 获取新文档内容
-        const newContent = knowledge.documentUrl;
+        const newContent = await this.getDocumentContent(knowledge);
         if (!newContent || newContent.trim() === '') {
             throw new InvalidKnowledgeError('Document content is empty');
         }
@@ -528,6 +563,7 @@ export class KnowledgeManager implements IKnowledgeManager {
                 createdAt: knowledge.createdAt,
                 updatedAt: knowledge.updatedAt,
                 documentUrl: knowledge.documentUrl,
+                documentType: knowledge.documentType,
                 contentHash: oldContentHash
             };
 
@@ -652,6 +688,7 @@ export class KnowledgeManager implements IKnowledgeManager {
             createdAt: knowledge.createdAt,
             updatedAt: knowledge.updatedAt,
             documentUrl: knowledge.documentUrl,
+            documentType: knowledge.documentType,
             contentHash: newContentHash
         };
 
