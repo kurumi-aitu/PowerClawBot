@@ -329,8 +329,6 @@ const formatTime = (timestamp: number): string => {
 .dashboard-container {
   height: 100%;
   padding: 24px;
-  background: linear-gradient(135deg, #0f1419 0%, #1a1f2e 50%, #0d1117 100%);
-  color: #e6edf3;
   overflow-y: auto;
 }
 
@@ -341,7 +339,7 @@ const formatTime = (timestamp: number): string => {
   align-items: center;
   margin-bottom: 32px;
   padding-bottom: 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--el-border-color);
 }
 
 .header-left {
@@ -354,15 +352,12 @@ const formatTime = (timestamp: number): string => {
   font-size: 32px;
   font-weight: 700;
   margin: 0;
-  background: linear-gradient(90deg, #58a6ff, #7ee787);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--el-text-color-primary);
 }
 
 .dashboard-subtitle {
   font-size: 14px;
-  color: #8b949e;
+  color: var(--el-text-color-secondary);
   margin: 0;
 }
 
@@ -377,18 +372,18 @@ const formatTime = (timestamp: number): string => {
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  background: rgba(245, 108, 108, 0.2);
-  border: 1px solid rgba(245, 108, 108, 0.3);
+  background: var(--el-color-danger-light-9);
+  border: 1px solid var(--el-color-danger-light-7);
   border-radius: 20px;
   font-size: 13px;
-  color: #f56c6c;
+  color: var(--el-color-danger);
   transition: all 0.3s;
 }
 
 .connection-status.connected {
-  background: rgba(103, 194, 58, 0.2);
-  border-color: rgba(103, 194, 58, 0.3);
-  color: #67c23a;
+  background: var(--el-color-success-light-9);
+  border-color: var(--el-color-success-light-7);
+  color: var(--el-color-success);
 }
 
 .status-dot {
@@ -404,15 +399,6 @@ const formatTime = (timestamp: number): string => {
   50% { opacity: 0.5; }
 }
 
-.refresh-btn {
-  background: linear-gradient(135deg, #238636, #2ea043);
-  border: none;
-}
-
-.refresh-btn:hover {
-  background: linear-gradient(135deg, #2ea043, #3fb950);
-}
-
 /* 核心指标网格 */
 .metrics-grid {
   display: grid;
@@ -426,17 +412,17 @@ const formatTime = (timestamp: number): string => {
   align-items: flex-start;
   gap: 20px;
   padding: 24px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
   border-radius: 16px;
-  backdrop-filter: blur(10px);
+  box-shadow: var(--el-box-shadow-lighter);
   transition: all 0.3s ease;
 }
 
 .metric-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
-  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: var(--shadow);
+  border-color: var(--el-border-color-darker);
 }
 
 .metric-icon {
@@ -477,7 +463,7 @@ const formatTime = (timestamp: number): string => {
 
 .metric-label {
   font-size: 13px;
-  color: #8b949e;
+  color: var(--el-text-color-secondary);
   text-transform: uppercase;
   letter-spacing: 1px;
   margin-bottom: 8px;
@@ -486,7 +472,7 @@ const formatTime = (timestamp: number): string => {
 .metric-value {
   font-size: 36px;
   font-weight: 700;
-  color: #e6edf3;
+  color: var(--el-text-color-primary);
   margin-bottom: 12px;
   line-height: 1;
 }
@@ -497,7 +483,7 @@ const formatTime = (timestamp: number): string => {
   gap: 8px;
   align-items: center;
   font-size: 13px;
-  color: #8b949e;
+  color: var(--el-text-color-secondary);
 }
 
 .token-pill {
@@ -508,13 +494,13 @@ const formatTime = (timestamp: number): string => {
 }
 
 .token-pill.prompt {
-  background: rgba(64, 158, 255, 0.2);
-  color: #409eff;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
 }
 
 .token-pill.completion {
-  background: rgba(103, 194, 58, 0.2);
-  color: #67c23a;
+  background: var(--el-color-success-light-9);
+  color: var(--el-color-success);
 }
 
 /* 分区头部 */
@@ -531,18 +517,18 @@ const formatTime = (timestamp: number): string => {
   gap: 10px;
   font-size: 18px;
   font-weight: 600;
-  color: #e6edf3;
+  color: var(--el-text-color-primary);
   margin: 0;
 }
 
 .section-title .el-icon {
-  color: #58a6ff;
+  color: var(--el-color-primary);
 }
 
 .section-count {
   padding: 4px 12px;
-  background: rgba(88, 166, 255, 0.15);
-  color: #58a6ff;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
   border-radius: 12px;
   font-size: 13px;
   font-weight: 500;
@@ -561,16 +547,17 @@ const formatTime = (timestamp: number): string => {
 
 .model-item {
   padding: 20px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-left: 4px solid var(--model-color, #409eff);
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
+  border-left: 4px solid var(--model-color, var(--el-color-primary));
   border-radius: 12px;
+  box-shadow: var(--el-box-shadow-lighter);
   transition: all 0.3s ease;
 }
 
 .model-item:hover {
   transform: translateX(4px);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+  box-shadow: var(--el-box-shadow);
 }
 
 .model-header {
@@ -583,15 +570,15 @@ const formatTime = (timestamp: number): string => {
 .model-name {
   font-size: 15px;
   font-weight: 600;
-  color: #e6edf3;
+  color: var(--el-text-color-primary);
 }
 
 .model-temp {
   padding: 2px 8px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--el-fill-color-light);
   border-radius: 6px;
   font-size: 12px;
-  color: #8b949e;
+  color: var(--el-text-color-secondary);
 }
 
 .model-progress {
@@ -603,21 +590,21 @@ const formatTime = (timestamp: number): string => {
 .progress-bar {
   flex: 1;
   height: 6px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--el-fill-color);
   border-radius: 3px;
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--model-color, #409eff), rgba(255, 255, 255, 0.3));
+  background: var(--model-color, var(--el-color-primary));
   border-radius: 3px;
   transition: width 0.5s ease;
 }
 
 .progress-value {
   font-size: 12px;
-  color: #8b949e;
+  color: var(--el-text-color-secondary);
   min-width: 80px;
   text-align: right;
 }
@@ -635,15 +622,15 @@ const formatTime = (timestamp: number): string => {
 
 .agent-item {
   padding: 20px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
   border-radius: 12px;
+  box-shadow: var(--el-box-shadow-lighter);
   transition: all 0.3s ease;
 }
 
 .agent-item:hover {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
-  border-color: rgba(255, 255, 255, 0.15);
+  box-shadow: var(--el-box-shadow);
 }
 
 .agent-main {
@@ -679,12 +666,12 @@ const formatTime = (timestamp: number): string => {
 .agent-name {
   font-size: 16px;
   font-weight: 600;
-  color: #e6edf3;
+  color: var(--el-text-color-primary);
 }
 
 .agent-desc {
   font-size: 13px;
-  color: #8b949e;
+  color: var(--el-text-color-secondary);
   margin-bottom: 12px;
   line-height: 1.5;
 }
@@ -700,7 +687,7 @@ const formatTime = (timestamp: number): string => {
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: #8b949e;
+  color: var(--el-text-color-secondary);
 }
 
 .stat-item .el-icon {
@@ -710,14 +697,14 @@ const formatTime = (timestamp: number): string => {
 /* 空状态 */
 .empty-state {
   padding: 60px 20px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.01) 100%);
+  background: var(--el-fill-color-light);
   border-radius: 16px;
-  border: 1px dashed rgba(255, 255, 255, 0.1);
+  border: 1px dashed var(--el-border-color);
 }
 
 .loading-container {
   padding: 40px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.01) 100%);
+  background: var(--el-fill-color-light);
   border-radius: 16px;
 }
 </style>
