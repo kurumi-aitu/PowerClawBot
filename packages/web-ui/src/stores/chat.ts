@@ -19,13 +19,22 @@ export const useChatStore = defineStore('chat', () => {
     let healthCheckTimer: number | null = null;
 
     // 连接 WebSocket
-    const connect = () => {
+    const connect = (accessToken?: string) => {
         const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:3000/ws';
         ws.value = new WebSocket(wsUrl);
 
         ws.value.onopen = () => {
             isConnected.value = true;
             console.log('WebSocket connected');
+
+            // 发送认证消息
+            if (accessToken) {
+                ws.value?.send(JSON.stringify({
+                    type: 'auth',
+                    accessToken,
+                    sessionId: sessionId.value || undefined
+                }));
+            }
         };
 
         ws.value.onmessage = (event) => {

@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { IKnowledgeManager, knowledgeManagerId, ILogger, loggerId, IKnowledgeMate } from '@xyxandwxx/common';
+import { IKnowledgeManager, knowledgeManagerId, ILogger, loggerId, IKnowledgeMate, PowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
 import { body, param, query, validationResult } from 'express-validator';
 import multer from 'multer';
 import * as path from 'path';
@@ -12,9 +12,10 @@ import { UrlFetcher } from '../utils/urlFetcher';
 const router = Router();
 const logger = standaloneService.get<ILogger>(loggerId);
 const knowledgeManager = standaloneService.get<IKnowledgeManager>(knowledgeManagerId);
+const config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
 
 // 配置文件上传
-const uploadDir = path.join(process.cwd(), 'knowledge-files');
+const uploadDir = path.join(config?.rootDir || process.cwd(), '.tmp', 'uploads');
 fs.mkdir(uploadDir, { recursive: true }).catch(err =>
     logger?.error('[KnowledgeRoute] Error creating upload directory:', err)
 );

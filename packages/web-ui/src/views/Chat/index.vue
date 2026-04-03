@@ -69,7 +69,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted } from 'vue';
 import { useChatStore } from '../../stores/chat';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -91,8 +91,6 @@ const messagesContainer = ref<HTMLElement | null>(null);
 const md = new MarkdownIt();
 
 onMounted(async () => {
-  chatStore.connect();
-
   // Load agents list from API
   try {
     const response = await axios.get('/api/agents');
@@ -109,10 +107,6 @@ onMounted(async () => {
     // Fallback to 'main' agent
     agents.value = [{ name: 'main', description: 'Default agent' }];
   }
-});
-
-onUnmounted(() => {
-  chatStore.disconnect();
 });
 
 const sendMessage = () => {

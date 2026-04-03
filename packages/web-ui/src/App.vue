@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue';
+import { computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import MainLayout from './layouts/MainLayout.vue';
 import { useChatStore } from './stores/chat';
@@ -13,6 +13,15 @@ const userStore = useUserStore();
 const needsLayout = computed(() => {
   return route.meta.requiresAuth !== false;
 });
+
+// 监听登录状态，登录后连接 WebSocket，登出后断开
+watch(() => userStore.isLoggedIn, (loggedIn) => {
+  if (loggedIn) {
+    chatStore.connect(userStore.accessToken || undefined);
+  } else {
+    chatStore.disconnect();
+  }
+}, { immediate: true });
 
 // 在应用启动时开始健康检查
 onMounted(() => {

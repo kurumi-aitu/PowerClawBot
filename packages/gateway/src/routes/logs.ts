@@ -44,12 +44,9 @@ router.get('/sse', (req: Request, res: Response) => {
     res.setHeader('Connection', 'keep-alive');
     res.setHeader('Access-Control-Allow-Origin', '*');
 
-    // 发送初始化消息
-    res.write(`data: ${JSON.stringify({ message: 'Connected to log stream', timestamp: new Date().toISOString() })}\n\n`);
-
     // 发送历史日志
     logBuffer.forEach(log => {
-        res.write(log);
+        res.write(`data: ${JSON.stringify({ log, timestamp: new Date().toISOString() })}\n\n`);
     });
 
     // 添加客户端到集合
