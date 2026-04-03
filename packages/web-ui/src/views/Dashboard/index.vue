@@ -143,16 +143,22 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { sessionApi, type SessionOverview } from '../../api/session';
+import { useChatStore, type SessionOverview } from '../../stores/chat';
 import { ElMessage } from 'element-plus';
 import { Refresh } from '@element-plus/icons-vue';
+import { storeToRefs } from 'pinia';
 
 const { t } = useI18n();
+const chatStore = useChatStore();
 
-const loading = ref(false);
-const sessionData = ref<SessionOverview | null>(null);
+// 从 store 获取响应式数据
+const { sessionOverview, sessionOverviewLoading, isConnected } = storeToRefs(chatStore);
+
+// 本地状态
+const loading = computed(() => sessionOverviewLoading.value);
+const sessionData = computed(() => sessionOverview.value);
 
 // 计算总 tokens
 const totalTokens = computed(() => {
@@ -162,24 +168,29 @@ const totalTokens = computed(() => {
   }, 0);
 });
 
+// 监听连接状态，连接成功后自动加载数据
+watch(isConnected, (connected) => {
+  if (connected) {
+    loadData();
+  }
+}, { immediate: false });
+
 onMounted(() => {
-  loadData();
+  // 如果已连接，立即加载数据
+  if (isConnected.value) {
+    loadData();
+  }
 });
 
 const loadData = async () => {
-  loading.value = true;
-  try {
-    const res = await sessionApi.getSessionOverview();
-    if (res.success && res.data) {
-      sessionData.value = res.data;
-    } else {
-      ElMessage.error(t('common.error'));
-    }
-  } catch (error) {
-    console.error('Failed to load session data:', error);
+  if (!isConnected.value) {
+    console.warn('[Dashboard] Not connected, skipping data load');
+    return;
+  }
+
+  const success = await chatStore.fetchSessionOverview();
+  if (!success) {
     ElMessage.error(t('common.error'));
-  } finally {
-    loading.value = false;
   }
 };
 

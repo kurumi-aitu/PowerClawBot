@@ -65,6 +65,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
         this.transport.registerHandleMethodWithThis('messageChannel/fromWebUserMessage', this.fromWebUserMessage, this);
         this.transport.registerHandleMethodWithThis('messageChannel/onPong', this.onPong, this);
         this.transport.registerHandleMethodWithThis('messageChannel/auth', this.handleAuth, this);
+        this.transport.registerHandleMethodWithThis('messageChannel/getSessionOverview', this.getSessionOverview, this);
         this.transport.showLog = false;
     }
 
@@ -112,6 +113,59 @@ export class WebSocketMessageChannel implements IMessageChannel {
     public async onPong(): Promise<boolean> {
         // this.logger?.debug('[WebSocketChannel] Pong received');
         return true;
+    }
+
+    /**
+     * 获取当前会话概览数据
+     * 前端通过 transport.request('messageChannel/getSessionOverview') 调用
+     */
+    public async getSessionOverview(): Promise<{ success: boolean; data: any; message?: string }> {
+        if (!this.authenticated) {
+            this.logger?.warn('[WebSocketChannel] Get session overview before authentication');
+            return { success: false, data: null, message: 'Not authenticated' };
+        }
+
+        try {
+            // 加载当前 session 的上下文
+            const context = await this.contextManager?.getContext(this.sessionId);
+
+            if (!context) {
+                this.logger?.debug(`[WebSocketChannel] No context found for session: ${this.sessionId}`);
+                return { success: true, data: null, message: 'No active session' };
+            }
+
+            // 构建会话概览数据
+            const overview = {
+                tokens: context.tokens,
+                startTime: context.startTime,
+                endTime: context.endTime,
+                useModels: context.useModels,
+                workspaceDir: context.workspaceDir,
+                agentContexts: context.agentContexts?.map(agentCtx => ({
+                    agent: agentCtx.agent ? {
+                        name: agentCtx.agent.name,
+                        describe: agentCtx.agent.describe
+                    } : null,
+                    tokens: agentCtx.tokens,
+                    tokensUsage: agentCtx.tokensUsage,
+                    startTime: agentCtx.startTime,
+                    endTime: agentCtx.endTime,
+                    useModels: agentCtx.useModels,
+                    messagesCount: agentCtx.messages?.length || 0
+                })) || []
+            };
+
+            this.logger?.debug(`[WebSocketChannel] Session overview sent for: ${this.sessionId}`);
+            return { success: true, data: overview };
+
+        } catch (error) {
+            this.logger?.error('[WebSocketChannel] Failed to get session overview:', error);
+            return {
+                success: false,
+                data: null,
+                message: 'Failed to get session overview: ' + (error instanceof Error ? error.message : String(error))
+            };
+        }
     }
 
     /**

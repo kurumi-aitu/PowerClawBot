@@ -31,6 +31,36 @@ export interface Agent {
     description: string;
 }
 
+export interface SessionOverview {
+    tokens?: number;
+    startTime: number;
+    endTime: number;
+    useModels?: Array<{
+        id: string;
+        temperature?: number;
+    }>;
+    workspaceDir?: string;
+    agentContexts: Array<{
+        agent: {
+            name: string;
+            describe: string;
+        } | null;
+        tokens?: number;
+        tokensUsage?: {
+            promptTokens: number;
+            completionTokens: number;
+            totalTokens: number;
+        };
+        startTime?: number;
+        endTime?: number;
+        useModels?: Array<{
+            id: string;
+            temperature?: number;
+        }>;
+        messagesCount: number;
+    }>;
+}
+
 // ==================== 配置常量 ====================
 
 const WS_CONFIG = {
@@ -53,6 +83,8 @@ export const useChatStore = defineStore('chat', () => {
     const connectionError = ref<string | null>(null);
     const authErrorCode = ref<AuthErrorCode | null>(null); // 认证错误码
     const agents = ref<Agent[]>([{ name: 'main', description: 'Default agent' }]); // 当前会话的 agents 列表
+    const sessionOverview = ref<SessionOverview | null>(null); // 当前会话概览数据
+    const sessionOverviewLoading = ref(false); // 会话概览加载状态
 
     // Transport 实例 - 具备自动重连功能
     let transport: WebSocketTransport | null = null;
@@ -404,6 +436,40 @@ export const useChatStore = defineStore('chat', () => {
         }
     };
 
+    // ------------------ 获取会话概览 ------------------
+    const fetchSessionOverview = async (): Promise<boolean> => {
+        if (!isConnected.value || !isAuthenticated) {
+            console.error('[Chat] Not connected or not authenticated');
+            return false;
+        }
+
+        sessionOverviewLoading.value = true;
+        try {
+            const result = await transport!.request<{ success: boolean; data: SessionOverview | null; message?: string }>(
+                'messageChannel/getSessionOverview',
+                []
+            );
+
+            if (result.success) {
+                sessionOverview.value = result.data;
+                console.log('[Chat] Session overview loaded:', result.data);
+                return true;
+            } else {
+                console.error('[Chat] Failed to get session overview:', result.message);
+                return false;
+            }
+        } catch (error) {
+            console.error('[Chat] Error fetching session overview:', error);
+            return false;
+        } finally {
+            sessionOverviewLoading.value = false;
+        }
+    };
+
+    const clearSessionOverview = () => {
+        sessionOverview.value = null;
+    };
+
     // ------------------ 开始新会话 ------------------
     const startNewSession = async () => {
         // 清空消息
@@ -411,6 +477,9 @@ export const useChatStore = defineStore('chat', () => {
 
         // 清空 agents 列表
         clearAgents();
+
+        // 清空会话概览
+        clearSessionOverview();
 
         // 生成新的 sessionId（后端会在下次认证时创建新的）
         const oldSessionId = sessionId.value;
@@ -439,6 +508,8 @@ export const useChatStore = defineStore('chat', () => {
         connectionError,
         authErrorCode,
         agents,
+        sessionOverview,
+        sessionOverviewLoading,
 
         // Computed
         currentMessages,
@@ -453,6 +524,8 @@ export const useChatStore = defineStore('chat', () => {
         addMessage,
         addAgent,
         setAgents,
-        clearAgents
+        clearAgents,
+        fetchSessionOverview,
+        clearSessionOverview
     };
 });
