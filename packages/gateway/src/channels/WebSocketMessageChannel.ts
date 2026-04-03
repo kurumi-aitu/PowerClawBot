@@ -175,6 +175,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
                     message: 'Access token is required',
                     timestamp: new Date().toISOString()
                 }));
+                this.logger?.error('[WebSocketChannel] Access token is required');
                 this.ws.close();
                 return;
             }
@@ -186,6 +187,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
             // 恢复或创建 sessionId
             const contextManager = standaloneService.get<IWorkflowPromptContextManager>(workflowPromptContextManagerId);
+            let isNewSession = false;
 
             if (sessionId) {
                 // 验证 sessionId 是否属于该用户
@@ -196,6 +198,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
                         message: 'Invalid sessionId for this user',
                         timestamp: new Date().toISOString()
                     }));
+                    this.logger?.error('[WebSocketChannel] Invalid sessionId for this user');
                     this.ws.close();
                     return;
                 }
@@ -203,7 +206,28 @@ export class WebSocketMessageChannel implements IMessageChannel {
             } else {
                 // 获取最新会话或创建新会话
                 const latestSession = await contextManager?.getUserLatestSession(this.username);
-                this.sessionId = latestSession || this.generateSessionId(this.username);
+                if (latestSession) {
+                    this.sessionId = latestSession;
+                } else {
+                    // 没有现有会话，创建新会话
+                    this.sessionId = this.generateSessionId(this.username);
+                    isNewSession = true;
+                }
+            }
+
+            // 如果是新会话，创建并保存上下文
+            if (isNewSession && contextManager) {
+                const session: MessageSession = {
+                    sessionId: this.sessionId,
+                    newMessage: '',
+                    agentName: 'main',
+                    documents: [],
+                    from: 'websocketChannel',
+                    messageId: `${this.sessionId}-${Date.now()}`
+                };
+                const context = await contextManager.createContext(session, this);
+                await contextManager.saveContext(context);
+                this.logger?.debug(`[WebSocketChannel] Created and saved new context for session: ${this.sessionId}`);
             }
 
             this.authenticated = true;
@@ -226,6 +250,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
                 message: 'Authentication failed: Invalid or expired token',
                 timestamp: new Date().toISOString()
             }));
+            this.logger?.error('[WebSocketChannel] Authentication failed: Invalid or expired token');
             this.ws.close();
         }
     }

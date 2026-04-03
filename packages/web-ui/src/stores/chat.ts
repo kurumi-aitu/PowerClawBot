@@ -20,6 +20,7 @@ export const useChatStore = defineStore('chat', () => {
     let healthCheckTimer: number | null = null;
     let reconnectTimer: number | null = null;
     let heartbeatTimer: number | null = null;
+    let heartbeatTimeoutTimer: number | null = null;
     let reconnectAttempts = 0;
     const MAX_RECONNECT_ATTEMPTS = 5;
     const RECONNECT_DELAY = 3000;
@@ -56,14 +57,7 @@ export const useChatStore = defineStore('chat', () => {
             startHeartbeat();
         };
 
-        // 处理pong消息
-        ws.value.onping = () => {
-            console.log('WebSocket received ping');
-        };
 
-        ws.value.onpong = () => {
-            console.log('WebSocket received pong');
-        };
 
         ws.value.onmessage = (event) => {
             try {
@@ -95,11 +89,25 @@ export const useChatStore = defineStore('chat', () => {
         if (heartbeatTimer) {
             clearInterval(heartbeatTimer);
         }
+        if (heartbeatTimeoutTimer) {
+            clearTimeout(heartbeatTimeoutTimer);
+            heartbeatTimeoutTimer = null;
+        }
         heartbeatTimer = window.setInterval(() => {
             if (ws.value && ws.value.readyState === WebSocket.OPEN) {
                 // 发送ping消息
                 try {
                     ws.value.send(JSON.stringify({ type: 'ping' }));
+                    // 设置心跳超时定时器
+                    if (heartbeatTimeoutTimer) {
+                        clearTimeout(heartbeatTimeoutTimer);
+                    }
+                    heartbeatTimeoutTimer = window.setTimeout(() => {
+                        console.error('Heartbeat timeout, reconnecting...');
+                        if (ws.value) {
+                            ws.value.close();
+                        }
+                    }, HEARTBEAT_TIMEOUT);
                 } catch (error) {
                     console.error('Failed to send heartbeat:', error);
                 }
@@ -112,6 +120,10 @@ export const useChatStore = defineStore('chat', () => {
         if (heartbeatTimer) {
             clearInterval(heartbeatTimer);
             heartbeatTimer = null;
+        }
+        if (heartbeatTimeoutTimer) {
+            clearTimeout(heartbeatTimeoutTimer);
+            heartbeatTimeoutTimer = null;
         }
     };
 
@@ -196,6 +208,12 @@ export const useChatStore = defineStore('chat', () => {
                 content: message,
                 timestamp
             });
+        } else if (type === 'pong') {
+            // 收到服务器的pong响应，清除心跳超时定时器
+            if (heartbeatTimeoutTimer) {
+                clearTimeout(heartbeatTimeoutTimer);
+                heartbeatTimeoutTimer = null;
+            }
         }
     };
 
