@@ -1,13 +1,24 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue';
+import { computed, onMounted, onUnmounted } from 'vue';
+import { useRoute } from 'vue-router';
 import MainLayout from './layouts/MainLayout.vue';
 import { useChatStore } from './stores/chat';
+import { useUserStore } from './stores/user';
 
+const route = useRoute();
 const chatStore = useChatStore();
+const userStore = useUserStore();
+
+// 判断是否需要布局（登录和注册页面不需要）
+const needsLayout = computed(() => {
+  return route.meta.requiresAuth !== false;
+});
 
 // 在应用启动时开始健康检查
 onMounted(() => {
   chatStore.startHealthCheck();
+  // 初始化用户信息
+  userStore.initFromStorage();
 });
 
 // 应用销毁时停止健康检查
@@ -17,7 +28,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <MainLayout />
+  <MainLayout v-if="needsLayout" />
+  <router-view v-else />
 </template>
 
 <style>

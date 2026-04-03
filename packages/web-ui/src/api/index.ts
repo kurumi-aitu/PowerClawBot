@@ -1,4 +1,7 @@
-import axios, { type AxiosInstance, type AxiosRequestConfig, type AxiosResponse } from 'axios';
+import axios, { type AxiosInstance, type AxiosRequestConfig, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
+
+// Token存储键
+const ACCESS_TOKEN_KEY = 'power_claw_access_token';
 
 // 创建 axios 实例
 const api: AxiosInstance = axios.create({
@@ -11,8 +14,12 @@ const api: AxiosInstance = axios.create({
 
 // 请求拦截器
 api.interceptors.request.use(
-    (config) => {
-        // 可以在这里添加 token 等认证信息
+    (config: InternalAxiosRequestConfig) => {
+        // 从本地存储获取token并添加到请求头
+        const token = localStorage.getItem(ACCESS_TOKEN_KEY);
+        if (token && config.headers) {
+            config.headers.Authorization = `Bearer ${token}`;
+        }
         return config;
     },
     (error) => {
@@ -25,7 +32,52 @@ api.interceptors.response.use(
     (response: AxiosResponse) => {
         return response.data;
     },
-    (error) => {
+    async (error) => {
+        const originalRequest = error.config;
+
+        // 如果是401错误且不是登录、注册、刷新token接口
+        if (
+            error.response?.status === 401 &&
+            !originalRequest._retry &&
+            !originalRequest.url?.includes('/login') &&
+            !originalRequest.url?.includes('/register') &&
+            !originalRequest.url?.includes('/refresh')
+        ) {
+            originalRequest._retry = true;
+
+            try {
+                // 尝试刷新token
+                const refreshToken = localStorage.getItem('power_claw_refresh_token');
+                if (refreshToken) {
+                    const response = await axios.post(
+                        `${api.defaults.baseURL}/users/refresh`,
+                        { refreshToken }
+                    );
+
+                    if (response.data.success && response.data.data) {
+                        const { accessToken, refreshToken: newRefreshToken } = response.data.data;
+                        localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+                        localStorage.setItem('power_claw_refresh_token', newRefreshToken);
+
+                        // 重新发送原请求
+                        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+                        return api(originalRequest);
+                    }
+                }
+            } catch (refreshError) {
+                // 刷新token失败，清除本地存储并跳转到登录页
+                localStorage.removeItem(ACCESS_TOKEN_KEY);
+                localStorage.removeItem('power_claw_refresh_token');
+                localStorage.removeItem('power_claw_user_info');
+
+                // 如果不在登录页，跳转到登录页
+                if (window.location.pathname !== '/login') {
+                    window.location.href = '/login';
+                }
+                return Promise.reject(refreshError);
+            }
+        }
+
         // 统一错误处理
         const message = error.response?.data?.error || error.message || '请求失败';
         console.error('API Error:', message);
@@ -51,3 +103,4 @@ export { modelsApi } from './models';
 export { configApi } from './config';
 export { sessionApi } from './session';
 export { knowledgeApi } from './knowledge';
+export { usersApi } from './users';

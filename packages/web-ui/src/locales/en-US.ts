@@ -197,5 +197,15 @@ export default {
         tag_filter: 'Filter by Tags',
         all_knowledge: 'All Knowledge',
         clear_filters: 'Clear Filters'
+    },
+    user: {
+        admin: 'Admin',
+        user: 'User',
+        logout: 'Logout',
+        logoutTitle: 'Logout',
+        logoutConfirm: 'Are you sure you want to logout?',
+        logoutSuccess: 'Logged out successfully',
+        confirm: 'Confirm',
+        cancel: 'Cancel'
     }
 };

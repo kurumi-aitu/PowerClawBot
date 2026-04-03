@@ -197,5 +197,15 @@ export default {
         tag_filter: '标签筛选',
         all_knowledge: '全部知识',
         clear_filters: '清除筛选'
+    },
+    user: {
+        admin: '管理员',
+        user: '普通用户',
+        logout: '退出登录',
+        logoutTitle: '退出登录',
+        logoutConfirm: '确定要退出登录吗？',
+        logoutSuccess: '已退出登录',
+        confirm: '确定',
+        cancel: '取消'
     }
 };

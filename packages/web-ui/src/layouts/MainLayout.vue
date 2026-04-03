@@ -72,6 +72,29 @@
                 💡
               </span>
             </div>
+            <el-dropdown @command="handleUserCommand">
+              <div class="user-info">
+                <el-avatar :size="32" :style="{ backgroundColor: userStore.isAdmin ? '#409eff' : '#67c23a' }">
+                  {{ userStore.user?.username?.charAt(0).toUpperCase() }}
+                </el-avatar>
+                <span class="username">{{ userStore.user?.username }}</span>
+              </div>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item disabled>
+                    <div class="user-role">
+                      <el-tag :type="userStore.isAdmin ? 'primary' : 'success'" size="small">
+                        {{ userStore.isAdmin ? t('user.admin') : t('user.user') }}
+                      </el-tag>
+                    </div>
+                  </el-dropdown-item>
+                  <el-dropdown-item divided command="logout">
+                    <el-icon><SwitchButton /></el-icon>
+                    {{ t('user.logout') }}
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </div>
         </div>
       </el-header>
@@ -96,9 +119,11 @@
 import { computed, ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import { useThemeStore } from '../stores/theme';
 import { useChatStore } from '../stores/chat';
-import { Expand, Fold } from '@element-plus/icons-vue';
+import { useUserStore } from '../stores/user';
+import { Expand, Fold, SwitchButton } from '@element-plus/icons-vue';
 import { configApi } from '../api/config';
 
 const route = useRoute();
@@ -106,6 +131,7 @@ const router = useRouter();
 const { t } = useI18n();
 const themeStore = useThemeStore();
 const chatStore = useChatStore();
+const userStore = useUserStore();
 
 const isDark = computed(() => themeStore.isDark);
 const isCollapsed = ref(false);
@@ -157,7 +183,8 @@ const rippleStyle = computed(() => {
 });
 
 const menuRoutes = computed(() => {
-  return router.getRoutes().filter(r => r.meta?.title);
+  console.log('menuRoutes:', router.getRoutes());
+  return router.getRoutes().filter(r => r.meta?.title && r.meta?.title !== '登录' && r.meta?.title !== '注册');
 });
 
 const activeMenu = computed(() => route.path);
@@ -165,6 +192,31 @@ const activeMenu = computed(() => route.path);
 const currentTitle = computed(() => {
   return route.meta?.title || '';
 });
+
+// 处理用户下拉菜单命令
+const handleUserCommand = async (command: string) => {
+  if (command === 'logout') {
+    try {
+      await ElMessageBox.confirm(
+        t('user.logoutConfirm'),
+        t('user.logoutTitle'),
+        {
+          confirmButtonText: t('user.confirm'),
+          cancelButtonText: t('user.cancel'),
+          type: 'warning'
+        }
+      );
+
+      await userStore.logout();
+      ElMessage.success(t('user.logoutSuccess'));
+      router.push('/login');
+    } catch (error: any) {
+      if (error !== 'cancel') {
+        console.error('Logout error:', error);
+      }
+    }
+  }
+};
 </script>
 
 <style scoped>
@@ -337,6 +389,33 @@ const currentTitle = computed(() => {
 
 .main-content {
   background-color: var(--el-bg-color-page);
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background-color: var(--el-fill-color-light);
+}
+
+.user-info:hover {
+  background-color: var(--el-fill-color);
+}
+
+.username {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+
+.user-role {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0;
 }
 
 /* Theme Ripple Animation */
