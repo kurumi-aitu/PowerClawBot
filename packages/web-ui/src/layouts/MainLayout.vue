@@ -146,7 +146,7 @@ const connectionStatus = computed(() => {
   }
 });
 
-// 加载版本号并初始化 WebSocket
+// 加载版本号
 onMounted(async () => {
   try {
     const res = await configApi.get();
@@ -157,14 +157,7 @@ onMounted(async () => {
     console.error('Failed to load version:', error);
   }
 
-  // 初始化 WebSocket 连接
-  if (userStore.isLoggedIn && userStore.accessToken) {
-    chatStore.connect(userStore.accessToken);
-  }
-});
-
-onUnmounted(() => {
-  chatStore.disconnect();
+  // WebSocket 连接由 App.vue 统一管理
 });
 
 const toggleSidebar = () => {

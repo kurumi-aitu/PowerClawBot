@@ -136,17 +136,6 @@ watch(() => chatStore.authErrorCode, (code) => {
   }
 });
 
-// 监听用户登录状态
-watch(() => userStore.isLoggedIn, (isLoggedIn) => {
-  if (!isLoggedIn) {
-    // 用户已登出，断开连接
-    chatStore.disconnect();
-  } else {
-    // 用户已登录，尝试连接
-    chatStore.connect(userStore.accessToken!);
-  }
-});
-
 const scrollToBottom = () => {
   nextTick(() => {
     if (messagesContainer.value) {
@@ -156,19 +145,9 @@ const scrollToBottom = () => {
 };
 
 onMounted(async () => {
-  // 连接 WebSocket
+  // 连接由 App.vue 统一管理，这里只需要确保滚动
   // agents 列表会在认证成功后通过 sessionHistory 消息自动加载
-  if (userStore.accessToken) {
-    await chatStore.connect(userStore.accessToken);
-  }
-
-  // 初始滚动
   scrollToBottom();
-});
-
-onUnmounted(() => {
-  // 组件卸载时断开连接
-  chatStore.disconnect();
 });
 
 const sendMessage = () => {
