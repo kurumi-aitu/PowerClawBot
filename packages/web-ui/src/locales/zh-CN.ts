@@ -166,7 +166,19 @@ export default {
         end_time: '结束时间',
         used_models: '使用的模型',
         no_agents: '暂无 Agent 数据',
-        no_session: '暂无活动会话'
+        no_session: '暂无活动会话',
+        session_duration: '运行时长',
+        started_at: '启动于',
+        active_agents: '活跃智能体',
+        total_messages: '会话消息总数',
+        messages: '条消息',
+        prompt: '输入',
+        completion: '输出',
+        prompt_short: '入',
+        completion_short: '出',
+        models: '个模型',
+        connected: '已连接',
+        disconnected: '未连接'
     },
     settings: {
         title: '设置',

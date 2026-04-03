@@ -166,7 +166,19 @@ export default {
         end_time: 'End Time',
         used_models: 'Used Models',
         no_agents: 'No agent data available',
-        no_session: 'No active session'
+        no_session: 'No active session',
+        session_duration: 'Session Duration',
+        started_at: 'Started at',
+        active_agents: 'Active Agents',
+        total_messages: 'Total Messages',
+        messages: 'messages',
+        prompt: 'Prompt',
+        completion: 'Completion',
+        prompt_short: 'In',
+        completion_short: 'Out',
+        models: 'models',
+        connected: 'Connected',
+        disconnected: 'Disconnected'
     },
     settings: {
         title: 'Settings',
