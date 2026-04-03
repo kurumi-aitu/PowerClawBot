@@ -168,20 +168,22 @@ const totalTokens = computed(() => {
   }, 0);
 });
 
-// 监听连接状态，连接成功后自动加载数据
-watch(isConnected, (connected) => {
-  if (connected) {
-    loadData();
-  }
-}, { immediate: false });
-
-onMounted(() => {
-  // 如果已连接，立即加载数据
-  if (isConnected.value) {
+// 监听连接状态变化 - 仅在首次连接且没有数据时自动加载
+watch(isConnected, (connected, wasConnected) => {
+  // 从断开到连接，且当前没有数据时，才自动加载
+  if (connected && !wasConnected && !sessionData.value) {
     loadData();
   }
 });
 
+onMounted(() => {
+  // 初始化时：已连接且没有数据，才加载
+  if (isConnected.value && !sessionData.value) {
+    loadData();
+  }
+});
+
+// 刷新按钮 - 主动更新数据（强制刷新）
 const loadData = async () => {
   if (!isConnected.value) {
     console.warn('[Dashboard] Not connected, skipping data load');
