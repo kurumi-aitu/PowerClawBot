@@ -27,6 +27,10 @@ export enum MessageRole {
      * 错误消息
      */
     Error = "error",
+    /**
+     * 操作消息
+     */
+    Option = "option",
 }
 
 

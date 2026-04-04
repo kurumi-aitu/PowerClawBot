@@ -43,3 +43,42 @@ export interface AgentUseModel {
      */
     temperature?: number;
 }
+
+/**
+ * 调用使用情况
+ */
+export class CallUsage {
+    /**
+     * 总调用次数
+     */
+    public totals: number = 0;
+
+    /**
+     * 工具调用统计
+     */
+    public success : Map<string, number> = new Map();
+
+    /**
+     * 工具调用失败统计
+     */
+    public fail : Map<string, number> = new Map();
+    
+    /**
+     * 添加成功调用
+     * @param callName 谥具名称（或技能名称）
+     */
+    public addSuccess(callName: string) {
+        this.success.set(callName, (this.success.get(callName) || 0) + 1);
+        this.totals++;
+    }
+
+    /**
+     * 添加失败调用
+     * @param callName 谥具名称（或技能名称）
+     */
+    public addFail(callName: string) {
+        this.fail.set(callName, (this.fail.get(callName) || 0) + 1);
+        this.totals++;
+    }
+}
+

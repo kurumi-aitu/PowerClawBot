@@ -131,4 +131,15 @@ export class ErrorMessage extends BaseMessage {
     }
 }
 
+export class OptionMessage extends BaseMessage {
+    /**
+     * 构造函数
+     * @param content 消息内容
+     */
+    constructor(content: string) {
+        super(MessageRole.Option, content);
+    }
+}
+
+
 

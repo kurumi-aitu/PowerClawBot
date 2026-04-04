@@ -10,7 +10,7 @@ import { ISkillManager } from "./ISkillManager";
 import { IToolsManager } from "./IToolsManager";
 import { IAgentManager } from "./IAgentManager";
 import { ITools } from "./ITools";
-import { AgentUseModel } from "@/datastructs";
+import { AgentUseModel, CallUsage } from "@/datastructs";
 
 /**
  * 智能体构建消息上下文接口
@@ -26,6 +26,16 @@ export interface IAgentBuildMessageContext {
      * 消息
      */
     messages: BaseMessage [];
+
+    /**
+     * 工具调用统计情况
+     */
+    toolUsage?: CallUsage;
+
+     /**
+      * 技能调用统计情况
+      */
+    skillUsage?: CallUsage;
 
     /**
      * 令牌数
@@ -81,6 +91,16 @@ export interface IAgentBuildMessageContext {
      * 追加消息
      */
     appendMessage(message: BaseMessage): void;
+
+    /**
+     * 追加错误消息,追加错误消息到列表
+     */
+    appendErrorMessage(message: string): void;
+
+    /**
+     * 追加选项消息,追加操作消息到列表
+     */
+    appendOptionMessage(message: string): void;
 
     /**
      * 调用工具
