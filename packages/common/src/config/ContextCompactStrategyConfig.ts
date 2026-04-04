@@ -35,13 +35,27 @@ export interface ContextCompactStrategyConfig {
      * 触发压缩的 Token 阈值
      * 当上下文总 Token 数超过该值时启动压缩
      */
-    thresholdTokens: number;
+    thresholdTokens?: number;
+
+    /**
+     * 触发压缩的百分比阈值（相对于模型最大上下文长度）
+     * 例如：0.8 表示当上下文超过模型最大长度的 80% 时触发压缩
+     * 如果同时设置了 thresholdTokens，优先使用 percentageThreshold
+     */
+    percentageThreshold?: number;
 
     /**
      * 压缩后目标 Token 数
      * 压缩算法会尝试将上下文缩减到该值以下
      */
     targetTokens?: number;
+
+    /**
+     * 压缩后目标百分比（相对于模型最大上下文长度）
+     * 例如：0.4 表示压缩到模型最大长度的 40%
+     * 如果同时设置了 targetTokens，优先使用 targetPercentage
+     */
+    targetPercentage?: number;
 
     /**
      * 压缩策略（默认 Summarize）
@@ -78,8 +92,8 @@ export interface ContextCompactStrategyConfig {
  */
 export const defaultContextCompactStrategyConfig: ContextCompactStrategyConfig = {
     enabled: true,
-    thresholdTokens: 8000,
-    targetTokens: 4000,
+    percentageThreshold: 0.8,
+    targetPercentage: 0.4,
     strategy: ContextCompactStrategy.Summarize,
     reserveRecentMessages: 4,
     preserveSystemMessage: true,

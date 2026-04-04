@@ -60,6 +60,12 @@ export class ContextAutoCompact implements IContextAutoCompact {
 3. 当前的状态和待处理事项
 4. 任何重要的上下文信息`;
 
+    /**
+     * 获取压缩策略配置
+     */
+    private get compactConfig(): ContextCompactStrategyConfig | undefined {
+        return this.config?.contextCompactStrategyConfig;
+    }
 
     /**
      * 自动压缩上下文
@@ -68,8 +74,10 @@ export class ContextAutoCompact implements IContextAutoCompact {
      * @returns 压缩结果，包含是否压缩及压缩前后的 token 数
      */
     async autoCompact(context: IAgentBuildMessageContext): Promise<CompactResult> {
+        const compactConfig = this.compactConfig;
+
         // 检查是否启用压缩
-        if (this.config?.contextCompactStrategyConfig?.enabled === false) {
+        if (compactConfig?.enabled === false) {
             return {
                 compacted: false,
                 beforeTokens: this.estimateTokens(context.messages),
@@ -88,35 +96,26 @@ export class ContextAutoCompact implements IContextAutoCompact {
             };
         }
 
-        // 计算当前消息的总 token 数
-        const currentTokens = this.estimateTokens(messages);
-
-        // 检查是否超过配置的阈值
-        if (currentTokens < this.config?.contextCompactStrategyConfig?.thresholdTokens!) {
-            return {
-                compacted: false,
-                beforeTokens: currentTokens,
-                afterTokens: currentTokens,
-                reason: `当前 Token 数 ${currentTokens} 小于阈值 ${this.config.thresholdTokens}`
-            };
-        }
-
         // 获取模型最大上下文长度
         const modelMaxTokens = this.getModelMaxContextLength(context);
 
-        // 如果当前 token 数远小于模型最大上下文长度，不需要压缩
-        // 留 20% 的缓冲空间
-        if (currentTokens < modelMaxTokens * 0.8) {
+        // 计算当前消息的总 token 数
+        const currentTokens = this.estimateTokens(messages);
+
+        // 判断是否触发压缩
+        const shouldCompact = this.checkShouldCompact(currentTokens, modelMaxTokens);
+
+        if (!shouldCompact.should) {
             return {
                 compacted: false,
                 beforeTokens: currentTokens,
                 afterTokens: currentTokens,
-                reason: `当前 Token 数 ${currentTokens} 小于模型最大上下文长度 ${modelMaxTokens} 的 80%`
+                reason: shouldCompact.reason
             };
         }
 
         // 根据策略执行压缩
-        const strategy = this.config.strategy || ContextCompactStrategy.Summarize;
+        const strategy = compactConfig?.strategy || ContextCompactStrategy.Summarize;
         let compacted = false;
 
         switch (strategy) {
@@ -142,6 +141,72 @@ export class ContextAutoCompact implements IContextAutoCompact {
             strategy: compacted ? strategy : undefined,
             reason: compacted ? undefined : '压缩条件不满足（消息数不足或其他原因）'
         };
+    }
+
+    /**
+     * 检查是否应该压缩上下文
+     * @param currentTokens 当前 token 数
+     * @param modelMaxTokens 模型最大上下文长度
+     * @returns 是否应该压缩及原因
+     */
+    private checkShouldCompact(currentTokens: number, modelMaxTokens: number): { should: boolean; reason?: string } {
+        const compactConfig = this.compactConfig;
+
+        // 优先使用百分比阈值
+        if (compactConfig?.percentageThreshold !== undefined) {
+            const threshold = modelMaxTokens * compactConfig.percentageThreshold;
+            if (currentTokens < threshold) {
+                return {
+                    should: false,
+                    reason: `当前 Token 数 ${currentTokens} 小于百分比阈值 ${compactConfig.percentageThreshold * 100}% (${Math.floor(threshold)})`
+                };
+            }
+            return { should: true };
+        }
+
+        // 其次使用固定 token 阈值
+        if (compactConfig?.thresholdTokens !== undefined) {
+            if (currentTokens < compactConfig.thresholdTokens) {
+                return {
+                    should: false,
+                    reason: `当前 Token 数 ${currentTokens} 小于阈值 ${compactConfig.thresholdTokens}`
+                };
+            }
+            return { should: true };
+        }
+
+        // 默认使用 80% 阈值
+        const defaultThreshold = modelMaxTokens * 0.8;
+        if (currentTokens < defaultThreshold) {
+            return {
+                should: false,
+                reason: `当前 Token 数 ${currentTokens} 小于默认阈值 80% (${Math.floor(defaultThreshold)})`
+            };
+        }
+
+        return { should: true };
+    }
+
+    /**
+     * 获取目标 Token 数
+     * @param modelMaxTokens 模型最大上下文长度
+     * @returns 目标 token 数
+     */
+    private getTargetTokens(modelMaxTokens: number): number {
+        const compactConfig = this.compactConfig;
+
+        // 优先使用目标百分比
+        if (compactConfig?.targetPercentage !== undefined) {
+            return Math.floor(modelMaxTokens * compactConfig.targetPercentage);
+        }
+
+        // 其次使用固定目标 token 数
+        if (compactConfig?.targetTokens !== undefined) {
+            return compactConfig.targetTokens;
+        }
+
+        // 默认使用 40%
+        return Math.floor(modelMaxTokens * 0.4);
     }
 
     /**
@@ -196,10 +261,10 @@ export class ContextAutoCompact implements IContextAutoCompact {
      */
     private async summarizeCompact(context: IAgentBuildMessageContext): Promise<boolean> {
         const messages = context.messages;
-        const reserveCount = this.config.reserveRecentMessages || 4;
-        const preserveSystem = this.config.preserveSystemMessage !== false;
-        const minMessages = this.config.minMessagesToCompact || 2;
-        const targetTokens = this.config.targetTokens || 4000;
+        const compactConfig = this.compactConfig;
+        const reserveCount = compactConfig?.reserveRecentMessages || 4;
+        const preserveSystem = compactConfig?.preserveSystemMessage !== false;
+        const minMessages = compactConfig?.minMessagesToCompact || 2;
 
         // 确定可压缩的消息范围
         let startIndex = 0;
@@ -256,6 +321,8 @@ export class ContextAutoCompact implements IContextAutoCompact {
      * @returns 摘要文本
      */
     private async generateSummary(messages: BaseMessage[]): Promise<string> {
+        const compactConfig = this.compactConfig;
+
         // 构建消息文本
         const messagesText = messages.map(msg => {
             const roleLabel = this.getRoleLabel(msg.role);
@@ -263,7 +330,7 @@ export class ContextAutoCompact implements IContextAutoCompact {
         }).join('\n\n');
 
         // 使用自定义提示词或默认提示词
-        const prompt = (this.config.summaryPrompt || this.defaultSummaryPrompt)
+        const prompt = (compactConfig?.summaryPrompt || this.defaultSummaryPrompt)
             .replace('{messages}', messagesText);
 
         // 这里简化处理，实际应该调用模型生成摘要
@@ -330,9 +397,10 @@ export class ContextAutoCompact implements IContextAutoCompact {
      */
     private truncateCompact(context: IAgentBuildMessageContext): boolean {
         const messages = context.messages;
-        const reserveCount = this.config.reserveRecentMessages || 4;
-        const preserveSystem = this.config.preserveSystemMessage !== false;
-        const minMessages = this.config.minMessagesToCompact || 2;
+        const compactConfig = this.compactConfig;
+        const reserveCount = compactConfig?.reserveRecentMessages || 4;
+        const preserveSystem = compactConfig?.preserveSystemMessage !== false;
+        const minMessages = compactConfig?.minMessagesToCompact || 2;
 
         let startIndex = 0;
 
@@ -377,8 +445,9 @@ export class ContextAutoCompact implements IContextAutoCompact {
      */
     private slidingWindowCompact(context: IAgentBuildMessageContext): boolean {
         const messages = context.messages;
-        const windowSize = this.config.reserveRecentMessages || 10;
-        const preserveSystem = this.config.preserveSystemMessage !== false;
+        const compactConfig = this.compactConfig;
+        const windowSize = compactConfig?.reserveRecentMessages || 10;
+        const preserveSystem = compactConfig?.preserveSystemMessage !== false;
 
         // 收集系统消息
         const systemMessages: BaseMessage[] = [];
