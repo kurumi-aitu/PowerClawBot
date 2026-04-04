@@ -9,34 +9,9 @@ import {
     AssistantMessage,
     getStaticModelInfo,
     PowerClawConfig,
-    powerClawConfigId
+    powerClawConfigId,
+    CompactResult
 } from "@xyxandwxx/common";
-
-/**
- * 上下文压缩结果
- */
-export interface CompactResult {
-    /**
-     * 是否成功压缩
-     */
-    compacted: boolean;
-    /**
-     * 压缩前的 token 数
-     */
-    beforeTokens: number;
-    /**
-     * 压缩后的 token 数
-     */
-    afterTokens: number;
-    /**
-     * 使用的策略
-     */
-    strategy?: ContextCompactStrategy;
-    /**
-     * 未压缩的原因（如果未压缩）
-     */
-    reason?: string;
-}
 
 /**
  * 上下文自动压缩实现类

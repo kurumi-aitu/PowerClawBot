@@ -69,8 +69,8 @@ export class MessageEngineContext implements IMessageEngineContext {
         const agentContext = await workflowContext.loadAgentContext(session.agentName);
 
         this.logger?.debug(`[MessageEngineContext, ${agentContext.agent?.name}] channel -> ${agentContext.messageChannel === undefined}`);
-        // 处理用户消息
-        if(!await this.handleMessage(session.newMessage, agentContext)){
+        // 处理命令消息
+        if(!await this.handleCommandMessage(session.newMessage, agentContext)){
             // 执行智能体循环
             await this.runAgent(agentContext, session.newMessage);
         }
@@ -88,7 +88,7 @@ export class MessageEngineContext implements IMessageEngineContext {
      * @param agentContext 智能体上下文
      * @returns 是否处理成功
      */
-    private async handleMessage(userMessage: string, agentContext: IAgentBuildMessageContext) : Promise<boolean> {
+    private async handleCommandMessage(userMessage: string, agentContext: IAgentBuildMessageContext) : Promise<boolean> {
         try {
             // 调用消息处理函数
             const isHandleMessage = agentContext.workflowPromptContext?.messageHandle && await agentContext.workflowPromptContext.messageHandle.onUserMessage(userMessage, agentContext);
