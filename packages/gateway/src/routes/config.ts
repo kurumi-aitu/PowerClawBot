@@ -57,7 +57,8 @@ router.get('/', async (req: Request, res: Response) => {
             knowledgeRagConfig: config?.knowledgeRagConfig,
             systemRuntimeInfo: config?.systemRuntimeInfo,
             useModelContext: config?.useModelContext || [],
-            version: config?.version
+            version: config?.version,
+            contextCompactStrategyConfig: config?.contextCompactStrategyConfig
         };
 
         // 对 API Key 进行脱敏处理
@@ -101,6 +102,14 @@ router.put('/', async (req: Request, res: Response) => {
             config.useModelContext = updates.useModelContext;
         }
 
+        // 更新上下文压缩策略配置
+        if (updates.contextCompactStrategyConfig && config) {
+            config.contextCompactStrategyConfig = {
+                ...config.contextCompactStrategyConfig,
+                ...updates.contextCompactStrategyConfig
+            };
+        }
+
         // 保存配置
         await config?.saveConfig();
 
@@ -112,7 +121,8 @@ router.put('/', async (req: Request, res: Response) => {
                 knowledgeRagConfig: config?.knowledgeRagConfig,
                 systemRuntimeInfo: config?.systemRuntimeInfo,
                 useModelContext: config?.useModelContext || [],
-                version: config?.version
+                version: config?.version,
+                contextCompactStrategyConfig: config?.contextCompactStrategyConfig
             }
         });
     } catch (error) {

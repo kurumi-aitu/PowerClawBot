@@ -17,6 +17,7 @@ import { IWorkflowPromptContextManager } from "@/interfaces/IWorkflowPromptConte
 import { createDecorator } from "@xyxandwxx/autofac";
 import { NodeManager } from "@xyxandwxx/node-manager";
 import { PythonVersionManager } from "@xyxandwxx/python-manager";
+import { IContextAutoCompact } from "@/interfaces/IContextAutoCompact";
 
 export const loggerId = createDecorator<ILogger>('logger');
 export const aiId = createDecorator<IAI>('ai');
@@ -38,3 +39,4 @@ export const workflowPromptContextId = createDecorator<IWorkflowPromptContext>('
 export const textEmbeddingId = createDecorator<ITextEmbedding>('embed');
 export const knowledgeManagerId = createDecorator<IKnowledgeManager>('knowledgeManager');
 export const userManagerId = createDecorator<IUserManager>('userManager');
+export const contextAutoCompactId = createDecorator<IContextAutoCompact>('contextAutoCompact');

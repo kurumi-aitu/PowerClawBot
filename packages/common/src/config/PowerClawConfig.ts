@@ -4,6 +4,7 @@ import fs from "fs";
 import os from "os";
 import { KnowledgeRagConfig } from "./KnowledgeRagConfig";
 import { RuntimeInfo } from "./RuntimeInfo";
+import { ContextCompactStrategyConfig, defaultContextCompactStrategyConfig } from "./ContextCompactStrategyConfig";
 
 export class PowerClawConfig {
 
@@ -16,12 +17,12 @@ export class PowerClawConfig {
      * 模型上下文
      */
     public useModelContext : UseModelContext[] = [];
-    
+
     /**
      * 是否已加载配置
      */
     public isLoaded : boolean = false;
-    
+
     /**
      * 系统运行时信息
      */
@@ -44,6 +45,11 @@ export class PowerClawConfig {
         chunkSize: 1000,
         chunkOverlap: 200
     };
+
+    /**
+     * 上下文压缩策略配置
+     */
+    public contextCompactStrategyConfig : ContextCompactStrategyConfig = defaultContextCompactStrategyConfig;
 
     /**
      * 构造函数
@@ -88,6 +94,12 @@ export class PowerClawConfig {
             if(config.knowledgeRagConfig) {
                 this.knowledgeRagConfig = config.knowledgeRagConfig;
             }
+            if(config.contextCompactStrategyConfig) {
+                this.contextCompactStrategyConfig = {
+                    ...defaultContextCompactStrategyConfig,
+                    ...config.contextCompactStrategyConfig
+                };
+            }
             this.isLoaded = true;
         } else {
             this.rootDir = this.getHomeDir();
@@ -106,7 +118,7 @@ export class PowerClawConfig {
             return path.join(os.homedir(), 'Library', 'Application Support', '.power-claw-bot');
         } else {
             return path.join(os.homedir(), '.power-claw-bot');
-        }        
+        }
     }
     /**
      * 保存配置文件
@@ -118,4 +130,3 @@ export class PowerClawConfig {
         }
     }
 }
-

@@ -1,22 +1,29 @@
-import { BaseMessage } from "@/messages/message";
 import { IAgentBuildMessageContext } from "./IWorkflowPromptContext";
 
 /**
- * 上下文压缩策略
+ * 上下文压缩结果
  */
-export enum ContextCompactStrategy {
+export interface CompactResult {
     /**
-     * 摘要压缩：将旧消息生成摘要替换
+     * 是否成功压缩
      */
-    Summarize = "summarize",
+    compacted: boolean;
     /**
-     * 截断丢弃：直接移除超出阈值的历史消息
+     * 压缩前的 token 数
      */
-    Truncate = "truncate",
+    beforeTokens: number;
     /**
-     * 滑动窗口：只保留最近 N 条消息
+     * 压缩后的 token 数
      */
-    SlidingWindow = "slidingWindow",
+    afterTokens: number;
+    /**
+     * 使用的策略
+     */
+    strategy?: string;
+    /**
+     * 未压缩的原因（如果未压缩）
+     */
+    reason?: string;
 }
 
 /**
@@ -28,57 +35,11 @@ export enum ContextCompactStrategy {
 export interface IContextAutoCompact {
 
     /**
-     * 是否启用上下文自动压缩（默认 true）
+     * 自动压缩上下文
+     * 内部会自行判断是否需要压缩，根据配置的阈值和模型最大上下文长度
+     * @param context 智能体构建消息上下文
+     * @returns 压缩结果，包含是否压缩及压缩前后的 token 数
      */
-    enabled?: boolean;
-
-    /**
-     * 触发压缩的 Token 阈值
-     * 当上下文总 Token 数超过该值时启动压缩
-     */
-    thresholdTokens: number;
-
-    /**
-     * 压缩后目标 Token 数
-     * 压缩算法会尝试将上下文缩减到该值以下
-     */
-    targetTokens?: number;
-
-    /**
-     * 压缩策略（默认 Summarize）
-     */
-    strategy?: ContextCompactStrategy;
-
-    /**
-     * 保留的最近消息数量（不参与压缩）
-     * 例如保留最近 4 轮对话
-     */
-    reserveRecentMessages?: number;
-
-    /**
-     * 是否始终保留系统消息（默认 true）
-     */
-    preserveSystemMessage?: boolean;
-
-    /**
-     * 生成摘要时使用的自定义提示词
-     * 如果未提供，使用默认摘要提示词
-     */
-    summaryPrompt?: string;
-
-    /**
-     * 单次压缩的最少消息数
-     * 避免对太少的历史消息进行无意义压缩
-     */
-    minMessagesToCompact?: number;
-
-    /**
-     * 自定义压缩过滤器
-     * 返回 true 的消息可被压缩，false 则强制保留
-     * @param message 消息
-     * @param index 消息在上下文中的索引
-     */
-    filter?: (message: BaseMessage, index: number) => boolean;
-
+    autoCompact(context: IAgentBuildMessageContext): Promise<CompactResult>;
 
 }

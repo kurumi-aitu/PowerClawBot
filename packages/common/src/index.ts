@@ -36,3 +36,5 @@ export * from './interfaces/ITextEmbedding';
 export * from './databaseId';
 export * from './interfaces/IDataBase';
 export * from './config/KnowledgeRagConfig';
+export * from './config/ContextCompactStrategyConfig';
+export * from './interfaces/IContextAutoCompact';

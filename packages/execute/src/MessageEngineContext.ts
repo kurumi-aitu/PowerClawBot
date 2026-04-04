@@ -1,5 +1,29 @@
 import 'reflect-metadata';
-import { agentManagerId, AssistantMessage, BaseMessage, CommandMessage, IAgent, IAgentBuildMessageContext, IAgentManager, ILogger, IMessageChannel, IMessageEngineContext, IModel, IWorkflowPromptContext, IWorkflowPromptContextManager, loggerId, MessageSession, modelId, PowerClawConfig, powerClawConfigId, ToolResultMessage, UserMessage, workflowPromptContextManagerId } from "@xyxandwxx/common";
+import {
+    agentManagerId,
+    AssistantMessage,
+    BaseMessage,
+    CommandMessage,
+    contextAutoCompactId,
+    IAgent,
+    IAgentBuildMessageContext,
+    IAgentManager,
+    IContextAutoCompact,
+    ILogger,
+    IMessageChannel,
+    IMessageEngineContext,
+    IModel,
+    IWorkflowPromptContext,
+    IWorkflowPromptContextManager,
+    loggerId,
+    MessageSession,
+    modelId,
+    PowerClawConfig,
+    powerClawConfigId,
+    ToolResultMessage,
+    UserMessage,
+    workflowPromptContextManagerId
+} from "@xyxandwxx/common";
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import path from "node:path";
 
@@ -20,6 +44,12 @@ export class MessageEngineContext implements IMessageEngineContext {
      */
     @autoWired(loggerId)
     private logger : ILogger | undefined;
+
+    /**
+     * 上下文自动压缩器
+     */
+    @autoWired(contextAutoCompactId)
+    private contextAutoCompact: IContextAutoCompact | undefined;
 
 
     /**
@@ -71,8 +101,39 @@ export class MessageEngineContext implements IMessageEngineContext {
         }
     }
 
+    /**
+     * 检查并压缩上下文
+     * 委托给 contextAutoCompact 处理所有逻辑，包括判断是否压缩和执行压缩
+     * @param agentContext 智能体上下文
+     */
+    private async checkAndCompactContext(agentContext: IAgentBuildMessageContext): Promise<void> {
+        if (!this.contextAutoCompact) {
+            return;
+        }
+
+        try {
+            // 调用自动压缩，内部自行判断是否压缩以及执行压缩
+            const result = await this.contextAutoCompact.autoCompact(agentContext);
+
+            if (result.compacted) {
+                this.logger?.debug(`[MessageEngineContext] 上下文压缩完成，压缩前: ${result.beforeTokens} tokens, 压缩后: ${result.afterTokens} tokens`);
+
+                // 发送提示消息到消息通道
+                await agentContext.messageChannel?.assistantMessage(
+                    `\n\n> 📝 **上下文已自动压缩**\n> 原消息: ${result.beforeTokens} tokens → 压缩后: ${result.afterTokens} tokens\n> 策略: ${result.strategy || 'summarize'}\n`,
+                    agentContext.agent!
+                );
+            } else {
+                this.logger?.debug(`[MessageEngineContext] 上下文未压缩，原因: ${result.reason}`);
+            }
+        } catch (error) {
+            this.logger?.error(`[MessageEngineContext] 上下文压缩失败: ${error}`);
+            // 压缩失败不阻断主流程
+        }
+    }
+
     public async runAgent(
-        agentContext: IAgentBuildMessageContext, 
+        agentContext: IAgentBuildMessageContext,
         userMessage: string
     ): Promise<BaseMessage> {
         try {
@@ -88,6 +149,9 @@ export class MessageEngineContext implements IMessageEngineContext {
             while (true) {
                 loopCount++;
                 this.logger?.debug(`[MessageEngineContext] 开始第 ${loopCount} 次对话循环`);
+
+                // 在执行模型预测前检查并压缩上下文
+                await this.checkAndCompactContext(agentContext);
 
                 // 调用模型进行单次对话
                 const assistant = await model.chat(agentContext);
@@ -182,4 +246,3 @@ export class MessageEngineContext implements IMessageEngineContext {
     }
 
 }
-

@@ -13,6 +13,100 @@
 
     <el-skeleton :loading="loading" animated :count="3">
       <template #default>
+        <!-- 上下文压缩策略配置 -->
+        <el-card class="settings-card">
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">{{ t('settings.context_compact_title') }}</span>
+              <span class="card-subtitle">{{ t('settings.context_compact_subtitle') }}</span>
+            </div>
+          </template>
+
+          <el-form :model="compactForm" label-width="180px" class="compact-form">
+            <el-form-item :label="t('settings.compact_enabled')">
+              <el-switch v-model="compactForm.enabled" />
+            </el-form-item>
+
+            <el-form-item :label="t('settings.compact_strategy')">
+              <el-select v-model="compactForm.strategy" style="width: 320px">
+                <el-option :label="t('settings.strategy_summarize')" value="summarize" />
+                <el-option :label="t('settings.strategy_truncate')" value="truncate" />
+                <el-option :label="t('settings.strategy_sliding_window')" value="slidingWindow" />
+              </el-select>
+            </el-form-item>
+
+            <el-form-item :label="t('settings.threshold_tokens')">
+              <el-slider
+                v-model="compactForm.thresholdTokens"
+                :min="1000"
+                :max="32000"
+                :step="500"
+                show-input
+                style="width: 320px"
+              />
+              <div class="form-tip">{{ t('settings.threshold_tokens_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item :label="t('settings.target_tokens')">
+              <el-slider
+                v-model="compactForm.targetTokens"
+                :min="500"
+                :max="16000"
+                :step="500"
+                show-input
+                style="width: 320px"
+              />
+              <div class="form-tip">{{ t('settings.target_tokens_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item :label="t('settings.reserve_recent_messages')">
+              <el-slider
+                v-model="compactForm.reserveRecentMessages"
+                :min="2"
+                :max="20"
+                :step="1"
+                show-input
+                style="width: 320px"
+              />
+              <div class="form-tip">{{ t('settings.reserve_recent_messages_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item :label="t('settings.preserve_system_message')">
+              <el-switch v-model="compactForm.preserveSystemMessage" />
+              <div class="form-tip">{{ t('settings.preserve_system_message_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item :label="t('settings.min_messages_to_compact')">
+              <el-slider
+                v-model="compactForm.minMessagesToCompact"
+                :min="1"
+                :max="10"
+                :step="1"
+                show-input
+                style="width: 320px"
+              />
+              <div class="form-tip">{{ t('settings.min_messages_to_compact_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item :label="t('settings.summary_prompt')">
+              <el-input
+                v-model="compactForm.summaryPrompt"
+                type="textarea"
+                :rows="4"
+                style="width: 320px"
+                :placeholder="t('settings.summary_prompt_placeholder')"
+              />
+              <div class="form-tip">{{ t('settings.summary_prompt_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item>
+              <el-button type="primary" @click="saveCompactConfig" :loading="savingCompact">
+                {{ t('common.save') }}
+              </el-button>
+            </el-form-item>
+          </el-form>
+        </el-card>
+
         <!-- 知识库 RAG 配置 -->
         <el-card class="settings-card">
           <template #header>
@@ -80,7 +174,7 @@
             </el-form-item>
 
             <el-form-item>
-              <el-button type="primary" @click="saveRagConfig" :loading="saving">
+              <el-button type="primary" @click="saveRagConfig" :loading="savingRag">
                 {{ t('common.save') }}
               </el-button>
             </el-form-item>
@@ -95,14 +189,27 @@
 import { ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { configApi } from '../../api/config';
-import type { KnowledgeRagConfig } from '@xyxandwxx/common';
+import type { KnowledgeRagConfig, ContextCompactStrategyConfig } from '@xyxandwxx/common';
 import { ElMessage } from 'element-plus';
 import { Refresh } from '@element-plus/icons-vue';
 
 const { t } = useI18n();
 
 const loading = ref(false);
-const saving = ref(false);
+const savingRag = ref(false);
+const savingCompact = ref(false);
+
+// 上下文压缩策略配置表单
+const compactForm = ref<ContextCompactStrategyConfig>({
+  enabled: true,
+  thresholdTokens: 8000,
+  targetTokens: 4000,
+  strategy: 'summarize',
+  reserveRecentMessages: 4,
+  preserveSystemMessage: true,
+  minMessagesToCompact: 2,
+  summaryPrompt: ''
+});
 
 const ragForm = ref<KnowledgeRagConfig>({
   embeddingMode: 'modelscope',
@@ -123,18 +230,36 @@ const loadConfig = async () => {
   loading.value = true;
   try {
     const res = await configApi.get();
-    if (res.success && res.data?.knowledgeRagConfig) {
-      const config = res.data.knowledgeRagConfig;
-      ragForm.value = {
-        embeddingMode: config.embeddingMode || 'modelscope',
-        modelName: config.modelName || '',
-        openaiApiKey: config.openaiApiKey || '',
-        topK: config.topK ?? 5,
-        confidenceThreshold: config.confidenceThreshold ?? 0.7,
-        chunkSize: config.chunkSize ?? 1000,
-        chunkOverlap: config.chunkOverlap ?? 200,
-        executePath: config.executePath || ''
-      };
+    if (res.success) {
+      // 加载上下文压缩配置
+      if (res.data?.contextCompactStrategyConfig) {
+        const compactConfig = res.data.contextCompactStrategyConfig;
+        compactForm.value = {
+          enabled: compactConfig.enabled ?? true,
+          thresholdTokens: compactConfig.thresholdTokens ?? 8000,
+          targetTokens: compactConfig.targetTokens ?? 4000,
+          strategy: compactConfig.strategy ?? 'summarize',
+          reserveRecentMessages: compactConfig.reserveRecentMessages ?? 4,
+          preserveSystemMessage: compactConfig.preserveSystemMessage ?? true,
+          minMessagesToCompact: compactConfig.minMessagesToCompact ?? 2,
+          summaryPrompt: compactConfig.summaryPrompt || ''
+        };
+      }
+
+      // 加载知识检索配置
+      if (res.data?.knowledgeRagConfig) {
+        const config = res.data.knowledgeRagConfig;
+        ragForm.value = {
+          embeddingMode: config.embeddingMode || 'modelscope',
+          modelName: config.modelName || '',
+          openaiApiKey: config.openaiApiKey || '',
+          topK: config.topK ?? 5,
+          confidenceThreshold: config.confidenceThreshold ?? 0.7,
+          chunkSize: config.chunkSize ?? 1000,
+          chunkOverlap: config.chunkOverlap ?? 200,
+          executePath: config.executePath || ''
+        };
+      }
     }
   } catch (error) {
     console.error('Failed to load config:', error);
@@ -144,8 +269,34 @@ const loadConfig = async () => {
   }
 };
 
+// 保存上下文压缩配置
+const saveCompactConfig = async () => {
+  savingCompact.value = true;
+  try {
+    const configToSave = {
+      ...compactForm.value,
+      summaryPrompt: compactForm.value.summaryPrompt || undefined
+    };
+
+    const res = await configApi.update({
+      contextCompactStrategyConfig: configToSave
+    });
+    if (res.success) {
+      ElMessage.success(t('common.save_success'));
+      await loadConfig();
+    } else {
+      ElMessage.error(t('common.save_failed'));
+    }
+  } catch (error) {
+    console.error('Failed to save compact config:', error);
+    ElMessage.error(t('common.error'));
+  } finally {
+    savingCompact.value = false;
+  }
+};
+
 const saveRagConfig = async () => {
-  saving.value = true;
+  savingRag.value = true;
   try {
     const res = await configApi.update({
       knowledgeRagConfig: { ...ragForm.value }
@@ -160,7 +311,7 @@ const saveRagConfig = async () => {
     console.error('Failed to save config:', error);
     ElMessage.error(t('common.error'));
   } finally {
-    saving.value = false;
+    savingRag.value = false;
   }
 };
 </script>
@@ -211,7 +362,8 @@ const saveRagConfig = async () => {
   color: var(--el-text-color-secondary);
 }
 
-.rag-form {
+.rag-form,
+.compact-form {
   padding: 8px 0;
 }
 
