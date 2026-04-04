@@ -75,6 +75,36 @@
             <div class="metric-detail">{{ t('dashboard.total_messages') }}</div>
           </div>
         </div>
+
+        <!-- 工具调用统计 -->
+        <div class="metric-card tools-card">
+          <div class="metric-icon">
+            <el-icon><Tools /></el-icon>
+          </div>
+          <div class="metric-info">
+            <div class="metric-label">{{ t('dashboard.tool_calls') }}</div>
+            <div class="metric-value">{{ formatNumber(totalToolCalls) }}</div>
+            <div class="metric-detail">
+              <span class="token-pill prompt">{{ t('dashboard.success') }}: {{ formatNumber(totalToolSuccess) }}</span>
+              <span class="token-pill completion">{{ t('dashboard.fail') }}: {{ formatNumber(totalToolFail) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 技能调用统计 -->
+        <div class="metric-card skills-card">
+          <div class="metric-icon">
+            <el-icon><MagicStick /></el-icon>
+          </div>
+          <div class="metric-info">
+            <div class="metric-label">{{ t('dashboard.skill_calls') }}</div>
+            <div class="metric-value">{{ formatNumber(totalSkillCalls) }}</div>
+            <div class="metric-detail">
+              <span class="token-pill prompt">{{ t('dashboard.success') }}: {{ formatNumber(totalSkillSuccess) }}</span>
+              <span class="token-pill completion">{{ t('dashboard.fail') }}: {{ formatNumber(totalSkillFail) }}</span>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- 模型使用情况 -->
@@ -175,7 +205,9 @@ import {
   User,
   ChatLineRound,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  Tools,
+  MagicStick
 } from '@element-plus/icons-vue';
 import { storeToRefs } from 'pinia';
 
@@ -218,6 +250,58 @@ const totalMessages = computed(() => {
   if (!sessionData.value?.agentContexts) return 0;
   return sessionData.value.agentContexts.reduce((sum, agent) => {
     return sum + (agent.messagesCount || 0);
+  }, 0);
+});
+
+// 计算总工具调用次数
+const totalToolCalls = computed(() => {
+  if (!sessionData.value?.agentContexts) return 0;
+  return sessionData.value.agentContexts.reduce((sum, agent) => {
+    return sum + (agent.toolUsage?.totals || 0);
+  }, 0);
+});
+
+// 计算工具调用成功次数
+const totalToolSuccess = computed(() => {
+  if (!sessionData.value?.agentContexts) return 0;
+  return sessionData.value.agentContexts.reduce((sum, agent) => {
+    if (!agent.toolUsage?.success) return sum;
+    return sum + Object.values(agent.toolUsage.success).reduce((a, b) => a + b, 0);
+  }, 0);
+});
+
+// 计算工具调用失败次数
+const totalToolFail = computed(() => {
+  if (!sessionData.value?.agentContexts) return 0;
+  return sessionData.value.agentContexts.reduce((sum, agent) => {
+    if (!agent.toolUsage?.fail) return sum;
+    return sum + Object.values(agent.toolUsage.fail).reduce((a, b) => a + b, 0);
+  }, 0);
+});
+
+// 计算总技能调用次数
+const totalSkillCalls = computed(() => {
+  if (!sessionData.value?.agentContexts) return 0;
+  return sessionData.value.agentContexts.reduce((sum, agent) => {
+    return sum + (agent.skillUsage?.totals || 0);
+  }, 0);
+});
+
+// 计算技能调用成功次数
+const totalSkillSuccess = computed(() => {
+  if (!sessionData.value?.agentContexts) return 0;
+  return sessionData.value.agentContexts.reduce((sum, agent) => {
+    if (!agent.skillUsage?.success) return sum;
+    return sum + Object.values(agent.skillUsage.success).reduce((a, b) => a + b, 0);
+  }, 0);
+});
+
+// 计算技能调用失败次数
+const totalSkillFail = computed(() => {
+  if (!sessionData.value?.agentContexts) return 0;
+  return sessionData.value.agentContexts.reduce((sum, agent) => {
+    if (!agent.skillUsage?.fail) return sum;
+    return sum + Object.values(agent.skillUsage.fail).reduce((a, b) => a + b, 0);
   }, 0);
 });
 
@@ -454,6 +538,16 @@ const formatTime = (timestamp: number): string => {
 .messages-card .metric-icon {
   background: linear-gradient(135deg, rgba(144, 147, 153, 0.2), rgba(144, 147, 153, 0.1));
   color: #909399;
+}
+
+.tools-card .metric-icon {
+  background: linear-gradient(135deg, rgba(230, 126, 34, 0.2), rgba(230, 126, 34, 0.1));
+  color: #e67e22;
+}
+
+.skills-card .metric-icon {
+  background: linear-gradient(135deg, rgba(155, 89, 182, 0.2), rgba(155, 89, 182, 0.1));
+  color: #9b59b6;
 }
 
 .metric-info {

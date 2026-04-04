@@ -1,5 +1,5 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { AgentUseModel, BaseMessage, ErrorMessage, IAgent, IAgentBuildMessageContext, ILogger, IMessageChannel, ISkill, IToolsManager, IWorkflowPromptContext, loggerId, MessageSession, OptionMessage, TokensUsage, toolsManagerId, UseModelContext } from "@xyxandwxx/common";
+import { AgentUseModel, BaseMessage, CallUsage, ErrorMessage, IAgent, IAgentBuildMessageContext, ILogger, IMessageChannel, ISkill, IToolsManager, IWorkflowPromptContext, loggerId, MessageSession, OptionMessage, TokensUsage, toolsManagerId, UseModelContext } from "@xyxandwxx/common";
 
 /**
  * 智能体构建消息上下文实现
@@ -70,6 +70,17 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
      * 工作流提示上下文
      */
     public workflowPromptContext?: IWorkflowPromptContext;
+
+    /**
+     * 工具调用统计
+     */
+    public toolUsage?: CallUsage;
+
+    /**
+     * 技能调用统计
+     */
+    public skillUsage?: CallUsage;
+
     /**
      * 日志记录器
      */

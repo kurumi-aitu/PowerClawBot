@@ -31,6 +31,12 @@ export interface Agent {
     description: string;
 }
 
+export interface CallUsageData {
+    totals: number;
+    success: Record<string, number>;
+    fail: Record<string, number>;
+}
+
 export interface SessionOverview {
     tokens?: number;
     startTime: number;
@@ -58,6 +64,8 @@ export interface SessionOverview {
             temperature?: number;
         }>;
         messagesCount: number;
+        toolUsage?: CallUsageData;
+        skillUsage?: CallUsageData;
     }>;
 }
 

@@ -8,7 +8,7 @@ import {
      messageHandleId,
      IWorkflowPromptContextManager,
      workflowPromptContextId,
-     agentBuildMessageContextId} from '@xyxandwxx/common';
+     agentBuildMessageContextId, CallUsage} from '@xyxandwxx/common';
 import { WorkflowMessageContext } from './WorkflowMessageContext';
 import { AgentBuildMessageContext } from './AgentBuildMessageContext';
 import { autoWired, standaloneService } from '@xyxandwxx/autofac';
@@ -162,6 +162,24 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
                     agentContext.messageChannel = messageChannel;
                     agentContext.tokensUsage = agentData.tokensUsage || undefined;
 
+                    // 恢复工具调用统计
+                    if (agentData.toolUsage) {
+                        const toolUsage = new CallUsage();
+                        toolUsage.totals = agentData.toolUsage.totals || 0;
+                        toolUsage.success = new Map(Object.entries(agentData.toolUsage.success || {}));
+                        toolUsage.fail = new Map(Object.entries(agentData.toolUsage.fail || {}));
+                        agentContext.toolUsage = toolUsage;
+                    }
+
+                    // 恢复技能调用统计
+                    if (agentData.skillUsage) {
+                        const skillUsage = new CallUsage();
+                        skillUsage.totals = agentData.skillUsage.totals || 0;
+                        skillUsage.success = new Map(Object.entries(agentData.skillUsage.success || {}));
+                        skillUsage.fail = new Map(Object.entries(agentData.skillUsage.fail || {}));
+                        agentContext.skillUsage = skillUsage;
+                    }
+
                     // 如果有技能名称，加载技能
                     if (agentData.skillName) {
                         agentContext.skill = await this.skillManager!.getSkill(agentData.skillName);
@@ -238,7 +256,17 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
                 endTime: agentContext.endTime,
                 workspaceDir: agentContext.workspaceDir,
                 skillName: agentContext.skill ? agentContext.skill.name : null,
-                tokensUsage: agentContext.tokensUsage || null            
+                tokensUsage: agentContext.tokensUsage || null,
+                toolUsage: agentContext.toolUsage ? {
+                    totals: agentContext.toolUsage.totals,
+                    success: Object.fromEntries(agentContext.toolUsage.success),
+                    fail: Object.fromEntries(agentContext.toolUsage.fail)
+                } : null,
+                skillUsage: agentContext.skillUsage ? {
+                    totals: agentContext.skillUsage.totals,
+                    success: Object.fromEntries(agentContext.skillUsage.success),
+                    fail: Object.fromEntries(agentContext.skillUsage.fail)
+                } : null
             };
 
             this.logger?.debug(`[WorkflowPromptContextManager] 保存智能体上下文: ${agentContext.agent!.name}, 消息数量: ${agentContext.messages.length}`);

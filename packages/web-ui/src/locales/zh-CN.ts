@@ -180,7 +180,11 @@ export default {
         completion_short: '出',
         models: '个模型',
         connected: '已连接',
-        disconnected: '未连接'
+        disconnected: '未连接',
+        tool_calls: '工具调用',
+        skill_calls: '技能调用',
+        success: '成功',
+        fail: '失败'
     },
     settings: {
         title: '设置',

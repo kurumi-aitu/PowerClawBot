@@ -180,7 +180,11 @@ export default {
         completion_short: 'Out',
         models: 'models',
         connected: 'Connected',
-        disconnected: 'Disconnected'
+        disconnected: 'Disconnected',
+        tool_calls: 'Tool Calls',
+        skill_calls: 'Skill Calls',
+        success: 'Success',
+        fail: 'Fail'
     },
     settings: {
         title: 'Settings',

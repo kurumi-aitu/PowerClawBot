@@ -151,7 +151,17 @@ export class WebSocketMessageChannel implements IMessageChannel {
                     startTime: agentCtx.startTime,
                     endTime: agentCtx.endTime,
                     useModels: agentCtx.useModels,
-                    messagesCount: agentCtx.messages?.length || 0
+                    messagesCount: agentCtx.messages?.length || 0,
+                    toolUsage: agentCtx.toolUsage ? {
+                        totals: agentCtx.toolUsage.totals,
+                        success: Object.fromEntries(agentCtx.toolUsage.success),
+                        fail: Object.fromEntries(agentCtx.toolUsage.fail)
+                    } : undefined,
+                    skillUsage: agentCtx.skillUsage ? {
+                        totals: agentCtx.skillUsage.totals,
+                        success: Object.fromEntries(agentCtx.skillUsage.success),
+                        fail: Object.fromEntries(agentCtx.skillUsage.fail)
+                    } : undefined
                 })) || []
             };
 
