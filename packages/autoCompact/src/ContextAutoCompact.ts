@@ -234,6 +234,7 @@ export class ContextAutoCompact implements IContextAutoCompact {
 
     /**
      * 获取当前 Agent 使用的模型的最大上下文长度
+     * 如果配置了多个模型，返回其中最小的上下文长度
      * @param context 智能体上下文
      * @returns 最大上下文长度，如果无法获取则返回默认值
      */
@@ -243,15 +244,22 @@ export class ContextAutoCompact implements IContextAutoCompact {
             return 128000; // 默认 128K
         }
 
-        // 获取第一个使用的模型
-        const modelId = agent.models[0];
-        const modelInfo = getStaticModelInfo(modelId);
+        // 获取所有模型中最小的上下文长度
+        let minContextLength = Number.MAX_SAFE_INTEGER;
 
-        if (modelInfo) {
-            return modelInfo.maxContextTokenLength;
+        for (const modelId of agent.models) {
+            const modelInfo = getStaticModelInfo(modelId);
+            if (modelInfo) {
+                minContextLength = Math.min(minContextLength, modelInfo.maxContextTokenLength);
+            }
         }
 
-        return 128000; // 默认 128K
+        // 如果没有找到有效的模型信息，返回默认值
+        if (minContextLength === Number.MAX_SAFE_INTEGER) {
+            return 128000; // 默认 128K
+        }
+
+        return minContextLength;
     }
 
     /**
