@@ -5,28 +5,31 @@ import { IModel } from "@xyxandwxx/common";
 import { loggerId, AssistantMessage, IAgentBuildMessageContext, getStaticModelInfo, ILogger, MessageRole, UseModelContext } from "@xyxandwxx/common";
 import { OpenAI } from "openai";
 import { ChatCompletionMessageParam, ChatCompletionTool } from "openai/resources.mjs";
-import { exit } from "process";
 
 export class ModelAI implements IModel {
     /**
      * 助手消息
      */
     protected assistant: AssistantMessage = new AssistantMessage('');
+
     /**
      * 工具管理器
      */
     @autoWired(toolsManagerId)
     protected toolsManager: IToolsManager | null = null;
+    
     /**
      * 代理管理器
      */
     @autoWired(agentManagerId)
     protected agentManager: IAgentManager | null = null;
+
     /**
      * 技能管理器
      */
     @autoWired(skillManagerId)
     protected skillManager: ISkillManager | null = null;
+
     /**
      * 日志记录器
      */
