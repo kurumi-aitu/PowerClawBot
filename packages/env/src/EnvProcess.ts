@@ -8,7 +8,7 @@ export class EnvProcess {
      * 运行Shell命令
      * @param command 命令， 如 "echo"
      * @param args 命令参数， 如 ["--arg1", "value2"] 等
-     * @param shell 脚本解释器， 如 "powershell", "cmd", "bash" 等
+     * @param shell 脚本解释器， 如 "powershell", "cmd", "bash", "pwsh" 等
      * @param PATH 环境变量PATH， 如 ["C:\\Windows\\System32", "C:\\Windows\\System32\\Wbem", "C:\\Windows\\System32\\OpenSSH"] 等
      * @param isAddToPath 是否将 PATH 添加到环境变量中，默认 true
      * @param customEncoding 自定义编码， 如 "cp936", "gbk" 等，可选
@@ -55,12 +55,11 @@ export class EnvProcess {
             const shellStr = typeof shellExecutable === 'string' ? shellExecutable.toLowerCase() : '';
             // PowerShell 6.0+ (pwsh) 使用 utf-8，旧版 PowerShell 使用 ascii
             if (shellStr.includes('pwsh')) {
-                encoding = 'ascii';
-            } else if (shellStr.includes('powershell')) {
-                encoding = 'ascii';
+                encoding = 'utf-8';
             } else {
-                // 其他 Windows shell (cmd 等) 使用 ascii
-                encoding = 'ascii';
+                encoding = 'buffer';
+                needsIconvConversion = true;
+                iconvEncoding = 'cp936';
             }
         }
 

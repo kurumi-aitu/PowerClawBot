@@ -2,9 +2,7 @@ import { EnvProcess } from "@/EnvProcess"
 
 (async () => {
     const result = await EnvProcess.runShell(
-`
-cd ..\\..\\..\\..\\..\\ && dir
-`,
+`cd ..\\..\\..\\..\\..\\ && dir`,
         undefined,
         "cmd"
     )
