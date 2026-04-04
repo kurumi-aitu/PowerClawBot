@@ -73,6 +73,11 @@ export interface IAgentBuildMessageContext {
     workspaceDir?: string;
 
     /**
+     * 特殊提示词,优先权会比较高
+     */
+    prompt?: string;
+
+    /**
      * 消息通道
      */
     messageChannel?: IMessageChannel;
@@ -109,6 +114,17 @@ export interface IAgentBuildMessageContext {
      * @returns 工具执行结果
      */
     callTool(toolName: string, args: Map<string, any>): Promise<string>;
+
+    /**
+     * 创建一个上下文，继承当前所有的状态
+     */
+    forkContext(): IAgentBuildMessageContext;
+
+    /**
+     * 获取可以拼接到模型上下文的消息列表
+     */
+    getModelContextMessages(): BaseMessage[];
+    
 }
 
 

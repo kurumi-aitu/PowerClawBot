@@ -1,4 +1,4 @@
-import { autoWired } from "@xyxandwxx/autofac";
+import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import {
     IContextAutoCompact,
     IAgentBuildMessageContext,
@@ -10,7 +10,15 @@ import {
     getStaticModelInfo,
     PowerClawConfig,
     powerClawConfigId,
-    CompactResult
+    CompactResult,
+    IAI,
+    aiId,
+    IModel,
+    modelId,
+    UserMessage,
+    loggerId,
+    ILogger,
+    IAgent
 } from "@xyxandwxx/common";
 
 /**
@@ -23,6 +31,17 @@ export class ContextAutoCompact implements IContextAutoCompact {
      */
     @autoWired(powerClawConfigId)
     private config: PowerClawConfig | undefined;
+
+    /**
+     * 日志记录器
+     */
+    @autoWired(loggerId)    
+    private logger: ILogger | undefined;
+
+
+    private compactAgent : IAgent = {
+
+    }
 
     /**
      * 默认摘要提示词
@@ -240,7 +259,7 @@ export class ContextAutoCompact implements IContextAutoCompact {
      * @returns 是否成功压缩
      */
     private async summarizeCompact(context: IAgentBuildMessageContext): Promise<boolean> {
-        const messages = context.messages;
+        const messages = context.getModelContextMessages();
         const compactConfig = this.compactConfig;
         const reserveCount = compactConfig?.reserveRecentMessages || 4;
         const preserveSystem = compactConfig?.preserveSystemMessage !== false;
@@ -300,74 +319,37 @@ export class ContextAutoCompact implements IContextAutoCompact {
      * @param messages 需要摘要的消息列表
      * @returns 摘要文本
      */
-    private async generateSummary(messages: BaseMessage[]): Promise<string> {
+    private async generateSummary(agentContext : IAgentBuildMessageContext, messages: BaseMessage[]): Promise<string> {
         const compactConfig = this.compactConfig;
 
         // 构建消息文本
         const messagesText = messages.map(msg => {
-            const roleLabel = this.getRoleLabel(msg.role);
-            return `${roleLabel}: ${msg.content}`;
+            const roleLabel = msg.role;
+            return `${roleLabel} : \n${msg.content}`;
         }).join('\n\n');
 
         // 使用自定义提示词或默认提示词
         const prompt = (compactConfig?.summaryPrompt || this.defaultSummaryPrompt)
             .replace('{messages}', messagesText);
 
-        // 这里简化处理，实际应该调用模型生成摘要
-        // 由于当前上下文没有直接访问模型的方式，返回一个基于消息数量的简化摘要
-        return this.generateSimplifiedSummary(messages);
-    }
-
-    /**
-     * 生成简化摘要（当无法调用模型时使用）
-     * @param messages 消息列表
-     * @returns 简化摘要
-     */
-    private generateSimplifiedSummary(messages: BaseMessage[]): string {
-        const userMessages = messages.filter(m => m.role === MessageRole.User);
-        const assistantMessages = messages.filter(m => m.role === MessageRole.Assistant);
-
-        let summary = `此对话包含 ${messages.length} 条消息`;
-
-        if (userMessages.length > 0) {
-            summary += `，其中用户发送了 ${userMessages.length} 条消息`;
-        }
-
-        if (assistantMessages.length > 0) {
-            summary += `，助手回复了 ${assistantMessages.length} 条消息`;
-        }
-
-        // 提取最后几条用户消息的主题
-        const recentTopics = userMessages
-            .slice(-3)
-            .map(m => m.content.substring(0, 50) + (m.content.length > 50 ? '...' : ''));
-
-        if (recentTopics.length > 0) {
-            summary += `。近期讨论主题包括：${recentTopics.join('；')}`;
-        }
-
+        const tmpAgentContext = agentContext.forkContext();
+        
+        tmpAgentContext.messages = [
+            new UserMessage(prompt)
+        ];
+        tmpAgentContext.prompt = prompt;
+        
+        // 获取ai对话接口
+        const model = standaloneService.get<IModel>(modelId);
+        // 调用模型生成摘要
+        const res = await model.chat(tmpAgentContext);
+        // 提取模型回复
+        const summary = res.content;
+        this.logger?.debug(`✓ 模型摘要: ${summary}`);
         return summary;
     }
 
-    /**
-     * 获取角色标签
-     * @param role 消息角色
-     * @returns 角色标签文本
-     */
-    private getRoleLabel(role: MessageRole): string {
-        switch (role) {
-            case MessageRole.User:
-                return '用户';
-            case MessageRole.Assistant:
-                return '助手';
-            case MessageRole.System:
-                return '系统';
-            case MessageRole.ToolResult:
-                return '工具结果';
-            default:
-                return '未知';
-        }
-    }
+
 
     /**
      * 截断丢弃策略

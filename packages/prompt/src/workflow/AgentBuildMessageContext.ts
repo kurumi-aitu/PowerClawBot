@@ -1,5 +1,5 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { AgentUseModel, BaseMessage, CallUsage, ErrorMessage, IAgent, IAgentBuildMessageContext, ILogger, IMessageChannel, ISkill, IToolsManager, IWorkflowPromptContext, loggerId, MessageSession, OptionMessage, TokensUsage, toolsManagerId, UseModelContext } from "@xyxandwxx/common";
+import { AgentUseModel, BaseMessage, CallUsage, ErrorMessage, IAgent, IAgentBuildMessageContext, ILogger, IMessageChannel, ISkill, IToolsManager, IWorkflowPromptContext, loggerId, MessageRole, MessageSession, OptionMessage, TokensUsage, toolsManagerId, UseModelContext } from "@xyxandwxx/common";
 
 /**
  * 智能体构建消息上下文实现
@@ -145,5 +145,40 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
         }
 
         return JSON.stringify({ error: `工具 ${toolName} 不存在` });
+    }
+
+    
+    /**
+     * 创建一个上下文，继承当前所有的状态
+     */
+    public forkContext(): IAgentBuildMessageContext {
+        const newContext = new AgentBuildMessageContext();
+
+        newContext.agent = this.agent;
+        newContext.messages = [...this.messages];
+        newContext.success = this.success;
+        newContext.tokens = this.tokens;
+        newContext.tokensUsage = this.tokensUsage;
+        newContext.startTime = this.startTime;
+        newContext.endTime = this.endTime;
+        newContext.session = this.session;
+        newContext.useModels = this.useModels;
+        newContext.workspaceDir = this.workspaceDir;
+        newContext.messageChannel = this.messageChannel;
+        newContext.skill = this.skill;
+        newContext.workflowPromptContext = this.workflowPromptContext;
+        newContext.toolUsage = this.toolUsage;
+        newContext.skillUsage = this.skillUsage;
+
+        return newContext;
+    }
+
+    /**
+     * 获取可以拼接到模型上下文的消息列表
+     */
+    public getModelContextMessages(): BaseMessage[] {
+        return this.messages.filter(m => m.role !== MessageRole.Command
+            && m.role !== MessageRole.Option && m.role !== MessageRole.Error && m.role !== MessageRole.System
+        );
     }
 }

@@ -1,4 +1,5 @@
 import { IAgentBuildMessageContext, IParamInfo, IProcessEnvManager, ITools, IToolsLibrary } from "@xyxandwxx/common";
+import * as os from "os";
 
 /**
  * 环境管理工具
@@ -69,26 +70,19 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                 ],
                 this,
                 async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    try {
-                        const command = args.get("command") as string;
-                        const cmdArgs = args.get("args") as string[] | undefined;
-                        const shell = args.get("shell") as string | undefined;
-                        const version = args.get("version") as string | undefined;
+                    const command = args.get("command") as string;
+                    const cmdArgs = args.get("args") as string[] | undefined;
+                    const shell = args.get("shell") as string | undefined;
+                    const version = args.get("version") as string | undefined;
 
-                        const result = await this.envManager.runShellWithPythonEnv(command, cmdArgs, shell, version);
+                    const result = await this.envManager.runShellWithPythonEnv(command, cmdArgs, shell, version);
 
-                        return {
-                            success: true,
-                            output: result,
-                            message: `Python命令执行成功: ${command}`
-                        };
-                    } catch (error: any) {
-                        return {
-                            success: false,
-                            error: error.message,
-                            message: `Python命令执行失败: ${error.message}`
-                        };
-                    }
+                    return {
+                        success: true,
+                        output: result,
+                        message: `Python命令执行成功: ${command}`
+                    };
+                  
                 }
             ),
 
@@ -104,57 +98,64 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                 ],
                 this,
                 async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    try {
-                        const command = args.get("command") as string;
-                        const cmdArgs = args.get("args") as string[] | undefined;
-                        const shell = args.get("shell") as string | undefined;
-                        const version = args.get("version") as string | undefined;
+                    const command = args.get("command") as string;
+                    const cmdArgs = args.get("args") as string[] | undefined;
+                    const shell = args.get("shell") as string | undefined;
+                    const version = args.get("version") as string | undefined;
 
-                        const result = await this.envManager.runShellWithNodeEnv(command, cmdArgs, shell, version);
+                    const result = await this.envManager.runShellWithNodeEnv(command, cmdArgs, shell, version);
 
-                        return {
-                            success: true,
-                            output: result,
-                            message: `Node.js命令执行成功: ${command}`
-                        };
-                    } catch (error: any) {
-                        return {
-                            success: false,
-                            error: error.message,
-                            message: `Node.js命令执行失败: ${error.message}`
-                        };
-                    }
+                    return {
+                        success: true,
+                        output: result,
+                        message: `Node.js命令执行成功: ${command}`
+                    };
+                   
                 }
             ),
 
-            // 3. 运行通用Shell命令工具
-            new EnvManagerTool(
-                "runShellCommand",
-                "运行通用Shell命令，如ls、pwd、mkdir等系统命令",
-                [
-                    { name: "command", type: "string", description: "要执行的Shell命令", required: true }
-                ],
-                this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    try {
-                        const command = args.get("command") as string;
-                        const shell = args.get("shell") as string | undefined;
-
-                        const result = await this.envManager.runShellCommand(command, shell);
-
-                        return {
-                            success: true,
-                            output: result,
-                            message: `Shell命令执行成功: ${command}`
-                        };
-                    } catch (error: any) {
-                        return {
-                            success: false,
-                            error: error.message,
-                            message: `Shell命令执行失败: ${error.message}`
-                        };
-                    }
-                }
+            // 3. 运行平台特定的Shell命令工具
+            ...(os.platform() === "win32"
+                ? [
+                      // Windows: PowerShell命令工具
+                      new EnvManagerTool(
+                          "runPowershellCommand",
+                          "在PowerShell中运行Windows命令，支持PowerShell特有的cmdlet和语法",
+                          [
+                              { name: "command", type: "string", description: "要执行的PowerShell命令", required: true }
+                          ],
+                          this,
+                          async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                              const command = args.get("command") as string;
+                              const result = await this.envManager.runShellCommand(command, "powershell");
+                              return {
+                                  success: true,
+                                  output: result,
+                                  message: `PowerShell命令执行成功: ${command}`
+                              };
+                          }
+                      )
+                  ]
+                : [
+                      // Linux/Mac: Bash命令工具
+                      new EnvManagerTool(
+                          "runBashCommand",
+                          "在Bash中运行Linux/macOS命令，支持标准Shell语法和管道操作",
+                          [
+                              { name: "command", type: "string", description: "要执行的Bash命令", required: true }
+                          ],
+                          this,
+                          async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                              const command = args.get("command") as string;
+                              const result = await this.envManager.runShellCommand(command, "bash");
+                              return {
+                                  success: true,
+                                  output: result,
+                                  message: `Bash命令执行成功: ${command}`
+                              };
+                          }
+                      )
+                  ]
             ),
 
             // 4. 列出已安装的Python版本工具
@@ -164,22 +165,16 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                 [],
                 this,
                 async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    try {
-                        const versions = await this.envManager.listInstalledPythonVersions();
+                    
+                    const versions = await this.envManager.listInstalledPythonVersions();
 
-                        return {
-                            success: true,
-                            versions: versions,
-                            count: versions.length,
-                            message: `找到 ${versions.length} 个已安装的Python版本`
-                        };
-                    } catch (error: any) {
-                        return {
-                            success: false,
-                            error: error.message,
-                            message: `获取Python版本列表失败: ${error.message}`
-                        };
-                    }
+                    return {
+                        success: true,
+                        versions: versions,
+                        count: versions.length,
+                        message: `找到 ${versions.length} 个已安装的Python版本`
+                    };
+                   
                 }
             ),
 
@@ -190,22 +185,15 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                 [],
                 this,
                 async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    try {
-                        const versions = await this.envManager.listInstalledNodeVersions();
+                    const versions = await this.envManager.listInstalledNodeVersions();
 
-                        return {
-                            success: true,
-                            versions: versions,
-                            count: versions.length,
-                            message: `找到 ${versions.length} 个已安装的Node.js版本`
-                        };
-                    } catch (error: any) {
-                        return {
-                            success: false,
-                            error: error.message,
-                            message: `获取Node.js版本列表失败: ${error.message}`
-                        };
-                    }
+                    return {
+                        success: true,
+                        versions: versions,
+                        count: versions.length,
+                        message: `找到 ${versions.length} 个已安装的Node.js版本`
+                    };
+                   
                 }
             )
         ];
