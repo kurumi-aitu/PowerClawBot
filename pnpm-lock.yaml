@@ -14,7 +14,13 @@ importers:
       '@xyxandwxx/autofac':
         specifier: latest
         version: 0.0.2
+      iconv-lite:
+        specifier: ^0.7.2
+        version: 0.7.2
     devDependencies:
+      '@types/iconv-lite':
+        specifier: ^0.0.1
+        version: 0.0.1
       '@types/node':
         specifier: ^20.0.0
         version: 20.19.37
@@ -1570,6 +1576,10 @@ packages:
 
   '@types/http-errors@2.0.5':
     resolution: {integrity: sha512-r8Tayk8HJnX0FztbZN7oVqGccWgw98T/0neJphO91KkmOzug1KkofZURD4UaD5uH8AqcFLfdPErnBod0u71/qg==}
+
+  '@types/iconv-lite@0.0.1':
+    resolution: {integrity: sha512-SsRBQxGw7/2/NxYJfBdiUx5a7Ms/voaUhOO9u2y9FTeTNBO1PXohzE4i3JfD8q2Te42HLTn5pyZtDf8j1bPKgQ==}
+    deprecated: This is a stub types definition for iconv-lite (https://github.com/ashtuchkin/iconv-lite). iconv-lite provides its own type definitions, so you don\'t need @types/iconv-lite installed!
 
   '@types/jsonfile@6.1.4':
     resolution: {integrity: sha512-D5qGUYwjvnNNextdU59/+fI+spnwtTFmyQP0h+PfIOSkNfpU6AOICUOkm4i0OnSk+NyjdPJrxCDro0sJsWlRpQ==}
@@ -4473,6 +4483,10 @@ snapshots:
       '@types/node': 25.5.0
 
   '@types/http-errors@2.0.5': {}
+
+  '@types/iconv-lite@0.0.1':
+    dependencies:
+      '@types/node': 25.5.0
 
   '@types/jsonfile@6.1.4':
     dependencies:

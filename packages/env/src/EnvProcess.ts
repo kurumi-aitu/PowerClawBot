@@ -1,5 +1,6 @@
 import { execSync } from 'child_process';
 import * as os from 'os';
+import * as iconv from 'iconv-lite';
 
 export class EnvProcess {
 
@@ -9,9 +10,11 @@ export class EnvProcess {
      * @param args 命令参数， 如 ["--arg1", "value2"] 等
      * @param shell 脚本解释器， 如 "powershell", "cmd", "bash" 等
      * @param PATH 环境变量PATH， 如 ["C:\\Windows\\System32", "C:\\Windows\\System32\\Wbem", "C:\\Windows\\System32\\OpenSSH"] 等
+     * @param isAddToPath 是否将 PATH 添加到环境变量中，默认 true
+     * @param customEncoding 自定义编码， 如 "cp936", "gbk" 等，可选
      * @returns 命令执行结果
      */
-    static async runShell(command : string, args? : string[], shell?: string, PATH? : string[]) : Promise<string> {
+    static async runShell(command : string, args? : string[], shell?: string, PATH? : string[] | string, isAddToPath: boolean = true, customEncoding?: BufferEncoding) : Promise<string> {
         // 判断当前系统平台
         const platform = os.platform();
 
@@ -32,12 +35,27 @@ export class EnvProcess {
         }
 
         // 根据系统和 shell 类型确定编码
-        let encoding: BufferEncoding = 'utf-8';
-        if (platform === 'win32') {
+        let encoding: BufferEncoding | 'buffer' = 'utf-8';
+        let needsIconvConversion = false;
+        let iconvEncoding = '';
+
+        // 如果指定了自定义编码，检查是否需要使用 iconv-lite
+        if (customEncoding) {
+            // 检查是否是 Node.js 原生支持的编码
+            const nativeEncodings: BufferEncoding[] = ['utf8', 'utf-8', 'ascii', 'latin1', 'binary', 'base64', 'hex', 'ucs2', 'ucs-2', 'utf16le', 'utf-16le'];
+            if (nativeEncodings.includes(customEncoding as BufferEncoding)) {
+                encoding = customEncoding;
+            } else {
+                // 需要使用 iconv-lite 转换
+                encoding = 'buffer';
+                needsIconvConversion = true;
+                iconvEncoding = customEncoding;
+            }
+        } else if (platform === 'win32') {
             const shellStr = typeof shellExecutable === 'string' ? shellExecutable.toLowerCase() : '';
             // PowerShell 6.0+ (pwsh) 使用 utf-8，旧版 PowerShell 使用 ascii
             if (shellStr.includes('pwsh')) {
-                encoding = 'utf-8';
+                encoding = 'ascii';
             } else if (shellStr.includes('powershell')) {
                 encoding = 'ascii';
             } else {
@@ -53,29 +71,65 @@ export class EnvProcess {
 
         // 准备环境变量
         const env = { ...process.env };
-        if (PATH && PATH.length > 0) {
-            const pathSeparator = platform === 'win32' ? ';' : ':';
-            // 将自定义路径添加到现有 PATH 的前面，确保原有 PATH 存在
-            const existingPath = env.PATH || undefined;
-            env.PATH = PATH.join(pathSeparator) + (existingPath ? pathSeparator + existingPath : '');
+
+        if (PATH) {
+            env.PATH = EnvProcess.newPath(PATH, isAddToPath);
         }
 
         try {
             // 执行命令
             const result = execSync(fullCommand, {
-                encoding,
+                encoding: encoding as BufferEncoding,
                 env,
+                shell: shellExecutable,
                 windowsHide: true
             });
+
+            // 如果需要 iconv 转换
+            if (needsIconvConversion && Buffer.isBuffer(result)) {
+                return iconv.decode(result, iconvEncoding).trim();
+            }
 
             return result.toString().trim();
         } catch (error: any) {
             // 处理命令执行错误
-            const errorMessage = error.stderr?.toString() || error.stdout?.toString() || error.message;
+            let errorMessage = '';
+
+            // 处理 stderr 和 stdout
+            if (needsIconvConversion) {
+                if (error.stderr && Buffer.isBuffer(error.stderr)) {
+                    errorMessage = iconv.decode(error.stderr, iconvEncoding);
+                } else if (error.stdout && Buffer.isBuffer(error.stdout)) {
+                    errorMessage = iconv.decode(error.stdout, iconvEncoding);
+                } else {
+                    errorMessage = error.message;
+                }
+            } else {
+                errorMessage = error.stderr?.toString() || error.stdout?.toString() || error.message;
+            }
+
             throw new Error(`Command failed: ${errorMessage}`);
         }
     }
 
-
+    /**
+     * 构建新的 PATH 环境变量
+     * @param PATH 环境变量PATH， 如 ["C:\\Windows\\System32", "C:\\Windows\\System32\\Wbem", "C:\\Windows\\System32\\OpenSSH"] 等
+     * @param isAddToPath 是否将 PATH 添加到环境变量中，默认 true
+     * @returns 构建好的 PATH 环境变量
+     */
+    private static newPath(PATH : string[] | string, isAddToPath?: boolean) : string {
+        let inputPATH = '';
+        if (typeof PATH === 'string') {
+            inputPATH = PATH;
+        }
+        else {
+            inputPATH = PATH.join(process.platform === 'win32' ? ';' : ':');
+        }
+        if(isAddToPath) {
+            inputPATH = inputPATH + (process.platform === 'win32' ? ';' : ':') + (process.env.PATH || '');
+        }
+        return inputPATH;
+    }
 }
 
