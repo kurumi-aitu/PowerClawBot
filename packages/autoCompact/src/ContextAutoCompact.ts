@@ -109,6 +109,11 @@ export class ContextAutoCompact implements IContextAutoCompact {
 
         const afterTokens = this.estimateTokens(context.messages);
 
+        // 如果压缩成功，记录选项消息
+        if (compacted) {
+            context.appendOptionMessage(`自动压缩: 上下文已压缩，${currentTokens} tokens → ${afterTokens} tokens，策略: ${strategy}`);
+        }
+
         return {
             compacted,
             beforeTokens: currentTokens,

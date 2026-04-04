@@ -173,6 +173,9 @@ export class MessageEngineContext implements IMessageEngineContext {
             return agentContext.messages[agentContext.messages.length - 1];
         } catch (error) {
             this.logger?.error(`[runAgent] 处理用户消息时出错: `, error);
+            const errorMessage = error instanceof Error ? error.message : JSON.stringify(error);
+            // 收集错误信息
+            agentContext.appendErrorMessage(`处理用户消息时出错: ${errorMessage}`);
             // 发送错误消息到消息通道
             await agentContext.messageChannel?.assistantMessage(`处理用户消息时出错: ${JSON.stringify(error)}`, agentContext.agent!);
             return new AssistantMessage(`处理用户消息时出错: ${JSON.stringify(error)}`);
@@ -236,6 +239,9 @@ export class MessageEngineContext implements IMessageEngineContext {
                     // 创建错误消息
                     const toolMessage = new ToolResultMessage(toolCall.id, "Error: " + errorMessage);
                     agentContext.appendMessage(toolMessage);
+
+                    // 收集错误信息
+                    agentContext.appendErrorMessage(`工具 ${toolCall.name} 执行失败: ${errorMessage}`);
                 }
             }
             this.logger?.debug(`[MessageEngineContext] 所有工具调用完成`);
