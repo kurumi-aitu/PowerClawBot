@@ -7,10 +7,25 @@ import { IAgentBuildMessageContext } from '@xyxandwxx/common';
  * 文件操作工具
  */
 class FileOperatorTool implements ITools {
+    /**
+     * 工具名称
+     */
     public name: string;
+    /**
+     * 工具描述
+     */
     public describe: string;
+    /**
+     * 工具参数
+     */
     public params: IParamInfo[];
+    /**
+     * 工具库
+     */
     public toolLibrary: IToolsLibrary;
+    /**
+     * 工具执行函数
+     */
     private handler: (context: IAgentBuildMessageContext, args: Map<string, any>) => Promise<any>;
 
     constructor(

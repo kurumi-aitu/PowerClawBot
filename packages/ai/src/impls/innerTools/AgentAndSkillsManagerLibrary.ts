@@ -85,7 +85,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
             // 2. 运行代理工具
             new AgentAndSkillsTool(
                 "runAgent",
-                "根据智能体名称运行智能体代理，使代理及其工具可用，让智能体执行指定任务",
+                "根据智能体名称运行智能体代理，指定一个智能体代理来完成指定任务，返回智能体的回复",
                 [
                     { name: "agentName", type: "string", description: "要运行的智能体名称", required: true },
                     { name: "message", type: "string", description: "要发送给智能体的消息", required: true }

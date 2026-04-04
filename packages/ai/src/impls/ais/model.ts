@@ -17,7 +17,7 @@ export class ModelAI implements IModel {
      */
     @autoWired(toolsManagerId)
     protected toolsManager: IToolsManager | null = null;
-    
+
     /**
      * 代理管理器
      */
@@ -257,17 +257,15 @@ export class ModelAI implements IModel {
         return assistant;
     }
 
-
     /**
      * 构建系统提示
      *
      * @param context 工作流提示上下文
      * @returns 系统提示
      */
-    private async buildSystemPrompt(context : IWorkflowPromptContext, agentContext : IAgentBuildMessageContext) : Promise<string> {
+    private async buildSystemPrompt(agentContext : IAgentBuildMessageContext) : Promise<string> {
         const agents = await this.agentManager!.getSubAgents(agentContext.agent!);
         const skills = await this.skillManager!.getSkills(agentContext.agent!);
-        const tools = await this.toolsManager!.getTools(agentContext.agent!);
     
     return`
 ${agentContext.agent!.systemPrompt}
@@ -289,11 +287,6 @@ ${agents?.map(agent => `| ${agent?.name || ''} | ${agent?.describe || ''} |`).jo
 | --- | --- |
 ${skills?.map(skill => `| ${skill?.name || ''} | ${skill?.describe || ''} |`).join('\n')}
 
-## 工具列表
-| 工具名称 | 能力描述 | 
-| --- | --- |
-${tools?.map(tool => `| ${tool?.name || ''} | ${tool?.describe || ''} |`).join('\n')}
-
 ## 提示
 - 你可以在[临时工作目录](${agentContext.workspaceDir}) 中增删改文件, 所有临时文件都必须在该目录下。
 `
@@ -310,7 +303,7 @@ ${tools?.map(tool => `| ${tool?.name || ''} | ${tool?.describe || ''} |`).join('
     
         messages.push({
             role: 'system',
-            content: await this.buildSystemPrompt(context.workflowPromptContext!, context)
+            content: await this.buildSystemPrompt(context)
         })
 
         context.messages.forEach(message => {
