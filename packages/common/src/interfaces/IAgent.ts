@@ -1,8 +1,4 @@
-import { IAgentManager } from "./IAgentManager";
-import { ISkillManager } from "./ISkillManager";
-import { ISkill } from "./ISkill";
-import { ITools } from "./ITools";
-import { IToolsManager } from "./IToolsManager";
+
 
 export interface IAgent {
 
