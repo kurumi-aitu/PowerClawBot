@@ -108,11 +108,6 @@
               <div class="form-tip">{{ t('settings.reserve_recent_messages_tip') }}</div>
             </el-form-item>
 
-            <el-form-item :label="t('settings.preserve_system_message')">
-              <el-switch v-model="compactForm.preserveSystemMessage" />
-              <div class="form-tip">{{ t('settings.preserve_system_message_tip') }}</div>
-            </el-form-item>
-
             <el-form-item :label="t('settings.min_messages_to_compact')">
               <el-slider
                 v-model="compactForm.minMessagesToCompact"
@@ -246,7 +241,6 @@ interface CompactForm {
   targetTokens: number;
   strategy: 'summarize' | 'truncate' | 'slidingWindow';
   reserveRecentMessages: number;
-  preserveSystemMessage: boolean;
   minMessagesToCompact: number;
   summaryPrompt: string;
 }
@@ -260,7 +254,6 @@ const compactForm = ref<CompactForm>({
   targetTokens: 4000,
   strategy: 'summarize',
   reserveRecentMessages: 4,
-  preserveSystemMessage: true,
   minMessagesToCompact: 2,
   summaryPrompt: ''
 });
@@ -304,7 +297,6 @@ const loadConfig = async () => {
           targetTokens: compactConfig.targetTokens ?? 4000,
           strategy: compactConfig.strategy ?? 'summarize',
           reserveRecentMessages: compactConfig.reserveRecentMessages ?? 4,
-          preserveSystemMessage: compactConfig.preserveSystemMessage ?? true,
           minMessagesToCompact: compactConfig.minMessagesToCompact ?? 2,
           summaryPrompt: compactConfig.summaryPrompt || ''
         };
@@ -342,7 +334,6 @@ const saveCompactConfig = async () => {
       enabled: compactForm.value.enabled,
       strategy: compactForm.value.strategy as ContextCompactStrategy,
       reserveRecentMessages: compactForm.value.reserveRecentMessages,
-      preserveSystemMessage: compactForm.value.preserveSystemMessage,
       minMessagesToCompact: compactForm.value.minMessagesToCompact,
       summaryPrompt: compactForm.value.summaryPrompt || undefined
     };

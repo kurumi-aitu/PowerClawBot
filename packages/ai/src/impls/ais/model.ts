@@ -269,7 +269,6 @@ export class ModelAI implements IModel {
     
     return`
 ${agentContext.agent!.systemPrompt}
-
 ## 系统信息
 | 信息 | 值 |
 | --- | --- |
@@ -288,7 +287,7 @@ ${agents?.map(agent => `| ${agent?.name || ''} | ${agent?.describe || ''} |`).jo
 ${skills?.map(skill => `| ${skill?.name || ''} | ${skill?.describe || ''} |`).join('\n')}
 
 ## 提示
-- 你可以在[临时工作目录](${agentContext.workspaceDir}) 中增删改文件, 所有临时文件都必须在该目录下。
+- 你可以在[专用工作目录](${agentContext.workspaceDir}) 中增删改文件, 所有临时文件都必须在该目录下。
 `
 }
     

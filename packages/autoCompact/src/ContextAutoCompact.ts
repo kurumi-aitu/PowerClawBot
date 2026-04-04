@@ -39,9 +39,27 @@ export class ContextAutoCompact implements IContextAutoCompact {
     private logger: ILogger | undefined;
 
 
-    private compactAgent : IAgent = {
+    /**
+     * 用于上下文压缩的专用 Agent
+     */
+    private compactAgent: IAgent = {
+        name: 'ContextCompactAgent',
+        describe: '专门用于压缩和摘要对话上下文的智能体',
+        systemPrompt: 
+`你是一个专业的对话上下文压缩助手。你的任务是分析对话历史并生成简洁准确的摘要。
+请遵循以下原则：
+1. 保留关键信息：用户的主要需求、重要决策、关键数据
+2. 保持逻辑连贯：确保摘要能支撑后续对话的理解
+3. 去除冗余：省略重复内容、过渡语句、已完成的细节过程
+4. 结构化呈现：使用清晰的结构组织摘要内容
 
-    }
+输出格式要求：
+- 使用简洁的描述输出摘要
+- 突出关键节点和状态
+- 保持客观，不添加未出现的信息`,
+        isEnabled: true,
+        temperature: 1
+};
 
     /**
      * 默认摘要提示词
@@ -108,36 +126,20 @@ export class ContextAutoCompact implements IContextAutoCompact {
             };
         }
 
-        // 根据策略执行压缩
-        const strategy = compactConfig?.strategy || ContextCompactStrategy.Summarize;
-        let compacted = false;
-
-        switch (strategy) {
-            case ContextCompactStrategy.Summarize:
-                compacted = await this.summarizeCompact(context);
-                break;
-            case ContextCompactStrategy.Truncate:
-                compacted = this.truncateCompact(context);
-                break;
-            case ContextCompactStrategy.SlidingWindow:
-                compacted = this.slidingWindowCompact(context);
-                break;
-            default:
-                compacted = await this.summarizeCompact(context);
-        }
+        // 执行摘要压缩策略
+        const compacted = await this.summarizeCompact(context);
 
         const afterTokens = this.estimateTokens(context.messages);
 
         // 如果压缩成功，记录选项消息
         if (compacted) {
-            context.appendOptionMessage(`自动压缩: 上下文已压缩，${currentTokens} tokens → ${afterTokens} tokens，策略: ${strategy}`);
+            context.appendOptionMessage(`自动压缩: 上下文已压缩，${currentTokens} tokens → ${afterTokens} tokens`);
         }
 
         return {
             compacted,
             beforeTokens: currentTokens,
             afterTokens,
-            strategy: compacted ? strategy : undefined,
             reason: compacted ? undefined : '压缩条件不满足（消息数不足或其他原因）'
         };
     }
@@ -262,18 +264,10 @@ export class ContextAutoCompact implements IContextAutoCompact {
         const messages = context.getModelContextMessages();
         const compactConfig = this.compactConfig;
         const reserveCount = compactConfig?.reserveRecentMessages || 4;
-        const preserveSystem = compactConfig?.preserveSystemMessage !== false;
         const minMessages = compactConfig?.minMessagesToCompact || 2;
 
-        // 确定可压缩的消息范围
+        // 确定可压缩的消息范围（跳过系统消息）
         let startIndex = 0;
-
-        // 如果保留系统消息，找到第一个非系统消息
-        if (preserveSystem) {
-            while (startIndex < messages.length && messages[startIndex].role === MessageRole.System) {
-                startIndex++;
-            }
-        }
 
         // 计算需要保留的最近消息的起始索引
         const reserveStartIndex = Math.max(startIndex, messages.length - reserveCount);
@@ -287,19 +281,12 @@ export class ContextAutoCompact implements IContextAutoCompact {
         const messagesToCompact = messages.slice(startIndex, reserveStartIndex);
 
         // 生成摘要
-        const summary = await this.generateSummary(messagesToCompact);
+        const summary = await this.generateSummary(context, messagesToCompact);
 
         // 创建摘要消息
         const summaryMessage = new AssistantMessage(`[历史对话摘要]\n${summary}`);
-        summaryMessage.role = MessageRole.System;
-
         // 构建新的消息列表
         const newMessages: BaseMessage[] = [];
-
-        // 保留系统消息（如果需要）
-        if (preserveSystem && startIndex > 0) {
-            newMessages.push(...messages.slice(0, startIndex));
-        }
 
         // 添加摘要消息
         newMessages.push(summaryMessage);
@@ -320,25 +307,18 @@ export class ContextAutoCompact implements IContextAutoCompact {
      * @returns 摘要文本
      */
     private async generateSummary(agentContext : IAgentBuildMessageContext, messages: BaseMessage[]): Promise<string> {
-        const compactConfig = this.compactConfig;
-
         // 构建消息文本
         const messagesText = messages.map(msg => {
             const roleLabel = msg.role;
             return `${roleLabel} : \n${msg.content}`;
         }).join('\n\n');
 
-        // 使用自定义提示词或默认提示词
-        const prompt = (compactConfig?.summaryPrompt || this.defaultSummaryPrompt)
-            .replace('{messages}', messagesText);
-
         const tmpAgentContext = agentContext.forkContext();
-        
+
         tmpAgentContext.messages = [
-            new UserMessage(prompt)
+            new UserMessage(messagesText)
         ];
-        tmpAgentContext.prompt = prompt;
-        
+        tmpAgentContext.agent = this.compactAgent;
         // 获取ai对话接口
         const model = standaloneService.get<IModel>(modelId);
         // 调用模型生成摘要
@@ -347,97 +327,5 @@ export class ContextAutoCompact implements IContextAutoCompact {
         const summary = res.content;
         this.logger?.debug(`✓ 模型摘要: ${summary}`);
         return summary;
-    }
-
-    /**
-     * 截断丢弃策略
-     * 直接移除超出阈值的历史消息
-     * @param context 智能体构建消息上下文
-     * @returns 是否成功压缩
-     */
-    private truncateCompact(context: IAgentBuildMessageContext): boolean {
-        const messages = context.messages;
-        const compactConfig = this.compactConfig;
-        const reserveCount = compactConfig?.reserveRecentMessages || 4;
-        const preserveSystem = compactConfig?.preserveSystemMessage !== false;
-        const minMessages = compactConfig?.minMessagesToCompact || 2;
-
-        let startIndex = 0;
-
-        // 如果保留系统消息，找到第一个非系统消息
-        if (preserveSystem) {
-            while (startIndex < messages.length && messages[startIndex].role === MessageRole.System) {
-                startIndex++;
-            }
-        }
-
-        // 计算需要保留的最近消息的起始索引
-        const reserveStartIndex = Math.max(startIndex, messages.length - reserveCount);
-
-        // 检查是否有足够的消息进行压缩
-        if (reserveStartIndex - startIndex < minMessages) {
-            return false;
-        }
-
-        // 构建新的消息列表
-        const newMessages: BaseMessage[] = [];
-
-        // 保留系统消息（如果需要）
-        if (preserveSystem && startIndex > 0) {
-            newMessages.push(...messages.slice(0, startIndex));
-        }
-
-        // 保留最近的消息
-        newMessages.push(...messages.slice(reserveStartIndex));
-
-        // 更新上下文中的消息
-        context.messages.length = 0;
-        context.messages.push(...newMessages);
-
-        return true;
-    }
-
-    /**
-     * 滑动窗口策略
-     * 只保留最近 N 条消息
-     * @param context 智能体构建消息上下文
-     * @returns 是否成功压缩
-     */
-    private slidingWindowCompact(context: IAgentBuildMessageContext): boolean {
-        const messages = context.messages;
-        const compactConfig = this.compactConfig;
-        const windowSize = compactConfig?.reserveRecentMessages || 10;
-        const preserveSystem = compactConfig?.preserveSystemMessage !== false;
-
-        // 收集系统消息
-        const systemMessages: BaseMessage[] = [];
-        let startIndex = 0;
-
-        if (preserveSystem) {
-            while (startIndex < messages.length && messages[startIndex].role === MessageRole.System) {
-                systemMessages.push(messages[startIndex]);
-                startIndex++;
-            }
-        }
-
-        // 计算滑动窗口起始位置
-        const windowStart = Math.max(startIndex, messages.length - windowSize);
-
-        // 如果不需要压缩
-        if (windowStart <= startIndex) {
-            return false;
-        }
-
-        // 构建新的消息列表
-        const newMessages: BaseMessage[] = [...systemMessages];
-
-        // 添加窗口内的消息
-        newMessages.push(...messages.slice(windowStart));
-
-        // 更新上下文中的消息
-        context.messages.length = 0;
-        context.messages.push(...newMessages);
-
-        return true;
     }
 }

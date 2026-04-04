@@ -73,11 +73,6 @@ export interface IAgentBuildMessageContext {
     workspaceDir?: string;
 
     /**
-     * 特殊提示词,优先权会比较高
-     */
-    prompt?: string;
-
-    /**
      * 消息通道
      */
     messageChannel?: IMessageChannel;

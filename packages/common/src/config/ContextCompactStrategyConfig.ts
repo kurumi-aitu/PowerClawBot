@@ -69,11 +69,6 @@ export interface ContextCompactStrategyConfig {
     reserveRecentMessages?: number;
 
     /**
-     * 是否始终保留系统消息（默认 true）
-     */
-    preserveSystemMessage?: boolean;
-
-    /**
      * 生成摘要时使用的自定义提示词
      * 如果未提供，使用默认摘要提示词
      */
@@ -96,6 +91,5 @@ export const defaultContextCompactStrategyConfig: ContextCompactStrategyConfig =
     targetPercentage: 0.4,
     strategy: ContextCompactStrategy.Summarize,
     reserveRecentMessages: 4,
-    preserveSystemMessage: true,
     minMessagesToCompact: 2
 };
