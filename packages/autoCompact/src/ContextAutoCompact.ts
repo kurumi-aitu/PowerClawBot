@@ -349,8 +349,6 @@ export class ContextAutoCompact implements IContextAutoCompact {
         return summary;
     }
 
-
-
     /**
      * 截断丢弃策略
      * 直接移除超出阈值的历史消息
