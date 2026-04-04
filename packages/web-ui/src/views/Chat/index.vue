@@ -32,9 +32,12 @@
       <div
         v-for="(msg, index) in chatStore.messages"
         :key="msg.id || index"
-        :class="['message', msg.type, { 'message-selected': selectedMessageIndex === index }]"
-        @click="selectMessage(index)"
+        :class="['message-wrapper', msg.type]"
       >
+        <div
+          :class="['message', msg.type, { 'message-selected': selectedMessageIndex === index }]"
+          @click="selectMessage(index)"
+        >
         <div class="message-header">
           <span class="message-agent">{{ getMessageLabel(msg) }}</span>
           <span class="message-time">{{ formatTime(msg.timestamp) }}</span>
@@ -44,6 +47,7 @@
           <span class="dot"></span>
           <span class="dot"></span>
           <span class="dot"></span>
+        </div>
         </div>
       </div>
       <!-- 加载指示器 -->
@@ -272,8 +276,32 @@ const getMessageLabel = (msg: ChatMessage) => {
   justify-content: center;
 }
 
-.message {
+/* Message Wrapper - controls alignment */
+.message-wrapper {
+  display: flex;
   margin-bottom: 20px;
+}
+
+.message-wrapper.user {
+  justify-content: flex-end;
+}
+
+.message-wrapper.assistant {
+  justify-content: flex-start;
+}
+
+.message-wrapper.error {
+  justify-content: flex-start;
+}
+
+.message-wrapper.system {
+  justify-content: center;
+}
+
+.message {
+  display: inline-block;
+  max-width: 80%;
+  width: fit-content;
   padding: 16px 20px;
   border-radius: 20px;
   cursor: pointer;
@@ -302,23 +330,21 @@ const getMessageLabel = (msg: ChatMessage) => {
 }
 
 .message.user {
-  background: linear-gradient(135deg, var(--el-color-primary-light-8) 0%, var(--el-color-primary-light-9) 100%);
+  background: linear-gradient(135deg, var(--el-color-primary) 0%, var(--el-color-primary-light-3) 100%);
   border-color: var(--el-color-primary-light-5);
-  margin-left: 40px;
   border-bottom-right-radius: 6px;
+  color: #fff;
 }
 
 .message.assistant {
   background: linear-gradient(135deg, var(--el-fill-color) 0%, var(--el-fill-color-light) 100%);
   border-color: var(--el-border-color-darker);
-  margin-right: 40px;
   border-bottom-left-radius: 6px;
 }
 
 .message.error {
   background: linear-gradient(135deg, var(--el-color-error-light-8) 0%, var(--el-color-error-light-9) 100%);
   border-color: var(--el-color-error-light-5);
-  margin-right: 40px;
   border-bottom-left-radius: 6px;
 }
 
@@ -326,7 +352,7 @@ const getMessageLabel = (msg: ChatMessage) => {
   background: linear-gradient(135deg, var(--el-color-info-light-8) 0%, var(--el-color-info-light-9) 100%);
   border-color: var(--el-color-info-light-5);
   text-align: center;
-  margin: 10px 60px;
+  max-width: 60%;
 }
 
 .message-header {
@@ -335,10 +361,15 @@ const getMessageLabel = (msg: ChatMessage) => {
   margin-bottom: 8px;
   font-size: 12px;
   color: #666;
+  gap: 16px;
 }
 
 .dark .message-header {
   color: #999;
+}
+
+.message.user .message-header {
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .message-agent {
@@ -346,9 +377,17 @@ const getMessageLabel = (msg: ChatMessage) => {
   color: var(--el-color-primary);
 }
 
+.message.user .message-agent {
+  color: rgba(255, 255, 255, 0.95);
+}
+
 .message-content {
-  margin-left: 8px;
   line-height: 1.6;
+  padding: 0 8px;
+}
+
+.message.user .message-content {
+  color: #fff;
 }
 
 .message-content :deep(p) {
@@ -413,8 +452,10 @@ const getMessageLabel = (msg: ChatMessage) => {
 
 /* Loading Message */
 .loading-message {
-  margin-right: 40px;
+  display: flex;
+  justify-content: flex-start;
   padding: 12px 16px;
+  max-width: 80%;
 }
 
 /* Input Area Styles */
