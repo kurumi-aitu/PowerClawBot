@@ -215,7 +215,28 @@
             </div>
           </el-tab-pane>
 
-          <!-- Tab 6: Overview -->
+          <!-- Tab 6: Knowledge Configuration -->
+          <el-tab-pane :label="t('agents.knowledge_config')" name="knowledge">
+            <div class="tab-content">
+              <el-skeleton :loading="loadingKnowledge" animated :count="6">
+                <template #default>
+                  <div class="config-grid">
+                    <ConfigCard
+                      v-for="knowledge in availableKnowledge"
+                      :key="knowledge.id"
+                      :title="knowledge.name"
+                      :description="knowledge.description"
+                      :icon="Reading"
+                      v-model="knowledgeMap[knowledge.id!]"
+                      @update:model-value="toggleKnowledge(knowledge.id!, $event)"
+                    />
+                  </div>
+                </template>
+              </el-skeleton>
+            </div>
+          </el-tab-pane>
+
+          <!-- Tab 7: Overview -->
           <el-tab-pane :label="t('agents.overview')" name="overview">
             <div class="tab-content overview-content">
               <el-descriptions :column="1" border>
@@ -289,6 +310,20 @@
                     {{ t('agents.no_sub_agents') }}
                   </span>
                 </el-descriptions-item>
+                <el-descriptions-item :label="t('agents.knowledge_config')">
+                  <el-tag
+                    v-for="knowledgeId in agentForm.knowledgeIds"
+                    :key="knowledgeId"
+                    size="small"
+                    type="warning"
+                    style="margin-right: 8px; margin-bottom: 4px;"
+                  >
+                    {{ availableKnowledge.find(k => k.id === knowledgeId)?.name || knowledgeId }}
+                  </el-tag>
+                  <span v-if="!agentForm.knowledgeIds || agentForm.knowledgeIds.length === 0">
+                    {{ t('agents.no_knowledge') }}
+                  </span>
+                </el-descriptions-item>
               </el-descriptions>
             </div>
           </el-tab-pane>
@@ -350,13 +385,14 @@ import { ref, onMounted, computed, watch, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection
+  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Reading
 } from '@element-plus/icons-vue';
 import { agentsApi } from '../../api/agents';
 import { skillsApi } from '../../api/skills';
 import { toolsApi } from '../../api/tools';
 import { configApi } from '../../api/config';
-import type { IAgent, IAgentManager, ISkill, ISkillManager, ITools, IToolsManager, UseModelContext } from '@xyxandwxx/common';
+import { knowledgeApi } from '../../api/knowledge';
+import type { IAgent, IAgentManager, ISkill, ISkillManager, ITools, IToolsManager, UseModelContext, IKnowledgeMate } from '@xyxandwxx/common';
 import AgentIcon from '../../components/AgentIcon.vue';
 import ConfigCard from '../../components/ConfigCard.vue';
 import MarkdownEditor from '../../components/MarkdownEditor.vue';
@@ -375,10 +411,12 @@ const saving = ref(false);
 const availableSkills = ref<ISkill[]>([]);
 const availableTools = ref<ITools[]>([]);
 const configuredModels = ref<UseModelContext[]>([]);
+const availableKnowledge = ref<IKnowledgeMate[]>([]);
 
 const loadingSkills = ref(false);
 const loadingTools = ref(false);
 const loadingModels = ref(false);
+const loadingKnowledge = ref(false);
 
 const agentForm = reactive({
   systemPrompt: '',
@@ -386,6 +424,7 @@ const agentForm = reactive({
   tools: [] as string[],
   models: [] as string[],
   subAgents: [] as string[],
+  knowledgeIds: [] as string[],
   allowAllAgents: false,
   allowAllTools: true,
   allowAllSkills: true
@@ -401,6 +440,7 @@ const skillsMap = reactive<Record<string, boolean>>({});
 const toolsMap = reactive<Record<string, boolean>>({});
 const modelsMap = reactive<Record<string, boolean>>({});
 const subAgentsMap = reactive<Record<string, boolean>>({});
+const knowledgeMap = reactive<Record<string, boolean>>({});
 
 onMounted(async () => {
   await loadAgents();
@@ -426,12 +466,14 @@ const loadAllResources = async () => {
   loadingSkills.value = true;
   loadingTools.value = true;
   loadingModels.value = true;
+  loadingKnowledge.value = true;
 
   try {
-    const [skillsRes, toolsRes, configRes] = await Promise.all([
+    const [skillsRes, toolsRes, configRes, knowledgeRes] = await Promise.all([
       skillsApi.getAll(),
       toolsApi.getAll(),
-      configApi.get()
+      configApi.get(),
+      knowledgeApi.getAll()
     ]);
 
     if (skillsRes.success && skillsRes.data) {
@@ -445,12 +487,17 @@ const loadAllResources = async () => {
     if (configRes.success && configRes.data?.useModelContext) {
       configuredModels.value = configRes.data.useModelContext;
     }
+
+    if (knowledgeRes.success && knowledgeRes.data) {
+      availableKnowledge.value = knowledgeRes.data;
+    }
   } catch (error) {
     console.error('Failed to load resources:', error);
   } finally {
     loadingSkills.value = false;
     loadingTools.value = false;
     loadingModels.value = false;
+    loadingKnowledge.value = false;
   }
 };
 
@@ -461,6 +508,7 @@ const selectAgent = (agent: IAgent) => {
   agentForm.tools = [...(agent.tools || [])];
   agentForm.models = [...(agent.models || [])];
   agentForm.subAgents = [...(agent.subAgents || [])];
+  agentForm.knowledgeIds = [...(agent.knowledgeIds || [])];
   agentForm.allowAllAgents = agent.allowAllAgents ?? false;
   agentForm.allowAllTools = agent.allowAllTools ?? true;
   agentForm.allowAllSkills = agent.allowAllSkills ?? true;
@@ -488,6 +536,11 @@ const updateMaps = () => {
   // Sub-agents map
   availableSubAgents.value.forEach(agent => {
     subAgentsMap[agent.name] = agentForm.subAgents.includes(agent.name);
+  });
+
+  // Knowledge map
+  availableKnowledge.value.forEach(knowledge => {
+    knowledgeMap[knowledge.id!] = agentForm.knowledgeIds.includes(knowledge.id!);
   });
 };
 
@@ -524,6 +577,15 @@ const toggleSubAgent = (agentName: string, enabled: boolean) => {
   } else if (!enabled) {
     const index = agentForm.subAgents.indexOf(agentName);
     if (index > -1) agentForm.subAgents.splice(index, 1);
+  }
+};
+
+const toggleKnowledge = (knowledgeId: string, enabled: boolean) => {
+  if (enabled && !agentForm.knowledgeIds.includes(knowledgeId)) {
+    agentForm.knowledgeIds.push(knowledgeId);
+  } else if (!enabled) {
+    const index = agentForm.knowledgeIds.indexOf(knowledgeId);
+    if (index > -1) agentForm.knowledgeIds.splice(index, 1);
   }
 };
 
@@ -615,6 +677,7 @@ const saveAgent = async () => {
       tools: agentForm.tools,
       models: agentForm.models,
       subAgents: agentForm.subAgents,
+      knowledgeIds: agentForm.knowledgeIds,
       allowAllAgents: agentForm.allowAllAgents,
       allowAllTools: agentForm.allowAllTools,
       allowAllSkills: agentForm.allowAllSkills
@@ -677,7 +740,7 @@ const toggleAgentEnabled = async (name: string, enabled: boolean) => {
 };
 
 // 监听资源加载完成后更新映射
-watch([availableSkills, availableTools, configuredModels], () => {
+watch([availableSkills, availableTools, configuredModels, availableKnowledge], () => {
   if (selectedAgent.value) {
     updateMaps();
   }

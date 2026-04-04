@@ -142,6 +142,7 @@ export class AgentManager implements IAgentManager {
                 allowAllAgents: agent.allowAllAgents,
                 allowAllTools: agent.allowAllTools,
                 allowAllSkills: agent.allowAllSkills,
+                knowledgeIds: agent.knowledgeIds,
             };
             const agentJsonPath = path.join(agentDir, 'agent.json');
             await fs.writeFile(agentJsonPath, JSON.stringify(agentConfig, null, 2), 'utf-8');
@@ -201,6 +202,7 @@ export class AgentManager implements IAgentManager {
                 allowAllAgents: agent.allowAllAgents,
                 allowAllTools: agent.allowAllTools,
                 allowAllSkills: agent.allowAllSkills,
+                knowledgeIds: agent.knowledgeIds,
             };
             const agentJsonPath = path.join(agentDir, 'agent.json');
             await fs.writeFile(agentJsonPath, JSON.stringify(agentConfig, null, 2), 'utf-8');
@@ -222,6 +224,7 @@ export class AgentManager implements IAgentManager {
             existingAgent.allowAllAgents = agent.allowAllAgents;
             existingAgent.allowAllTools = agent.allowAllTools;
             existingAgent.allowAllSkills = agent.allowAllSkills;
+            existingAgent.knowledgeIds = agent.knowledgeIds;
             this.logger?.info(`Agent updated: ${agent.name}`);
 
             return existingAgent;

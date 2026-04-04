@@ -67,4 +67,9 @@ export interface IAgent {
      */
     allowAllSkills? : boolean;
 
+    /**
+     * 代理允许访问的知识库ID列表
+     */
+    knowledgeIds? : string[];
+
 }

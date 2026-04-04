@@ -93,6 +93,8 @@ export default {
         no_tools: 'No tools configured',
         no_models: 'No models configured',
         no_sub_agents: 'No sub-agents configured',
+        no_knowledge: 'No knowledge configured',
+        knowledge_config: 'Knowledge Base',
         enabled_success: 'Agent enabled',
         disabled_success: 'Agent disabled',
         allow_all_agents: 'Allow All Sub-Agents',

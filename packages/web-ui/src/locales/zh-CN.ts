@@ -93,6 +93,8 @@ export default {
         no_tools: '未配置工具',
         no_models: '未配置模型',
         no_sub_agents: '未配置子智能体',
+        no_knowledge: '未配置知识库',
+        knowledge_config: '知识库配置',
         enabled_success: '智能体已启用',
         disabled_success: '智能体已禁用',
         allow_all_agents: '允许调用所有子智能体',
