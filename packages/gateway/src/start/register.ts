@@ -4,7 +4,7 @@
 import { standaloneService, SyncDescriptor } from "@xyxandwxx/autofac";
 import {
     agentManagerId,
-    messageEngineContextId,
+    agentRuntimeId,
     modelId,
     PowerClawConfig,
     powerClawConfigId,
@@ -25,7 +25,7 @@ import {
     contextAutoCompactId
 } from '@xyxandwxx/common';
 import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
-import { MessageEngineContext } from "@xyxandwxx/execute";
+import { AgentRuntime } from "@xyxandwxx/execute";
 import { AgentBuildMessageContext, WorkflowMessageContext, WorkflowPromptContextManager, MessageHooker } from "@xyxandwxx/prompt";
 import { EnvManager } from '@xyxandwxx/env';
 import { WebSocketMessageChannel } from '../channels/WebSocketMessageChannel';
@@ -42,7 +42,7 @@ standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Deb
 standaloneService.register(agentManagerId, new SyncDescriptor(AgentManager, [], true));
 standaloneService.register(skillManagerId, new SyncDescriptor(SkillManager, [], true));
 standaloneService.register(toolsManagerId, new SyncDescriptor(ToolsManager, [], true));
-standaloneService.register(messageEngineContextId, new SyncDescriptor(MessageEngineContext, [], true));
+standaloneService.register(agentRuntimeId, new SyncDescriptor(AgentRuntime, [], true));
 standaloneService.register(workflowPromptContextManagerId, new SyncDescriptor(WorkflowPromptContextManager, [], true));
 standaloneService.register(powerClawConfigId, new SyncDescriptor(PowerClawConfig, [], true));
 standaloneService.register(envManagerId, new SyncDescriptor(EnvManager, [], true));

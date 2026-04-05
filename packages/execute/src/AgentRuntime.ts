@@ -11,7 +11,7 @@ import {
     IContextAutoCompact,
     ILogger,
     IMessageChannel,
-    IMessageEngineContext,
+    IAgentRuntime,
     IModel,
     IWorkflowPromptContext,
     IWorkflowPromptContextManager,
@@ -27,7 +27,7 @@ import {
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import path from "node:path";
 
-export class MessageEngineContext implements IMessageEngineContext {
+export class AgentRuntime implements IAgentRuntime {
     /**
      * 配置
      */

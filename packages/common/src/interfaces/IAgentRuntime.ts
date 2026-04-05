@@ -4,9 +4,9 @@ import { IAgentBuildMessageContext } from "./IWorkflowPromptContext";
 import { BaseMessage } from "@/messages/message";
 
 /**
- * 消息引擎上下文
+ * 智能体运行时
  */
-export interface IMessageEngineContext {
+export interface IAgentRuntime {
     
     /**
      * 运行消息引擎

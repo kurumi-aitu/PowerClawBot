@@ -5,7 +5,7 @@ import { IKnowledgeManager } from "@/interfaces/IKnowledge";
 import { ILogger } from "@/interfaces/ILogger";
 import { IUserManager } from "@/interfaces/IUser";
 import { IMessageChannel } from "@/interfaces/IMessageChannel";
-import { IMessageEngineContext } from "@/interfaces/IMessageEngineContext";
+import { IAgentRuntime } from "@/interfaces/IAgentRuntime";
 import { IMessageHandle } from "@/interfaces/IMessageHandle";
 import { IModel } from "@/interfaces/IModel";
 import { IProcessEnvManager } from "@/interfaces/IProcessEnvManager";
@@ -29,7 +29,7 @@ export const powerClawConfigId = createDecorator<PowerClawConfig>('powerClawConf
 export const pythonManagerId = createDecorator<PythonVersionManager>('pythonVersionManager');
 
 export const workflowPromptContextManagerId = createDecorator<IWorkflowPromptContextManager>('workflowPromptContextManager');
-export const messageEngineContextId = createDecorator<IMessageEngineContext>('messageEngineContext');
+export const agentRuntimeId = createDecorator<IAgentRuntime>('agentRuntime');
 export const messageChannelId = createDecorator<IMessageChannel>('messageChannel');
 export const modelId = createDecorator<IModel>('model');
 export const messageHandleId = createDecorator<IMessageHandle>('messageHandle');

@@ -1,6 +1,6 @@
 
 import { standaloneService } from "@xyxandwxx/autofac";
-import { ITools, IToolsLibrary, IParamInfo, IWorkflowPromptContext, IAgentBuildMessageContext, IMessageEngineContext, messageEngineContextId, ISkillManager, IAgentManager } from "@xyxandwxx/common";
+import { ITools, IToolsLibrary, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime } from "@xyxandwxx/common";
 
 
 /**
@@ -98,7 +98,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     if (!agentContext) {
                         return { success: false, message: `代理不存在: ${agentName}` };
                     }
-                    return (await standaloneService.get<IMessageEngineContext>(messageEngineContextId).runAgent(agentContext, args.get("message") as string)).content;
+                    return (await standaloneService.get<IAgentRuntime>(agentRuntimeId).runAgent(agentContext, args.get("message") as string)).content;
                 }
             ),
             

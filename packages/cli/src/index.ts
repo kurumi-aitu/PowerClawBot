@@ -3,7 +3,7 @@ import 'reflect-metadata';
 
 // 然后导入其他依赖
 import { createDecorator, standaloneService, SyncDescriptor } from "@xyxandwxx/autofac";
-import { agentManagerId, messageChannelId, messageEngineContextId, modelId, 
+import { agentManagerId, messageChannelId, agentRuntimeId, modelId, 
     PowerClawConfig, 
     powerClawConfigId, 
     skillManagerId, toolsManagerId,  workflowPromptContextManagerId, loggerId, LogLevel, 
@@ -17,7 +17,7 @@ import { agentManagerId, messageChannelId, messageEngineContextId, modelId,
     workflowPromptContextId,
     agentBuildMessageContextId} from '@xyxandwxx/common';
 import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
-import { MessageEngineContext } from "@xyxandwxx/execute";
+import { AgentRuntime } from "@xyxandwxx/execute";
 import { AgentBuildMessageContext, WorkflowMessageContext, WorkflowPromptContextManager } from "@xyxandwxx/prompt";
 import { ConsoleMessageChannel } from './channels/ConsoleMessageChannel';
 import { EnvManager } from '@xyxandwxx/env';
@@ -28,7 +28,7 @@ standaloneService.register(agentManagerId, new SyncDescriptor(AgentManager, [], 
 standaloneService.register(messageChannelId, new SyncDescriptor(ConsoleMessageChannel, [], true));
 standaloneService.register(skillManagerId, new SyncDescriptor(SkillManager, [], true));
 standaloneService.register(toolsManagerId, new SyncDescriptor(ToolsManager, [], true));
-standaloneService.register(messageEngineContextId, new SyncDescriptor(MessageEngineContext, [], true));
+standaloneService.register(agentRuntimeId, new SyncDescriptor(AgentRuntime, [], true));
 standaloneService.register(workflowPromptContextManagerId, new SyncDescriptor(WorkflowPromptContextManager, [], true));
 standaloneService.register(powerClawConfigId, new SyncDescriptor(PowerClawConfig, [], true));
 standaloneService.register(envManagerId, new SyncDescriptor(EnvManager, [], true));
