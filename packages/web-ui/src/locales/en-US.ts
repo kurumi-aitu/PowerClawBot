@@ -232,7 +232,13 @@ export default {
         min_messages_to_compact_tip: 'Avoid compressing too few historical messages',
         summary_prompt: 'Summary Prompt',
         summary_prompt_placeholder: 'Leave empty to use default prompt',
-        summary_prompt_tip: 'Custom prompt for generating summaries, use {messages} placeholder'
+        summary_prompt_tip: 'Custom prompt for generating summaries, use {messages} placeholder',
+        tool_call_title: 'Tool Call Configuration',
+        tool_call_subtitle: 'Configure tool call result persistence behavior',
+        enable_persist_results: 'Enable Result Persistence',
+        enable_persist_results_tip: 'When enabled, tool call results exceeding the specified character count will be automatically saved to local files',
+        persist_result_size_chars: 'Persistence Character Threshold',
+        persist_result_size_chars_tip: 'When tool call results exceed this character count, they will be saved to the workspaceDir/toolResult directory'
     },
     knowledge: {
         title: 'Knowledge Management',

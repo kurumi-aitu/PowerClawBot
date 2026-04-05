@@ -5,6 +5,7 @@ import os from "os";
 import { KnowledgeRagConfig } from "./KnowledgeRagConfig";
 import { RuntimeInfo } from "./RuntimeInfo";
 import { ContextCompactStrategyConfig, defaultContextCompactStrategyConfig } from "./ContextCompactStrategyConfig";
+import { ToolCallConfig, defaultToolCallConfig } from "./ToolCallConfig";
 
 export class PowerClawConfig {
 
@@ -50,6 +51,11 @@ export class PowerClawConfig {
      * 上下文压缩策略配置
      */
     public contextCompactStrategyConfig : ContextCompactStrategyConfig = defaultContextCompactStrategyConfig;
+
+    /**
+     * 工具调用配置
+     */
+    public toolCallConfig : ToolCallConfig = defaultToolCallConfig;
 
     /**
      * 构造函数
@@ -98,6 +104,12 @@ export class PowerClawConfig {
                 this.contextCompactStrategyConfig = {
                     ...defaultContextCompactStrategyConfig,
                     ...config.contextCompactStrategyConfig
+                };
+            }
+            if(config.toolCallConfig) {
+                this.toolCallConfig = {
+                    ...defaultToolCallConfig,
+                    ...config.toolCallConfig
                 };
             }
             this.isLoaded = true;

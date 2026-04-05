@@ -37,4 +37,5 @@ export * from './databaseId';
 export * from './interfaces/IDataBase';
 export * from './config/KnowledgeRagConfig';
 export * from './config/ContextCompactStrategyConfig';
+export * from './config/ToolCallConfig';
 export * from './interfaces/IContextAutoCompact';

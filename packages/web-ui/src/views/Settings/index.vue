@@ -212,6 +212,40 @@
             </el-form-item>
           </el-form>
         </el-card>
+
+        <!-- 工具调用配置 -->
+        <el-card class="settings-card">
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">{{ t('settings.tool_call_title') }}</span>
+              <span class="card-subtitle">{{ t('settings.tool_call_subtitle') }}</span>
+            </div>
+          </template>
+
+          <el-form :model="toolCallForm" label-width="200px" class="tool-call-form">
+            <el-form-item :label="t('settings.enable_persist_results')">
+              <el-switch v-model="toolCallForm.enablePersistResults" />
+              <div class="form-tip">{{ t('settings.enable_persist_results_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item :label="t('settings.persist_result_size_chars')">
+              <el-input-number
+                v-model="toolCallForm.persistResultSizeChars"
+                :min="100"
+                :max="10000"
+                :step="100"
+                :disabled="!toolCallForm.enablePersistResults"
+              />
+              <div class="form-tip">{{ t('settings.persist_result_size_chars_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item>
+              <el-button type="primary" @click="saveToolCallConfig" :loading="savingToolCall">
+                {{ t('common.save') }}
+              </el-button>
+            </el-form-item>
+          </el-form>
+        </el-card>
       </template>
     </el-skeleton>
   </div>
@@ -221,7 +255,7 @@
 import { ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { configApi } from '../../api/config';
-import type { KnowledgeRagConfig, ContextCompactStrategyConfig, ContextCompactStrategy } from '@xyxandwxx/common';
+import type { KnowledgeRagConfig, ContextCompactStrategyConfig, ContextCompactStrategy, ToolCallConfig } from '@xyxandwxx/common';
 import { ElMessage } from 'element-plus';
 import { Refresh } from '@element-plus/icons-vue';
 
@@ -230,6 +264,7 @@ const { t } = useI18n();
 const loading = ref(false);
 const savingRag = ref(false);
 const savingCompact = ref(false);
+const savingToolCall = ref(false);
 
 // 上下文压缩策略配置表单（前端扩展版本，包含 usePercentage 标记）
 interface CompactForm {
@@ -267,6 +302,11 @@ const ragForm = ref<KnowledgeRagConfig>({
   chunkSize: 1000,
   chunkOverlap: 200,
   executePath: ''
+});
+
+const toolCallForm = ref<ToolCallConfig>({
+  enablePersistResults: false,
+  persistResultSizeChars: 200
 });
 
 onMounted(() => {
@@ -314,6 +354,15 @@ const loadConfig = async () => {
           chunkSize: config.chunkSize ?? 1000,
           chunkOverlap: config.chunkOverlap ?? 200,
           executePath: config.executePath || ''
+        };
+      }
+
+      // 加载工具调用配置
+      if (res.data?.toolCallConfig) {
+        const config = res.data.toolCallConfig;
+        toolCallForm.value = {
+          enablePersistResults: config.enablePersistResults ?? false,
+          persistResultSizeChars: config.persistResultSizeChars ?? 200
         };
       }
     }
@@ -384,6 +433,27 @@ const saveRagConfig = async () => {
     savingRag.value = false;
   }
 };
+
+// 保存工具调用配置
+const saveToolCallConfig = async () => {
+  savingToolCall.value = true;
+  try {
+    const res = await configApi.update({
+      toolCallConfig: { ...toolCallForm.value }
+    });
+    if (res.success) {
+      ElMessage.success(t('common.save_success'));
+      await loadConfig();
+    } else {
+      ElMessage.error(t('common.save_failed'));
+    }
+  } catch (error) {
+    console.error('Failed to save tool call config:', error);
+    ElMessage.error(t('common.error'));
+  } finally {
+    savingToolCall.value = false;
+  }
+};
 </script>
 
 <style scoped>
@@ -433,7 +503,8 @@ const saveRagConfig = async () => {
 }
 
 .rag-form,
-.compact-form {
+.compact-form,
+.tool-call-form {
   padding: 8px 0;
 }
 

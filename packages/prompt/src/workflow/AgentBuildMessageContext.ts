@@ -1,5 +1,7 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { AgentUseModel, BaseMessage, CallUsage, ErrorMessage, IAgent, IAgentBuildMessageContext, ILogger, IMessageChannel, ISkill, IToolsManager, IWorkflowPromptContext, loggerId, MessageRole, MessageSession, OptionMessage, TokensUsage, toolsManagerId, UseModelContext } from "@xyxandwxx/common";
+import { AgentUseModel, BaseMessage, CallUsage, ErrorMessage, IAgent, IAgentBuildMessageContext, ILogger, IMessageChannel, ISkill, IToolsManager, IWorkflowPromptContext, loggerId, MessageRole, MessageSession, OptionMessage, TokensUsage, toolsManagerId, UseModelContext, PowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
+import path from "path";
+import fs from "fs";
 
 /**
  * 智能体构建消息上下文实现
@@ -94,6 +96,12 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
     private toolsManager: IToolsManager | undefined;
 
     /**
+     * 配置
+     */
+    @autoWired(powerClawConfigId)
+    private config: PowerClawConfig | undefined;
+
+    /**
      * 追加消息
      * @param message 消息
      */
@@ -137,14 +145,70 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
 
         if(agentTool) {
             const res = await agentTool.execute(this, args);
-            // todo 如果是 string, number, boolean 还有其他常量值，则直接转字符串返回，其他都使用 JSON.stringify 转换
+            // 将结果转换为字符串
+            let resultText: string;
             if(res === undefined || res == null) {
-                return '';
+                resultText = '';
+            } else {
+                resultText = typeof res === 'string' || typeof res === 'number' || typeof res === 'boolean' ? res.toString() : JSON.stringify(res);
             }
-            return typeof res === 'string' || typeof res === 'number' || typeof res === 'boolean' ? res.toString() : JSON.stringify(res);
+
+            // 工具结果持久化判断
+            resultText = await this.persistToolResultIfNeeded(toolName, args, resultText);
+            return resultText;
         }
 
         return JSON.stringify({ error: `工具 ${toolName} 不存在` });
+    }
+
+    /**
+     * 根据配置判断是否需要持久化工具调用结果
+     * @param toolName 工具名称
+     * @param args 工具参数
+     * @param resultText 工具结果文本
+     */
+    private async persistToolResultIfNeeded(toolName: string, args: Map<string, any>, resultText: string): Promise<string> {
+        const toolCallConfig = this.config?.toolCallConfig;
+        if (!toolCallConfig) {
+            return resultText;
+        }
+
+        // 检查是否启用持久化
+        const enablePersist = toolCallConfig.enablePersistResults ?? false;
+        if (!enablePersist) {
+            return resultText;
+        }
+
+        // 获取持久化字符数阈值，默认为 200
+        const persistThreshold = toolCallConfig.persistResultSizeChars ?? 200;
+
+        // 如果结果超过阈值，则持久化到本地文件
+        if (resultText.length > persistThreshold) {
+            try {
+                const timestamp = Date.now();
+                const toolResultDir = path.join(this.workspaceDir!, 'toolResult');
+
+                // 确保目录存在
+                await fs.promises.mkdir(toolResultDir, { recursive: true });
+
+                const filePath = path.join(toolResultDir, `${timestamp}.txt`);
+
+                // 构建持久化内容
+                const persistContent = [
+                    `工具: ${toolName}`,
+                    `时间: ${new Date(timestamp).toISOString()}`,
+                    `结果存放路径: ${filePath}`,
+                ].join('\n');
+
+                await fs.promises.writeFile(filePath, resultText, 'utf8');
+                this.logger?.info(`工具调用结果已持久化到: ${filePath}`);
+                return persistContent;
+            } catch (error) {
+                this.logger?.error(`工具结果持久化失败: ${error}`);
+                return resultText;
+            }
+        }
+        return resultText;
     }
 
     

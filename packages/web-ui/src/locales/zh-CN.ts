@@ -232,7 +232,13 @@ export default {
         min_messages_to_compact_tip: '避免对太少的历史消息进行无意义压缩',
         summary_prompt: '摘要提示词',
         summary_prompt_placeholder: '留空使用默认提示词',
-        summary_prompt_tip: '自定义生成摘要时使用的提示词，可使用 {messages} 占位符'
+        summary_prompt_tip: '自定义生成摘要时使用的提示词，可使用 {messages} 占位符',
+        tool_call_title: '工具调用配置',
+        tool_call_subtitle: '配置工具调用结果的持久化行为',
+        enable_persist_results: '启用结果持久化',
+        enable_persist_results_tip: '开启后，当工具调用结果超过指定字符数时将自动保存到本地文件',
+        persist_result_size_chars: '持久化字符阈值',
+        persist_result_size_chars_tip: '当工具调用结果超过此字符数时将保存到 workspaceDir/toolResult 目录下'
     },
     knowledge: {
         title: '知识库管理',
