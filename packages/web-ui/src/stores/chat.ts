@@ -188,12 +188,22 @@ export const useChatStore = defineStore('chat', () => {
         // 处理用户消息确认（后端已接收）
         transport.registerHandleMethod('onWeb/userMessage', (message: string, agentName: string) => {
             console.log('[Chat] User message confirmed:', message, 'agent:', agentName);
-            // 可以在这里更新消息状态，如"已发送"
+            // 更新最后一条用户消息的 agent 字段，以匹配后端实际处理的 agent
+            if (agentName) {
+                const lastMessage = messages.value[messages.value.length - 1];
+                if (lastMessage && lastMessage.type === 'user') {
+                    lastMessage.agent = agentName;
+                    console.log('[Chat] Updated user message agent to:', agentName);
+                }
+
+                // 确保该 agent 已添加到列表中
+                addAgent({ name: agentName, description: '' });
+            }
         });
 
         // 处理助手消息（流式接收）
         transport.registerHandleMethod('onWeb/assistantMessage', (message: string, agentName: string) => {
-            console.log('[Chat] Assistant message chunk:', message);
+            // console.log('[Chat] Assistant message chunk:', message);
 
             if (currentAssistantMessageIndex === null) {
                 // 开始新的助手消息
