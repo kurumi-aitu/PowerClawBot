@@ -5,3 +5,4 @@ test_data/
 .cache/
 __pycache__/
 .venv/
+.worktrees/
