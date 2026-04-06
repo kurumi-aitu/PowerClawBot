@@ -76,12 +76,12 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
     /**
      * 工具调用统计
      */
-    public toolUsage?: CallUsage;
+    public toolUsage?: CallUsage = new CallUsage();
 
     /**
      * 技能调用统计
      */
-    public skillUsage?: CallUsage;
+    public skillUsage?: CallUsage = new CallUsage();
 
     /**
      * 日志记录器
@@ -234,6 +234,21 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
         newContext.toolUsage = this.toolUsage;
         newContext.skillUsage = this.skillUsage;
 
+        return newContext;
+    }
+
+    /**
+     * 创建一个空的上下文
+     */
+    public forkEmptyContext(): IAgentBuildMessageContext {
+        const newContext = new AgentBuildMessageContext();
+        newContext.startTime = this.startTime;
+        newContext.session = this.session;
+        newContext.useModels = this.useModels;
+        newContext.workspaceDir = this.workspaceDir;
+        newContext.workflowPromptContext = this.workflowPromptContext;
+        newContext.toolUsage = this.toolUsage;
+        newContext.skillUsage = this.skillUsage;
         return newContext;
     }
 

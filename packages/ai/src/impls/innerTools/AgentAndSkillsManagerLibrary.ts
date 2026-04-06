@@ -1,6 +1,6 @@
 
 import { standaloneService } from "@xyxandwxx/autofac";
-import { ITools, IToolsLibrary, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager } from "@xyxandwxx/common";
+import { ITools, IToolsLibrary, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IAgent } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -230,9 +230,21 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     if (!knowledgeSlices || knowledgeSlices.length === 0) {
                         throw new Error("未找到相关知识");
                     }
+                    
+                    // 合并所有知识库内容
+                    const knowledgeContent = knowledgeSlices.map(slice => slice.content).join("\n");
+
+                    const queryContext = context.forkEmptyContext();
+                    queryContext.agent = {
+                        name: '整理知识内容',
+                        describe: '整理查询到的知识库内容，保存和当前用户查询相关的内容，去除不相关的内容',
+                        systemPrompt: '你是一个专业的知识整理助手，你的任务是根据用户查询，整理出和查询相关的内容，去除不相关的内容。',
+                    };
+
 
                     return {
                         success: true,
+                        knowledgeContent: knowledgeContent,
                         knowledgeSlices: knowledgeSlices.map(slice => ({
                             id: slice.id,
                             content: slice.content,

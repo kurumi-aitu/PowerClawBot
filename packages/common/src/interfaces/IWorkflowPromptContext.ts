@@ -119,6 +119,11 @@ export interface IAgentBuildMessageContext {
      * 获取可以拼接到模型上下文的消息列表
      */
     getModelContextMessages(): BaseMessage[];
+
+    /**
+     * 创建一个空的上下文
+     */
+    forkEmptyContext(): IAgentBuildMessageContext;
     
 }
 
