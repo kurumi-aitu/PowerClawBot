@@ -629,40 +629,52 @@ router.post('/import', (req: Request, res: Response, next: Function) => {
                 return;
             }
 
-            // 解析文件
-            const parsedContent = await FileParser.parseFile(filePath);
+            // 如果是 JSON 批量导入，需要解析文件内容
+            if (fileExt === '.json') {
+                try {
+                    const parsedContent = await FileParser.parseFile(filePath);
 
-            // 如果是 JSON 批量导入
-            if (fileExt === '.json' && Array.isArray(parsedContent)) {
-                const results = [];
-                for (const item of parsedContent) {
-                    try {
-                        const knowledgeData = {
-                            name: item.name,
-                            description: item.description || '',
-                            tags: Array.isArray(item.tags) ? item.tags : [],
-                            documentUrl: item.documentUrl || item.content || '',
-                            documentType: item.documentType || 'text'
-                        } as any;
-                        const created = await knowledgeManager?.addKnowledge(knowledgeData);
-                        results.push(created);
-                    } catch (error) {
-                        logger?.warn('[KnowledgeRoute] Failed to import item:', error);
+                    if (Array.isArray(parsedContent)) {
+                        const results = [];
+                        for (const item of parsedContent) {
+                            try {
+                                const knowledgeData = {
+                                    name: item.name,
+                                    description: item.description || '',
+                                    tags: Array.isArray(item.tags) ? item.tags : [],
+                                    documentUrl: item.documentUrl || item.content || '',
+                                    documentType: item.documentType || 'text'
+                                } as any;
+                                const created = await knowledgeManager?.addKnowledge(knowledgeData);
+                                results.push(created);
+                            } catch (error) {
+                                logger?.warn('[KnowledgeRoute] Failed to import item:', error);
+                            }
+                        }
+
+                        // 删除上传的 JSON 文件
+                        await fs.unlink(filePath);
+
+                        res.json({
+                            success: true,
+                            message: `Batch imported ${results.length} knowledge entries`,
+                            data: results
+                        });
+                        return;
                     }
+                } catch (error: any) {
+                    await fs.unlink(filePath);
+                    res.status(400).json({
+                        success: false,
+                        error: `Failed to parse JSON file: ${error.message}`
+                    });
+                    return;
                 }
-
-                // 删除上传的 JSON 文件
-                await fs.unlink(filePath);
-
-                res.json({
-                    success: true,
-                    message: `Batch imported ${results.length} knowledge entries`,
-                    data: results
-                });
-                return;
             }
 
-            // 单个文件导入
+            // 单个文件导入（pdf, docx, txt, md 等）
+            // 不需要在这里解析文件内容，只保存文件路径
+            // KnowledgeManager 会在添加知识时使用 fileContentExtractor 解析
             const relativePath = path.relative(process.cwd(), filePath);
             const knowledgeData = {
                 name: name || path.basename(req.file.originalname, fileExt),

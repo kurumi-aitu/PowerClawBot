@@ -61,6 +61,8 @@ export class FileParser {
 
     /**
      * 根据文件扩展名解析文件
+     * 注意：此方法主要用于 Gateway 的特殊操作（如 JSON 批量导入）
+     * 对于知识库文件内容提取，应该使用 RAG 模块的 fileContentExtractor
      * @param filePath - 文件路径
      * @returns 解析后的内容
      */
@@ -68,32 +70,26 @@ export class FileParser {
         const ext = path.extname(filePath).toLowerCase();
 
         switch (ext) {
+            case '.json':
+                // JSON 批量导入特殊处理
+                return await this.parseJsonFile(filePath);
+
             case '.txt':
             case '.md':
             case '.markdown':
+                // 文本文件可以在 gateway 层面简单读取
                 return await this.parseTextFile(filePath);
 
             case '.pdf':
+                // PDF 可以在 gateway 层面解析（用于预览等）
                 return await this.parsePdfFile(filePath);
 
-            case '.json':
-                return await this.parseJsonFile(filePath);
-
             // 对于其他支持的文件类型（docx, doc, xls, xlsx）
-            // 委托给 RAG 模块的 fileContentExtractor 处理
-            case '.docx':
-            case '.doc':
-            case '.xls':
-            case '.xlsx':
-                throw new Error(
-                    `File type ${ext} should be handled by the RAG module. ` +
-                    `This parser only handles simple file types for gateway operations.`
-                );
-
+            // 不应该在 gateway 层解析，应该由 RAG 模块的 KnowledgeManager 处理
             default:
                 throw new Error(
-                    `Unsupported file type: ${ext}. ` +
-                    `Supported types: ${supportedImportFileExtensions.join(', ')}`
+                    `File type ${ext} parsing is not supported in gateway layer. ` +
+                    `Please use RAG module's fileContentExtractor for content extraction.`
                 );
         }
     }
