@@ -32,6 +32,11 @@ export interface IKnowledgeManager {
     getKnowledge(knowledgeId : string) : Promise<IKnowledgeMate>;
 
     /**
+     * 获取知识库列表
+     */
+    getKnowledges(knowledgeIds : string[]) : Promise<IKnowledgeMate[]>;
+
+    /**
      * 查询知识库
      * @param query 查询字符串
      * @param knowledgeIds 可选，指定只查询某些知识库下的切片

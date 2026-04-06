@@ -77,6 +77,11 @@ export class Agent implements IAgent {
     public allowAllSkills?: boolean;
 
     /**
+     * 代理允许访问的知识库ID列表
+     */
+    public knowledgeIds?: string[];
+
+    /**
      * 代理目录
      */
     public baseDir: string;
@@ -179,6 +184,11 @@ export class Agent implements IAgent {
         agent.allowAllAgents = agentConfig.allowAllAgents ?? false;
         agent.allowAllTools = agentConfig.allowAllTools ?? true;
         agent.allowAllSkills = agentConfig.allowAllSkills ?? true;
+
+        // 加载知识库配置
+        if (agentConfig.knowledgeIds && Array.isArray(agentConfig.knowledgeIds)) {
+            agent.knowledgeIds = agentConfig.knowledgeIds;
+        }
 
         return agent;
     }

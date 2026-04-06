@@ -1,4 +1,4 @@
-import { agentManagerId, IAgentManager, IParamInfo, ISkillManager, IToolsManager, IWorkflowPromptContext, PowerClawConfig, powerClawConfigId, skillManagerId, ToolResultMessage } from "@xyxandwxx/common";
+import { agentManagerId, IAgentManager, IKnowledgeManager, IParamInfo, ISkillManager, IToolsManager, IWorkflowPromptContext, knowledgeManagerId, PowerClawConfig, powerClawConfigId, skillManagerId, ToolResultMessage } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@xyxandwxx/common";
 import { IModel } from "@xyxandwxx/common";
@@ -42,6 +42,12 @@ export class ModelAI implements IModel {
      */
     @autoWired(powerClawConfigId)
     private config: PowerClawConfig | undefined;
+
+    /**
+     * 知识库管理器
+     */
+    @autoWired(knowledgeManagerId)
+    private knowledgeManager: IKnowledgeManager | null = null;
 
     /**
      * 处理聊天消息 - 执行单次 API 调用
@@ -281,6 +287,7 @@ export class ModelAI implements IModel {
         const agents = await this.agentManager!.getSubAgents(agent);
         const skills = await this.skillManager!.getSkills(agent);
         const memoryContent = await agentContext.loadMemoryContent();
+        const knowledgeIds = agent.knowledgeIds || [];
 
         let prompt = `
 ${agent.systemPrompt}
@@ -310,6 +317,16 @@ ${agents.map(agent => `| ${agent?.name || ''} | ${agent?.describe || ''} |`).joi
 | 技能名称 | 能力描述 |
 | --- | --- |
 ${skills.map(skill => `| ${skill?.name || ''} | ${skill?.describe || ''} |`).join('\n')}
+`;
+        }
+
+        if(knowledgeIds && knowledgeIds.length > 0) {
+            const knowledgeInfos = await this.knowledgeManager!.getKnowledges(knowledgeIds);
+            prompt += `
+## 知识库列表
+| 知识库ID | 知识库名称 |
+| --- | --- |
+${knowledgeIds.map(id => `| ${id} | ${id} |`).join('\n')}
 `;
         }
 

@@ -538,28 +538,11 @@ export class KnowledgeManager implements IKnowledgeManager {
         }
     }
 
-    async listKnowledge(): Promise<IKnowledgeMate[]> {
-        // 初始化数据库
-        await this.init();
-
-        try {
-            const results = await (this.knowledgeTable! as any)
-                .query()
-                .limit(1000) // 限制返回数量
-                .toArray();
-
-            if (!results || results.length === 0) {
-                return [];
-            }
-
-            // 转换并按 updatedAt 降序排序
-            const knowledges = results.map((record: any) => this.parseKnowledgeRecord(record));
-            knowledges.sort((a: IKnowledgeMate, b: IKnowledgeMate) => b.updatedAt - a.updatedAt);
-
-            return knowledges;
-        } catch (error) {
-            throw new DatabaseError(`Failed to list knowledge: ${error}`);
-        }
+    /**
+     * 获取知识库列表
+     */
+    async getKnowledges(knowledgeIds: string[]): Promise<IKnowledgeMate[]> {
+       
     }
 
     async deleteKnowledge(knowledgeId: string): Promise<void> {
