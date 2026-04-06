@@ -11,5 +11,13 @@ export const modelsApi = {
 
     // 更新模型配置
     updateContext: (context: UseModelContext[]) =>
-        api.put<any, ApiResponse<UseModelContext[]>>('/models/context', context)
+        api.put<any, ApiResponse<UseModelContext[]>>('/models/context', context),
+
+    // 新增自定义模型
+    create: (model: Partial<ModelInfo>) =>
+        api.post<any, ApiResponse<ModelInfo>>('/models', model),
+
+    // 删除模型
+    delete: (modelId: string) =>
+        api.delete<any, ApiResponse<void>>(`/models/${modelId}`)
 };

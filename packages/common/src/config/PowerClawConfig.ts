@@ -6,6 +6,7 @@ import { KnowledgeRagConfig } from "./KnowledgeRagConfig";
 import { RuntimeInfo } from "./RuntimeInfo";
 import { ContextCompactStrategyConfig, defaultContextCompactStrategyConfig } from "./ContextCompactStrategyConfig";
 import { ToolCallConfig, defaultToolCallConfig } from "./ToolCallConfig";
+import { resetModelInfos, getBuiltinModelInfos, staticModelInfos } from "./StaticModelInfo";
 
 export class PowerClawConfig {
 
@@ -72,6 +73,9 @@ export class PowerClawConfig {
             this.loadConfig(configPath);
         }
 
+        // 加载自定义模型配置
+        this.loadCustomModels();
+
         this.systemRuntimeInfo = {
             /**
              * 主机名
@@ -132,6 +136,39 @@ export class PowerClawConfig {
             return path.join(os.homedir(), '.power-claw-bot');
         }
     }
+    /**
+     * 加载自定义模型配置
+     */
+    private loadCustomModels(): void {
+        const customModelsPath = path.join(this.rootDir, 'staticModel.json');
+
+        if (fs.existsSync(customModelsPath)) {
+            try {
+                const customModels = JSON.parse(fs.readFileSync(customModelsPath, 'utf8'));
+                if (Array.isArray(customModels)) {
+                    // 完全替换：清空现有模型，使用文件中的模型列表
+                    resetModelInfos(customModels);
+                }
+            } catch (error) {
+                // 读取失败，使用内置默认模型并写入文件
+                resetModelInfos(getBuiltinModelInfos());
+                this.saveCustomModels();
+            }
+        } else {
+            // 文件不存在，使用内置默认模型并写入文件
+            resetModelInfos(getBuiltinModelInfos());
+            this.saveCustomModels();
+        }
+    }
+
+    /**
+     * 保存自定义模型配置
+     */
+    public saveCustomModels(): void {
+        const customModelsPath = path.join(this.rootDir, 'staticModel.json');
+        fs.writeFileSync(customModelsPath, JSON.stringify(staticModelInfos, null, 2), 'utf8');
+    }
+
     /**
      * 保存配置文件
      */

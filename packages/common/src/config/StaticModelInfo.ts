@@ -1,6 +1,7 @@
 import { ModelInfo } from "@/config/ModelInfo";
 
-export const staticModelInfos : ModelInfo[] = [
+// 保存原始内置模型列表（用于判断是否可删除）
+const builtinModelInfos: ModelInfo[] = [
     // deepseek 模型
     {
         id: 'deepseek-chat',
@@ -92,8 +93,59 @@ export const staticModelInfos : ModelInfo[] = [
         reasoning: false,
         maxContextTokenLength: 256000
     }
-]
+];
 
+// 将静态模型列表初始化为内置模型的副本
+export let staticModelInfos: ModelInfo[] = [...builtinModelInfos];
+
+/**
+ * 检查是否为内置模型
+ */
+export function isBuiltinModel(modelId: string): boolean {
+    return builtinModelInfos.some(m => m.id === modelId);
+}
+
+/**
+ * 获取内置模型列表（用于初始化）
+ */
+export function getBuiltinModelInfos(): ModelInfo[] {
+    return [...builtinModelInfos];
+}
+
+/**
+ * 添加自定义模型
+ */
+export function addCustomModel(model: ModelInfo): void {
+    // 检查是否已存在
+    if (!staticModelInfos.find(m => m.id === model.id)) {
+        staticModelInfos.push(model);
+    }
+}
+
+/**
+ * 删除自定义模型（不允许删除内置模型）
+ */
+export function removeCustomModel(modelId: string): boolean {
+    // 不允许删除内置模型
+    if (isBuiltinModel(modelId)) {
+        return false;
+    }
+
+    const index = staticModelInfos.findIndex(m => m.id === modelId);
+    if (index !== -1) {
+        staticModelInfos.splice(index, 1);
+        return true;
+    }
+    return false;
+}
+
+/**
+ * 重置模型列表（完全替换）
+ */
+export function resetModelInfos(models: ModelInfo[]): void {
+    staticModelInfos.length = 0;
+    staticModelInfos.push(...models);
+}
 
 /**
  * 获取模型信息

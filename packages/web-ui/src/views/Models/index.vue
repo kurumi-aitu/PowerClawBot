@@ -5,10 +5,16 @@
         <h2>{{ t('models.title') }}</h2>
         <p class="subtitle">{{ t('models.subtitle') }}</p>
       </div>
-      <el-button @click="loadData" :loading="loading">
-        <el-icon><Refresh /></el-icon>
-        {{ t('common.refresh') }}
-      </el-button>
+      <div class="header-actions">
+        <el-button type="primary" @click="showCreateDialog = true">
+          <el-icon><Plus /></el-icon>
+          {{ t('models.add_model') }}
+        </el-button>
+        <el-button @click="loadData" :loading="loading">
+          <el-icon><Refresh /></el-icon>
+          {{ t('common.refresh') }}
+        </el-button>
+      </div>
     </div>
 
     <el-skeleton :loading="loading" animated :count="6">
@@ -27,12 +33,24 @@
                 <h3 class="model-name">{{ model.id }}</h3>
                 <span class="model-company">{{ model.companyName }}</span>
               </div>
-              <el-tag v-if="isConfigured(model.id)" type="success" size="small">
-                {{ t('models.configured') }}
-              </el-tag>
-              <el-tag v-else type="info" size="small">
-                {{ t('models.not_configured') }}
-              </el-tag>
+              <div class="model-actions">
+                <el-tag v-if="isConfigured(model.id)" type="success" size="small">
+                  {{ t('models.configured') }}
+                </el-tag>
+                <el-tag v-else type="info" size="small">
+                  {{ t('models.not_configured') }}
+                </el-tag>
+                <!-- 只有非内置模型才显示删除按钮 -->
+                <el-button
+                  v-if="!isBuiltinModel(model.id)"
+                  type="danger"
+                  size="small"
+                  text
+                  @click.stop="handleDelete(model.id)"
+                >
+                  <el-icon><Delete /></el-icon>
+                </el-button>
+              </div>
             </div>
 
             <p class="model-description">{{ model.description || t('models.no_description') }}</p>
@@ -137,6 +155,65 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- Create Model Dialog -->
+    <el-dialog
+      v-model="showCreateDialog"
+      :title="t('models.add_model')"
+      width="600px"
+      :close-on-click-modal="false"
+    >
+      <el-form :model="createForm" label-width="150px" :rules="createRules" ref="createFormRef">
+        <el-form-item :label="t('models.model_id')" prop="id">
+          <el-input v-model="createForm.id" :placeholder="t('models.id_placeholder')" />
+        </el-form-item>
+
+        <el-form-item :label="t('models.company_name')" prop="companyName">
+          <el-input v-model="createForm.companyName" />
+        </el-form-item>
+
+        <el-form-item :label="t('models.vendor')" prop="vendor">
+          <el-input v-model="createForm.vendor" />
+        </el-form-item>
+
+        <el-form-item :label="t('models.model_name')" prop="modelName">
+          <el-input v-model="createForm.modelName" />
+        </el-form-item>
+
+        <el-form-item :label="t('models.description')" prop="description">
+          <el-input v-model="createForm.description" type="textarea" :rows="3" />
+        </el-form-item>
+
+        <el-form-item :label="t('models.base_url')" prop="baseUrl">
+          <el-input v-model="createForm.baseUrl" placeholder="https://api.example.com" />
+        </el-form-item>
+
+        <el-form-item :label="t('models.supports')" prop="supports">
+          <el-checkbox-group v-model="createForm.supports">
+            <el-checkbox label="text">Text</el-checkbox>
+            <el-checkbox label="image">Image</el-checkbox>
+            <el-checkbox label="document">Document</el-checkbox>
+          </el-checkbox-group>
+        </el-form-item>
+
+        <el-form-item :label="t('models.reasoning')">
+          <el-switch v-model="createForm.reasoning" />
+        </el-form-item>
+
+        <el-form-item :label="t('models.max_tokens')" prop="maxContextTokenLength">
+          <el-input-number v-model="createForm.maxContextTokenLength" :min="1000" :step="1000" />
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="showCreateDialog = false">
+          {{ t('common.cancel') }}
+        </el-button>
+        <el-button type="primary" @click="handleCreate" :loading="creating">
+          {{ t('common.create') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -146,8 +223,9 @@ import { useI18n } from 'vue-i18n';
 import { modelsApi } from '../../api/models';
 import { configApi } from '../../api/config';
 import type { ModelInfo, UseModelContext, PowerClawConfig } from '@xyxandwxx/common';
-import { ElMessage } from 'element-plus';
-import { Refresh, Plus } from '@element-plus/icons-vue';
+import { isBuiltinModel as checkIsBuiltinModel } from '@xyxandwxx/common';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { Refresh, Plus, Delete } from '@element-plus/icons-vue';
 
 const { t } = useI18n();
 
@@ -156,8 +234,11 @@ const config = ref<PowerClawConfig | null>(null);
 const selectedModel = ref<ModelInfo | null>(null);
 const dialogVisible = ref(false);
 const showAddKeyDialog = ref(false);
+const showCreateDialog = ref(false);
 const loading = ref(false);
 const saving = ref(false);
+const creating = ref(false);
+const createFormRef = ref();
 
 const configForm = ref({
   temperature: 0.7
@@ -166,6 +247,30 @@ const configForm = ref({
 const newKeyForm = ref({
   apiKey: ''
 });
+
+const createForm = ref({
+  id: '',
+  companyName: '',
+  vendor: '',
+  modelName: '',
+  description: '',
+  baseUrl: '',
+  supports: ['text'] as ('text' | 'image' | 'document')[],
+  reasoning: false,
+  maxContextTokenLength: 128000
+});
+
+const createRules = computed(() => ({
+  id: [{ required: true, message: t('models.id_required'), trigger: 'blur' }],
+  companyName: [{ required: true, message: t('models.company_required'), trigger: 'blur' }],
+  vendor: [{ required: true, message: t('models.vendor_required'), trigger: 'blur' }],
+  modelName: [{ required: true, message: t('models.model_name_required'), trigger: 'blur' }],
+  baseUrl: [
+    { required: true, message: t('models.base_url_required'), trigger: 'blur' }
+  ],
+  supports: [{ type: 'array', min: 1, message: t('models.supports_required'), trigger: 'change' }],
+  maxContextTokenLength: [{ required: true, message: t('models.max_tokens_required'), trigger: 'blur' }]
+}));
 
 const modelConfig = computed(() => {
   if (!selectedModel.value || !config.value?.useModelContext) return null;
@@ -300,6 +405,68 @@ const saveConfig = async () => {
     ElMessage.error(t('common.error'));
   } finally {
     saving.value = false;
+  }
+};
+
+const isBuiltinModel = (modelId: string): boolean => {
+  return checkIsBuiltinModel(modelId);
+};
+
+const handleCreate = async () => {
+  if (!createFormRef.value) return;
+
+  await createFormRef.value.validate(async (valid: boolean) => {
+    if (!valid) return;
+
+    creating.value = true;
+    try {
+      const res = await modelsApi.create(createForm.value);
+      if (res.success) {
+        ElMessage.success(t('models.create_success'));
+        showCreateDialog.value = false;
+        createFormRef.value.resetFields();
+        await loadData();
+      } else {
+        ElMessage.error(t('models.create_failed'));
+      }
+    } catch (error) {
+      console.error('Failed to create model:', error);
+      ElMessage.error(t('common.error'));
+    } finally {
+      creating.value = false;
+    }
+  });
+};
+
+const handleDelete = async (modelId: string) => {
+  // 双重检查：不允许删除内置模型
+  if (isBuiltinModel(modelId)) {
+    ElMessage.warning(t('models.cannot_delete_builtin'));
+    return;
+  }
+
+  try {
+    await ElMessageBox.confirm(
+      t('models.delete_confirm'),
+      t('common.warning'),
+      {
+        type: 'warning',
+        confirmButtonText: t('common.confirm'),
+        cancelButtonText: t('common.cancel')
+      }
+    );
+
+    const res = await modelsApi.delete(modelId);
+    if (res.success) {
+      ElMessage.success(t('models.delete_success'));
+      await loadData();
+    } else {
+      ElMessage.error(t('models.delete_failed'));
+    }
+  } catch (error) {
+    if (error === 'cancel') return;
+    console.error('Failed to delete model:', error);
+    ElMessage.error(t('common.error'));
   }
 };
 </script>
@@ -438,5 +605,16 @@ const saveConfig = async () => {
   margin: 8px 0 0 0;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+
+.header-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.model-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 </style>
