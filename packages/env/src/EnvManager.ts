@@ -55,7 +55,6 @@ export class EnvManager implements IProcessEnvManager {
         if (!this.config) {
             throw new Error('PowerClawConfig is not initialized');
         }
-        this.logger?.debug('EnvManager initialized with config:', this.config);
 
         const envDir = path.join(this.config!.rootDir, 'envs');
 

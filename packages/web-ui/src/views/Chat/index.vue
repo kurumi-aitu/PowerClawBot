@@ -17,20 +17,15 @@
           />
         </el-select>
       </div>
-      <div class="connection-status" :class="{ connected: chatStore.isConnected }">
-        <el-tag :type="chatStore.isConnected ? 'success' : 'danger'" size="small">
-          {{ chatStore.isConnected ? t('chat.connected') : t('chat.disconnected') }}
-        </el-tag>
-      </div>
     </div>
 
     <!-- Messages Area -->
     <div class="messages-area" ref="messagesContainer">
-      <div v-if="chatStore.messages.length === 0" class="empty-state">
+      <div v-if="filteredMessages.length === 0" class="empty-state">
         <el-empty :description="t('chat.empty_message')" />
       </div>
       <div
-        v-for="(msg, index) in chatStore.messages"
+        v-for="(msg, index) in filteredMessages"
         :key="msg.id || index"
         :class="['message-wrapper', msg.type]"
       >
@@ -118,6 +113,25 @@ const md = new MarkdownIt({
   typographer: true
 });
 
+// 根据当前选中的智能体过滤消息
+const filteredMessages = computed(() => {
+  if (!chatStore.currentAgent) {
+    return chatStore.messages;
+  }
+  return chatStore.messages.filter(msg => {
+    // 用户消息显示给所有智能体
+    if (msg.type === 'user') {
+      return true;
+    }
+    // 助手消息只显示对应智能体的
+    if (msg.type === 'assistant') {
+      return msg.agent === chatStore.currentAgent;
+    }
+    // 系统消息和错误消息显示给所有智能体
+    return true;
+  });
+});
+
 // 监听消息变化，自动滚动到底部
 watch(() => chatStore.messages.length, () => {
   scrollToBottom();
@@ -126,6 +140,11 @@ watch(() => chatStore.messages.length, () => {
 watch(() => chatStore.messages, () => {
   scrollToBottom();
 }, { deep: true });
+
+// 监听智能体切换，自动滚动到底部
+watch(() => chatStore.currentAgent, () => {
+  scrollToBottom();
+});
 
 // 监听认证错误码，自动跳转到登录页
 watch(() => chatStore.authErrorCode, (code) => {
@@ -257,9 +276,22 @@ const getMessageLabel = (msg: ChatMessage) => {
   width: 200px;
 }
 
-.connection-status {
-  display: flex;
-  align-items: center;
+.agent-selector :deep(.el-input__wrapper) {
+  border-radius: 16px;
+  border: 2px solid var(--el-border-color);
+  padding: 8px 16px;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+}
+
+.agent-selector:hover :deep(.el-input__wrapper) {
+  border-color: var(--el-color-primary-light-5);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.agent-selector :deep(.el-input__wrapper.is-focus) {
+  border-color: var(--el-color-primary);
+  box-shadow: 0 0 0 2px var(--el-color-primary-light-8);
 }
 
 /* Messages Area Styles */
