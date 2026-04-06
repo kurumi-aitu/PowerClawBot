@@ -90,12 +90,72 @@ export class CommandMessageHandle implements IHandleCommandMessage {
      * @param context 工作流上下文
      */
     private async handleCheckAgentCommand(agentName: string, context: IAgentBuildMessageContext) {
-        const agent = this.agentManager?.getAgent(agentName);
+        const agent = await this.agentManager?.getAgent(agentName);
         if (!agent) {
             await context.messageChannel!.assistantMessage(`子agent ${agentName} 不存在`, context.agent!);
             return;
         }
-        
+
+        let markdown = `# Agent 信息: ${agent.name}\n\n`;
+        markdown += `**描述:** ${agent.describe}\n\n`;
+
+        // 展示子 Agents
+        markdown += `## 子 Agents\n\n`;
+        if (agent.subAgents && agent.subAgents.length > 0) {
+            markdown += `| 子Agent名称 |\n`;
+            markdown += `|------------|\n`;
+            for (const subAgent of agent.subAgents) {
+                markdown += `| ${subAgent} |\n`;
+            }
+        } else if(agent.allowAllAgents) {
+            markdown += `*允许所有子Agent*\n`;
+        } else {
+            markdown += `*暂无子Agent*\n`;
+        }
+        markdown += `\n`;
+
+        // 展示 Skills
+        markdown += `## 技能 (Skills)\n\n`;
+        if (agent.skills && agent.skills.length > 0) {
+            markdown += `| 技能名称 |\n`;
+            markdown += `|----------|\n`;
+            for (const skill of agent.skills) {
+                markdown += `| ${skill} |\n`;
+            }
+        } else if(agent.allowAllSkills) {
+            markdown += `*允许所有技能*\n`;
+        } else {
+            markdown += `*暂无技能*\n`;
+        }
+        markdown += `\n`;
+
+        // 展示 Tools
+        markdown += `## 工具 (Tools)\n\n`;
+        if (agent.tools && agent.tools.length > 0) {
+            markdown += `| 工具名称 |\n`;
+            markdown += `|----------|\n`;
+            for (const tool of agent.tools) {
+                markdown += `| ${tool} |\n`;
+            }
+        } else if(agent.allowAllTools) {
+            markdown += `*允许所有工具*\n`;
+        } else {
+            markdown += `*暂无工具*\n`;
+        }
+        markdown += `\n`;
+
+        // 展示知识库
+        if (agent.knowledgeIds && agent.knowledgeIds.length > 0) {
+            markdown += `## 知识库 (Knowledge)\n\n`;
+            markdown += `| 知识库ID |\n`;
+            markdown += `|----------|\n`;
+            for (const knowledgeId of agent.knowledgeIds) {
+                markdown += `| ${knowledgeId} |\n`;
+            }
+            markdown += `\n`;
+        }
+
+        await context.messageChannel!.assistantMessage(markdown, context.agent!);
     }
 
     /**

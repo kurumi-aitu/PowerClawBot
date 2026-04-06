@@ -164,18 +164,18 @@ export class AgentRuntime implements IAgentRuntime {
                 // 调用模型进行单次对话
                 const assistant = await model.chat(agentContext);
                 agentContext.appendMessage(assistant);
-                this.logger?.debug(`[MessageEngineContext] API调用完成，助手响应长度: ${assistant.content?.length || 0}`);
+                // this.logger?.debug(`[MessageEngineContext] API调用完成，助手响应长度: ${assistant.content?.length || 0}`);
 
                 // 处理工具调用
-                this.logger?.debug(`[MessageEngineContext] 检查是否有工具调用，工具数量: ${assistant.toolCalls?.length || 0}`);
+                // this.logger?.debug(`[MessageEngineContext] 检查是否有工具调用，工具数量: ${assistant.toolCalls?.length || 0}`);
                 const hasToolCalls = await this.callFunctions(agentContext, assistant);
                 agentContext.messageChannel?.onceDone(agentContext.agent!);
                 if (!hasToolCalls) {
-                    this.logger?.debug(`[MessageEngineContext] 没有工具调用，退出对话循环`);
+                    // this.logger?.debug(`[MessageEngineContext] 没有工具调用，退出对话循环`);
                     break;
                 }
 
-                this.logger?.debug(`[MessageEngineContext] 存在工具调用，继续下一轮对话`);
+                // this.logger?.debug(`[MessageEngineContext] 存在工具调用，继续下一轮对话`);
             }
 
             return agentContext.messages[agentContext.messages.length - 1];
@@ -204,45 +204,45 @@ export class AgentRuntime implements IAgentRuntime {
             this.logger?.debug(`[MessageEngineContext] 开始执行工具调用，工具数量: ${assistant.toolCalls.length}`);
             for (let i = 0; i < assistant.toolCalls.length; i++) {
                 const toolCall = assistant.toolCalls[i];
-                this.logger?.debug(`[MessageEngineContext] 执行工具 ${i + 1}/${assistant.toolCalls.length}: ${toolCall.name}`);
                 try {
                     // 解析工具参数
-                    this.logger?.debug(`[MessageEngineContext] 解析工具参数: ${toolCall.arguments}`);
                     const args = JSON.parse(toolCall.arguments);
                     const argsMap = new Map<string, any>();
                     for (const [key, value] of Object.entries(args)) {
                         argsMap.set(key, value);
                     }
 
-                    // 调用工具前的Markdown提示
-                    if (agentContext.messageChannel) {
-                        const toolCallMessage = "\n### 🔧 工具调用\n**工具名称:** " + toolCall.name + "\n**参数:**\n```json\n" + JSON.stringify(args, null, 2) + "\n```\n";
-                        await agentContext.messageChannel.assistantMessage(toolCallMessage, agentContext.agent!);
-                    }
+                    // // 调用工具前的Markdown提示
+                    // if (agentContext.messageChannel) {
+                    //     const toolCallMessage = "\n### 🔧 工具调用\n**工具名称:** " + toolCall.name + "\n**参数:**\n```json\n" + JSON.stringify(args, null, 2) + "\n```\n";
+                    //     await agentContext.messageChannel.assistantMessage(toolCallMessage, agentContext.agent!);
+                    // }
 
                     // 调用工具
                     this.logger?.debug(`[MessageEngineContext] 开始调用工具: ${toolCall.name}`);
                     const toolResult = await agentContext.callTool(toolCall.name, argsMap);
+                    agentContext.toolUsage?.addSuccess(toolCall.name);
                     this.logger?.debug(`[MessageEngineContext] 工具调用成功，结果: `, toolResult, typeof toolResult);
 
-                    // 工具执行后的Markdown结果
-                    if (agentContext.messageChannel) {
-                        const toolResultMessage = "\n### 📝 工具执行结果\n<details>\n<summary>点击展开查看结果</summary>\n\n" + toolResult + "\n\n</details>\n";
-                        await agentContext.messageChannel.assistantMessage(toolResultMessage, agentContext.agent!);
-                    }
+                    // // 工具执行后的Markdown结果
+                    // if (agentContext.messageChannel) {
+                    //     const toolResultMessage = "\n### 📝 工具执行结果\n<details>\n<summary>点击展开查看结果</summary>\n\n" + toolResult + "\n\n</details>\n";
+                    //     await agentContext.messageChannel.assistantMessage(toolResultMessage, agentContext.agent!);
+                    // }
 
                     // 创建工具结果消息
                     const toolMessage = new ToolResultMessage(toolCall.id, toolResult);
                     agentContext.appendMessage(toolMessage);
                 } catch (error : any) {
+                    agentContext.toolUsage?.addFail(toolCall.name);
                     const errorMessage = error instanceof Error ? error.message : JSON.stringify(error);
                     this.logger?.error(`[MessageEngineContext] 工具 ${toolCall.name} 执行失败: ${errorMessage}`);
 
-                    // 工具执行错误的Markdown提示
-                    if (agentContext.messageChannel) {
-                        const errorMessageText = "\n### ❌ 工具执行错误\n**工具名称:** " + toolCall.name + "\n**错误信息:**\n```\n" + errorMessage + "\n```\n";
-                        await agentContext.messageChannel.assistantMessage(errorMessageText, agentContext.agent!);
-                    }
+                    // // 工具执行错误的Markdown提示
+                    // if (agentContext.messageChannel) {
+                    //     const errorMessageText = "\n### ❌ 工具执行错误\n**工具名称:** " + toolCall.name + "\n**错误信息:**\n```\n" + errorMessage + "\n```\n";
+                    //     await agentContext.messageChannel.assistantMessage(errorMessageText, agentContext.agent!);
+                    // }
 
                     // 创建错误消息
                     const toolMessage = new ToolResultMessage(toolCall.id, "Error: " + errorMessage);
@@ -255,7 +255,6 @@ export class AgentRuntime implements IAgentRuntime {
             this.logger?.debug(`[MessageEngineContext] 所有工具调用完成`);
             return true;
         }
-        this.logger?.debug(`[MessageEngineContext] 没有工具需要调用`);
         return false;
     }
 

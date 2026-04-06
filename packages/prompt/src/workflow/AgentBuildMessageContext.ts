@@ -133,7 +133,7 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
     async callTool(toolName: string, args: Map<string, any>): Promise<string> {
         const tools = await this.toolsManager!.getTools(this.agent!);
         if(!tools) {
-            return `未找到工具 : ${toolName}`;
+            throw new Error(`未找到工具 : ${toolName}`);
         }
         // 首先在 agent 的工具中查找
         let agentTool = tools.find(tool => tool.name === toolName);

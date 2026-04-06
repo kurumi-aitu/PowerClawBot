@@ -132,9 +132,10 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     // 从技能管理器获取技能
                     const skill = await this.skillManager.getSkill(skillName);
                     if (!skill) {
+                        context.skillUsage?.addFail(skillName);
                         throw new Error(`技能不存在: ${skillName}`);
                     }
-
+                    context.skillUsage?.addSuccess(skillName);
                     // 加载技能到上下文
                     context.skill = skill;
                     return { success: true, message: `技能加载成功: ${skillName}` };
