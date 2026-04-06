@@ -59,5 +59,11 @@ export interface IAgentManager {
      */
     getSubAgents(agent : string | IAgent) : Promise<IAgent[]>;
 
+    /**
+     * 获取智能体的记忆文件内容
+     * @param agent 智能体名称或实例
+     * @param agentWorkspace 智能体的工作空间
+     */
+    getAgentMemory(agent : string | IAgent, agentWorkspace : string) : Promise<string>;
 }
 

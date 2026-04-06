@@ -1,6 +1,8 @@
 
 import { standaloneService } from "@xyxandwxx/autofac";
-import { ITools, IToolsLibrary, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime } from "@xyxandwxx/common";
+import { ITools, IToolsLibrary, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager } from "@xyxandwxx/common";
+import fs from "node:fs/promises";
+import path from "node:path";
 
 
 /**
@@ -46,17 +48,78 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
      */
     public tools: ITools[];
 
-    constructor(private skillManager: ISkillManager, private agentManager: IAgentManager) {
+    /**
+     * 特殊工具：运行智能体
+     */
+    public runAgent: ITools;
+
+    /**
+     * 特殊工具：加载技能
+     */
+    public loadSkill: ITools;
+
+    /**
+     * 特殊工具：加载技能资源
+     */
+    public loadSkillResource: ITools;
+
+    /**
+     * 特殊工具：加载技能脚本
+     */
+    public loadSkillScript: ITools;
+
+    /**
+     * 特殊工具：加载智能体记忆缓存
+     */
+    public loadAgentMemory: ITools;
+
+    /**
+     * 特殊工具：加载智能体知识库
+     */
+    public loadAgentKnowledge: ITools;
+
+    constructor(
+        private skillManager: ISkillManager,
+        private agentManager: IAgentManager,
+        private knowledgeManager: IKnowledgeManager
+    ) {
+        const specialTools = this.initializeSpecialTools();
+        this.runAgent = specialTools.runAgent;
+        this.loadSkill = specialTools.loadSkill;
+        this.loadSkillResource = specialTools.loadSkillResource;
+        this.loadSkillScript = specialTools.loadSkillScript;
+        this.loadAgentMemory = specialTools.loadAgentMemory;
+        this.loadAgentKnowledge = specialTools.loadAgentKnowledge;
         this.tools = this.initializeTools();
     }
 
     /**
-     * 初始化工具列表
+     * 初始化特殊工具
      */
-    private initializeTools(): ITools[] {
-        return [
-            // 1. 加载技能工具
-            new AgentAndSkillsTool(
+    private initializeSpecialTools() {
+        return {
+            // 运行代理工具
+            runAgent: new AgentAndSkillsTool(
+                "runAgent",
+                "根据智能体名称运行智能体代理，指定一个智能体代理来完成指定任务，返回智能体的回复",
+                [
+                    { name: "agentName", type: "string", description: "要运行的智能体名称", required: true },
+                    { name: "message", type: "string", description: "需要智能体执行的任务描述，要包含任务的所有必要信息", required: true }
+                ],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const agentName = args.get("agentName");
+
+                    const agentContext = await context.workflowPromptContext?.loadAgentContext(agentName);
+                    if (!agentContext) {
+                        return { success: false, message: `代理不存在: ${agentName}` };
+                    }
+                    return (await standaloneService.get<IAgentRuntime>(agentRuntimeId).runAgent(agentContext, args.get("message") as string)).content;
+                }
+            ),
+
+            // 加载技能工具
+            loadSkill: new AgentAndSkillsTool(
                 "loadSkill",
                 "根据技能名称加载技能到当前上下文，使技能可用",
                 [
@@ -65,44 +128,127 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 this,
                 async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
                     const skillName = args.get("skillName");
-                    try {
-                        // 从技能管理器获取技能
-
-                        const skill = await this.skillManager.getSkill(skillName);
-                        if (!skill) {
-                            return { success: false, message: `技能不存在: ${skillName}` };
-                        }
-
-                        // 加载技能到上下文
-                        context.skill = skill;
-                        return { success: true, message: `技能加载成功: ${skillName}` };
-                    } catch (error: any) {
-                        return { success: false, message: `技能加载失败: ${error.message}` };
+                    // 从技能管理器获取技能
+                    const skill = await this.skillManager.getSkill(skillName);
+                    if (!skill) {
+                        throw new Error(`技能不存在: ${skillName}`);
                     }
+
+                    // 加载技能到上下文
+                    context.skill = skill;
+                    return { success: true, message: `技能加载成功: ${skillName}` };
                 }
             ),
 
-            // 2. 运行代理工具
-            new AgentAndSkillsTool(
-                "runAgent",
-                "根据智能体名称运行智能体代理，指定一个智能体代理来完成指定任务，返回智能体的回复",
+            // 加载技能资源工具
+            loadSkillResource: new AgentAndSkillsTool(
+                "loadSkillResource",
+                "加载当前技能的资源文件内容",
                 [
-                    { name: "agentName", type: "string", description: "要运行的智能体名称", required: true },
-                    { name: "message", type: "string", description: "要发送给智能体的消息", required: true }
+                    { name: "resourcePath", type: "string", description: "资源文件的相对路径", required: true }
                 ],
                 this,
                 async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const agentName = args.get("agentName");
-                    
-                    const agentContext = await context.workflowPromptContext?.loadAgentContext(agentName);
-                    if (!agentContext) {
-                        return { success: false, message: `代理不存在: ${agentName}` };
+                    const resourcePath = args.get("resourcePath");
+                    if (!context.skill) {
+                        throw new Error("当前上下文中没有加载技能");
                     }
-                    return (await standaloneService.get<IAgentRuntime>(agentRuntimeId).runAgent(agentContext, args.get("message") as string)).content;
+
+                    // 调用技能的 loadResource 方法
+                    const content = await context.skill.loadResource(resourcePath);
+                    return { success: true, content };
                 }
             ),
-            
-        ];
+
+            // 加载技能脚本工具
+            loadSkillScript: new AgentAndSkillsTool(
+                "loadSkillScript",
+                "加载当前技能的脚本文件内容",
+                [
+                    { name: "scriptPath", type: "string", description: "脚本文件的相对路径", required: true }
+                ],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const scriptPath = args.get("scriptPath");
+                    if (!context.skill) {
+                        throw new Error("当前上下文中没有加载技能");
+                    }
+
+                    // 调用技能的 loadScript 方法
+                    const content = await context.skill.loadScript(scriptPath);
+                    return { success: true, content };
+                }
+            ),
+
+            // 加载智能体记忆缓存工具
+            loadAgentMemory: new AgentAndSkillsTool(
+                "loadAgentMemory",
+                "加载当前智能体的记忆缓存内容",
+                [],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    if (!context.workspaceDir) {
+                        throw new Error("当前上下文中没有工作空间目录");
+                    }
+
+                    // 智能体记忆缓存文档存放位置是 workspaceDir/memory.md
+                    const memoryPath = path.join(context.workspaceDir, "memory.md");
+
+                    // 检查文件是否存在
+                    await fs.access(memoryPath);
+
+                    // 读取记忆内容
+                    const content = await fs.readFile(memoryPath, "utf-8");
+                    return { success: true, content };
+                }
+            ),
+
+            // 加载智能体知识库工具
+            loadAgentKnowledge: new AgentAndSkillsTool(
+                "loadAgentKnowledge",
+                "根据查询内容加载当前智能体可访问的知识库内容",
+                [
+                    { name: "query", type: "string", description: "需要查询的内容，这个参数必须简洁明了包含关键信息", required: true },
+                    { name: "knowledgeIds", type: "array", description: "要查询的知识库ID列表", required: false }
+                ],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const query = args.get("query");
+                    if (!context.agent) {
+                        throw new Error("当前上下文中没有智能体");
+                    }
+
+                    // 从智能体中获取 knowledgeIds
+                    const knowledgeIds = args.get("knowledgeIds") as string[] || context.agent.knowledgeIds;
+                    if (!knowledgeIds || knowledgeIds.length === 0) {
+                        throw new Error("当前智能体没有配置知识库访问权限");
+                    }
+
+                    // 使用 knowledgeManager 查询知识库
+                    const knowledgeSlices = await this.knowledgeManager.queryKnowledges(query, knowledgeIds);
+
+                    if (!knowledgeSlices || knowledgeSlices.length === 0) {
+                        throw new Error("未找到相关知识");
+                    }
+
+                    return {
+                        success: true,
+                        knowledgeSlices: knowledgeSlices.map(slice => ({
+                            id: slice.id,
+                            content: slice.content,
+                            knowledgeId: slice.knowledgeId
+                        }))
+                    };
+                }
+            )
+        };
+    }
+
+    /**
+     * 初始化工具列表
+     */
+    private initializeTools(): ITools[] {
+        return [];
     }
 
     /**

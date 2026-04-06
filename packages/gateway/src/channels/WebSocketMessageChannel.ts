@@ -1,6 +1,6 @@
-import { IAgent, IMessageChannel, IMessageEngineContext, ILogger, messageEngineContextId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId } from "@xyxandwxx/common";
+import { IAgent, IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId, IAgentRuntime } from "@xyxandwxx/common";
 import { WebSocket } from 'ws';
-import { standaloneService } from "@xyxandwxx/autofac";
+import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import { verifyToken } from '../utils/auth';
 import { WebTransportServer } from "./transport/WsTransport";
 import { BaseController, RequestAttribute } from "@xyxandwxx/transport";
@@ -24,7 +24,8 @@ export class WebSocketMessageChannel implements IMessageChannel {
     /**
      * 消息引擎上下文
      */
-    private messageEngineContext: IMessageEngineContext | undefined;
+    @autoWired(agentRuntimeId)
+    private agentRuntime: IAgentRuntime | undefined;
 
     /**
      * 上下文管理器
@@ -53,7 +54,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
     constructor(ws: WebSocket, token: string, sessionId?: string) {
         this.logger = standaloneService.get<ILogger>(loggerId);
-        this.messageEngineContext = standaloneService.get<IMessageEngineContext>(messageEngineContextId);
+        this.agentRuntime = standaloneService.get<IAgentRuntime>(agentRuntimeId);
         this.contextManager = standaloneService.get<IWorkflowPromptContextManager>(workflowPromptContextManagerId);
 
         // 尝试从 token 或 sessionId 获取用户名
@@ -99,7 +100,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
         // 通过消息引擎处理
         try {
-            await this.messageEngineContext?.run(session, this);
+            await this.agentRuntime?.run(session, this);
         } catch (error) {
             this.logger?.error('[WebSocketChannel] Message processing error:', error);
             await this.error(`Message processing failed: ${error instanceof Error ? error.message : String(error)}`);

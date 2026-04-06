@@ -1,5 +1,5 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { IAgent, ILogger, IMessageChannel, IMessageEngineContext, IWorkflowPromptContextManager, loggerId, messageEngineContextId, MessageSession, PowerClawConfig, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
+import { agentRuntimeId, IAgent, IAgentRuntime, ILogger, IMessageChannel, IWorkflowPromptContextManager, loggerId, MessageSession, PowerClawConfig, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
 import { staticModelInfos } from "@xyxandwxx/common";
 import * as readline from "readline";
 import chalk from "chalk";
@@ -17,8 +17,8 @@ export class ConsoleMessageChannel implements IMessageChannel {
     /**
      * 消息引擎上下文
      */
-    @autoWired(messageEngineContextId)
-    private messageEngineContext : IMessageEngineContext | undefined;
+    @autoWired(agentRuntimeId)
+    private agentRuntime : IAgentRuntime | undefined;
 
     /**
      * 日志记录器
@@ -197,7 +197,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
 
         this.logger?.debug(`[ConsoleMessageChannel] 创建会话对象成功，准备调用消息引擎`);
         try {
-            await this.messageEngineContext?.run(session, this);
+            await this.agentRuntime?.run(session, this);
             this.logger?.debug(`[ConsoleMessageChannel] 消息处理完成`);
         } catch (error) {
             this.logger?.debug(`[ConsoleMessageChannel] 消息处理出错: ${error}`);

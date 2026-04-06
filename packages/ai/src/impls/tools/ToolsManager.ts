@@ -1,4 +1,4 @@
-import { agentManagerId, envManagerId, IAgent, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId } from "@xyxandwxx/common";
+import { agentManagerId, envManagerId, IAgent, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId, knowledgeManagerId, IKnowledgeManager } from "@xyxandwxx/common";
 import { McpManager } from '@xyxandwxx/mcps';
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -72,6 +72,38 @@ export class ToolsManager implements IToolsManager {
      */
     public disabledTools: string[] = [];
 
+    /** ************** 特殊工具，不注册到工具库 ************** */
+    /**
+     * 运行智能体工具
+     */
+    public runAgent!: ITools;
+
+    /**
+     * 加载技能
+     */
+    public loadSkill!: ITools;
+
+    /**
+     * 加载技能资源
+     */
+    public loadSkillResource!: ITools;
+
+    /**
+     * 加载技能脚本
+     */
+    public loadSkillScript!: ITools;
+
+    /**
+     * 加载智能体记忆缓存
+     */
+    public loadAgentMemory!: ITools;
+
+    /**
+     * 加载智能体知识库
+     */
+    public loadAgentKnowledge!: ITools;
+    /** ************** 特殊工具，不注册到工具库 ************** */
+
     /**
      * 日志记录器
      */
@@ -107,6 +139,12 @@ export class ToolsManager implements IToolsManager {
     private agentManager: IAgentManager | undefined;
 
     /**
+     * 知识库管理器
+     */
+    @autoWired(knowledgeManagerId)
+    private knowledgeManager: IKnowledgeManager | undefined;
+
+    /**
      * 操作锁
      */
     private operationLock: Promise<void> | undefined = Promise.resolve();
@@ -125,8 +163,16 @@ export class ToolsManager implements IToolsManager {
         try {
             // 加载内置工具库
             this.addToolLibrary(new FileOperatorToolLibrary());
-            this.addToolLibrary(new AgentAndSkillsManagerLibrary(this.skillManager!, this.agentManager!));
             this.addToolLibrary(new EnvManagerToolLibrary(this.envManager!));
+
+            // 赋值特殊工具到字段中，不放入 tools 数组
+            const agentAndSkillsLib = new AgentAndSkillsManagerLibrary(this.skillManager!, this.agentManager!, this.knowledgeManager!);
+            this.runAgent = agentAndSkillsLib.runAgent;
+            this.loadSkill = agentAndSkillsLib.loadSkill;
+            this.loadSkillResource = agentAndSkillsLib.loadSkillResource;
+            this.loadSkillScript = agentAndSkillsLib.loadSkillScript;
+            this.loadAgentMemory = agentAndSkillsLib.loadAgentMemory;
+            this.loadAgentKnowledge = agentAndSkillsLib.loadAgentKnowledge;
 
             // 加载其他工具库
             const toolsDir = path.join(this.config!.rootDir, 'tools');

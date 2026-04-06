@@ -264,11 +264,15 @@ export class ModelAI implements IModel {
      * @returns 系统提示
      */
     private async buildSystemPrompt(agentContext : IAgentBuildMessageContext) : Promise<string> {
-        const agents = await this.agentManager!.getSubAgents(agentContext.agent!);
-        const skills = await this.skillManager!.getSkills(agentContext.agent!);
+        const agent = agentContext.agent!;
+        const agents = await this.agentManager!.getSubAgents(agent);
+        const skills = await this.skillManager!.getSkills(agent);
     
     return`
-${agentContext.agent!.systemPrompt}
+${agent.systemPrompt}
+## 记忆内容
+${await this.agentManager!.getAgentMemory(agent, agentContext.workspaceDir!)}
+
 ## 系统信息
 | 信息 | 值 |
 | --- | --- |

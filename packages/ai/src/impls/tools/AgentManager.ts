@@ -325,4 +325,23 @@ export class AgentManager implements IAgentManager {
         }))
         return ags;
     }
+
+    /**
+     * 获取智能体的记忆文件内容
+     * @param agentInfo 智能体名称或智能体对象
+     * @param agentWorkspace 智能体的工作空间
+     * @returns 智能体的记忆文件内容
+     */
+    public async getAgentMemory(agentInfo: string | IAgent, agentWorkspace : string): Promise<string> {
+        const agent = typeof agentInfo === 'string' ? (await this.getAgent(agentInfo)) : agentInfo;
+        if(!agent) {
+            throw new Error(`没有找到智能体: ${agentInfo}`);
+        }
+        const memoryPath = path.join(agentWorkspace, 'memory.md');
+        try {
+            return await fs.readFile(memoryPath, 'utf8');
+        } catch (error) {
+            return '';
+        }
+    }
 }
