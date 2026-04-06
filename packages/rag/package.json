@@ -23,10 +23,14 @@
   "dependencies": {
     "@lancedb/lancedb": "^0.4.0",
     "@xyxandwxx/autofac": "^0.0.2",
+    "mammoth": "^1.9.0",
     "openai": "^4.68.0",
-    "uuid": "^9.0.0"
+    "pdf-parse": "^1.1.1",
+    "uuid": "^9.0.0",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@types/pdf-parse": "^1.1.4",
     "@types/uuid": "^9.0.0",
     "@vitest/coverage-v8": "^2.1.8",
     "@xyxandwxx/common": "file:../common",

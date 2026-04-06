@@ -20,7 +20,12 @@ import {
     DatabaseError
 } from "./errors/KnowledgeErrors";
 import path from 'path';
-import { promises as fs } from 'fs';
+import {
+    extractContentFromFile,
+    extractContentFromUrl,
+    isSupportedFileType,
+    detectFileType
+} from "./utils/fileContentExtractor";
 
 const KNOWLEDGE_COLLECTION = "knowledge_bases";
 const SLICE_COLLECTION = "knowledge_slices";
@@ -322,6 +327,7 @@ export class KnowledgeManager implements IKnowledgeManager {
 
     /**
      * 根据 documentType 获取文档内容
+     * 支持多种文件格式: pdf, docx, doc, xls, xlsx, txt, md
      */
     private async getDocumentContent(knowledge: IKnowledgeMate): Promise<string> {
         switch (knowledge.documentType) {
@@ -329,17 +335,24 @@ export class KnowledgeManager implements IKnowledgeManager {
                 return knowledge.documentUrl;
             case 'file':
                 try {
-                    return await fs.readFile(knowledge.documentUrl, 'utf-8');
+                    const fileType = detectFileType(knowledge.documentUrl);
+
+                    // 如果是不支持的文件类型，给出警告但尝试作为文本读取
+                    if (fileType === 'unknown') {
+                        console.warn(
+                            `Warning: Unsupported file type for ${knowledge.documentUrl}. ` +
+                            `Supported types: pdf, docx, doc, xls, xlsx, txt, md. ` +
+                            `Attempting to read as plain text.`
+                        );
+                    }
+
+                    return await extractContentFromFile(knowledge.documentUrl);
                 } catch (error) {
                     throw new InvalidKnowledgeError(`Failed to read file: ${error}`);
                 }
             case 'url':
                 try {
-                    const response = await fetch(knowledge.documentUrl);
-                    if (!response.ok) {
-                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-                    }
-                    return await response.text();
+                    return await extractContentFromUrl(knowledge.documentUrl);
                 } catch (error) {
                     throw new InvalidKnowledgeError(`Failed to fetch URL: ${error}`);
                 }
