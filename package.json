@@ -6,7 +6,11 @@
   "main": "index.js",
   "scripts": {
     "build": "pnpm -r --workspace-concurrency=1 --no-bail run build",
-    "build:parallel": "pnpm -r --no-bail run build"
+    "build:parallel": "pnpm -r --no-bail run build",
+    "dev:cli": "pnpm --filter @xyxandwxx/power-claw-cli dev",
+    "dev:gateway": "pnpm --filter @xyxandwxx/power-claw-gateway dev",
+    "dev:web-ui": "pnpm --filter @xyxandwxx/power-claw-web-ui dev",
+    "dev": "pnpm dev:gateway & pnpm dev:web-ui"
   },
   "keywords": [],
   "license": "ISC",
