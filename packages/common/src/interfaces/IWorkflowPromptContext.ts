@@ -2,13 +2,8 @@ import { BaseMessage, TokensUsage } from "@/messages/message";
 import { MessageSession } from "@/messages/MessageSession";
 import { IAgent } from "./IAgent";
 import { ISkill } from "./ISkill";
-import { IToolsLibrary } from "./IToolsLibrary";
 import { UseModelContext } from "@/config/UseModelContext";
-import { IMessageHandle } from "./IMessageHandle";
 import { IMessageChannel } from "./IMessageChannel";
-import { ISkillManager } from "./ISkillManager";
-import { IToolsManager } from "./IToolsManager";
-import { IAgentManager } from "./IAgentManager";
 import { ITools } from "./ITools";
 import { AgentUseModel, CallUsage } from "@/datastructs";
 
@@ -171,11 +166,6 @@ export interface IWorkflowPromptContext {
      * 工作空间目录
      */
     workspaceDir?: string;
-
-    /**
-     * 消息处理回调列表
-     */
-    messageHandle?: IMessageHandle;
 
     /**
      * 消息通道

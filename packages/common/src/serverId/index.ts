@@ -6,7 +6,7 @@ import { ILogger } from "@/interfaces/ILogger";
 import { IUserManager } from "@/interfaces/IUser";
 import { IMessageChannel } from "@/interfaces/IMessageChannel";
 import { IAgentRuntime } from "@/interfaces/IAgentRuntime";
-import { IMessageHandle } from "@/interfaces/IMessageHandle";
+import { IHandleCommandMessage } from "@/interfaces/IHandleCommandMessage";
 import { IModel } from "@/interfaces/IModel";
 import { IProcessEnvManager } from "@/interfaces/IProcessEnvManager";
 import { ISkillManager } from "@/interfaces/ISkillManager";
@@ -32,7 +32,7 @@ export const workflowPromptContextManagerId = createDecorator<IWorkflowPromptCon
 export const agentRuntimeId = createDecorator<IAgentRuntime>('agentRuntime');
 export const messageChannelId = createDecorator<IMessageChannel>('messageChannel');
 export const modelId = createDecorator<IModel>('model');
-export const messageHandleId = createDecorator<IMessageHandle>('messageHandle');
+export const commandMessageHandleId = createDecorator<IHandleCommandMessage>('commandMessageHandle');
 export const envManagerId = createDecorator<IProcessEnvManager>('envManager');
 export const agentBuildMessageContextId = createDecorator<IAgentBuildMessageContext>('agentBuildMessageContext');
 export const workflowPromptContextId = createDecorator<IWorkflowPromptContext>('workflowPromptContext');

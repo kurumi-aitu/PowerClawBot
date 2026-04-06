@@ -1,6 +1,4 @@
 import { IWorkflowPromptContext } from '@/interfaces/IWorkflowPromptContext';
-import { IMessageChannel } from "./IMessageChannel";
-import { IMessageHandle } from "./IMessageHandle";
 
 
 export interface IAI {

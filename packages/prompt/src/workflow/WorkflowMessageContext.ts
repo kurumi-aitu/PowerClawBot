@@ -1,9 +1,9 @@
 import 'reflect-metadata';
-import { IWorkflowPromptContext, IAgentBuildMessageContext, MessageSession, IAgent, IMessageChannel, IMessageHandle, ISkill, UseModelContext, ITools, IAgentManager, ISkillManager, IToolsManager, skillManagerId, agentManagerId, toolsManagerId, messageHandleId, agentBuildMessageContextId, 
+import { IWorkflowPromptContext, IAgentBuildMessageContext, MessageSession, IAgent, IMessageChannel, 
+    ISkill, UseModelContext, ITools, IAgentManager, ISkillManager, IToolsManager, skillManagerId, agentManagerId, toolsManagerId, agentBuildMessageContextId, 
     // agentBuildMessageContextId
  } from '@xyxandwxx/common';
 import path from 'path';
-import { AgentBuildMessageContext } from './AgentBuildMessageContext';
 import { paramInject, standaloneService } from '@xyxandwxx/autofac';
 
 /**
@@ -59,8 +59,7 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
     constructor(
         @paramInject(skillManagerId) private skillManager: ISkillManager,
         @paramInject(toolsManagerId) private toolsManager: IToolsManager,
-        @paramInject(agentManagerId) private agentManager: IAgentManager,
-        @paramInject(messageHandleId) public messageHandle: IMessageHandle
+        @paramInject(agentManagerId) private agentManager: IAgentManager
     ) {
 
     }

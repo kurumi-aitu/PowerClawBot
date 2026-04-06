@@ -113,37 +113,33 @@ const md = new MarkdownIt({
   typographer: true
 });
 
-// 根据当前选中的智能体过滤消息
+/**
+ * 根据当前选中的 agent 过滤消息
+ * 直接使用 store 中的 currentMessages 计算属性
+ */
 const filteredMessages = computed(() => {
-  if (!chatStore.currentAgent) {
-    return chatStore.messages;
-  }
-  return chatStore.messages.filter(msg => {
-    // 所有消息（包括 user、assistant、error）都根据 agent 字段过滤
-    // 只有 system 类型的消息可能需要显示给所有智能体
-    if (msg.type === 'system' && !msg.agent) {
-      return true;
-    }
-    // 其他所有消息都按 agent 字段过滤
-    return msg.agent === chatStore.currentAgent;
-  });
+  const target = chatStore.currentMessages.filter(msg => (msg.type === 'assistant' || msg.type === 'user') && (msg.content && msg.content !== ''));
+  console.log('filteredMessages:', target);
+  return target;
 });
 
-// 监听消息变化，自动滚动到底部
-watch(() => chatStore.messages.length, () => {
-  scrollToBottom();
-});
-
-watch(() => chatStore.messages, () => {
+/**
+ * 监听当前 agent 的消息列表变化，自动滚动到底部
+ */
+watch(() => chatStore.currentMessages, () => {
   scrollToBottom();
 }, { deep: true });
 
-// 监听智能体切换，自动滚动到底部
+/**
+ * 监听 agent 切换，自动滚动到底部
+ */
 watch(() => chatStore.currentAgent, () => {
   scrollToBottom();
 });
 
-// 监听认证错误码，自动跳转到登录页
+/**
+ * 监听认证错误码，自动跳转到登录页
+ */
 watch(() => chatStore.authErrorCode, (code) => {
   if (code === 'TOKEN_EXPIRED' || code === 'TOKEN_INVALID' || code === 'TOKEN_MISSING') {
     ElMessage.error(t('chat.session_expired'));
@@ -156,6 +152,9 @@ watch(() => chatStore.authErrorCode, (code) => {
   }
 });
 
+/**
+ * 滚动消息容器到底部
+ */
 const scrollToBottom = () => {
   nextTick(() => {
     if (messagesContainer.value) {
@@ -170,6 +169,9 @@ onMounted(async () => {
   scrollToBottom();
 });
 
+/**
+ * 发送消息到当前选中的 agent
+ */
 const sendMessage = () => {
   if (!inputMessage.value.trim()) return;
   if (!chatStore.isConnected) {
@@ -182,12 +184,20 @@ const sendMessage = () => {
   selectedMessageIndex.value = null;
 };
 
+/**
+ * 选中指定索引的消息
+ */
 const selectMessage = (index: number) => {
   selectedMessageIndex.value = index;
 };
 
+/**
+ * 开始新的会话对话
+ * 会清空当前所有消息并创建新的 sessionId
+ */
 const startNewConversation = async () => {
-  if (chatStore.messages.length === 0) {
+  // 检查当前 agent 是否有消息
+  if (chatStore.currentMessages.length === 0) {
     ElMessage.info(t('chat.already_empty'));
     return;
   }
@@ -235,17 +245,27 @@ const startNewConversation = async () => {
   }
 };
 
+/**
+ * 将 Markdown 内容渲染为 HTML
+ */
 const renderMarkdown = (content: string) => {
   if (!content) return '';
   return md.render(content);
 };
 
+/**
+ * 格式化时间戳为本地时间字符串
+ */
 const formatTime = (timestamp: string) => {
   if (!timestamp) return '';
   const date = new Date(timestamp);
   return date.toLocaleTimeString();
 };
 
+/**
+ * 获取消息的显示标签
+ * 根据消息类型返回相应的翻译文本
+ */
 const getMessageLabel = (msg: ChatMessage) => {
   switch (msg.type) {
     case 'user':

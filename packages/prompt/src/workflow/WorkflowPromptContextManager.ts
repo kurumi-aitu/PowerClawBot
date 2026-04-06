@@ -2,10 +2,9 @@ import * as path from 'path';
 import * as fs from 'fs';
 import {
     // agentBuildMessageContextId,
-     agentManagerId, IAgentBuildMessageContext, IAgentManager, ILogger, IMessageChannel, IMessageHandle, ISkillManager, IToolsManager, IWorkflowPromptContext,
+     agentManagerId, IAgentBuildMessageContext, IAgentManager, ILogger, IMessageChannel, ISkillManager, IToolsManager, IWorkflowPromptContext,
       loggerId, MessageSession, PowerClawConfig, powerClawConfigId, skillManagerId, toolsManagerId,
     //  workflowPromptContextId,
-     messageHandleId,
      IWorkflowPromptContextManager,
      workflowPromptContextId,
      agentBuildMessageContextId, CallUsage} from '@xyxandwxx/common';
@@ -49,11 +48,6 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
      */
     @autoWired(toolsManagerId)
     private toolsManager : IToolsManager | undefined;
-    /**
-     * 消息句柄
-     */
-    @autoWired(messageHandleId)
-    private messageHandle : IMessageHandle | undefined;
 
 
     public async createContext(session: MessageSession, messageChannel: IMessageChannel): Promise<IWorkflowPromptContext> {

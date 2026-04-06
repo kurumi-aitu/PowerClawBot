@@ -9,7 +9,7 @@ export * from './interfaces/IAI';
 export * from './interfaces/IAgentManager';
 export * from './interfaces/ILogger';
 export * from './interfaces/IMessageChannel';
-export * from './interfaces/IMessageHandle';
+export * from './interfaces/IHandleCommandMessage';
 export * from './interfaces/ISkill';
 export * from './interfaces/ISkillManager';
 export * from './interfaces/ITools';

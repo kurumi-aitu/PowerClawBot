@@ -22,7 +22,9 @@ import {
     powerClawConfigId,
     ToolResultMessage,
     UserMessage,
-    workflowPromptContextManagerId
+    workflowPromptContextManagerId,
+    IHandleCommandMessage,
+    commandMessageHandleId
 } from "@xyxandwxx/common";
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import path from "node:path";
@@ -50,6 +52,12 @@ export class AgentRuntime implements IAgentRuntime {
      */
     @autoWired(contextAutoCompactId)
     private contextAutoCompact: IContextAutoCompact | undefined;
+
+    /**
+     * 命令消息处理函数
+     */
+    @autoWired(commandMessageHandleId)  
+    private commandMessageHandle : IHandleCommandMessage | undefined;
 
 
     /**
@@ -91,7 +99,7 @@ export class AgentRuntime implements IAgentRuntime {
     private async handleCommandMessage(userMessage: string, agentContext: IAgentBuildMessageContext) : Promise<boolean> {
         try {
             // 调用消息处理函数
-            const isHandleMessage = agentContext.workflowPromptContext?.messageHandle && await agentContext.workflowPromptContext.messageHandle.onUserMessage(userMessage, agentContext);
+            const isHandleMessage = await this.commandMessageHandle?.onInputCommandMessage(userMessage, agentContext);
             return isHandleMessage || false;
         } catch (error) {
             this.logger?.error(`[MessageEngineContext] 处理用户消息时出错: ${error}`);

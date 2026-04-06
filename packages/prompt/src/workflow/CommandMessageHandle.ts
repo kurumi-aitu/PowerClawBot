@@ -1,9 +1,12 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { agentManagerId, IAgentBuildMessageContext, IAgentManager, ILogger, IMessageHandle, ISkillManager, IToolsManager, IWorkflowPromptContext, loggerId, skillManagerId, toolsManagerId } from "@xyxandwxx/common";
+import { agentManagerId, IAgentBuildMessageContext, IAgentManager, IHandleCommandMessage, ILogger, ISkillManager, IToolsManager, IWorkflowPromptContext, loggerId, skillManagerId, toolsManagerId } from "@xyxandwxx/common";
 
 
-
-export class MessageHooker implements IMessageHandle {
+/**
+ * 命令消息处理类
+ * 实现 IHandleCommandMessage 接口
+ */
+export class CommandMessageHandle implements IHandleCommandMessage {
 
     /**
      * 日志记录器
@@ -34,7 +37,7 @@ export class MessageHooker implements IMessageHandle {
      * @param message 用户消息内容
      * @param context 工作流上下文
      */
-    async onUserMessage(message: String, context: IAgentBuildMessageContext): Promise<boolean> {
+    async onInputCommandMessage(message: String, context: IAgentBuildMessageContext): Promise<boolean> {
         const trimmedMessage = message.trim();
 
         // 处理 /skills 命令
@@ -68,7 +71,31 @@ export class MessageHooker implements IMessageHandle {
             await context.messageChannel!.onceDone(context.agent!); 
             return true;
         }
+
+        // 查询 agent 拥有过的，子agent\工具\技能\知识库
+        // /check_agent 子agent名称
+        if(trimmedMessage.startsWith('/check_agent ')) {
+            const agentName = trimmedMessage.split(' ')[1];
+            await this.handleCheckAgentCommand(agentName, context);
+            // 等待一次回答结束
+            await context.messageChannel!.onceDone(context.agent!); 
+            return true;
+        }
         return false;
+    }
+
+    /**
+     * 处理 /check_agent 命令
+     * @param agentName 子agent名称
+     * @param context 工作流上下文
+     */
+    private async handleCheckAgentCommand(agentName: string, context: IAgentBuildMessageContext) {
+        const agent = this.agentManager?.getAgent(agentName);
+        if (!agent) {
+            await context.messageChannel!.assistantMessage(`子agent ${agentName} 不存在`, context.agent!);
+            return;
+        }
+        
     }
 
     /**
