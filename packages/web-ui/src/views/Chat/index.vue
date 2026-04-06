@@ -203,11 +203,33 @@ const startNewConversation = async () => {
       }
     );
 
-    // 调用 store 的方法开始新会话
-    await chatStore.startNewSession();
-    inputMessage.value = '';
-    selectedMessageIndex.value = null;
-    ElMessage.success(t('chat.conversation_cleared'));
+    // 显示加载提示
+    const loadingMessage = ElMessage({
+      message: t('chat.creating_new_session'),
+      type: 'info',
+      duration: 0,
+      icon: 'Loading'
+    });
+
+    try {
+      // 调用 store 的方法开始新会话
+      await chatStore.startNewSession();
+      inputMessage.value = '';
+      selectedMessageIndex.value = null;
+
+      // 关闭加载提示
+      loadingMessage.close();
+      ElMessage.success(t('chat.new_session_created'));
+
+      // 滚动到顶部（因为是新会话）
+      scrollToBottom();
+    } catch (error) {
+      // 关闭加载提示
+      loadingMessage.close();
+      const errorMessage = error instanceof Error ? error.message : t('chat.new_session_failed');
+      ElMessage.error(errorMessage);
+      console.error('[Chat] Failed to start new session:', error);
+    }
   } catch {
     // 用户取消
   }

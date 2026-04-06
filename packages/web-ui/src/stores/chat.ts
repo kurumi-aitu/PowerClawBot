@@ -263,7 +263,7 @@ export const useChatStore = defineStore('chat', () => {
             name: string;
             description: string;
         }>) => {
-            console.log(`[Chat] Received ${historyMessages.length} history messages`);
+            console.log(`[Chat] Received ${historyMessages.length} history messages, ${historyAgents?.length || 0} agents`);
 
             // 清空现有消息
             clearMessages();
@@ -284,9 +284,17 @@ export const useChatStore = defineStore('chat', () => {
             // 更新 agents 列表
             if (historyAgents && historyAgents.length > 0) {
                 setAgents(historyAgents.map(a => ({ name: a.name, description: a.description })));
+            } else {
+                // 如果没有历史 agents，确保至少有 main
+                clearAgents();
             }
 
-            console.log('[Chat] History messages loaded');
+            // 如果当前选中的智能体不在列表中，切换到 main
+            if (!agents.value.find(a => a.name === currentAgent.value)) {
+                currentAgent.value = 'main';
+            }
+
+            console.log('[Chat] History messages loaded, current agents:', agents.value.map(a => a.name));
         });
 
         return transport;
@@ -480,28 +488,45 @@ export const useChatStore = defineStore('chat', () => {
 
     // ------------------ 开始新会话 ------------------
     const startNewSession = async () => {
-        // 清空消息
-        clearMessages();
-
-        // 清空 agents 列表
-        clearAgents();
-
-        // 清空会话概览
-        clearSessionOverview();
-
-        // 生成新的 sessionId（后端会在下次认证时创建新的）
-        const oldSessionId = sessionId.value;
-        sessionId.value = '';
-
-        // 如果已连接，需要重新认证以创建新会话
-        if (isConnected.value && isAuthenticated) {
-            const token = useUserStore().accessToken;
-            if (token) {
-                await authenticate(token);
-            }
+        if (!isConnected.value || !isAuthenticated) {
+            console.error('[Chat] Not connected or not authenticated');
+            throw new Error('未连接或未认证');
         }
 
-        console.log('[Chat] New session started, old session:', oldSessionId);
+        try {
+            const oldSessionId = sessionId.value;
+
+            // 调用后端创建新会话
+            const result = await transport!.request<{ success: boolean; sessionId: string; message?: string }>(
+                'messageChannel/startNewSession',
+                []
+            );
+
+            if (result.success) {
+                // 更新 sessionId
+                sessionId.value = result.sessionId;
+
+                // 清空消息
+                clearMessages();
+
+                // 清空 agents 列表（重置为只有 main）
+                clearAgents();
+
+                // 清空会话概览
+                clearSessionOverview();
+
+                // 重置当前智能体为 main
+                currentAgent.value = 'main';
+
+                console.log('[Chat] New session started successfully, old session:', oldSessionId, 'new session:', sessionId.value);
+            } else {
+                console.error('[Chat] Failed to start new session:', result.message);
+                throw new Error(result.message || '创建新会话失败');
+            }
+        } catch (error) {
+            console.error('[Chat] Error starting new session:', error);
+            throw error;
+        }
     };
 
     // ------------------ 暴露的 API ------------------

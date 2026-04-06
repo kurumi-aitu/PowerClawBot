@@ -67,6 +67,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
         this.transport.registerHandleMethodWithThis('messageChannel/onPong', this.onPong, this);
         this.transport.registerHandleMethodWithThis('messageChannel/auth', this.handleAuth, this);
         this.transport.registerHandleMethodWithThis('messageChannel/getSessionOverview', this.getSessionOverview, this);
+        this.transport.registerHandleMethodWithThis('messageChannel/startNewSession', this.startNewSession, this);
         this.transport.showLog = false;
     }
 
@@ -114,6 +115,60 @@ export class WebSocketMessageChannel implements IMessageChannel {
     public async onPong(): Promise<boolean> {
         // this.logger?.debug('[WebSocketChannel] Pong received');
         return true;
+    }
+
+    /**
+     * 开始新会话
+     * 前端通过 transport.request('messageChannel/startNewSession') 调用
+     */
+    public async startNewSession(): Promise<{ success: boolean; sessionId: string; message?: string }> {
+        if (!this.authenticated) {
+            this.logger?.warn('[WebSocketChannel] Start new session before authentication');
+            return { success: false, sessionId: this.sessionId, message: 'Not authenticated' };
+        }
+
+        try {
+            // 生成新的 sessionId
+            const newSessionId = this.generateSessionId(this.username!);
+            const oldSessionId = this.sessionId;
+
+            this.logger?.info(`[WebSocketChannel] Starting new session for user: ${this.username}, old session: ${oldSessionId}, new session: ${newSessionId}`);
+
+            // 更新当前 sessionId
+            this.sessionId = newSessionId;
+
+            // 创建新的上下文
+            const session: MessageSession = {
+                sessionId: this.sessionId,
+                newMessage: '',
+                agentName: 'main',
+                documents: [],
+                from: 'websocketChannel',
+                messageId: `${this.sessionId}-${Date.now()}`
+            };
+
+            const context = await this.contextManager!.createContext(session, this);
+            await this.contextManager!.saveContext(context);
+
+            this.logger?.info(`[WebSocketChannel] Created and saved new context for session: ${this.sessionId}`);
+
+            // 发送空的历史消息（新会话没有历史）
+            await this.sendNotification('onWeb/sessionHistory', [], [{ name: 'main', description: 'Default agent' }]);
+
+            return {
+                success: true,
+                sessionId: this.sessionId,
+                message: 'New session created successfully'
+            };
+
+        } catch (error) {
+            this.logger?.error('[WebSocketChannel] Failed to start new session:', error);
+            return {
+                success: false,
+                sessionId: this.sessionId,
+                message: 'Failed to start new session: ' + (error instanceof Error ? error.message : String(error))
+            };
+        }
     }
 
     /**

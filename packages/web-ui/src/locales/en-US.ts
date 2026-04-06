@@ -55,6 +55,9 @@ export default {
         empty_message: 'Start a new conversation',
         not_connected: 'Not connected to server, please check your network',
         session_expired: 'Session expired, please login again',
+        creating_new_session: 'Creating new session...',
+        new_session_created: 'New session created successfully',
+        new_session_failed: 'Failed to create new session',
         message_type: {
             user: 'Me',
             assistant: 'Assistant',

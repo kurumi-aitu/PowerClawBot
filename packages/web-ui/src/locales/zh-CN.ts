@@ -55,6 +55,9 @@ export default {
         empty_message: '开始一段新的对话吧',
         not_connected: '未连接到服务器，请检查网络',
         session_expired: '登录已过期，请重新登录',
+        creating_new_session: '正在创建新会话...',
+        new_session_created: '新会话创建成功',
+        new_session_failed: '创建新会话失败',
         message_type: {
             user: '我',
             assistant: '助手',
