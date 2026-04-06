@@ -405,7 +405,7 @@ export class ToolsManager implements IToolsManager {
         }
 
         // 如果有子智能体，添加运行子智能体的工具
-        if(agent.subAgents && agent.subAgents.length > 0) {
+        if((agent.allowAllAgents && agent.allowAllAgents) || (agent.subAgents && agent.subAgents.length > 0)) {
             targetTools.push(this.runAgent);
         }
 
@@ -413,7 +413,7 @@ export class ToolsManager implements IToolsManager {
         if(agent.knowledgeIds && agent.knowledgeIds.length > 0) {
             targetTools.push(this.loadAgentKnowledge);
         }
-        
+
         // 如果有记忆文件，添加加载记忆文件的工具
         targetTools.push(this.loadAgentMemory);
         

@@ -162,7 +162,19 @@ export class ModelAI implements IModel {
         // 构建工具列表
         const tools = await this.buildTools(context);
 
+        // 获取技能列表
+        const skills = await this.skillManager!.getSkills(context.agent!);
+
         const temperature = modelContext.temperature ?? 1;
+
+        // 记录模型执行信息
+        const toolNames = tools.filter(t => t.type === 'function').map(t => t.function.name).join(', ') || '无';
+        this.logger?.info(`[ModelAI] ========== 模型执行信息 ==========`);
+        this.logger?.info(`[ModelAI] Agent名称: ${context.agent?.name || 'N/A'}`);
+        this.logger?.info(`[ModelAI] 模型名称: ${staticModelInfo.modelName} (${modelContext.id})`);
+        this.logger?.info(`[ModelAI] 可用工具 (${tools.length}): ${toolNames}`);
+        this.logger?.info(`[ModelAI] 可用技能 (${skills?.length || 0}): ${skills?.map(s => s.name).join(', ') || '无'}`);
+        this.logger?.info(`[ModelAI] =====================================`);
 
         // 创建OpenAI客户端
         // this.logger?.debug(`[ModelAI] 创建OpenAI客户端，baseURL: ${staticModelInfo.baseUrl}, model: ${staticModelInfo.modelName}, temperature: ${temperature}`);
