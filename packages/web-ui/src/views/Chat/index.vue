@@ -119,16 +119,13 @@ const filteredMessages = computed(() => {
     return chatStore.messages;
   }
   return chatStore.messages.filter(msg => {
-    // 用户消息显示给所有智能体
-    if (msg.type === 'user') {
+    // 所有消息（包括 user、assistant、error）都根据 agent 字段过滤
+    // 只有 system 类型的消息可能需要显示给所有智能体
+    if (msg.type === 'system' && !msg.agent) {
       return true;
     }
-    // 助手消息只显示对应智能体的
-    if (msg.type === 'assistant') {
-      return msg.agent === chatStore.currentAgent;
-    }
-    // 系统消息和错误消息显示给所有智能体
-    return true;
+    // 其他所有消息都按 agent 字段过滤
+    return msg.agent === chatStore.currentAgent;
   });
 });
 
