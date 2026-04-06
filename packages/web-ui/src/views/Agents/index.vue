@@ -627,9 +627,9 @@ const saveBasicInfo = async () => {
     if (isCreating.value) {
       const newAgent: IAgent = {
         name: basicInfoForm.value.name,
-        describe: basicInfoForm.value.describe,
+        describe: basicInfoForm.value.describe || basicInfoForm.value.name,
         icon: basicInfoForm.value.icon,
-        systemPrompt: '',
+        systemPrompt: `你是 ${basicInfoForm.value.name}，一个专业的 AI 助手。`,
         skills: [],
         tools: [],
         models: [],
@@ -642,6 +642,7 @@ const saveBasicInfo = async () => {
         await loadAgents();
         if (res.data) {
           selectAgent(res.data);
+          updateMaps();
         }
       }
     } else {
@@ -740,7 +741,7 @@ const toggleAgentEnabled = async (name: string, enabled: boolean) => {
 };
 
 // 监听资源加载完成后更新映射
-watch([availableSkills, availableTools, configuredModels, availableKnowledge], () => {
+watch([availableSkills, availableTools, configuredModels, availableKnowledge, availableSubAgents], () => {
   if (selectedAgent.value) {
     updateMaps();
   }
