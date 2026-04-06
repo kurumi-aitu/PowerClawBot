@@ -252,10 +252,6 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
 4. 剔除完全无关的内容
 5. 尽量保留原文，不要改写
 
-输出格式：
-直接返回相关片段的ID数组，格式为JSON数组，例如：["slice-1", "slice-3"]
-如果全部相关，返回所有ID；如果都不相关，返回空
-
 ## 知识库内容
 ${slicesForAnalysis}
 

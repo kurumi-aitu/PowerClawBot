@@ -153,7 +153,7 @@ export const useChatStore = defineStore('chat', () => {
             wsPath,
             WS_CONFIG.RECONNECT_DELAY
         );
-        transport.showLog = true;
+        transport.showLog = false;
         transport.timeout = -1;
 
         // 设置连接事件

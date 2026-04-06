@@ -405,6 +405,30 @@ export class KnowledgeManager implements IKnowledgeManager {
         };
     }
 
+    async listKnowledge(): Promise<IKnowledgeMate[]> {
+        // 初始化数据库
+        await this.init();
+
+        try {
+            const results = await (this.knowledgeTable! as any)
+                .query()
+                .limit(1000) // 限制返回数量
+                .toArray();
+
+            if (!results || results.length === 0) {
+                return [];
+            }
+
+            // 转换并按 updatedAt 降序排序
+            const knowledges = results.map((record: any) => this.parseKnowledgeRecord(record));
+            knowledges.sort((a: IKnowledgeMate, b: IKnowledgeMate) => b.updatedAt - a.updatedAt);
+
+            return knowledges;
+        } catch (error) {
+            throw new DatabaseError(`Failed to list knowledge: ${error}`);
+        }
+    }
+
     async addKnowledge(knowledge: IKnowledgeMate): Promise<IKnowledgeMate> {
         // 初始化数据库
         await this.init();
@@ -542,7 +566,38 @@ export class KnowledgeManager implements IKnowledgeManager {
      * 获取知识库列表
      */
     async getKnowledges(knowledgeIds: string[]): Promise<IKnowledgeMate[]> {
-       
+        // 初始化数据库
+        await this.init();
+
+        // 如果 ID 列表为空，返回空数组
+        if (!knowledgeIds || knowledgeIds.length === 0) {
+            return [];
+        }
+
+        // 过滤掉空字符串
+        const validIds = knowledgeIds.filter(id => id && id.trim() !== '');
+        if (validIds.length === 0) {
+            return [];
+        }
+
+        try {
+            // 构建 IN 查询条件，转义单引号防止 SQL 注入
+            const escapedIds = validIds.map(id => `'${id.replace(/'/g, "''")}'`).join(', ');
+            const results = await (this.knowledgeTable! as any)
+                .query()
+                .where(`id IN (${escapedIds})`)
+                .limit(validIds.length)
+                .toArray();
+
+            if (!results || results.length === 0) {
+                return [];
+            }
+
+            // 转换为 IKnowledgeMate 对象
+            return results.map((record: any) => this.parseKnowledgeRecord(record));
+        } catch (error) {
+            throw new DatabaseError(`Failed to get knowledges: ${error}`);
+        }
     }
 
     async deleteKnowledge(knowledgeId: string): Promise<void> {

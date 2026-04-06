@@ -324,10 +324,11 @@ ${skills.map(skill => `| ${skill?.name || ''} | ${skill?.describe || ''} |`).joi
             const knowledgeInfos = await this.knowledgeManager!.getKnowledges(knowledgeIds);
             prompt += `
 ## 知识库列表
-| 知识库ID | 知识库名称 |
-| --- | --- |
-${knowledgeIds.map(id => `| ${id} | ${id} |`).join('\n')}
+| 知识库ID | 知识库名称 | 知识库标签 |
+| --- | --- | --- |
+${knowledgeInfos.map(info => `| ${info.id || ''} | ${info.name || ''} | ${info.tags?.join(', ') || ''} |`).join('\n')}
 `;
+this.logger?.debug(`[ModelAI] 知识库列表: \n${prompt}`);
         }
 
         prompt += `
