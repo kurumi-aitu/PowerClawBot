@@ -222,7 +222,7 @@ export class AgentRuntime implements IAgentRuntime {
                     this.logger?.debug(`[MessageEngineContext] 开始调用工具: ${toolCall.name}`);
                     const toolResult = await agentContext.callTool(toolCall.name, argsMap);
                     agentContext.toolUsage?.addSuccess(toolCall.name);
-                    this.logger?.debug(`[MessageEngineContext] 工具调用成功，结果: `, toolResult, typeof toolResult);
+                    this.logger?.debug(`[MessageEngineContext] 工具调用成功，结果: `, toolResult.substring(0, Math.min(toolResult.length, 100)));
 
                     // // 工具执行后的Markdown结果
                     // if (agentContext.messageChannel) {

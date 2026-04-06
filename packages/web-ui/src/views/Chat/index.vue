@@ -119,7 +119,7 @@ const md = new MarkdownIt({
  */
 const filteredMessages = computed(() => {
   const target = chatStore.currentMessages.filter(msg => (msg.type === 'assistant' || msg.type === 'user') && (msg.content && msg.content !== ''));
-  console.log('filteredMessages:', target);
+  // console.log('filteredMessages:', target);
   return target;
 });
 

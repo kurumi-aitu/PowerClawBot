@@ -223,9 +223,20 @@ import { useI18n } from 'vue-i18n';
 import { modelsApi } from '../../api/models';
 import { configApi } from '../../api/config';
 import type { ModelInfo, UseModelContext, PowerClawConfig } from '@xyxandwxx/common';
-import { isBuiltinModel as checkIsBuiltinModel } from '@xyxandwxx/common';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Refresh, Plus, Delete } from '@element-plus/icons-vue';
+
+// 内置模型列表（与后端 builtinModelInfos 保持一致）
+const BUILTIN_MODEL_IDS = [
+  'deepseek-chat',
+  'deepseek-reasoner',
+  'qwen-turbo',
+  'qwen-plus',
+  'qwen-max',
+  'qwen-coder-plus',
+  'kimi-k2.5',
+  'kimi-latest'
+];
 
 const { t } = useI18n();
 
@@ -409,7 +420,7 @@ const saveConfig = async () => {
 };
 
 const isBuiltinModel = (modelId: string): boolean => {
-  return checkIsBuiltinModel(modelId);
+  return BUILTIN_MODEL_IDS.includes(modelId);
 };
 
 const handleCreate = async () => {

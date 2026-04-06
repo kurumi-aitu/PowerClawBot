@@ -71,7 +71,8 @@
       "Bash(grep -rn \"fields:\" node_modules/.pnpm/apache-arrow*/*/node_modules/apache-arrow/type.d.ts)",
       "Bash(rm:*)",
       "Bash(ls -d packages/*/package.json)",
-      "Bash(git show:*)"
+      "Bash(git show:*)",
+      "Bash(node:*)"
     ]
   }
 }
