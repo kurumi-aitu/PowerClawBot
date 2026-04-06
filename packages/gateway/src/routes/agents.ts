@@ -126,6 +126,7 @@ router.put('/:name', async (req: Request, res: Response) => {
             tools: agentData.tools ?? existingAgent.tools,
             skills: agentData.skills ?? existingAgent.skills,
             subAgents: agentData.subAgents ?? existingAgent.subAgents,
+            knowledgeIds: agentData.knowledgeIds ?? existingAgent.knowledgeIds,
             icon: agentData.icon ?? existingAgent.icon,
             allowAllAgents: agentData.allowAllAgents ?? existingAgent.allowAllAgents,
             allowAllTools: agentData.allowAllTools ?? existingAgent.allowAllTools,
