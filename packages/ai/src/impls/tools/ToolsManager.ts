@@ -381,21 +381,42 @@ export class ToolsManager implements IToolsManager {
     }
 
     public async getTools(agent: IAgent): Promise<ITools[]> {
+        let targetTools : ITools[] = [];
         // 如果允许调用所有工具，返回所有启用的工具
         if(agent.allowAllTools) {
-            return this.getEnabledTools();
+            targetTools = [...this.getEnabledTools()];
         }
-        // 如果没有配置工具列表，返回空数组
-        if(!agent.tools) {
-            return [];
+
+        // 如果有配置工具列表，添加到目标工具列表
+        if(agent.tools) {
+            await Promise.all(agent.tools.map(async (toolName) => {
+                const tool = await this.getTool(toolName);
+                if(tool) {
+                    targetTools.push(tool);
+                }
+            }))
         }
-        const tools : ITools[] = []
-        await Promise.all(agent.tools.map(async (toolName) => {
-            const tool = await this.getTool(toolName);
-            if(tool) {
-                tools.push(tool);
-            }
-        }))
-        return tools;
+        
+        // 如果有技能列表
+        if(agent.skills && agent.skills.length > 0) {
+            targetTools.push(this.loadSkill);
+            targetTools.push(this.loadSkillResource);
+            targetTools.push(this.loadSkillScript);
+        }
+
+        // 如果有子智能体，添加运行子智能体的工具
+        if(agent.subAgents && agent.subAgents.length > 0) {
+            targetTools.push(this.runAgent);
+        }
+
+        // 如果有知识库，添加加载知识库的工具
+        if(agent.knowledgeIds && agent.knowledgeIds.length > 0) {
+            targetTools.push(this.loadAgentKnowledge);
+        }
+        
+        // 如果有记忆文件，添加加载记忆文件的工具
+        targetTools.push(this.loadAgentMemory);
+        
+        return targetTools;
     }
 }

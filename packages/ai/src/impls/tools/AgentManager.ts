@@ -341,7 +341,7 @@ export class AgentManager implements IAgentManager {
         try {
             return await fs.readFile(memoryPath, 'utf8');
         } catch (error) {
-            return '';
+            return '暂无记忆内容';
         }
     }
 }

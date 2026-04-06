@@ -267,8 +267,8 @@ export class ModelAI implements IModel {
         const agent = agentContext.agent!;
         const agents = await this.agentManager!.getSubAgents(agent);
         const skills = await this.skillManager!.getSkills(agent);
-    
-    return`
+
+        let prompt = `
 ${agent.systemPrompt}
 ## 记忆内容
 ${await this.agentManager!.getAgentMemory(agent, agentContext.workspaceDir!)}
@@ -279,21 +279,32 @@ ${await this.agentManager!.getAgentMemory(agent, agentContext.workspaceDir!)}
 | 主机名 | ${this.config?.systemRuntimeInfo?.host || 'N/A'} |
 | 平台 | ${this.config?.systemRuntimeInfo?.platform || 'N/A'} |
 | 架构 | ${this.config?.systemRuntimeInfo?.arch || 'N/A'} |
+`;
 
+        if (agents && agents.length > 0) {
+            prompt += `
 ## 智能体列表
 | 智能体名称 | 能力描述 |
 | --- | --- |
-${agents?.map(agent => `| ${agent?.name || ''} | ${agent?.describe || ''} |`).join('\n')}
+${agents.map(agent => `| ${agent?.name || ''} | ${agent?.describe || ''} |`).join('\n')}
+`;
+        }
 
+        if (skills && skills.length > 0) {
+            prompt += `
 ## 技能列表
-| 技能名称 | 能力描述 | 
+| 技能名称 | 能力描述 |
 | --- | --- |
-${skills?.map(skill => `| ${skill?.name || ''} | ${skill?.describe || ''} |`).join('\n')}
+${skills.map(skill => `| ${skill?.name || ''} | ${skill?.describe || ''} |`).join('\n')}
+`;
+        }
 
+        prompt += `
 ## 提示
 - 你可以在[专用工作目录](${agentContext.workspaceDir}) 中增删改文件, 所有临时文件都必须在该目录下。
-`
-}
+`;
+        return prompt;
+    }
     
     /**
      * 构建消息列表
