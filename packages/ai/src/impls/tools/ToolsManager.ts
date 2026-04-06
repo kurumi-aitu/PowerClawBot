@@ -166,7 +166,7 @@ export class ToolsManager implements IToolsManager {
             this.addToolLibrary(new EnvManagerToolLibrary(this.envManager!));
 
             // 赋值特殊工具到字段中，不放入 tools 数组
-            const agentAndSkillsLib = new AgentAndSkillsManagerLibrary(this.skillManager!, this.agentManager!, this.knowledgeManager!);
+            const agentAndSkillsLib = new AgentAndSkillsManagerLibrary(this.skillManager!, this.agentManager!, this.knowledgeManager!, this.logger!);
             this.runAgent = agentAndSkillsLib.runAgent;
             this.loadSkill = agentAndSkillsLib.loadSkill;
             this.loadSkillResource = agentAndSkillsLib.loadSkillResource;

@@ -1,6 +1,6 @@
 
 import { standaloneService } from "@xyxandwxx/autofac";
-import { ITools, IToolsLibrary, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IAgent, UserMessage } from "@xyxandwxx/common";
+import { ITools, IToolsLibrary, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IAgent, UserMessage, ILogger } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -81,7 +81,8 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
     constructor(
         private skillManager: ISkillManager,
         private agentManager: IAgentManager,
-        private knowledgeManager: IKnowledgeManager
+        private knowledgeManager: IKnowledgeManager,
+        private logger : ILogger
     ) {
         const specialTools = this.initializeSpecialTools();
         this.runAgent = specialTools.runAgent;
@@ -223,13 +224,14 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     if (!knowledgeIds || knowledgeIds.length === 0) {
                         throw new Error("当前智能体没有配置知识库访问权限");
                     }
-
+                    this.logger.info(`查询 : ${query}, 查询知识库: ${knowledgeIds.join(', ')}`);
                     // 使用 knowledgeManager 查询知识库
                     const knowledgeSlices = await this.knowledgeManager.queryKnowledges(query, knowledgeIds);
 
                     if (!knowledgeSlices || knowledgeSlices.length === 0) {
                         throw new Error("未找到相关知识");
                     }
+                    this.logger.info(`查询到${knowledgeSlices.length}个知识库片段`);
 
                     // 构建知识库内容供agent分析
                     const slicesForAnalysis = knowledgeSlices.map((slice, index) =>
