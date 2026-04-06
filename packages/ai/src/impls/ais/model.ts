@@ -328,7 +328,6 @@ ${skills.map(skill => `| ${skill?.name || ''} | ${skill?.describe || ''} |`).joi
 | --- | --- | --- |
 ${knowledgeInfos.map(info => `| ${info.id || ''} | ${info.name || ''} | ${info.tags?.join(', ') || ''} |`).join('\n')}
 `;
-this.logger?.debug(`[ModelAI] 知识库列表: \n${prompt}`);
         }
 
         prompt += `
