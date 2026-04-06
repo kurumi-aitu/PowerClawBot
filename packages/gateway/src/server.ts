@@ -72,9 +72,9 @@ export class GatewayServer {
      */
     public async start(): Promise<void> {
         return new Promise((resolve) => {
-            this.httpServer.listen(this.port, () => {
-                this.logger?.info(`[Gateway] HTTP Server started on port ${this.port}`);
-                this.logger?.info(`[Gateway] WebSocket Server started on ws://localhost:${this.port}/ws`);
+            this.httpServer.listen(this.port, '0.0.0.0', () => {
+                this.logger?.info(`[Gateway] HTTP Server started on http://0.0.0.0:${this.port}`);
+                this.logger?.info(`[Gateway] WebSocket Server started on ws://0.0.0.0:${this.port}/ws`);
                 resolve();
             });
         });
