@@ -46,12 +46,8 @@ import { KnowledgeManager } from "../src/KnowledgeManager";
 // 注册基础 Logger
 standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true));
 // 注册其他服务
-standaloneService.register(workflowPromptContextManagerId, new SyncDescriptor(WorkflowPromptContextManager, [], true));
 standaloneService.register(powerClawConfigId, new SyncDescriptor(PowerClawConfig, [], true));
 standaloneService.register(envManagerId, new SyncDescriptor(EnvManager, [], true));
-standaloneService.register(messageHandleId, new SyncDescriptor(MessageHooker, [], true));
-standaloneService.register(agentBuildMessageContextId, new SyncDescriptor(AgentBuildMessageContext, [], false));
-standaloneService.register(workflowPromptContextId, new SyncDescriptor(WorkflowMessageContext, [], false));
 standaloneService.register(knowledgeManagerId, new SyncDescriptor(KnowledgeManager, [], true));
 standaloneService.register(textEmbeddingId, new SyncDescriptor(TextEmbedding, [], true));
 
@@ -60,11 +56,8 @@ standaloneService.startService();
 (async () =>{
     const knowledgeManager = standaloneService.get(knowledgeManagerId);
     const textEmbedding = standaloneService.get(textEmbeddingId);
-    let knowledge = undefined;
 
-    console.log(knowledge);
 
-    knowledge = await knowledgeManager.getKnowledge('1');
-    console.log(knowledge);
+
 })()
 
