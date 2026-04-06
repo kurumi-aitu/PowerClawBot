@@ -1,6 +1,6 @@
 
 import { standaloneService } from "@xyxandwxx/autofac";
-import { ITools, IToolsLibrary, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IAgent } from "@xyxandwxx/common";
+import { ITools, IToolsLibrary, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IAgent, UserMessage } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -208,7 +208,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 "loadAgentKnowledge",
                 "根据查询内容加载当前智能体可访问的知识库内容",
                 [
-                    { name: "query", type: "string", description: "需要查询的内容，这个参数必须简洁明了包含关键信息", required: true },
+                    { name: "query", type: "string", description: "需要查询的内容，这个参数必须简洁明了包含关键内容的意图和关键词", required: true },
                     { name: "knowledgeIds", type: "array", description: "要查询的知识库ID列表", required: false }
                 ],
                 this,
@@ -230,26 +230,47 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     if (!knowledgeSlices || knowledgeSlices.length === 0) {
                         throw new Error("未找到相关知识");
                     }
-                    
-                    // 合并所有知识库内容
-                    const knowledgeContent = knowledgeSlices.map(slice => slice.content).join("\n");
 
-                    const queryContext = context.forkEmptyContext();
-                    queryContext.agent = {
-                        name: '整理知识内容',
-                        describe: '整理查询到的知识库内容，保存和当前用户查询相关的内容，去除不相关的内容',
-                        systemPrompt: '你是一个专业的知识整理助手，你的任务是根据用户查询，整理出和查询相关的内容，去除不相关的内容。',
+                    // 构建知识库内容供agent分析
+                    const slicesForAnalysis = knowledgeSlices.map((slice, index) =>
+                        `片段[${slice.id}]:\n${slice.content}`
+                    ).join('\n\n---\n\n');
+
+
+                    // 创建知识整理上下文的agent
+                    const knowledgeFilterAgent: IAgent = {
+                        name: 'knowledge_filter',
+                        describe: '从知识库中筛选与用户查询相关的片段',
+                        systemPrompt: `
+你是一个精准的知识筛选助手。你的任务是分析用户查询和知识库片段，找出与查询真正相关的片段。
+规则：
+1. 仔细分析用户查询的意图和关键词
+2. 评估每个知识片段与查询的相关性
+3. 只保留直接相关或间接有用（提供背景信息）的片段
+4. 剔除完全无关的内容
+5. 尽量保留原文，不要改写
+
+输出格式：
+直接返回相关片段的ID数组，格式为JSON数组，例如：["slice-1", "slice-3"]
+如果全部相关，返回所有ID；如果都不相关，返回空
+
+## 知识库内容
+${slicesForAnalysis}
+
+`,
                     };
 
+                    // 创建临时上下文并运行知识整理agent
+                    const filterContext = context.forkEmptyContext();
+                    filterContext.agent = knowledgeFilterAgent;
+                    
+                    // 使用agentRuntime运行整理任务
+                    const agentRuntime = standaloneService.get<IAgentRuntime>(agentRuntimeId);
+                    const filterResult = await agentRuntime.runAgent(filterContext, query);
 
                     return {
                         success: true,
-                        knowledgeContent: knowledgeContent,
-                        knowledgeSlices: knowledgeSlices.map(slice => ({
-                            id: slice.id,
-                            content: slice.content,
-                            knowledgeId: slice.knowledgeId
-                        }))
+                        knowledgeContent: filterResult.content,
                     };
                 }
             )
