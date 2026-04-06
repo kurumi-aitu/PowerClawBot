@@ -260,4 +260,22 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
             && m.role !== MessageRole.Option && m.role !== MessageRole.Error && m.role !== MessageRole.System
         );
     }
+
+       /**
+     * 获取记忆内容文件路径
+     */
+    public getMemoryFilePath(): string {
+        return path.join(this.workspaceDir!, 'memory.md');
+    }
+
+    /**
+     * 加载记忆内容
+     */
+    public async loadMemoryContent(): Promise<string | undefined> {
+        const memoryFilePath = this.getMemoryFilePath();
+        if (!fs.existsSync(memoryFilePath)) {
+            return '';
+        }
+        return fs.readFileSync(memoryFilePath, 'utf8');
+    }
 }

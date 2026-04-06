@@ -5,6 +5,7 @@ import { IModel } from "@xyxandwxx/common";
 import { loggerId, AssistantMessage, IAgentBuildMessageContext, getStaticModelInfo, ILogger, MessageRole, UseModelContext } from "@xyxandwxx/common";
 import { OpenAI } from "openai";
 import { ChatCompletionMessageParam, ChatCompletionTool } from "openai/resources.mjs";
+import path from "node:path";
 
 export class ModelAI implements IModel {
     /**
@@ -267,11 +268,12 @@ export class ModelAI implements IModel {
         const agent = agentContext.agent!;
         const agents = await this.agentManager!.getSubAgents(agent);
         const skills = await this.skillManager!.getSkills(agent);
+        const memoryContent = await agentContext.loadMemoryContent();
 
         let prompt = `
 ${agent.systemPrompt}
 ## 记忆内容
-${await this.agentManager!.getAgentMemory(agent, agentContext.workspaceDir!)}
+${memoryContent || '暂无'}
 
 ## 系统信息
 | 信息 | 值 |

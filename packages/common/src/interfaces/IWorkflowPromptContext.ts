@@ -125,6 +125,15 @@ export interface IAgentBuildMessageContext {
      */
     forkEmptyContext(): IAgentBuildMessageContext;
     
+    /**
+     * 获取记忆内容文件路径
+     */
+    getMemoryFilePath(): string;
+
+    /**
+     * 加载记忆内容
+     */
+    loadMemoryContent(): Promise<string | undefined>;
 }
 
 
