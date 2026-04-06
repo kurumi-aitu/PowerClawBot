@@ -1,5 +1,8 @@
 import { IKnowledgeMate, IKnowledgeMateSlice } from "@/mate/IKnowledgeMate";
 
+// 支持导入的文件扩展名
+export const supportedImportFileExtensions = ['pdf', 'docx', 'doc', 'xls', 'xlsx', 'txt', 'md', 'markdown'] as const;
+
 /**
  * 知识库接口
  */

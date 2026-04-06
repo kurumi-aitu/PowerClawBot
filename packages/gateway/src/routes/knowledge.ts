@@ -404,10 +404,135 @@ router.delete('/:id', [
 });
 
 /**
+ * 语义搜索知识库
+ * GET /api/knowledge/search?q=query
+ * 注意：这个路由必须放在 /:id 之前，否则 'search' 会被当作 id 处理
+ */
+router.get('/search', [
+    query('q').isString().notEmpty().withMessage('Query is required'),
+    query('knowledgeIds').optional().custom((value) => {
+        if (typeof value === 'string') {
+            return value.split(',').every(id => id.trim().length > 0);
+        }
+        if (Array.isArray(value)) {
+            return value.every(id => typeof id === 'string' && id.trim().length > 0);
+        }
+        return false;
+    }).withMessage('knowledgeIds must be a comma-separated string or array of non-empty strings')
+], async (req: Request, res: Response) => {
+    try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            res.status(400).json({
+                success: false,
+                error: 'Invalid parameters',
+                details: errors.array()
+            });
+            return;
+        }
+
+        const searchQuery = req.query.q as string;
+        const knowledgeIdsParam = req.query.knowledgeIds as string | string[] | undefined;
+        const knowledgeIds = knowledgeIdsParam
+            ? (typeof knowledgeIdsParam === 'string'
+                ? knowledgeIdsParam.split(',').map(id => id.trim())
+                : knowledgeIdsParam.map(id => id.trim()))
+            : undefined;
+        const results = await knowledgeManager?.queryKnowledges(searchQuery, knowledgeIds) || [];
+
+        res.json({
+            success: true,
+            data: results
+        });
+    } catch (error) {
+        logger?.error('[KnowledgeRoute] Error searching knowledge:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to search knowledge'
+        });
+    }
+});
+
+/**
+ * 导出知识库为 JSON
+ * GET /api/knowledge/export?ids=id1,id2
+ * 注意：这个路由必须放在 /:id 之前，否则 'export' 会被当作 id 处理
+ */
+router.get('/export', [
+    query('ids').optional().isString()
+], async (req: Request, res: Response) => {
+    try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            res.status(400).json({
+                success: false,
+                error: 'Invalid parameters',
+                details: errors.array()
+            });
+            return;
+        }
+
+        const idsParam = req.query.ids as string | undefined;
+        let knowledges: IKnowledgeMate[] = [];
+
+        if (idsParam) {
+            const ids = (idsParam as string).split(',').map(id => id.trim());
+            for (const id of ids) {
+                const knowledge = await knowledgeManager?.getKnowledge(id);
+                if (knowledge) {
+                    knowledges.push(knowledge);
+                }
+            }
+        } else {
+            knowledges = await knowledgeManager?.listKnowledge() || [];
+        }
+
+        // 设置响应头为文件下载
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Content-Disposition', `attachment; filename="knowledge-export-${Date.now()}.json"`);
+        res.json(knowledges);
+
+    } catch (error) {
+        logger?.error('[KnowledgeRoute] Error exporting knowledge:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to export knowledge'
+        });
+    }
+});
+
+/**
  * 从 URL 或文件导入知识
  * POST /api/knowledge/import
  */
-router.post('/import', upload.single('file'), [
+router.post('/import', (req: Request, res: Response, next: Function) => {
+    logger?.debug('[KnowledgeRoute] Starting import request');
+    upload.single('file')(req, res, (err: any) => {
+        if (err) {
+            logger?.error('[KnowledgeRoute] Multer error:', err);
+            if (err instanceof multer.MulterError) {
+                if (err.code === 'LIMIT_FILE_SIZE') {
+                    res.status(400).json({
+                        success: false,
+                        error: 'File size exceeds 10MB limit'
+                    });
+                    return;
+                }
+                res.status(400).json({
+                    success: false,
+                    error: `Upload error: ${err.message}`
+                });
+                return;
+            }
+            res.status(400).json({
+                success: false,
+                error: err.message || 'File upload failed'
+            });
+            return;
+        }
+        next();
+    });
+}, [
     body('type').isIn(['url', 'file']).withMessage('Type must be url or file'),
     body('url').if(body('type').equals('url')).isURL().withMessage('Invalid URL'),
     body('name').optional().isString(),
@@ -427,8 +552,13 @@ router.post('/import', upload.single('file'), [
         })
 ], async (req: Request, res: Response) => {
     try {
+        logger?.debug('[KnowledgeRoute] Import handler started');
+        logger?.debug('[KnowledgeRoute] Request body:', req.body);
+        logger?.debug('[KnowledgeRoute] Request file:', req.file);
+
         const errors = validationResult(req);
         if (!errors.isEmpty()) {
+            logger?.error('[KnowledgeRoute] Validation errors:', errors.array());
             res.status(400).json({
                 success: false,
                 error: 'Invalid parameters',
@@ -440,11 +570,11 @@ router.post('/import', upload.single('file'), [
         const { type, url, name, description } = req.body;
         let { tags } = req.body;
 
-        logger?.debug(`type: ${type}`);
-        logger?.debug(`url: ${url}`);
-        logger?.debug(`name: ${name}`);
-        logger?.debug(`description: ${description}`);
-        logger?.debug(`tags: ${tags}`);
+        logger?.debug(`[KnowledgeRoute] type: ${type}`);
+        logger?.debug(`[KnowledgeRoute] url: ${url}`);
+        logger?.debug(`[KnowledgeRoute] name: ${name}`);
+        logger?.debug(`[KnowledgeRoute] description: ${description}`);
+        logger?.debug(`[KnowledgeRoute] tags: ${tags}`);
 
         // 解析 tags（FormData 中可能是 JSON 字符串）
         if (typeof tags === 'string') {
@@ -570,102 +700,6 @@ router.post('/import', upload.single('file'), [
         res.status(500).json({
             success: false,
             error: error.message || 'Failed to import knowledge'
-        });
-    }
-});
-
-/**
- * 导出知识库为 JSON
- * GET /api/knowledge/export?ids=id1,id2
- */
-router.get('/export', [
-    query('ids').optional().isString()
-], async (req: Request, res: Response) => {
-    try {
-        const errors = validationResult(req);
-        if (!errors.isEmpty()) {
-            res.status(400).json({
-                success: false,
-                error: 'Invalid parameters',
-                details: errors.array()
-            });
-            return;
-        }
-
-        const idsParam = req.query.ids as string | undefined;
-        let knowledges: IKnowledgeMate[] = [];
-
-        if (idsParam) {
-            const ids = (idsParam as string).split(',').map(id => id.trim());
-            for (const id of ids) {
-                const knowledge = await knowledgeManager?.getKnowledge(id);
-                if (knowledge) {
-                    knowledges.push(knowledge);
-                }
-            }
-        } else {
-            knowledges = await knowledgeManager?.listKnowledge() || [];
-        }
-
-        // 设置响应头为文件下载
-        res.setHeader('Content-Type', 'application/json');
-        res.setHeader('Content-Disposition', `attachment; filename="knowledge-export-${Date.now()}.json"`);
-        res.json(knowledges);
-
-    } catch (error) {
-        logger?.error('[KnowledgeRoute] Error exporting knowledge:', error);
-        res.status(500).json({
-            success: false,
-            error: 'Failed to export knowledge'
-        });
-    }
-});
-
-/**
- * 语义搜索知识库
- * GET /api/knowledge/search?q=query
- */
-router.get('/search', [
-    query('q').isString().notEmpty().withMessage('Query is required'),
-    query('knowledgeIds').optional().custom((value) => {
-        if (typeof value === 'string') {
-            return value.split(',').every(id => id.trim().length > 0);
-        }
-        if (Array.isArray(value)) {
-            return value.every(id => typeof id === 'string' && id.trim().length > 0);
-        }
-        return false;
-    }).withMessage('knowledgeIds must be a comma-separated string or array of non-empty strings')
-], async (req: Request, res: Response) => {
-    try {
-        const errors = validationResult(req);
-        if (!errors.isEmpty()) {
-            res.status(400).json({
-                success: false,
-                error: 'Invalid parameters',
-                details: errors.array()
-            });
-            return;
-        }
-
-        const searchQuery = req.query.q as string;
-        const knowledgeIdsParam = req.query.knowledgeIds as string | string[] | undefined;
-        const knowledgeIds = knowledgeIdsParam
-            ? (typeof knowledgeIdsParam === 'string'
-                ? knowledgeIdsParam.split(',').map(id => id.trim())
-                : knowledgeIdsParam.map(id => id.trim()))
-            : undefined;
-        const results = await knowledgeManager?.queryKnowledges(searchQuery, knowledgeIds) || [];
-
-        res.json({
-            success: true,
-            data: results
-        });
-    } catch (error) {
-        logger?.error('[KnowledgeRoute] Error searching knowledge:', error);
-        res.status(500).json({
-            success: false,
-            error: 'Failed to search knowledge'
         });
     }
 });
