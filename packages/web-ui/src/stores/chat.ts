@@ -145,10 +145,10 @@ export const useChatStore = defineStore('chat', () => {
 
         // 构建 WebSocket URL
         const wsPath = `${WS_CONFIG.PATH}?token=${token}${sessionId.value ? '&sessionId=' + sessionId.value : ''}`;
-
+        const url = new URL(window.location.href);
         transport = new WebSocketTransport(
             'fromWeb',
-            WS_CONFIG.HOST,
+            url.hostname,
             WS_CONFIG.PORT,
             wsPath,
             WS_CONFIG.RECONNECT_DELAY
