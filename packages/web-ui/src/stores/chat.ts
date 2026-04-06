@@ -83,7 +83,7 @@ const WS_CONFIG = {
 
 export const useChatStore = defineStore('chat', () => {
     // ------------------ State ------------------
-    const messages = ref<ChatMessage[]>([]);
+    const messages = ref<Record<string, ChatMessage[]>>({ main: [] });
     const isConnected = ref(false);
     const currentAgent = ref('main');
     const sessionId = ref('');
@@ -101,7 +101,7 @@ export const useChatStore = defineStore('chat', () => {
     let isAuthenticated = false;
 
     // 当前正在接收的AI消息索引
-    let currentAssistantMessageIndex: number | null = null;
+    let currentAssistantMessageState: Record<string, number | null> = {};
 
     // ------------------ Agent 管理 ------------------
     const addAgent = (agent: Agent) => {
@@ -127,7 +127,8 @@ export const useChatStore = defineStore('chat', () => {
 
     // ------------------ 计算属性 ------------------
     const currentMessages = computed(() => {
-        return messages.value;
+        const agent = currentAgent.value || 'main';
+        return messages.value[agent] || [];
     });
 
     const isTokenExpired = computed(() => {
