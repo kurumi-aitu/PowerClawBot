@@ -6,7 +6,8 @@ import {
     textEmbeddingId,
     KnowledgeRagConfig,
     PowerClawConfig,
-    powerClawConfigId
+    powerClawConfigId,
+    supportedImportFileExtensions
 } from "@xyxandwxx/common";
 import { autoWired, paramInject } from '@xyxandwxx/autofac';
 import { v4 as uuidv4 } from "uuid";
@@ -341,7 +342,7 @@ export class KnowledgeManager implements IKnowledgeManager {
                     if (fileType === 'unknown') {
                         console.warn(
                             `Warning: Unsupported file type for ${knowledge.documentUrl}. ` +
-                            `Supported types: pdf, docx, doc, xls, xlsx, txt, md. ` +
+                            `Supported types: ${supportedImportFileExtensions.join(', ')}. ` +
                             `Attempting to read as plain text.`
                         );
                     }

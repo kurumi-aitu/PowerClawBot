@@ -1,5 +1,6 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
+import { supportedImportFileExtensions } from '@xyxandwxx/common';
 
 /**
  * 文件解析工具
@@ -69,6 +70,7 @@ export class FileParser {
         switch (ext) {
             case '.txt':
             case '.md':
+            case '.markdown':
                 return await this.parseTextFile(filePath);
 
             case '.pdf':
@@ -77,8 +79,22 @@ export class FileParser {
             case '.json':
                 return await this.parseJsonFile(filePath);
 
+            // 对于其他支持的文件类型（docx, doc, xls, xlsx）
+            // 委托给 RAG 模块的 fileContentExtractor 处理
+            case '.docx':
+            case '.doc':
+            case '.xls':
+            case '.xlsx':
+                throw new Error(
+                    `File type ${ext} should be handled by the RAG module. ` +
+                    `This parser only handles simple file types for gateway operations.`
+                );
+
             default:
-                throw new Error(`Unsupported file type: ${ext}`);
+                throw new Error(
+                    `Unsupported file type: ${ext}. ` +
+                    `Supported types: ${supportedImportFileExtensions.join(', ')}`
+                );
         }
     }
 
@@ -99,9 +115,13 @@ export class FileParser {
     }
 
     /**
-     * 支持的文件扩展名列表
+     * 支持的文件扩展名列表（带点号）
+     * 从 supportedImportFileExtensions 动态生成，并额外添加 .json 用于批量导入
      */
-    static readonly SUPPORTED_EXTENSIONS = ['.txt', '.md', '.pdf', '.json'];
+    static readonly SUPPORTED_EXTENSIONS = [
+        ...supportedImportFileExtensions.map(ext => `.${ext}`),
+        '.json' // 额外支持 JSON 批量导入
+    ];
 
     /**
      * 检查文件扩展名是否支持

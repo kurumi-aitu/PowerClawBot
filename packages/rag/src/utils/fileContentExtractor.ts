@@ -1,17 +1,13 @@
 import { promises as fs } from 'fs';
 import path from 'path';
+import { supportedImportFileExtensions } from '@xyxandwxx/common';
 
 /**
  * 支持的文件类型
+ * 基于 supportedImportFileExtensions 定义
  */
 export type SupportedFileType =
-    | 'pdf'
-    | 'docx'
-    | 'doc'
-    | 'xls'
-    | 'xlsx'
-    | 'txt'
-    | 'md'
+    | typeof supportedImportFileExtensions[number]
     | 'unknown';
 
 /**
@@ -32,25 +28,17 @@ export function getFileExtension(filePath: string): string {
 export function detectFileType(filePath: string): SupportedFileType {
     const ext = getFileExtension(filePath);
 
-    switch (ext) {
-        case 'pdf':
-            return 'pdf';
-        case 'docx':
-            return 'docx';
-        case 'doc':
-            return 'doc';
-        case 'xls':
-            return 'xls';
-        case 'xlsx':
-            return 'xlsx';
-        case 'txt':
-            return 'txt';
-        case 'md':
-        case 'markdown':
-            return 'md';
-        default:
-            return 'unknown';
+    // 特殊处理 markdown 的多种扩展名
+    if (ext === 'markdown') {
+        return 'md';
     }
+
+    // 检查是否在支持的扩展名列表中
+    if (supportedImportFileExtensions.includes(ext as any)) {
+        return ext as SupportedFileType;
+    }
+
+    return 'unknown';
 }
 
 /**
@@ -264,6 +252,10 @@ export async function extractContentFromFile(filePath: string): Promise<string> 
  * @returns 是否受支持
  */
 export function isSupportedFileType(filePath: string): boolean {
-    const fileType = detectFileType(filePath);
-    return fileType !== 'unknown';
+    const ext = getFileExtension(filePath);
+    // 特殊处理 markdown 的多种扩展名
+    if (ext === 'markdown') {
+        return true;
+    }
+    return supportedImportFileExtensions.includes(ext as any);
 }
