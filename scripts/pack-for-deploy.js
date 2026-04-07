@@ -480,7 +480,7 @@ try {
 
 **注意**:
 - 此部署包**不包含源码**（src 目录）和类型声明文件（.d.ts），仅包含编译后的 JavaScript 代码，更安全且体积更小。
-- **需要在服务器上安装依赖**: 上传后需运行 \`pnpm install --prod\` 安装生产依赖。
+- **需要在服务器上安装依赖**: 上传后需运行 \`pnpm install --prod --shamefully-hoist\` 安装生产依赖。
 
 ## 🚀 快速部署
 
@@ -492,7 +492,7 @@ try {
 cd publish
 
 # 3. 安装生产依赖
-pnpm install --prod
+pnpm install --prod --shamefully-hoist
 
 # 4. 启动应用
 npm start
