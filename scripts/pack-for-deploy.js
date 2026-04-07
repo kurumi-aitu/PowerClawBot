@@ -204,6 +204,19 @@ try {
   // 步骤 3: 构建所有包
   exec('pnpm build:deploy', '构建前端和后端');
 
+  // 辅助函数：处理依赖关系，将 file: 协议改为 workspace:*
+  function processDependencies(deps) {
+    if (!deps) return deps;
+    const processed = { ...deps };
+    for (const [name, version] of Object.entries(processed)) {
+      // 将本地 file: 依赖改为 workspace:*
+      if (version.startsWith('file:')) {
+        processed[name] = 'workspace:*';
+      }
+    }
+    return processed;
+  }
+
   // 步骤 4: 复制后端（gateway）
   log('\n→ 复制后端文件', colors.blue);
   const gatewaySource = path.join(rootDir, 'packages', 'gateway');
@@ -224,6 +237,22 @@ try {
     delete gatewayPkgJson.scripts.build;
     delete gatewayPkgJson.scripts.prepare;
   }
+
+  // 合并 devDependencies 中的 workspace 依赖到 dependencies
+  if (gatewayPkgJson.devDependencies) {
+    for (const [name, version] of Object.entries(gatewayPkgJson.devDependencies)) {
+      if (name.startsWith('@xyxandwxx/') && version.startsWith('file:')) {
+        if (!gatewayPkgJson.dependencies) {
+          gatewayPkgJson.dependencies = {};
+        }
+        gatewayPkgJson.dependencies[name] = 'workspace:*';
+      }
+    }
+  }
+
+  // 处理 dependencies 中的 file: 协议
+  gatewayPkgJson.dependencies = processDependencies(gatewayPkgJson.dependencies);
+
   delete gatewayPkgJson.devDependencies;
 
   fs.writeFileSync(
@@ -251,6 +280,22 @@ try {
   if (webUIPkgJson.scripts) {
     delete webUIPkgJson.scripts.build;
   }
+
+  // 合并 devDependencies 中的 workspace 依赖到 dependencies
+  if (webUIPkgJson.devDependencies) {
+    for (const [name, version] of Object.entries(webUIPkgJson.devDependencies)) {
+      if (name.startsWith('@xyxandwxx/') && version.startsWith('file:')) {
+        if (!webUIPkgJson.dependencies) {
+          webUIPkgJson.dependencies = {};
+        }
+        webUIPkgJson.dependencies[name] = 'workspace:*';
+      }
+    }
+  }
+
+  // 处理 dependencies 中的 file: 协议
+  webUIPkgJson.dependencies = processDependencies(webUIPkgJson.dependencies);
+
   delete webUIPkgJson.devDependencies;
 
   fs.writeFileSync(
@@ -262,6 +307,7 @@ try {
 
   // 步骤 6: 复制所有本地依赖包（仅编译后的代码）
   log('\n→ 复制本地依赖包（仅编译代码，不含源码）', colors.blue);
+
   for (const pkg of localPackages) {
     const pkgSource = path.join(rootDir, 'packages', pkg);
     const pkgDest = path.join(publishDir, 'packages', pkg);
@@ -292,6 +338,22 @@ try {
       delete pkgJson.scripts.build;
       delete pkgJson.scripts.dev;
     }
+
+    // 合并 devDependencies 中的 workspace 依赖到 dependencies
+    if (pkgJson.devDependencies) {
+      for (const [name, version] of Object.entries(pkgJson.devDependencies)) {
+        // 如果是本地 workspace 包（@xyxandwxx/*），移到 dependencies
+        if (name.startsWith('@xyxandwxx/') && version.startsWith('file:')) {
+          if (!pkgJson.dependencies) {
+            pkgJson.dependencies = {};
+          }
+          pkgJson.dependencies[name] = 'workspace:*';
+        }
+      }
+    }
+
+    // 处理 dependencies 中的 file: 协议
+    pkgJson.dependencies = processDependencies(pkgJson.dependencies);
 
     // 移除 devDependencies
     delete pkgJson.devDependencies;

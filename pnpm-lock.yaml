@@ -95,7 +95,7 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
-  packages/autoCompact:
+  packages/auto-compact:
     dependencies:
       '@xyxandwxx/autofac':
         specifier: latest
@@ -274,8 +274,8 @@ importers:
   packages/execute:
     dependencies:
       '@xyxandwxx/auto-compact':
-        specifier: file:../autoCompact
-        version: link:../autoCompact
+        specifier: file:../auto-compact
+        version: link:../auto-compact
       '@xyxandwxx/autofac':
         specifier: latest
         version: 0.0.2
@@ -307,9 +307,9 @@ importers:
       '@xyxandwxx/ai':
         specifier: file:../ai
         version: link:../ai
-      '@xyxandwxx/autoCompact':
-        specifier: file:../autoCompact
-        version: link:../autoCompact
+      '@xyxandwxx/auto-compact':
+        specifier: file:../auto-compact
+        version: link:../auto-compact
       '@xyxandwxx/autofac':
         specifier: latest
         version: 0.0.2
@@ -325,7 +325,7 @@ importers:
       '@xyxandwxx/execute':
         specifier: file:../execute
         version: link:../execute
-      '@xyxandwxx/mcp':
+      '@xyxandwxx/mcps':
         specifier: file:../mcps
         version: link:../mcps
       '@xyxandwxx/prompt':
@@ -4599,7 +4599,7 @@ snapshots:
 
   '@types/iconv-lite@0.0.1':
     dependencies:
-      '@types/node': 20.19.39
+      '@types/node': 25.5.2
 
   '@types/jsonfile@6.1.4':
     dependencies:

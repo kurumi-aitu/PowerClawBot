@@ -30,7 +30,7 @@ import { EnvManager } from '@xyxandwxx/env';
 import { KnowledgeManager } from "@xyxandwxx/rag";
 import { TextEmbedding } from "@xyxandwxx/embed";
 import { UserManager } from '../managers/UserManager.js';
-import { ContextAutoCompact } from "@xyxandwxx/autoCompact";
+import { ContextAutoCompact } from "@xyxandwxx/auto-compact";
 
 // 注册基础 Logger
 standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true));

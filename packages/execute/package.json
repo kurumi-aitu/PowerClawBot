@@ -24,7 +24,7 @@
     "@xyxandwxx/common": "file:../common",
     "@xyxandwxx/node-manager": "file:../node-manager",
     "@xyxandwxx/python-manager": "file:../python-manager",
-    "@xyxandwxx/auto-compact": "file:../autoCompact",
+    "@xyxandwxx/auto-compact": "file:../auto-compact",
     "reflect-metadata": "^0.2.2"
   },
   "type": "module"

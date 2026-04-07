@@ -91,7 +91,13 @@
       "Bash(powershell:*)",
       "Bash(powershell.exe -ExecutionPolicy Bypass -File ./pack.ps1)",
       "Bash(pnpm build:deploy:*)",
-      "Bash(grep -r \"from '\\\\./[^/]*\\\\.js'\" packages/*/src --include=\"*.ts\")"
+      "Bash(grep -r \"from '\\\\./[^/]*\\\\.js'\" packages/*/src --include=\"*.ts\")",
+      "Bash(grep -r \"@xyxandwxx/common\" F:/workspace/nodejs/power-claw-bot/packages/rag/dist/*.js)",
+      "Bash(pnpm pack:*)",
+      "Bash(grep -r \"from.*@xyxandwxx/mcp\" F:/workspace/nodejs/power-claw-bot/packages/gateway/dist/*.js)",
+      "Bash(ls -d F:/workspace/nodejs/power-claw-bot/publish/packages/*/)",
+      "Bash(xargs -I {} basename {})",
+      "Bash(grep -r \"autoCompact\" F:/workspace/nodejs/power-claw-bot/packages/*/package.json)"
     ]
   }
 }
