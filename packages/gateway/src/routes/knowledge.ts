@@ -6,8 +6,8 @@ import multer from 'multer';
 import * as path from 'path';
 import * as fs from 'fs/promises';
 import { v4 as uuidv4 } from 'uuid';
-import { FileParser } from '../utils/fileParser';
-import { UrlFetcher } from '../utils/urlFetcher';
+import { FileParser } from '../utils/fileParser.js';
+import { UrlFetcher } from '../utils/urlFetcher.js';
 
 const router = Router();
 const logger = standaloneService.get<ILogger>(loggerId);

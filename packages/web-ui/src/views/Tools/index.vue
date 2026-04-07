@@ -47,7 +47,7 @@ import { ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
 import { Tools, VideoPlay } from '@element-plus/icons-vue';
-import { toolsApi } from '../../api/tools';
+import { toolsApi } from '../../api/tools.js';
 import type { ITools } from '@xyxandwxx/common';
 
 const { t } = useI18n();

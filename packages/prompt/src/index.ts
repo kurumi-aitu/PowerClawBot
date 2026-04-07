@@ -1,2 +1,2 @@
 import 'reflect-metadata';
-export * from './workflow';
+export * from './workflow/index.js';

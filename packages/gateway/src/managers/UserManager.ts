@@ -10,7 +10,7 @@ import {
     powerClawConfigId,
     loggerId
 } from '@xyxandwxx/common';
-import { hashPassword, verifyPassword } from '../utils/passwordHash';
+import { hashPassword, verifyPassword } from '../utils/passwordHash.js';
 
 /**
  * 用户数据存储文件结构

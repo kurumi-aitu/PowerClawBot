@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { ISkill, PowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
-import { Skill } from "./Skill";
+import { Skill } from "./Skill.js";
 
 export class SkillManager implements ISkillManager {
 

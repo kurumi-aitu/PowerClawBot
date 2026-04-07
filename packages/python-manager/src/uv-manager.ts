@@ -5,8 +5,8 @@ import * as tar from 'tar';
 import AdmZip from 'adm-zip';
 import { createWriteStream } from 'fs';
 import { pipeline } from 'stream/promises';
-import type { UvConfig } from './types';
-import { ensureDirectory } from './config';
+import type { UvConfig } from './types.js';
+import { ensureDirectory } from './config.js';
 import { execSync } from 'child_process';
 
 const DEFAULT_UV_BASE_URL = 'https://github.com/astral-sh/uv/releases/download';

@@ -387,11 +387,11 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Reading
 } from '@element-plus/icons-vue';
-import { agentsApi } from '../../api/agents';
-import { skillsApi } from '../../api/skills';
-import { toolsApi } from '../../api/tools';
-import { configApi } from '../../api/config';
-import { knowledgeApi } from '../../api/knowledge';
+import { agentsApi } from '../../api/agents.js';
+import { skillsApi } from '../../api/skills.js';
+import { toolsApi } from '../../api/tools.js';
+import { configApi } from '../../api/config.js';
+import { knowledgeApi } from '../../api/knowledge.js';
 import type { IAgent, IAgentManager, ISkill, ISkillManager, ITools, IToolsManager, UseModelContext, IKnowledgeMate } from '@xyxandwxx/common';
 import AgentIcon from '../../components/AgentIcon.vue';
 import ConfigCard from '../../components/ConfigCard.vue';

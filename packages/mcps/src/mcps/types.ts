@@ -1,5 +1,5 @@
 import { IAgentBuildMessageContext, InputScheme, IParamInfo, ITools, IToolsLibrary, IWorkflowPromptContext } from "@xyxandwxx/common";
-import { BaseMCPClient } from "./BaseMCPClient";
+import { BaseMCPClient } from "./BaseMCPClient.js";
 
 export enum MCPTransportType {
     /**

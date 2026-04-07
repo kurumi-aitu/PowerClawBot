@@ -2,8 +2,8 @@
 import { computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import MainLayout from './layouts/MainLayout.vue';
-import { useChatStore } from './stores/chat';
-import { useUserStore } from './stores/user';
+import { useChatStore } from './stores/chat.js';
+import { useUserStore } from './stores/user.js';
 
 const route = useRoute();
 const chatStore = useChatStore();

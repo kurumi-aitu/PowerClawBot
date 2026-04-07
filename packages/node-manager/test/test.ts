@@ -1,4 +1,4 @@
-import { NodeManager } from '../src/nvm';
+import { NodeManager } from '../src/nvm.js';
 
 (async () => {
   console.log('开始测试 NodeManager...\n');

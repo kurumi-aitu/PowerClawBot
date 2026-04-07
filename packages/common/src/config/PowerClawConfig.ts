@@ -1,12 +1,12 @@
 import path from "path";
-import { UseModelContext } from "./UseModelContext";
+import { UseModelContext } from "./UseModelContext.js";
 import fs from "fs";
 import os from "os";
-import { KnowledgeRagConfig } from "./KnowledgeRagConfig";
-import { RuntimeInfo } from "./RuntimeInfo";
-import { ContextCompactStrategyConfig, defaultContextCompactStrategyConfig } from "./ContextCompactStrategyConfig";
-import { ToolCallConfig, defaultToolCallConfig } from "./ToolCallConfig";
-import { resetModelInfos, getBuiltinModelInfos, staticModelInfos } from "./StaticModelInfo";
+import { KnowledgeRagConfig } from "./KnowledgeRagConfig.js";
+import { RuntimeInfo } from "./RuntimeInfo.js";
+import { ContextCompactStrategyConfig, defaultContextCompactStrategyConfig } from "./ContextCompactStrategyConfig.js";
+import { ToolCallConfig, defaultToolCallConfig } from "./ToolCallConfig.js";
+import { resetModelInfos, getBuiltinModelInfos, staticModelInfos } from "./StaticModelInfo.js";
 
 export class PowerClawConfig {
 

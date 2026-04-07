@@ -1,5 +1,5 @@
-import { IAgent } from "./IAgent";
-import { ITools } from "./ITools";
+import { IAgent } from "./IAgent.js";
+import { ITools } from "./ITools.js";
 
 
 export interface IAgentManager {

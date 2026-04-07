@@ -1,1 +1,1 @@
-export * from './KnowledgeManager';
+export * from './KnowledgeManager.js';

@@ -1,5 +1,5 @@
-import { IAgent } from "./IAgent";
-import { ISkill } from "./ISkill";
+import { IAgent } from "./IAgent.js";
+import { ISkill } from "./ISkill.js";
 
 
 export interface ISkillManager {

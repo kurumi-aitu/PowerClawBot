@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { IKnowledgeMate, IKnowledgeMateSlice } from '@xyxandwxx/common';
-import { knowledgeApi } from '../api';
+import { knowledgeApi } from '../api/knowledge.js';
 import { ElMessage } from 'element-plus';
 
 export const useKnowledgeStore = defineStore('knowledge', () => {

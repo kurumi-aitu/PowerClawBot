@@ -8,10 +8,10 @@ import {
      IWorkflowPromptContextManager,
      workflowPromptContextId,
      agentBuildMessageContextId, CallUsage} from '@xyxandwxx/common';
-import { WorkflowMessageContext } from './WorkflowMessageContext';
-import { AgentBuildMessageContext } from './AgentBuildMessageContext';
+import { WorkflowMessageContext } from './WorkflowMessageContext.js';
+import { AgentBuildMessageContext } from './AgentBuildMessageContext.js';
 import { autoWired, standaloneService } from '@xyxandwxx/autofac';
-import { ContextCache } from './ContextCache';
+import { ContextCache } from './ContextCache.js';
 
 
 export class WorkflowPromptContextManager implements IWorkflowPromptContextManager {

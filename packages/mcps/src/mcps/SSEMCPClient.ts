@@ -1,7 +1,7 @@
 import { SSEClientTransport, type SSEClientTransportOptions } from '@modelcontextprotocol/sdk/client/sse.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { MCPClientConfig } from './types';
-import { BaseMCPClient } from './BaseMCPClient';
+import { MCPClientConfig } from './types.js';
+import { BaseMCPClient } from './BaseMCPClient.js';
 
 export class SSEMCPClient extends BaseMCPClient {
     constructor(config: MCPClientConfig) {

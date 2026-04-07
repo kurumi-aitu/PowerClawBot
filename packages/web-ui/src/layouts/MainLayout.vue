@@ -120,11 +120,11 @@ import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { useThemeStore } from '../stores/theme';
-import { useChatStore } from '../stores/chat';
-import { useUserStore } from '../stores/user';
+import { useThemeStore } from '../stores/theme.js';
+import { useChatStore } from '../stores/chat.js';
+import { useUserStore } from '../stores/user.js';
 import { Expand, Fold, SwitchButton } from '@element-plus/icons-vue';
-import { configApi } from '../api/config';
+import { configApi } from '../api/config.js';
 
 const route = useRoute();
 const router = useRouter();

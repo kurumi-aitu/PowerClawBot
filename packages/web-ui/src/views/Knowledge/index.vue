@@ -109,7 +109,7 @@ import { ref, computed, onMounted } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { Search, Plus, ArrowDown, Download } from '@element-plus/icons-vue';
 import type { IKnowledgeMate } from '@xyxandwxx/common';
-import { useKnowledgeStore } from '../../stores/knowledge';
+import { useKnowledgeStore } from '../../stores/knowledge.js';
 import KnowledgeCard from './components/KnowledgeCard.vue';
 import TagFilter from './components/TagFilter.vue';
 import KnowledgeEditor from './components/KnowledgeEditor.vue';

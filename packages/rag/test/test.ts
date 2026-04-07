@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { KnowledgeManager } from '../src/KnowledgeManager';
+import { KnowledgeManager } from '../src/KnowledgeManager.js';
 import {
     IKnowledgeMate,
     ITextEmbedding,
@@ -10,7 +10,7 @@ import {
     InvalidKnowledgeError,
     EmbeddingError,
     DatabaseError,
-} from '../src/errors/KnowledgeErrors';
+} from '../src/errors/KnowledgeErrors.js';
 import * as fs from 'fs';
 import * as path from 'path';
 

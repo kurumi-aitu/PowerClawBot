@@ -22,11 +22,20 @@
 
 ## 🚀 部署命令汇总
 
-### 方式 1: 一键打包（实验性）
+### 方式 1: 一键打包
 
 ```bash
-# Windows
+# Windows - 批处理
 pack.bat
+
+# Windows - PowerShell（推荐）
+.\pack.ps1
+
+# Windows - PowerShell 高级选项
+.\pack-advanced.ps1           # 正常打包
+.\pack-advanced.ps1 -Clean    # 清理后重新打包
+.\pack-advanced.ps1 -Compress # 打包并压缩为 zip
+.\pack-advanced.ps1 -Help     # 查看帮助
 
 # Linux/Mac  
 ./pack.sh
@@ -36,10 +45,13 @@ pnpm pack
 ```
 
 生成 `publish/` 目录，包含：
-- ✅ 已构建的前后端代码
-- ✅ 所有依赖的node_modules
+- ✅ 已构建的前后端代码（仅编译后的代码，不含源码）
+- ✅ 所有本地依赖包的编译产物（packages/*/dist）
+- ✅ 所有依赖的 node_modules
 - ✅ PM2 配置文件
 - ✅ 部署说明
+
+**安全特性**: 打包后的内容**不包含任何源代码**（src 目录），仅包含编译后的 JavaScript 文件，更安全且体积更小。
 
 **注意**: 由于 workspace 的本地依赖特性，此方式可能需要在服务器上重新运行 `pnpm install` 来正确链接依赖。
 
@@ -260,3 +272,35 @@ sudo yum groupinstall "Development Tools"
 - 开发/测试：整项目打包 + PM2
 - 生产环境：Docker + Nginx
 - 快速演示：Docker Compose 一键启动
+
+---
+
+## ⚠️ Windows 常见问题
+
+### 中文乱码
+最新版本已修复。如果仍有问题，查看 `WINDOWS_PACK_TROUBLESHOOTING.md`
+
+### 权限错误 (EPERM)
+```powershell
+# 方法 1: 使用清理脚本
+.\clean-publish.ps1
+.\pack.ps1
+
+# 方法 2: 以管理员身份运行
+# 右键 PowerShell → 以管理员身份运行
+.\pack.ps1
+
+# 方法 3: 手动删除 publish 目录后重试
+```
+
+**详细解决方案**: 查看 `WINDOWS_PACK_TROUBLESHOOTING.md`
+
+---
+
+## 📚 相关文档
+
+- `POWERSHELL_PACK_GUIDE.md` - PowerShell 脚本详细使用指南
+- `WINDOWS_PACK_TROUBLESHOOTING.md` - Windows 打包问题完整排查手册
+- `DEPLOYMENT.md` - 完整部署指南
+- `QUICK_DEPLOY.md` - 快速部署指南
+- `ES_MODULE_MIGRATION_STATUS.md` - ES Module 迁移状态

@@ -1,6 +1,6 @@
-import { ModelInfo } from "@/config/ModelInfo";
-import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext";
-import { AssistantMessage } from "@/messages/message";
+import { ModelInfo } from "@/config/ModelInfo.js";
+import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
+import { AssistantMessage } from "@/messages/message.js";
 
 
 /**

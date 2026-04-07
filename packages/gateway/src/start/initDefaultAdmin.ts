@@ -1,6 +1,6 @@
 import { standaloneService } from '@xyxandwxx/autofac';
 import { userManagerId, IUserManager, ILogger, loggerId } from '@xyxandwxx/common';
-import { hashPassword } from '../utils/passwordHash';
+import { hashPassword } from '../utils/passwordHash.js';
 
 /**
  * 初始化默认管理员账户

@@ -1,4 +1,4 @@
-import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext";
+import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
 
 /**
  * 处理命令消息的接口

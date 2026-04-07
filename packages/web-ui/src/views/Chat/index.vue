@@ -92,8 +92,8 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch, nextTick, computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { useChatStore, type ChatMessage } from '../../stores/chat';
-import { useUserStore } from '../../stores/user';
+import { useChatStore, type ChatMessage } from '../../stores/chat.js';
+import { useUserStore } from '../../stores/user.js';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { DocumentAdd, Promotion } from '@element-plus/icons-vue';

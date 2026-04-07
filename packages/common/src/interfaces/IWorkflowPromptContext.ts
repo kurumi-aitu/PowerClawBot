@@ -1,11 +1,11 @@
-import { BaseMessage, TokensUsage } from "@/messages/message";
-import { MessageSession } from "@/messages/MessageSession";
-import { IAgent } from "./IAgent";
-import { ISkill } from "./ISkill";
-import { UseModelContext } from "@/config/UseModelContext";
-import { IMessageChannel } from "./IMessageChannel";
-import { ITools } from "./ITools";
-import { AgentUseModel, CallUsage } from "@/datastructs";
+import { BaseMessage, TokensUsage } from "@/messages/message.js";
+import { MessageSession } from "@/messages/MessageSession.js";
+import { IAgent } from "./IAgent.js";
+import { ISkill } from "./ISkill.js";
+import { UseModelContext } from "@/config/UseModelContext.js";
+import { IMessageChannel } from "./IMessageChannel.js";
+import { ITools } from "./ITools.js";
+import { AgentUseModel, CallUsage } from "@/datastructs/index.js";
 
 /**
  * 智能体构建消息上下文接口

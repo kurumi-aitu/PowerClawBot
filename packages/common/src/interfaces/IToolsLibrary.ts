@@ -1,5 +1,5 @@
-import { ITools } from "./ITools";
-import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext";
+import { ITools } from "./ITools.js";
+import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
 
 /**
  * 工具库接口

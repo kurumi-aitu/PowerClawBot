@@ -1,5 +1,5 @@
 import type { PowerClawConfig } from '@xyxandwxx/common';
-import api, { type ApiResponse } from './index';
+import api, { type ApiResponse } from './index.js';
 
 export const configApi = {
     /**

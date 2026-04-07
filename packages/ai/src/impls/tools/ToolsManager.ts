@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { ILogger, loggerId, PowerClawConfig, powerClawConfigId, IToolsLibrary, ITools } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
-import { Tool } from "./Tool";
+import { Tool } from "./Tool.js";
 import { FileOperatorToolLibrary } from "../innerTools/FileOperatorToolLibrary";
 import { AgentAndSkillsManagerLibrary } from "../innerTools/AgentAndSkillsManagerLibrary";
 import { EnvManagerToolLibrary } from "../innerTools/EnvManagerToolLibrary";

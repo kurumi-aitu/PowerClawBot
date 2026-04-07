@@ -1,6 +1,6 @@
-import { MessageSession } from "@/messages/MessageSession";
-import { IWorkflowPromptContext } from "./IWorkflowPromptContext";
-import { IMessageChannel } from "./IMessageChannel";
+import { MessageSession } from "@/messages/MessageSession.js";
+import { IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
+import { IMessageChannel } from "./IMessageChannel.js";
 
 /**
  * 工作流上下文管理器

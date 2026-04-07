@@ -25,13 +25,15 @@ pnpm pack
 publish/
 ├── packages/
 │   ├── gateway/              # 后端服务（已构建）
-│   │   ├── dist/             # 编译后的 JS 代码
+│   │   ├── dist/             # 编译后的 JS 代码（无源码）
 │   │   └── package.json
 │   ├── web-ui/               # 前端（已构建）
-│   │   ├── dist/             # 静态资源
+│   │   ├── dist/             # 静态资源（无源码）
 │   │   └── package.json
-│   ├── common/               # 本地依赖包
-│   ├── ai/
+│   ├── common/               # 本地依赖包（仅编译代码）
+│   │   ├── dist/             # 编译后的 JS 代码
+│   │   └── package.json
+│   ├── ai/                   # 其他本地依赖包（同样仅编译代码）
 │   ├── embed/
 │   ├── env/
 │   ├── execute/

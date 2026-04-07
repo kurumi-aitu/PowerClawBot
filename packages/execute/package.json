@@ -26,5 +26,6 @@
     "@xyxandwxx/python-manager": "file:../python-manager",
     "@xyxandwxx/auto-compact": "file:../autoCompact",
     "reflect-metadata": "^0.2.2"
-  }
+  },
+  "type": "module"
 }

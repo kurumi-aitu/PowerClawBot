@@ -1,5 +1,5 @@
 import type { IKnowledgeMate, IKnowledgeMateSlice } from '@xyxandwxx/common';
-import api, { type ApiResponse } from './index';
+import api, { type ApiResponse } from './index.js';
 
 export const knowledgeApi = {
     // 获取所有知识库

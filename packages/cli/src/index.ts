@@ -8,20 +8,20 @@ import { agentManagerId, messageChannelId, agentRuntimeId, modelId,
     powerClawConfigId, 
     skillManagerId, toolsManagerId,  workflowPromptContextManagerId, loggerId, LogLevel, 
     envManagerId,
-    messageHandleId,
     CliLogger,
     // workflowPromptContextId,
     // agentBuildMessageContextId,
     IWorkflowPromptContext,
     ILogger,
     workflowPromptContextId,
-    agentBuildMessageContextId} from '@xyxandwxx/common';
+    agentBuildMessageContextId,
+    commandMessageHandleId} from '@xyxandwxx/common';
 import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
 import { AgentRuntime } from "@xyxandwxx/execute";
 import { AgentBuildMessageContext, WorkflowMessageContext, WorkflowPromptContextManager } from "@xyxandwxx/prompt";
-import { ConsoleMessageChannel } from './channels/ConsoleMessageChannel';
+import { ConsoleMessageChannel } from './channels/ConsoleMessageChannel.js';
 import { EnvManager } from '@xyxandwxx/env';
-import { MessageHooker } from '@xyxandwxx/prompt';
+import { CommandMessageHandle } from '@xyxandwxx/prompt';
 
 standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true))
 standaloneService.register(agentManagerId, new SyncDescriptor(AgentManager, [], true));
@@ -32,7 +32,7 @@ standaloneService.register(agentRuntimeId, new SyncDescriptor(AgentRuntime, [], 
 standaloneService.register(workflowPromptContextManagerId, new SyncDescriptor(WorkflowPromptContextManager, [], true));
 standaloneService.register(powerClawConfigId, new SyncDescriptor(PowerClawConfig, [], true));
 standaloneService.register(envManagerId, new SyncDescriptor(EnvManager, [], true));
-standaloneService.register(messageHandleId, new SyncDescriptor(MessageHooker, [], true));
+standaloneService.register(commandMessageHandleId, new SyncDescriptor(CommandMessageHandle, [], true));
 standaloneService.register(modelId, new SyncDescriptor(ModelAI, [], false));
 standaloneService.register(agentBuildMessageContextId, new SyncDescriptor(AgentBuildMessageContext, [], false));
 standaloneService.register(workflowPromptContextId, new SyncDescriptor(WorkflowMessageContext, [], false));

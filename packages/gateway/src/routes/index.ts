@@ -1,13 +1,13 @@
 import { Router } from 'express';
-import agentsRouter from './agents';
-import toolsRouter from './tools';
-import skillsRouter from './skills';
-import configRouter from './config';
-import modelsRouter from './models';
-import logsRouter from './logs';
-import sessionRouter from './session';
-import knowledgeRouter from './knowledge';
-import usersRouter from './users';
+import agentsRouter from './agents.js';
+import toolsRouter from './tools.js';
+import skillsRouter from './skills.js';
+import configRouter from './config.js';
+import modelsRouter from './models.js';
+import logsRouter from './logs.js';
+import sessionRouter from './session.js';
+import knowledgeRouter from './knowledge.js';
+import usersRouter from './users.js';
 
 const router = Router();
 

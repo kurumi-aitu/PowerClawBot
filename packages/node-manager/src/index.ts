@@ -1,1 +1,1 @@
-export { NodeManager, NodeVersion, NVMConfig } from './nvm';
+export { NodeManager, NodeVersion, NVMConfig } from './nvm.js';

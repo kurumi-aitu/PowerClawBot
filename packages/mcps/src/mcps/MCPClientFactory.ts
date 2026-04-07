@@ -1,8 +1,8 @@
-import { MCPClient, MCPClientConfig, MCPTransportType } from './types';
-import { StdioMCPClient } from './StdioMCPClient';
-import { HTTPMCPClient } from './HTTPMCPClient';
-import { SSEMCPClient } from './SSEMCPClient';
-import { WebSocketMCPClient } from './WebSocketMCPClient';
+import { MCPClient, MCPClientConfig, MCPTransportType } from './types.js';
+import { StdioMCPClient } from './StdioMCPClient.js';
+import { HTTPMCPClient } from './HTTPMCPClient.js';
+import { SSEMCPClient } from './SSEMCPClient.js';
+import { WebSocketMCPClient } from './WebSocketMCPClient.js';
 import { IProcessEnvManager } from '@xyxandwxx/common';
 
 export class MCPClientFactory {

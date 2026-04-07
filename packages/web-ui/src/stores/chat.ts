@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import { useUserStore } from './user';
+import { useUserStore } from './user.js';
 import { WebSocketTransport } from '@xyxandwxx/transport';
 
 // ==================== 类型定义 ====================

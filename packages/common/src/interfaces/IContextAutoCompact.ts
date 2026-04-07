@@ -1,4 +1,4 @@
-import { IAgentBuildMessageContext } from "./IWorkflowPromptContext";
+import { IAgentBuildMessageContext } from "./IWorkflowPromptContext.js";
 
 /**
  * 上下文压缩结果

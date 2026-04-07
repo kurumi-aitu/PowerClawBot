@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { verifyToken } from '../utils/auth';
+import { verifyToken } from '../utils/auth.js';
 
 // 扩展 Express Request 类型，添加 user 属性
 declare global {

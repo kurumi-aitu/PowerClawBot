@@ -2,7 +2,7 @@
 
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { PythonVersionManager } from './index';
+import { PythonVersionManager } from './index.js';
 
 const program = new Command();
 

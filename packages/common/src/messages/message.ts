@@ -1,4 +1,4 @@
-import { MessageRole } from "@/enums";
+import { MessageRole } from "@/enums/index.js";
 
 export class BaseMessage {
     /**

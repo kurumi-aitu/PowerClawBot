@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { KnowledgeManager } from '../src/KnowledgeManager';
+import { KnowledgeManager } from '../src/KnowledgeManager.js';
 import { ITextEmbedding, PowerClawConfig } from '@xyxandwxx/common';
 import * as fs from 'fs';
 import * as path from 'path';

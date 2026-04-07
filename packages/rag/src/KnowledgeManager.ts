@@ -12,21 +12,21 @@ import {
 import { autoWired, paramInject } from '@xyxandwxx/autofac';
 import { v4 as uuidv4 } from "uuid";
 import { connect, Connection, Table } from "@lancedb/lancedb";
-import { RecursiveTextSplitter } from "./utils/RecursiveTextSplitter";
-import { computeHash } from "./utils/hash";
+import { RecursiveTextSplitter } from "./utils/RecursiveTextSplitter.js";
+import { computeHash } from "./utils/hash.js";
 import {
     KnowledgeNotFoundError,
     InvalidKnowledgeError,
     EmbeddingError,
     DatabaseError
-} from "./errors/KnowledgeErrors";
+} from "./errors/KnowledgeErrors.js";
 import path from 'path';
 import {
     extractContentFromFile,
     extractContentFromUrl,
     isSupportedFileType,
     detectFileType
-} from "./utils/fileContentExtractor";
+} from "./utils/fileContentExtractor.js";
 
 const KNOWLEDGE_COLLECTION = "knowledge_bases";
 const SLICE_COLLECTION = "knowledge_slices";

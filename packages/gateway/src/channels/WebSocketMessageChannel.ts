@@ -1,9 +1,8 @@
 import { IAgent, IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId, IAgentRuntime } from "@xyxandwxx/common";
 import { WebSocket } from 'ws';
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
-import { verifyToken } from '../utils/auth';
-import { WebTransportServer } from "./transport/WsTransport";
-import { BaseController, RequestAttribute } from "@xyxandwxx/transport";
+import { verifyToken } from '../utils/auth.js';
+import { WebTransportServer } from "./transport/WsTransport.js";
 
 export class WebSocketMessageChannel implements IMessageChannel {
     /**

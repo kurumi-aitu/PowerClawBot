@@ -1,4 +1,4 @@
-import { Agent } from "./Agent";
+import { Agent } from "./Agent.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { IAgent, IAgentManager, ILogger, ISkillManager, IToolsManager, loggerId, PowerClawConfig, powerClawConfigId, skillManagerId, toolsManagerId } from "@xyxandwxx/common";

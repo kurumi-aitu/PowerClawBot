@@ -40,5 +40,6 @@
     "tsc-alias": "^1.8.15",
     "typescript": "^5.9.3",
     "vitest": "^2.1.8"
-  }
+  },
+  "type": "module"
 }

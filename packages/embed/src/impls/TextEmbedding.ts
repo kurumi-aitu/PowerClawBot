@@ -1,12 +1,12 @@
 import { autoWired, paramInject } from '@xyxandwxx/autofac';
 import { envManagerId, ILogger, IProcessEnvManager, ITextEmbedding, loggerId, PowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
-import { spawn, ChildProcess } from 'child_process';
+import { spawn, ChildProcess, exec } from 'child_process';
 import * as path from 'path';
 import * as fs from 'fs';
 import { promisify } from 'util';
 import { EventEmitter } from 'events';
 
-const execAsync = promisify(require('child_process').exec);
+const execAsync = promisify(exec);
 
 /**
  * JSON-RPC 请求格式

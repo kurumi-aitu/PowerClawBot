@@ -2,8 +2,8 @@
  * TextEmbedding 和 ChunkSplice 使用示例
  */
 
-import { TextEmbedding } from '../src/impls/TextEmbedding';
-import { ChunkSplice } from '../src/impls/ChunkSplice';
+import { TextEmbedding } from '../src/impls/TextEmbedding.js';
+import { ChunkSplice } from '../src/impls/ChunkSplice.js';
 import { PowerClawConfig } from '@xyxandwxx/common';
 import path from 'path';
 

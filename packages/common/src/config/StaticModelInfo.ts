@@ -1,4 +1,4 @@
-import { ModelInfo } from "@/config/ModelInfo";
+import { ModelInfo } from "@/config/ModelInfo.js";
 
 // 保存原始内置模型列表（用于判断是否可删除）
 const builtinModelInfos: ModelInfo[] = [

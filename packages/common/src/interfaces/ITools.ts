@@ -1,7 +1,7 @@
-import { IParamInfo } from "@/datastructs";
-import { InputScheme } from "./InputScheme";
-import { IToolsLibrary } from "./IToolsLibrary";
-import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext";
+import { IParamInfo } from "@/datastructs/index.js";
+import { InputScheme } from "./InputScheme.js";
+import { IToolsLibrary } from "./IToolsLibrary.js";
+import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
 
 /**
  * 工具接口

@@ -254,7 +254,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { configApi } from '../../api/config';
+import { configApi } from '../../api/config.js';
 import type { KnowledgeRagConfig, ContextCompactStrategyConfig, ContextCompactStrategy, ToolCallConfig } from '@xyxandwxx/common';
 import { ElMessage } from 'element-plus';
 import { Refresh } from '@element-plus/icons-vue';

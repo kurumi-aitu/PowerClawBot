@@ -29,7 +29,7 @@ import { AgentBuildMessageContext, CommandMessageHandle, WorkflowMessageContext,
 import { EnvManager } from '@xyxandwxx/env';
 import { KnowledgeManager } from "@xyxandwxx/rag";
 import { TextEmbedding } from "@xyxandwxx/embed";
-import { UserManager } from '../managers/UserManager';
+import { UserManager } from '../managers/UserManager.js';
 import { ContextAutoCompact } from "@xyxandwxx/autoCompact";
 
 // 注册基础 Logger

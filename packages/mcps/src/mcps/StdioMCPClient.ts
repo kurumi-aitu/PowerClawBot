@@ -1,7 +1,7 @@
 import { StdioClientTransport, type StdioServerParameters } from '@modelcontextprotocol/sdk/client/stdio.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { MCPClientConfig } from './types';
-import { BaseMCPClient } from './BaseMCPClient';
+import { MCPClientConfig } from './types.js';
+import { BaseMCPClient } from './BaseMCPClient.js';
 import { IProcessEnvManager } from '@xyxandwxx/common';
 
 export class StdioMCPClient extends BaseMCPClient {

@@ -2,9 +2,9 @@ import { Router, Request, Response } from 'express';
 import { body, validationResult } from 'express-validator';
 import { standaloneService } from '@xyxandwxx/autofac';
 import { userManagerId, IUserManager, ILogger, loggerId } from '@xyxandwxx/common';
-import { generateTokenPair, verifyToken } from '../utils/auth';
-import { hashPassword } from '../utils/passwordHash';
-import { authenticateToken, requireAdmin } from '../middlewares/authMiddleware';
+import { generateTokenPair, verifyToken } from '../utils/auth.js';
+import { hashPassword } from '../utils/passwordHash.js';
+import { authenticateToken, requireAdmin } from '../middlewares/authMiddleware.js';
 
 const router = Router();
 

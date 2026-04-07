@@ -3,7 +3,7 @@ import { ILogger, IProcessEnvManager, loggerId, PowerClawConfig, powerClawConfig
 import path from "node:path";
 import { InstalledPython, PythonVersion, PythonVersionManager } from "@xyxandwxx/python-manager";
 import { NodeManager, NodeVersion, NVMConfig } from "@xyxandwxx/node-manager";
-import { EnvProcess } from "./EnvProcess";
+import { EnvProcess } from "./EnvProcess.js";
 
 
 /**

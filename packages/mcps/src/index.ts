@@ -1,2 +1,2 @@
-export * from './mcps';
-export * from './McpManager';
+export * from './mcps/index.js';
+export * from './McpManager.js';

@@ -1,4 +1,4 @@
-import { TextEmbedding } from './../src/impls/TextEmbedding';
+import { TextEmbedding } from './../src/impls/TextEmbedding.js';
 
 const config = {
     rootDir: 'F:\\workspace\\nodejs\\power-claw-bot\\packages\\embed\\python',

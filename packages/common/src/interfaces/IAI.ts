@@ -1,4 +1,4 @@
-import { IWorkflowPromptContext } from '@/interfaces/IWorkflowPromptContext';
+import { IWorkflowPromptContext } from '@/interfaces/IWorkflowPromptContext.js';
 
 
 export interface IAI {

@@ -11,7 +11,7 @@
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
     "@xyxandwxx/common": "file:../common",
-    "@xyxandwxx/transport": "^0.0.16",
+    "@xyxandwxx/transport": "^0.1.3",
     "axios": "^1.7.9",
     "element-plus": "^2.10.3",
     "markdown-it": "^14.1.0",

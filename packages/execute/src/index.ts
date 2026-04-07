@@ -1,2 +1,2 @@
 import 'reflect-metadata';
-export * from './AgentRuntime';
+export * from './AgentRuntime.js';

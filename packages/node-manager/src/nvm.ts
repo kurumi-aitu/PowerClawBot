@@ -3,7 +3,7 @@ import * as fs from 'fs-extra';
 import * as path from 'path';
 import * as tar from 'tar';
 import AdmZip from 'adm-zip';
-import { spawn } from 'child_process';
+import { spawn, exec } from 'child_process';
 import * as https from 'https';
 import * as http from 'http';
 
@@ -413,7 +413,6 @@ export class NodeManager {
                 strip: 1
             });
         } else if (filePath.endsWith('.tar.xz')) {
-            const { exec } = require('child_process');
             await new Promise<void>((resolve, reject) => {
                 exec(`tar -xf "${filePath}" -C "${targetDir}" --strip-components=1`, (error: any) => {
                     if (error) {

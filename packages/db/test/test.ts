@@ -1,4 +1,4 @@
-import { Database } from '../src/database';
+import { Database } from '../src/database.js';
 import { Entity, userTable } from '@xyxandwxx/common';
 import { QueryBuilder, UpdateBuilder, CompareOp } from '@xyxandwxx/common';
 import { User } from '@xyxandwxx/common';

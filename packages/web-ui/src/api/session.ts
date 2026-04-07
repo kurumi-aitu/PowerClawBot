@@ -1,4 +1,4 @@
-import api, { type ApiResponse } from './index';
+import api, { type ApiResponse } from './index.js';
 
 export interface SessionOverview {
     tokens?: number;

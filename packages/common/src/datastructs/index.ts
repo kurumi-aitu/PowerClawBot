@@ -1,4 +1,4 @@
-export * from './tables';
+export * from './tables/index.js';
 /**
  * 工具参数信息
  */

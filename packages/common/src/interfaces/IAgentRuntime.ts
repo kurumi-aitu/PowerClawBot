@@ -1,7 +1,7 @@
-import { MessageSession } from "@/messages/MessageSession";
-import { IMessageChannel } from "./IMessageChannel";
-import { IAgentBuildMessageContext } from "./IWorkflowPromptContext";
-import { BaseMessage } from "@/messages/message";
+import { MessageSession } from "@/messages/MessageSession.js";
+import { IMessageChannel } from "./IMessageChannel.js";
+import { IAgentBuildMessageContext } from "./IWorkflowPromptContext.js";
+import { BaseMessage } from "@/messages/message.js";
 
 /**
  * 智能体运行时

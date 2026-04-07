@@ -1,5 +1,5 @@
-import { Entity } from "@/databaseId";
-import { QueryBuilder, UpdateBuilder } from '@/datastructs/tables/linq';
+import { Entity } from "@/databaseId/index.js";
+import { QueryBuilder, UpdateBuilder } from '@/datastructs/tables/linq.js';
 
 
 export interface IDataBase {

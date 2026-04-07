@@ -9,7 +9,11 @@
     "build": "tsc --project tsconfig_build.json && tsc-alias --project tsconfig_build.json",
     "dev": "tsx src/index.ts"
   },
-  "keywords": ["nvm", "node", "version-manager"],
+  "keywords": [
+    "nvm",
+    "node",
+    "version-manager"
+  ],
   "author": "",
   "license": "ISC",
   "packageManager": "pnpm@10.28.2",
@@ -25,5 +29,6 @@
     "@types/tar": "^6.1.11",
     "@types/fs-extra": "^11.0.4",
     "@types/adm-zip": "^0.5.5"
-  }
+  },
+  "type": "module"
 }

@@ -1,19 +1,19 @@
 // 首先导入 reflect-metadata，确保在所有装饰器执行之前加载
 import 'reflect-metadata';
 import { standaloneService } from "@xyxandwxx/autofac";
-import '@/start/register';
+import '@/start/register.js';
 import { agentManagerId, envManagerId, ILogger, knowledgeManagerId, loggerId, skillManagerId, textEmbeddingId, toolsManagerId, userManagerId } from '@xyxandwxx/common';
-import router from './routes';
-import { GatewayServer } from './server';
+import router from './routes/index.js';
+import { GatewayServer } from './server.js';
 import { AgentManager, SkillManager, ToolsManager } from '@xyxandwxx/ai';
 import { EnvManager } from '@xyxandwxx/env';
 import { IncomingMessage } from 'http';
-import { WebSocketMessageChannel } from './channels/WebSocketMessageChannel';
+import { WebSocketMessageChannel } from './channels/WebSocketMessageChannel.js';
 import { WebSocket } from 'ws';
 import { KnowledgeManager } from '@xyxandwxx/rag';
 import { TextEmbedding } from '@xyxandwxx/embed';
-import { UserManager } from './managers/UserManager';
-import { initDefaultAdmin } from './start/initDefaultAdmin';
+import { UserManager } from './managers/UserManager.js';
+import { initDefaultAdmin } from './start/initDefaultAdmin.js';
 
 (async () => {
     const logger = standaloneService.get<ILogger>(loggerId);

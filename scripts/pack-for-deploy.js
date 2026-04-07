@@ -77,11 +77,16 @@ log('  Power Claw Bot 打包脚本', colors.bright);
 log('========================================\n', colors.bright);
 
 try {
-  // 步骤 1: 清理旧的 publish 目录
-  if (fs.existsSync(publishDir)) {
+  // 步骤 1: 清理旧的 publish 目录（如果未被外部脚本处理）
+  if (!process.env.SKIP_CLEAN && fs.existsSync(publishDir)) {
     log('→ 清理旧的 publish 目录', colors.blue);
-    fs.rmSync(publishDir, { recursive: true, force: true });
-    log('✓ 清理完成', colors.green);
+    try {
+      fs.rmSync(publishDir, { recursive: true, force: true });
+      log('✓ 清理完成', colors.green);
+    } catch (error) {
+      log('⚠ 清理失败，尝试继续...', colors.yellow);
+      // 尝试创建目录，如果已存在则忽略
+    }
   }
 
   // 步骤 2: 创建目录结构
@@ -149,8 +154,8 @@ try {
 
   log('✓ 前端文件复制完成', colors.green);
 
-  // 步骤 6: 复制所有本地依赖包
-  log('\n→ 复制本地依赖包', colors.blue);
+  // 步骤 6: 复制所有本地依赖包（仅编译后的代码）
+  log('\n→ 复制本地依赖包（仅编译代码，不含源码）', colors.blue);
   for (const pkg of localPackages) {
     const pkgSource = path.join(rootDir, 'packages', pkg);
     const pkgDest = path.join(publishDir, 'packages', pkg);
@@ -160,17 +165,16 @@ try {
       continue;
     }
 
-    // 复制 dist 目录（如果存在）
+    // 仅复制 dist 目录（编译后的代码）
     const distSource = path.join(pkgSource, 'dist');
     if (fs.existsSync(distSource)) {
       copyRecursive(distSource, path.join(pkgDest, 'dist'));
+    } else {
+      log(`  ⚠ ${pkg} 没有 dist 目录，跳过`, colors.yellow);
+      continue;
     }
 
-    // 复制 src 目录（某些包可能需要源码）
-    const srcSource = path.join(pkgSource, 'src');
-    if (fs.existsSync(srcSource)) {
-      copyRecursive(srcSource, path.join(pkgDest, 'src'));
-    }
+    // 不复制 src 目录（源码）
 
     // 读取并修改 package.json - 移除 prepare 脚本
     const pkgJsonPath = path.join(pkgSource, 'package.json');
@@ -180,6 +184,7 @@ try {
     if (pkgJson.scripts) {
       delete pkgJson.scripts.prepare;
       delete pkgJson.scripts.build;
+      delete pkgJson.scripts.dev;
     }
 
     // 移除 devDependencies
@@ -310,9 +315,12 @@ try {
 
 - ✅ 已构建的前端（packages/web-ui/dist）
 - ✅ 已构建的后端（packages/gateway/dist）
+- ✅ 所有本地依赖包的编译代码（packages/*/dist）
 - ✅ 所有必需的依赖（node_modules）
 - ✅ PM2 配置文件（ecosystem.config.cjs）
 - ✅ 启动脚本
+
+**注意**: 此部署包**不包含源码**（src 目录），仅包含编译后的 JavaScript 代码，更安全且体积更小。
 
 ## 🚀 快速部署
 

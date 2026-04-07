@@ -1,4 +1,4 @@
-import { BaseMessage } from "@/messages/message";
+import { BaseMessage } from "@/messages/message.js";
 
 /**
  * 上下文压缩策略

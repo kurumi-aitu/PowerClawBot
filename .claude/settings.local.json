@@ -78,7 +78,20 @@
       "Bash(chmod +x:*)",
       "Bash(./pack.sh)",
       "Bash(read pkg:*)",
-      "Bash(cmd /c mklink /J 'node_modules\\\\@xyxandwxx\\\\__TRACKED_VAR__' '..\\\\..\\\\packages\\\\__TRACKED_VAR__')"
+      "Bash(cmd /c mklink /J 'node_modules\\\\@xyxandwxx\\\\__TRACKED_VAR__' '..\\\\..\\\\packages\\\\__TRACKED_VAR__')",
+      "Bash(npm view:*)",
+      "Bash(cp:*)",
+      "Bash(npm version:*)",
+      "Bash(npm publish:*)",
+      "Bash(pnpm update:*)",
+      "Bash(ls -la \"F:/workspace/nodejs/power-claw-bot/node_modules/.pnpm/@xyxandwxx+transport\"*)",
+      "Bash(pnpm config:*)",
+      "Bash(mv build-and-publish.js build-and-publish.cjs)",
+      "Bash(sed -i 's/build-and-publish.js/build-and-publish.cjs/g' package.json)",
+      "Bash(powershell:*)",
+      "Bash(powershell.exe -ExecutionPolicy Bypass -File ./pack.ps1)",
+      "Bash(pnpm build:deploy:*)",
+      "Bash(grep -r \"from '\\\\./[^/]*\\\\.js'\" packages/*/src --include=\"*.ts\")"
     ]
   }
 }

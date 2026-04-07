@@ -1,8 +1,8 @@
 /**
  * 类型工具函数测试
  */
-import { getFieldName, getKey } from './typeHelpers';
-import { User } from '../datastructs/tables/user';
+import { getFieldName, getKey } from './typeHelpers.js';
+import { User } from '../datastructs/tables/user.js';
 
 // 测试getKey函数
 describe('getKey', () => {

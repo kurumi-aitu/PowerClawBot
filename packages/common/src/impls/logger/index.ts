@@ -4,10 +4,10 @@ import chalk from "chalk";
 import path from "node:path";
 import fs from "node:fs";
 import lockfile from "proper-lockfile";
-import { powerClawConfigId } from "@/serverId";
-import { LogLevel } from "@/enums";
-import { ILogger } from "@/interfaces/ILogger";
-import { PowerClawConfig } from "@/config/PowerClawConfig";
+import { powerClawConfigId } from "@/serverId/index.js";
+import { LogLevel } from "@/enums/index.js";
+import { ILogger } from "@/interfaces/ILogger.js";
+import { PowerClawConfig } from "@/config/PowerClawConfig.js";
 
 
 /**

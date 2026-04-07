@@ -1,1 +1,1 @@
-export * from './ContextAutoCompact';
+export * from './ContextAutoCompact.js';

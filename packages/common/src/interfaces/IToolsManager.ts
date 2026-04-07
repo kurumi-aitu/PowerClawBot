@@ -1,7 +1,7 @@
-import { IAgent } from "./IAgent";
-import { ITools } from "./ITools";
-import { IToolsLibrary } from "./IToolsLibrary";
-import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext";
+import { IAgent } from "./IAgent.js";
+import { ITools } from "./ITools.js";
+import { IToolsLibrary } from "./IToolsLibrary.js";
+import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
 
 /**
  * 工具管理器

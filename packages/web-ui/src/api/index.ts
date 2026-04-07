@@ -96,11 +96,11 @@ export interface ApiResponse<T = any> {
 }
 
 // 导出所有 API 模块
-export { agentsApi } from './agents';
-export { toolsApi } from './tools';
-export { skillsApi } from './skills';
-export { modelsApi } from './models';
-export { configApi } from './config';
-export { sessionApi } from './session';
-export { knowledgeApi } from './knowledge';
-export { usersApi } from './users';
+export { agentsApi } from './agents.js';
+export { toolsApi } from './tools.js';
+export { skillsApi } from './skills.js';
+export { modelsApi } from './models.js';
+export { configApi } from './config.js';
+export { sessionApi } from './session.js';
+export { knowledgeApi } from './knowledge.js';
+export { usersApi } from './users.js';

@@ -5,9 +5,9 @@ import ElementPlus from 'element-plus';
 import 'element-plus/dist/index.css';
 import * as ElementPlusIconsVue from '@element-plus/icons-vue';
 import App from './App.vue';
-import router from './router';
-import zhCN from './locales/zh-CN';
-import enUS from './locales/en-US';
+import router from './router/index.js';
+import zhCN from './locales/zh-CN.js';
+import enUS from './locales/en-US.js';
 
 // 创建 i18n 实例
 const i18n = createI18n({

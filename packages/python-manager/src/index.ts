@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs-extra';
-import { UvManager } from './uv-manager';
-import type { PythonVersion, InstalledPython } from './types';
+import { UvManager } from './uv-manager.js';
+import type { PythonVersion, InstalledPython } from './types.js';
 
 export class PythonVersionManager {
     /**
@@ -163,6 +163,6 @@ export class PythonVersionManager {
     }
 }
 
-export * from './types';
-export * from './config';
-export * from './uv-manager';
+export * from './types.js';
+export * from './config.js';
+export * from './uv-manager.js';

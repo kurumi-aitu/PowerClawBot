@@ -25,5 +25,6 @@
     "@xyxandwxx/node-manager": "file:../node-manager",
     "@xyxandwxx/python-manager": "file:../python-manager",
     "reflect-metadata": "^0.2.2"
-  }
+  },
+  "type": "module"
 }
