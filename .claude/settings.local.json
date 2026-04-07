@@ -72,7 +72,13 @@
       "Bash(rm:*)",
       "Bash(ls -d packages/*/package.json)",
       "Bash(git show:*)",
-      "Bash(node:*)"
+      "Bash(node:*)",
+      "Bash(cmd //c scripts\\\\\\\\clean-publish.bat)",
+      "Bash(cmd /c clean-publish.bat)",
+      "Bash(chmod +x:*)",
+      "Bash(./pack.sh)",
+      "Bash(read pkg:*)",
+      "Bash(cmd /c mklink /J 'node_modules\\\\@xyxandwxx\\\\__TRACKED_VAR__' '..\\\\..\\\\packages\\\\__TRACKED_VAR__')"
     ]
   }
 }

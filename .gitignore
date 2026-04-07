@@ -6,3 +6,5 @@ test_data/
 __pycache__/
 .venv/
 .worktrees/
+publish/
+logs/
