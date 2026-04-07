@@ -12,6 +12,75 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 
+// 用于解析 .gitignore 的简单实现
+function parseGitignore(gitignorePath) {
+  if (!fs.existsSync(gitignorePath)) {
+    return [];
+  }
+
+  const content = fs.readFileSync(gitignorePath, 'utf-8');
+  const patterns = content
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#')) // 过滤空行和注释
+    .map((pattern) => {
+      // 处理目录模式（以 / 结尾）
+      if (pattern.endsWith('/')) {
+        return { pattern: pattern.slice(0, -1), isDir: true };
+      }
+      return { pattern, isDir: false };
+    });
+
+  return patterns;
+}
+
+// 检查路径是否匹配 gitignore 规则
+function matchesGitignore(relativePath, patterns) {
+  const normalizedPath = relativePath.replace(/\\/g, '/');
+  const parts = normalizedPath.split('/');
+
+  for (const { pattern, isDir } of patterns) {
+    // 精确匹配
+    if (pattern === normalizedPath) {
+      return true;
+    }
+
+    // 通配符匹配
+    if (pattern.includes('*')) {
+      const regex = new RegExp(
+        '^' + pattern.replace(/\./g, '\\.').replace(/\*/g, '.*') + '$'
+      );
+      if (regex.test(normalizedPath)) {
+        return true;
+      }
+      // 检查路径的每个部分
+      if (parts.some((part) => regex.test(part))) {
+        return true;
+      }
+    }
+
+    // 目录匹配
+    if (isDir && parts.includes(pattern)) {
+      return true;
+    }
+
+    // 检查路径中是否包含模式
+    if (parts.some((part) => part === pattern)) {
+      return true;
+    }
+
+    // 扩展名匹配
+    if (pattern.startsWith('*.')) {
+      const ext = pattern.slice(1);
+      if (normalizedPath.endsWith(ext)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 // 颜色输出
 const colors = {
   reset: '\x1b[0m',
@@ -53,6 +122,34 @@ function copyRecursive(src, dest, filter = null) {
     if (filter && !filter(src)) {
       return;
     }
+    fs.copyFileSync(src, dest);
+  }
+}
+
+// 复制目录并应用 .gitignore 规则
+function copyWithGitignore(src, dest, gitignorePatterns, baseDir) {
+  const stats = fs.statSync(src);
+  const relativePath = path.relative(baseDir, src);
+
+  // 检查是否应该忽略
+  if (relativePath && matchesGitignore(relativePath, gitignorePatterns)) {
+    return;
+  }
+
+  if (stats.isDirectory()) {
+    if (!fs.existsSync(dest)) {
+      fs.mkdirSync(dest, { recursive: true });
+    }
+    const entries = fs.readdirSync(src);
+    for (const entry of entries) {
+      copyWithGitignore(
+        path.join(src, entry),
+        path.join(dest, entry),
+        gitignorePatterns,
+        baseDir
+      );
+    }
+  } else {
     fs.copyFileSync(src, dest);
   }
 }
@@ -243,8 +340,33 @@ try {
   );
   log('✓ pnpm-workspace.yaml 创建完成', colors.green);
 
-  // 步骤 9: 复制配置文件
+  // 步骤 9: 复制 Python 嵌入服务
+  log('\n→ 复制 Python 嵌入服务', colors.blue);
+  const pythonSource = path.join(rootDir, 'packages', 'embed', 'python');
+  const pythonDest = path.join(publishDir, 'packages', 'embed', 'python');
+
+  if (fs.existsSync(pythonSource)) {
+    // 解析 .gitignore 规则
+    const gitignorePath = path.join(pythonSource, '.gitignore');
+    const gitignorePatterns = parseGitignore(gitignorePath);
+
+    // 复制目录并应用 .gitignore 规则
+    copyWithGitignore(pythonSource, pythonDest, gitignorePatterns, pythonSource);
+
+    log('✓ Python 嵌入服务复制完成', colors.green);
+  } else {
+    log('⚠ Python 目录不存在，跳过', colors.yellow);
+  }
+
+  // 步骤 10: 复制配置文件
   log('\n→ 复制配置文件', colors.blue);
+
+  // 复制 .npmrc
+  const npmrcSource = path.join(rootDir, '.npmrc');
+  if (fs.existsSync(npmrcSource)) {
+    fs.copyFileSync(npmrcSource, path.join(publishDir, '.npmrc'));
+    log('  ✓ .npmrc', colors.green);
+  }
 
   // 复制 PM2 配置
   const pm2Config = `module.exports = {
@@ -279,7 +401,7 @@ try {
 
   log('✓ 配置文件复制完成', colors.green);
 
-  // 步骤 10: 创建部署说明文件
+  // 步骤 11: 创建部署说明文件
   log('\n→ 创建部署说明', colors.blue);
   const deployReadme = 
 `# Power Claw Bot - 生产环境部署包
@@ -289,6 +411,8 @@ try {
 - ✅ 已构建的前端（packages/web-ui/dist）
 - ✅ 已构建的后端（packages/gateway/dist）
 - ✅ 所有本地依赖包的编译代码（packages/*/dist）
+- ✅ Python 嵌入服务（packages/embed/python，已过滤缓存和虚拟环境）
+- ✅ npm 配置文件（.npmrc，包含镜像源配置）
 - ✅ PM2 配置文件（ecosystem.config.cjs）
 - ✅ 启动脚本
 
@@ -345,6 +469,7 @@ pm2 monit             # 监控
 - Node.js >= 18.0.0
 - pnpm >= 8.0.0（如果需要修改依赖）
 - PM2（可选，推荐用于生产环境）
+- Python >= 3.11（用于嵌入服务，需自行安装依赖）
 
 ## 🔧 配置
 
@@ -363,10 +488,13 @@ publish/
 │   ├── web-ui/           # 前端
 │   │   ├── dist/         # 构建后的静态文件
 │   │   └── package.json
+│   ├── embed/            # 嵌入服务
+│   │   └── python/       # Python 嵌入服务
 │   └── [其他依赖包]/     # 本地依赖包
 ├── node_modules/         # 所有依赖
 ├── logs/                 # 日志目录
 ├── data/                 # 数据目录
+├── .npmrc                # npm 配置（镜像源）
 ├── package.json          # 根配置
 ├── pnpm-workspace.yaml   # workspace 配置
 └── ecosystem.config.cjs  # PM2 配置
@@ -374,11 +502,12 @@ publish/
 
 ## ⚠️ 注意事项
 
-1. 确保服务器已安装 Node.js 18+
-2. 首次运行前确保 3000 端口未被占用
-3. 建议使用 PM2 管理进程
-4. 定期清理日志文件
-5. 如需配置 Nginx，参考项目根目录的 configs/nginx.conf
+1. 确保服务器已安装 Node.js 18+ 和 Python 3.11+
+2. Python 服务需要单独安装依赖：\`cd packages/embed/python && pip install -r requirements.txt\`
+3. 首次运行前确保 3000 端口未被占用
+4. 建议使用 PM2 管理进程
+5. 定期清理日志文件
+6. 如需配置 Nginx，参考项目根目录的 configs/nginx.conf
 
 ## 🔍 故障排查
 
