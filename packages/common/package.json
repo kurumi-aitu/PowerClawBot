@@ -20,8 +20,8 @@
   },
   "dependencies": {
     "@xyxandwxx/autofac": "latest",
-    "@xyxandwxx/node-manager": "file:../node-manager",
-    "@xyxandwxx/python-manager": "file:../python-manager",
+    "@xyxandwxx/node-manager": "workspace:*",
+    "@xyxandwxx/python-manager": "workspace:*",
     "chalk": "^5.3.0",
     "proper-lockfile": "^4.1.2",
     "reflect-metadata": "^0.2.2"

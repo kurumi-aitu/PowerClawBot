@@ -16,7 +16,7 @@
   "packageManager": "pnpm@10.31.0",
   "dependencies": {},
   "devDependencies": {
-    "@xyxandwxx/common": "file:../common",
+    "@xyxandwxx/common": "workspace:*",
     "ts-node": "^10.9.2",
     "tsc-alias": "^1.8.15",
     "typescript": "^5.9.3"

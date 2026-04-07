@@ -27,8 +27,8 @@
   },
   "dependencies": {
     "@xyxandwxx/autofac": "latest",
-    "@xyxandwxx/common": "file:../common",
-    "@xyxandwxx/mcps": "file:../mcps",
+    "@xyxandwxx/common": "workspace:*",
+    "@xyxandwxx/mcps": "workspace:*",
     "cors": "^2.8.6",
     "cross-spawn": "^7.0.6",
     "express": "5.2.1",

@@ -171,7 +171,7 @@ const localPackages = [
   'mcps',
   'prompt',
   'rag',
-  'autoCompact',
+  'auto-compact',
   'node-manager',
   'python-manager',
 ];

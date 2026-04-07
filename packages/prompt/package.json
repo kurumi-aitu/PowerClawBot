@@ -16,7 +16,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@xyxandwxx/common": "file:../common",
+    "@xyxandwxx/common": "workspace:*",
     "@xyxandwxx/autofac": "latest",
     "reflect-metadata": "^0.2.2",
     "lru-cache": "^10.0.0"

@@ -14,7 +14,7 @@
   "dependencies": {
     "typescript": "^5.9.3",
     "@modelcontextprotocol/sdk": "^1.27.1",
-    "@xyxandwxx/common": "file:../common"
+    "@xyxandwxx/common": "workspace:*"
   },
   "devDependencies": {
     "tsc-alias": "^1.8.15"
