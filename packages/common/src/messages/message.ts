@@ -72,6 +72,11 @@ export class AssistantMessage extends BaseMessage {
      * Token 使用统计
      */
     usage?: TokensUsage;
+    
+    /**
+     * 使用的模型ID
+     */
+    useModelId? : string
 
     /**
      * 构造函数

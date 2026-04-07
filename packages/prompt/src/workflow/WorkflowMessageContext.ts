@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { IWorkflowPromptContext, IAgentBuildMessageContext, MessageSession, IAgent, IMessageChannel, 
-    ISkill, UseModelContext, ITools, IAgentManager, ISkillManager, IToolsManager, skillManagerId, agentManagerId, toolsManagerId, agentBuildMessageContextId, 
+    ISkill, UseModelContext, ITools, IAgentManager, ISkillManager, IToolsManager, skillManagerId, agentManagerId, toolsManagerId, agentBuildMessageContextId,
+    TokensUsage, 
     // agentBuildMessageContextId
  } from '@xyxandwxx/common';
 import path from 'path';
@@ -27,6 +28,11 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
     public startTime: number = Date.now();
 
     /**
+     * 模型的使用情况
+     */
+    public usedModels: Map<string, TokensUsage> = new Map();
+
+    /**
      * 结束时间
      */
     public endTime: number = Date.now();
@@ -40,11 +46,6 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
      * 工作空间目录
      */
     public workspaceDir?: string = '';
-
-    /**
-     * 模型上下文
-     */
-    public useModels?: UseModelContext[];
 
     /**
      * 消息通道
@@ -62,6 +63,26 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
         @paramInject(agentManagerId) private agentManager: IAgentManager
     ) {
 
+    }
+
+    /**
+     * 追加模型使用情况
+     * @param modelId 模型ID
+     * @param usage 模型使用情况
+     */
+    appendModelUsage(modelId: string, usage: TokensUsage): void {
+        let usageTokens = this.usedModels.get(modelId);
+        if(!usageTokens) {
+            usageTokens = {
+                promptTokens: 0,
+                completionTokens: 0,
+                totalTokens: 0,
+            };
+            this.usedModels.set(modelId, usageTokens);
+        }
+        usageTokens.promptTokens += usage.promptTokens || 0;
+        usageTokens.completionTokens += usage.completionTokens || 0;
+        usageTokens.totalTokens += usage.totalTokens || 0;
     }
 
     /**
@@ -110,7 +131,6 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
         agentContext.agent = agent;
         agentContext.workflowPromptContext = this;
         agentContext.session = this.session;
-        agentContext.useModels = this.useModels;
         agentContext.messageChannel = this.messageChannel;
         agentContext.startTime = Date.now();
         agentContext.endTime = 0;

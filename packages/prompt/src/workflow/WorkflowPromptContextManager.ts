@@ -8,8 +8,6 @@ import {
      IWorkflowPromptContextManager,
      workflowPromptContextId,
      agentBuildMessageContextId, CallUsage} from '@xyxandwxx/common';
-import { WorkflowMessageContext } from './WorkflowMessageContext.js';
-import { AgentBuildMessageContext } from './AgentBuildMessageContext.js';
 import { autoWired, standaloneService } from '@xyxandwxx/autofac';
 import { ContextCache } from './ContextCache.js';
 
@@ -78,7 +76,6 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             buildContext.messageChannel = messageChannel;
             buildContext.startTime = Date.now();
             buildContext.endTime = 0;
-            buildContext.useModels = this.config?.useModelContext;
         }
 
         this.logger?.debug(`[WorkflowPromptContextManager] 工作流上下文创建完成`);
@@ -123,7 +120,6 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             buildContext.startTime = contextData.startTime;
             buildContext.endTime = contextData.endTime;
             buildContext.tokens = contextData.tokens;
-            buildContext.useModels = this.config?.useModelContext;
             buildContext.messageChannel = messageChannel;
 
             // 加载各个智能体的上下文

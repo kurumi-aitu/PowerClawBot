@@ -62,18 +62,13 @@ export class ModelAI implements IModel {
 
             // 统计 tokens 并累加到 context
             if (result.usage) {
-                if (!context.tokensUsage) {
-                    context.tokensUsage = {
-                        promptTokens: 0,
-                        completionTokens: 0,
-                        totalTokens: 0
-                    };
+                context.appendTokensUsage(result.usage);
+                // 记录使用的模型ID
+                if(result.useModelId) {
+                    context.workflowPromptContext?.appendModelUsage(result.useModelId, result.usage);
                 }
-                context.tokensUsage.promptTokens += result.usage.promptTokens || 0;
-                context.tokensUsage.completionTokens += result.usage.completionTokens || 0;
-                context.tokensUsage.totalTokens += result.usage.totalTokens || 0;
-                this.logger?.debug(`[ModelAI] Tokens 统计 - 提示: ${result.usage.promptTokens}, 完成: ${result.usage.completionTokens}, 总计: ${result.usage.totalTokens}`);
-                this.logger?.debug(`[ModelAI] 累计 Tokens - 提示: ${context.tokensUsage.promptTokens}, 完成: ${context.tokensUsage.completionTokens}, 总计: ${context.tokensUsage.totalTokens}`);
+                this.logger?.debug(`[ModelAI] Tokens 统计 - 提示: ${result.usage?.promptTokens || 0}, 完成: ${result.usage?.completionTokens || 0}, 总计: ${result.usage?.totalTokens || 0}`);
+                this.logger?.debug(`[ModelAI] 累计 Tokens - 提示: ${context.tokensUsage?.promptTokens || 0}, 完成: ${context.tokensUsage?.completionTokens || 0}, 总计: ${context.tokensUsage?.totalTokens || 0}`);
             }
 
             return result;
@@ -89,15 +84,15 @@ export class ModelAI implements IModel {
      * @param context 智能体消息上下文
      */
     private getUseModelInfos(context : IAgentBuildMessageContext) : UseModelContext[] {
-        if(!context.useModels || context.useModels.length === 0) {
-            return context.workflowPromptContext?.useModels || [];
+        if(!context.agent?.models || context.agent.models.length === 0) {
+            return this.config?.useModelContext || [];
         }
 
         // 模型信息
         const useModels : UseModelContext[] = []
 
-        for(const info of context.useModels) {
-            const item = context.workflowPromptContext?.useModels?.find(m => m.id === info.id);
+        for(const info of context.agent!.models) {
+            const item = this.config?.useModelContext?.find(m => m.id === info);
             if(item) {
                 useModels.push(item);
             }
@@ -122,7 +117,9 @@ export class ModelAI implements IModel {
             for (let i = 0; i < modelContext.apiKeys.length; i++) {
                 this.logger?.debug(`[ModelAI] 尝试第 ${i + 1}/${modelContext.apiKeys.length} 个API Key`);
                 try {
-                    return await this.streamMessage(modelContext, context);
+                    const result = await this.streamMessage(modelContext, context);
+                    result.useModelId = modelContext.id;
+                    return result;
                 } catch (error) {
                     console.error(error);
                     const errorMessage = error instanceof Error ? error.message : JSON.stringify(error);
@@ -300,7 +297,11 @@ ${memoryContent || '暂无'}
 | 主机名 | ${this.config?.systemRuntimeInfo?.host || 'N/A'} |
 | 平台 | ${this.config?.systemRuntimeInfo?.platform || 'N/A'} |
 | 架构 | ${this.config?.systemRuntimeInfo?.arch || 'N/A'} |
+
+## 当前时间
+${new Date().toLocaleString()}
 `;
+
 
         if (agents && agents.length > 0) {
             prompt += `
@@ -389,7 +390,6 @@ ${knowledgeInfos.map(info => `| ${info.id || ''} | ${info.name || ''} | ${info.t
             }
         })
     
-        // 注意：这里无法直接输出日志，因为是纯函数。日志已在调用方添加
         return messages;
     }
     

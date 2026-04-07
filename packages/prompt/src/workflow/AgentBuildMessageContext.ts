@@ -115,6 +115,22 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
     appendErrorMessage(message: string): void {
         this.messages.push(new ErrorMessage(message));
     }
+    /**
+     * 追加令牌使用情况
+     * @param usage 令牌使用情况
+     */
+    appendTokensUsage(usage: TokensUsage): void {
+        if(!this.tokensUsage) {
+            this.tokensUsage = {
+                promptTokens: 0,
+                completionTokens: 0,
+                totalTokens: 0,
+            };
+        }
+        this.tokensUsage.promptTokens += usage.promptTokens || 0;
+        this.tokensUsage.completionTokens += usage.completionTokens || 0;
+        this.tokensUsage.totalTokens += usage.totalTokens || 0;
+    }
 
     /**
      * 追加选项消息,到列表

@@ -58,11 +58,6 @@ export interface IAgentBuildMessageContext {
     session?: MessageSession;
 
     /**
-     * 使用模型上下文
-     */
-    useModels?: AgentUseModel[];
-
-    /**
      * 工作空间目录
      */
     workspaceDir?: string;
@@ -129,6 +124,12 @@ export interface IAgentBuildMessageContext {
      * 加载记忆内容
      */
     loadMemoryContent(): Promise<string | undefined>;
+    
+    /**
+     * 追加令牌使用情况
+     * @param usage 令牌使用情况
+     */
+    appendTokensUsage(usage: TokensUsage): void;
 }
 
 
@@ -158,9 +159,9 @@ export interface IWorkflowPromptContext {
     session?: MessageSession;
 
     /**
-     * 使用模型上下文
+     * 模型的使用情况
      */
-    useModels?: UseModelContext[];
+    usedModels : Map<string, TokensUsage>;
 
     /**
      * 工作空间目录
@@ -199,4 +200,10 @@ export interface IWorkflowPromptContext {
      */
     loadAgentContext(agentName? : string): Promise<IAgentBuildMessageContext>;
     
+    /**
+     * 追加模型使用情况
+     * @param modelId 模型ID
+     * @param usage 模型使用情况
+     */
+    appendModelUsage(modelId: string, usage: TokensUsage): void;
 }
