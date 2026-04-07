@@ -37,7 +37,7 @@ function exec(command, description) {
   }
 }
 
-function copyRecursive(src, dest) {
+function copyRecursive(src, dest, filter = null) {
   const stats = fs.statSync(src);
 
   if (stats.isDirectory()) {
@@ -46,9 +46,13 @@ function copyRecursive(src, dest) {
     }
     const entries = fs.readdirSync(src);
     for (const entry of entries) {
-      copyRecursive(path.join(src, entry), path.join(dest, entry));
+      copyRecursive(path.join(src, entry), path.join(dest, entry), filter);
     }
   } else {
+    // 应用过滤器（如果有）
+    if (filter && !filter(src)) {
+      return;
+    }
     fs.copyFileSync(src, dest);
   }
 }
@@ -56,6 +60,9 @@ function copyRecursive(src, dest) {
 // 项目根目录
 const rootDir = path.resolve(__dirname, '..');
 const publishDir = path.join(rootDir, 'publish');
+
+// 文件过滤器：排除 .d.ts 文件
+const filterDtsFiles = (filePath) => !filePath.endsWith('.d.ts');
 
 // 需要包含的本地依赖包
 const localPackages = [
@@ -105,10 +112,11 @@ try {
   const gatewaySource = path.join(rootDir, 'packages', 'gateway');
   const gatewayDest = path.join(publishDir, 'packages', 'gateway');
 
-  // 复制 dist
+  // 复制 dist（排除 .d.ts 文件）
   copyRecursive(
     path.join(gatewaySource, 'dist'),
-    path.join(gatewayDest, 'dist')
+    path.join(gatewayDest, 'dist'),
+    filterDtsFiles
   );
 
   // 读取并修改 package.json - 移除构建脚本
@@ -135,7 +143,8 @@ try {
 
   copyRecursive(
     path.join(webUISource, 'dist'),
-    path.join(webUIDest, 'dist')
+    path.join(webUIDest, 'dist'),
+    filterDtsFiles
   );
 
   // 读取并修改 package.json - 移除构建脚本
@@ -165,10 +174,10 @@ try {
       continue;
     }
 
-    // 仅复制 dist 目录（编译后的代码）
+    // 仅复制 dist 目录（编译后的代码，排除 .d.ts 文件）
     const distSource = path.join(pkgSource, 'dist');
     if (fs.existsSync(distSource)) {
-      copyRecursive(distSource, path.join(pkgDest, 'dist'));
+      copyRecursive(distSource, path.join(pkgDest, 'dist'), filterDtsFiles);
     } else {
       log(`  ⚠ ${pkg} 没有 dist 目录，跳过`, colors.yellow);
       continue;
@@ -270,57 +279,22 @@ try {
 
   log('✓ 配置文件复制完成', colors.green);
 
-  // 步骤 10: 安装生产依赖
-  log('\n→ 安装生产依赖（这可能需要几分钟）', colors.blue);
-  process.chdir(publishDir);
-  exec('pnpm install --prod --frozen-lockfile=false', '安装依赖');
-
-  // 步骤 10.1: 创建本地包的符号链接
-  log('\n→ 创建本地包符号链接', colors.blue);
-  const xyxandwxxDir = path.join(publishDir, 'node_modules', '@xyxandwxx');
-  fs.mkdirSync(xyxandwxxDir, { recursive: true });
-
-  for (const pkg of [...localPackages, 'power-claw-gateway', 'power-claw-web-ui']) {
-    const sourcePath = path.join(publishDir, 'packages', pkg);
-    const targetPath = path.join(xyxandwxxDir, pkg);
-
-    if (fs.existsSync(sourcePath) && !fs.existsSync(targetPath)) {
-      try {
-        // Windows 使用 junction，Unix 使用 symlink
-        if (process.platform === 'win32') {
-          execSync(`mklink /J "${targetPath}" "${sourcePath}"`, { stdio: 'ignore' });
-        } else {
-          fs.symlinkSync(sourcePath, targetPath, 'junction');
-        }
-        log(`  ✓ ${pkg}`, colors.green);
-      } catch (error) {
-        log(`  ⚠ 无法链接 ${pkg}`, colors.yellow);
-      }
-    }
-  }
-
-  // 步骤 10.2: 手动构建 bcrypt 的原生模块
-  log('\n→ 构建必需的原生模块', colors.blue);
-  try {
-    exec('cd packages/gateway && pnpm rebuild bcrypt', '构建 bcrypt');
-  } catch (error) {
-    log('  ⚠ bcrypt 构建失败，继续...', colors.yellow);
-  }
-
-  // 步骤 11: 创建部署说明文件
+  // 步骤 10: 创建部署说明文件
   log('\n→ 创建部署说明', colors.blue);
-  const deployReadme = `# Power Claw Bot - 生产环境部署包
+  const deployReadme = 
+`# Power Claw Bot - 生产环境部署包
 
 ## 📦 包含内容
 
 - ✅ 已构建的前端（packages/web-ui/dist）
 - ✅ 已构建的后端（packages/gateway/dist）
 - ✅ 所有本地依赖包的编译代码（packages/*/dist）
-- ✅ 所有必需的依赖（node_modules）
 - ✅ PM2 配置文件（ecosystem.config.cjs）
 - ✅ 启动脚本
 
-**注意**: 此部署包**不包含源码**（src 目录），仅包含编译后的 JavaScript 代码，更安全且体积更小。
+**注意**:
+- 此部署包**不包含源码**（src 目录）和类型声明文件（.d.ts），仅包含编译后的 JavaScript 代码，更安全且体积更小。
+- **需要在服务器上安装依赖**: 上传后需运行 \`pnpm install --prod\` 安装生产依赖。
 
 ## 🚀 快速部署
 
@@ -331,7 +305,10 @@ try {
 # 2. 进入目录
 cd publish
 
-# 3. 启动应用
+# 3. 安装生产依赖
+pnpm install --prod
+
+# 4. 启动应用
 npm start
 # 或
 node packages/gateway/dist/index.js
@@ -347,7 +324,10 @@ npm install -g pm2
 # 3. 进入目录
 cd publish
 
-# 4. 启动应用
+# 4. 安装生产依赖
+pnpm install --prod
+
+# 5. 启动应用
 npm run pm2:start
 # 或
 pm2 start ecosystem.config.cjs
@@ -444,8 +424,9 @@ pm2 logs power-claw-bot
   log('📦 发布包位置: ' + publishDir, colors.blue);
   log('\n📝 后续步骤:', colors.yellow);
   log('  1. 将 publish 目录上传到服务器');
-  log('  2. 在服务器上运行: npm start 或 npm run pm2:start');
-  log('  3. 访问 http://服务器IP:3000\n');
+  log('  2. 在服务器上运行: pnpm install --prod');
+  log('  3. 启动应用: npm start 或 npm run pm2:start');
+  log('  4. 访问 http://服务器IP:3000\n');
 
 } catch (error) {
   log('\n✗ 打包失败:', colors.red);
