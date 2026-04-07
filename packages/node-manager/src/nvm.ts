@@ -1,5 +1,5 @@
 import axios from 'axios';
-import * as fs from 'fs-extra';
+import fs from 'fs-extra';
 import * as path from 'path';
 import * as tar from 'tar';
 import AdmZip from 'adm-zip';

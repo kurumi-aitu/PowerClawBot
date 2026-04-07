@@ -286,6 +286,11 @@ export class ModelAI implements IModel {
         const memoryContent = await agentContext.loadMemoryContent();
         const knowledgeIds = agent.knowledgeIds || [];
 
+const now = new Date();
+const year = now.getFullYear();
+const month = now.getMonth() + 1;
+const date = now.getDate();
+
         let prompt = `
 ${agent.systemPrompt}
 ## 记忆内容
@@ -299,7 +304,7 @@ ${memoryContent || '暂无'}
 | 架构 | ${this.config?.systemRuntimeInfo?.arch || 'N/A'} |
 
 ## 当前时间
-${new Date().toLocaleString()}
+${year}-${month}-${date}
 `;
 
 

@@ -30,7 +30,10 @@ router.get('/current', async (req: Request, res: Response) => {
                 tokens: context.tokens,
                 startTime: context.startTime,
                 endTime: context.endTime,
-                useModels: context.useModels,
+                usedModels: Array.from(context.usedModels.entries()).map(([modelId, usage]) => ({
+                    modelId,
+                    tokensUsage: usage
+                })),
                 workspaceDir: context.workspaceDir,
                 agentContexts: context.agentContexts?.map(agentCtx => ({
                     agent: agentCtx.agent ? {
@@ -41,7 +44,6 @@ router.get('/current', async (req: Request, res: Response) => {
                     tokensUsage: agentCtx.tokensUsage,
                     startTime: agentCtx.startTime,
                     endTime: agentCtx.endTime,
-                    useModels: agentCtx.useModels,
                     messagesCount: agentCtx.messages?.length || 0
                 })) || []
             }

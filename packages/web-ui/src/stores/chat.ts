@@ -41,9 +41,13 @@ export interface SessionOverview {
     tokens?: number;
     startTime: number;
     endTime: number;
-    useModels?: Array<{
-        id: string;
-        temperature?: number;
+    usedModels?: Array<{
+        modelId: string;
+        tokensUsage: {
+            promptTokens: number;
+            completionTokens: number;
+            totalTokens: number;
+        };
     }>;
     workspaceDir?: string;
     agentContexts: Array<{
@@ -59,10 +63,6 @@ export interface SessionOverview {
         };
         startTime?: number;
         endTime?: number;
-        useModels?: Array<{
-            id: string;
-            temperature?: number;
-        }>;
         messagesCount: number;
         toolUsage?: CallUsageData;
         skillUsage?: CallUsageData;

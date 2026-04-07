@@ -325,30 +325,17 @@ const sessionDuration = computed(() => {
   }
 });
 
-// 获取所有模型（去重）
+// 获取所有模型（从 usedModels 获取实际使用统计）
 const allModels = computed(() => {
-  if (!sessionData.value) return [];
+  if (!sessionData.value?.usedModels) return [];
 
-  const models = new Map();
-
-  // 从全局模型列表获取
-  sessionData.value.useModels?.forEach(model => {
-    models.set(model.id, { ...model, tokens: 0 });
-  });
-
-  // 从 agent 使用的模型统计 token
-  sessionData.value.agentContexts?.forEach(agent => {
-    agent.useModels?.forEach(model => {
-      if (models.has(model.id)) {
-        const existing = models.get(model.id);
-        existing.tokens = (existing.tokens || 0) + (agent.tokensUsage?.totalTokens || 0);
-      } else {
-        models.set(model.id, { ...model, tokens: agent.tokensUsage?.totalTokens || 0 });
-      }
-    });
-  });
-
-  return Array.from(models.values());
+  return sessionData.value.usedModels.map(model => ({
+    id: model.modelId,
+    tokens: model.tokensUsage.totalTokens,
+    promptTokens: model.tokensUsage.promptTokens,
+    completionTokens: model.tokensUsage.completionTokens,
+    temperature: undefined // 新的 usedModels 不包含 temperature 信息
+  }));
 });
 
 // 颜色数组
