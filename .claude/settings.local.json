@@ -97,7 +97,8 @@
       "Bash(grep -r \"from.*@xyxandwxx/mcp\" F:/workspace/nodejs/power-claw-bot/packages/gateway/dist/*.js)",
       "Bash(ls -d F:/workspace/nodejs/power-claw-bot/publish/packages/*/)",
       "Bash(xargs -I {} basename {})",
-      "Bash(grep -r \"autoCompact\" F:/workspace/nodejs/power-claw-bot/packages/*/package.json)"
+      "Bash(grep -r \"autoCompact\" F:/workspace/nodejs/power-claw-bot/packages/*/package.json)",
+      "Bash(ls:*)"
     ]
   }
 }

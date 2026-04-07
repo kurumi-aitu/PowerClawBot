@@ -201,8 +201,20 @@ try {
   fs.mkdirSync(path.join(publishDir, 'data'), { recursive: true });
   log('✓ 目录创建完成', colors.green);
 
-  // 步骤 3: 构建所有包
-  exec('pnpm build:deploy', '构建前端和后端');
+  // 步骤 3: 清理所有 dist 目录（解决大小写缓存问题）
+  log('\n→ 清理所有包的 dist 目录', colors.blue);
+  const allPackages = ['gateway', 'web-ui', ...localPackages];
+  for (const pkg of allPackages) {
+    const distPath = path.join(rootDir, 'packages', pkg, 'dist');
+    if (fs.existsSync(distPath)) {
+      fs.rmSync(distPath, { recursive: true, force: true });
+      log(`  ✓ 清理 ${pkg}/dist`, colors.green);
+    }
+  }
+  log('✓ 清理完成', colors.green);
+
+  // 步骤 4: 构建所有包（包括依赖）
+  exec('pnpm -r --workspace-concurrency=1 --no-bail run build', '构建所有包');
 
   // 辅助函数：处理依赖关系，将 file: 协议改为 workspace:*
   function processDependencies(deps) {
@@ -423,10 +435,15 @@ try {
   // 步骤 10: 复制配置文件
   log('\n→ 复制配置文件', colors.blue);
 
-  // 复制 .npmrc
+  // 复制并修改 .npmrc（添加 hoist 配置）
   const npmrcSource = path.join(rootDir, '.npmrc');
   if (fs.existsSync(npmrcSource)) {
-    fs.copyFileSync(npmrcSource, path.join(publishDir, '.npmrc'));
+    let npmrcContent = fs.readFileSync(npmrcSource, 'utf-8');
+    // 添加 hoist 配置以确保 workspace 包正确链接
+    if (!npmrcContent.includes('shamefully-hoist')) {
+      npmrcContent += '\nshamefully-hoist=true\npublic-hoist-pattern[]=*\n';
+    }
+    fs.writeFileSync(path.join(publishDir, '.npmrc'), npmrcContent);
     log('  ✓ .npmrc', colors.green);
   }
 
