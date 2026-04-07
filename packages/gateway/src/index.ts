@@ -32,7 +32,7 @@ import { initDefaultAdmin } from './start/initDefaultAdmin.js';
         logger?.info('[Gateway] All resources loaded successfully');
 
         // 创建并启动 Gateway 服务器
-        const server = new GatewayServer(3000);
+        const server = new GatewayServer();
 
         // 注册路由
         server.registerRoutes(router);

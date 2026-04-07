@@ -3,26 +3,30 @@ import cors from 'cors';
 import { createServer, Server as HTTPServer } from 'http';
 import { WebSocketServer } from 'ws';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { ILogger, loggerId } from '@xyxandwxx/common';
+import { ILogger, loggerId, PowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 export class GatewayServer {
     private app: Express;
     private httpServer: HTTPServer;
     private wss: WebSocketServer;
-    private port: number;
     private logger: ILogger | undefined;
+    private config: PowerClawConfig;
 
-    constructor(port: number = 3000) {
-        this.port = port;
+    constructor() {
+        this.logger = standaloneService.get<ILogger>(loggerId);
+        this.config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
+
         this.app = express();
         this.httpServer = createServer(this.app);
         this.wss = new WebSocketServer({
             server: this.httpServer,
             path: '/ws'
         });
-        this.logger = standaloneService.get<ILogger>(loggerId);
 
         this.setupMiddlewares();
+        this.setupStaticFiles();
     }
 
     /**
@@ -44,6 +48,21 @@ export class GatewayServer {
             this.logger?.debug(`[Gateway] ${req.method} ${req.path}`);
             next();
         });
+    }
+
+    /**
+     * 设置静态文件服务
+     */
+    private setupStaticFiles(): void {
+        // 获取当前文件的目录路径
+        const __filename = fileURLToPath(import.meta.url);
+        const __dirname = path.dirname(__filename);
+
+        // 设置 public 目录为静态文件目录
+        const publicPath = path.resolve(__dirname, '../../web-ui/dist');
+        this.app.use(express.static(publicPath));
+
+        this.logger?.info(`[Gateway] Static files serving from: ${publicPath}`);
     }
 
     /**
@@ -72,9 +91,9 @@ export class GatewayServer {
      */
     public async start(): Promise<void> {
         return new Promise((resolve) => {
-            this.httpServer.listen(this.port, '0.0.0.0', () => {
-                this.logger?.info(`[Gateway] HTTP Server started on http://0.0.0.0:${this.port}`);
-                this.logger?.info(`[Gateway] WebSocket Server started on ws://0.0.0.0:${this.port}/ws`);
+            this.httpServer.listen(this.config.port, this.config.host, () => {
+                this.logger?.info(`[Gateway] HTTP Server started on http://${this.config.host}:${this.config.port}`);
+                this.logger?.info(`[Gateway] WebSocket Server started on ws://${this.config.host}:${this.config.port}/ws`);
                 resolve();
             });
         });

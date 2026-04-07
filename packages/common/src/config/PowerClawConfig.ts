@@ -9,6 +9,15 @@ import { ToolCallConfig, defaultToolCallConfig } from "./ToolCallConfig.js";
 import { resetModelInfos, getBuiltinModelInfos, staticModelInfos } from "./StaticModelInfo.js";
 
 export class PowerClawConfig {
+    /**
+     * 端口号
+     */
+    public port : number = 3000;
+
+    /**
+     * 主机地址
+     */
+    public host : string = '0.0.0.0';
 
     /**
      * 根目录
@@ -115,6 +124,12 @@ export class PowerClawConfig {
                     ...defaultToolCallConfig,
                     ...config.toolCallConfig
                 };
+            }
+            if(config.port) {
+                this.port = config.port;
+            }
+            if(config.host) {
+                this.host = config.host;
             }
             this.isLoaded = true;
         } else {
