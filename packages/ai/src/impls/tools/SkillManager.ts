@@ -120,17 +120,10 @@ export class SkillManager implements ISkillManager {
             const skillDir = path.join(this.config!.rootDir, 'skills', skill.name);
             await fs.mkdir(skillDir, { recursive: true });
 
-            // 保存 skill.md
+            // 保存 skill.md（兼容 Linux 大小写敏感）
             const skillContent = this.generateSkillContent(skill);
-            let skillMdPath = path.join(skillDir, 'skill.md');
-            // 检查大写版本是否存在（Linux 系统区分大小写）
-            const upperCasePath = path.join(skillDir, 'SKILL.md');
-            const upperCaseExists = await fs.access(upperCasePath).then(() => true).catch(() => false);
-            if(upperCaseExists) {
-                skillMdPath = upperCasePath;
-            }
+            const skillMdPath = path.join(skillDir, 'SKILL.md');
             await fs.writeFile(skillMdPath, skillContent, 'utf-8');
-
             // 添加到内存
             this.skills.push(skill);
             this.logger?.info(`Skill created: ${skill.name}`);
@@ -184,6 +177,24 @@ export class SkillManager implements ISkillManager {
 
             return existingSkill;
         });
+    }
+
+    /**
+     * 查找第一个存在的文件
+     * @param skillDir 技能目录
+     * @param fileNames 文件名数组
+     * @returns 第一个找到的文件完整路径，如果都不存在则返回第一个文件名的路径
+     */
+    public static async findFirstExistingFile(skillDir: string, fileNames: string[]): Promise<string> {
+        for (const fileName of fileNames) {
+            const filePath = path.join(skillDir, fileName);
+            const exists = await fs.access(filePath).then(() => true).catch(() => false);
+            if (exists) {
+                return filePath;
+            }
+        }
+        // 如果都不存在，返回第一个文件名的路径
+        return path.join(skillDir, fileNames[0]);
     }
 
     /**

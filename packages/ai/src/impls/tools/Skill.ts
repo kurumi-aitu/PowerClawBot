@@ -1,6 +1,7 @@
 import { ISkill } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { SkillManager } from "./SkillManager.js";
 
 
 export class Skill implements ISkill {
@@ -55,15 +56,8 @@ export class Skill implements ISkill {
      * 加载技能信息
      */
     private async loadSkillInfo(): Promise<void> {
-        const skillMdPath = path.join(this.baseDir, 'skill.md');
-        const skillMdUpperPath = path.join(this.baseDir, 'SKILL.MD');
-        
-        let content = '';
-        try {
-            content = await fs.readFile(skillMdPath, 'utf-8');
-        } catch {
-            content = await fs.readFile(skillMdUpperPath, 'utf-8');
-        }
+        const skillMdPath = await SkillManager.findFirstExistingFile(this.baseDir, ['skill.md', 'SKILL.md', 'SKILL.MD', 'skill.MD']);
+        const content = await fs.readFile(skillMdPath, 'utf-8');
         this.parseSkillContent(content);
         if(!this.name && !this.describe) {
             throw new Error('技能名称和描述不能为空');
