@@ -74,7 +74,9 @@ export interface SessionOverview {
 const localUrl = new URL(window.location.href);
 const WS_CONFIG = {
     HOST: import.meta.env.VITE_WS_HOST || 'localhost',
-    PORT: parseInt(import.meta.env.VITE_WS_PORT || localUrl.port || '3000'),
+    PORT: import.meta.env.DEV
+        ? parseInt(import.meta.env.VITE_WS_PORT || '3000')
+        : parseInt(localUrl.port || '3000'),
     PATH: import.meta.env.VITE_WS_PATH || 'ws',
     RECONNECT_DELAY: 5000,
     HEALTH_CHECK_INTERVAL: 10000
