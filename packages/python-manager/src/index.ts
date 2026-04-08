@@ -137,6 +137,50 @@ export class PythonVersionManager {
     }
 
     /**
+     * 获取次新级别的稳定版本（2级版本号，如 3.12）
+     */
+    private async getSecondLatestStableVersion(): Promise<string> {
+        const output = await this.uvManager.executeUvCommand('python list --all-versions');
+        const lines = output.split('\n');
+        const versionSet = new Set<string>();
+
+        // 提取所有 Python 3.x 的2级版本号
+        for (const line of lines) {
+            const trimmedLine = line.trim();
+            if (trimmedLine.startsWith('cpython-3.')) {
+                const match = trimmedLine.match(/cpython-(\d+\.\d+)/);
+                if (match) {
+                    versionSet.add(match[1]);
+                }
+            }
+        }
+
+        if (versionSet.size === 0) {
+            throw new Error('未找到可用的 Python 3.x 版本');
+        }
+
+        const versions = Array.from(versionSet);
+
+        // 对版本号进行排序（降序）
+        const sortedVersions = versions.sort((a, b) => {
+            const aVer = a.split('.').map(Number);
+            const bVer = b.split('.').map(Number);
+
+            for (let i = 0; i < Math.max(aVer.length, bVer.length); i++) {
+                const aNum = aVer[i] || 0;
+                const bNum = bVer[i] || 0;
+                if (aNum !== bNum) {
+                    return bNum - aNum; // 降序排列
+                }
+            }
+            return 0;
+        });
+
+        // 返回次新版本（如果只有一个版本，则返回该版本）
+        return sortedVersions.length > 1 ? sortedVersions[1] : sortedVersions[0];
+    }
+
+    /**
      * 安装最新的 LTS 版本
      */
     async installLatestLTS(): Promise<InstalledPython> {
@@ -149,7 +193,10 @@ export class PythonVersionManager {
             return sortedVersions[0];
         }
 
-        await this.uvManager.executeUvCommand('python install 3.10');
+        // 获取次新级别的稳定版本
+        const versionToInstall = await this.getSecondLatestStableVersion();
+        await this.uvManager.executeUvCommand(`python install ${versionToInstall}`);
+
         const newInstalledVersions = await this.listInstalledPythonVersions();
         if (newInstalledVersions.length > 0) {
             // 同样对新安装的版本进行排序
