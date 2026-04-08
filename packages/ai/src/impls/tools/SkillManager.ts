@@ -122,7 +122,13 @@ export class SkillManager implements ISkillManager {
 
             // 保存 skill.md
             const skillContent = this.generateSkillContent(skill);
-            const skillMdPath = path.join(skillDir, 'skill.md');
+            let skillMdPath = path.join(skillDir, 'skill.md');
+            // 检查大写版本是否存在（Linux 系统区分大小写）
+            const upperCasePath = path.join(skillDir, 'SKILL.md');
+            const upperCaseExists = await fs.access(upperCasePath).then(() => true).catch(() => false);
+            if(upperCaseExists) {
+                skillMdPath = upperCasePath;
+            }
             await fs.writeFile(skillMdPath, skillContent, 'utf-8');
 
             // 添加到内存
