@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { useUserStore } from './user.js';
 import { WebSocketTransport } from '@xyxandwxx/transport';
+import { SERVER_CONFIG } from '../config/index.js';
 
 // ==================== 类型定义 ====================
 
@@ -70,17 +71,6 @@ export interface SessionOverview {
 }
 
 // ==================== 配置常量 ====================
-
-const localUrl = new URL(window.location.href);
-const WS_CONFIG = {
-    HOST: import.meta.env.VITE_WS_HOST || 'localhost',
-    PORT: import.meta.env.DEV
-        ? parseInt(import.meta.env.VITE_WS_PORT || '3000')
-        : parseInt(localUrl.port || '3000'),
-    PATH: import.meta.env.VITE_WS_PATH || 'ws',
-    RECONNECT_DELAY: 5000,
-    HEALTH_CHECK_INTERVAL: 10000
-} as const;
 
 const MESSAGE_BATCH_CONFIG = {
     BATCH_INTERVAL: 50, // ms - collect messages for 50ms before updating
@@ -192,14 +182,14 @@ export const useChatStore = defineStore('chat', () => {
         const token = userStore.accessToken;
 
         // 构建 WebSocket URL
-        const wsPath = `${WS_CONFIG.PATH}?token=${token}${sessionId.value ? '&sessionId=' + sessionId.value : ''}`;
+        const wsPath = `${SERVER_CONFIG.PATH}?token=${token}${sessionId.value ? '&sessionId=' + sessionId.value : ''}`;
         const url = new URL(window.location.href);
         transport = new WebSocketTransport(
             'fromWeb',
             url.hostname,
-            WS_CONFIG.PORT,
+            SERVER_CONFIG.PORT,
             wsPath,
-            WS_CONFIG.RECONNECT_DELAY
+            SERVER_CONFIG.RECONNECT_DELAY
         );
         transport.showLog = false;
         transport.timeout = -1;
