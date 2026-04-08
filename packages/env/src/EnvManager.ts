@@ -63,6 +63,7 @@ export class EnvManager implements IProcessEnvManager {
                 'https://pypi.tuna.tsinghua.edu.cn/simple', 'https://mirrors.ustc.edu.cn/github-release/astral-sh/python-build-standalone/');
             await this.pythonManager.init();
             this.defaultPythonVersion = await this.pythonManager.installLatestLTS();
+            console.log(`默认Python版本信息 : `, this.defaultPythonVersion.version);
             // this.logger?.info(`默认Python版本信息 : `, this.defaultPythonVersion);
         }
         if(!this.nodeManager) {

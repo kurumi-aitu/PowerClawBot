@@ -83,6 +83,11 @@ export class PythonVersionManager {
     }
 
     async installPythonVersion(version: string): Promise<string> {
+        const installedVersions = await this.listInstalledPythonVersions();
+        const findVersion = installedVersions.find(v => v.version.endsWith(version));
+        if(findVersion) {
+            return findVersion.path;
+        }
         await this.uvManager.executeUvCommand(`python install ${version}`);
         return await this.getPythonVersionPath(version);
     }

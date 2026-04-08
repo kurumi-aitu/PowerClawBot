@@ -19,6 +19,8 @@ import { initDefaultAdmin } from './start/initDefaultAdmin.js';
     const logger = standaloneService.get<ILogger>(loggerId);
 
     try {
+        logger?.info('[Gateway] init environment...');
+        await (standaloneService.get(envManagerId) as EnvManager).init();
         // 初始化工具、智能体、技能、环境变量、用户
         logger?.info('[Gateway] Loading tools...');
         await (standaloneService.get(toolsManagerId) as ToolsManager).loadToolsToMemory();
@@ -26,8 +28,6 @@ import { initDefaultAdmin } from './start/initDefaultAdmin.js';
         await (standaloneService.get(agentManagerId) as AgentManager).loadAgentsToMemory();
         logger?.info('[Gateway] Loading skills...');
         await (standaloneService.get(skillManagerId) as SkillManager).loadSkillsToMemory();
-        logger?.info('[Gateway] init environment...');
-        await (standaloneService.get(envManagerId) as EnvManager).init();
         logger?.info('[Gateway] init knowledge...');
         await (standaloneService.get(knowledgeManagerId) as KnowledgeManager).init();
         logger?.info('[Gateway] init text embedding...');
