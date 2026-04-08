@@ -503,9 +503,35 @@ export class NodeManager {
 
     /**
      * 安装默认的 LTS 版本
+     * 优先返回已安装的最新版本，如果没有已安装的版本，则尝试安装 LTS 版本
      * 如果安装失败，会自动尝试前一个 LTS 版本，直到成功或没有可尝试的版本
      */
     async installDefault(): Promise<NodeVersion> {
+        // 优先检查已安装的版本
+        const installedVersions = await this.getInstalledVersions();
+
+        if (installedVersions.length > 0) {
+            // 对已安装的版本进行排序，选择最新版本
+            installedVersions.sort((a, b) => {
+                const aVer = a.version.replace('v', '').split('.').map(Number);
+                const bVer = b.version.replace('v', '').split('.').map(Number);
+
+                for (let i = 0; i < Math.max(aVer.length, bVer.length); i++) {
+                    const aNum = aVer[i] || 0;
+                    const bNum = bVer[i] || 0;
+                    if (aNum !== bNum) {
+                        return bNum - aNum; // 降序排列
+                    }
+                }
+                return 0;
+            });
+
+            const latestInstalled = installedVersions[0];
+            console.log(`✓ 使用已安装的版本: ${latestInstalled.version}`);
+            return latestInstalled;
+        }
+
+        // 没有已安装的版本，尝试安装 LTS 版本
         const allVersions = await this.listAllVersions();
         const ltsVersions = allVersions.filter(v => v.lts);
 

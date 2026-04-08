@@ -111,6 +111,27 @@ export class PythonVersionManager {
     }
 
     /**
+     * 对 Python 版本进行排序（降序）
+     * @param versions Python 版本数组
+     * @returns 排序后的版本数组（最新版本在前）
+     */
+    private sortVersionsDescending(versions: InstalledPython[]): InstalledPython[] {
+        return versions.sort((a, b) => {
+            const aVer = a.version.split('.').map(Number);
+            const bVer = b.version.split('.').map(Number);
+
+            for (let i = 0; i < Math.max(aVer.length, bVer.length); i++) {
+                const aNum = aVer[i] || 0;
+                const bNum = bVer[i] || 0;
+                if (aNum !== bNum) {
+                    return bNum - aNum; // 降序排列
+                }
+            }
+            return 0;
+        });
+    }
+
+    /**
      * 安装最新的 LTS 版本
      */
     async installLatestLTS(): Promise<InstalledPython> {
@@ -118,13 +139,20 @@ export class PythonVersionManager {
         const python3Versions = installedVersions.filter(v => v.version.startsWith('3.'));
 
         if (python3Versions.length > 0) {
-            return python3Versions[python3Versions.length - 1];
+            // 对版本号进行排序，返回最新版本
+            const sortedVersions = this.sortVersionsDescending(python3Versions);
+            return sortedVersions[0];
         }
 
-        await this.uvManager.executeUvCommand('python install 3');
+        await this.uvManager.executeUvCommand('python install 3.10');
         const newInstalledVersions = await this.listInstalledPythonVersions();
         if (newInstalledVersions.length > 0) {
-            return newInstalledVersions[newInstalledVersions.length - 1];
+            // 同样对新安装的版本进行排序
+            const newPython3Versions = newInstalledVersions.filter(v => v.version.startsWith('3.'));
+            if (newPython3Versions.length > 0) {
+                const sortedVersions = this.sortVersionsDescending(newPython3Versions);
+                return sortedVersions[0];
+            }
         }
         throw new Error('无法找到安装的 LTS 版本');
     }
