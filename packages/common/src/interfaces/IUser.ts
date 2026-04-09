@@ -33,7 +33,7 @@ export interface IUserManager {
     loadUsersToMemory(): Promise<void>;
 
     /** 根据用户名获取用户 */
-    getUser(username: string): Promise<IUser>;
+    getUser(username: string): Promise<IUser | undefined>;
 
     /** 根据 ID 获取用户 */
     getUserById(id: string): Promise<IUser>;

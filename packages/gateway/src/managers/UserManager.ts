@@ -95,11 +95,11 @@ export class UserManager implements IUserManager {
      * @returns 用户对象
      * @throws 如果用户不存在
      */
-    async getUser(username: string): Promise<IUser> {
+    async getUser(username: string): Promise<IUser | undefined> {
         const user = this.users.find(u => u.username === username);
-        if (!user) {
-            throw new Error(`User not found: ${username}`);
-        }
+        // if (!user) {
+        //     throw new Error(`User not found: ${username}`);
+        // }
         return user;
     }
 
@@ -209,6 +209,9 @@ export class UserManager implements IUserManager {
      */
     async verifyPassword(username: string, password: string): Promise<boolean> {
         const user = await this.getUser(username);
+        if (!user) {
+            throw new Error(`User not found: ${username}`);
+        }
         return verifyPassword(password, user.passwordHash);
     }
 
@@ -221,6 +224,9 @@ export class UserManager implements IUserManager {
     async updatePassword(username: string, newPassword: string): Promise<void> {
         return this.withLock(async () => {
             const user = await this.getUser(username);
+            if (!user) {
+                throw new Error(`User not found: ${username}`);
+            }
 
             // 哈希新密码
             user.passwordHash = await hashPassword(newPassword);
