@@ -63,6 +63,34 @@ export interface RefreshTokenResponse {
     refreshToken: string;
 }
 
+/**
+ * 租户登录请求
+ */
+export interface TenantLoginRequest {
+    tenantName: string;
+    tenantSecret: string;
+}
+
+/**
+ * 用户列表项
+ */
+export interface UserListItem {
+    id: string;
+    username: string;
+    role: 'admin' | 'user' | 'tenant';
+    isEnabled: boolean;
+    agent?: string;
+    createdAt: number;
+    lastLoginAt?: number;
+}
+
+/**
+ * 更新用户Agent请求
+ */
+export interface UpdateUserAgentRequest {
+    agent?: string;
+}
+
 export const usersApi = {
     /**
      * 用户注册
@@ -98,5 +126,29 @@ export const usersApi = {
      * 获取当前用户信息
      * @returns 用户信息
      */
-    getCurrentUser: () => api.get<any, ApiResponse<User>>('/users/me')
+    getCurrentUser: () => api.get<any, ApiResponse<User>>('/users/me'),
+
+    /**
+     * 租户登录
+     * @param data 租户登录信息
+     * @returns 租户信息和token
+     */
+    tenantLogin: (data: TenantLoginRequest) =>
+        api.post<any, ApiResponse<LoginResponse>>('/users/tenant-login', data),
+
+    /**
+     * 获取所有用户（管理员权限）
+     * @returns 用户列表
+     */
+    getAllUsers: () =>
+        api.get<any, ApiResponse<UserListItem[]>>('/users'),
+
+    /**
+     * 更新用户Agent绑定（管理员权限）
+     * @param userId 用户ID
+     * @param data Agent信息
+     * @returns 更新后的用户信息
+     */
+    updateUserAgent: (userId: string, data: UpdateUserAgentRequest) =>
+        api.put<any, ApiResponse<UserListItem>>(`/users/${userId}/agent`, data)
 };

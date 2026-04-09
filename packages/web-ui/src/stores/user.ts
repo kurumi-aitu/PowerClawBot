@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import { usersApi, type User, type LoginRequest, type RegisterRequest } from '../api/users.js';
+import { usersApi, type User, type LoginRequest, type RegisterRequest, type TenantLoginRequest } from '../api/users.js';
 
 /**
  * Token存储键
@@ -19,6 +19,7 @@ export const useUserStore = defineStore('user', () => {
     // 计算属性
     const isLoggedIn = computed(() => !!accessToken.value && !!user.value);
     const isAdmin = computed(() => user.value?.role === 'admin');
+    const isTenant = computed(() => user.value?.role === 'tenant');
 
     /**
      * 从本地存储初始化
@@ -92,6 +93,27 @@ export const useUserStore = defineStore('user', () => {
                 return response.data;
             }
             throw new Error(response.error || 'Login failed');
+        } finally {
+            isLoading.value = false;
+        }
+    };
+
+    /**
+     * 租户登录
+     */
+    const tenantLogin = async (data: TenantLoginRequest) => {
+        try {
+            isLoading.value = true;
+            const response = await usersApi.tenantLogin(data);
+
+            if (response.success && response.data) {
+                user.value = response.data.user;
+                accessToken.value = response.data.accessToken;
+                refreshToken.value = response.data.refreshToken;
+                saveToStorage();
+                return response.data;
+            }
+            throw new Error(response.error || 'Tenant login failed');
         } finally {
             isLoading.value = false;
         }
@@ -175,9 +197,11 @@ export const useUserStore = defineStore('user', () => {
         // 计算属性
         isLoggedIn,
         isAdmin,
+        isTenant,
         // 方法
         register,
         login,
+        tenantLogin,
         logout,
         refresh,
         fetchCurrentUser,
