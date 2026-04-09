@@ -34,6 +34,7 @@ export default {
         models: 'Models',
         knowledge: 'Knowledge',
         logs: 'Logs',
+        useragentmapping: 'User-Agent Mapping',
         settings: 'Settings'
     },
     chat: {

@@ -34,6 +34,7 @@ export default {
         models: 'AI模型配置',
         knowledge: '知识库管理',
         logs: '日志管理',
+        useragentmapping: '用户Agent匹配',
         settings: '设置'
     },
     chat: {
