@@ -186,7 +186,17 @@ const rippleStyle = computed(() => {
 
 const menuRoutes = computed(() => {
   console.log('menuRoutes:', router.getRoutes());
-  return router.getRoutes().filter(r => r.meta?.title && r.meta?.title !== '登录' && r.meta?.title !== '注册');
+  return router.getRoutes().filter(r => {
+    // 过滤掉登录和注册页面
+    if (!r.meta?.title || r.meta?.title === '登录' || r.meta?.title === '注册') {
+      return false;
+    }
+    // 如果路由需要管理员权限，检查当前用户是否是管理员
+    if (r.meta?.requiresAdmin && !userStore.isAdmin) {
+      return false;
+    }
+    return true;
+  });
 });
 
 const activeMenu = computed(() => route.path);

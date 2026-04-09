@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import { ElMessage } from 'element-plus';
 import { useUserStore } from '../stores/user.js';
 
 const routes: RouteRecordRaw[] = [
@@ -68,6 +69,17 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '日志管理', icon: 'Document', requiresAuth: true }
     },
     {
+        path: '/user-agent-mapping',
+        name: 'UserAgentMapping',
+        component: () => import('../views/UserAgentMapping/index.vue'),
+        meta: {
+            title: '用户Agent匹配',
+            icon: 'Link',
+            requiresAuth: true,
+            requiresAdmin: true  // 仅管理员可访问
+        }
+    },
+    {
         path: '/settings',
         name: 'Settings',
         component: () => import('../views/Settings/index.vue'),
@@ -84,6 +96,7 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
     const userStore = useUserStore();
     const requiresAuth = to.matched.some(record => record.meta.requiresAuth);
+    const requiresAdmin = to.matched.some(record => record.meta.requiresAdmin);
 
     // 如果页面需要认证但用户未登录
     if (requiresAuth && !userStore.isLoggedIn) {
@@ -91,6 +104,11 @@ router.beforeEach((to, from, next) => {
             path: '/login',
             query: { redirect: to.fullPath }
         });
+    }
+    // 如果页面需要管理员权限但用户不是管理员
+    else if (requiresAdmin && !userStore.isAdmin) {
+        ElMessage.error('该页面仅管理员可访问');
+        next('/');
     }
     // 如果已登录用户访问登录或注册页面，重定向到首页
     else if ((to.path === '/login' || to.path === '/register') && userStore.isLoggedIn) {
