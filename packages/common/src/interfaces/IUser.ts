@@ -9,7 +9,7 @@ export interface IUser {
     /** bcrypt 哈希后的密码 */
     passwordHash: string;
     /** 用户角色 */
-    role: 'admin' | 'user';
+    role: 'admin' | 'user' | 'tenant';
     /** 创建时间戳 */
     createdAt: number;
     /** 更新时间戳 */
@@ -18,6 +18,8 @@ export interface IUser {
     isEnabled: boolean;
     /** 最后登录时间戳 */
     lastLoginAt?: number;
+    /** 绑定的入口Agent名称（可选） */
+    agent?: string;
 }
 
 /**
