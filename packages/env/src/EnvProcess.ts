@@ -12,9 +12,10 @@ export class EnvProcess {
      * @param PATH 环境变量PATH， 如 ["C:\\Windows\\System32", "C:\\Windows\\System32\\Wbem", "C:\\Windows\\System32\\OpenSSH"] 等
      * @param isAddToPath 是否将 PATH 添加到环境变量中，默认 true
      * @param customEncoding 自定义编码， 如 "cp936", "gbk" 等，可选
+     * @param cwd 命令行的当前工作目录， 如 "C:\\Users\\Administrator\\Desktop\\test"，可选
      * @returns 命令执行结果
      */
-    static async runShell(command : string, args? : string[], shell?: string, PATH? : string[] | string, isAddToPath: boolean = true, customEncoding?: BufferEncoding) : Promise<string> {
+    static async runShell(command : string, args? : string[], shell?: string, PATH? : string[] | string, isAddToPath: boolean = true, customEncoding?: BufferEncoding, cwd?: string) : Promise<string> {
         // 判断当前系统平台
         const platform = os.platform();
 
@@ -81,6 +82,7 @@ export class EnvProcess {
                 encoding: encoding as BufferEncoding,
                 env,
                 shell: shellExecutable,
+                cwd,
                 windowsHide: true
             });
 

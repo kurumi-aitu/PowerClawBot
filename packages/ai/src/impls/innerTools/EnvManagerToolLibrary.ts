@@ -66,7 +66,8 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                     { name: "command", type: "string", description: "要执行的命令", required: true },
                     { name: "args", type: "array", description: "命令参数数组（可选）", required: false },
                     { name: "shell", type: "string", description: "脚本解释器，如bash、powershell等（可选）", required: false },
-                    { name: "version", type: "string", description: "Python版本，如3.9、3.10等（可选）", required: false }
+                    { name: "version", type: "string", description: "Python版本，如3.9、3.10等（可选）", required: false },
+                    { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false }
                 ],
                 this,
                 async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
@@ -74,8 +75,9 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                     const cmdArgs = args.get("args") as string[] | undefined;
                     const shell = args.get("shell") as string | undefined;
                     const version = args.get("version") as string | undefined;
+                    const cwd = args.get("cwd") as string | undefined;
 
-                    const result = await this.envManager.runShellWithPythonEnv(command, cmdArgs, shell, version);
+                    const result = await this.envManager.runShellWithPythonEnv(command, cmdArgs, shell, version, cwd);
 
                     return {
                         success: true,
@@ -94,7 +96,8 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                     { name: "command", type: "string", description: "要执行的命令", required: true },
                     { name: "args", type: "array", description: "命令参数数组（可选）", required: false },
                     { name: "shell", type: "string", description: "脚本解释器，如bash、powershell等（可选）", required: false },
-                    { name: "version", type: "string", description: "Node.js版本，如16、18、20等（可选）", required: false }
+                    { name: "version", type: "string", description: "Node.js版本，如16、18、20等（可选）", required: false },
+                    { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false }
                 ],
                 this,
                 async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
@@ -102,8 +105,9 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                     const cmdArgs = args.get("args") as string[] | undefined;
                     const shell = args.get("shell") as string | undefined;
                     const version = args.get("version") as string | undefined;
+                    const cwd = args.get("cwd") as string | undefined;
 
-                    const result = await this.envManager.runShellWithNodeEnv(command, cmdArgs, shell, version);
+                    const result = await this.envManager.runShellWithNodeEnv(command, cmdArgs, shell, version, cwd);    
 
                     return {
                         success: true,
@@ -122,12 +126,14 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                           "runPowershellCommand",
                           "在PowerShell中运行Windows命令，支持PowerShell特有的cmdlet和语法",
                           [
-                              { name: "command", type: "string", description: "要执行的PowerShell命令", required: true }
+                              { name: "command", type: "string", description: "要执行的PowerShell命令", required: true },
+                              { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false }
                           ],
                           this,
                           async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
                               const command = args.get("command") as string;
-                              const result = await this.envManager.runShellCommand(command, "powershell");
+                              const cwd = args.get("cwd") as string | undefined;
+                              const result = await this.envManager.runShellCommand(command, "powershell", cwd);
                               return {
                                   success: true,
                                   output: result,
@@ -142,12 +148,14 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                           "runBashCommand",
                           "在Bash中运行Linux/macOS命令，支持标准Shell语法和管道操作",
                           [
-                              { name: "command", type: "string", description: "要执行的Bash命令", required: true }
+                              { name: "command", type: "string", description: "要执行的Bash命令", required: true },
+                              { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false }
                           ],
                           this,
                           async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
                               const command = args.get("command") as string;
-                              const result = await this.envManager.runShellCommand(command, "bash");
+                              const cwd = args.get("cwd") as string | undefined;    
+                              const result = await this.envManager.runShellCommand(command, "bash", cwd);
                               return {
                                   success: true,
                                   output: result,

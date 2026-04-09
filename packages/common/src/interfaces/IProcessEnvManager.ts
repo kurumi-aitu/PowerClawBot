@@ -36,9 +36,10 @@ export interface IProcessEnvManager {
      * @param args 命令参数
      * @param shell 脚本解释器
      * @param version Python版本
+     * @param cwd 命令行的当前工作目录
      * @returns 命令执行结果
      */
-    runShellWithPythonEnv(command: string, args?: string[], shell?: string, version?: string): Promise<string>;
+    runShellWithPythonEnv(command: string, args?: string[], shell?: string, version?: string, cwd?: string): Promise<string>;
 
     /**
      * 运行Shell命令并设置Node.js环境变量
@@ -46,26 +47,29 @@ export interface IProcessEnvManager {
      * @param args 命令参数
      * @param shell 脚本解释器
      * @param version Node.js版本
+     * @param cwd 命令行的当前工作目录
      * @returns 命令执行结果
      */
-    runShellWithNodeEnv(command: string, args?: string[], shell?: string, version?: string): Promise<string>;
+    runShellWithNodeEnv(command: string, args?: string[], shell?: string, version?: string, cwd?: string): Promise<string>;
 
     /**
      * 运行其他Shell命令 如 ls -l
      * @param command 要运行的Shell命令
-     * @param script shell的类型 如 windows 下的 powershell.exe 或者 cmd.exe linux 下的bash sh
+     * @param shell shell的类型 如 windows 下的 powershell.exe 或者 cmd.exe linux 下的bash sh
+     * @param cwd 命令行的当前工作目录
      * @returns 脚本执行结果
      */
-    runShellCommand(command: string, shell?: string): Promise<string>;
+    runShellCommand(command: string, shell?: string, cwd?: string): Promise<string>;
 
     /**
      * 运行Shell命令并设置 Uv 环境变量
      * @param command 命令
      * @param args 命令参数
      * @param shell 脚本解释器
+     * @param cwd 命令行的当前工作目录
      * @returns 命令执行结果
      */
-    runShellWithUvEnv(command: string, args?: string[], shell?: string): Promise<string>;
+    runShellWithUvEnv(command: string, args?: string[], shell?: string, cwd?: string): Promise<string>; 
     
     /**
      * 合并Python环境变量

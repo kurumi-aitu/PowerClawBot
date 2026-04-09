@@ -100,7 +100,7 @@ export class EnvManager implements IProcessEnvManager {
         return (await this.nodeManager!.getInstalledVersions()).map(version => version.version);
     }
     
-    async runShellWithPythonEnv(command: string, args?: string[], shell?: string, version?: string): Promise<string> {
+    async runShellWithPythonEnv(command: string, args?: string[], shell?: string, version?: string, cwd?: string): Promise<string> {
         await this.init();
         if(!version) {
             version = this.defaultPythonVersion?.version;
@@ -116,10 +116,10 @@ export class EnvManager implements IProcessEnvManager {
         // 获取pythonExec 所在的目录
         const pythonDir = path.dirname(versionInfo.path);
         console.log('pythonDir:', pythonDir);
-        return await EnvProcess.runShell(command, args, shell, [pythonDir]);
+        return await EnvProcess.runShell(command, args, shell, [pythonDir], undefined, undefined, cwd);
 
     }
-    async runShellWithNodeEnv(command: string, args?: string[], shell?: string, version?: string): Promise<string> {
+    async runShellWithNodeEnv(command: string, args?: string[], shell?: string, version?: string, cwd?: string): Promise<string> {
         await this.init();
         if(!version) {
             version = this.defaultNodeVersion?.version;
@@ -135,17 +135,18 @@ export class EnvManager implements IProcessEnvManager {
         }
         // 获取node可执行文件所在的目录
         const nodeDir = path.dirname(nodeVersion.path);
-        return await EnvProcess.runShell(command, args, shell, [nodeDir]);
+        return await EnvProcess.runShell(command, args, shell, [nodeDir], undefined, undefined, cwd);
     }
 
     /**
      * 运行Shell命令
      * @param command 命令， 如 "echo"
-     * @param shell 脚本解释器， 如 "powershell", "cmd", "bash" 等
+     * @param shell 脚本解释器， 如 "powershell", "cmd", "bash" 等，可选
+     * @param cwd 命令行的当前工作目录， 如 "C:\\Users\\Administrator\\Desktop\\test"，可选
      * @returns 命令执行结果
      */
-    async runShellCommand(command: string, shell?: string): Promise<string> {
-        return await EnvProcess.runShell(command, [], shell);
+    async runShellCommand(command: string, shell?: string, cwd?: string): Promise<string> {
+        return await EnvProcess.runShell(command, [], shell, undefined, undefined, undefined, cwd);
     }
 
     public async joinPythonPATH(PATH?: string, version?: string): Promise<string> {
@@ -231,8 +232,8 @@ export class EnvManager implements IProcessEnvManager {
      * @param shell 脚本解释器
      * @returns 命令执行结果
      */
-    async runShellWithUvEnv(command: string, args?: string[], shell?: string): Promise<string> {
-        return await EnvProcess.runShell(command, args, shell, [this.pythonManager!.uvManager.getUvPath()]);
+    async runShellWithUvEnv(command: string, args?: string[], shell?: string, cwd?: string): Promise<string> {
+        return await EnvProcess.runShell(command, args, shell, [this.pythonManager!.uvManager.getUvPath()], undefined, undefined, cwd); 
     }
 
     async installNode(version: string): Promise<string> {
