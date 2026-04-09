@@ -11,6 +11,7 @@ import { EnvProcess } from "./EnvProcess.js";
  */
 export class EnvManager implements IProcessEnvManager {
     
+    
 
     /**
      * 环境配置
@@ -232,6 +233,13 @@ export class EnvManager implements IProcessEnvManager {
      */
     async runShellWithUvEnv(command: string, args?: string[], shell?: string): Promise<string> {
         return await EnvProcess.runShell(command, args, shell, [this.pythonManager!.uvManager.getUvPath()]);
+    }
+
+    async installNode(version: string): Promise<string> {
+        return (await this.nodeManager!.install(version)).version;
+    }
+    async installPython(version: string): Promise<string> {
+        return await this.pythonManager!.installPythonVersion(version);
     }
 }
 

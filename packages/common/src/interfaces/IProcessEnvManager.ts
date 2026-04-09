@@ -17,6 +17,20 @@ export interface IProcessEnvManager {
     listInstalledNodeVersions() : Promise<string[]>;
 
     /**
+     * 安装Node.js版本
+     * @param version Node.js版本
+     * @returns 安装结果
+     */
+    installNode(version: string): Promise<string>;
+
+    /**
+     * 安装Python版本
+     * @param version Python版本
+     * @returns 安装结果
+     */
+    installPython(version: string): Promise<string>;
+
+    /**
      * 运行Shell命令并设置Python环境变量
      * @param command 命令
      * @param args 命令参数
