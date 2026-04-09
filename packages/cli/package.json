@@ -19,7 +19,7 @@
     "@xyxandwxx/common": "workspace:*",
     "@xyxandwxx/execute": "workspace:*",
     "@xyxandwxx/prompt": "workspace:*",
-    "@xyxandwxx/mcp": "workspace:*",
+    "@xyxandwxx/mcps": "workspace:*",
     "@xyxandwxx/env": "workspace:*",
     "marked": "^15.0.8",
     "marked-terminal": "^7.3.0",

@@ -77,7 +77,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
      * 前端通过 transport.request('messageChannel/fromWebUserMessage', [userMessage]) 调用
      * @param message 用户消息
      */
-    public async fromWebUserMessage(message: string): Promise<void> {
+    public async fromWebUserMessage(message: string, agentName?: string): Promise<void> {
         if (!this.authenticated) {
             this.logger?.warn('[WebSocketChannel] Received message before authentication');
             throw new Error('Not authenticated');
@@ -92,7 +92,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
         const session: MessageSession = {
             sessionId: this.sessionId,
             newMessage: message,
-            agentName: 'main',
+            agentName: agentName || 'main',
             documents: [],
             from: 'websocketChannel',
             messageId: `${this.sessionId}-${Date.now()}`
