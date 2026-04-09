@@ -96,11 +96,7 @@ export class UserManager implements IUserManager {
      * @throws 如果用户不存在
      */
     async getUser(username: string): Promise<IUser | undefined> {
-        const user = this.users.find(u => u.username === username);
-        // if (!user) {
-        //     throw new Error(`User not found: ${username}`);
-        // }
-        return user;
+        return this.users.find(u => u.username === username);
     }
 
     /**

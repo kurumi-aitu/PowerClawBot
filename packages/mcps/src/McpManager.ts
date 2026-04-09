@@ -59,6 +59,7 @@ export class McpManager {
                 const config = serverConfig as MCPClientConfig;
                 
                 try {
+                    this.logger?.debug(`[McpManager] Loading MCP client: ${serverName}`);
                     const client = MCPClientFactory.createClient(mcpDir, config, this.envManager);
                     await client.connect();
                     this.clients.set(serverName, client);

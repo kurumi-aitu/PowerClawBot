@@ -75,8 +75,11 @@ export class CommandMessageHandle implements IHandleCommandMessage {
         // 查询 agent 拥有过的，子agent\工具\技能\知识库
         // /check_agent 子agent名称
         if(trimmedMessage.startsWith('/check_agent ')) {
-            const agentName = trimmedMessage.split(' ')[1];
-            await this.handleCheckAgentCommand(agentName, context);
+            const args = trimmedMessage.split(' ');
+            const agentName = args[1];
+            const exArg = args[2] || undefined;
+            
+            await this.handleCheckAgentCommand(agentName, context);  
             // 等待一次回答结束
             await context.messageChannel!.onceDone(context.agent!); 
             return true;

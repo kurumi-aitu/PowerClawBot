@@ -301,7 +301,6 @@ ${memoryContent || '暂无'}
 ${agent.systemPrompt}
 `;
 
-
         if (agents && agents.length > 0) {
             prompt += `
 ## 智能体列表
