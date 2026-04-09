@@ -178,6 +178,118 @@ router.post('/login', [
 });
 
 /**
+ * 租户登录
+ * POST /api/users/tenant-login
+ * 如果租户不存在，自动创建租户账号
+ */
+router.post('/tenant-login', [
+    body('tenantName')
+        .isString()
+        .trim()
+        .isLength({ min: 3, max: 30 })
+        .matches(/^[a-zA-Z0-9_-]+$/)
+        .withMessage('Tenant name must be 3-30 characters and contain only letters, numbers, underscores, and hyphens'),
+    body('tenantSecret')
+        .isString()
+        .notEmpty()
+        .withMessage('Tenant secret is required')
+], async (req: Request, res: Response) => {
+    try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            res.status(400).json({
+                success: false,
+                error: 'Invalid parameters',
+                details: errors.array()
+            });
+            return;
+        }
+
+        const { tenantName, tenantSecret } = req.body;
+
+        const userManager = standaloneService.get<IUserManager>(userManagerId);
+        const logger = standaloneService.get<ILogger>(loggerId);
+
+        let tenant;
+
+        try {
+            // 尝试获取已存在的租户
+            tenant = await userManager?.getUser(tenantName);
+
+            // 验证租户角色
+            if (tenant!.role !== 'tenant') {
+                res.status(403).json({
+                    success: false,
+                    error: 'User is not a tenant'
+                });
+                return;
+            }
+
+            // 检查租户是否被禁用
+            if (!tenant!.isEnabled) {
+                res.status(403).json({
+                    success: false,
+                    error: 'Tenant account is disabled'
+                });
+                return;
+            }
+
+            // 验证密码
+            const isPasswordValid = await userManager?.verifyPassword(tenantName, tenantSecret);
+            if (!isPasswordValid) {
+                res.status(401).json({
+                    success: false,
+                    error: 'Invalid tenant credentials'
+                });
+                return;
+            }
+
+        } catch (error) {
+            // 租户不存在，自动创建
+            logger?.info(`[UserRoute] Creating new tenant: ${tenantName}`);
+
+            tenant = await userManager?.createUser({
+                username: tenantName,
+                passwordHash: await hashPassword(tenantSecret),
+                role: 'tenant',
+                isEnabled: true
+            });
+        }
+
+        // 更新最后登录时间
+        tenant!.lastLoginAt = Date.now();
+        await userManager?.updateUser(tenant!);
+
+        // 生成 token
+        const tokens = generateTokenPair(tenant!.id, tenant!.username, tenant!.role);
+
+        logger?.info(`[UserRoute] Tenant logged in: ${tenantName}`);
+
+        res.json({
+            success: true,
+            message: 'Tenant login successful',
+            data: {
+                user: {
+                    id: tenant!.id,
+                    username: tenant!.username,
+                    role: tenant!.role,
+                    agent: tenant!.agent
+                },
+                ...tokens
+            }
+        });
+
+    } catch (error) {
+        const logger = standaloneService.get<ILogger>(loggerId);
+        logger?.error('[UserRoute] Tenant login error:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to login tenant'
+        });
+    }
+});
+
+/**
  * 刷新访问令牌
  * POST /api/users/refresh
  */
@@ -354,6 +466,96 @@ router.delete('/me', authenticateToken, async (req: Request, res: Response) => {
         res.status(500).json({
             success: false,
             error: 'Failed to delete user account'
+        });
+    }
+});
+
+/**
+ * 获取所有用户列表（管理员权限）
+ * GET /api/users
+ */
+router.get('/', authenticateToken, requireAdmin, async (req: Request, res: Response) => {
+    try {
+        const userManager = standaloneService.get<IUserManager>(userManagerId);
+
+        const users = userManager!.users.map(u => ({
+            id: u.id,
+            username: u.username,
+            role: u.role,
+            isEnabled: u.isEnabled,
+            agent: u.agent,
+            createdAt: u.createdAt,
+            lastLoginAt: u.lastLoginAt
+        }));
+
+        res.json({
+            success: true,
+            data: users
+        });
+
+    } catch (error) {
+        const logger = standaloneService.get<ILogger>(loggerId);
+        logger?.error('[UserRoute] Get all users error:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to get users'
+        });
+    }
+});
+
+/**
+ * 更新用户的Agent绑定（管理员权限）
+ * PUT /api/users/:userId/agent
+ */
+router.put('/:userId/agent', authenticateToken, requireAdmin, [
+    body('agent')
+        .optional()
+        .isString()
+        .withMessage('Agent must be a string')
+], async (req: Request, res: Response) => {
+    try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            res.status(400).json({
+                success: false,
+                error: 'Invalid parameters',
+                details: errors.array()
+            });
+            return;
+        }
+
+        const userId = Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId;
+        const { agent } = req.body;
+
+        const userManager = standaloneService.get<IUserManager>(userManagerId);
+        const logger = standaloneService.get<ILogger>(loggerId);
+
+        // 获取用户
+        const user = await userManager?.getUserById(userId);
+
+        // 更新agent字段
+        user!.agent = agent || undefined;
+        await userManager?.updateUser(user!);
+
+        logger?.info(`[UserRoute] Updated agent for user ${user!.username}: ${agent || 'none'}`);
+
+        res.json({
+            success: true,
+            message: 'User agent updated successfully',
+            data: {
+                id: user!.id,
+                username: user!.username,
+                role: user!.role,
+                agent: user!.agent
+            }
+        });
+
+    } catch (error) {
+        const logger = standaloneService.get<ILogger>(loggerId);
+        logger?.error('[UserRoute] Update user agent error:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to update user agent'
         });
     }
 });
