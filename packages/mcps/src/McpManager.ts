@@ -55,19 +55,27 @@ export class McpManager {
 
             const servers = mcpConfig.mcpServers;
             
+            const promises: Promise<void>[] = [];
+            
             for (const [serverName, serverConfig] of Object.entries(servers)) {
                 const config = serverConfig as MCPClientConfig;
                 
-                try {
-                    this.logger?.debug(`[McpManager] Loading MCP client: ${serverName}`);
-                    const client = MCPClientFactory.createClient(mcpDir, config, this.envManager);
-                    await client.connect();
-                    this.clients.set(serverName, client);
-                    this.logger?.info(`MCP 客户端已加载: ${serverName}`);
-                } catch (error) {
-                    this.logger?.error(`加载 MCP 客户端失败 ${serverName}:`, error);
-                }
+                const promise = (async () => {
+                    try {
+                        this.logger?.debug(`[McpManager] Loading MCP client: ${serverName}`);
+                        const client = MCPClientFactory.createClient(mcpDir, config, this.envManager);
+                        await client.connect();
+                        this.clients.set(serverName, client);
+                        this.logger?.info(`MCP 客户端已加载: ${serverName}`);
+                    } catch (error) {
+                        this.logger?.error(`加载 MCP 客户端失败 ${serverName}:`, error);
+                    }
+                })();
+                
+                promises.push(promise);
             }
+            
+            await Promise.all(promises);
         } catch (error) {
             this.logger?.error('解析 MCP 配置文件失败:', error);
         }
