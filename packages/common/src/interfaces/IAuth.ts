@@ -7,7 +7,7 @@ export interface IJwtPayload {
     /** 用户名 */
     username: string;
     /** 用户角色 */
-    role: 'admin' | 'user';
+    role: 'admin' | 'user' | 'tenant';
     /** 签发时间 (issued at) */
     iat: number;
     /** 过期时间 (expiration time) */

@@ -8,7 +8,7 @@ declare global {
             user?: {
                 userId: string;
                 username: string;
-                role: 'admin' | 'user';
+                role: 'admin' | 'user' | 'tenant';
             };
         }
     }

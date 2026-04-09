@@ -25,8 +25,8 @@ router.post('/register', [
         .withMessage('Password must be at least 6 characters'),
     body('role')
         .optional()
-        .isIn(['admin', 'user'])
-        .withMessage('Role must be admin or user')
+        .isIn(['admin', 'user', 'tenant'])
+        .withMessage('Role must be admin, user, or tenant')
 ], async (req: Request, res: Response) => {
     try {
         const errors = validationResult(req);

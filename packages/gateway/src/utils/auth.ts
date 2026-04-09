@@ -38,7 +38,7 @@ export function generateRefreshToken(payload: Omit<IJwtPayload, 'iat' | 'exp'>):
 export function generateTokenPair(
     userId: string,
     username: string,
-    role: 'admin' | 'user'
+    role: 'admin' | 'user' | 'tenant'
 ): ITokenResponse {
     const payload = { userId, username, role };
 
