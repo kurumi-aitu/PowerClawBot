@@ -98,5 +98,5 @@ export const usersApi = {
      * 获取当前用户信息
      * @returns 用户信息
      */
-    getCurrentUser: () => api.get<any, ApiResponse<User>>('/users/profile')
+    getCurrentUser: () => api.get<any, ApiResponse<User>>('/users/me')
 };

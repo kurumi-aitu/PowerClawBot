@@ -74,6 +74,7 @@ router.post('/register', [
                 id: newUser!.id,
                 username: newUser!.username,
                 role: newUser!.role,
+                agent: newUser!.agent,
                 createdAt: newUser!.createdAt
             }
         });
@@ -159,7 +160,8 @@ router.post('/login', [
                 user: {
                     id: user!.id,
                     username: user!.username,
-                    role: user!.role
+                    role: user!.role,
+                    agent: user!.agent
                 },
                 ...tokens
             }
