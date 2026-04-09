@@ -44,9 +44,17 @@ router.post('/register', [
         const userManager = standaloneService.get<IUserManager>(userManagerId);
         const logger = standaloneService.get<ILogger>(loggerId);
 
+        if (!userManager) {
+            res.status(500).json({
+                success: false,
+                error: 'User manager service not available'
+            });
+            return;
+        }
+
         // 检查用户名是否已存在
         try {
-            await userManager?.getUser(username);
+            await userManager.getUser(username);
             res.status(409).json({
                 success: false,
                 error: 'Username already exists'
@@ -57,12 +65,20 @@ router.post('/register', [
         }
 
         // 创建新用户
-        const newUser = await userManager?.createUser({
+        const newUser = await userManager.createUser({
             username,
             passwordHash: await hashPassword(password),
             role,
             isEnabled: true
         });
+
+        if (!newUser) {
+            res.status(500).json({
+                success: false,
+                error: 'Failed to create user'
+            });
+            return;
+        }
 
         logger?.info(`[UserRoute] User registered: ${username}`);
 
@@ -71,11 +87,11 @@ router.post('/register', [
             success: true,
             message: 'User registered successfully',
             data: {
-                id: newUser!.id,
-                username: newUser!.username,
-                role: newUser!.role,
-                agent: newUser!.agent,
-                createdAt: newUser!.createdAt
+                id: newUser.id,
+                username: newUser.username,
+                role: newUser.role,
+                agent: newUser.agent,
+                createdAt: newUser.createdAt
             }
         });
 
@@ -113,10 +129,18 @@ router.post('/login', [
         const userManager = standaloneService.get<IUserManager>(userManagerId);
         const logger = standaloneService.get<ILogger>(loggerId);
 
+        if (!userManager) {
+            res.status(500).json({
+                success: false,
+                error: 'User manager service not available'
+            });
+            return;
+        }
+
         // 获取用户
         let user;
         try {
-            user = await userManager?.getUser(username);
+            user = await userManager.getUser(username);
         } catch {
             res.status(401).json({
                 success: false,
@@ -125,8 +149,16 @@ router.post('/login', [
             return;
         }
 
+        if (!user) {
+            res.status(401).json({
+                success: false,
+                error: 'Invalid username or password'
+            });
+            return;
+        }
+
         // 检查用户是否被禁用
-        if (!user!.isEnabled) {
+        if (!user.isEnabled) {
             res.status(403).json({
                 success: false,
                 error: 'User account is disabled'
@@ -135,7 +167,7 @@ router.post('/login', [
         }
 
         // 验证密码
-        const isPasswordValid = await userManager?.verifyPassword(username, password);
+        const isPasswordValid = await userManager.verifyPassword(username, password);
         if (!isPasswordValid) {
             res.status(401).json({
                 success: false,
@@ -145,11 +177,11 @@ router.post('/login', [
         }
 
         // 更新最后登录时间
-        user!.lastLoginAt = Date.now();
-        await userManager?.updateUser(user!);
+        user.lastLoginAt = Date.now();
+        await userManager.updateUser(user);
 
         // 生成 token
-        const tokens = generateTokenPair(user!.id, user!.username, user!.role);
+        const tokens = generateTokenPair(user.id, user.username, user.role);
 
         logger?.info(`[UserRoute] User logged in: ${username}`);
 
@@ -158,10 +190,10 @@ router.post('/login', [
             message: 'Login successful',
             data: {
                 user: {
-                    id: user!.id,
-                    username: user!.username,
-                    role: user!.role,
-                    agent: user!.agent
+                    id: user.id,
+                    username: user.username,
+                    role: user.role,
+                    agent: user.agent
                 },
                 ...tokens
             }
@@ -210,14 +242,26 @@ router.post('/tenant-login', [
         const userManager = standaloneService.get<IUserManager>(userManagerId);
         const logger = standaloneService.get<ILogger>(loggerId);
 
+        if (!userManager) {
+            res.status(500).json({
+                success: false,
+                error: 'User manager service not available'
+            });
+            return;
+        }
+
         let tenant;
 
         try {
             // 尝试获取已存在的租户
-            tenant = await userManager?.getUser(tenantName);
+            tenant = await userManager.getUser(tenantName);
+
+            if (!tenant) {
+                throw new Error('User not found');
+            }
 
             // 验证租户角色
-            if (tenant!.role !== 'tenant') {
+            if (tenant.role !== 'tenant') {
                 res.status(403).json({
                     success: false,
                     error: 'User is not a tenant'
@@ -226,7 +270,7 @@ router.post('/tenant-login', [
             }
 
             // 检查租户是否被禁用
-            if (!tenant!.isEnabled) {
+            if (!tenant.isEnabled) {
                 res.status(403).json({
                     success: false,
                     error: 'Tenant account is disabled'
@@ -235,7 +279,7 @@ router.post('/tenant-login', [
             }
 
             // 验证密码
-            const isPasswordValid = await userManager?.verifyPassword(tenantName, tenantSecret);
+            const isPasswordValid = await userManager.verifyPassword(tenantName, tenantSecret);
             if (!isPasswordValid) {
                 res.status(401).json({
                     success: false,
@@ -245,23 +289,35 @@ router.post('/tenant-login', [
             }
 
         } catch (error) {
-            // 租户不存在，自动创建
-            logger?.info(`[UserRoute] Creating new tenant: ${tenantName}`);
+            // 只有"用户不存在"错误才自动创建租户，其他错误直接抛出
+            if (error instanceof Error && error.message === 'User not found') {
+                logger?.info(`[UserRoute] Creating new tenant: ${tenantName}`);
 
-            tenant = await userManager?.createUser({
-                username: tenantName,
-                passwordHash: await hashPassword(tenantSecret),
-                role: 'tenant',
-                isEnabled: true
-            });
+                tenant = await userManager.createUser({
+                    username: tenantName,
+                    passwordHash: await hashPassword(tenantSecret),
+                    role: 'tenant',
+                    isEnabled: true
+                });
+
+                if (!tenant) {
+                    res.status(500).json({
+                        success: false,
+                        error: 'Failed to create tenant'
+                    });
+                    return;
+                }
+            } else {
+                throw error;
+            }
         }
 
         // 更新最后登录时间
-        tenant!.lastLoginAt = Date.now();
-        await userManager?.updateUser(tenant!);
+        tenant.lastLoginAt = Date.now();
+        await userManager.updateUser(tenant);
 
         // 生成 token
-        const tokens = generateTokenPair(tenant!.id, tenant!.username, tenant!.role);
+        const tokens = generateTokenPair(tenant.id, tenant.username, tenant.role);
 
         logger?.info(`[UserRoute] Tenant logged in: ${tenantName}`);
 
@@ -270,10 +326,10 @@ router.post('/tenant-login', [
             message: 'Tenant login successful',
             data: {
                 user: {
-                    id: tenant!.id,
-                    username: tenant!.username,
-                    role: tenant!.role,
-                    agent: tenant!.agent
+                    id: tenant.id,
+                    username: tenant.username,
+                    role: tenant.role,
+                    agent: tenant.agent
                 },
                 ...tokens
             }
@@ -353,18 +409,34 @@ router.get('/me', authenticateToken, async (req: Request, res: Response) => {
     try {
         const userManager = standaloneService.get<IUserManager>(userManagerId);
 
-        const user = await userManager?.getUserById(req.user!.userId);
+        if (!userManager) {
+            res.status(500).json({
+                success: false,
+                error: 'User manager service not available'
+            });
+            return;
+        }
+
+        const user = await userManager.getUserById(req.user!.userId);
+
+        if (!user) {
+            res.status(404).json({
+                success: false,
+                error: 'User not found'
+            });
+            return;
+        }
 
         res.json({
             success: true,
             data: {
-                id: user!.id,
-                username: user!.username,
-                role: user!.role,
-                agent: user!.agent,
-                isEnabled: user!.isEnabled,
-                createdAt: user!.createdAt,
-                lastLoginAt: user!.lastLoginAt
+                id: user.id,
+                username: user.username,
+                role: user.role,
+                agent: user.agent,
+                isEnabled: user.isEnabled,
+                createdAt: user.createdAt,
+                lastLoginAt: user.lastLoginAt
             }
         });
 
@@ -405,12 +477,28 @@ router.put('/me', authenticateToken, [
         const userManager = standaloneService.get<IUserManager>(userManagerId);
         const logger = standaloneService.get<ILogger>(loggerId);
 
-        const user = await userManager?.getUserById(req.user!.userId);
+        if (!userManager) {
+            res.status(500).json({
+                success: false,
+                error: 'User manager service not available'
+            });
+            return;
+        }
+
+        const user = await userManager.getUserById(req.user!.userId);
+
+        if (!user) {
+            res.status(404).json({
+                success: false,
+                error: 'User not found'
+            });
+            return;
+        }
 
         // 更新密码
         if (password) {
-            await userManager?.updatePassword(user!.username, password);
-            logger?.info(`[UserRoute] Password updated: ${user!.username}`);
+            await userManager.updatePassword(user.username, password);
+            logger?.info(`[UserRoute] Password updated: ${user.username}`);
         }
 
         res.json({
@@ -437,9 +525,17 @@ router.delete('/me', authenticateToken, async (req: Request, res: Response) => {
         const userManager = standaloneService.get<IUserManager>(userManagerId);
         const logger = standaloneService.get<ILogger>(loggerId);
 
+        if (!userManager) {
+            res.status(500).json({
+                success: false,
+                error: 'User manager service not available'
+            });
+            return;
+        }
+
         // 防止删除最后一个管理员
         if (req.user!.role === 'admin') {
-            const allUsers = userManager!.users;
+            const allUsers = userManager.users;
             const adminCount = allUsers.filter(u => u.role === 'admin' && u.isEnabled).length;
 
             if (adminCount <= 1) {
@@ -451,7 +547,7 @@ router.delete('/me', authenticateToken, async (req: Request, res: Response) => {
             }
         }
 
-        await userManager?.deleteUser(req.user!.username);
+        await userManager.deleteUser(req.user!.username);
 
         logger?.info(`[UserRoute] User deleted: ${req.user!.username}`);
 
@@ -478,7 +574,15 @@ router.get('/', authenticateToken, requireAdmin, async (req: Request, res: Respo
     try {
         const userManager = standaloneService.get<IUserManager>(userManagerId);
 
-        const users = userManager!.users.map(u => ({
+        if (!userManager) {
+            res.status(500).json({
+                success: false,
+                error: 'User manager service not available'
+            });
+            return;
+        }
+
+        const users = userManager.users.map(u => ({
             id: u.id,
             username: u.username,
             role: u.role,
@@ -524,29 +628,55 @@ router.put('/:userId/agent', authenticateToken, requireAdmin, [
             return;
         }
 
-        const userId = Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId;
+        const userIdParam = req.params.userId;
+        const userId = Array.isArray(userIdParam) ? userIdParam[0] : userIdParam;
         const { agent } = req.body;
 
         const userManager = standaloneService.get<IUserManager>(userManagerId);
         const logger = standaloneService.get<ILogger>(loggerId);
 
+        if (!userManager) {
+            res.status(500).json({
+                success: false,
+                error: 'User manager service not available'
+            });
+            return;
+        }
+
         // 获取用户
-        const user = await userManager?.getUserById(userId);
+        let user;
+        try {
+            user = await userManager.getUserById(userId);
+        } catch {
+            res.status(404).json({
+                success: false,
+                error: 'User not found'
+            });
+            return;
+        }
+
+        if (!user) {
+            res.status(404).json({
+                success: false,
+                error: 'User not found'
+            });
+            return;
+        }
 
         // 更新agent字段
-        user!.agent = agent || undefined;
-        await userManager?.updateUser(user!);
+        user.agent = agent || undefined;
+        await userManager.updateUser(user);
 
-        logger?.info(`[UserRoute] Updated agent for user ${user!.username}: ${agent || 'none'}`);
+        logger?.info(`[UserRoute] Updated agent for user ${user.username}: ${agent || 'none'}`);
 
         res.json({
             success: true,
             message: 'User agent updated successfully',
             data: {
-                id: user!.id,
-                username: user!.username,
-                role: user!.role,
-                agent: user!.agent
+                id: user.id,
+                username: user.username,
+                role: user.role,
+                agent: user.agent
             }
         });
 
