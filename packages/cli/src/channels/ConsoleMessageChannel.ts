@@ -124,7 +124,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
      * @param message 用户消息内容
      * @param agent 智能体
      */
-    public async userMessage(message: string, agent : IAgent): Promise<void> {
+    public async userMessage(from: 'user' | 'agent', message: string, agent : IAgent, fromAgent? : IAgent): Promise<void> {
         // 输出用户消息提示符和内容
         process.stdout.write(chalk.blue('\n[用户] '));
         process.stdout.write(message);

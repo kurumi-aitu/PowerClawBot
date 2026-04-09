@@ -142,7 +142,8 @@ export class AgentRuntime implements IAgentRuntime {
 
     public async runAgent(
         agentContext: IAgentBuildMessageContext,
-        userMessage: string
+        userMessage: string,
+        fromAgent? : IAgent
     ): Promise<BaseMessage> {
         try {
             // 获取模型
@@ -151,7 +152,7 @@ export class AgentRuntime implements IAgentRuntime {
             agentContext.appendMessage(new UserMessage(userMessage));
 
             // 发送用户消息到消息通道
-            await agentContext.messageChannel?.userMessage(userMessage, agentContext.agent!);
+            await agentContext.messageChannel?.userMessage(fromAgent ? 'agent' : 'user', userMessage, agentContext.agent!, fromAgent);
 
             let loopCount = 0;
             while (true) {

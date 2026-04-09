@@ -361,11 +361,13 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
     /**
      * 发送用户消息到前端
+     * @param from 消息来源(用户 | 智能体)
      * @param message 消息内容
      * @param agent 智能体
+     * @param fromAgent 消息来源的智能体 假如 from 为 agent, 则 fromAgent 为 agent 的名称, 否则这个字段为undefined
      */
-    public async userMessage(message: string, agent: IAgent): Promise<void> {
-        await this.sendNotification('onWeb/userMessage', message, agent.name);
+    public async userMessage(from : 'user' | 'agent', message: string, agent: IAgent, fromAgent? : IAgent): Promise<void> {
+        await this.sendNotification('onWeb/userMessage', from, message, agent.name, fromAgent?.name);
     }
 
     /**
@@ -403,7 +405,6 @@ export class WebSocketMessageChannel implements IMessageChannel {
     private async sendNotification(method: string, ...args: any[]): Promise<void> {
         try {
             // 使用 request 方式调用前端注册的处理方法
-            // 前端使用 transport.registerHandleMethod('onWeb/xxx', handler) 注册
             await this.transport.request(method, args);
         } catch (err) {
             // 前端可能没有注册对应的处理器，记录日志但不抛出错误

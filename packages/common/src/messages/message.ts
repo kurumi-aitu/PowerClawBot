@@ -90,12 +90,18 @@ export class AssistantMessage extends BaseMessage {
 
 export class UserMessage extends BaseMessage {
     /**
+     * 消息来源
+     */
+    public from : 'user' | 'agent';
+
+    /**
      * 构造函数
      * @param content 消息内容
      * @param reasonContent 推理的消息内容
      */
-    constructor(content: string, reasonContent?: string) {
+    constructor(content: string, reasonContent?: string, from?: 'user' | 'agent') {
         super(MessageRole.User, content, reasonContent);
+        this.from = from || 'user';
     }
 }
 

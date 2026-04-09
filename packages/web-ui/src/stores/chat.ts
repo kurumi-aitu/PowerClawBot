@@ -224,8 +224,8 @@ export const useChatStore = defineStore('chat', () => {
         // ------------------ 注册消息处理器 ------------------
 
         // 处理用户消息确认（后端已接收）
-        transport.registerHandleMethod('onWeb/userMessage', (message: string, agentName: string) => {
-            console.log('[Chat] User message confirmed:', message, 'agent:', agentName);
+        transport.registerHandleMethod('onWeb/userMessage', (from: string, message: string, agentName: string) => {
+            console.log('[Chat] User message confirmed:', from, 'message:', message, 'agent:', agentName);
             // 更新最后一条用户消息的 agent 字段，以匹配后端实际处理的 agent
             if (agentName) {
                 // 查找所有 agent 的最后一条用户消息

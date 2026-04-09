@@ -127,7 +127,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     if (!agentContext) {
                         return { success: false, message: `代理不存在: ${agentName}` };
                     }
-                    return (await standaloneService.get<IAgentRuntime>(agentRuntimeId).runAgent(agentContext, args.get("message") as string)).content;
+                    return (await standaloneService.get<IAgentRuntime>(agentRuntimeId).runAgent(agentContext, args.get("message") as string, context.agent)).content;
                 }
             ),
 
@@ -266,7 +266,7 @@ ${slicesForAnalysis}
                     
                     // 使用agentRuntime运行整理任务
                     const agentRuntime = standaloneService.get<IAgentRuntime>(agentRuntimeId);
-                    const filterResult = await agentRuntime.runAgent(filterContext, query);
+                    const filterResult = await agentRuntime.runAgent(filterContext, query, context.agent);
 
                     return {
                         success: true,
