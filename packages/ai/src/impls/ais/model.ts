@@ -283,7 +283,7 @@ export class ModelAI implements IModel {
         const agent = agentContext.agent!;
         const agents = await this.agentManager!.getSubAgents(agent);
         const skills = await this.skillManager!.getSkills(agent);
-        const memoryContent = await agentContext.loadMemoryContent();
+        const memoryContent = await agentContext.loadMemoryIndexContext();
         const knowledgeIds = agent.knowledgeIds || [];
 
 const now = new Date();
@@ -293,8 +293,13 @@ const date = now.getDate();
 
         let prompt = `
 ${agent.systemPrompt}
-## 记忆内容
+## 当前记忆
+### 记忆索引
 ${memoryContent || '暂无'}
+### 记忆操作
+1. 当上下文包含的内容有比较大的割裂或者上下文过长的时候，需要评估是否需要调用保存记忆到索引的工具把旧的知识作为记忆存入记忆索引文件中
+2. 需要把用户强调的工作流程或者特殊的情况也记录到记忆索引文件中
+3. 如果需要调取记忆的时候，需要执行读取记忆的工具
 
 ## 系统信息
 | 信息 | 值 |

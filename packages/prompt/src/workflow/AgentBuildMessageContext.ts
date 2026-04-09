@@ -102,6 +102,11 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
     private config: PowerClawConfig | undefined;
 
     /**
+     * 最大记忆数量
+     */
+    private readonly MAX_MEMORY_ITEMS = 200;
+
+    /**
      * 追加消息
      * @param message 消息
      */
@@ -281,17 +286,120 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
      * 获取记忆内容文件路径
      */
     public getMemoryFilePath(): string {
-        return path.join(this.workspaceDir!, 'memory.md');
+        return path.join(this.workspaceDir!, 'memorys', 'index.md');
     }
 
-    /**
-     * 加载记忆内容
-     */
-    public async loadMemoryContent(): Promise<string | undefined> {
-        const memoryFilePath = this.getMemoryFilePath();
-        if (!fs.existsSync(memoryFilePath)) {
-            return '';
+
+    public async saveToMemory(index: number, title: string, content: string): Promise<void> {
+        if (!this.workspaceDir || !this.agent) {
+            throw new Error("工作空间目录或智能体不存在");
         }
-        return fs.readFileSync(memoryFilePath, 'utf8');
+
+        // 确保记忆目录存在
+        const memoryDir = path.join(this.workspaceDir, 'memorys');
+        await fs.promises.mkdir(memoryDir, { recursive: true });
+
+        // 写入记忆内容
+        const memoryItemPath = path.join(memoryDir, `memory_${index}.md`);
+        await fs.promises.writeFile(memoryItemPath, content, 'utf-8');
+
+        // 更新索引文件
+        const indexFilePath = this.getMemoryFilePath();
+        let indexContent = '';
+
+        try {
+            // 读取现有索引文件
+            indexContent = await fs.promises.readFile(indexFilePath, 'utf-8');
+        } catch {
+            // 文件不存在，创建新的索引文件
+            indexContent = `# ${this.agent.name} 的记忆库\n`;
+        }
+
+        // 解析现有索引条目
+        const lines = indexContent.split('\n');
+        const indexItems: string[] = [];
+
+        for (const line of lines) {
+            if (line.trim() && !line.startsWith('#')) {
+                indexItems.push(line);
+            }
+        }
+
+        // 检查是否已存在相同索引的条目
+        const existingIndex = indexItems.findIndex(item => item.startsWith(`${index}.`));
+        if (existingIndex >= 0) {
+            // 更新现有条目
+            indexItems[existingIndex] = `${index}. [${title}](${memoryItemPath})`;
+        } else {
+            // 添加新条目
+            indexItems.push(`${index}. [${title}](${memoryItemPath})`);
+        }
+
+        // 确保不超过最大记忆数量
+        if (indexItems.length > this.MAX_MEMORY_ITEMS) {
+            indexItems.splice(0, indexItems.length - this.MAX_MEMORY_ITEMS);
+        }
+
+        // 重新生成索引文件内容
+        const newIndexContent = `# ${this.agent.name} 的记忆库\n` + indexItems.join('\n');
+        await fs.promises.writeFile(indexFilePath, newIndexContent, 'utf-8');
+    }
+
+    public async loadMemoryIndexContext(): Promise<string | undefined> {
+        if (!this.workspaceDir) {
+            throw new Error("工作空间目录不存在");
+        }
+
+        const indexFilePath = this.getMemoryFilePath();
+
+        try {
+            // 检查文件是否存在
+            await fs.promises.access(indexFilePath);
+            // 读取索引文件内容
+            const content = await fs.promises.readFile(indexFilePath, 'utf-8');
+            return content;
+        } catch {
+            // 文件不存在，返回undefined
+            return undefined;
+        }
+    }
+
+      /**
+     * 加载记忆内容
+     * @param indexes 索引列表
+     */
+    public async loadMemoryContent(indexes : string[]): Promise<string | undefined> {
+        if (!this.workspaceDir) {
+            throw new Error("工作空间目录不存在");
+        }
+
+        const memoryContents: string[] = [];
+
+        for (const indexStr of indexes) {
+            try {
+                const index = parseInt(indexStr);
+                if (isNaN(index)) {
+                    continue;
+                }
+
+                // 构建记忆文件路径
+                const memoryItemPath = path.join(this.workspaceDir, 'memorys', `memory_${index}.md`);
+
+                // 检查文件是否存在
+                await fs.promises.access(memoryItemPath);
+                // 读取记忆内容
+                const content = await fs.promises.readFile(memoryItemPath, 'utf-8');
+                memoryContents.push(`# 记忆 ${index}\n${content}`);
+            } catch {
+                // 跳过不存在的记忆
+                continue;
+            }
+        }
+
+        if (memoryContents.length === 0) {
+            return undefined;
+        }
+
+        return memoryContents.join('\n\n---\n\n');
     }
 }

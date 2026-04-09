@@ -69,7 +69,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
     public loadSkillScript: ITools;
 
     /**
-     * 特殊工具：加载智能体记忆缓存
+     * 特殊工具：加载智能体记忆缓存索引文件
      */
     public loadAgentMemory: ITools;
 
@@ -77,6 +77,16 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
      * 特殊工具：加载智能体知识库
      */
     public loadAgentKnowledge: ITools;
+
+    /**
+     * 特殊工具：保存智能体记忆缓存
+     */
+    public saveToMemory: ITools;
+
+    /**
+     * 特殊工具：加载智能体记忆缓存索引
+     */
+    public loadMemoryIndex : ITools;
 
     constructor(
         private skillManager: ISkillManager,
@@ -91,6 +101,8 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
         this.loadSkillScript = specialTools.loadSkillScript;
         this.loadAgentMemory = specialTools.loadAgentMemory;
         this.loadAgentKnowledge = specialTools.loadAgentKnowledge;
+        this.saveToMemory = specialTools.saveToMemory;
+        this.loadMemoryIndex = specialTools.loadMemoryIndex;
         this.tools = this.initializeTools();
     }
 
@@ -189,19 +201,8 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 [],
                 this,
                 async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    if (!context.workspaceDir) {
-                        throw new Error("当前上下文中没有工作空间目录");
-                    }
-
-                    // 智能体记忆缓存文档存放位置是 workspaceDir/memory.md
-                    const memoryPath = path.join(context.workspaceDir, "memory.md");
-
-                    // 检查文件是否存在
-                    await fs.access(memoryPath);
-
-                    // 读取记忆内容
-                    const content = await fs.readFile(memoryPath, "utf-8");
-                    return { success: true, content };
+                    const memoryIndex = await context.loadMemoryIndexContext();
+                    return { success: true, memoryIndex };
                 }
             ),
 
@@ -272,7 +273,50 @@ ${slicesForAnalysis}
                         knowledgeContent: filterResult.content,
                     };
                 }
-            )
+            ),
+
+            // 保存智能体记忆缓存工具
+            saveToMemory: new AgentAndSkillsTool(
+                "saveToMemory",
+                "将需要记忆的内容保存到本地记忆文件中，正文会单独存储，记忆文件作为索引目录,记忆数量不能超过200条索引，超出的需要覆盖原先的，所以index参数不要大于200",
+                [
+                    { name: "index", type: "number", description: "索引序号", required: true },
+                    { name: "title", type: "string", description: "摘要标题", required: true },
+                    { name: "content", type: "string", description: "需要记忆的正文内容", required: true }
+                ],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const index = args.get("index");
+                    const title = args.get("title");
+                    const content = args.get("content");
+                    await context.saveToMemory(index, title, content);
+                    return {
+                        success: true,
+                        message: `记忆索引 ${index} 已保存`,
+                    };
+                }
+            ),
+
+            // 加载智能体记忆缓存索引工具
+            loadMemoryIndex: new AgentAndSkillsTool(
+                "loadMemoryIndex",
+                "读取指定索引的记忆内容",
+                [
+                    { name: "indexes", type: "array", description: "要读取的记忆索引序号列表,是数组格式,每个元素是一个索引序号", required: true }
+                ],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    let indexes = args.get("indexes");
+                    if(typeof indexes === "string") {
+                        indexes = indexes.split(",");
+                    }
+                    const memoryIndex = await context.loadMemoryContent(indexes);
+                    return {
+                        success: true,
+                        memoryIndex,
+                    };
+                }
+            ),
         };
     }
 

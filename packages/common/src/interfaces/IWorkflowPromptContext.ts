@@ -122,8 +122,22 @@ export interface IAgentBuildMessageContext {
 
     /**
      * 加载记忆内容
+     * @param indexes 索引列表
      */
-    loadMemoryContent(): Promise<string | undefined>;
+    loadMemoryContent(indexes : string[]): Promise<string | undefined>;
+
+     /**
+      * 保存记忆内容
+      * @param content 内容
+      * @param title 标题
+      * @param index 索引
+      */
+    saveToMemory(index : number, title: string, content: string): Promise<void>;
+
+    /**
+     * 加载记忆索引文件内容
+     */
+    loadMemoryIndexContext(): Promise<string | undefined>;
     
     /**
      * 追加令牌使用情况
