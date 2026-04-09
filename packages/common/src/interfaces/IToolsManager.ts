@@ -12,39 +12,6 @@ export interface IToolsManager {
      */
     tools: ITools[];
     
-    /** ************** 特殊工具，不注册到工具库 ************** */
-    /**
-     * 运行智能体工具
-     */
-    runAgent : ITools;
-
-    /**
-     * 加载技能
-     */
-    loadSkill : ITools;
-
-    /**
-     * 加载技能资源
-     */
-    loadSkillResource : ITools;
-
-    /**
-     * 加载技能脚本
-     */
-    loadSkillScript : ITools;
-
-    /**
-     * 加载智能体记忆缓存
-     */
-    loadAgentMemory : ITools;
-
-    /**
-     * 加载智能体知识库
-     */
-    loadAgentKnowledge : ITools;
-
-    /** ************** 特殊工具，不注册到工具库 ************** */
-
     /**
      * 工具库
      */

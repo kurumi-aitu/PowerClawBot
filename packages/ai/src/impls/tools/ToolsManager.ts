@@ -72,38 +72,6 @@ export class ToolsManager implements IToolsManager {
      */
     public disabledTools: string[] = [];
 
-    /** ************** 特殊工具，不注册到工具库 ************** */
-    /**
-     * 运行智能体工具
-     */
-    public runAgent!: ITools;
-
-    /**
-     * 加载技能
-     */
-    public loadSkill!: ITools;
-
-    /**
-     * 加载技能资源
-     */
-    public loadSkillResource!: ITools;
-
-    /**
-     * 加载技能脚本
-     */
-    public loadSkillScript!: ITools;
-
-    /**
-     * 加载智能体记忆缓存
-     */
-    public loadAgentMemory!: ITools;
-
-    /**
-     * 加载智能体知识库
-     */
-    public loadAgentKnowledge!: ITools;
-    /** ************** 特殊工具，不注册到工具库 ************** */
-
     /**
      * 日志记录器
      */
@@ -150,6 +118,11 @@ export class ToolsManager implements IToolsManager {
     private operationLock: Promise<void> | undefined = Promise.resolve();
 
     /**
+     * 智能体和技能管理库
+     */
+    private agentAndSkillsLib : AgentAndSkillsManagerLibrary | undefined;
+
+    /**
      * 
      * 添加工具库
      * @param toolLibrary 工具库
@@ -166,13 +139,7 @@ export class ToolsManager implements IToolsManager {
             this.addToolLibrary(new EnvManagerToolLibrary(this.envManager!));
 
             // 赋值特殊工具到字段中，不放入 tools 数组
-            const agentAndSkillsLib = new AgentAndSkillsManagerLibrary(this.skillManager!, this.agentManager!, this.knowledgeManager!, this.logger!);
-            this.runAgent = agentAndSkillsLib.runAgent;
-            this.loadSkill = agentAndSkillsLib.loadSkill;
-            this.loadSkillResource = agentAndSkillsLib.loadSkillResource;
-            this.loadSkillScript = agentAndSkillsLib.loadSkillScript;
-            this.loadAgentMemory = agentAndSkillsLib.loadAgentMemory;
-            this.loadAgentKnowledge = agentAndSkillsLib.loadAgentKnowledge;
+            this.agentAndSkillsLib = new AgentAndSkillsManagerLibrary(this.skillManager!, this.agentManager!, this.knowledgeManager!, this.logger!);
 
             // 加载其他工具库
             const toolsDir = path.join(this.config!.rootDir, 'tools');
@@ -399,23 +366,25 @@ export class ToolsManager implements IToolsManager {
         
         // 如果有技能列表
         if(agent.skills && agent.skills.length > 0) {
-            targetTools.push(this.loadSkill);
-            targetTools.push(this.loadSkillResource);
-            targetTools.push(this.loadSkillScript);
+            targetTools.push(this.agentAndSkillsLib!.loadSkill);
+            targetTools.push(this.agentAndSkillsLib!.loadSkillResource);
+            targetTools.push(this.agentAndSkillsLib!.loadSkillScript);
         }
 
         // 如果有子智能体，添加运行子智能体的工具
         if((agent.allowAllAgents && agent.allowAllAgents) || (agent.subAgents && agent.subAgents.length > 0)) {
-            targetTools.push(this.runAgent);
+            targetTools.push(this.agentAndSkillsLib!.runAgent);
         }
 
         // 如果有知识库，添加加载知识库的工具
         if(agent.knowledgeIds && agent.knowledgeIds.length > 0) {
-            targetTools.push(this.loadAgentKnowledge);
+            targetTools.push(this.agentAndSkillsLib!.loadAgentKnowledge);
         }
 
         // 如果有记忆文件，添加加载记忆文件的工具
-        targetTools.push(this.loadAgentMemory);
+        targetTools.push(this.agentAndSkillsLib!.loadAgentMemory);
+        targetTools.push(this.agentAndSkillsLib!.saveToMemory);
+        // targetTools.push(this.agentAndSkillsLib!.loadMemoryIndex);
         
         return targetTools;
     }
