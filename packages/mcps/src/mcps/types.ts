@@ -128,6 +128,14 @@ export interface MCPCapabilities {
  */
 export interface MCPClientConfig {
     /**
+     * 依赖的python 或者 node 的版本
+     */
+    version?: string;
+    /**
+     * 依赖项 是否依赖 python 或 node
+     */
+    dependency?: 'python' | 'node';
+    /**
      * 传输类型
      */
     transportType: MCPTransportType;

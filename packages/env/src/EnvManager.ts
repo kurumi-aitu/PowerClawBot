@@ -10,6 +10,7 @@ import { EnvProcess } from "./EnvProcess.js";
  * 环境管理器
  */
 export class EnvManager implements IProcessEnvManager {
+    
 
     /**
      * 环境配置
@@ -220,6 +221,17 @@ export class EnvManager implements IProcessEnvManager {
         const uvDir = path.dirname(this.pythonManager!.uvManager.getUvPath());
         // 拼接 PATH
         return `${uvDir}${pathSeparator}${currentPATH}`;
+    }
+
+    /**
+     * 运行Shell命令并设置 Uv 环境变量
+     * @param command 命令
+     * @param args 命令参数
+     * @param shell 脚本解释器
+     * @returns 命令执行结果
+     */
+    async runShellWithUvEnv(command: string, args?: string[], shell?: string): Promise<string> {
+        return await EnvProcess.runShell(command, args, shell, [this.pythonManager!.uvManager.getUvPath()]);
     }
 }
 

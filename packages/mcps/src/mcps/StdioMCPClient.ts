@@ -19,6 +19,13 @@ export class StdioMCPClient extends BaseMCPClient {
         
     }
 
+    /**
+     * 检测环境依赖
+     */
+    private checkDependency() {
+        
+    }
+
     async createTransport(): Promise<Transport> {
         const serverParams: StdioServerParameters = {
             command: this.config.command!,

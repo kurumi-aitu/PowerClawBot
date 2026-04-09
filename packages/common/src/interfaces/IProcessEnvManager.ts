@@ -43,6 +43,15 @@ export interface IProcessEnvManager {
      * @returns 脚本执行结果
      */
     runShellCommand(command: string, shell?: string): Promise<string>;
+
+    /**
+     * 运行Shell命令并设置 Uv 环境变量
+     * @param command 命令
+     * @param args 命令参数
+     * @param shell 脚本解释器
+     * @returns 命令执行结果
+     */
+    runShellWithUvEnv(command: string, args?: string[], shell?: string): Promise<string>;
     
     /**
      * 合并Python环境变量
