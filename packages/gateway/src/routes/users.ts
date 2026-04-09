@@ -247,6 +247,7 @@ router.get('/me', authenticateToken, async (req: Request, res: Response) => {
                 id: user!.id,
                 username: user!.username,
                 role: user!.role,
+                agent: user!.agent,
                 isEnabled: user!.isEnabled,
                 createdAt: user!.createdAt,
                 lastLoginAt: user!.lastLoginAt

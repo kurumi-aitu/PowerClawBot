@@ -6,7 +6,8 @@ import api, { type ApiResponse } from './index.js';
 export interface User {
     id: string;
     username: string;
-    role: 'admin' | 'user';
+    role: 'admin' | 'user' | 'tenant';
+    agent?: string;
     createdAt?: number;
     lastLoginAt?: number;
 }
@@ -34,7 +35,7 @@ export interface LoginResponse {
 export interface RegisterRequest {
     username: string;
     password: string;
-    role?: 'admin' | 'user';
+    role?: 'admin' | 'user' | 'tenant';
 }
 
 /**
