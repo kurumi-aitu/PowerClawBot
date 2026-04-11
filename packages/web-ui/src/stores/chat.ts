@@ -19,8 +19,10 @@ export interface ChatMessage {
     fromAgent?: string; // 如果 from 为 'agent'，表示来源智能体名称
     toolCalls?: Array<{ // 工具调用记录（一条消息可能有多个工具调用）
         toolName: string;
-        args: any;
-        result: string;
+        args: string; // 已截断的参数字符串
+        result?: string; // 已截断的结果字符串
+        error?: string; // 已截断的错误信息
+        status: 'pending' | 'success' | 'failed'; // 执行状态
         timestamp: string;
     }>;
 }
@@ -413,8 +415,9 @@ export const useChatStore = defineStore('chat', () => {
                 }
                 lastAssistantMsg.toolCalls.push({
                     toolName,
-                    args,
+                    args: String(args),
                     result,
+                    status: 'success',
                     timestamp: new Date().toISOString()
                 });
             } else {
@@ -428,8 +431,9 @@ export const useChatStore = defineStore('chat', () => {
                     isStreaming: false,
                     toolCalls: [{
                         toolName,
-                        args,
+                        args: String(args),
                         result,
+                        status: 'success',
                         timestamp: new Date().toISOString()
                     }]
                 };
