@@ -546,6 +546,108 @@ ${slicesForAnalysis}
                         knowledges: knowledgeList
                     };
                 }
+            ),
+
+            // 查看所有可用智能体列表
+            new AgentAndSkillsTool(
+                "listAvailableAgents",
+                "查看当前系统中所有可用的智能体，返回智能体名称和描述的列表",
+                [],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const agents = this.agentManager.agents;
+                    const agentList = agents.map(agent => ({
+                        name: agent.name,
+                        describe: agent.describe,
+                        isEnabled: agent.isEnabled ?? true
+                    }));
+                    return {
+                        success: true,
+                        count: agentList.length,
+                        agents: agentList
+                    };
+                }
+            ),
+            new AgentAndSkillsTool(
+                "getAgentInfo",
+                "获取智能体的详细信息",
+                [
+                    { name: "name", type: "string", description: "要获取的智能体名称", required: true }
+                ],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const name = args.get("name") as string;
+                    const agent = this.agentManager.agents.find(a => a.name === name);
+                    return {
+                        success: true,
+                        agent
+                    };
+                }
+            ),
+            new AgentAndSkillsTool(
+                "modifyAgent",
+                "修改智能体的信息，根据name获取智能体并修改其他字段",
+                [
+                    { name: "name", type: "string", description: "要修改的智能体名称", required: true },
+                    { name: "describe", type: "string", description: "智能体描述", required: true },
+                    { name: "systemPrompt", type: "string", description: "系统提示词", required: true },
+                    { name: "icon", type: "string", description: "智能体图标", required: true }, 
+                    { name: "tools", type: "array", description: "智能体可调用的工具名称列表", required: false },
+                    { name: "skills", type: "array", description: "智能体可使用的技能名称列表", required: false },
+                    { name: "subAgents", type: "array", description: "智能体可调用的子智能体名称列表", required: false },
+                    { name: "allowAllAgents", type: "boolean", description: "是否允许调用所有子智能体", required: false },
+                    { name: "allowAllTools", type: "boolean", description: "是否允许调用所有工具", required: false },
+                    { name: "allowAllSkills", type: "boolean", description: "是否允许调用所有技能", required: false },
+                    { name: "knowledgeIds", type: "array", description: "智能体可访问的知识库ID列表", required: false },
+                ],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const name = args.get("name") as string;
+
+                    // 验证智能体名称
+                    if (!name) {
+                        throw new Error("智能体名称(name)不能为空");
+                    }
+
+                    // 获取现有智能体
+                    const existingAgent = await this.agentManager.getAgent(name).catch(() => null);
+                    if (!existingAgent) {
+                        throw new Error(`智能体 '${name}' 不存在`);
+                    }
+
+                    // 验证数组参数
+                    const validateArray = (value: any, fieldName: string): string[] | undefined => {
+                        if (value === undefined || value === null) return undefined;
+                        if (Array.isArray(value)) return value as string[];
+                        if (typeof value === "string") return value.split(",").map(s => s.trim()).filter(Boolean);
+                        throw new Error(`${fieldName} 必须是数组格式`);
+                    };
+
+                    // 构建更新后的智能体对象，只更新传入的字段
+                    const updatedAgent: IAgent = {
+                        ...existingAgent,
+                        name: existingAgent.name,
+                        describe: args.get("describe")?.trim() ?? existingAgent.describe,
+                        systemPrompt: args.get("systemPrompt")?.trim() ?? existingAgent.systemPrompt,
+                        tools: validateArray(args.get("tools"), "tools") ?? existingAgent.tools,
+                        skills: validateArray(args.get("skills"), "skills") ?? existingAgent.skills,
+                        models: validateArray(args.get("models"), "models") ?? existingAgent.models,
+                        subAgents: validateArray(args.get("subAgents"), "subAgents") ?? existingAgent.subAgents,
+                        knowledgeIds: validateArray(args.get("knowledgeIds"), "knowledgeIds") ?? existingAgent.knowledgeIds,
+                        temperature: 1,
+                        allowAllAgents: args.get("allowAllAgents") !== undefined ? args.get("allowAllAgents") : existingAgent.allowAllAgents,
+                        allowAllTools: args.get("allowAllTools") !== undefined ? args.get("allowAllTools") : existingAgent.allowAllTools,
+                        allowAllSkills: args.get("allowAllSkills") !== undefined ? args.get("allowAllSkills") : existingAgent.allowAllSkills,
+                        isEnabled: args.get("isEnabled") !== undefined ? args.get("isEnabled") : existingAgent.isEnabled
+                    };
+
+                    // 调用 agentManager 更新智能体
+                    const result = await this.agentManager.updateAgent(updatedAgent);
+                    return {
+                        success: true,
+                        message: `智能体 '${name}' 修改成功`
+                    };
+                }
             )
         ];
     }
