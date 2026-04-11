@@ -43,6 +43,11 @@ export interface KnowledgeRagConfig {
     chunkOverlap?: number;
 
     /**
+     * 上传目录
+     */
+    uploadDir?: string;
+
+    /**
      * 可执行文件或者脚本入口文件路径
      */
     executePath?: string;

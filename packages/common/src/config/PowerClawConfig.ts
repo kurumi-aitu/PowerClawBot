@@ -105,6 +105,11 @@ export class PowerClawConfig {
              */
             arch: os.arch(),
         };
+
+        // 初始化上传目录
+        if(this.knowledgeRagConfig.uploadDir === undefined) {
+            this.knowledgeRagConfig.uploadDir = path.join(this.rootDir, 'knowledge', 'uploads');
+        }
     }
 
     /**
