@@ -251,7 +251,8 @@
                           v-for="tag in knowledge.tags"
                           :key="tag"
                           size="small"
-                          type="info"
+                          effect="dark"
+                          class="knowledge-tag"
                         >
                           {{ tag }}
                         </el-tag>
@@ -1039,5 +1040,14 @@ watch([availableSkills, availableTools, configuredModels, availableKnowledge, av
   font-size: 13px;
   color: var(--el-text-color-secondary);
   line-height: 1.5;
+}
+
+/* 知识库标签突出显示 */
+.knowledge-tag {
+  margin-right: 6px;
+  margin-bottom: 6px;
+  font-weight: 600;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(64, 158, 255, 0.3);
 }
 </style>

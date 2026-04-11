@@ -61,28 +61,30 @@
                     <el-skeleton :rows="6" animated />
                 </div>
 
-                <!-- 知识卡片网格 -->
-                <div v-else-if="paginatedKnowledges.length > 0" class="knowledge-grid">
-                    <KnowledgeCard
-                        v-for="knowledge in paginatedKnowledges"
-                        :key="knowledge.id"
-                        :knowledge="knowledge"
-                        @view="handleView"
-                        @edit="handleEdit"
-                        @delete="handleDelete"
-                    />
-                </div>
+                <!-- 知识卡片网格和分页 -->
+                <template v-else-if="store.filteredKnowledges.length > 0">
+                    <div class="knowledge-grid">
+                        <KnowledgeCard
+                            v-for="knowledge in paginatedKnowledges"
+                            :key="knowledge.id"
+                            :knowledge="knowledge"
+                            @view="handleView"
+                            @edit="handleEdit"
+                            @delete="handleDelete"
+                        />
+                    </div>
 
-                <!-- 分页 -->
-                <div v-if="store.filteredKnowledges.length > pageSize" class="pagination-container">
-                    <el-pagination
-                        v-model:current-page="currentPage"
-                        :page-size="pageSize"
-                        :total="store.filteredKnowledges.length"
-                        layout="prev, pager, next, total"
-                        background
-                    />
-                </div>
+                    <!-- 分页 -->
+                    <div v-if="store.filteredKnowledges.length > pageSize" class="pagination-container">
+                        <el-pagination
+                            v-model:current-page="currentPage"
+                            :page-size="pageSize"
+                            :total="store.filteredKnowledges.length"
+                            layout="prev, pager, next, total"
+                            background
+                        />
+                    </div>
+                </template>
 
                 <!-- 空状态 -->
                 <div v-else class="empty-container">
