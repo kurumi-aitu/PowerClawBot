@@ -177,15 +177,6 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
             // 工具结果持久化判断
             resultText = await this.persistToolResultIfNeeded(toolName, args, resultText);
 
-            // 通知消息通道工具调用信息
-            if (this.messageChannel && this.agent) {
-                try {
-                    await this.messageChannel.toolCallMessage(this.agent, toolName, args, resultText);
-                } catch (error) {
-                    this.logger?.debug(`[AgentBuildMessageContext] Failed to send toolCallMessage notification: ${error}`);
-                }
-            }
-
             return resultText;
         }
 
