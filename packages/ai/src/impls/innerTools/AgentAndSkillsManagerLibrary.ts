@@ -3,7 +3,7 @@ import { standaloneService } from "@xyxandwxx/autofac";
 import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { fakeAgentToAsk } from "../utils/index.js";
+import { fakeAgentToAsk, regenerateQueries } from "../utils/index.js";
 
 
 /**
@@ -230,13 +230,37 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     }
                     this.logger.info(`查询 : ${query}, 查询知识库: ${knowledgeIds.join(', ')}`);
                     // 使用 knowledgeManager 查询知识库
-                    const knowledgeSlices = await this.knowledgeManager.queryKnowledges(query, knowledgeIds);
+                    let knowledgeSlices = await this.knowledgeManager.queryKnowledges(query, knowledgeIds);
 
+                    // 如果第一次查询未找到结果，使用大模型重新生成查询语句
                     if (!knowledgeSlices || knowledgeSlices.length === 0) {
-                        // throw new Error("未找到相关知识");
-                        
+                        this.logger.info(`首次查询未找到结果`);
 
+                        try {
+                            // 使用工具函数重新生成查询语句
+                            const newQueries = await regenerateQueries(query, context, this.logger);
+
+                            // 使用新生成的查询语句重新查询知识库
+                            for (const newQuery of newQueries) {
+                                const newSlices = await this.knowledgeManager.queryKnowledges(newQuery, knowledgeIds);
+                                if (newSlices && newSlices.length > 0) {
+                                    knowledgeSlices = newSlices;
+                                    this.logger.info(`使用新查询语句 "${newQuery}" 找到了${newSlices.length}个片段`);
+                                    break;
+                                }
+                            }
+
+                            // 如果所有新查询都没有结果，抛出错误
+                            if (!knowledgeSlices || knowledgeSlices.length === 0) {
+                                this.logger.warn('使用所有新查询语句仍未找到相关知识');
+                                throw new Error("未找到相关知识");
+                            }
+                        } catch (error) {
+                            this.logger.error(`重新生成查询语句失败: ${error}`);
+                            throw new Error("未找到相关知识");
+                        }
                     }
+
                     this.logger.info(`查询到${knowledgeSlices.length}个知识库片段`);
 
                     // 构建知识库内容供agent分析
