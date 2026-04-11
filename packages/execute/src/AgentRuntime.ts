@@ -28,6 +28,7 @@ import {
 } from "@xyxandwxx/common";
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import path from "node:path";
+import { truncateText, truncateValue } from './utils/textUtils.js';
 
 export class AgentRuntime implements IAgentRuntime {
     /**
@@ -204,7 +205,11 @@ export class AgentRuntime implements IAgentRuntime {
         assistant: AssistantMessage
     ): Promise<boolean> {
         if(assistant.toolCalls && assistant.toolCalls.length > 0) {
+            // 获取配置的字符截断阈值
+            const maxChars = this.config?.chatSettings?.toolCallEventMaxChars ?? 500;
+
             this.logger?.debug(`[MessageEngineContext] 开始执行工具调用，工具数量: ${assistant.toolCalls.length}`);
+
             for (let i = 0; i < assistant.toolCalls.length; i++) {
                 const toolCall = assistant.toolCalls[i];
                 try {
@@ -215,11 +220,17 @@ export class AgentRuntime implements IAgentRuntime {
                         argsMap.set(key, value);
                     }
 
-                    // // 调用工具前的Markdown提示
-                    // if (agentContext.messageChannel) {
-                    //     const toolCallMessage = "\n### 🔧 工具调用\n**工具名称:** " + toolCall.name + "\n**参数:**\n```json\n" + JSON.stringify(args, null, 2) + "\n```\n";
-                    //     await agentContext.messageChannel.assistantMessage(toolCallMessage, agentContext.agent!);
-                    // }
+                    // 推送"调用前"事件
+                    try {
+                        const argsText = truncateValue(args, maxChars);
+                        await agentContext.messageChannel?.toolCallBefore(
+                            agentContext.agent!,
+                            toolCall.name,
+                            argsText
+                        );
+                    } catch (error) {
+                        this.logger?.debug(`[MessageEngineContext] Failed to send toolCallBefore event: ${error}`);
+                    }
 
                     // 调用工具
                     this.logger?.debug(`[MessageEngineContext] 开始调用工具: ${toolCall.name}`);
@@ -227,11 +238,17 @@ export class AgentRuntime implements IAgentRuntime {
                     agentContext.toolUsage?.addSuccess(toolCall.name);
                     this.logger?.debug(`[MessageEngineContext] 工具调用成功，结果: `, toolResult.substring(0, Math.min(toolResult.length, 100)));
 
-                    // // 工具执行后的Markdown结果
-                    // if (agentContext.messageChannel) {
-                    //     const toolResultMessage = "\n### 📝 工具执行结果\n<details>\n<summary>点击展开查看结果</summary>\n\n" + toolResult + "\n\n</details>\n";
-                    //     await agentContext.messageChannel.assistantMessage(toolResultMessage, agentContext.agent!);
-                    // }
+                    // 推送"成功"事件
+                    try {
+                        const resultText = truncateText(toolResult, maxChars);
+                        await agentContext.messageChannel?.toolCallSuccess(
+                            agentContext.agent!,
+                            toolCall.name,
+                            resultText
+                        );
+                    } catch (error) {
+                        this.logger?.debug(`[MessageEngineContext] Failed to send toolCallSuccess event: ${error}`);
+                    }
 
                     // 创建工具结果消息
                     const toolMessage = new ToolResultMessage(toolCall.id, toolResult);
@@ -241,11 +258,17 @@ export class AgentRuntime implements IAgentRuntime {
                     const errorMessage = error instanceof Error ? error.message : JSON.stringify(error);
                     this.logger?.error(`[MessageEngineContext] 工具 ${toolCall.name} 执行失败: ${errorMessage}`);
 
-                    // // 工具执行错误的Markdown提示
-                    // if (agentContext.messageChannel) {
-                    //     const errorMessageText = "\n### ❌ 工具执行错误\n**工具名称:** " + toolCall.name + "\n**错误信息:**\n```\n" + errorMessage + "\n```\n";
-                    //     await agentContext.messageChannel.assistantMessage(errorMessageText, agentContext.agent!);
-                    // }
+                    // 推送"失败"事件
+                    try {
+                        const errorText = truncateText(errorMessage, maxChars);
+                        await agentContext.messageChannel?.toolCallFailed(
+                            agentContext.agent!,
+                            toolCall.name,
+                            errorText
+                        );
+                    } catch (err) {
+                        this.logger?.debug(`[MessageEngineContext] Failed to send toolCallFailed event: ${err}`);
+                    }
 
                     // 创建错误消息
                     const toolMessage = new ToolResultMessage(toolCall.id, "Error: " + errorMessage);
