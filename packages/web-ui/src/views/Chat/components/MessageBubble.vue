@@ -20,7 +20,20 @@
     <div v-if="showToolCalls && message.toolCalls && message.toolCalls.length > 0" class="tool-calls-container">
       <details v-for="(toolCall, index) in message.toolCalls" :key="index" class="tool-call-details">
         <summary class="tool-call-summary">
-          <el-icon class="tool-icon"><Tools /></el-icon>
+          <!-- 状态图标 -->
+          <el-icon v-if="toolCall.status === 'pending'" class="tool-icon spinning">
+            <Loading />
+          </el-icon>
+          <el-icon v-else-if="toolCall.status === 'success'" class="tool-icon success">
+            <CircleCheck />
+          </el-icon>
+          <el-icon v-else-if="toolCall.status === 'failed'" class="tool-icon failed">
+            <CircleClose />
+          </el-icon>
+          <el-icon v-else class="tool-icon">
+            <Tools />
+          </el-icon>
+
           <span>工具调用: {{ toolCall.toolName }}</span>
           <span class="tool-time">{{ formatTime(toolCall.timestamp) }}</span>
         </summary>
@@ -29,9 +42,16 @@
             <div class="tool-call-label">参数:</div>
             <pre class="tool-call-data">{{ formatToolArgs(toolCall.args) }}</pre>
           </div>
-          <div class="tool-call-section">
+          <div v-if="toolCall.status === 'success' && toolCall.result" class="tool-call-section">
             <div class="tool-call-label">结果:</div>
             <pre class="tool-call-data">{{ toolCall.result }}</pre>
+          </div>
+          <div v-if="toolCall.status === 'failed' && toolCall.error" class="tool-call-section error">
+            <div class="tool-call-label">错误:</div>
+            <pre class="tool-call-data">{{ toolCall.error }}</pre>
+          </div>
+          <div v-if="toolCall.status === 'pending'" class="tool-call-section">
+            <div class="tool-call-label">执行中...</div>
           </div>
         </div>
       </details>
@@ -47,7 +67,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Tools } from '@element-plus/icons-vue';
+import { Tools, Loading, CircleCheck, CircleClose } from '@element-plus/icons-vue';
 import MarkdownIt from 'markdown-it';
 import type { ChatMessage } from '../../../stores/chat.js';
 
@@ -96,11 +116,8 @@ const formatTime = (timestamp: string) => {
   return date.toLocaleTimeString();
 };
 
-const formatToolArgs = (args: any) => {
-  if (args instanceof Map) {
-    return JSON.stringify(Object.fromEntries(args), null, 2);
-  }
-  return JSON.stringify(args, null, 2);
+const formatToolArgs = (args: string) => {
+  return args; // 直接返回，因为已经是格式化后的字符串
 };
 </script>
 
@@ -354,6 +371,33 @@ const formatToolArgs = (args: any) => {
 
 .tool-icon {
   font-size: 14px;
+}
+
+/* 加载动画 */
+.tool-icon.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* 成功状态图标 */
+.tool-icon.success {
+  color: var(--el-color-success);
+}
+
+/* 失败状态图标 */
+.tool-icon.failed {
+  color: var(--el-color-error);
+}
+
+/* 错误信息样式 */
+.tool-call-section.error .tool-call-data {
+  color: var(--el-color-error);
+  background-color: var(--el-color-error-light-9);
+  border: 1px solid var(--el-color-error-light-5);
 }
 
 .tool-time {
