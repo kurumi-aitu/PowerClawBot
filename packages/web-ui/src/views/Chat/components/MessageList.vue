@@ -10,7 +10,11 @@
     >
       <!-- Agent Avatar (for assistant messages and left-side agent-to-agent messages) -->
       <div v-if="shouldShowAvatar(msg)" class="message-avatar">
-        <AgentIcon :emoji="getAgentIcon(msg.from === 'agent' ? (msg.fromAgent || '') : (msg.agent || ''))" size="medium" />
+        <AgentIcon
+          :src="getAgentAvatarSrc(msg.from === 'agent' ? (msg.fromAgent || '') : (msg.agent || ''))"
+          :text="getAgentAvatarText(msg.from === 'agent' ? (msg.fromAgent || '') : (msg.agent || ''))"
+          size="medium"
+        />
       </div>
 
       <MessageBubble
@@ -31,7 +35,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { ChatMessage } from '../../../stores/chat.js';
+import { useChatStore, type Agent, type ChatMessage } from '../../../stores/chat.js';
 import MessageBubble from './MessageBubble.vue';
 import AgentIcon from '../../../components/AgentIcon.vue';
 
@@ -46,6 +50,7 @@ interface Props {
 const props = defineProps<Props>();
 
 const { t } = useI18n();
+const chatStore = useChatStore();
 const messagesContainer = ref<HTMLElement | null>(null);
 const selectedMessageIndex = ref<number | null>(null);
 
@@ -167,11 +172,30 @@ const getMessageSender = (msg: ChatMessage) => {
 };
 
 /**
- * 获取 agent 的图标
+ * 根据 agent 名称获取 agent 对象
  */
-const getAgentIcon = (agentName: string): string => {
-  // TODO: 从 agent 对象获取真实图标
-  return '🤖';
+const getAgentByName = (agentName: string): Agent | undefined => {
+  return chatStore.agents.find(a => a.name === agentName);
+};
+
+/**
+ * 获取 agent 头像图片 URL
+ * 如果 agent.avatar 存在且不为空，返回 avatar 作为图片 URL
+ */
+const getAgentAvatarSrc = (agentName: string): string => {
+  const agent = getAgentByName(agentName);
+  return agent?.avatar?.trim() || '';
+};
+
+/**
+ * 获取 agent 文字头像（取 name 前 2 个字符）
+ * 当没有 avatar 图片时返回
+ */
+const getAgentAvatarText = (agentName: string): string => {
+  const agent = getAgentByName(agentName);
+  if (agent?.avatar?.trim()) return '';
+  // 取 name 前 2 个字符
+  return agentName?.slice(0, 2) || '?';
 };
 
 // 暴露滚动方法给父组件

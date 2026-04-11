@@ -38,6 +38,7 @@ export interface AuthResult {
 export interface Agent {
     name: string;
     description: string;
+    avatar?: string; // 头像 URL 或 emoji
 }
 
 export interface CallUsageData {

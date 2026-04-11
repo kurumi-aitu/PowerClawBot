@@ -29,7 +29,12 @@
         @click="selectAgent(agent.name)"
       >
         <div class="agent-avatar">
-          <AgentIcon :emoji="getAgentIcon(agent.name)" size="large" />
+          <AgentIcon
+            :src="getAgentAvatarSrc(agent)"
+            :text="getAgentAvatarText(agent)"
+            :emoji="getAgentAvatarEmoji(agent)"
+            size="large"
+          />
         </div>
         <div class="agent-info">
           <div class="agent-name-row">
@@ -71,10 +76,29 @@ const selectAgent = (agent: string) => {
 };
 
 /**
- * 获取智能体图标
+ * 获取智能体头像图片 URL
+ * 如果 agent.avatar 存在且不为空，返回 avatar 作为图片 URL
  */
-const getAgentIcon = (agentName: string): string => {
-  // TODO: 从 agent 对象获取真实图标
+const getAgentAvatarSrc = (agent: Agent): string => {
+  return agent.avatar?.trim() || '';
+};
+
+/**
+ * 获取智能体文字头像（取 name 前 2 个字符）
+ * 当没有 avatar 图片时返回
+ */
+const getAgentAvatarText = (agent: Agent): string => {
+  if (agent.avatar?.trim()) return '';
+  // 取 name 前 2 个字符，如果 name 为空则返回 '?'
+  return agent.name?.slice(0, 2) || '?';
+};
+
+/**
+ * 获取智能体 emoji 头像
+ * 当既没有 avatar 也没有 name 时作为后备
+ */
+const getAgentAvatarEmoji = (agent: Agent): string => {
+  if (agent.avatar?.trim() || agent.name?.trim()) return '';
   return '🤖';
 };
 
