@@ -246,6 +246,29 @@
             </el-form-item>
           </el-form>
         </el-card>
+
+        <!-- 聊天设置配置 -->
+        <el-card class="settings-card">
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">{{ t('settings.chat_settings_title') }}</span>
+              <span class="card-subtitle">{{ t('settings.chat_settings_subtitle') }}</span>
+            </div>
+          </template>
+
+          <el-form :model="chatSettingsForm" label-width="200px" class="chat-settings-form">
+            <el-form-item :label="t('settings.show_tool_call_log')">
+              <el-switch v-model="chatSettingsForm.showToolCallLog" />
+              <div class="form-tip">{{ t('settings.show_tool_call_log_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item>
+              <el-button type="primary" @click="saveChatSettings" :loading="savingChat">
+                {{ t('common.save') }}
+              </el-button>
+            </el-form-item>
+          </el-form>
+        </el-card>
       </template>
     </el-skeleton>
   </div>
@@ -255,7 +278,7 @@
 import { ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { configApi } from '../../api/config.js';
-import type { KnowledgeRagConfig, ContextCompactStrategyConfig, ContextCompactStrategy, ToolCallConfig } from '@xyxandwxx/common';
+import type { KnowledgeRagConfig, ContextCompactStrategyConfig, ContextCompactStrategy, ToolCallConfig, ChatSettings } from '@xyxandwxx/common';
 import { ElMessage } from 'element-plus';
 import { Refresh } from '@element-plus/icons-vue';
 
@@ -265,6 +288,7 @@ const loading = ref(false);
 const savingRag = ref(false);
 const savingCompact = ref(false);
 const savingToolCall = ref(false);
+const savingChat = ref(false);
 
 // 上下文压缩策略配置表单（前端扩展版本，包含 usePercentage 标记）
 interface CompactForm {
@@ -307,6 +331,10 @@ const ragForm = ref<KnowledgeRagConfig>({
 const toolCallForm = ref<ToolCallConfig>({
   enablePersistResults: false,
   persistResultSizeChars: 200
+});
+
+const chatSettingsForm = ref<ChatSettings>({
+  showToolCallLog: true
 });
 
 onMounted(() => {
@@ -363,6 +391,14 @@ const loadConfig = async () => {
         toolCallForm.value = {
           enablePersistResults: config.enablePersistResults ?? false,
           persistResultSizeChars: config.persistResultSizeChars ?? 200
+        };
+      }
+
+      // 加载聊天设置配置
+      if (res.data?.chatSettings) {
+        const config = res.data.chatSettings;
+        chatSettingsForm.value = {
+          showToolCallLog: config.showToolCallLog ?? true
         };
       }
     }
@@ -454,6 +490,27 @@ const saveToolCallConfig = async () => {
     savingToolCall.value = false;
   }
 };
+
+// 保存聊天设置配置
+const saveChatSettings = async () => {
+  savingChat.value = true;
+  try {
+    const res = await configApi.update({
+      chatSettings: { ...chatSettingsForm.value }
+    });
+    if (res.success) {
+      ElMessage.success(t('common.save_success'));
+      await loadConfig();
+    } else {
+      ElMessage.error(t('common.save_failed'));
+    }
+  } catch (error) {
+    console.error('Failed to save chat settings:', error);
+    ElMessage.error(t('common.error'));
+  } finally {
+    savingChat.value = false;
+  }
+};
 </script>
 
 <style scoped>
@@ -504,7 +561,8 @@ const saveToolCallConfig = async () => {
 
 .rag-form,
 .compact-form,
-.tool-call-form {
+.tool-call-form,
+.chat-settings-form {
   padding: 8px 0;
 }
 

@@ -41,6 +41,10 @@ export default {
     chat: {
         title: 'Chat',
         group_chat_title: 'Group Chat',
+        group_chat: 'Group Chat',
+        conversations: 'Conversations',
+        no_message: 'No messages',
+        yesterday: 'Yesterday',
         input_placeholder: 'Type a message... (Ctrl+Enter to send)',
         send: 'Send',
         clear: 'Clear',
@@ -250,7 +254,11 @@ export default {
         enable_persist_results: 'Enable Result Persistence',
         enable_persist_results_tip: 'When enabled, tool call results exceeding the specified character count will be automatically saved to local files',
         persist_result_size_chars: 'Persistence Character Threshold',
-        persist_result_size_chars_tip: 'When tool call results exceed this character count, they will be saved to the workspaceDir/toolResult directory'
+        persist_result_size_chars_tip: 'When tool call results exceed this character count, they will be saved to the workspaceDir/toolResult directory',
+        chat_settings_title: 'Chat Settings',
+        chat_settings_subtitle: 'Configure chat interface display and behavior',
+        show_tool_call_log: 'Show Tool Call Logs',
+        show_tool_call_log_tip: 'When enabled, tool call details (tool name, arguments, results) from agents will be displayed in the chat interface in a collapsible format. Double-click to expand and view details.'
     },
     knowledge: {
         title: 'Knowledge Management',

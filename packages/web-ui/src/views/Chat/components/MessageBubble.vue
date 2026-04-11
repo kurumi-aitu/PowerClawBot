@@ -1,0 +1,380 @@
+<template>
+  <div
+    :class="['message-bubble', bubbleClass, { 'message-selected': selected }]"
+    @click="$emit('select')"
+  >
+    <div class="message-header">
+      <span class="message-sender">{{ senderName }}</span>
+      <span class="message-time">{{ formatTime(message.timestamp) }}</span>
+    </div>
+    <div v-if="message.content" class="message-content" v-html="renderMarkdown(message.content)"></div>
+
+    <!-- 工具调用日志 -->
+    <div v-if="showToolCalls && message.toolCalls && message.toolCalls.length > 0" class="tool-calls-container">
+      <details v-for="(toolCall, index) in message.toolCalls" :key="index" class="tool-call-details">
+        <summary class="tool-call-summary">
+          <el-icon class="tool-icon"><Tools /></el-icon>
+          <span>工具调用: {{ toolCall.toolName }}</span>
+          <span class="tool-time">{{ formatTime(toolCall.timestamp) }}</span>
+        </summary>
+        <div class="tool-call-content">
+          <div class="tool-call-section">
+            <div class="tool-call-label">参数:</div>
+            <pre class="tool-call-data">{{ formatToolArgs(toolCall.args) }}</pre>
+          </div>
+          <div class="tool-call-section">
+            <div class="tool-call-label">结果:</div>
+            <pre class="tool-call-data">{{ toolCall.result }}</pre>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div v-if="message.isStreaming" class="streaming-indicator">
+      <span class="dot"></span>
+      <span class="dot"></span>
+      <span class="dot"></span>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue';
+import { Tools } from '@element-plus/icons-vue';
+import MarkdownIt from 'markdown-it';
+import type { ChatMessage } from '../../../stores/chat.js';
+
+const md = new MarkdownIt({
+  html: true,
+  linkify: true,
+  typographer: true
+});
+
+interface Props {
+  message: ChatMessage;
+  showToolCalls: boolean;
+  selected?: boolean;
+  senderName: string;
+}
+
+const props = defineProps<Props>();
+
+defineEmits<{
+  select: []
+}>();
+
+const bubbleClass = computed(() => {
+  if (props.message.type === 'user' && props.message.from !== 'agent') {
+    return 'user';
+  } else if (props.message.type === 'assistant' || props.message.from === 'agent') {
+    return 'assistant';
+  } else if (props.message.type === 'error') {
+    return 'error';
+  }
+  return '';
+});
+
+const renderMarkdown = (content: string) => {
+  if (!content) return '';
+  return md.render(content);
+};
+
+const formatTime = (timestamp: string) => {
+  if (!timestamp) return '';
+  const date = new Date(timestamp);
+  return date.toLocaleTimeString();
+};
+
+const formatToolArgs = (args: any) => {
+  if (args instanceof Map) {
+    return JSON.stringify(Object.fromEntries(args), null, 2);
+  }
+  return JSON.stringify(args, null, 2);
+};
+</script>
+
+<style scoped>
+.message-bubble {
+  display: flex;
+  flex-direction: column;
+  max-width: 70%;
+  min-width: 100px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  width: fit-content;
+}
+
+.message-bubble:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.message-bubble.message-selected {
+  box-shadow: 0 0 0 2px var(--el-color-primary), 0 2px 8px rgba(64, 158, 255, 0.3);
+}
+
+/* User Message (right side, blue) */
+.message-bubble.user {
+  background: linear-gradient(135deg, var(--el-color-primary) 0%, var(--el-color-primary-light-3) 100%);
+  color: #fff;
+  border-bottom-right-radius: 2px;
+  align-self: flex-end;
+}
+
+/* Agent Message (left side, gray) */
+.message-bubble.assistant {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-primary);
+  border-bottom-left-radius: 2px;
+  align-self: flex-start;
+}
+
+/* Error Message */
+.message-bubble.error {
+  background: var(--el-color-error-light-9);
+  color: var(--el-color-error);
+  border: 1px solid var(--el-color-error-light-5);
+  border-bottom-left-radius: 2px;
+  align-self: flex-start;
+}
+
+/* Message Header */
+.message-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 12px;
+  gap: 12px;
+}
+
+.message-sender {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.message-bubble.user .message-sender {
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.message-bubble.assistant .message-sender {
+  color: var(--el-color-primary);
+}
+
+.message-time {
+  font-size: 11px;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
+.message-bubble.user .message-time {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Message Content */
+.message-content {
+  line-height: 1.6;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  width: 100%;
+  min-width: 0;
+}
+
+.message-bubble.user .message-content {
+  color: #fff;
+}
+
+.message-bubble.assistant .message-content {
+  color: var(--el-text-color-primary);
+}
+
+.message-content :deep(p) {
+  margin: 0 0 8px 0;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.message-content :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+/* 列表样式 */
+.message-content :deep(ol),
+.message-content :deep(ul) {
+  margin: 8px 0;
+  padding-left: 24px;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.message-content :deep(ol) {
+  list-style-type: decimal;
+}
+
+.message-content :deep(ul) {
+  list-style-type: disc;
+}
+
+.message-content :deep(li) {
+  margin: 4px 0;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+/* 代码样式 */
+.message-content :deep(code) {
+  background-color: rgba(0, 0, 0, 0.1);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: 'Courier New', Consolas, monospace;
+  font-size: 0.9em;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.message-bubble.user .message-content :deep(code) {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.message-content :deep(pre) {
+  background-color: var(--el-fill-color);
+  padding: 12px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 8px 0;
+  max-width: 100%;
+}
+
+.message-bubble.user .message-content :deep(pre) {
+  background-color: rgba(0, 0, 0, 0.2);
+}
+
+.message-content :deep(pre code) {
+  background: none;
+  padding: 0;
+}
+
+/* Tool Calls */
+.tool-calls-container {
+  margin-top: 8px;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+  padding-top: 8px;
+}
+
+.message-bubble.user .tool-calls-container {
+  border-top-color: rgba(255, 255, 255, 0.2);
+}
+
+.tool-call-details {
+  margin-bottom: 6px;
+  background-color: rgba(0, 0, 0, 0.05);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+.message-bubble.user .tool-call-details {
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+.tool-call-summary {
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tool-call-summary:hover {
+  opacity: 0.8;
+}
+
+.tool-icon {
+  font-size: 14px;
+}
+
+.tool-time {
+  margin-left: auto;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.tool-call-content {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.message-bubble.user .tool-call-content {
+  border-top-color: rgba(255, 255, 255, 0.2);
+}
+
+.tool-call-section {
+  margin-bottom: 8px;
+}
+
+.tool-call-section:last-child {
+  margin-bottom: 0;
+}
+
+.tool-call-label {
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  opacity: 0.8;
+}
+
+.tool-call-data {
+  background-color: rgba(0, 0, 0, 0.05);
+  padding: 6px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-family: 'Courier New', Consolas, monospace;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  margin: 0;
+}
+
+.message-bubble.user .tool-call-data {
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+/* Streaming Indicator */
+.streaming-indicator {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 4px 0;
+}
+
+.streaming-indicator .dot {
+  width: 6px;
+  height: 6px;
+  background-color: var(--el-color-primary);
+  border-radius: 50%;
+  animation: bounce 1.4s infinite ease-in-out both;
+}
+
+.streaming-indicator .dot:nth-child(1) {
+  animation-delay: -0.32s;
+}
+
+.streaming-indicator .dot:nth-child(2) {
+  animation-delay: -0.16s;
+}
+
+@keyframes bounce {
+  0%, 80%, 100% {
+    transform: scale(0);
+  }
+  40% {
+    transform: scale(1);
+  }
+}
+</style>

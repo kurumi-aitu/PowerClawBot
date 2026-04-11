@@ -42,5 +42,14 @@ export interface IMessageChannel {
      */
     done() : Promise<void>;
 
+    /**
+     * 通知工具调用流程
+     * @param agent 智能体
+     * @param toolName 工具名称
+     * @param args 工具参数
+     * @param result 工具执行结果
+     */
+    toolCallMessage(agent: IAgent, toolName: string, args: any, result: string) : Promise<void>;
+
 }
 

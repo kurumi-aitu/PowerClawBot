@@ -41,6 +41,10 @@ export default {
     chat: {
         title: '聊天',
         group_chat_title: '群聊',
+        group_chat: '群聊',
+        conversations: '对话',
+        no_message: '暂无消息',
+        yesterday: '昨天',
         input_placeholder: '输入消息... (Ctrl+Enter 发送)',
         send: '发送',
         clear: '清空对话',
@@ -275,7 +279,11 @@ export default {
         enable_persist_results: '启用结果持久化',
         enable_persist_results_tip: '开启后，当工具调用结果超过指定字符数时将自动保存到本地文件',
         persist_result_size_chars: '持久化字符阈值',
-        persist_result_size_chars_tip: '当工具调用结果超过此字符数时将保存到 workspaceDir/toolResult 目录下'
+        persist_result_size_chars_tip: '当工具调用结果超过此字符数时将保存到 workspaceDir/toolResult 目录下',
+        chat_settings_title: '聊天设置',
+        chat_settings_subtitle: '配置聊天界面的显示和行为',
+        show_tool_call_log: '展示工具调用日志',
+        show_tool_call_log_tip: '开启后，在聊天界面中展示智能体的工具调用详情（工具名称、参数、结果），以折叠形式展示，可双击展开查看'
     },
     knowledge: {
         title: '知识库管理',

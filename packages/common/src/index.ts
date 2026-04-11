@@ -38,4 +38,5 @@ export * from './interfaces/IDataBase.js';
 export * from './config/KnowledgeRagConfig.js';
 export * from './config/ContextCompactStrategyConfig.js';
 export * from './config/ToolCallConfig.js';
+export * from './config/ChatSettings.js';
 export * from './interfaces/IContextAutoCompact.js';

@@ -7,6 +7,7 @@ import { RuntimeInfo } from "./RuntimeInfo.js";
 import { ContextCompactStrategyConfig, defaultContextCompactStrategyConfig } from "./ContextCompactStrategyConfig.js";
 import { ToolCallConfig, defaultToolCallConfig } from "./ToolCallConfig.js";
 import { resetModelInfos, getBuiltinModelInfos, staticModelInfos } from "./StaticModelInfo.js";
+import { ChatSettings, defaultChatSettings } from "./ChatSettings.js";
 
 export class PowerClawConfig {
     /**
@@ -68,6 +69,11 @@ export class PowerClawConfig {
     public toolCallConfig : ToolCallConfig = defaultToolCallConfig;
 
     /**
+     * 聊天设置配置
+     */
+    public chatSettings : ChatSettings = defaultChatSettings;
+
+    /**
      * 构造函数
      */
     constructor(configPath : string | undefined) {
@@ -123,6 +129,12 @@ export class PowerClawConfig {
                 this.toolCallConfig = {
                     ...defaultToolCallConfig,
                     ...config.toolCallConfig
+                };
+            }
+            if(config.chatSettings) {
+                this.chatSettings = {
+                    ...defaultChatSettings,
+                    ...config.chatSettings
                 };
             }
             if(config.port) {

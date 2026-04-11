@@ -85,8 +85,8 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
         this.logger?.debug(`[WebSocketChannel] Received user message: ${message}`);
 
-        // 先发送用户消息确认给前端
-        await this.sendNotification('onWeb/userMessage', message, 'main');
+        // 先发送用户消息确认给前端（from='user' 表示这是用户发送的消息，不是agent间消息）
+        await this.sendNotification('onWeb/userMessage', 'user', message, agentName || 'main');
 
         // 创建会话对象
         const session: MessageSession = {
@@ -390,6 +390,17 @@ export class WebSocketMessageChannel implements IMessageChannel {
      */
     public async done(): Promise<void> {
         await this.sendNotification('onWeb/done');
+    }
+
+    /**
+     * 通知工具调用流程
+     * @param agent 智能体
+     * @param toolName 工具名称
+     * @param args 工具参数
+     * @param result 工具执行结果
+     */
+    public async toolCallMessage(agent: IAgent, toolName: string, args: any, result: string): Promise<void> {
+        await this.sendNotification('onWeb/toolCallMessage', agent.name, toolName, args, result);
     }
 
     // ==================== 私有辅助方法 ====================

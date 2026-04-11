@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import MainLayout from './layouts/MainLayout.vue';
 import { useChatStore } from './stores/chat.js';
 import { useUserStore } from './stores/user.js';
+import { configApi } from './api/config.js';
 
 const route = useRoute();
 const chatStore = useChatStore();
@@ -14,10 +15,24 @@ const needsLayout = computed(() => {
   return route.meta.requiresAuth !== false;
 });
 
+// 加载聊天设置
+const loadChatSettings = async () => {
+  try {
+    const res = await configApi.get();
+    if (res.success && res.data?.chatSettings) {
+      chatStore.showToolCallLog = res.data.chatSettings.showToolCallLog ?? true;
+    }
+  } catch (error) {
+    console.error('[App] Failed to load chat settings:', error);
+  }
+};
+
 // 监听登录状态，登录后连接 WebSocket，登出后断开
 watch(() => userStore.isLoggedIn, (loggedIn) => {
   if (loggedIn) {
     chatStore.connect(userStore.accessToken || undefined);
+    // 加载聊天设置
+    loadChatSettings();
   } else {
     chatStore.disconnect();
   }

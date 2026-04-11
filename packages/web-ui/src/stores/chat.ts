@@ -17,6 +17,12 @@ export interface ChatMessage {
     isStreaming?: boolean; // 是否正在流式接收中
     from?: 'user' | 'agent'; // 消息来源类型
     fromAgent?: string; // 如果 from 为 'agent'，表示来源智能体名称
+    toolCalls?: Array<{ // 工具调用记录（一条消息可能有多个工具调用）
+        toolName: string;
+        args: any;
+        result: string;
+        timestamp: string;
+    }>;
 }
 
 export type AuthErrorCode = 'TOKEN_EXPIRED' | 'TOKEN_INVALID' | 'TOKEN_MISSING' | 'AUTH_FAILED';
@@ -93,6 +99,7 @@ export const useChatStore = defineStore('chat', () => {
     const agents = ref<Agent[]>([{ name: 'main', description: 'Default agent' }]); // 当前会话的 agents 列表
     const sessionOverview = ref<SessionOverview | null>(null); // 当前会话概览数据
     const sessionOverviewLoading = ref(false); // 会话概览加载状态
+    const showToolCallLog = ref<boolean>(true); // 是否展示工具调用日志
 
     // Transport 实例 - 具备自动重连功能
     let transport: WebSocketTransport | null = null;
@@ -377,6 +384,59 @@ export const useChatStore = defineStore('chat', () => {
 
             // 如果是一个新的 agent，添加到列表
             addAgent({ name: agentName, description: agentDescription || '' });
+        });
+
+        // 处理工具调用消息
+        transport.registerHandleMethod('onWeb/toolCallMessage', (agentName: string, toolName: string, args: any, result: string) => {
+            console.log(`[Chat] Tool call from ${agentName}: ${toolName}`, args);
+
+            // 确保该 agent 的消息数组存在
+            if (!messages.value[agentName]) {
+                messages.value[agentName] = [];
+            }
+
+            // 获取该 agent 最后一条 assistant 消息
+            const agentMessages = messages.value[agentName];
+            let lastAssistantMsg: ChatMessage | null = null;
+            for (let i = agentMessages.length - 1; i >= 0; i--) {
+                if (agentMessages[i].type === 'assistant') {
+                    lastAssistantMsg = agentMessages[i];
+                    break;
+                }
+            }
+
+            // 如果存在最后一条 assistant 消息，将工具调用附加到它
+            if (lastAssistantMsg) {
+                if (!lastAssistantMsg.toolCalls) {
+                    lastAssistantMsg.toolCalls = [];
+                }
+                lastAssistantMsg.toolCalls.push({
+                    toolName,
+                    args,
+                    result,
+                    timestamp: new Date().toISOString()
+                });
+            } else {
+                // 如果没有 assistant 消息，创建一个新的消息来存放工具调用
+                const toolCallMessage: ChatMessage = {
+                    id: `${sessionId.value}-${Date.now()}-tool`,
+                    type: 'assistant',
+                    content: '',
+                    agent: agentName,
+                    timestamp: new Date().toISOString(),
+                    isStreaming: false,
+                    toolCalls: [{
+                        toolName,
+                        args,
+                        result,
+                        timestamp: new Date().toISOString()
+                    }]
+                };
+                messages.value[agentName].push(toolCallMessage);
+            }
+
+            // 确保该 agent 已添加到列表中
+            addAgent({ name: agentName, description: '' });
         });
 
         // 处理会话历史消息（认证成功后加载）
@@ -730,6 +790,7 @@ export const useChatStore = defineStore('chat', () => {
         agents,
         sessionOverview,
         sessionOverviewLoading,
+        showToolCallLog,
 
         // Computed
         currentMessages,
