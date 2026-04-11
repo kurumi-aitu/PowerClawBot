@@ -648,7 +648,56 @@ ${slicesForAnalysis}
                         message: `智能体 '${name}' 修改成功`
                     };
                 }
-            )
+            ),
+
+            // 修改技能工具
+            new AgentAndSkillsTool(
+                "modifySkill",
+                "修改技能的信息，根据name获取技能并修改其他字段",
+                [
+                    { name: "name", type: "string", description: "要修改的技能名称", required: true },
+                    { name: "describe", type: "string", description: "技能描述", required: false },
+                    { name: "prompt", type: "string", description: "技能提示词", required: false },
+                ],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const name = args.get("name") as string;
+
+                    // 验证技能名称
+                    if (!name) {
+                        throw new Error("技能名称(name)不能为空");
+                    }
+
+                    // 获取现有技能
+                    const existingSkill = await this.skillManager.getSkill(name).catch(() => null);
+                    if (!existingSkill) {
+                        throw new Error(`技能 '${name}' 不存在`);
+                    }
+
+                    // 构建更新后的技能对象，只更新传入的字段
+                    const updatedSkill: ISkill = {
+                        ...existingSkill,
+                        name: existingSkill.name,
+                        describe: args.get("describe")?.trim() ?? existingSkill.describe,
+                        prompt: args.get("prompt")?.trim() ?? existingSkill.prompt,
+                        global: true,
+                        isEnabled: true,
+                        loadResource: existingSkill.loadResource,
+                        loadScript: existingSkill.loadScript,
+                        loadData: existingSkill.loadData
+                    };
+
+                    // 调用 skillManager 更新技能
+                    const result = await this.skillManager.updateSkill(updatedSkill);
+
+                    return {
+                        success: true,
+                        message: `技能 '${name}' 修改成功`
+                    };
+                }
+            ),
+
+            
         ];
     }
 
