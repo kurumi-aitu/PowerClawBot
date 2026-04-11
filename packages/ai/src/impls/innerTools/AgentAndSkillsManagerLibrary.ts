@@ -1,6 +1,6 @@
 
 import { standaloneService } from "@xyxandwxx/autofac";
-import { ITools, IToolsLibrary, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IAgent, ISkill, UserMessage, ILogger } from "@xyxandwxx/common";
+import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -92,6 +92,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
         private skillManager: ISkillManager,
         private agentManager: IAgentManager,
         private knowledgeManager: IKnowledgeManager,
+        private toolsManager: IToolsManager,
         private logger : ILogger
     ) {
         const specialTools = this.initializeSpecialTools();
@@ -481,6 +482,68 @@ ${slicesForAnalysis}
                     return {
                         success: true,
                         message: `智能体 '${name}' 创建成功`
+                    };
+                }
+            ),
+
+            // 查看所有可用工具列表
+            new AgentAndSkillsTool(
+                "listAvailableTools",
+                "查看当前系统中所有可用的工具，返回工具名称和描述的列表.",
+                [],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const tools = this.toolsManager.tools;
+                    const toolList = tools.map(tool => ({
+                        name: tool.name,
+                        describe: tool.describe
+                    }));
+                    return {
+                        success: true,
+                        count: toolList.length,
+                        tools: toolList
+                    };
+                }
+            ),
+
+            // 查看所有可用技能列表
+            new AgentAndSkillsTool(
+                "listAvailableSkills",
+                "查看当前系统中所有可用的技能，返回技能名称和描述的列表",
+                [],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const skills = this.skillManager.skills;
+                    const skillList = skills.map(skill => ({
+                        name: skill.name,
+                        describe: skill.describe
+                    }));
+                    return {
+                        success: true,
+                        count: skillList.length,
+                        skills: skillList
+                    };
+                }
+            ),
+
+            // 查看所有知识库列表
+            new AgentAndSkillsTool(
+                "listAvailableKnowledges",
+                "查看当前系统中所有可用的知识库，返回知识库的描述和标签列表",
+                [],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const knowledges = await this.knowledgeManager.listKnowledge();
+                    const knowledgeList = knowledges.map((knowledge: IKnowledgeMate) => ({
+                        id: knowledge.id,
+                        name: knowledge.name,
+                        description: knowledge.description,
+                        tags: knowledge.tags
+                    }));
+                    return {
+                        success: true,
+                        count: knowledgeList.length,
+                        knowledges: knowledgeList
                     };
                 }
             )
