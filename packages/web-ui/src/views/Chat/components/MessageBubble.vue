@@ -4,7 +4,14 @@
     @click="$emit('select')"
   >
     <div class="message-header">
-      <span :class="['message-sender', { 'agent-to-agent-sender': isAgentToAgentMessage }]">{{ senderName }}</span>
+      <!-- Agent-to-agent 消息：特殊格式显示 -->
+      <span v-if="isAgentToAgentMessage" class="message-sender agent-to-agent-sender">
+        <span class="agent-badge from-agent">🤖 {{ message.fromAgent }}</span>
+        <span class="arrow">→</span>
+        <span class="agent-badge to-agent">🤖 {{ message.agent }}</span>
+      </span>
+      <!-- 普通消息：直接显示名称 -->
+      <span v-else class="message-sender">{{ senderName }}</span>
       <span class="message-time">{{ formatTime(message.timestamp) }}</span>
     </div>
     <div v-if="message.content" class="message-content" v-html="renderMarkdown(message.content)"></div>
@@ -161,10 +168,46 @@ const formatToolArgs = (args: any) => {
   font-size: 13px;
 }
 
-/* Agent-to-agent 消息名称加大字体 */
+/* Agent-to-agent 消息名称 */
 .message-sender.agent-to-agent-sender {
-  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+
+/* Agent 标识徽章 */
+.agent-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 12px;
   font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* 发送方 agent 标识 */
+.agent-badge.from-agent {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
+}
+
+/* 接收方 agent 标识 */
+.agent-badge.to-agent {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 4px rgba(245, 87, 108, 0.3);
+}
+
+/* 箭头 */
+.message-sender.agent-to-agent-sender .arrow {
+  color: var(--el-color-primary);
+  font-weight: 700;
+  font-size: 16px;
 }
 
 .message-bubble.user .message-sender {
@@ -173,6 +216,11 @@ const formatToolArgs = (args: any) => {
 
 .message-bubble.assistant .message-sender {
   color: var(--el-color-primary);
+}
+
+/* Agent-to-agent 消息在用户气泡中的箭头颜色调整 */
+.message-bubble.user .message-sender.agent-to-agent-sender .arrow {
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .message-time {

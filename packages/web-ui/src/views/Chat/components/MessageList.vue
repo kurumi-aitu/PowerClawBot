@@ -155,19 +155,14 @@ const shouldShowAvatar = (msg: ChatMessage): boolean => {
 
 /**
  * 获取消息发送者名称
+ * 注意：agent-to-agent 消息的格式化显示在 MessageBubble 组件中处理
  */
 const getMessageSender = (msg: ChatMessage) => {
   if (msg.type === 'user') {
     // 用户消息
     if (msg.from === 'agent' && msg.fromAgent) {
-      // Agent 间消息
-      if (props.isGroupChat) {
-        // 群聊模式：显示 "agentA 发送给 agentB"
-        return t('chat.agent_to_agent', { from: msg.fromAgent, to: msg.agent });
-      } else {
-        // 单独对话模式：只显示发送方名称
-        return msg.fromAgent;
-      }
+      // Agent 间消息（MessageBubble 会自动格式化显示）
+      return msg.fromAgent;
     }
     return t('chat.message_type.user');
   } else if (msg.type === 'assistant') {
