@@ -389,11 +389,10 @@ export const useChatStore = defineStore('chat', () => {
             addAgent({ name: agentName, description: agentDescription || '' });
         });
 
-        // 处理工具调用消息
-        transport.registerHandleMethod('onWeb/toolCallMessage', (agentName: string, toolName: string, args: any, result: string) => {
-            console.log(`[Chat] Tool call from ${agentName}: ${toolName}`, args);
+        // 工具调用前事件
+        transport.registerHandleMethod('onWeb/toolCallBefore', (agentName: string, toolName: string, args: string) => {
+            console.log(`[Chat] Tool call before: ${toolName} from ${agentName}`);
 
-            // 确保该 agent 的消息数组存在
             if (!messages.value[agentName]) {
                 messages.value[agentName] = [];
             }
@@ -408,20 +407,19 @@ export const useChatStore = defineStore('chat', () => {
                 }
             }
 
-            // 如果存在最后一条 assistant 消息，将工具调用附加到它
+            // 添加新的工具调用记录（pending 状态）
             if (lastAssistantMsg) {
                 if (!lastAssistantMsg.toolCalls) {
                     lastAssistantMsg.toolCalls = [];
                 }
                 lastAssistantMsg.toolCalls.push({
                     toolName,
-                    args: String(args),
-                    result,
-                    status: 'success',
+                    args,
+                    status: 'pending',
                     timestamp: new Date().toISOString()
                 });
             } else {
-                // 如果没有 assistant 消息，创建一个新的消息来存放工具调用
+                // 如果没有 assistant 消息，创建一个新的
                 const toolCallMessage: ChatMessage = {
                     id: `${sessionId.value}-${Date.now()}-tool`,
                     type: 'assistant',
@@ -431,17 +429,57 @@ export const useChatStore = defineStore('chat', () => {
                     isStreaming: false,
                     toolCalls: [{
                         toolName,
-                        args: String(args),
-                        result,
-                        status: 'success',
+                        args,
+                        status: 'pending',
                         timestamp: new Date().toISOString()
                     }]
                 };
                 messages.value[agentName].push(toolCallMessage);
             }
 
-            // 确保该 agent 已添加到列表中
             addAgent({ name: agentName, description: '' });
+        });
+
+        // 工具调用成功事件
+        transport.registerHandleMethod('onWeb/toolCallSuccess', (agentName: string, toolName: string, result: string) => {
+            console.log(`[Chat] Tool call success: ${toolName} from ${agentName}`);
+
+            // 查找对应的 pending 工具调用并更新
+            const agentMessages = messages.value[agentName];
+            if (!agentMessages) return;
+
+            for (let i = agentMessages.length - 1; i >= 0; i--) {
+                const msg = agentMessages[i];
+                if (msg.type === 'assistant' && msg.toolCalls) {
+                    const toolCall = msg.toolCalls.find(tc => tc.toolName === toolName && tc.status === 'pending');
+                    if (toolCall) {
+                        toolCall.status = 'success';
+                        toolCall.result = result;
+                        break;
+                    }
+                }
+            }
+        });
+
+        // 工具调用失败事件
+        transport.registerHandleMethod('onWeb/toolCallFailed', (agentName: string, toolName: string, error: string) => {
+            console.log(`[Chat] Tool call failed: ${toolName} from ${agentName}`, error);
+
+            // 查找对应的 pending 工具调用并更新
+            const agentMessages = messages.value[agentName];
+            if (!agentMessages) return;
+
+            for (let i = agentMessages.length - 1; i >= 0; i--) {
+                const msg = agentMessages[i];
+                if (msg.type === 'assistant' && msg.toolCalls) {
+                    const toolCall = msg.toolCalls.find(tc => tc.toolName === toolName && tc.status === 'pending');
+                    if (toolCall) {
+                        toolCall.status = 'failed';
+                        toolCall.error = error;
+                        break;
+                    }
+                }
+            }
         });
 
         // 处理会话历史消息（认证成功后加载）
