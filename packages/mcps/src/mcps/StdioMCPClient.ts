@@ -152,8 +152,9 @@ export class StdioMCPClient extends BaseMCPClient {
             env: {
                 ...process.env,
                 PATH,
+                ...this.config.env, // 合并配置中的自定义环境变量
             },
-            
+
         };
 
         return new StdioClientTransport(serverParams);
