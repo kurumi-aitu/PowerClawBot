@@ -135,7 +135,7 @@ const userStore = useUserStore();
 
 const isDark = computed(() => themeStore.isDark);
 const isCollapsed = ref(false);
-const version = ref('2026.03.31');
+const version = ref('2026.04.11');
 
 // 连接状态计算（优先显示 HTTP 健康状态）
 const connectionStatus = computed(() => {

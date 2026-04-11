@@ -710,8 +710,11 @@ router.get('/:id/download/:filename', [
  */
 router.post('/import', (req: Request, res: Response, next: Function) => {
     logger?.debug('[KnowledgeRoute] Starting import request');
-    // 修改为支持多文件上传，最多10个文件
-    upload.array('files', 10)(req, res, (err: any) => {
+    // 支持 'file'（单文件）和 'files'（多文件）两种字段名
+    upload.fields([
+        { name: 'file', maxCount: 1 },
+        { name: 'files', maxCount: 10 }
+    ])(req, res, (err: any) => {
         if (err) {
             logger?.error('[KnowledgeRoute] Multer error:', err);
             if (err instanceof multer.MulterError) {
@@ -765,7 +768,8 @@ router.post('/import', (req: Request, res: Response, next: Function) => {
     try {
         logger?.debug('[KnowledgeRoute] Import handler started');
         logger?.debug('[KnowledgeRoute] Request body:', req.body);
-        logger?.debug('[KnowledgeRoute] Request file:', req.file);
+        const filesObj = req.files as { [fieldname: string]: Express.Multer.File[] } | undefined;
+        logger?.debug('[KnowledgeRoute] Request files:', filesObj);
 
         const errors = validationResult(req);
         if (!errors.isEmpty()) {
@@ -817,8 +821,18 @@ router.post('/import', (req: Request, res: Response, next: Function) => {
             });
 
         } else if (type === 'file') {
-            // 从文件导入（支持多文件）
-            const files = (req.files as Express.Multer.File[]) || [];
+            // 从文件导入（支持单文件和多文件）
+            // 使用 fields 后，req.files 是一个对象，需要从 'file' 或 'files' 字段获取
+            let files: Express.Multer.File[] = [];
+
+            if (filesObj) {
+                // 优先使用 'files' 字段（多文件），如果没有则使用 'file' 字段（单文件）
+                if (filesObj['files'] && filesObj['files'].length > 0) {
+                    files = filesObj['files'];
+                } else if (filesObj['file'] && filesObj['file'].length > 0) {
+                    files = filesObj['file'];
+                }
+            }
 
             if (files.length === 0) {
                 res.status(400).json({
@@ -885,9 +899,16 @@ router.post('/import', (req: Request, res: Response, next: Function) => {
     } catch (error: any) {
         logger?.error('[KnowledgeRoute] Error importing knowledge:', error);
 
-        // 清理上传的文件（支持多文件）
-        const files = (req.files as Express.Multer.File[]) || [];
-        await Promise.all(files.map(f => fs.unlink(f.path).catch(() => {})));
+        // 清理上传的文件（支持单文件和多文件）
+        const filesObj = req.files as { [fieldname: string]: Express.Multer.File[] } | undefined;
+        let allFiles: Express.Multer.File[] = [];
+        if (filesObj) {
+            allFiles = [
+                ...(filesObj['file'] || []),
+                ...(filesObj['files'] || [])
+            ];
+        }
+        await Promise.all(allFiles.map(f => fs.unlink(f.path).catch(() => {})));
 
         if (error.message?.includes('timeout')) {
             res.status(502).json({

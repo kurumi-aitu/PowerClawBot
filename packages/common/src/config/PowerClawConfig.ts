@@ -43,7 +43,7 @@ export class PowerClawConfig {
     /**
      * 版本号
      */
-    public version : string = '2026.03.31';
+    public version : string = '2026.04.11';
 
     /**
      * 知识检索配置
