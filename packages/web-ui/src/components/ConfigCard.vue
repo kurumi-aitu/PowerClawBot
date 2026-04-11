@@ -16,6 +16,10 @@
         :disabled="disabled"
       />
     </div>
+    <!-- 标签插槽 -->
+    <div v-if="$slots.tags" class="card-tags">
+      <slot name="tags" />
+    </div>
     <div v-if="$slots.default && modelValue" class="card-content">
       <slot />
     </div>
@@ -102,5 +106,12 @@ defineEmits<{
   margin-top: 16px;
   padding-top: 16px;
   border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.card-tags {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 </style>

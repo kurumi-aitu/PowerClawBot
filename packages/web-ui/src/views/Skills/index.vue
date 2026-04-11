@@ -2,16 +2,29 @@
   <div class="skills-container">
     <div class="skills-header">
       <h3>{{ t('skills.list') }}</h3>
-      <el-button type="primary" size="default">
-        <el-icon><Plus /></el-icon>
-        {{ t('skills.create') }}
-      </el-button>
+      <div class="header-actions">
+        <el-input
+          v-model="searchQuery"
+          placeholder="搜索技能（名称、描述）"
+          clearable
+          class="search-input"
+          style="width: 300px; margin-right: 12px;"
+        >
+          <template #prefix>
+            <el-icon><Search /></el-icon>
+          </template>
+        </el-input>
+        <el-button type="primary" size="default">
+          <el-icon><Plus /></el-icon>
+          {{ t('skills.create') }}
+        </el-button>
+      </div>
     </div>
 
     <el-scrollbar class="skills-content">
-      <div class="config-grid">
+      <div v-if="paginatedSkills.length > 0" class="config-grid">
         <el-card
-          v-for="skill in skills"
+          v-for="skill in paginatedSkills"
           :key="skill.name"
           class="skill-card"
           :class="{ 'is-disabled': skill.isEnabled === false }"
@@ -37,20 +50,35 @@
           </div>
         </el-card>
       </div>
+      <div v-else class="empty-state">
+        <el-empty :description="t('common.no_data')" />
+      </div>
+      <div v-if="filteredSkills.length > pageSize" class="pagination-container">
+        <el-pagination
+          v-model:current-page="currentPage"
+          :page-size="pageSize"
+          :total="filteredSkills.length"
+          layout="prev, pager, next, total"
+          background
+        />
+      </div>
     </el-scrollbar>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
-import { Plus, MagicStick } from '@element-plus/icons-vue';
+import { Plus, MagicStick, Search } from '@element-plus/icons-vue';
 import { skillsApi } from '../../api/skills.js';
 import type { ISkill } from '@xyxandwxx/common';
 
 const { t } = useI18n();
 const skills = ref<ISkill[]>([]);
+const searchQuery = ref('');
+const currentPage = ref(1);
+const pageSize = ref(12);
 
 onMounted(async () => {
   await loadSkills();
@@ -67,6 +95,23 @@ const loadSkills = async () => {
     ElMessage.error(t('common.error'));
   }
 };
+
+const filteredSkills = computed(() => {
+  if (!searchQuery.value.trim()) {
+    return skills.value;
+  }
+  const query = searchQuery.value.toLowerCase();
+  return skills.value.filter(skill =>
+    skill.name.toLowerCase().includes(query) ||
+    (skill.describe && skill.describe.toLowerCase().includes(query))
+  );
+});
+
+const paginatedSkills = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value;
+  const end = start + pageSize.value;
+  return filteredSkills.value.slice(start, end);
+});
 
 const toggleSkillEnabled = async (name: string, enabled: boolean) => {
   try {
@@ -101,6 +146,11 @@ const toggleSkillEnabled = async (name: string, enabled: boolean) => {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
 }
 
 .skills-content {
@@ -175,5 +225,15 @@ const toggleSkillEnabled = async (name: string, enabled: boolean) => {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.empty-state {
+  padding: 40px 0;
+}
+
+.pagination-container {
+  display: flex;
+  justify-content: center;
+  padding: 24px 0;
 }
 </style>

@@ -2,12 +2,24 @@
   <div class="tools-container">
     <div class="tools-header">
       <h3>{{ t('tools.list') }}</h3>
+      <!-- 搜索框 -->
+      <el-input
+        v-model="searchQuery"
+        placeholder="搜索工具（名称、描述）"
+        clearable
+        class="search-input"
+        style="width: 300px"
+      >
+        <template #prefix>
+          <el-icon><Search /></el-icon>
+        </template>
+      </el-input>
     </div>
 
     <el-scrollbar class="tools-content">
-      <div class="config-grid">
+      <div v-if="paginatedTools.length > 0" class="config-grid">
         <el-card
-          v-for="tool in tools"
+          v-for="tool in paginatedTools"
           :key="tool.name"
           class="tool-card"
           :class="{ 'is-disabled': tool.isEnabled === false }"
@@ -38,6 +50,18 @@
           </div>
         </el-card>
       </div>
+      <div v-else class="empty-state">
+        <el-empty :description="t('common.no_data')" />
+      </div>
+      <div v-if="filteredTools.length > pageSize" class="pagination-container">
+        <el-pagination
+          v-model:current-page="currentPage"
+          :page-size="pageSize"
+          :total="filteredTools.length"
+          layout="prev, pager, next, total"
+          background
+        />
+      </div>
     </el-scrollbar>
 
     <!-- 测试工具对话框 -->
@@ -49,7 +73,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
 import { Tools, VideoPlay } from '@element-plus/icons-vue';
@@ -61,6 +85,9 @@ const { t } = useI18n();
 const tools = ref<ITools[]>([]);
 const testDialogVisible = ref(false);
 const selectedTool = ref<ITools | undefined>();
+const searchQuery = ref('');
+const currentPage = ref(1);
+const pageSize = ref(12);
 
 onMounted(async () => {
   await loadTools();
@@ -77,6 +104,23 @@ const loadTools = async () => {
     ElMessage.error(t('common.error'));
   }
 };
+
+const filteredTools = computed(() => {
+  if (!searchQuery.value.trim()) {
+    return tools.value;
+  }
+  const query = searchQuery.value.toLowerCase();
+  return tools.value.filter(tool =>
+    tool.name.toLowerCase().includes(query) ||
+    (tool.describe && tool.describe.toLowerCase().includes(query))
+  );
+});
+
+const paginatedTools = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value;
+  const end = start + pageSize.value;
+  return filteredTools.value.slice(start, end);
+});
 
 const toggleToolEnabled = async (name: string, enabled: boolean) => {
   try {
@@ -202,5 +246,15 @@ const testTool = (tool: ITools) => {
 .card-footer {
   padding-top: 12px;
   border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.empty-state {
+  padding: 40px 0;
+}
+
+.pagination-container {
+  display: flex;
+  justify-content: center;
+  padding: 24px 0;
 }
 </style>

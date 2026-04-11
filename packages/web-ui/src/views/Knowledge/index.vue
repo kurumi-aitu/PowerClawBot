@@ -62,14 +62,25 @@
                 </div>
 
                 <!-- 知识卡片网格 -->
-                <div v-else-if="store.filteredKnowledges.length > 0" class="knowledge-grid">
+                <div v-else-if="paginatedKnowledges.length > 0" class="knowledge-grid">
                     <KnowledgeCard
-                        v-for="knowledge in store.filteredKnowledges"
+                        v-for="knowledge in paginatedKnowledges"
                         :key="knowledge.id"
                         :knowledge="knowledge"
                         @view="handleView"
                         @edit="handleEdit"
                         @delete="handleDelete"
+                    />
+                </div>
+
+                <!-- 分页 -->
+                <div v-if="store.filteredKnowledges.length > pageSize" class="pagination-container">
+                    <el-pagination
+                        v-model:current-page="currentPage"
+                        :page-size="pageSize"
+                        :total="store.filteredKnowledges.length"
+                        layout="prev, pager, next, total"
+                        background
                     />
                 </div>
 
@@ -122,11 +133,20 @@ const importDialogRef = ref();
 const currentKnowledge = ref<IKnowledgeMate | null>(null);
 const localSearchQuery = ref('');
 const localSelectedTags = ref<string[]>([]);
+const currentPage = ref(1);
+const pageSize = ref(12);
 
 // 相关知识列表
 const relatedKnowledges = computed(() => {
     if (!currentKnowledge.value) return [];
     return store.relatedKnowledges(currentKnowledge.value.id);
+});
+
+// 分页知识列表
+const paginatedKnowledges = computed(() => {
+    const start = (currentPage.value - 1) * pageSize.value;
+    const end = start + pageSize.value;
+    return store.filteredKnowledges.slice(start, end);
 });
 
 // 防抖搜索
@@ -320,5 +340,11 @@ watch(localSelectedTags, () => {
     height: 100%;
     background: #fff;
     border-radius: 8px;
+}
+
+.pagination-container {
+    display: flex;
+    justify-content: center;
+    padding: 24px 0;
 }
 </style>

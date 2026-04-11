@@ -235,21 +235,18 @@
               <el-skeleton :loading="loadingKnowledge" animated :count="6">
                 <template #default>
                   <!-- 知识库列表 -->
-                  <div v-if="paginatedKnowledge.length > 0" class="knowledge-list">
-                    <div
+                  <div v-if="paginatedKnowledge.length > 0" class="config-grid">
+                    <ConfigCard
                       v-for="knowledge in paginatedKnowledge"
                       :key="knowledge.id"
-                      class="knowledge-item"
+                      :title="knowledge.name"
+                      :description="knowledge.description"
+                      :icon="Reading"
+                      v-model="knowledgeMap[knowledge.id!]"
+                      @update:model-value="toggleKnowledge(knowledge.id!, $event)"
                     >
-                      <ConfigCard
-                        :title="knowledge.name"
-                        :description="knowledge.description"
-                        :icon="Reading"
-                        v-model="knowledgeMap[knowledge.id!]"
-                        @update:model-value="toggleKnowledge(knowledge.id!, $event)"
-                      />
-                      <!-- 标签显示在卡片下方 -->
-                      <div v-if="knowledge.tags && knowledge.tags.length > 0" class="knowledge-tags">
+                      <!-- 标签插槽 - 显示在卡片内部 -->
+                      <template #tags v-if="knowledge.tags && knowledge.tags.length > 0">
                         <el-tag
                           v-for="tag in knowledge.tags"
                           :key="tag"
@@ -258,8 +255,8 @@
                         >
                           {{ tag }}
                         </el-tag>
-                      </div>
-                    </div>
+                      </template>
+                    </ConfigCard>
                   </div>
                   <div v-else class="empty-state">
                     <el-empty description="没有找到知识库" />
@@ -985,27 +982,6 @@ watch([availableSkills, availableTools, configuredModels, availableKnowledge, av
 
 .search-input {
   max-width: 400px;
-}
-
-/* 知识库列表 */
-.knowledge-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.knowledge-item {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.knowledge-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 0 4px;
 }
 
 /* 分页 */
