@@ -139,8 +139,8 @@ export class ToolsManager implements IToolsManager {
             this.addToolLibrary(new EnvManagerToolLibrary(this.envManager!));
 
             // 赋值特殊工具到字段中，不放入 tools 数组
-            this.agentAndSkillsLib = new AgentAndSkillsManagerLibrary(this.skillManager!, this.agentManager!, this.knowledgeManager!, this.logger!);
-
+            this.agentAndSkillsLib = new AgentAndSkillsManagerLibrary(this.skillManager!, this.agentManager!, this.knowledgeManager!, this, this.logger!);
+            this.tools.push(...this.agentAndSkillsLib.tools);
             // 加载其他工具库
             const toolsDir = path.join(this.config!.rootDir, 'tools');
             const dirExists = await fs.access(toolsDir).then(() => true).catch(() => false);
