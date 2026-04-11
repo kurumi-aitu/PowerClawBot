@@ -18,7 +18,8 @@ export default {
         save_failed: 'Failed to save',
         create_success: 'Created successfully',
         delete_success: 'Deleted successfully',
-        actions: 'Actions'
+        actions: 'Actions',
+        no_data: 'No data available'
     },
     status: {
         connected: 'Connected',

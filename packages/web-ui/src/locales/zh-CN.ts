@@ -18,7 +18,8 @@ export default {
         save_failed: '保存失败',
         create_success: '创建成功',
         delete_success: '删除成功',
-        actions: '操作'
+        actions: '操作',
+        no_data: '暂无数据'
     },
     status: {
         connected: '已连接',

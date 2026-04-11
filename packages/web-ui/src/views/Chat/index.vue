@@ -8,15 +8,15 @@
       <div
         v-for="(msg, index) in allMessages"
         :key="msg.id || index"
-        :class="['message-wrapper', msg.type === 'user' ? 'user' : 'agent']"
+        :class="['message-wrapper', msg.type === 'user' && msg.from !== 'agent' ? 'user' : 'agent']"
       >
-        <!-- Agent Avatar (for assistant messages) -->
-        <div v-if="msg.type === 'assistant'" class="message-avatar">
-          <AgentIcon :emoji="getAgentIcon(msg.agent)" size="medium" />
+        <!-- Agent Avatar (for assistant messages and agent-to-agent messages) -->
+        <div v-if="msg.type === 'assistant' || (msg.type === 'user' && msg.from === 'agent')" class="message-avatar">
+          <AgentIcon :emoji="getAgentIcon(msg.from === 'agent' ? (msg.fromAgent || '') : (msg.agent || ''))" size="medium" />
         </div>
 
         <div
-          :class="['message-bubble', msg.type, { 'message-selected': selectedMessageIndex === index }]"
+          :class="['message-bubble', msg.type === 'user' && msg.from !== 'agent' ? 'user' : (msg.type === 'assistant' || msg.from === 'agent' ? 'assistant' : msg.type), { 'message-selected': selectedMessageIndex === index }]"
           @click="selectMessage(index)"
         >
           <div class="message-header">
