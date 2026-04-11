@@ -409,7 +409,7 @@ export const useChatStore = defineStore('chat', () => {
 
         // 工具调用前事件
         transport.registerHandleMethod('onWeb/toolCallBefore', (agentName: string, toolName: string, args: string) => {
-            console.log(`[Chat] Tool call before: ${toolName} from ${agentName}`);
+            // console.log(`[Chat] Tool call before: ${toolName} from ${agentName}`);
 
             if (!messages.value[agentName]) {
                 messages.value[agentName] = [];
@@ -460,7 +460,7 @@ export const useChatStore = defineStore('chat', () => {
 
         // 工具调用成功事件
         transport.registerHandleMethod('onWeb/toolCallSuccess', (agentName: string, toolName: string, result: string) => {
-            console.log(`[Chat] Tool call success: ${toolName} from ${agentName}`);
+            // console.log(`[Chat] Tool call success: ${toolName} from ${agentName}`);
 
             // 查找对应的 pending 工具调用并更新
             const agentMessages = messages.value[agentName];
@@ -481,7 +481,7 @@ export const useChatStore = defineStore('chat', () => {
 
         // 工具调用失败事件
         transport.registerHandleMethod('onWeb/toolCallFailed', (agentName: string, toolName: string, error: string) => {
-            console.log(`[Chat] Tool call failed: ${toolName} from ${agentName}`, error);
+            // console.log(`[Chat] Tool call failed: ${toolName} from ${agentName}`, error);
 
             // 查找对应的 pending 工具调用并更新
             const agentMessages = messages.value[agentName];
@@ -512,7 +512,7 @@ export const useChatStore = defineStore('chat', () => {
             name: string;
             description: string;
         }>) => {
-            console.log(`[Chat] Received ${historyMessages.length} history messages, ${historyAgents?.length || 0} agents`, historyMessages);
+            // console.log(`[Chat] Received ${historyMessages.length} history messages, ${historyAgents?.length || 0} agents`, historyMessages);
 
             // 清空现有消息
             clearMessages();
