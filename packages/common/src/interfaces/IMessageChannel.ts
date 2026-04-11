@@ -43,13 +43,28 @@ export interface IMessageChannel {
     done() : Promise<void>;
 
     /**
-     * 通知工具调用流程
+     * 工具调用前事件
      * @param agent 智能体
      * @param toolName 工具名称
-     * @param args 工具参数
-     * @param result 工具执行结果
+     * @param args 工具参数（已截断）
      */
-    toolCallMessage(agent: IAgent, toolName: string, args: any, result: string) : Promise<void>;
+    toolCallBefore(agent: IAgent, toolName: string, args: string): Promise<void>;
+
+    /**
+     * 工具调用成功事件
+     * @param agent 智能体
+     * @param toolName 工具名称
+     * @param result 工具执行结果（已截断）
+     */
+    toolCallSuccess(agent: IAgent, toolName: string, result: string): Promise<void>;
+
+    /**
+     * 工具调用失败事件
+     * @param agent 智能体
+     * @param toolName 工具名称
+     * @param error 错误信息（已截断）
+     */
+    toolCallFailed(agent: IAgent, toolName: string, error: string): Promise<void>;
 
 }
 
