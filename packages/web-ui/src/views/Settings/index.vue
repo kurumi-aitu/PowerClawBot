@@ -262,6 +262,19 @@
               <div class="form-tip">{{ t('settings.show_tool_call_log_tip') }}</div>
             </el-form-item>
 
+            <el-form-item label="工具调用显示字符限制">
+              <el-input-number
+                v-model="chatSettingsForm.toolCallEventMaxChars"
+                :min="100"
+                :max="5000"
+                :step="100"
+                placeholder="500"
+              />
+              <div class="form-tip">
+                工具调用参数和结果超过此字符数将被截断（默认500字符）
+              </div>
+            </el-form-item>
+
             <el-form-item>
               <el-button type="primary" @click="saveChatSettings" :loading="savingChat">
                 {{ t('common.save') }}
@@ -334,7 +347,8 @@ const toolCallForm = ref<ToolCallConfig>({
 });
 
 const chatSettingsForm = ref<ChatSettings>({
-  showToolCallLog: true
+  showToolCallLog: true,
+  toolCallEventMaxChars: 500
 });
 
 onMounted(() => {
@@ -398,7 +412,8 @@ const loadConfig = async () => {
       if (res.data?.chatSettings) {
         const config = res.data.chatSettings;
         chatSettingsForm.value = {
-          showToolCallLog: config.showToolCallLog ?? true
+          showToolCallLog: config.showToolCallLog ?? true,
+          toolCallEventMaxChars: config.toolCallEventMaxChars ?? 500
         };
       }
     }
