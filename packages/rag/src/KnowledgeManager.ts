@@ -336,18 +336,56 @@ export class KnowledgeManager implements IKnowledgeManager {
                 return knowledge.documentUrl;
             case 'file':
                 try {
-                    const fileType = detectFileType(knowledge.documentUrl);
+                    const uploadDir = this.knowledgeRagConfig.uploadDir;
+                    let filePaths: string[] = [];
 
-                    // 如果是不支持的文件类型，给出警告但尝试作为文本读取
-                    if (fileType === 'unknown') {
-                        console.warn(
-                            `Warning: Unsupported file type for ${knowledge.documentUrl}. ` +
-                            `Supported types: ${supportedImportFileExtensions.join(', ')}. ` +
-                            `Attempting to read as plain text.`
-                        );
+                    // 尝试解析 JSON 格式的文件元数据
+                    try {
+                        const metadata = JSON.parse(knowledge.documentUrl);
+                        if (Array.isArray(metadata)) {
+                            // 多文件情况 - 收集所有文件的实际路径
+                            for (const file of metadata) {
+                                const filePath = path.isAbsolute(file.path)
+                                    ? file.path
+                                    : path.join(uploadDir || '', file.path);
+                                filePaths.push(filePath);
+                            }
+                        } else {
+                            // 单文件情况（新格式）
+                            const filePath = path.isAbsolute(metadata.path)
+                                ? metadata.path
+                                : path.join(uploadDir || '', metadata.path);
+                            filePaths.push(filePath);
+                        }
+                    } catch {
+                        // 单文件情况（旧格式）- documentUrl 直接是路径
+                        const filePath = path.isAbsolute(knowledge.documentUrl)
+                            ? knowledge.documentUrl
+                            : path.join(uploadDir || '', knowledge.documentUrl);
+                        filePaths.push(filePath);
                     }
 
-                    return await extractContentFromFile(knowledge.documentUrl);
+                    // 提取所有文件内容并合并
+                    const contents: string[] = [];
+                    for (const filePath of filePaths) {
+                        const fileType = detectFileType(filePath);
+
+                        // 如果是不支持的文件类型，给出警告但尝试作为文本读取
+                        if (fileType === 'unknown') {
+                            console.warn(
+                                `Warning: Unsupported file type for ${filePath}. ` +
+                                `Supported types: ${supportedImportFileExtensions.join(', ')}. ` +
+                                `Attempting to read as plain text.`
+                            );
+                        }
+
+                        const content = await extractContentFromFile(filePath);
+                        if (content && content.trim()) {
+                            contents.push(content);
+                        }
+                    }
+
+                    return contents.join('\n\n');
                 } catch (error) {
                     throw new InvalidKnowledgeError(`Failed to read file: ${error}`);
                 }

@@ -14,15 +14,28 @@ const logger = standaloneService.get<ILogger>(loggerId);
 const knowledgeManager = standaloneService.get<IKnowledgeManager>(knowledgeManagerId);
 const config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
 
-// 配置文件上传
-const uploadDir = path.join(config?.rootDir || process.cwd(), '.tmp', 'uploads');
+// 配置文件上传 - 使用 PowerClawConfig.knowledgeRagConfig.uploadDir
+const getUploadDir = () => {
+    const uploadDir = config?.knowledgeRagConfig?.uploadDir || path.join(config?.rootDir || process.cwd(), '.tmp', 'uploads');
+    return uploadDir;
+};
+
+// 确保上传目录存在
+const uploadDir = getUploadDir();
 fs.mkdir(uploadDir, { recursive: true }).catch(err =>
     logger?.error('[KnowledgeRoute] Error creating upload directory:', err)
 );
 
 const storage = multer.diskStorage({
     destination: async (req, file, cb) => {
-        cb(null, uploadDir);
+        const dir = getUploadDir();
+        // 确保目录存在
+        try {
+            await fs.mkdir(dir, { recursive: true });
+        } catch (err) {
+            logger?.error('[KnowledgeRoute] Error creating upload directory:', err);
+        }
+        cb(null, dir);
     },
     filename: (req, file, cb) => {
         const ext = path.extname(file.originalname);
@@ -76,7 +89,7 @@ router.get('/', [
             );
         }
 
-        // 添加文件下载 URL
+        // 添加文件下载 URL（不包含 /api 前缀，因为前端 baseURL 已包含）
         const knowledgesWithUrls = knowledges.map(k => {
             const fileDownloadUrls: string[] = [];
 
@@ -87,13 +100,13 @@ router.get('/', [
                     if (Array.isArray(metadata)) {
                         // 多文件情况
                         fileDownloadUrls.push(...metadata.map((file: any) =>
-                            `/api/knowledge/${k.id}/download/${encodeURIComponent(file.name)}`
+                            `/knowledge/${k.id}/download/${encodeURIComponent(file.name)}`
                         ));
                     }
                 } catch {
                     // 单文件情况（旧格式）
                     const filename = path.basename(k.documentUrl);
-                    fileDownloadUrls.push(`/api/knowledge/${k.id}/download/${encodeURIComponent(filename)}`);
+                    fileDownloadUrls.push(`/knowledge/${k.id}/download/${encodeURIComponent(filename)}`);
                 }
             }
 
@@ -145,7 +158,7 @@ router.get('/:id', [
             return;
         }
 
-        // 添加文件下载 URL
+        // 添加文件下载 URL（不包含 /api 前缀，因为前端 baseURL 已包含）
         const fileDownloadUrls: string[] = [];
 
         if ((knowledge as any).documentType === 'file' && knowledge.documentUrl) {
@@ -155,13 +168,13 @@ router.get('/:id', [
                 if (Array.isArray(metadata)) {
                     // 多文件情况
                     fileDownloadUrls.push(...metadata.map((file: any) =>
-                        `/api/knowledge/${knowledge.id}/download/${encodeURIComponent(file.name)}`
+                        `/knowledge/${knowledge.id}/download/${encodeURIComponent(file.name)}`
                     ));
                 }
             } catch {
                 // 单文件情况（旧格式）
                 const filename = path.basename(knowledge.documentUrl);
-                fileDownloadUrls.push(`/api/knowledge/${knowledge.id}/download/${encodeURIComponent(filename)}`);
+                fileDownloadUrls.push(`/knowledge/${knowledge.id}/download/${encodeURIComponent(filename)}`);
             }
         }
 
@@ -430,9 +443,42 @@ router.delete('/:id', [
 
         // 如果是文件类型，尝试删除文件
         if ((existingKnowledge as any).documentType === 'file' && existingKnowledge.documentUrl) {
-            const filePath = path.join(uploadDir, path.basename(existingKnowledge.documentUrl));
             try {
-                await fs.unlink(filePath);
+                const uploadDirPath = getUploadDir();
+                let filesToDelete: string[] = [];
+
+                try {
+                    // 尝试解析 JSON 格式的文件元数据
+                    const metadata = JSON.parse(existingKnowledge.documentUrl);
+                    if (Array.isArray(metadata)) {
+                        // 多文件情况 - 获取所有文件路径
+                        filesToDelete = metadata.map((f: any) =>
+                            path.isAbsolute(f.path) ? f.path : path.join(uploadDirPath, f.path)
+                        );
+                    } else {
+                        // 单文件情况（旧格式）
+                        const filePath = path.isAbsolute(existingKnowledge.documentUrl)
+                            ? existingKnowledge.documentUrl
+                            : path.join(uploadDirPath, existingKnowledge.documentUrl);
+                        filesToDelete = [filePath];
+                    }
+                } catch {
+                    // 解析失败，尝试作为旧格式处理
+                    const filePath = path.isAbsolute(existingKnowledge.documentUrl)
+                        ? existingKnowledge.documentUrl
+                        : path.join(uploadDirPath, existingKnowledge.documentUrl);
+                    filesToDelete = [filePath];
+                }
+
+                // 删除所有文件
+                for (const filePath of filesToDelete) {
+                    try {
+                        await fs.unlink(filePath);
+                        logger?.info(`[KnowledgeRoute] Deleted file: ${filePath}`);
+                    } catch (error) {
+                        logger?.warn('[KnowledgeRoute] Failed to delete file:', error);
+                    }
+                }
             } catch (error) {
                 logger?.warn('[KnowledgeRoute] Failed to delete file:', error);
             }
@@ -590,22 +636,30 @@ router.get('/:id/download/:filename', [
         }
 
         let filePath: string | undefined;
+        const uploadDirPath = getUploadDir();
+        const decodedFilename = decodeURIComponent(filename as string);
 
         try {
             // 尝试解析 JSON 格式的文件元数据
             const metadata = JSON.parse(knowledge.documentUrl);
             if (Array.isArray(metadata)) {
                 // 多文件情况
-                const file = metadata.find((f: any) => f.name === decodeURIComponent(filename as string));
+                const file = metadata.find((f: any) => f.name === decodedFilename);
                 if (file) {
-                    filePath = path.resolve(process.cwd(), file.path);
+                    // 判断路径是相对还是绝对
+                    filePath = path.isAbsolute(file.path)
+                        ? file.path
+                        : path.join(uploadDirPath, file.path);
                 }
             }
         } catch {
             // 单文件情况（旧格式）
             const storedFilename = path.basename(knowledge.documentUrl);
-            if (storedFilename === decodeURIComponent(filename as string)) {
-                filePath = path.resolve(process.cwd(), knowledge.documentUrl);
+            if (storedFilename === decodedFilename) {
+                // 判断路径是相对还是绝对
+                filePath = path.isAbsolute(knowledge.documentUrl)
+                    ? knowledge.documentUrl
+                    : path.join(uploadDirPath, knowledge.documentUrl);
             }
         }
 
@@ -629,7 +683,7 @@ router.get('/:id/download/:filename', [
         }
 
         // 发送文件
-        res.download(filePath, decodeURIComponent(filename as string), (err) => {
+        res.download(filePath, decodedFilename, (err) => {
             if (err) {
                 logger?.error('[KnowledgeRoute] Error downloading file:', err);
                 if (!res.headersSent) {
@@ -779,6 +833,7 @@ router.post('/import', (req: Request, res: Response, next: Function) => {
             // 保存所有文件的相对路径，创建一个主知识库
             const filePaths: string[] = [];
             const fileMetadata: Array<{ name: string; path: string }> = [];
+            const uploadDirPath = getUploadDir();
 
             for (const file of files) {
                 const filePath = file.path;
@@ -796,7 +851,8 @@ router.post('/import', (req: Request, res: Response, next: Function) => {
                     return;
                 }
 
-                const relativePath = path.relative(process.cwd(), filePath);
+                // 计算相对于 uploadDir 的相对路径
+                const relativePath = path.relative(uploadDirPath, filePath);
                 filePaths.push(filePath);
                 fileMetadata.push({
                     name: file.originalname,

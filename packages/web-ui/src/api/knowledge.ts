@@ -109,5 +109,11 @@ export const knowledgeApi = {
     search: (query: string) =>
         api.get<any, ApiResponse<IKnowledgeMateSlice[]>>('/knowledge/search', {
             params: { q: query }
+        }),
+
+    // 下载知识库文件
+    downloadFile: (url: string) =>
+        api.get<any, Blob>(url, {
+            responseType: 'blob'
         })
 };

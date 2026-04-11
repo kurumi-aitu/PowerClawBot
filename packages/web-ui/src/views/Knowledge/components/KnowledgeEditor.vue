@@ -79,6 +79,32 @@
                             disabled
                         />
                     </el-form-item>
+
+                    <!-- 文件下载列表 -->
+                    <el-form-item
+                        v-if="isEditMode && formData.documentType === 'file' && fileDownloadUrls.length > 0"
+                        label="文件下载"
+                    >
+                        <div class="file-download-list">
+                            <div
+                                v-for="(url, index) in fileDownloadUrls"
+                                :key="index"
+                                class="file-download-item"
+                            >
+                                <el-icon class="file-icon"><Document /></el-icon>
+                                <span class="file-name">{{ getFileNameFromUrl(url) }}</span>
+                                <el-button
+                                    type="primary"
+                                    size="small"
+                                    link
+                                    @click="downloadFile(url, getFileNameFromUrl(url))"
+                                >
+                                    <el-icon><Download /></el-icon>
+                                    下载
+                                </el-button>
+                            </div>
+                        </div>
+                    </el-form-item>
                 </el-tab-pane>
 
                 <!-- 内容编辑 -->
@@ -151,6 +177,8 @@
 import { ref, computed, watch } from 'vue';
 import type { IKnowledgeMate } from '@xyxandwxx/common';
 import type { FormInstance, FormRules } from 'element-plus';
+import { Document, Download } from '@element-plus/icons-vue';
+import { knowledgeApi } from '../../../api/knowledge.js';
 
 const props = withDefaults(defineProps<{
     modelValue: boolean;
@@ -179,6 +207,13 @@ const loading = ref(false);
 const activeTab = ref('basic');
 
 const isEditMode = computed(() => !!props.knowledge);
+
+const fileDownloadUrls = computed(() => {
+    if (props.knowledge?.fileDownloadUrls && Array.isArray(props.knowledge.fileDownloadUrls)) {
+        return props.knowledge.fileDownloadUrls;
+    }
+    return [];
+});
 
 const documentTypeLabel = computed(() => {
     const map = {
@@ -278,6 +313,35 @@ const handleClose = () => {
     visible.value = false;
 };
 
+// 从 URL 中提取文件名
+const getFileNameFromUrl = (url: string): string => {
+    try {
+        // URL 格式: /api/knowledge/{id}/download/{filename}
+        const parts = url.split('/');
+        const encodedName = parts[parts.length - 1];
+        return decodeURIComponent(encodedName);
+    } catch {
+        return '未知文件';
+    }
+};
+
+// 下载文件
+const downloadFile = async (url: string, filename: string) => {
+    try {
+        const blob = await knowledgeApi.downloadFile(url);
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(downloadUrl);
+    } catch (error) {
+        console.error('下载文件失败:', error);
+    }
+};
+
 defineExpose({
     setLoading: (val: boolean) => {
         loading.value = val;
@@ -351,5 +415,35 @@ defineExpose({
     display: flex;
     justify-content: flex-end;
     gap: 12px;
+}
+
+.file-download-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.file-download-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background-color: #f5f7fa;
+    border-radius: 4px;
+    border: 1px solid #e4e7ed;
+}
+
+.file-icon {
+    color: #909399;
+    font-size: 16px;
+}
+
+.file-name {
+    flex: 1;
+    font-size: 14px;
+    color: #606266;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 </style>
