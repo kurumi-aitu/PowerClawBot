@@ -76,9 +76,36 @@ router.get('/', [
             );
         }
 
+        // 添加文件下载 URL
+        const knowledgesWithUrls = knowledges.map(k => {
+            const fileDownloadUrls: string[] = [];
+
+            if ((k as any).documentType === 'file' && k.documentUrl) {
+                try {
+                    // 尝试解析 JSON 格式的文件元数据
+                    const metadata = JSON.parse(k.documentUrl);
+                    if (Array.isArray(metadata)) {
+                        // 多文件情况
+                        fileDownloadUrls.push(...metadata.map((file: any) =>
+                            `/api/knowledge/${k.id}/download/${encodeURIComponent(file.name)}`
+                        ));
+                    }
+                } catch {
+                    // 单文件情况（旧格式）
+                    const filename = path.basename(k.documentUrl);
+                    fileDownloadUrls.push(`/api/knowledge/${k.id}/download/${encodeURIComponent(filename)}`);
+                }
+            }
+
+            return {
+                ...k,
+                fileDownloadUrls
+            };
+        });
+
         res.json({
             success: true,
-            data: knowledges
+            data: knowledgesWithUrls
         });
     } catch (error) {
         logger?.error('[KnowledgeRoute] Error listing knowledge:', error);
@@ -118,9 +145,32 @@ router.get('/:id', [
             return;
         }
 
+        // 添加文件下载 URL
+        const fileDownloadUrls: string[] = [];
+
+        if ((knowledge as any).documentType === 'file' && knowledge.documentUrl) {
+            try {
+                // 尝试解析 JSON 格式的文件元数据
+                const metadata = JSON.parse(knowledge.documentUrl);
+                if (Array.isArray(metadata)) {
+                    // 多文件情况
+                    fileDownloadUrls.push(...metadata.map((file: any) =>
+                        `/api/knowledge/${knowledge.id}/download/${encodeURIComponent(file.name)}`
+                    ));
+                }
+            } catch {
+                // 单文件情况（旧格式）
+                const filename = path.basename(knowledge.documentUrl);
+                fileDownloadUrls.push(`/api/knowledge/${knowledge.id}/download/${encodeURIComponent(filename)}`);
+            }
+        }
+
         res.json({
             success: true,
-            data: knowledge
+            data: {
+                ...knowledge,
+                fileDownloadUrls
+            }
         });
     } catch (error) {
         logger?.error('[KnowledgeRoute] Error getting knowledge:', error);
@@ -497,6 +547,105 @@ router.get('/export', [
         res.status(500).json({
             success: false,
             error: 'Failed to export knowledge'
+        });
+    }
+});
+
+/**
+ * 下载知识库文件
+ * GET /api/knowledge/:id/download/:filename
+ */
+router.get('/:id/download/:filename', [
+    param('id').isString(),
+    param('filename').isString()
+], async (req: Request, res: Response) => {
+    try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            res.status(400).json({
+                success: false,
+                error: 'Invalid parameters',
+                details: errors.array()
+            });
+            return;
+        }
+
+        const { id, filename } = req.params;
+        const knowledge = await knowledgeManager?.getKnowledge(id as string);
+
+        if (!knowledge) {
+            res.status(404).json({
+                success: false,
+                error: 'Knowledge not found'
+            });
+            return;
+        }
+
+        if ((knowledge as any).documentType !== 'file' || !knowledge.documentUrl) {
+            res.status(400).json({
+                success: false,
+                error: 'This knowledge does not have downloadable files'
+            });
+            return;
+        }
+
+        let filePath: string | undefined;
+
+        try {
+            // 尝试解析 JSON 格式的文件元数据
+            const metadata = JSON.parse(knowledge.documentUrl);
+            if (Array.isArray(metadata)) {
+                // 多文件情况
+                const file = metadata.find((f: any) => f.name === decodeURIComponent(filename as string));
+                if (file) {
+                    filePath = path.resolve(process.cwd(), file.path);
+                }
+            }
+        } catch {
+            // 单文件情况（旧格式）
+            const storedFilename = path.basename(knowledge.documentUrl);
+            if (storedFilename === decodeURIComponent(filename as string)) {
+                filePath = path.resolve(process.cwd(), knowledge.documentUrl);
+            }
+        }
+
+        if (!filePath) {
+            res.status(404).json({
+                success: false,
+                error: 'File not found in knowledge'
+            });
+            return;
+        }
+
+        // 检查文件是否存在
+        try {
+            await fs.access(filePath);
+        } catch {
+            res.status(404).json({
+                success: false,
+                error: 'File not found on server'
+            });
+            return;
+        }
+
+        // 发送文件
+        res.download(filePath, decodeURIComponent(filename as string), (err) => {
+            if (err) {
+                logger?.error('[KnowledgeRoute] Error downloading file:', err);
+                if (!res.headersSent) {
+                    res.status(500).json({
+                        success: false,
+                        error: 'Failed to download file'
+                    });
+                }
+            }
+        });
+
+    } catch (error) {
+        logger?.error('[KnowledgeRoute] Error downloading knowledge file:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to download file'
         });
     }
 });

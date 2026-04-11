@@ -45,6 +45,11 @@ export interface IKnowledgeMate {
      * - 'text': documentUrl 存储内联 Markdown 内容
      */
     documentType: 'url' | 'file' | 'text';
+
+    /**
+     * 文件下载 URL 数组（仅当 documentType 为 'file' 时有值）
+     */
+    fileDownloadUrls?: string[];
 }
 
 /**
