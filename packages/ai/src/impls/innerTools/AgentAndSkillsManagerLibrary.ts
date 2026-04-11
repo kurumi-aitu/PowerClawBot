@@ -1,6 +1,6 @@
 
 import { standaloneService } from "@xyxandwxx/autofac";
-import { ITools, IToolsLibrary, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IAgent, UserMessage, ILogger } from "@xyxandwxx/common";
+import { ITools, IToolsLibrary, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IAgent, ISkill, UserMessage, ILogger } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -324,7 +324,167 @@ ${slicesForAnalysis}
      * 初始化工具列表
      */
     private initializeTools(): ITools[] {
-        return [];
+        return [
+            // 创建技能工具
+            new AgentAndSkillsTool(
+                "createSkill",
+                "创建一个新的技能(Skill)，需要提供技能名称、描述和提示词等必要信息",
+                [
+                    { name: "name", type: "string", description: "技能名称，唯一标识符", required: true },
+                    { name: "describe", type: "string", description: "技能描述，说明技能的用途", required: true },
+                    { name: "prompt", type: "string", description: "技能提示词，定义技能的行为和能力", required: true },
+                    { name: "isEnabled", type: "boolean", description: "是否启用该技能，默认true", required: false }
+                ],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const name = args.get("name")?.trim();
+                    const describe = args.get("describe")?.trim();
+                    const prompt = args.get("prompt")?.trim();
+                    const isEnabled = args.get("isEnabled") ?? true;
+
+                    // 内容检测：必填字段验证
+                    if (!name) {
+                        throw new Error("技能名称(name)不能为空");
+                    }
+                    if (!describe) {
+                        throw new Error("技能描述(describe)不能为空");
+                    }
+                    if (!prompt) {
+                        throw new Error("技能提示词(prompt)不能为空");
+                    }
+
+                    // 名称格式验证：只允许字母、数字、下划线、中划线
+                    if (!/^[a-zA-Z0-9_-]+$/.test(name)) {
+                        throw new Error("技能名称只能包含字母、数字、下划线和横线");
+                    }
+
+                    // 检查技能是否已存在
+                    const existingSkill = await this.skillManager.getSkill(name).catch(() => null);
+                    if (existingSkill) {
+                        throw new Error(`技能 '${name}' 已存在，请使用不同的名称`);
+                    }
+
+                    // 创建技能对象
+                    const skill: ISkill = {
+                        name,
+                        describe,
+                        prompt,
+                        global: true,
+                        isEnabled,
+                        loadResource: async (path: string) => {
+                            throw new Error("新创建的技能不支持加载资源");
+                        },
+                        loadScript: async (path: string) => {
+                            throw new Error("新创建的技能不支持加载脚本");
+                        },
+                        loadData: async (path: string) => {
+                            throw new Error("新创建的技能不支持加载数据");
+                        }
+                    };
+
+                    // 调用 skillManager 创建技能
+                    const createdSkill = await this.skillManager.createSkill(skill);
+
+                    return {
+                        success: true,
+                        message: `技能 '${name}' 创建成功`,
+                        skill: {
+                            name: createdSkill.name,
+                            describe: createdSkill.describe,
+                            global: createdSkill.global,
+                            isEnabled: createdSkill.isEnabled
+                        }
+                    };
+                }
+            ),
+
+            // 创建智能体工具
+            new AgentAndSkillsTool(
+                "createAgent",
+                "创建一个新的智能体(Agent)，需要提供智能体名称、描述和系统提示词等必要信息",
+                [
+                    { name: "name", type: "string", description: "智能体名称，唯一标识符", required: true },
+                    { name: "describe", type: "string", description: "智能体描述，说明智能体的用途", required: true },
+                    { name: "systemPrompt", type: "string", description: "系统提示词，定义智能体的角色和行为", required: true },
+                    { name: "tools", type: "array", description: "智能体可调用的工具名称列表", required: false },
+                    { name: "skills", type: "array", description: "智能体可使用的技能名称列表", required: false },
+                    { name: "subAgents", type: "array", description: "智能体可调用的子智能体名称列表", required: false },
+                    { name: "allowAllAgents", type: "boolean", description: "是否允许调用所有子智能体，默认false", required: false },
+                    { name: "allowAllTools", type: "boolean", description: "是否允许调用所有工具，默认false", required: false },
+                    { name: "allowAllSkills", type: "boolean", description: "是否允许调用所有技能，默认false", required: false },
+                    { name: "knowledgeIds", type: "array", description: "智能体可访问的知识库ID列表", required: false },
+                    { name: "isEnabled", type: "boolean", description: "是否启用该智能体，默认true", required: false }
+                ],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const name = args.get("name")?.trim();
+                    const describe = args.get("describe")?.trim();
+                    const systemPrompt = args.get("systemPrompt")?.trim();
+
+                    // 内容检测：必填字段验证
+                    if (!name) {
+                        throw new Error("智能体名称(name)不能为空");
+                    }
+                    if (!describe) {
+                        throw new Error("智能体描述(describe)不能为空");
+                    }
+                    if (!systemPrompt) {
+                        throw new Error("系统提示词(systemPrompt)不能为空");
+                    }
+
+                    // 名称格式验证：只允许字母、数字、下划线、中划线
+                    if (!/^[a-zA-Z0-9_-]+$/.test(name)) {
+                        throw new Error("智能体名称只能包含字母、数字、下划线和横线");
+                    }
+
+                    // 检查智能体是否已存在
+                    const existingAgent = await this.agentManager.getAgent(name).catch(() => null);
+                    if (existingAgent) {
+                        throw new Error(`智能体 '${name}' 已存在，请使用不同的名称`);
+                    }
+
+                    // 验证 temperature 范围
+                    const temperature = args.get("temperature");
+                    if (temperature !== undefined && (temperature < 0 || temperature > 2)) {
+                        throw new Error("temperature 必须在 0 到 2 之间");
+                    }
+
+                    // 验证数组参数
+                    const validateArray = (value: any, fieldName: string): string[] | undefined => {
+                        if (value === undefined || value === null) return undefined;
+                        if (Array.isArray(value)) return value as string[];
+                        if (typeof value === "string") return value.split(",").map(s => s.trim()).filter(Boolean);
+                        throw new Error(`${fieldName} 必须是数组格式`);
+                    };
+
+                    // 创建智能体对象
+                    const agent: IAgent = {
+                        name,
+                        describe,
+                        systemPrompt,
+                        icon: args.get("icon") || undefined,
+                        tools: validateArray(args.get("tools"), "tools"),
+                        skills: validateArray(args.get("skills"), "skills"),
+                        models: validateArray(args.get("models"), "models"),
+                        subAgents: validateArray(args.get("subAgents"), "subAgents"),
+                        knowledgeIds: validateArray(args.get("knowledgeIds"), "knowledgeIds"),
+                        temperature: temperature !== undefined ? Number(temperature) : undefined,
+                        allowAllAgents: args.get("allowAllAgents") ?? false,
+                        allowAllTools: args.get("allowAllTools") ?? false,
+                        allowAllSkills: args.get("allowAllSkills") ?? false,
+                        isEnabled: args.get("isEnabled") ?? true
+                    };
+
+                    // 调用 agentManager 创建智能体
+                    const createdAgent = await this.agentManager.createAgent(agent);
+
+                    return {
+                        success: true,
+                        message: `智能体 '${name}' 创建成功`
+                    };
+                }
+            )
+        ];
     }
 
     /**
