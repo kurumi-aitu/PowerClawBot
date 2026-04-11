@@ -39,6 +39,7 @@ export default {
     },
     chat: {
         title: '聊天',
+        group_chat_title: '群聊',
         input_placeholder: '输入消息... (Ctrl+Enter 发送)',
         send: '发送',
         clear: '清空对话',
@@ -124,8 +125,14 @@ export default {
         title: '工具管理',
         list: '工具列表',
         test: '测试',
+        test_tool: '测试工具',
         test_params: '测试参数',
-        test_todo: '待实现',
+        param_schema: '参数 Schema',
+        param_input: '参数输入 (JSON)',
+        execute_test: '执行测试',
+        test_result: '返回结果',
+        test_success: '测试执行成功',
+        test_failed: '测试执行失败',
         enabled_success: '工具已启用',
         disabled_success: '工具已禁用'
     },

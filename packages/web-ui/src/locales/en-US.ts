@@ -39,6 +39,7 @@ export default {
     },
     chat: {
         title: 'Chat',
+        group_chat_title: 'Group Chat',
         input_placeholder: 'Type a message... (Ctrl+Enter to send)',
         send: 'Send',
         clear: 'Clear',
@@ -124,8 +125,14 @@ export default {
         title: 'Tool Management',
         list: 'Tool List',
         test: 'Test',
+        test_tool: 'Test Tool',
         test_params: 'Test Parameters',
-        test_todo: 'To be implemented',
+        param_schema: 'Parameter Schema',
+        param_input: 'Parameter Input (JSON)',
+        execute_test: 'Execute Test',
+        test_result: 'Test Result',
+        test_success: 'Test executed successfully',
+        test_failed: 'Test execution failed',
         enabled_success: 'Tool enabled',
         disabled_success: 'Tool disabled'
     },

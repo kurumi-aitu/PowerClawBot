@@ -151,8 +151,6 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
             this.logger?.info(`[WebSocketChannel] Created and saved new context for session: ${this.sessionId}`);
 
-            // 发送空的历史消息（新会话没有历史）
-            await this.sendNotification('onWeb/sessionHistory', [], [{ name: 'main', description: 'Default agent' }]);
 
             return {
                 success: true,
@@ -464,6 +462,8 @@ export class WebSocketMessageChannel implements IMessageChannel {
                 content: string;
                 agent: string;
                 timestamp: number;
+                from?: 'user' | 'agent';
+                fromAgent?: string;
             }> = [];
 
             for (const agentContext of context.agentContexts) {
@@ -471,14 +471,27 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
                 // 遍历该智能体的所有消息
                 for (const msg of agentContext.messages) {
+                    if(msg.content === undefined || msg.content === '') {
+                        continue;
+                    }
                     // 只发送用户和助手消息（过滤系统消息和工具消息）
                     if (msg.role === 'user' || msg.role === 'assistant') {
-                        historyMessages.push({
+                        const historyMsg: any = {
                             role: msg.role,
                             content: msg.content,
                             agent: agentName,
-                            timestamp: msg.timestamp
-                        });
+                            timestamp: msg.timestamp,
+                            from: (msg as any).from,
+                            fromAgent: (msg as any).fromAgent,
+                        };
+
+                        // 如果是 UserMessage，包含 from 和 fromAgent 字段
+                        if (msg.role === 'user' && 'from' in msg) {
+                            historyMsg.from = (msg as any).from;
+                            historyMsg.fromAgent = (msg as any).fromAgent;
+                        }
+
+                        historyMessages.push(historyMsg);
                     }
                 }
             }

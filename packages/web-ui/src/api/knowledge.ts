@@ -67,6 +67,35 @@ export const knowledgeApi = {
         );
     },
 
+    // 从多个文件导入
+    importFromFiles: (files: File[], data?: {
+        name?: string;
+        description?: string;
+        tags?: string[];
+    }) => {
+        const formData = new FormData();
+        formData.append('type', 'file');
+
+        // 添加多个文件
+        files.forEach(file => {
+            formData.append('files', file);
+        });
+
+        if (data?.name) formData.append('name', data.name);
+        if (data?.description) formData.append('description', data.description);
+        if (data?.tags) formData.append('tags', JSON.stringify(data.tags));
+
+        return api.post<any, ApiResponse<IKnowledgeMate | IKnowledgeMate[]>>(
+            '/knowledge/import',
+            formData,
+            {
+                headers: {
+                    'Content-Type': 'multipart/form-data'
+                }
+            }
+        );
+    },
+
     // 导出知识库
     export: (ids?: string[]) => {
         const params = ids && ids.length > 0 ? { ids: ids.join(',') } : {};

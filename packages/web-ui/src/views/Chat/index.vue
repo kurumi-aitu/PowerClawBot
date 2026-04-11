@@ -1,48 +1,34 @@
 <template>
   <div class="chat-container">
-    <!-- Chat Header with Agent Selector -->
-    <div class="chat-header">
-      <div class="header-content">
-        <span class="agent-label">{{ t('chat.current_agent') }}</span>
-        <el-select
-          v-model="chatStore.currentAgent"
-          class="agent-selector"
-          :placeholder="t('chat.select_agent')"
-        >
-          <el-option
-            v-for="agent in agents"
-            :key="agent.name"
-            :label="agent.name === 'main' ? `${agent.name} (Default)` : agent.name"
-            :value="agent.name"
-          />
-        </el-select>
-      </div>
-    </div>
-
-    <!-- Messages Area -->
+    <!-- Messages Area (Group Chat Style) -->
     <div class="messages-area" ref="messagesContainer">
-      <div v-if="filteredMessages.length === 0" class="empty-state">
+      <div v-if="allMessages.length === 0" class="empty-state">
         <el-empty :description="t('chat.empty_message')" />
       </div>
       <div
-        v-for="(msg, index) in filteredMessages"
+        v-for="(msg, index) in allMessages"
         :key="msg.id || index"
-        :class="['message-wrapper', msg.type]"
+        :class="['message-wrapper', msg.type === 'user' ? 'user' : 'agent']"
       >
+        <!-- Agent Avatar (for assistant messages) -->
+        <div v-if="msg.type === 'assistant'" class="message-avatar">
+          <AgentIcon :emoji="getAgentIcon(msg.agent)" size="medium" />
+        </div>
+
         <div
-          :class="['message', msg.type, { 'message-selected': selectedMessageIndex === index }]"
+          :class="['message-bubble', msg.type, { 'message-selected': selectedMessageIndex === index }]"
           @click="selectMessage(index)"
         >
-        <div class="message-header">
-          <span class="message-agent">{{ getMessageLabel(msg) }}</span>
-          <span class="message-time">{{ formatTime(msg.timestamp) }}</span>
-        </div>
-        <div class="message-content" v-html="renderMarkdown(msg.content)"></div>
-        <div v-if="msg.isStreaming" class="streaming-indicator">
-          <span class="dot"></span>
-          <span class="dot"></span>
-          <span class="dot"></span>
-        </div>
+          <div class="message-header">
+            <span class="message-sender">{{ getMessageSender(msg) }}</span>
+            <span class="message-time">{{ formatTime(msg.timestamp) }}</span>
+          </div>
+          <div class="message-content" v-html="renderMessageContent(msg)"></div>
+          <div v-if="msg.isStreaming" class="streaming-indicator">
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+          </div>
         </div>
       </div>
       <!-- 加载指示器 -->
@@ -98,6 +84,7 @@ import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { DocumentAdd, Promotion } from '@element-plus/icons-vue';
 import MarkdownIt from 'markdown-it';
+import AgentIcon from '../../components/AgentIcon.vue';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -114,28 +101,38 @@ const md = new MarkdownIt({
 });
 
 /**
- * 根据当前选中的 agent 过滤消息
- * 直接使用 store 中的 currentMessages 计算属性
+ * 获取所有消息（群聊模式），不再按 agent 过滤
+ * 合并所有 agent 的消息并按时间排序
  */
-const filteredMessages = computed(() => {
-  const target = chatStore.currentMessages.filter(msg => (msg.type === 'assistant' || msg.type === 'user') && (msg.content && msg.content !== ''));
-  // console.log('filteredMessages:', target);
-  return target;
+const allMessages = computed(() => {
+  const allMsgs: ChatMessage[] = [];
+
+  // 收集所有 agent 的消息
+  for (const agentName in chatStore.messages) {
+    const agentMessages = chatStore.messages[agentName];
+    allMsgs.push(...agentMessages.filter(msg =>
+      (msg.type === 'assistant' || msg.type === 'user') &&
+      msg.content &&
+      msg.content !== ''
+    ));
+  }
+
+  // 按时间戳排序
+  allMsgs.sort((a, b) => {
+    const timeA = new Date(a.timestamp).getTime();
+    const timeB = new Date(b.timestamp).getTime();
+    return timeA - timeB;
+  });
+
+  return allMsgs;
 });
 
 /**
- * 监听当前 agent 的消息列表变化，自动滚动到底部
+ * 监听所有消息变化，自动滚动到底部
  */
-watch(() => chatStore.currentMessages, () => {
+watch(() => chatStore.messages, () => {
   scrollToBottom();
 }, { deep: true });
-
-/**
- * 监听 agent 切换，自动滚动到底部
- */
-watch(() => chatStore.currentAgent, () => {
-  scrollToBottom();
-});
 
 /**
  * 监听认证错误码，自动跳转到登录页
@@ -170,7 +167,7 @@ onMounted(async () => {
 });
 
 /**
- * 发送消息到当前选中的 agent
+ * 发送消息（群聊模式，发送到 main agent）
  */
 const sendMessage = () => {
   if (!inputMessage.value.trim()) return;
@@ -179,7 +176,8 @@ const sendMessage = () => {
     return;
   }
 
-  chatStore.sendMessage(inputMessage.value, chatStore.currentAgent);
+  // 群聊模式下，所有消息发送到 main agent
+  chatStore.sendMessage(inputMessage.value, 'main');
   inputMessage.value = '';
   selectedMessageIndex.value = null;
 };
@@ -196,8 +194,8 @@ const selectMessage = (index: number) => {
  * 会清空当前所有消息并创建新的 sessionId
  */
 const startNewConversation = async () => {
-  // 检查当前 agent 是否有消息
-  if (chatStore.currentMessages.length === 0) {
+  // 检查是否有消息
+  if (allMessages.value.length === 0) {
     ElMessage.info(t('chat.already_empty'));
     return;
   }
@@ -263,22 +261,53 @@ const formatTime = (timestamp: string) => {
 };
 
 /**
- * 获取消息的显示标签
- * 根据消息类型返回相应的翻译文本
+ * 获取消息发送者名称
  */
-const getMessageLabel = (msg: ChatMessage) => {
-  switch (msg.type) {
-    case 'user':
-      return t('chat.message_type.user');
-    case 'assistant':
-      return msg.agent || t('chat.message_type.assistant');
-    case 'error':
-      return t('chat.message_type.error');
-    case 'system':
-      return t('chat.message_type.system');
-    default:
-      return msg.type;
+const getMessageSender = (msg: ChatMessage) => {
+  if (msg.type === 'user') {
+    // 用户消息
+    if (msg.from === 'agent' && msg.fromAgent) {
+      // Agent 间消息
+      return msg.fromAgent;
+    }
+    return t('chat.message_type.user');
+  } else if (msg.type === 'assistant') {
+    // 智能体消息，显示 agent 名称
+    return msg.agent || t('chat.message_type.assistant');
+  } else if (msg.type === 'error') {
+    return t('chat.message_type.error');
+  } else if (msg.type === 'system') {
+    return t('chat.message_type.system');
   }
+  return msg.type;
+};
+
+/**
+ * 获取 agent 的图标
+ */
+const getAgentIcon = (agentName: string): string => {
+  const agent = chatStore.agents.find(a => a.name === agentName);
+  // 从 agent.description 或其他地方获取 icon，这里暂时返回默认图标
+  // TODO: 需要在 Agent 接口中添加 icon 字段
+  return '🤖';
+};
+
+/**
+ * 渲染消息内容
+ * 对于 agent 间消息，添加 @agent 前缀
+ */
+const renderMessageContent = (msg: ChatMessage): string => {
+  if (!msg.content) return '';
+
+  let content = msg.content;
+
+  // 如果是 agent 发给另一个 agent 的消息
+  if (msg.type === 'user' && msg.from === 'agent' && msg.fromAgent) {
+    // 添加 @agent 前缀
+    content = `@${msg.agent}\n${content}`;
+  }
+
+  return md.render(content);
 };
 </script>
 
@@ -287,50 +316,6 @@ const getMessageLabel = (msg: ChatMessage) => {
   height: 100%;
   display: flex;
   flex-direction: column;
-}
-
-/* Chat Header Styles */
-.chat-header {
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--el-border-color);
-  background-color: var(--el-bg-color);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.header-content {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.agent-label {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--el-text-color-regular);
-}
-
-.agent-selector {
-  width: 200px;
-}
-
-.agent-selector :deep(.el-input__wrapper) {
-  border-radius: 16px;
-  border: 2px solid var(--el-border-color);
-  padding: 8px 16px;
-  transition: all 0.3s ease;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
-}
-
-.agent-selector:hover :deep(.el-input__wrapper) {
-  border-color: var(--el-color-primary-light-5);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-}
-
-.agent-selector :deep(.el-input__wrapper.is-focus) {
-  border-color: var(--el-color-primary);
-  box-shadow: 0 0 0 2px var(--el-color-primary-light-8);
 }
 
 /* Messages Area Styles */
@@ -347,133 +332,177 @@ const getMessageLabel = (msg: ChatMessage) => {
   justify-content: center;
 }
 
-/* Message Wrapper - controls alignment */
+/* Message Wrapper - WeChat Style Group Chat */
 .message-wrapper {
   display: flex;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
 }
 
 .message-wrapper.user {
   justify-content: flex-end;
+  padding-left: 80px;
 }
 
-.message-wrapper.assistant {
+.message-wrapper.agent {
   justify-content: flex-start;
+  padding-right: 80px;
 }
 
-.message-wrapper.error {
-  justify-content: flex-start;
+/* Agent Avatar (only for agent messages) */
+.message-avatar {
+  flex-shrink: 0;
+  margin-top: 4px;
+  align-self: flex-start;
 }
 
-.message-wrapper.system {
-  justify-content: center;
-}
-
-.message {
-  display: inline-block;
-  max-width: 80%;
-  width: fit-content;
-  padding: 16px 20px;
-  border-radius: 20px;
+/* Message Bubble */
+.message-bubble {
+  display: flex;
+  flex-direction: column;
+  max-width: 70%;
+  min-width: 100px;
+  padding: 10px 14px;
+  border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s ease;
-  border: 3px solid;
-  box-shadow:
-    0 4px 6px rgba(0, 0, 0, 0.1),
-    0 2px 4px rgba(0, 0, 0, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  width: fit-content;
 }
 
-.message:hover {
-  transform: translateY(-2px);
-  box-shadow:
-    0 10px 15px rgba(0, 0, 0, 0.15),
-    0 4px 6px rgba(0, 0, 0, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+.message-bubble:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
-.message.message-selected {
-  border-color: var(--el-color-primary);
-  box-shadow:
-    0 0 0 2px var(--el-color-primary-light-8),
-    0 10px 20px rgba(64, 158, 255, 0.25),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+.message-bubble.message-selected {
+  box-shadow: 0 0 0 2px var(--el-color-primary), 0 2px 8px rgba(64, 158, 255, 0.3);
 }
 
-.message.user {
+/* User Message (right side, blue) */
+.message-bubble.user {
   background: linear-gradient(135deg, var(--el-color-primary) 0%, var(--el-color-primary-light-3) 100%);
-  border-color: var(--el-color-primary-light-5);
-  border-bottom-right-radius: 6px;
   color: #fff;
+  border-bottom-right-radius: 2px;
+  align-self: flex-end;
 }
 
-.message.assistant {
-  background: linear-gradient(135deg, var(--el-fill-color) 0%, var(--el-fill-color-light) 100%);
-  border-color: var(--el-border-color-darker);
-  border-bottom-left-radius: 6px;
+/* Agent Message (left side, gray) */
+.message-bubble.assistant {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-primary);
+  border-bottom-left-radius: 2px;
+  align-self: flex-start;
 }
 
-.message.error {
-  background: linear-gradient(135deg, var(--el-color-error-light-8) 0%, var(--el-color-error-light-9) 100%);
-  border-color: var(--el-color-error-light-5);
-  border-bottom-left-radius: 6px;
+/* Error Message */
+.message-bubble.error {
+  background: var(--el-color-error-light-9);
+  color: var(--el-color-error);
+  border: 1px solid var(--el-color-error-light-5);
+  border-bottom-left-radius: 2px;
+  align-self: flex-start;
 }
 
-.message.system {
-  background: linear-gradient(135deg, var(--el-color-info-light-8) 0%, var(--el-color-info-light-9) 100%);
-  border-color: var(--el-color-info-light-5);
-  text-align: center;
-  max-width: 60%;
-}
-
+/* Message Header */
 .message-header {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 8px;
+  align-items: center;
+  margin-bottom: 6px;
   font-size: 12px;
-  color: #666;
-  gap: 16px;
+  gap: 12px;
 }
 
-.dark .message-header {
-  color: #999;
+.message-sender {
+  font-weight: 600;
+  font-size: 13px;
 }
 
-.message.user .message-header {
-  color: rgba(255, 255, 255, 0.85);
-}
-
-.message-agent {
-  font-weight: 500;
-  color: var(--el-color-primary);
-}
-
-.message.user .message-agent {
+.message-bubble.user .message-sender {
   color: rgba(255, 255, 255, 0.95);
 }
 
-.message-content {
-  line-height: 1.6;
-  padding: 0 8px;
+.message-bubble.assistant .message-sender {
+  color: var(--el-color-primary);
 }
 
-.message.user .message-content {
+.message-time {
+  font-size: 11px;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
+.message-bubble.user .message-time {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Message Content */
+.message-content {
+  line-height: 1.6;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  width: 100%;
+  min-width: 0;
+}
+
+.message-bubble.user .message-content {
   color: #fff;
+}
+
+.message-bubble.assistant .message-content {
+  color: var(--el-text-color-primary);
 }
 
 .message-content :deep(p) {
   margin: 0 0 8px 0;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
 }
 
 .message-content :deep(p:last-child) {
   margin-bottom: 0;
 }
 
+/* 列表样式 */
+.message-content :deep(ol),
+.message-content :deep(ul) {
+  margin: 8px 0;
+  padding-left: 24px;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.message-content :deep(ol) {
+  list-style-type: decimal;
+}
+
+.message-content :deep(ul) {
+  list-style-type: disc;
+}
+
+.message-content :deep(li) {
+  margin: 4px 0;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+/* 代码样式 */
 .message-content :deep(code) {
-  background-color: var(--el-fill-color);
+  background-color: rgba(0, 0, 0, 0.1);
   padding: 2px 6px;
   border-radius: 4px;
-  font-family: monospace;
+  font-family: 'Courier New', Consolas, monospace;
+  font-size: 0.9em;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.message-bubble.user .message-content :deep(code) {
+  background-color: rgba(255, 255, 255, 0.2);
 }
 
 .message-content :deep(pre) {
@@ -481,6 +510,12 @@ const getMessageLabel = (msg: ChatMessage) => {
   padding: 12px;
   border-radius: 8px;
   overflow-x: auto;
+  margin: 8px 0;
+  max-width: 100%;
+}
+
+.message-bubble.user .message-content :deep(pre) {
+  background-color: rgba(0, 0, 0, 0.2);
 }
 
 .message-content :deep(pre code) {

@@ -218,17 +218,61 @@
           <!-- Tab 6: Knowledge Configuration -->
           <el-tab-pane :label="t('agents.knowledge_config')" name="knowledge">
             <div class="tab-content">
+              <!-- 搜索框 -->
+              <div class="knowledge-search">
+                <el-input
+                  v-model="knowledgeSearch"
+                  placeholder="搜索知识库（名称、标签、描述）"
+                  clearable
+                  class="search-input"
+                >
+                  <template #prefix>
+                    <el-icon><Search /></el-icon>
+                  </template>
+                </el-input>
+              </div>
+
               <el-skeleton :loading="loadingKnowledge" animated :count="6">
                 <template #default>
-                  <div class="config-grid">
-                    <ConfigCard
-                      v-for="knowledge in availableKnowledge"
+                  <!-- 知识库列表 -->
+                  <div v-if="paginatedKnowledge.length > 0" class="knowledge-list">
+                    <div
+                      v-for="knowledge in paginatedKnowledge"
                       :key="knowledge.id"
-                      :title="knowledge.name"
-                      :description="knowledge.description"
-                      :icon="Reading"
-                      v-model="knowledgeMap[knowledge.id!]"
-                      @update:model-value="toggleKnowledge(knowledge.id!, $event)"
+                      class="knowledge-item"
+                    >
+                      <ConfigCard
+                        :title="knowledge.name"
+                        :description="knowledge.description"
+                        :icon="Reading"
+                        v-model="knowledgeMap[knowledge.id!]"
+                        @update:model-value="toggleKnowledge(knowledge.id!, $event)"
+                      />
+                      <!-- 标签显示在卡片下方 -->
+                      <div v-if="knowledge.tags && knowledge.tags.length > 0" class="knowledge-tags">
+                        <el-tag
+                          v-for="tag in knowledge.tags"
+                          :key="tag"
+                          size="small"
+                          type="info"
+                        >
+                          {{ tag }}
+                        </el-tag>
+                      </div>
+                    </div>
+                  </div>
+                  <div v-else class="empty-state">
+                    <el-empty description="没有找到知识库" />
+                  </div>
+
+                  <!-- 分页 -->
+                  <div v-if="filteredKnowledge.length > knowledgePageSize" class="pagination-area">
+                    <el-pagination
+                      v-model:current-page="knowledgePage"
+                      :page-size="knowledgePageSize"
+                      :total="filteredKnowledge.length"
+                      layout="prev, pager, next, total"
+                      background
                     />
                   </div>
                 </template>
@@ -385,7 +429,7 @@ import { ref, onMounted, computed, watch, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Reading
+  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Reading, Search
 } from '@element-plus/icons-vue';
 import { agentsApi } from '../../api/agents.js';
 import { skillsApi } from '../../api/skills.js';
@@ -417,6 +461,11 @@ const loadingSkills = ref(false);
 const loadingTools = ref(false);
 const loadingModels = ref(false);
 const loadingKnowledge = ref(false);
+
+// 知识库搜索和分页
+const knowledgeSearch = ref('');
+const knowledgePage = ref(1);
+const knowledgePageSize = ref(12);
 
 const agentForm = reactive({
   systemPrompt: '',
@@ -593,6 +642,31 @@ const toggleKnowledge = (knowledgeId: string, enabled: boolean) => {
 const availableSubAgents = computed(() => {
   if (!selectedAgent.value) return [];
   return agents.value.filter(agent => agent.name !== selectedAgent.value?.name);
+});
+
+// 过滤知识库（根据搜索词）
+const filteredKnowledge = computed(() => {
+  if (!knowledgeSearch.value) {
+    return availableKnowledge.value;
+  }
+
+  const searchLower = knowledgeSearch.value.toLowerCase();
+  return availableKnowledge.value.filter(k => {
+    // 搜索名称
+    if (k.name.toLowerCase().includes(searchLower)) return true;
+    // 搜索描述
+    if (k.description?.toLowerCase().includes(searchLower)) return true;
+    // 搜索标签
+    if (k.tags?.some(tag => tag.toLowerCase().includes(searchLower))) return true;
+    return false;
+  });
+});
+
+// 分页后的知识库
+const paginatedKnowledge = computed(() => {
+  const start = (knowledgePage.value - 1) * knowledgePageSize.value;
+  const end = start + knowledgePageSize.value;
+  return filteredKnowledge.value.slice(start, end);
 });
 
 const createNewAgent = () => {
@@ -902,6 +976,50 @@ watch([availableSkills, availableTools, configuredModels, availableKnowledge, av
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 16px;
   margin-bottom: 24px;
+}
+
+/* 知识库搜索 */
+.knowledge-search {
+  margin-bottom: 20px;
+}
+
+.search-input {
+  max-width: 400px;
+}
+
+/* 知识库列表 */
+.knowledge-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.knowledge-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.knowledge-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+/* 分页 */
+.pagination-area {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0;
+}
+
+.empty-state {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 300px;
 }
 
 .overview-content {

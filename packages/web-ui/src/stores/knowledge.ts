@@ -197,6 +197,28 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
         }
     };
 
+    const importFromFiles = async (files: File[], data?: {
+        name?: string;
+        description?: string;
+        tags?: string[];
+    }) => {
+        loading.value = true;
+        try {
+            const response = await knowledgeApi.importFromFiles(files, data);
+            if (response.success && response.data) {
+                await fetchKnowledges(); // 刷新列表
+                const count = Array.isArray(response.data) ? response.data.length : 1;
+                ElMessage.success(`成功导入 ${count} 条知识，共 ${files.length} 个文件`);
+                return response.data;
+            }
+        } catch (error: any) {
+            ElMessage.error(error.response?.data?.error || '导入失败');
+            throw error;
+        } finally {
+            loading.value = false;
+        }
+    };
+
     const exportKnowledges = async (ids?: string[]) => {
         try {
             const blob = await knowledgeApi.export(ids);
@@ -250,6 +272,7 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
         searchKnowledges,
         importFromUrl,
         importFromFile,
+        importFromFiles,
         exportKnowledges,
         semanticSearch
     };

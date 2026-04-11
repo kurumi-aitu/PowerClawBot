@@ -502,12 +502,13 @@ router.get('/export', [
 });
 
 /**
- * 从 URL 或文件导入知识
+ * 从 URL 或文件导入知识（支持多文件）
  * POST /api/knowledge/import
  */
 router.post('/import', (req: Request, res: Response, next: Function) => {
     logger?.debug('[KnowledgeRoute] Starting import request');
-    upload.single('file')(req, res, (err: any) => {
+    // 修改为支持多文件上传，最多10个文件
+    upload.array('files', 10)(req, res, (err: any) => {
         if (err) {
             logger?.error('[KnowledgeRoute] Multer error:', err);
             if (err instanceof multer.MulterError) {
@@ -515,6 +516,13 @@ router.post('/import', (req: Request, res: Response, next: Function) => {
                     res.status(400).json({
                         success: false,
                         error: 'File size exceeds 10MB limit'
+                    });
+                    return;
+                }
+                if (err.code === 'LIMIT_FILE_COUNT') {
+                    res.status(400).json({
+                        success: false,
+                        error: 'Too many files (max 10)'
                     });
                     return;
                 }
@@ -606,81 +614,57 @@ router.post('/import', (req: Request, res: Response, next: Function) => {
             });
 
         } else if (type === 'file') {
-            // 从文件导入
-            if (!req.file) {
+            // 从文件导入（支持多文件）
+            const files = (req.files as Express.Multer.File[]) || [];
+
+            if (files.length === 0) {
                 res.status(400).json({
                     success: false,
-                    error: 'File is required'
+                    error: 'At least one file is required'
                 });
                 return;
             }
 
-            const filePath = req.file.path;
-            const fileExt = path.extname(req.file.originalname).toLowerCase();
+            logger?.info(`[KnowledgeRoute] Processing ${files.length} file(s)`);
 
-            // 验证文件大小
-            const isValidSize = await FileParser.validateFileSize(filePath);
-            if (!isValidSize) {
-                await fs.unlink(filePath);
-                res.status(400).json({
-                    success: false,
-                    error: 'File size exceeds 10MB limit'
-                });
-                return;
-            }
+            // 保存所有文件的相对路径，创建一个主知识库
+            const filePaths: string[] = [];
+            const fileMetadata: Array<{ name: string; path: string }> = [];
 
-            // 如果是 JSON 批量导入，需要解析文件内容
-            if (fileExt === '.json') {
-                try {
-                    const parsedContent = await FileParser.parseFile(filePath);
+            for (const file of files) {
+                const filePath = file.path;
 
-                    if (Array.isArray(parsedContent)) {
-                        const results = [];
-                        for (const item of parsedContent) {
-                            try {
-                                const knowledgeData = {
-                                    name: item.name,
-                                    description: item.description || '',
-                                    tags: Array.isArray(item.tags) ? item.tags : [],
-                                    documentUrl: item.documentUrl || item.content || '',
-                                    documentType: item.documentType || 'text'
-                                } as any;
-                                const created = await knowledgeManager?.addKnowledge(knowledgeData);
-                                results.push(created);
-                            } catch (error) {
-                                logger?.warn('[KnowledgeRoute] Failed to import item:', error);
-                            }
-                        }
-
-                        // 删除上传的 JSON 文件
-                        await fs.unlink(filePath);
-
-                        res.json({
-                            success: true,
-                            message: `Batch imported ${results.length} knowledge entries`,
-                            data: results
-                        });
-                        return;
-                    }
-                } catch (error: any) {
-                    await fs.unlink(filePath);
+                // 验证文件大小
+                const isValidSize = await FileParser.validateFileSize(filePath);
+                if (!isValidSize) {
+                    // 清理已上传的所有文件
+                    await Promise.all(filePaths.map(p => fs.unlink(p).catch(() => {})));
+                    await fs.unlink(filePath).catch(() => {});
                     res.status(400).json({
                         success: false,
-                        error: `Failed to parse JSON file: ${error.message}`
+                        error: `File ${file.originalname} exceeds 10MB limit`
                     });
                     return;
                 }
+
+                const relativePath = path.relative(process.cwd(), filePath);
+                filePaths.push(filePath);
+                fileMetadata.push({
+                    name: file.originalname,
+                    path: relativePath
+                });
             }
 
-            // 单个文件导入（pdf, docx, txt, md 等）
-            // 不需要在这里解析文件内容，只保存文件路径
-            // KnowledgeManager 会在添加知识时使用 fileContentExtractor 解析
-            const relativePath = path.relative(process.cwd(), filePath);
+            // 创建一个主知识库，documentUrl 存储文件路径数组的 JSON
+            const firstFile = files[0];
             const knowledgeData = {
-                name: name || path.basename(req.file.originalname, fileExt),
-                description: description || `Imported from ${req.file.originalname}`,
+                name: name || (files.length === 1 ?
+                    path.basename(firstFile.originalname, path.extname(firstFile.originalname)) :
+                    `${files.length} files imported`),
+                description: description || `Imported ${files.length} file(s): ${files.map(f => f.originalname).join(', ')}`,
                 tags: Array.isArray(tags) ? tags : [],
-                documentUrl: relativePath,
+                // 存储文件元数据的 JSON 字符串
+                documentUrl: JSON.stringify(fileMetadata),
                 documentType: 'file'
             } as any;
 
@@ -688,7 +672,7 @@ router.post('/import', (req: Request, res: Response, next: Function) => {
 
             res.json({
                 success: true,
-                message: 'Knowledge imported from file successfully',
+                message: `Knowledge imported from ${files.length} file(s) successfully`,
                 data: createdKnowledge
             });
         }
@@ -696,10 +680,9 @@ router.post('/import', (req: Request, res: Response, next: Function) => {
     } catch (error: any) {
         logger?.error('[KnowledgeRoute] Error importing knowledge:', error);
 
-        // 清理上传的文件
-        if (req.file) {
-            await fs.unlink(req.file.path).catch(() => {});
-        }
+        // 清理上传的文件（支持多文件）
+        const files = (req.files as Express.Multer.File[]) || [];
+        await Promise.all(files.map(f => fs.unlink(f.path).catch(() => {})));
 
         if (error.message?.includes('timeout')) {
             res.status(502).json({

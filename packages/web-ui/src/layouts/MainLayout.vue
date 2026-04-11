@@ -185,7 +185,6 @@ const rippleStyle = computed(() => {
 });
 
 const menuRoutes = computed(() => {
-  console.log('menuRoutes:', router.getRoutes());
   return router.getRoutes().filter(r => {
     // 过滤掉登录和注册页面
     if (!r.meta?.title || r.meta?.title === '登录' || r.meta?.title === '注册') {

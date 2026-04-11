@@ -95,13 +95,21 @@ export class UserMessage extends BaseMessage {
     public from : 'user' | 'agent';
 
     /**
+     * 如果 from 为 'agent'，表示消息来源智能体的名称
+     */
+    public fromAgent?: string;
+
+    /**
      * 构造函数
      * @param content 消息内容
      * @param reasonContent 推理的消息内容
+     * @param from 消息来源
+     * @param fromAgent 来源智能体名称
      */
-    constructor(content: string, reasonContent?: string, from?: 'user' | 'agent') {
+    constructor(content: string, reasonContent?: string, from?: 'user' | 'agent', fromAgent?: string) {
         super(MessageRole.User, content, reasonContent);
         this.from = from || 'user';
+        this.fromAgent = fromAgent;
     }
 }
 

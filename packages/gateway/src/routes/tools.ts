@@ -66,12 +66,14 @@ router.get('/:name', async (req: Request, res: Response) => {
 
 /**
  * 测试工具运行
+ * POST /api/tools/:name/test
  */
-router.post('/test', async (req: Request, res: Response) => {
+router.post('/:name/test', async (req: Request, res: Response) => {
     try {
-        const { toolName, args } = req.body;
+        const { name } = req.params;
+        const params = req.body;
 
-        if (!toolName) {
+        if (!name) {
             res.status(400).json({
                 success: false,
                 error: 'Tool name is required'
@@ -79,33 +81,40 @@ router.post('/test', async (req: Request, res: Response) => {
             return;
         }
 
+        // 检查工具是否存在
+        const tool = await toolsManager?.getTool(name as string);
+        if (!tool) {
+            res.status(404).json({
+                success: false,
+                error: 'Tool not found'
+            });
+            return;
+        }
+
         // 创建参数 Map
         const argsMap = new Map<string, any>();
-        if (args && typeof args === 'object') {
-            Object.keys(args).forEach(key => {
-                argsMap.set(key, args[key]);
+        if (params && typeof params === 'object') {
+            Object.keys(params).forEach(key => {
+                argsMap.set(key, params[key]);
             });
         }
 
-        // @ts-ignore
-        const callResult = await toolsManager?.executeTool(undefined, toolName as string, argsMap);
+        logger?.info(`[ToolsRoute] Testing tool: ${name} with params:`, params);
 
-        // 目前先返回一个占位响应
-        logger?.warn('[ToolsRoute] Tool test execution not fully implemented yet');
+        // 执行工具
+        // @ts-ignore
+        const callResult = await toolsManager?.executeTool(undefined, name as string, argsMap);
 
         res.json({
             success: true,
-            message: 'Tool test endpoint (execution to be implemented)',
-            data: {
-                toolName,
-                result: callResult
-            }
+            message: 'Tool executed successfully',
+            data: callResult
         });
-    } catch (error) {
+    } catch (error: any) {
         logger?.error('[ToolsRoute] Error testing tool:', error);
         res.status(500).json({
             success: false,
-            error: 'Failed to test tool'
+            error: error.message || 'Failed to test tool'
         });
     }
 });

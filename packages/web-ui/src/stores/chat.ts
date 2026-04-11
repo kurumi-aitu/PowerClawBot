@@ -15,6 +15,8 @@ export interface ChatMessage {
     agent: string;
     timestamp: string;
     isStreaming?: boolean; // 是否正在流式接收中
+    from?: 'user' | 'agent'; // 消息来源类型
+    fromAgent?: string; // 如果 from 为 'agent'，表示来源智能体名称
 }
 
 export type AuthErrorCode = 'TOKEN_EXPIRED' | 'TOKEN_INVALID' | 'TOKEN_MISSING' | 'AUTH_FAILED';
@@ -224,11 +226,12 @@ export const useChatStore = defineStore('chat', () => {
         // ------------------ 注册消息处理器 ------------------
 
         // 处理用户消息确认（后端已接收）
-        transport.registerHandleMethod('onWeb/userMessage', (from: string, message: string, agentName: string) => {
-            console.log('[Chat] User message confirmed:', from, 'message:', message, 'agent:', agentName);
-            // 更新最后一条用户消息的 agent 字段，以匹配后端实际处理的 agent
+        // 参数：from ('user' | 'agent'), message, agentName, fromAgentName
+        transport.registerHandleMethod('onWeb/userMessage', (from: 'user' | 'agent', message: string, agentName: string, fromAgentName?: string) => {
+            console.log('[Chat] User message confirmed:', 'from:', from, 'message:', message, 'agent:', agentName, 'fromAgent:', fromAgentName);
+
+            // 查找最后一条用户类型的消息并更新其字段
             if (agentName) {
-                // 查找所有 agent 的最后一条用户消息
                 let lastUserMessage: ChatMessage | null = null;
                 let lastTimestamp = 0;
 
@@ -242,18 +245,25 @@ export const useChatStore = defineStore('chat', () => {
                                 lastTimestamp = msgTime;
                                 lastUserMessage = msg;
                             }
-                            break; // 只检查最后一条
+                            break;
                         }
                     }
                 }
 
                 if (lastUserMessage) {
                     lastUserMessage.agent = agentName;
-                    console.log('[Chat] Updated user message agent to:', agentName);
+                    lastUserMessage.from = from;
+                    lastUserMessage.fromAgent = fromAgentName;
+                    console.log('[Chat] Updated user message:', { agent: agentName, from, fromAgent: fromAgentName });
                 }
 
                 // 确保该 agent 已添加到列表中
                 addAgent({ name: agentName, description: '' });
+
+                // 如果有 fromAgent，也确保它在列表中
+                if (fromAgentName) {
+                    addAgent({ name: fromAgentName, description: '' });
+                }
             }
         });
 
@@ -375,11 +385,13 @@ export const useChatStore = defineStore('chat', () => {
             content: string;
             agent: string;
             timestamp: number;
+            from?: 'user' | 'agent';
+            fromAgent?: string;
         }>, historyAgents?: Array<{
             name: string;
             description: string;
         }>) => {
-            console.log(`[Chat] Received ${historyMessages.length} history messages, ${historyAgents?.length || 0} agents`);
+            console.log(`[Chat] Received ${historyMessages.length} history messages, ${historyAgents?.length || 0} agents`, historyMessages);
 
             // 清空现有消息
             clearMessages();
@@ -392,7 +404,9 @@ export const useChatStore = defineStore('chat', () => {
                     content: msg.content,
                     agent: msg.agent || currentAgent.value,
                     timestamp: new Date(msg.timestamp).toISOString(),
-                    isStreaming: false
+                    isStreaming: false,
+                    from: msg.from,
+                    fromAgent: msg.fromAgent
                 };
                 addMessage(chatMessage);
             }

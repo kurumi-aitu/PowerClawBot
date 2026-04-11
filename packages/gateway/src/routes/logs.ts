@@ -5,14 +5,12 @@ import { ILogger, loggerId } from '@xyxandwxx/common';
 const router = Router();
 const logger = standaloneService.get<ILogger>(loggerId);
 
-// 存储 SSE 客户端连接
-const sseClients: Set<Response> = new Set();
-
 // 日志缓存（最多1000行）
 const logBuffer: string[] = [];
 const MAX_LOG_BUFFER_SIZE = 1000;
 
-
+// 存储 StreamableHttp 客户端连接
+const streamClients: Set<Response> = new Set();
 
 // 添加日志到缓冲区
 export function addLogToBuffer(log: string): void {
@@ -21,13 +19,13 @@ export function addLogToBuffer(log: string): void {
         logBuffer.shift(); // 移除最旧的日志
     }
 
-    // 推送给所有 SSE 客户端
-    sseClients.forEach(client => {
+    // 推送给所有 Stream 客户端
+    streamClients.forEach(client => {
         try {
-            client.write(`data: ${JSON.stringify({ log, timestamp: new Date().toISOString() })}\n\n`);
+            client.write(`${log}\n`);
         } catch (error) {
             // 客户端已断开，移除它
-            sseClients.delete(client);
+            streamClients.delete(client);
         }
     });
 }
@@ -35,29 +33,31 @@ export function addLogToBuffer(log: string): void {
 logger.registerCallback(addLogToBuffer);
 
 /**
- * SSE 日志推送
+ * HTTP Streaming 日志推送
  */
-router.get('/sse', (req: Request, res: Response) => {
-    // 设置 SSE 响应头
-    res.setHeader('Content-Type', 'text/event-stream');
+router.get('/stream', (req: Request, res: Response) => {
+    // 设置 HTTP Streaming 响应头
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Transfer-Encoding', 'chunked');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
     res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('X-Accel-Buffering', 'no'); // 禁用 nginx 缓冲
 
     // 发送历史日志
     logBuffer.forEach(log => {
-        res.write(`data: ${JSON.stringify({ log, timestamp: new Date().toISOString() })}\n\n`);
+        res.write(`${log}\n`);
     });
 
     // 添加客户端到集合
-    sseClients.add(res);
+    streamClients.add(res);
 
-    logger?.debug(`[LogsRoute] SSE client connected, total clients: ${sseClients.size}`);
+    logger?.debug(`[LogsRoute] Stream client connected, total clients: ${streamClients.size}`);
 
     // 处理客户端断开
     req.on('close', () => {
-        sseClients.delete(res);
-        logger?.debug(`[LogsRoute] SSE client disconnected, remaining clients: ${sseClients.size}`);
+        streamClients.delete(res);
+        logger?.debug(`[LogsRoute] Stream client disconnected, remaining clients: ${streamClients.size}`);
     });
 });
 

@@ -149,10 +149,12 @@ export class AgentRuntime implements IAgentRuntime {
             // 获取模型
             const model : IModel = standaloneService.get(modelId);
             this.logger?.debug(`[MessageEngineContext] 添加用户消息: ${userMessage}`);
-            agentContext.appendMessage(new UserMessage(userMessage));
+
+            const from = fromAgent ? 'agent' : 'user';
+            agentContext.appendMessage(new UserMessage(userMessage, undefined, from, fromAgent?.name));
 
             // 发送用户消息到消息通道
-            await agentContext.messageChannel?.userMessage(fromAgent ? 'agent' : 'user', userMessage, agentContext.agent!, fromAgent);
+            await agentContext.messageChannel?.userMessage(from, userMessage, agentContext.agent!, fromAgent);
 
             let loopCount = 0;
             while (true) {

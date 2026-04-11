@@ -31,7 +31,7 @@
             </div>
           </div>
           <div class="card-footer">
-            <el-button size="small" @click="testTool(tool.name)">
+            <el-button size="small" @click="testTool(tool)">
               <el-icon><VideoPlay /></el-icon>
               {{ t('tools.test') }}
             </el-button>
@@ -39,6 +39,12 @@
         </el-card>
       </div>
     </el-scrollbar>
+
+    <!-- 测试工具对话框 -->
+    <TestToolDialog
+      v-model="testDialogVisible"
+      :tool="selectedTool"
+    />
   </div>
 </template>
 
@@ -49,9 +55,12 @@ import { ElMessage } from 'element-plus';
 import { Tools, VideoPlay } from '@element-plus/icons-vue';
 import { toolsApi } from '../../api/tools.js';
 import type { ITools } from '@xyxandwxx/common';
+import TestToolDialog from './components/TestToolDialog.vue';
 
 const { t } = useI18n();
 const tools = ref<ITools[]>([]);
+const testDialogVisible = ref(false);
+const selectedTool = ref<ITools | undefined>();
 
 onMounted(async () => {
   await loadTools();
@@ -82,8 +91,9 @@ const toggleToolEnabled = async (name: string, enabled: boolean) => {
   }
 };
 
-const testTool = (name: string) => {
-  ElMessage.info(`${t('tools.test')}: ${name} (${t('tools.test_todo')})`);
+const testTool = (tool: ITools) => {
+  selectedTool.value = tool;
+  testDialogVisible.value = true;
 };
 </script>
 

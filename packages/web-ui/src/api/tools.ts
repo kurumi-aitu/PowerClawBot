@@ -11,8 +11,8 @@ export const toolsApi = {
     getOne: (name: string) => api.get<any, ApiResponse<ITools>>(`/tools/${name}`),
 
     // 测试工具
-    test: (toolName: string, args: any) =>
-        api.post<any, ApiResponse>('/tools/test', { toolName, args }),
+    test: (toolName: string, params: any) =>
+        api.post<any, ApiResponse>(`/tools/${toolName}/test`, params),
 
     // 禁用/启用工具
     disable: (name: string, disabled: boolean) =>

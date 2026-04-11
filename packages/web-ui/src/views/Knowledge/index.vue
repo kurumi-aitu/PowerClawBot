@@ -191,7 +191,7 @@ const handleImportCommand = (command: string) => {
     importDialogVisible.value = true;
 };
 
-// 导入提交
+// 导入提交（支持多文件）
 const handleImportSubmit = async (data: any) => {
     try {
         importDialogRef.value?.setLoading(true);
@@ -203,7 +203,8 @@ const handleImportSubmit = async (data: any) => {
                 tags: data.tags
             });
         } else if (data.type === 'file') {
-            await store.importFromFile(data.file, {
+            // 支持多文件导入
+            await store.importFromFiles(data.files, {
                 name: data.name,
                 description: data.description,
                 tags: data.tags

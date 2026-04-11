@@ -28,13 +28,13 @@
                 </el-form-item>
             </template>
 
-            <!-- 文件导入 -->
+            <!-- 文件导入（支持多文件） -->
             <template v-else>
                 <el-form-item label="选择文件" prop="file">
                     <el-upload
                         ref="uploadRef"
                         :auto-upload="false"
-                        :limit="1"
+                        multiple
                         :on-change="handleFileChange"
                         :on-remove="handleFileRemove"
                         accept=".md,.txt,.pdf,.json"
@@ -42,11 +42,11 @@
                     >
                         <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
                         <div class="el-upload__text">
-                            拖拽文件到此处或 <em>点击上传</em>
+                            拖拽多个文件到此处或 <em>点击上传</em>
                         </div>
                         <template #tip>
                             <div class="el-upload__tip">
-                                支持 .md, .txt, .pdf, .json 格式，最大 10MB
+                                支持 .md, .txt, .pdf, .json 格式，每个文件最大 10MB，最多10个文件
                             </div>
                         </template>
                     </el-upload>
@@ -119,7 +119,7 @@ const emit = defineEmits<{
     'import': [data: {
         type: 'url' | 'file';
         url?: string;
-        file?: File;
+        files?: File[];
         name?: string;
         description?: string;
         tags?: string[];
@@ -138,7 +138,7 @@ const importType = ref<'url' | 'file'>('url');
 
 const formData = ref({
     url: '',
-    file: null as File | null,
+    files: [] as File[],
     name: '',
     description: '',
     tags: [] as string[]
@@ -156,8 +156,8 @@ const rules: FormRules = {
     file: [
         {
             validator: (rule, value, callback) => {
-                if (importType.value === 'file' && !formData.value.file) {
-                    callback(new Error('请选择文件'));
+                if (importType.value === 'file' && formData.value.files.length === 0) {
+                    callback(new Error('请至少选择一个文件'));
                 } else {
                     callback();
                 }
@@ -167,12 +167,14 @@ const rules: FormRules = {
     ]
 };
 
-const handleFileChange = (file: UploadFile) => {
-    formData.value.file = file.raw || null;
+const handleFileChange = (file: UploadFile, fileList: UploadFile[]) => {
+    // 收集所有文件的 raw File 对象
+    formData.value.files = fileList.map(f => f.raw).filter(f => f) as File[];
 };
 
-const handleFileRemove = () => {
-    formData.value.file = null;
+const handleFileRemove = (file: UploadFile, fileList: UploadFile[]) => {
+    // 更新文件列表
+    formData.value.files = fileList.map(f => f.raw).filter(f => f) as File[];
 };
 
 const handleImport = async () => {
@@ -191,7 +193,7 @@ const handleImport = async () => {
         if (importType.value === 'url') {
             importData.url = formData.value.url;
         } else {
-            importData.file = formData.value.file;
+            importData.files = formData.value.files;
         }
 
         emit('import', importData);
@@ -207,7 +209,7 @@ const handleClose = () => {
     }
     formData.value = {
         url: '',
-        file: null,
+        files: [],
         name: '',
         description: '',
         tags: []
@@ -218,7 +220,7 @@ const handleClose = () => {
 // 重置导入类型时清空相关字段
 watch(importType, () => {
     formData.value.url = '';
-    formData.value.file = null;
+    formData.value.files = [];
     if (uploadRef.value) {
         uploadRef.value.clearFiles();
     }
