@@ -1,6 +1,7 @@
 <template>
   <div class="agent-icon" :class="size">
     <span v-if="emoji" class="icon-emoji">{{ emoji }}</span>
+    <div v-else-if="svg" class="icon-svg" v-html="svg"></div>
     <el-icon v-else>
       <Avatar />
     </el-icon>
@@ -12,11 +13,13 @@ import { Avatar } from '@element-plus/icons-vue';
 
 interface Props {
   emoji?: string;
+  svg?: string;
   size?: 'small' | 'medium' | 'large';
 }
 
 withDefaults(defineProps<Props>(), {
   emoji: '',
+  svg: '',
   size: 'medium'
 });
 </script>
@@ -51,5 +54,19 @@ withDefaults(defineProps<Props>(), {
 
 .icon-emoji {
   line-height: 1;
+}
+
+.icon-svg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.icon-svg :deep(svg) {
+  width: 60%;
+  height: 60%;
+  fill: currentColor;
 }
 </style>
