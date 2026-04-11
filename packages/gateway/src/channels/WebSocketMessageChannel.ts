@@ -74,7 +74,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
     /**
      * 从 WebSocket 接收用户消息
-     * 前端通过 transport.request('messageChannel/fromWebUserMessage', [userMessage]) 调用
+     * 前端通过 transport.request('messageChannel/fromWebUserMessage', [userMessage, agentName?]) 调用
      * @param message 用户消息
      */
     public async fromWebUserMessage(message: string, agentName?: string): Promise<void> {
@@ -98,13 +98,14 @@ export class WebSocketMessageChannel implements IMessageChannel {
             messageId: `${this.sessionId}-${Date.now()}`
         };
 
-        // 通过消息引擎处理
-        try {
-            await this.agentRuntime?.run(session, this);
-        } catch (error) {
+        // 通过消息引擎处理（不等待完成，让处理在后台进行）
+        // 前端会通过 done() 回调判断对话是否结束
+        this.agentRuntime?.run(session, this).catch((error) => {
             this.logger?.error('[WebSocketChannel] Message processing error:', error);
-            await this.error(`Message processing failed: ${error instanceof Error ? error.message : String(error)}`);
-        }
+            this.error(`Message processing failed: ${error instanceof Error ? error.message : String(error)}`).catch(err => {
+                this.logger?.error('[WebSocketChannel] Failed to send error message:', err);
+            });
+        });
     }
 
     /**

@@ -6,10 +6,10 @@
     <div
       v-for="(msg, index) in displayMessages"
       :key="msg.id || index"
-      :class="['message-wrapper', msg.type === 'user' && msg.from !== 'agent' ? 'user' : 'agent']"
+      :class="['message-wrapper', getMessagePosition(msg)]"
     >
-      <!-- Agent Avatar (for assistant messages and agent-to-agent messages) -->
-      <div v-if="msg.type === 'assistant' || (msg.type === 'user' && msg.from === 'agent')" class="message-avatar">
+      <!-- Agent Avatar (for assistant messages and left-side agent-to-agent messages) -->
+      <div v-if="shouldShowAvatar(msg)" class="message-avatar">
         <AgentIcon :emoji="getAgentIcon(msg.from === 'agent' ? (msg.fromAgent || '') : (msg.agent || ''))" size="medium" />
       </div>
 
@@ -109,6 +109,51 @@ const selectMessage = (index: number) => {
 };
 
 /**
+ * 判断消息位置（左边 'agent' 或右边 'user'）
+ */
+const getMessagePosition = (msg: ChatMessage): 'user' | 'agent' => {
+  // 普通用户消息：显示在右边
+  if (msg.type === 'user' && msg.from !== 'agent') {
+    return 'user';
+  }
+
+  // Agent 间消息
+  if (msg.type === 'user' && msg.from === 'agent' && msg.fromAgent) {
+    // 调试日志
+    console.log('[MessageList] Agent-to-agent message:', {
+      fromAgent: msg.fromAgent,
+      toAgent: msg.agent,
+      content: msg.content,
+      currentAgent: props.currentAgent,
+      isGroupChat: props.isGroupChat,
+      shouldBeRight: !props.isGroupChat
+    });
+
+    // 在单独智能体对话模式下
+    if (!props.isGroupChat) {
+      return 'user';
+    }
+    // 其他情况（群聊或接收方）显示在左边
+    return 'agent';
+  }
+
+  // 助手消息：显示在左边
+  return 'agent';
+};
+
+/**
+ * 判断是否显示头像
+ */
+const shouldShowAvatar = (msg: ChatMessage): boolean => {
+  const position = getMessagePosition(msg);
+  // 只有左边的消息显示头像
+  if (position === 'agent') {
+    return msg.type === 'assistant' || (msg.type === 'user' && msg.from === 'agent');
+  }
+  return false;
+};
+
+/**
  * 获取消息发送者名称
  */
 const getMessageSender = (msg: ChatMessage) => {
@@ -116,7 +161,13 @@ const getMessageSender = (msg: ChatMessage) => {
     // 用户消息
     if (msg.from === 'agent' && msg.fromAgent) {
       // Agent 间消息
-      return msg.fromAgent;
+      if (props.isGroupChat) {
+        // 群聊模式：显示 "agentA 发送给 agentB"
+        return t('chat.agent_to_agent', { from: msg.fromAgent, to: msg.agent });
+      } else {
+        // 单独对话模式：只显示发送方名称
+        return msg.fromAgent;
+      }
     }
     return t('chat.message_type.user');
   } else if (msg.type === 'assistant') {

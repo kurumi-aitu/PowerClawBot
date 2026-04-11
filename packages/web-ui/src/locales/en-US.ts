@@ -70,7 +70,8 @@ export default {
             assistant: 'Assistant',
             error: 'Error',
             system: 'System'
-        }
+        },
+        agent_to_agent: '{from} to {to}'
     },
     agents: {
         title: 'Agent Management',

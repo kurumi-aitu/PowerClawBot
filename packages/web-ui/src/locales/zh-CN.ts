@@ -70,7 +70,8 @@ export default {
             assistant: '助手',
             error: '错误',
             system: '系统'
-        }
+        },
+        agent_to_agent: '{from} 发送给 {to}'
     },
     agents: {
         title: '智能体管理',

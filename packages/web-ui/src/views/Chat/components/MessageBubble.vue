@@ -4,7 +4,7 @@
     @click="$emit('select')"
   >
     <div class="message-header">
-      <span class="message-sender">{{ senderName }}</span>
+      <span :class="['message-sender', { 'agent-to-agent-sender': isAgentToAgentMessage }]">{{ senderName }}</span>
       <span class="message-time">{{ formatTime(message.timestamp) }}</span>
     </div>
     <div v-if="message.content" class="message-content" v-html="renderMarkdown(message.content)"></div>
@@ -72,6 +72,10 @@ const bubbleClass = computed(() => {
     return 'error';
   }
   return '';
+});
+
+const isAgentToAgentMessage = computed(() => {
+  return props.message.type === 'user' && props.message.from === 'agent' && props.message.fromAgent;
 });
 
 const renderMarkdown = (content: string) => {
@@ -155,6 +159,12 @@ const formatToolArgs = (args: any) => {
 .message-sender {
   font-weight: 600;
   font-size: 13px;
+}
+
+/* Agent-to-agent 消息名称加大字体 */
+.message-sender.agent-to-agent-sender {
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .message-bubble.user .message-sender {
