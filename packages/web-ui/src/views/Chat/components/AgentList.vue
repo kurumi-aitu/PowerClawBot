@@ -262,11 +262,19 @@ const formatTime = (timestamp: string): string => {
   text-overflow: ellipsis;
 }
 
+.agent-item.active .agent-name {
+  color: var(--el-color-primary);
+}
+
 .latest-time {
   font-size: 12px;
   color: var(--el-text-color-secondary);
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.agent-item.active .latest-time {
+  color: var(--el-color-primary);
 }
 
 .latest-message {

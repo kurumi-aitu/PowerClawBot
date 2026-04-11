@@ -119,15 +119,15 @@ const getMessagePosition = (msg: ChatMessage): 'user' | 'agent' => {
 
   // Agent 间消息
   if (msg.type === 'user' && msg.from === 'agent' && msg.fromAgent) {
-    // 调试日志
-    console.log('[MessageList] Agent-to-agent message:', {
-      fromAgent: msg.fromAgent,
-      toAgent: msg.agent,
-      content: msg.content,
-      currentAgent: props.currentAgent,
-      isGroupChat: props.isGroupChat,
-      shouldBeRight: !props.isGroupChat
-    });
+    // // 调试日志
+    // console.log('[MessageList] Agent-to-agent message:', {
+    //   fromAgent: msg.fromAgent,
+    //   toAgent: msg.agent,
+    //   content: msg.content,
+    //   currentAgent: props.currentAgent,
+    //   isGroupChat: props.isGroupChat,
+    //   shouldBeRight: !props.isGroupChat
+    // });
 
     // 在单独智能体对话模式下
     if (!props.isGroupChat) {

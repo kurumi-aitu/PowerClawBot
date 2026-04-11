@@ -163,14 +163,21 @@ export interface MCPClientConfig {
      * 是否使用 shell
      */
     shell?: boolean;
+    
     /**
      * 客户端名称
      */
     name: string;
+
     /**
      * 客户端描述
      */
     describe: string;
+
+    /**
+     * 环境变量
+     */
+    env?: Record<string, string>;
 }
 
 /**
