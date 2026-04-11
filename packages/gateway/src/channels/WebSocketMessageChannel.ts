@@ -394,14 +394,33 @@ export class WebSocketMessageChannel implements IMessageChannel {
     }
 
     /**
-     * 通知工具调用流程
+     * 工具调用前事件
      * @param agent 智能体
      * @param toolName 工具名称
-     * @param args 工具参数
-     * @param result 工具执行结果
+     * @param args 工具参数（已截断）
      */
-    public async toolCallMessage(agent: IAgent, toolName: string, args: any, result: string): Promise<void> {
-        await this.sendNotification('onWeb/toolCallMessage', agent.name, toolName, args, result);
+    public async toolCallBefore(agent: IAgent, toolName: string, args: string): Promise<void> {
+        await this.sendNotification('onWeb/toolCallBefore', agent.name, toolName, args);
+    }
+
+    /**
+     * 工具调用成功事件
+     * @param agent 智能体
+     * @param toolName 工具名称
+     * @param result 工具执行结果（已截断）
+     */
+    public async toolCallSuccess(agent: IAgent, toolName: string, result: string): Promise<void> {
+        await this.sendNotification('onWeb/toolCallSuccess', agent.name, toolName, result);
+    }
+
+    /**
+     * 工具调用失败事件
+     * @param agent 智能体
+     * @param toolName 工具名称
+     * @param error 错误信息（已截断）
+     */
+    public async toolCallFailed(agent: IAgent, toolName: string, error: string): Promise<void> {
+        await this.sendNotification('onWeb/toolCallFailed', agent.name, toolName, error);
     }
 
     // ==================== 私有辅助方法 ====================
