@@ -237,11 +237,29 @@ export const useChatStore = defineStore('chat', () => {
 
         // 处理用户消息确认（后端已接收）
         // 参数：from ('user' | 'agent'), message, agentName, fromAgentName
-        transport.registerHandleMethod('onWeb/userMessage', (from: 'user' | 'agent', message: string, agentName: string, fromAgentName?: string) => {
+        transport.registerHandleMethod('onWeb/userMessage', (from: 'user' | 'agent', message: string, agentName: string, fromAgentName?: string | null) => {
             console.log('[Chat] User message confirmed:', 'from:', from, 'message:', message, 'agent:', agentName, 'fromAgent:', fromAgentName);
 
-            // 查找最后一条用户类型的消息并更新其字段
-            if (agentName) {
+            // 将 null 转换为 undefined，保持类型一致性
+            const normalizedFromAgent = fromAgentName ?? undefined;
+
+            if (!agentName) return;
+
+            if (from === 'agent') {
+                // Agent 转发消息：创建新消息，不修改原有用户消息
+                const forwardMessage: ChatMessage = {
+                    id: `${sessionId.value}-${Date.now()}-forward`,
+                    type: 'user',
+                    content: message,
+                    agent: agentName,
+                    from: 'agent',
+                    fromAgent: normalizedFromAgent,
+                    timestamp: new Date().toISOString()
+                };
+                addMessage(forwardMessage);
+                console.log('[Chat] Added agent forward message:', { agent: agentName, fromAgent: normalizedFromAgent });
+            } else {
+                // 用户原始消息：查找并更新最后一条用户消息
                 let lastUserMessage: ChatMessage | null = null;
                 let lastTimestamp = 0;
 
@@ -249,7 +267,7 @@ export const useChatStore = defineStore('chat', () => {
                     const agentMessages = messages.value[agent];
                     for (let i = agentMessages.length - 1; i >= 0; i--) {
                         const msg = agentMessages[i];
-                        if (msg.type === 'user') {
+                        if (msg.type === 'user' && msg.from !== 'agent') {
                             const msgTime = new Date(msg.timestamp).getTime();
                             if (msgTime > lastTimestamp) {
                                 lastTimestamp = msgTime;
@@ -263,17 +281,17 @@ export const useChatStore = defineStore('chat', () => {
                 if (lastUserMessage) {
                     lastUserMessage.agent = agentName;
                     lastUserMessage.from = from;
-                    lastUserMessage.fromAgent = fromAgentName;
-                    console.log('[Chat] Updated user message:', { agent: agentName, from, fromAgent: fromAgentName });
+                    lastUserMessage.fromAgent = normalizedFromAgent;
+                    console.log('[Chat] Updated user message:', { agent: agentName, from, fromAgent: normalizedFromAgent });
                 }
+            }
 
-                // 确保该 agent 已添加到列表中
-                addAgent({ name: agentName, description: '' });
+            // 确保该 agent 已添加到列表中
+            addAgent({ name: agentName, description: '' });
 
-                // 如果有 fromAgent，也确保它在列表中
-                if (fromAgentName) {
-                    addAgent({ name: fromAgentName, description: '' });
-                }
+            // 如果有 fromAgent，也确保它在列表中
+            if (normalizedFromAgent) {
+                addAgent({ name: normalizedFromAgent, description: '' });
             }
         });
 
