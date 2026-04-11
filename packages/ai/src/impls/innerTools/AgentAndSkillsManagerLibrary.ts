@@ -3,6 +3,7 @@ import { standaloneService } from "@xyxandwxx/autofac";
 import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { fakeAgentToAsk } from "../utils/index.js";
 
 
 /**
@@ -232,7 +233,9 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     const knowledgeSlices = await this.knowledgeManager.queryKnowledges(query, knowledgeIds);
 
                     if (!knowledgeSlices || knowledgeSlices.length === 0) {
-                        throw new Error("未找到相关知识");
+                        // throw new Error("未找到相关知识");
+                        
+
                     }
                     this.logger.info(`查询到${knowledgeSlices.length}个知识库片段`);
 
@@ -242,11 +245,8 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     ).join('\n\n---\n\n');
 
 
-                    // 创建知识整理上下文的agent
-                    const knowledgeFilterAgent: IAgent = {
-                        name: 'knowledge_filter',
-                        describe: '从知识库中筛选与用户查询相关的片段',
-                        systemPrompt: `
+                    const knowledgeContent = await fakeAgentToAsk(
+                        `
 你是一个精准的知识筛选助手。你的任务是分析用户查询和知识库片段，找出与查询真正相关的片段。
 规则：
 1. 仔细分析用户查询的意图和关键词
@@ -254,24 +254,21 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
 3. 只保留直接相关或间接有用（提供背景信息）的片段
 4. 剔除完全无关的内容
 5. 尽量保留原文，不要改写
-
-## 知识库内容
+`,
+`
+# 知识内容如下: 
 ${slicesForAnalysis}
 
+主要任务 : 帮我提取出与查询的主题 \`${query}\` 相关的知识内容，剔除无关的消息。
 `,
-                    };
-
-                    // 创建临时上下文并运行知识整理agent
-                    const filterContext = context.forkEmptyContext();
-                    filterContext.agent = knowledgeFilterAgent;
-                    
-                    // 使用agentRuntime运行整理任务
-                    const agentRuntime = standaloneService.get<IAgentRuntime>(agentRuntimeId);
-                    const filterResult = await agentRuntime.runAgent(filterContext, query, context.agent);
+                        context,
+                        'knowledge_filter',
+                        '从知识库中筛选与用户查询相关的片段'
+                    );
 
                     return {
                         success: true,
-                        knowledgeContent: filterResult.content,
+                        knowledgeContent,
                     };
                 }
             ),
