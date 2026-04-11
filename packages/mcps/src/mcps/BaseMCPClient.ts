@@ -96,9 +96,10 @@ export abstract class BaseMCPClient implements MCPClient {
      * @returns 工具调用结果
      */
     async call(context : IAgentBuildMessageContext, name: string, args: Map<string, any>): Promise<any> {
+        const objectParam = Object.fromEntries(args);
         const response = await this.client.callTool({
             name,
-            arguments: args as any
+            arguments: objectParam as any
         });
         return response;
     }
