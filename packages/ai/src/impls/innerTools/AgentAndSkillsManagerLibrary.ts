@@ -697,7 +697,111 @@ ${slicesForAnalysis}
                 }
             ),
 
-            
+            // 给指定 skill 添加脚本文件
+            new AgentAndSkillsTool(
+                "addSkillScript",
+                "给指定技能添加脚本文件，会保存在技能的 scripts 目录下",
+                [
+                    { name: "skillName", type: "string", description: "技能名称", required: true },
+                    { name: "fileName", type: "string", description: "脚本文件名（如 test.js, utils.ts 等）", required: true },
+                    { name: "content", type: "string", description: "脚本文件内容", required: true }
+                ],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const skillName = args.get("skillName")?.trim();
+                    const fileName = args.get("fileName")?.trim();
+                    const content = args.get("content");
+
+                    // 验证参数
+                    if (!skillName) {
+                        throw new Error("技能名称(skillName)不能为空");
+                    }
+                    if (!fileName) {
+                        throw new Error("文件名(fileName)不能为空");
+                    }
+
+                    // 验证技能是否存在
+                    const existingSkill = await this.skillManager.getSkill(skillName).catch(() => null);
+                    if (!existingSkill) {
+                        throw new Error(`技能 '${skillName}' 不存在`);
+                    }
+
+                    // 验证文件名安全性（防止目录遍历攻击）
+                    if (fileName.includes("..") || fileName.includes("/") || fileName.includes("\\")) {
+                        throw new Error("文件名包含非法字符");
+                    }
+
+                    // 获取技能目录路径
+                    const skillDir = path.join((this.skillManager as any).config?.rootDir || "", "skills", skillName);
+                    const scriptsDir = path.join(skillDir, "scripts");
+
+                    // 确保 scripts 目录存在
+                    await fs.mkdir(scriptsDir, { recursive: true });
+
+                    // 写入脚本文件
+                    const filePath = path.join(scriptsDir, fileName);
+                    await fs.writeFile(filePath, content, "utf-8");
+
+                    return {
+                        success: true,
+                        message: `脚本文件 '${fileName}' 已添加到技能 '${skillName}'`,
+                        path: `scripts/${fileName}`
+                    };
+                }
+            ),
+
+            // 给指定 skill 添加资源文件
+            new AgentAndSkillsTool(
+                "addSkillResource",
+                "给指定技能添加资源文件，会保存在技能的 resources 目录下",
+                [
+                    { name: "skillName", type: "string", description: "技能名称", required: true },
+                    { name: "fileName", type: "string", description: "资源文件名（如 data.json, template.txt 等）", required: true },
+                    { name: "content", type: "string", description: "资源文件内容", required: true }
+                ],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const skillName = args.get("skillName")?.trim();
+                    const fileName = args.get("fileName")?.trim();
+                    const content = args.get("content");
+
+                    // 验证参数
+                    if (!skillName) {
+                        throw new Error("技能名称(skillName)不能为空");
+                    }
+                    if (!fileName) {
+                        throw new Error("文件名(fileName)不能为空");
+                    }
+
+                    // 验证技能是否存在
+                    const existingSkill = await this.skillManager.getSkill(skillName).catch(() => null);
+                    if (!existingSkill) {
+                        throw new Error(`技能 '${skillName}' 不存在`);
+                    }
+
+                    // 验证文件名安全性（防止目录遍历攻击）
+                    if (fileName.includes("..") || fileName.includes("/") || fileName.includes("\\")) {
+                        throw new Error("文件名包含非法字符");
+                    }
+
+                    // 获取技能目录路径
+                    const skillDir = path.join((this.skillManager as any).config?.rootDir || "", "skills", skillName);
+                    const resourcesDir = path.join(skillDir, "resources");
+
+                    // 确保 resources 目录存在
+                    await fs.mkdir(resourcesDir, { recursive: true });
+
+                    // 写入资源文件
+                    const filePath = path.join(resourcesDir, fileName);
+                    await fs.writeFile(filePath, content, "utf-8");
+
+                    return {
+                        success: true,
+                        message: `资源文件 '${fileName}' 已添加到技能 '${skillName}'`,
+                        path: `resources/${fileName}`
+                    };
+                }
+            )
         ];
     }
 
