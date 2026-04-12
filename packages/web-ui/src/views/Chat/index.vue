@@ -25,6 +25,7 @@
         :connection-error="chatStore.connectionError"
         @send="sendMessage"
         @new-conversation="startNewConversation"
+        @terminate="terminateConversation"
       />
     </div>
   </div>
@@ -101,6 +102,24 @@ const sendMessage = (content: string) => {
   // 群聊模式发送到 main agent
   const targetAgent = isGroupChat.value ? 'main' : selectedAgent.value;
   chatStore.sendMessage(content, targetAgent);
+};
+
+/**
+ * 终止当前对话
+ */
+const terminateConversation = async () => {
+  if (!chatStore.isConnected || !chatStore.isLoading) {
+    return;
+  }
+
+  try {
+    await chatStore.terminateSession();
+    ElMessage.info(t('chat.terminated'));
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : t('chat.terminate_failed');
+    ElMessage.error(errorMessage);
+    console.error('[Chat] Failed to terminate conversation:', error);
+  }
 };
 
 /**

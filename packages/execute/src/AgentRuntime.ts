@@ -57,9 +57,8 @@ export class AgentRuntime implements IAgentRuntime {
     /**
      * 命令消息处理函数
      */
-    @autoWired(commandMessageHandleId)  
+    @autoWired(commandMessageHandleId)
     private commandMessageHandle : IHandleCommandMessage | undefined;
-
 
     /**
      * 运行消息引擎
@@ -71,9 +70,13 @@ export class AgentRuntime implements IAgentRuntime {
         this.logger?.debug(`[MessageEngineContext] 开始运行消息引擎，sessionId: ${session.sessionId}, from: ${session.from}`);
 
         // 获取工作流上下文管理器
-        this.logger?.debug(`[MessageEngineContext] 开始创建工作流上下文`);
         const workflowContext : IWorkflowPromptContext = await this.workflowContextManager!.createContext(session, messageChannel);
-        this.logger?.debug(`[MessageEngineContext] 工作流上下文创建成功`);
+
+        // 注册终止回调 - 设置 workflowContext 的终止标志
+        messageChannel.registerOnTerminateSession(() => {
+            this.logger?.info(`[MessageEngineContext] 收到终止会话信号`);
+            workflowContext.terminated = true;
+        });
 
         const agentContext = await workflowContext.loadAgentContext(session.agentName);
 
@@ -83,6 +86,12 @@ export class AgentRuntime implements IAgentRuntime {
             // 执行智能体循环
             await this.runAgent(agentContext, session.newMessage);
         }
+
+        // 如果会话被终止，发送终止通知
+        if (workflowContext.terminated) {
+            await messageChannel.assistantMessage('\n\n> ⚠️ **对话已被用户终止**', agentContext.agent!);
+        }
+
         // 保存上下文
         this.logger?.debug(`[MessageEngineContext] 开始保存工作流上下文`);
         await this.workflowContextManager?.saveContext(workflowContext);
@@ -159,6 +168,12 @@ export class AgentRuntime implements IAgentRuntime {
 
             let loopCount = 0;
             while (true) {
+                // 检查是否被终止（从 workflowContext 获取标志）
+                if (agentContext.workflowPromptContext?.terminated) {
+                    this.logger?.info(`[MessageEngineContext] 对话循环被用户终止`);
+                    break;
+                }
+
                 loopCount++;
                 this.logger?.debug(`[MessageEngineContext] 开始第 ${loopCount} 次对话循环`);
 
@@ -178,8 +193,6 @@ export class AgentRuntime implements IAgentRuntime {
                     // this.logger?.debug(`[MessageEngineContext] 没有工具调用，退出对话循环`);
                     break;
                 }
-
-                // this.logger?.debug(`[MessageEngineContext] 存在工具调用，继续下一轮对话`);
             }
 
             return agentContext.messages[agentContext.messages.length - 1];
@@ -211,6 +224,12 @@ export class AgentRuntime implements IAgentRuntime {
             this.logger?.debug(`[MessageEngineContext] 开始执行工具调用，工具数量: ${assistant.toolCalls.length}`);
 
             for (let i = 0; i < assistant.toolCalls.length; i++) {
+                // 检查是否被终止（从 workflowContext 获取标志）
+                if (agentContext.workflowPromptContext?.terminated) {
+                    this.logger?.info(`[MessageEngineContext] 对话循环被用户终止`);
+                    break;
+                }
+
                 const toolCall = assistant.toolCalls[i];
                 try {
                     // 解析工具参数
@@ -278,7 +297,6 @@ export class AgentRuntime implements IAgentRuntime {
                     agentContext.appendErrorMessage(`工具 ${toolCall.name} 执行失败: ${errorMessage}`);
                 }
             }
-            this.logger?.debug(`[MessageEngineContext] 所有工具调用完成`);
             return true;
         }
         return false;

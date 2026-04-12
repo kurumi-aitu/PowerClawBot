@@ -193,6 +193,11 @@ export interface IWorkflowPromptContext {
     agentContexts: IAgentBuildMessageContext[];
 
     /**
+     * 是否终止当前会话（运行时标志，不持久化）
+     */
+    terminated?: boolean;
+
+    /**
      * 获取当前可以使用的智能体列表
      */
     getAgents(): IAgent[];

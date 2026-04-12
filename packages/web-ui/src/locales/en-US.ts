@@ -65,6 +65,9 @@ export default {
         creating_new_session: 'Creating new session...',
         new_session_created: 'New session created successfully',
         new_session_failed: 'Failed to create new session',
+        terminate: 'Terminate',
+        terminated: 'Conversation terminated',
+        terminate_failed: 'Failed to terminate conversation',
         message_type: {
             user: 'Me',
             assistant: 'Assistant',
@@ -123,7 +126,6 @@ export default {
         add_member: 'Add Member',
         remove_from_group: 'Remove from Group',
         remove_from_group_success: 'Removed from group',
-        select_agent: 'Select Agent',
         select_agent_placeholder: 'Please select an agent',
         no_available_agents: 'No available agents to add',
         add_member_success: 'Member added successfully',

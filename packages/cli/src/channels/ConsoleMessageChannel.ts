@@ -49,6 +49,15 @@ export class ConsoleMessageChannel implements IMessageChannel {
         }) as any);
         this.sessionId = Date.now().toString();
     }
+    toolCallBefore(agent: IAgent, toolName: string, args: string): Promise<void> {
+        throw new Error("Method not implemented.");
+    }
+    toolCallSuccess(agent: IAgent, toolName: string, result: string): Promise<void> {
+        throw new Error("Method not implemented.");
+    }
+    toolCallFailed(agent: IAgent, toolName: string, error: string): Promise<void> {
+        throw new Error("Method not implemented.");
+    }
     
 
     /**
@@ -351,6 +360,33 @@ export class ConsoleMessageChannel implements IMessageChannel {
             // 初始显示
             displayModels();
         });
+    }
+
+    /**
+     * 会话终止回调
+     */
+    private onTerminateSessionCallback: (() => void) | undefined;
+
+    /**
+     * 终止当前会话
+     */
+    public async terminateSession(): Promise<void> {
+        this.logger?.info(`[ConsoleMessageChannel] Terminating session: ${this.sessionId}`);
+
+        // 触发终止回调
+        if (this.onTerminateSessionCallback) {
+            this.onTerminateSessionCallback();
+        }
+
+        process.stdout.write(chalk.yellow('\n[系统] 当前对话已终止\n'));
+    }
+
+    /**
+     * 注册会话终止回调
+     * @param callback 当会话被终止时调用的回调函数
+     */
+    public registerOnTerminateSession(callback: () => void): void {
+        this.onTerminateSessionCallback = callback;
     }
 
     /**

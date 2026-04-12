@@ -65,6 +65,9 @@ export default {
         creating_new_session: '正在创建新会话...',
         new_session_created: '新会话创建成功',
         new_session_failed: '创建新会话失败',
+        terminate: '终止对话',
+        terminated: '对话已终止',
+        terminate_failed: '终止对话失败',
         message_type: {
             user: '我',
             assistant: '助手',
@@ -123,7 +126,6 @@ export default {
         add_member: '添加成员',
         remove_from_group: '从组中移除',
         remove_from_group_success: '已从组中移除',
-        select_agent: '选择智能体',
         select_agent_placeholder: '请选择智能体',
         no_available_agents: '没有可添加的智能体',
         add_member_success: '成员添加成功',

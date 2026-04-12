@@ -837,6 +837,28 @@ export const useChatStore = defineStore('chat', () => {
         }
     };
 
+    // ------------------ 终止会话 ------------------
+
+    /**
+     * 终止当前会话
+     * 发送终止信号到后端，停止当前的对话流程
+     */
+    const terminateSession = async () => {
+        if (!isConnected.value || !isAuthenticated) {
+            console.error('[Chat] Not connected or not authenticated');
+            return;
+        }
+
+        try {
+            console.log('[Chat] Terminating current session:', sessionId.value);
+            await transport!.request('onWeb/terminateSession', []);
+            console.log('[Chat] Session termination request sent');
+        } catch (error) {
+            console.error('[Chat] Failed to terminate session:', error);
+            throw error;
+        }
+    };
+
     // ------------------ 暴露的 API ------------------
 
     return {
@@ -863,6 +885,7 @@ export const useChatStore = defineStore('chat', () => {
         sendMessage,
         clearMessages,
         startNewSession,
+        terminateSession,
         addMessage,
         addAgent,
         setAgents,

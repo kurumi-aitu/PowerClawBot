@@ -10,7 +10,7 @@
       class="chat-input"
       :placeholder="t('chat.input_placeholder')"
       @keydown.ctrl.enter="handleSend"
-      :disabled="!isConnected || isLoading"
+      :disabled="!isConnected"
     />
     <div class="button-group">
       <el-button
@@ -22,14 +22,23 @@
         <span>{{ t('chat.new_conversation') }}</span>
       </el-button>
       <el-button
+        v-if="!isLoading"
         type="primary"
         class="send-btn"
         @click="handleSend"
-        :disabled="!isConnected || !inputMessage.trim() || isLoading"
-        :loading="isLoading"
+        :disabled="!isConnected || !inputMessage.trim()"
       >
         <el-icon><Promotion /></el-icon>
         <span>{{ t('chat.send') }}</span>
+      </el-button>
+      <el-button
+        v-else
+        type="danger"
+        class="send-btn"
+        @click="handleTerminate"
+      >
+        <el-icon><CircleClose /></el-icon>
+        <span>{{ t('chat.terminate') }}</span>
       </el-button>
     </div>
   </div>
@@ -38,7 +47,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { DocumentAdd, Promotion } from '@element-plus/icons-vue';
+import { DocumentAdd, Promotion, CircleClose } from '@element-plus/icons-vue';
 
 interface Props {
   isConnected: boolean;
@@ -51,6 +60,7 @@ defineProps<Props>();
 const emit = defineEmits<{
   send: [message: string];
   newConversation: [];
+  terminate: [];
 }>();
 
 const { t } = useI18n();
@@ -64,6 +74,10 @@ const handleSend = () => {
 
 const handleNewConversation = () => {
   emit('newConversation');
+};
+
+const handleTerminate = () => {
+  emit('terminate');
 };
 </script>
 

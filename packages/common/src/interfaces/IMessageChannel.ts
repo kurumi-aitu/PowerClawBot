@@ -66,5 +66,16 @@ export interface IMessageChannel {
      */
     toolCallFailed(agent: IAgent, toolName: string, error: string): Promise<void>;
 
+    /**
+     * 终止当前会话
+     */
+    terminateSession(): Promise<void>;
+
+    /**
+     * 注册会话终止回调
+     * @param callback 当会话被终止时调用的回调函数
+     */
+    registerOnTerminateSession(callback: () => void): void;
+
 }
 

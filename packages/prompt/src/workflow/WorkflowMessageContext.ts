@@ -57,6 +57,11 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
      */
     public agentContexts: IAgentBuildMessageContext[] = [];
 
+    /**
+     * 是否终止当前会话（运行时标志，不持久化）
+     */
+    public terminated?: boolean = false;
+
     constructor(
         @paramInject(skillManagerId) private skillManager: ISkillManager,
         @paramInject(toolsManagerId) private toolsManager: IToolsManager,

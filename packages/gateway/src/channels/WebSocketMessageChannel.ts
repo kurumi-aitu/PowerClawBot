@@ -67,6 +67,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
         this.transport.registerHandleMethodWithThis('messageChannel/auth', this.handleAuth, this);
         this.transport.registerHandleMethodWithThis('messageChannel/getSessionOverview', this.getSessionOverview, this);
         this.transport.registerHandleMethodWithThis('messageChannel/startNewSession', this.startNewSession, this);
+        this.transport.registerHandleMethodWithThis('onWeb/terminateSession', this.terminateSession, this);
         this.transport.showLog = false;
     }
 
@@ -561,5 +562,32 @@ export class WebSocketMessageChannel implements IMessageChannel {
      */
     public isActive(): boolean {
         return !this.transport.disposed;
+    }
+
+    // ==================== 会话终止 ====================
+
+    /**
+     * 会话终止回调
+     */
+    private onTerminateSessionCallback: (() => void) | undefined;
+
+    /**
+     * 终止当前会话
+     */
+    public async terminateSession(): Promise<void> {
+        this.logger?.info(`[WebSocketChannel] Terminating session: ${this.sessionId}`);
+
+        // 触发终止回调（通知 AgentRuntime 设置终止标志）
+        if (this.onTerminateSessionCallback) {
+            this.onTerminateSessionCallback();
+        }
+    }
+
+    /**
+     * 注册会话终止回调
+     * @param callback 当会话被终止时调用的回调函数
+     */
+    public registerOnTerminateSession(callback: () => void): void {
+        this.onTerminateSessionCallback = callback;
     }
 }
