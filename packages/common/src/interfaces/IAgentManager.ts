@@ -23,7 +23,7 @@ export interface IAgentManager {
     /**
      * 加载智能体
      */
-    getAgent(agentName : string): Promise<IAgent>;
+    getAgent(agentName : string): Promise<IAgent | undefined>;
 
     /**
      * 创建智能体

@@ -123,13 +123,15 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
             }
         } 
         // 创建新的智能体上下文
-        let agent: IAgent;
+        let agent: IAgent | undefined;
         if (agentName) {
             // 根据名称获取智能体
-            agent = await this.agentManager!.getAgent(agentName) || this.agentManager!.getAgent('main');
+            agent = await this.agentManager!.getAgent(agentName) || await  this.agentManager!.getAgent('main');
         } else {
             agent = await this.agentManager!.getAgent('main');
-            
+        }
+        if (!agent) {
+            throw new Error(`未找到智能体: ${agentName}`);
         }
 
         const agentContext = standaloneService.get<IAgentBuildMessageContext>(agentBuildMessageContextId);

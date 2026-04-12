@@ -57,3 +57,19 @@ export enum LogLevel {
 }
 
 
+
+/**
+ * 预处理函数调用状态
+ */
+export enum PreCallFunctionStatus {
+
+    /**
+     * 允许调用
+     */
+    Allow = 0,
+    /**
+     * 拒绝调用
+     */
+    Deny = 1,
+}
+

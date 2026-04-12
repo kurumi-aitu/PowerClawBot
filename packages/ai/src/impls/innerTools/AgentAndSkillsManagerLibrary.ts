@@ -124,10 +124,15 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 this,
                 async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
                     const agentName = args.get("agentName");
+                    
+                    const agent = await this.agentManager.getAgent(agentName);
+                    if (!agent) {
+                        throw new Error(`智能体 ${agentName} 不存在`);
+                    }
 
                     const agentContext = await context.workflowPromptContext?.loadAgentContext(agentName);
                     if (!agentContext) {
-                        return { success: false, message: `代理不存在: ${agentName}` };
+                        throw new Error(`智能体 ${agentName} 上下文不存在`);
                     }
                     return (await standaloneService.get<IAgentRuntime>(agentRuntimeId).runAgent(agentContext, args.get("message") as string, context.agent)).content;
                 }

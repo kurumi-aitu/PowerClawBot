@@ -119,11 +119,8 @@ export class AgentManager implements IAgentManager {
         }
     }
 
-    async getAgent(agentName: string): Promise<IAgent> {
+    async getAgent(agentName: string): Promise<IAgent | undefined> {
         const agent = this.agents.find(a => a.name === agentName);
-        if (!agent) {
-            throw new Error(`Agent not found: ${agentName}`);
-        }
         return agent;
     }
 
@@ -331,9 +328,13 @@ export class AgentManager implements IAgentManager {
         }
         const ags : IAgent[] = []
         await Promise.all(agent.subAgents.map(async (subAgentName) => {
-            const subAgent = await this.getAgent(subAgentName);
-            if(subAgent) {
-                ags.push(subAgent);
+            try{
+                const subAgent = await this.getAgent(subAgentName);
+                if(subAgent) {
+                    ags.push(subAgent);
+                }
+            } catch(error){
+                this.logger?.error(`获取子智能体 ${subAgentName} 时出错: ${error}`);
             }
         }))
         return ags;

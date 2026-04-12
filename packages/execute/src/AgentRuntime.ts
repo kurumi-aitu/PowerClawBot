@@ -112,9 +112,9 @@ export class AgentRuntime implements IAgentRuntime {
             const isHandleMessage = await this.commandMessageHandle?.onInputCommandMessage(userMessage, agentContext);
             return isHandleMessage || false;
         } catch (error) {
-            this.logger?.error(`[MessageEngineContext] 处理用户消息时出错: ${error}`);
+            this.logger?.error(`[MessageEngineContext] 处理用户命令消息时出错: ${error}`);
             // 发送错误消息到消息通道
-            await agentContext.messageChannel?.assistantMessage(`处理用户消息时出错: ${JSON.stringify(error)}`, agentContext.agent!);
+            await agentContext.messageChannel?.assistantMessage(`处理用户命令消息时出错: ${JSON.stringify(error)}`, agentContext.agent!);
             return true;
         }
     }
@@ -155,12 +155,11 @@ export class AgentRuntime implements IAgentRuntime {
         userMessage: string,
         fromAgent? : IAgent
     ): Promise<BaseMessage> {
+        const from = fromAgent ? 'agent' : 'user';
         try {
             // 获取模型
             const model : IModel = standaloneService.get(modelId);
             this.logger?.debug(`[MessageEngineContext] 添加用户消息: ${userMessage}`);
-
-            const from = fromAgent ? 'agent' : 'user';
             agentContext.appendMessage(new UserMessage(userMessage, undefined, from, fromAgent?.name));
 
             // 发送用户消息到消息通道
@@ -183,14 +182,12 @@ export class AgentRuntime implements IAgentRuntime {
                 // 调用模型进行单次对话
                 const assistant = await model.chat(agentContext);
                 agentContext.appendMessage(assistant);
-                // this.logger?.debug(`[MessageEngineContext] API调用完成，助手响应长度: ${assistant.content?.length || 0}`);
 
                 // 处理工具调用
                 // this.logger?.debug(`[MessageEngineContext] 检查是否有工具调用，工具数量: ${assistant.toolCalls?.length || 0}`);
                 const hasToolCalls = await this.callFunctions(agentContext, assistant);
                 agentContext.messageChannel?.onceDone(agentContext.agent!);
                 if (!hasToolCalls) {
-                    // this.logger?.debug(`[MessageEngineContext] 没有工具调用，退出对话循环`);
                     break;
                 }
             }
@@ -203,6 +200,11 @@ export class AgentRuntime implements IAgentRuntime {
             agentContext.appendErrorMessage(`处理用户消息时出错: ${errorMessage}`);
             // 发送错误消息到消息通道
             await agentContext.messageChannel?.assistantMessage(`处理用户消息时出错: ${JSON.stringify(error)}`, agentContext.agent!);
+            
+            // 如果来自智能体调用，则表明是工具调用需要抛出异常
+            if(from === 'agent') {
+                throw error;
+            }
             return new AssistantMessage(`处理用户消息时出错: ${JSON.stringify(error)}`);
         }
     }
