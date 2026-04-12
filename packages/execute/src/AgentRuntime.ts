@@ -71,7 +71,7 @@ export class AgentRuntime implements IAgentRuntime {
 
         // 获取工作流上下文管理器
         const workflowContext : IWorkflowPromptContext = await this.workflowContextManager!.createContext(session, messageChannel);
-
+        workflowContext.terminated = false;
         // 注册终止回调 - 设置 workflowContext 的终止标志
         messageChannel.registerOnTerminateSession(() => {
             this.logger?.info(`[MessageEngineContext] 收到终止会话信号`);
@@ -224,12 +224,6 @@ export class AgentRuntime implements IAgentRuntime {
             this.logger?.debug(`[MessageEngineContext] 开始执行工具调用，工具数量: ${assistant.toolCalls.length}`);
 
             for (let i = 0; i < assistant.toolCalls.length; i++) {
-                // 检查是否被终止（从 workflowContext 获取标志）
-                if (agentContext.workflowPromptContext?.terminated) {
-                    this.logger?.info(`[MessageEngineContext] 对话循环被用户终止`);
-                    break;
-                }
-
                 const toolCall = assistant.toolCalls[i];
                 try {
                     // 解析工具参数
