@@ -5,6 +5,7 @@
       :agents="chatStore.agents"
       :current-agent="selectedAgent"
       :messages="chatStore.messages"
+      :entry-agent-name="entryAgent"
       @select-agent="handleSelectAgent"
     />
 
@@ -17,6 +18,7 @@
         :is-group-chat="isGroupChat"
         :show-tool-call-log="chatStore.showToolCallLog"
         :is-loading="chatStore.isLoading"
+        :entry-agent="entryAgent"
       />
 
       <InputArea
@@ -51,8 +53,13 @@ const messageListRef = ref<InstanceType<typeof MessageList> | null>(null);
 // 当前选择的智能体（可以是 'group-chat' 或具体的 agent 名称）
 const selectedAgent = ref<string>('group-chat');
 
-// 是否为群聊模式
+// 是否为群聊模式（入口智能体也视为单聊模式，非群聊）
 const isGroupChat = computed(() => selectedAgent.value === 'group-chat');
+
+// 入口智能体（用户绑定的智能体，如果没有绑定则使用 'main'）
+const entryAgent = computed(() => {
+    return userStore.user?.agent || 'main';
+});
 
 /**
  * 监听认证错误码，自动跳转到登录页
@@ -92,6 +99,7 @@ const handleSelectAgent = (agent: string) => {
  * 发送消息
  * 群聊模式发送到 main agent
  * 单 agent 模式发送到当前选中的 agent
+ * 入口智能体模式发送到绑定的智能体
  */
 const sendMessage = (content: string) => {
   if (!chatStore.isConnected) {
@@ -99,9 +107,8 @@ const sendMessage = (content: string) => {
     return;
   }
 
-  // 群聊模式发送到 main agent
-  const targetAgent = isGroupChat.value ? 'main' : selectedAgent.value;
-  chatStore.sendMessage(content, targetAgent);
+  // 传入入口智能体（用户绑定的智能体）作为消息路由参数
+  chatStore.sendMessage(content);
 };
 
 /**

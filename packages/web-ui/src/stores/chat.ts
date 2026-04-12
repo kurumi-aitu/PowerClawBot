@@ -99,7 +99,7 @@ export const useChatStore = defineStore('chat', () => {
     const isLoading = ref(false); // 是否正在等待AI回复
     const connectionError = ref<string | null>(null);
     const authErrorCode = ref<AuthErrorCode | null>(null); // 认证错误码
-    const agents = ref<Agent[]>([{ name: 'main', description: 'Default agent' }]); // 当前会话的 agents 列表
+    const agents = ref<Agent[]>([]); // 当前会话的 agents 列表
     const sessionOverview = ref<SessionOverview | null>(null); // 当前会话概览数据
     const sessionOverviewLoading = ref(false); // 会话概览加载状态
     const showToolCallLog = ref<boolean>(true); // 是否展示工具调用日志
@@ -166,7 +166,8 @@ export const useChatStore = defineStore('chat', () => {
      * 清空 agents 列表，重置为只包含 main agent
      */
     const clearAgents = () => {
-        agents.value = [{ name: 'main', description: 'Default agent' }];
+        const user = useUserStore().user;
+        agents.value = [user && user?.agent ? { name : user.agent, description : '' } : { name: 'main', description: 'Default agent' }];
     };
 
     // ------------------ 计算属性 ------------------
@@ -692,15 +693,23 @@ export const useChatStore = defineStore('chat', () => {
         }
     };
 
+    /**
+     * 获取默认的 agent 名称
+     * @returns 默认智能体名称
+     */
+    const getDefaultAgent = () => {
+        return useUserStore().user?.agent || 'main';
+    };
+
     // ------------------ 发送消息 ------------------
 
     /**
      * 发送消息到指定的 agent
      * @param content 消息内容
-     * @param agent agent 名称，默认为 'main'
      * @param documents 附加文档列表（暂未使用）
      */
-    const sendMessage = async (content: string, agent: string = 'main', documents: unknown[] = []) => {
+    const sendMessage = async (content: string, documents: unknown[] = []) => {
+        const agent = getDefaultAgent();
         if (!isConnected.value || !isAuthenticated) {
             console.error('[Chat] Not connected or not authenticated');
             connectionError.value = '未连接或未认证，请先登录';
@@ -726,10 +735,9 @@ export const useChatStore = defineStore('chat', () => {
             isLoading.value = true;
             currentAgent.value = agent;
 
-            // 使用 transport 发送消息到后端
-            await transport!.request('messageChannel/fromWebUserMessage', [content.trim()]);
+            await transport!.request('messageChannel/fromWebUserMessage', [content.trim(), agent]);
 
-            console.log('[Chat] Message sent successfully');
+            // console.log('[Chat] Message sent successfully');
         } catch (error) {
             console.error('[Chat] Failed to send message:', error);
             connectionError.value = '发送消息失败: ' + (error as Error).message;
@@ -824,7 +832,7 @@ export const useChatStore = defineStore('chat', () => {
                 clearSessionOverview();
 
                 // 重置当前智能体为 main
-                currentAgent.value = 'main';
+                currentAgent.value = getDefaultAgent();
 
                 console.log('[Chat] New session started successfully, old session:', oldSessionId, 'new session:', sessionId.value);
             } else {

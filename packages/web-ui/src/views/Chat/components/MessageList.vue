@@ -45,6 +45,7 @@ interface Props {
   isGroupChat: boolean;
   showToolCallLog: boolean;
   isLoading: boolean;
+  entryAgent?: string;
 }
 
 const props = defineProps<Props>();
@@ -55,8 +56,19 @@ const messagesContainer = ref<HTMLElement | null>(null);
 const selectedMessageIndex = ref<number | null>(null);
 
 /**
+ * 获取实际显示的智能体名称（处理入口智能体映射）
+ */
+const getActualAgentName = (agentName: string): string => {
+  if (agentName === 'entry-agent' && props.entryAgent) {
+    return props.entryAgent;
+  }
+  return agentName;
+};
+
+/**
  * 根据当前选择的 agent 过滤消息
  * 群聊模式显示所有消息
+ * 入口智能体模式显示对应绑定智能体的消息
  */
 const displayMessages = computed(() => {
   if (props.isGroupChat) {
@@ -76,8 +88,9 @@ const displayMessages = computed(() => {
     });
     return allMsgs;
   } else {
-    // 单个 agent 模式：只显示该 agent 的消息
-    return props.messages[props.currentAgent] || [];
+    // 单个 agent 模式：只显示该 agent 的消息（处理入口智能体映射）
+    const actualAgent = getActualAgentName(props.currentAgent);
+    return props.messages[actualAgent] || [];
   }
 });
 
