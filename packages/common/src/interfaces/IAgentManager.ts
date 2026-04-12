@@ -1,6 +1,13 @@
 import { IAgent } from "./IAgent.js";
 import { ITools } from "./ITools.js";
 
+/**
+ * 智能体组数据结构
+ */
+export interface AgentGroup {
+    name: string;
+    members: string[];
+}
 
 export interface IAgentManager {
     /**
@@ -58,6 +65,50 @@ export interface IAgentManager {
      * @param agent 智能体名称或实例
      */
     getSubAgents(agent : string | IAgent) : Promise<IAgent[]>;
+
+    /**
+     * 获取所有智能体组
+     */
+    getGroups(): AgentGroup[];
+
+    /**
+     * 创建智能体组
+     * @param name 组名称
+     */
+    createGroup(name: string): Promise<AgentGroup>;
+
+    /**
+     * 删除智能体组
+     * @param name 组名称
+     */
+    deleteGroup(name: string): Promise<void>;
+
+    /**
+     * 修改组名称
+     * @param oldName 原组名称
+     * @param newName 新组名称
+     */
+    renameGroup(oldName: string, newName: string): Promise<AgentGroup>;
+
+    /**
+     * 添加成员到组
+     * @param groupName 组名称
+     * @param agentName 智能体名称
+     */
+    addMemberToGroup(groupName: string, agentName: string): Promise<AgentGroup>;
+
+    /**
+     * 从组中移除成员
+     * @param groupName 组名称
+     * @param agentName 智能体名称
+     */
+    removeMemberFromGroup(groupName: string, agentName: string): Promise<AgentGroup>;
+
+    /**
+     * 获取指定组的所有成员
+     * @param groupName 组名称
+     */
+    getGroupMembers(groupName: string): Promise<string[]>;
 
 }
 

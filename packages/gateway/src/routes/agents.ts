@@ -229,4 +229,251 @@ router.post('/:name/disable', async (req: Request, res: Response) => {
     }
 });
 
+// ============ 智能体组相关接口 ============
+
+/**
+ * 获取所有智能体组
+ */
+router.get('/groups/list', async (req: Request, res: Response) => {
+    try {
+        const groups = agentManager?.getGroups() || [];
+        res.json({
+            success: true,
+            data: groups
+        });
+    } catch (error) {
+        logger?.error('[AgentsRoute] Error getting groups:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to get groups'
+        });
+    }
+});
+
+/**
+ * 创建智能体组
+ */
+router.post('/groups/create', async (req: Request, res: Response) => {
+    try {
+        const { name } = req.body;
+
+        if (!name || typeof name !== 'string') {
+            res.status(400).json({
+                success: false,
+                error: 'Group name is required'
+            });
+            return;
+        }
+
+        const group = await agentManager?.createGroup(name);
+        res.status(201).json({
+            success: true,
+            message: 'Group created successfully',
+            data: group
+        });
+    } catch (error: any) {
+        logger?.error('[AgentsRoute] Error creating group:', error);
+
+        if (error?.message?.includes('已存在')) {
+            res.status(409).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        res.status(500).json({
+            success: false,
+            error: 'Failed to create group'
+        });
+    }
+});
+
+/**
+ * 删除智能体组
+ */
+router.delete('/groups/:name', async (req: Request, res: Response) => {
+    try {
+        const { name } = req.params;
+        await agentManager?.deleteGroup(name as string);
+
+        res.json({
+            success: true,
+            message: 'Group deleted successfully',
+            data: { name }
+        });
+    } catch (error: any) {
+        logger?.error('[AgentsRoute] Error deleting group:', error);
+
+        if (error?.message?.includes('not found')) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        res.status(500).json({
+            success: false,
+            error: 'Failed to delete group'
+        });
+    }
+});
+
+/**
+ * 修改组名称
+ */
+router.put('/groups/:name/rename', async (req: Request, res: Response) => {
+    try {
+        const { name } = req.params;
+        const { newName } = req.body;
+
+        if (!newName || typeof newName !== 'string') {
+            res.status(400).json({
+                success: false,
+                error: 'New name is required'
+            });
+            return;
+        }
+
+        const group = await agentManager?.renameGroup(name as string, newName);
+        res.json({
+            success: true,
+            message: 'Group renamed successfully',
+            data: group
+        });
+    } catch (error: any) {
+        logger?.error('[AgentsRoute] Error renaming group:', error);
+
+        if (error?.message?.includes('not found')) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        if (error?.message?.includes('已存在')) {
+            res.status(409).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        res.status(500).json({
+            success: false,
+            error: 'Failed to rename group'
+        });
+    }
+});
+
+/**
+ * 获取指定组的所有成员
+ */
+router.get('/groups/:name/members', async (req: Request, res: Response) => {
+    try {
+        const { name } = req.params;
+        const members = await agentManager?.getGroupMembers(name as string);
+        res.json({
+            success: true,
+            data: members
+        });
+    } catch (error: any) {
+        logger?.error('[AgentsRoute] Error getting group members:', error);
+
+        if (error?.message?.includes('not found')) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        res.status(500).json({
+            success: false,
+            error: 'Failed to get group members'
+        });
+    }
+});
+
+/**
+ * 添加成员到组
+ */
+router.post('/groups/:name/members', async (req: Request, res: Response) => {
+    try {
+        const { name } = req.params;
+        const { agentName } = req.body;
+
+        if (!agentName || typeof agentName !== 'string') {
+            res.status(400).json({
+                success: false,
+                error: 'Agent name is required'
+            });
+            return;
+        }
+
+        const group = await agentManager?.addMemberToGroup(name as string, agentName);
+        res.json({
+            success: true,
+            message: 'Member added to group successfully',
+            data: group
+        });
+    } catch (error: any) {
+        logger?.error('[AgentsRoute] Error adding member to group:', error);
+
+        if (error?.message?.includes('not found')) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        if (error?.message?.includes('已在')) {
+            res.status(409).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        res.status(500).json({
+            success: false,
+            error: 'Failed to add member to group'
+        });
+    }
+});
+
+/**
+ * 从组中移除成员
+ */
+router.delete('/groups/:name/members/:agentName', async (req: Request, res: Response) => {
+    try {
+        const { name, agentName } = req.params;
+        const group = await agentManager?.removeMemberFromGroup(name as string, agentName as string);
+
+        res.json({
+            success: true,
+            message: 'Member removed from group successfully',
+            data: group
+        });
+    } catch (error: any) {
+        logger?.error('[AgentsRoute] Error removing member from group:', error);
+
+        if (error?.message?.includes('not found')) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        res.status(500).json({
+            success: false,
+            error: 'Failed to remove member from group'
+        });
+    }
+});
+
 export default router;

@@ -1,7 +1,7 @@
 import { Agent } from "./Agent.js";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { IAgent, IAgentManager, ILogger, ISkillManager, IToolsManager, loggerId, PowerClawConfig, powerClawConfigId, skillManagerId, toolsManagerId } from "@xyxandwxx/common";
+import { IAgent, IAgentManager, ILogger, ISkillManager, IToolsManager, loggerId, PowerClawConfig, powerClawConfigId, skillManagerId, toolsManagerId, AgentGroup } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 
 export class AgentManager implements IAgentManager {
@@ -15,6 +15,10 @@ export class AgentManager implements IAgentManager {
      * 禁用的智能体名称列表（内存缓存）
      */
     public disabledAgents: string[] = [];
+    /**
+     * 智能体组列表
+     */
+    public groups: AgentGroup[] = [];
     /**
      * 配置
      */
@@ -67,13 +71,13 @@ export class AgentManager implements IAgentManager {
                 }
             }
 
-            // 读取 agents.json 配置文件，处理禁用的智能体
+            // 读取 agents.json 配置文件，处理禁用的智能体和组信息
             const agentsJsonPath = path.join(agentsDir, 'agents.json');
             try {
                 // 检查文件是否存在，不存在则创建
                 const fileExists = await fs.access(agentsJsonPath).then(() => true).catch(() => false);
                 if (!fileExists) {
-                    const emptyConfig = { disabledAgents: [] };
+                    const emptyConfig = { disabledAgents: [], groups: [] };
                     await fs.writeFile(agentsJsonPath, JSON.stringify(emptyConfig, null, 2), 'utf8');
                     this.logger?.info(`创建空配置文件: ${agentsJsonPath}`);
                 }
@@ -96,10 +100,19 @@ export class AgentManager implements IAgentManager {
                 } else {
                     this.disabledAgents = [];
                 }
+
+                // 加载组信息
+                if (agentsConfig.groups && Array.isArray(agentsConfig.groups)) {
+                    this.groups = [...agentsConfig.groups];
+                    this.logger?.info(`加载了 ${this.groups.length} 个智能体组`);
+                } else {
+                    this.groups = [];
+                }
             } catch (error) {
                 // 如果文件不存在或解析失败，不影响加载流程
                 this.logger?.info(`未找到或无法解析 agents.json: ${error}`);
                 this.disabledAgents = [];
+                this.groups = [];
             }
         } catch (error) {
             this.logger?.error('Failed to load agents:' + error);
@@ -325,5 +338,175 @@ export class AgentManager implements IAgentManager {
         }))
         return ags;
     }
-   
+
+    /**
+     * 获取所有智能体组
+     */
+    getGroups(): AgentGroup[] {
+        return [...this.groups];
+    }
+
+    /**
+     * 保存组信息到配置文件
+     */
+    private async saveGroups(): Promise<void> {
+        const agentsDir = path.join(this.config!.rootDir, 'agents');
+        const agentsJsonPath = path.join(agentsDir, 'agents.json');
+
+        // 读取现有配置
+        let config: any = {};
+        try {
+            const content = await fs.readFile(agentsJsonPath, 'utf8');
+            config = JSON.parse(content);
+        } catch (error) {
+            // 文件不存在或解析失败，使用空配置
+        }
+
+        // 更新组信息
+        config.groups = this.groups;
+
+        // 写回文件
+        await fs.writeFile(agentsJsonPath, JSON.stringify(config, null, 2), 'utf8');
+    }
+
+    /**
+     * 创建智能体组
+     * @param name 组名称
+     */
+    async createGroup(name: string): Promise<AgentGroup> {
+        return this.withLock(async () => {
+            // 检查组是否已存在
+            if (this.groups.some(g => g.name === name)) {
+                throw new Error(`组 ${name} 已存在`);
+            }
+
+            const group: AgentGroup = {
+                name,
+                members: []
+            };
+
+            this.groups.push(group);
+            await this.saveGroups();
+
+            this.logger?.info(`Group created: ${name}`);
+            return group;
+        });
+    }
+
+    /**
+     * 删除智能体组
+     * @param name 组名称
+     */
+    async deleteGroup(name: string): Promise<void> {
+        return this.withLock(async () => {
+            const index = this.groups.findIndex(g => g.name === name);
+            if (index === -1) {
+                throw new Error(`Group not found: ${name}`);
+            }
+
+            this.groups.splice(index, 1);
+            await this.saveGroups();
+
+            this.logger?.info(`Group deleted: ${name}`);
+        });
+    }
+
+    /**
+     * 修改组名称
+     * @param oldName 原组名称
+     * @param newName 新组名称
+     */
+    async renameGroup(oldName: string, newName: string): Promise<AgentGroup> {
+        return this.withLock(async () => {
+            // 检查组是否存在
+            const group = this.groups.find(g => g.name === oldName);
+            if (!group) {
+                throw new Error(`Group not found: ${oldName}`);
+            }
+
+            // 检查新名称是否已被使用
+            if (oldName !== newName && this.groups.some(g => g.name === newName)) {
+                throw new Error(`组 ${newName} 已存在`);
+            }
+
+            group.name = newName;
+            await this.saveGroups();
+
+            this.logger?.info(`Group renamed: ${oldName} -> ${newName}`);
+            return group;
+        });
+    }
+
+    /**
+     * 添加成员到组
+     * @param groupName 组名称
+     * @param agentName 智能体名称
+     */
+    async addMemberToGroup(groupName: string, agentName: string): Promise<AgentGroup> {
+        return this.withLock(async () => {
+            // 检查组是否存在
+            const group = this.groups.find(g => g.name === groupName);
+            if (!group) {
+                throw new Error(`Group not found: ${groupName}`);
+            }
+
+            // 检查智能体是否存在
+            const agent = this.agents.find(a => a.name === agentName);
+            if (!agent) {
+                throw new Error(`Agent not found: ${agentName}`);
+            }
+
+            // 检查是否已在组中
+            if (group.members.includes(agentName)) {
+                throw new Error(`Agent ${agentName} 已在组 ${groupName} 中`);
+            }
+
+            group.members.push(agentName);
+            await this.saveGroups();
+
+            this.logger?.info(`Agent ${agentName} added to group ${groupName}`);
+            return group;
+        });
+    }
+
+    /**
+     * 从组中移除成员
+     * @param groupName 组名称
+     * @param agentName 智能体名称
+     */
+    async removeMemberFromGroup(groupName: string, agentName: string): Promise<AgentGroup> {
+        return this.withLock(async () => {
+            // 检查组是否存在
+            const group = this.groups.find(g => g.name === groupName);
+            if (!group) {
+                throw new Error(`Group not found: ${groupName}`);
+            }
+
+            // 检查成员是否在组中
+            const memberIndex = group.members.indexOf(agentName);
+            if (memberIndex === -1) {
+                throw new Error(`Agent ${agentName} 不在组 ${groupName} 中`);
+            }
+
+            group.members.splice(memberIndex, 1);
+            await this.saveGroups();
+
+            this.logger?.info(`Agent ${agentName} removed from group ${groupName}`);
+            return group;
+        });
+    }
+
+    /**
+     * 获取指定组的所有成员
+     * @param groupName 组名称
+     */
+    async getGroupMembers(groupName: string): Promise<string[]> {
+        const group = this.groups.find(g => g.name === groupName);
+        if (!group) {
+            throw new Error(`Group not found: ${groupName}`);
+        }
+
+        return [...group.members];
+    }
+
 }

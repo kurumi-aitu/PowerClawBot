@@ -1,25 +1,22 @@
-import { BrowserWindow, app } from "electron";
-import path from "path";
+import { BrowserWindow as e, app as t } from "electron";
+import n from "path";
 //#region electron/main.ts
-function createWindow() {
-	const win = new BrowserWindow({
+function r() {
+	let t = new e({
 		width: 800,
 		height: 600,
 		webPreferences: {
-			nodeIntegration: true,
-			contextIsolation: false
+			nodeIntegration: !0,
+			contextIsolation: !1
 		}
 	});
-	if (process.env.VITE_DEV_SERVER_URL) win.loadURL(process.env.VITE_DEV_SERVER_URL);
-	else win.loadFile(path.resolve(__dirname, "../dist/index.html"));
+	process.env.VITE_DEV_SERVER_URL ? t.loadURL(process.env.VITE_DEV_SERVER_URL) : t.loadFile(n.resolve(__dirname, "../dist/index.html"));
 }
-app.whenReady().then(() => {
-	createWindow();
-	app.on("activate", () => {
-		if (BrowserWindow.getAllWindows().length === 0) createWindow();
+t.whenReady().then(() => {
+	r(), t.on("activate", () => {
+		e.getAllWindows().length === 0 && r();
 	});
-});
-app.on("window-all-closed", () => {
-	if (process.platform !== "darwin") app.quit();
+}), t.on("window-all-closed", () => {
+	process.platform !== "darwin" && t.quit();
 });
 //#endregion

@@ -4,37 +4,140 @@
     <div class="agents-sidebar">
       <div class="sidebar-header">
         <h3>{{ t('agents.list') }}</h3>
-        <el-button
-          type="primary"
-          size="small"
-          circle
-          @click="createNewAgent"
-        >
-          <el-icon><Plus /></el-icon>
-        </el-button>
+        <div class="header-actions">
+          <el-button
+            type="primary"
+            size="small"
+            circle
+            @click="createNewAgent"
+            :title="t('agents.create')"
+          >
+            <el-icon><Plus /></el-icon>
+          </el-button>
+          <el-button
+            size="small"
+            circle
+            @click="createGroup"
+            :title="t('agents.create_group')"
+          >
+            <el-icon><FolderAdd /></el-icon>
+          </el-button>
+        </div>
       </div>
 
       <el-scrollbar class="agents-list">
+        <!-- 组列表 -->
         <div
-          v-for="agent in agents"
-          :key="agent.name"
-          :class="['agent-item', { 'is-active': selectedAgent?.name === agent.name, 'is-disabled': agent.isEnabled === false }]"
-          @click="selectAgent(agent)"
+          v-for="group in groups"
+          :key="group.name"
+          class="agent-group"
+          :class="{ 'drag-over': dragOverGroup === group.name }"
+          @dragover.prevent="handleDragOver(group.name)"
+          @dragleave="handleDragLeave"
+          @drop.prevent="handleDrop(group.name)"
         >
-          <AgentIcon :emoji="agent.icon || '🤖'" size="medium" />
-          <div class="agent-item-info">
-            <span class="agent-item-name">{{ agent.name }}</span>
-            <el-tag v-if="agent.name === 'main'" size="small" type="success">
-              DEFAULT
-            </el-tag>
+          <div class="group-header" @click="toggleGroup(group.name)">
+            <div class="group-info">
+              <el-icon class="expand-icon" :class="{ 'is-expanded': expandedGroups.has(group.name) }">
+                <ArrowRight />
+              </el-icon>
+              <span class="group-name">{{ group.name }}</span>
+              <el-tag size="small" type="info">{{ group.members.length }}</el-tag>
+            </div>
+            <div class="group-actions" @click.stop>
+              <el-dropdown trigger="click">
+                <el-button size="small" circle>
+                  <el-icon><More /></el-icon>
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item @click="editGroupName(group.name)">
+                      <el-icon><Edit /></el-icon>
+                      {{ t('common.edit') }}
+                    </el-dropdown-item>
+                    <el-dropdown-item @click="showAddMemberDialog(group.name)">
+                      <el-icon><Plus /></el-icon>
+                      {{ t('agents.add_member') }}
+                    </el-dropdown-item>
+                    <el-dropdown-item divided @click="deleteGroup(group.name)">
+                      <el-icon><Delete /></el-icon>
+                      <span style="color: var(--el-color-danger)">{{ t('common.delete') }}</span>
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
           </div>
-          <el-switch
-            v-if="agent.name !== 'main'"
-            :model-value="agent.isEnabled !== false"
-            size="small"
-            @click.stop
-            @change="(value: boolean) => toggleAgentEnabled(agent.name, value)"
-          />
+
+          <!-- 组成员列表 -->
+          <div v-show="expandedGroups.has(group.name)" class="group-members">
+            <div
+              v-for="agent in getGroupAgents(group)"
+              :key="agent.name"
+              :class="['agent-item', 'group-member-item', { 'is-active': selectedAgent?.name === agent.name, 'is-disabled': agent.isEnabled === false }]"
+              @click="selectAgent(agent)"
+            >
+              <AgentIcon :emoji="agent.icon || '🤖'" size="small" />
+              <div class="agent-item-info">
+                <span class="agent-item-name">{{ agent.name }}</span>
+                <el-tag v-if="agent.name === 'main'" size="small" type="success">
+                  DEFAULT
+                </el-tag>
+              </div>
+              <div class="member-actions">
+                <el-switch
+                  v-if="agent.name !== 'main'"
+                  :model-value="agent.isEnabled !== false"
+                  size="small"
+                  @click.stop
+                  @change="(value: boolean) => toggleAgentEnabled(agent.name, value)"
+                />
+                <el-button
+                  size="small"
+                  type="danger"
+                  link
+                  @click.stop="removeAgentFromGroup(group.name, agent.name)"
+                  :title="t('agents.remove_from_group')"
+                >
+                  <el-icon><Close /></el-icon>
+                </el-button>
+              </div>
+            </div>
+            <div v-if="getGroupAgents(group).length === 0" class="empty-group-hint">
+              {{ t('agents.empty_group') }}
+            </div>
+          </div>
+        </div>
+
+        <!-- 未分组的智能体 -->
+        <div v-if="getUngroupedAgents.length > 0" class="ungrouped-section">
+          <div class="section-divider">
+            <span>{{ t('agents.ungrouped') }}</span>
+          </div>
+          <div
+            v-for="agent in getUngroupedAgents"
+            :key="agent.name"
+            :class="['agent-item', { 'is-active': selectedAgent?.name === agent.name, 'is-disabled': agent.isEnabled === false }]"
+            draggable="true"
+            @dragstart="handleDragStart(agent)"
+            @dragend="handleDragEnd"
+            @click="selectAgent(agent)"
+          >
+            <AgentIcon :emoji="agent.icon || '🤖'" size="medium" />
+            <div class="agent-item-info">
+              <span class="agent-item-name">{{ agent.name }}</span>
+              <el-tag v-if="agent.name === 'main'" size="small" type="success">
+                DEFAULT
+              </el-tag>
+            </div>
+            <el-switch
+              v-if="agent.name !== 'main'"
+              :model-value="agent.isEnabled !== false"
+              size="small"
+              @click.stop
+              @change="(value: boolean) => toggleAgentEnabled(agent.name, value)"
+            />
+          </div>
         </div>
       </el-scrollbar>
     </div>
@@ -419,6 +522,66 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- Group Dialog -->
+    <el-dialog
+      v-model="groupDialogVisible"
+      :title="isEditingGroup ? t('agents.edit_group') : t('agents.create_group')"
+      width="400px"
+      :close-on-click-modal="false"
+    >
+      <el-form :model="groupForm" label-width="80px">
+        <el-form-item :label="t('agents.group_name')">
+          <el-input
+            v-model="groupForm.name"
+            :placeholder="t('agents.group_name_placeholder')"
+          />
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="groupDialogVisible = false">
+          {{ t('common.cancel') }}
+        </el-button>
+        <el-button type="primary" @click="saveGroup">
+          {{ t('common.save') }}
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- Add Member Dialog -->
+    <el-dialog
+      v-model="addMemberDialogVisible"
+      :title="t('agents.add_member')"
+      width="400px"
+      :close-on-click-modal="false"
+    >
+      <el-form :model="addMemberForm" label-width="80px">
+        <el-form-item :label="t('agents.select_agent')">
+          <el-select
+            v-model="addMemberForm.agentName"
+            :placeholder="t('agents.select_agent_placeholder')"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="agent in availableAgentsForGroup"
+              :key="agent.name"
+              :label="agent.name"
+              :value="agent.name"
+            />
+          </el-select>
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="addMemberDialogVisible = false">
+          {{ t('common.cancel') }}
+        </el-button>
+        <el-button type="primary" @click="confirmAddMember">
+          {{ t('common.confirm') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -427,14 +590,15 @@ import { ref, onMounted, computed, watch, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Reading, Search
+  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Reading, Search,
+  FolderAdd, ArrowRight, More, Close
 } from '@element-plus/icons-vue';
-import { agentsApi } from '../../api/agents.js';
+import { agentsApi, agentGroupsApi } from '../../api/agents.js';
 import { skillsApi } from '../../api/skills.js';
 import { toolsApi } from '../../api/tools.js';
 import { configApi } from '../../api/config.js';
 import { knowledgeApi } from '../../api/knowledge.js';
-import type { IAgent, IAgentManager, ISkill, ISkillManager, ITools, IToolsManager, UseModelContext, IKnowledgeMate } from '@xyxandwxx/common';
+import type { IAgent, IAgentManager, ISkill, ISkillManager, ITools, IToolsManager, UseModelContext, IKnowledgeMate, AgentGroup } from '@xyxandwxx/common';
 import AgentIcon from '../../components/AgentIcon.vue';
 import ConfigCard from '../../components/ConfigCard.vue';
 import MarkdownEditor from '../../components/MarkdownEditor.vue';
@@ -444,11 +608,75 @@ const Tools = ToolsIcon;
 const { t } = useI18n();
 
 const agents = ref<IAgent[]>([]);
+const groups = ref<AgentGroup[]>([]);
+const expandedGroups = ref<Set<string>>(new Set());
 const selectedAgent = ref<IAgent | null>(null);
 const activeTab = ref('role');
 const basicInfoDialogVisible = ref(false);
 const isCreating = ref(false);
 const saving = ref(false);
+const groupDialogVisible = ref(false);
+const groupForm = ref({ name: '' });
+const isEditingGroup = ref(false);
+const editingGroupName = ref('');
+
+// 添加成员对话框
+const addMemberDialogVisible = ref(false);
+const addMemberForm = ref({ groupName: '', agentName: '' });
+const availableAgentsForGroup = ref<IAgent[]>([]);
+
+// 拖拽状态
+const draggedAgent = ref<IAgent | null>(null);
+const dragOverGroup = ref<string | null>(null);
+
+// 处理拖拽开始
+const handleDragStart = (agent: IAgent) => {
+  draggedAgent.value = agent;
+};
+
+// 处理拖拽结束
+const handleDragEnd = () => {
+  draggedAgent.value = null;
+  dragOverGroup.value = null;
+};
+
+// 处理拖拽经过组
+const handleDragOver = (groupName: string) => {
+  dragOverGroup.value = groupName;
+};
+
+// 处理拖拽离开组
+const handleDragLeave = () => {
+  dragOverGroup.value = null;
+};
+
+// 处理放置到组
+const handleDrop = async (groupName: string) => {
+  if (!draggedAgent.value) return;
+
+  const group = groups.value.find(g => g.name === groupName);
+  if (!group) return;
+
+  // 检查是否已在组中
+  if (group.members.includes(draggedAgent.value.name)) {
+    ElMessage.info(t('agents.already_in_group'));
+    return;
+  }
+
+  try {
+    const res = await agentGroupsApi.addMember(groupName, draggedAgent.value.name);
+    if (res.success) {
+      ElMessage.success(t('agents.add_member_success'));
+      await loadAgents();
+    }
+  } catch (error) {
+    console.error('Failed to add member via drag:', error);
+    ElMessage.error(t('common.error'));
+  } finally {
+    draggedAgent.value = null;
+    dragOverGroup.value = null;
+  }
+};
 
 const availableSkills = ref<ISkill[]>([]);
 const availableTools = ref<ITools[]>([]);
@@ -496,12 +724,28 @@ onMounted(async () => {
 
 const loadAgents = async () => {
   try {
-    const res = await agentsApi.getAll();
-    if (res.success && res.data) {
-      agents.value = res.data;
+    const [agentsRes, groupsRes] = await Promise.all([
+      agentsApi.getAll(),
+      agentGroupsApi.getAll()
+    ]);
+
+    if (agentsRes.success && agentsRes.data) {
+      agents.value = agentsRes.data;
       if (agents.value.length > 0 && !selectedAgent.value) {
-        selectAgent(agents.value[0]);
+        // 默认选择第一个不在组中的智能体或第一个智能体
+        const firstUngroupedAgent = getUngroupedAgents.value[0];
+        if (firstUngroupedAgent) {
+          selectAgent(firstUngroupedAgent);
+        } else {
+          selectAgent(agents.value[0]);
+        }
       }
+    }
+
+    if (groupsRes.success && groupsRes.data) {
+      groups.value = groupsRes.data;
+      // 默认展开所有组
+      expandedGroups.value = new Set(groups.value.map(g => g.name));
     }
   } catch (error) {
     console.error('Failed to load agents:', error);
@@ -640,6 +884,20 @@ const toggleKnowledge = (knowledgeId: string, enabled: boolean) => {
 const availableSubAgents = computed(() => {
   if (!selectedAgent.value) return [];
   return agents.value.filter(agent => agent.name !== selectedAgent.value?.name);
+});
+
+// 获取所有已分组智能体的名称集合
+const groupedAgentNames = computed(() => {
+  const names = new Set<string>();
+  groups.value.forEach(group => {
+    group.members.forEach(member => names.add(member));
+  });
+  return names;
+});
+
+// 获取未分组的智能体
+const getUngroupedAgents = computed(() => {
+  return agents.value.filter(agent => !groupedAgentNames.value.has(agent.name));
 });
 
 // 过滤知识库（根据搜索词）
@@ -812,6 +1070,150 @@ const toggleAgentEnabled = async (name: string, enabled: boolean) => {
   }
 };
 
+// ============ 组相关方法 ============
+
+// 切换组展开状态
+const toggleGroup = (groupName: string) => {
+  if (expandedGroups.value.has(groupName)) {
+    expandedGroups.value.delete(groupName);
+  } else {
+    expandedGroups.value.add(groupName);
+  }
+};
+
+// 获取组内的智能体列表
+const getGroupAgents = (group: AgentGroup) => {
+  return agents.value.filter(agent => group.members.includes(agent.name));
+};
+
+// 创建组
+const createGroup = () => {
+  isEditingGroup.value = false;
+  editingGroupName.value = '';
+  groupForm.value = { name: '' };
+  groupDialogVisible.value = true;
+};
+
+// 编辑组名
+const editGroupName = (groupName: string) => {
+  isEditingGroup.value = true;
+  editingGroupName.value = groupName;
+  groupForm.value = { name: groupName };
+  groupDialogVisible.value = true;
+};
+
+// 保存组
+const saveGroup = async () => {
+  if (!groupForm.value.name.trim()) {
+    ElMessage.warning(t('agents.group_name_required'));
+    return;
+  }
+
+  try {
+    if (isEditingGroup.value) {
+      const res = await agentGroupsApi.rename(editingGroupName.value, groupForm.value.name.trim());
+      if (res.success) {
+        ElMessage.success(t('common.save_success'));
+        groupDialogVisible.value = false;
+        await loadAgents();
+      }
+    } else {
+      const res = await agentGroupsApi.create(groupForm.value.name.trim());
+      if (res.success) {
+        ElMessage.success(t('common.create_success'));
+        groupDialogVisible.value = false;
+        await loadAgents();
+      }
+    }
+  } catch (error: any) {
+    console.error('Failed to save group:', error);
+    ElMessage.error(error?.response?.data?.error || t('common.error'));
+  }
+};
+
+// 删除组
+const deleteGroup = async (groupName: string) => {
+  try {
+    await ElMessageBox.confirm(
+      t('agents.delete_group_confirm', { name: groupName }),
+      t('common.warning'),
+      {
+        confirmButtonText: t('common.confirm'),
+        cancelButtonText: t('common.cancel'),
+        type: 'warning'
+      }
+    );
+
+    const res = await agentGroupsApi.delete(groupName);
+    if (res.success) {
+      ElMessage.success(t('common.delete_success'));
+      await loadAgents();
+    }
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('Failed to delete group:', error);
+      ElMessage.error(t('common.error'));
+    }
+  }
+};
+
+// 从组中移除成员
+const removeAgentFromGroup = async (groupName: string, agentName: string) => {
+  try {
+    const res = await agentGroupsApi.removeMember(groupName, agentName);
+    if (res.success) {
+      ElMessage.success(t('agents.remove_from_group_success'));
+      await loadAgents();
+    }
+  } catch (error) {
+    console.error('Failed to remove agent from group:', error);
+    ElMessage.error(t('common.error'));
+  }
+};
+
+// 添加成员到组
+const showAddMemberDialog = (groupName: string) => {
+  // 获取未在该组中的智能体
+  const group = groups.value.find(g => g.name === groupName);
+  if (!group) return;
+
+  const availableAgents = agents.value.filter(
+    agent => !group.members.includes(agent.name)
+  );
+
+  if (availableAgents.length === 0) {
+    ElMessage.info(t('agents.no_available_agents'));
+    return;
+  }
+
+  availableAgentsForGroup.value = availableAgents;
+  addMemberForm.value = { groupName, agentName: '' };
+  addMemberDialogVisible.value = true;
+};
+
+// 确认添加成员
+const confirmAddMember = async () => {
+  if (!addMemberForm.value.agentName) {
+    ElMessage.warning(t('agents.select_agent_placeholder'));
+    return;
+  }
+
+  try {
+    const res = await agentGroupsApi.addMember(
+      addMemberForm.value.groupName,
+      addMemberForm.value.agentName
+    );
+    if (res.success) {
+      ElMessage.success(t('agents.add_member_success'));
+      addMemberDialogVisible.value = false;
+      await loadAgents();
+    }
+  } catch (error) {
+    console.error('Failed to add member:', error);
+    ElMessage.error(t('common.error'));
+  }
+};
+
 // 监听资源加载完成后更新映射
 watch([availableSkills, availableTools, configuredModels, availableKnowledge, availableSubAgents], () => {
   if (selectedAgent.value) {
@@ -849,9 +1251,125 @@ watch([availableSkills, availableTools, configuredModels, availableKnowledge, av
   font-weight: 600;
 }
 
+.header-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .agents-list {
   flex: 1;
   padding: 12px;
+}
+
+/* 智能体组样式 */
+.agent-group {
+  margin-bottom: 8px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  transition: all 0.2s ease;
+}
+
+.agent-group.drag-over {
+  border-color: var(--el-color-primary);
+  background-color: var(--el-color-primary-light-9);
+}
+
+.agent-group.drag-over .group-header {
+  background-color: var(--el-color-primary-light-8);
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background-color: var(--el-fill-color-light);
+}
+
+.group-header:hover {
+  background-color: var(--el-fill-color);
+}
+
+.group-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.expand-icon {
+  transition: transform 0.2s ease;
+  font-size: 14px;
+  color: var(--el-text-color-secondary);
+}
+
+.expand-icon.is-expanded {
+  transform: rotate(90deg);
+}
+
+.group-name {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+}
+
+.group-actions {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.group-header:hover .group-actions {
+  opacity: 1;
+}
+
+.group-members {
+  padding-left: 16px;
+  padding-top: 4px;
+}
+
+.group-member-item {
+  padding: 8px 12px;
+  margin-bottom: 4px;
+}
+
+.empty-group-hint {
+  padding: 12px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.ungrouped-section {
+  margin-top: 16px;
+}
+
+.section-divider {
+  display: flex;
+  align-items: center;
+  margin: 16px 0 12px 0;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+
+.section-divider::before,
+.section-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background-color: var(--el-border-color);
+}
+
+.section-divider span {
+  padding: 0 12px;
+}
+
+.member-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .agent-item {
