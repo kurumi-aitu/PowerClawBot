@@ -333,6 +333,15 @@ ${knowledgeInfos.map(info => `| ${info.id || ''} | ${info.name || ''} | ${info.t
 ## 提示
 - 你可以在[专用工作目录](${agentContext.workspaceDir}) 中增删改文件, 所有临时文件都必须在该目录下。
 `;
+
+        const currentLoadedSkill = agentContext.skill;
+        if(currentLoadedSkill) {
+            prompt += `
+## 当前技能
+${currentLoadedSkill.prompt}
+`;
+        }
+
         return prompt;
     }
     

@@ -60,6 +60,11 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
     public loadSkill: ITools;
 
     /**
+     * 特殊工具：卸载技能
+     */
+    public unloadSkill: ITools;
+
+    /**
      * 特殊工具：加载技能资源
      */
     public loadSkillResource: ITools;
@@ -105,6 +110,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
         this.loadAgentKnowledge = specialTools.loadAgentKnowledge;
         this.saveToMemory = specialTools.saveToMemory;
         this.loadMemoryIndex = specialTools.loadMemoryIndex;
+        this.unloadSkill = specialTools.unloadSkill;
         this.tools = this.initializeTools();
     }
 
@@ -160,7 +166,19 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     return { success: true, message: `技能加载成功: ${skillName}` };
                 }
             ),
-
+            unloadSkill : new AgentAndSkillsTool(
+                "unloadSkill",
+                "卸载当前上下文中的技能，使技能不可用",
+                [],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    if (!context.skill) {
+                        return { success: true, message: "当前上下文中没有加载技能" };
+                    }
+                    context.skill = undefined;
+                    return { success: true, message: "技能卸载成功" };
+                }
+            ),
             // 加载技能资源工具
             loadSkillResource: new AgentAndSkillsTool(
                 "loadSkillResource",

@@ -363,9 +363,10 @@ export class ToolsManager implements IToolsManager {
             }))
         }
         
-        // 如果有技能列表
+        // 如果有技能列表，添加加载和卸载技能的工具
         if(agent.skills && agent.skills.length > 0) {
             targetTools.push(this.agentAndSkillsLib!.loadSkill);
+            targetTools.push(this.agentAndSkillsLib!.unloadSkill);
             targetTools.push(this.agentAndSkillsLib!.loadSkillResource);
             targetTools.push(this.agentAndSkillsLib!.loadSkillScript);
         }
