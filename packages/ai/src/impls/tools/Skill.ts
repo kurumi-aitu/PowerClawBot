@@ -89,24 +89,53 @@ export class Skill implements ISkill {
      * @param path 资源路径
      * @returns 资源内容
      */
-    public async loadResource(path: string): Promise<string> {
-        // todo 
+    public async loadResource(resourcePath: string): Promise<string> {
+        return await this.loadFileWithFallback(resourcePath, 'resources');
     }
      /**
       * 加载脚本
       * @param path 脚本路径
       * @returns 脚本内容
       */
-     public async loadScript(path: string): Promise<string> {
-        // todo 
+     public async loadScript(scriptPath: string): Promise<string> {
+        return await this.loadFileWithFallback(scriptPath, 'scripts');
     }
     /**
      * 加载数据
      * @param path 数据路径
      * @returns 数据内容
      */
-    public async loadData(path: string): Promise<string> {
-        // todo 
+    public async loadData(dataPath: string): Promise<string> {
+        return await this.loadFileWithFallback(dataPath, 'datas');
+    }
+
+    /**
+     * 按照优先级加载文件
+     * @param filePath 文件路径
+     * @param subDir 子目录名称
+     * @returns 文件内容
+     */
+    private async loadFileWithFallback(filePath: string, subDir: string): Promise<string> {
+        const candidatePaths = [
+            // 1. 尝试使用绝对路径
+            filePath,
+            // 2. 尝试使用 this.baseDir / path 相对路径
+            path.join(this.baseDir, filePath),
+            // 3. 尝试 this.baseDir / subDir / path
+            path.join(this.baseDir, subDir, filePath)
+        ];
+
+        for (const candidatePath of candidatePaths) {
+            try {
+                const content = await fs.readFile(candidatePath, 'utf-8');
+                return content;
+            } catch (error) {
+                // 文件不存在或无法读取，继续尝试下一个路径
+                continue;
+            }
+        }
+
+        throw new Error(`无法找到文件: ${filePath}，已尝试路径: ${candidatePaths.join(', ')}`);
     }
     
 }
