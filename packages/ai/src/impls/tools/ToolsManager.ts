@@ -266,12 +266,8 @@ export class ToolsManager implements IToolsManager {
     /**
      * 加载工具
      */
-    async getTool(toolName: string): Promise<ITools> {
-        const tool = this.tools.find(t => t.name === toolName);
-        if (!tool) {
-            throw new Error(`未找到工具: ${toolName}`);
-        }
-        return tool;
+    async getTool(toolName: string): Promise<ITools | undefined> {
+        return this.tools.find(t => t.name === toolName);
     }
 
     getEnabledTools(): ITools[] {
@@ -286,6 +282,9 @@ export class ToolsManager implements IToolsManager {
      */
     public async executeTool(context: IAgentBuildMessageContext, toolName: string, args: Map<string, any>): Promise<string> {
         const tool = await this.getTool(toolName);
+        if (!tool) {
+            throw new Error(`未找到工具: ${toolName}`);
+        }
         return tool.execute(context, args);
     }
 

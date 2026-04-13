@@ -248,6 +248,23 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                         return { success: false, message: `文件复制失败: ${error.message}` };
                     }
                 }
+            ),
+
+            new FileOperatorTool(
+                "readFile",
+                "读取文件内容，可以指定编码",
+                [
+                    { name: "filePath", type: "string", description: "文件路径", required: true },
+                    { name: "encoding", type: "string", description: "文件编码", required: false, default: "utf-8", enum: ["utf-8", "ascii", "base64", "latin1"] }
+                ],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const filePath = args.get("filePath");
+                    const encoding = args.get("encoding") || "utf-8";
+
+                    const content = await fs.readFile(filePath, { encoding: encoding as BufferEncoding });
+                    return { success: true, message: `文件读取成功: ${filePath}`, content };
+                }
             )
         ];
     }

@@ -25,7 +25,7 @@ export interface IToolsManager {
     /**
      * 加载工具
      */
-    getTool(toolName : string): Promise<ITools>;
+    getTool(toolName : string): Promise<ITools | undefined>;
 
     /**
      * 执行工具

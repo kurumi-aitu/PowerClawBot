@@ -52,17 +52,15 @@ router.post('/register', [
             return;
         }
 
-        // 检查用户名是否已存在
-        try {
-            await userManager.getUser(username);
+        // 检查用户名是否已存在        
+        const existingUser = await userManager.getUser(username);
+        if (existingUser) {
             res.status(409).json({
                 success: false,
                 error: 'Username already exists'
             });
             return;
-        } catch {
-            // 用户不存在，继续注册
-        }
+        }   
 
         // 创建新用户
         const newUser = await userManager.createUser({

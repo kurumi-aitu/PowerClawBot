@@ -452,6 +452,25 @@ importers:
         specifier: ^1.8.15
         version: 1.8.16
 
+  packages/memory:
+    dependencies:
+      '@xyxandwxx/autofac':
+        specifier: latest
+        version: 0.0.2
+      '@xyxandwxx/common':
+        specifier: workspace:*
+        version: link:../common
+    devDependencies:
+      '@types/node':
+        specifier: ^25.5.0
+        version: 25.5.2
+      tsc-alias:
+        specifier: ^1.8.15
+        version: 1.8.16
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/node-manager:
     dependencies:
       adm-zip:

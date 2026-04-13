@@ -84,14 +84,29 @@ export class Skill implements ISkill {
         }
     }
 
-    loadResource(path: string): Promise<string> {
-        throw new Error("Method not implemented.");
+    /**
+     * 加载资源
+     * @param path 资源路径
+     * @returns 资源内容
+     */
+    public async loadResource(path: string): Promise<string> {
+        // todo 
     }
-    loadScript(path: string): Promise<string> {
-        throw new Error("Method not implemented.");
+     /**
+      * 加载脚本
+      * @param path 脚本路径
+      * @returns 脚本内容
+      */
+     public async loadScript(path: string): Promise<string> {
+        // todo 
     }
-    loadData(path: string): Promise<string> {
-        throw new Error("Method not implemented.");
+    /**
+     * 加载数据
+     * @param path 数据路径
+     * @returns 数据内容
+     */
+    public async loadData(path: string): Promise<string> {
+        // todo 
     }
     
 }

@@ -16,6 +16,8 @@ export * from './interfaces/ITools.js';
 export * from './interfaces/IToolsManager.js';
 export * from './interfaces/InputScheme.js';
 export * from './enums/index.js';
+export * from './interfaces/IAgentMemorySystem.js';
+export * from './interfaces/IAgentSystemEventHooker.js'
 
 export * from './mate/IKnowledgeMate.js';
 export * from './interfaces/IKnowledge.js';
