@@ -11,14 +11,11 @@ export interface IAgentMemorySystem {
     agentMemoryPrompt?: string;
 
     /**
-     * 自动整理智能体单次会话中的记忆上下文
+     * 自动整理智能体单次会话中的消息后记忆上下文
      * @param agentContext 智能体上下文
-     * @param userMessage 用户消息
-     * @param assistantMessage 助手消息
      * @returns 记忆上下文
      */
-    autoAgentMemory(userMessage: string, assistantMessage: string, agentContext : IAgentBuildMessageContext) : Promise<void>;
-    
+    autoAgentMemoryAfterMessage(agentContext : IAgentBuildMessageContext) : Promise<void>;
     
 }
 

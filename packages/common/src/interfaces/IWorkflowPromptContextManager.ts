@@ -9,7 +9,7 @@ export interface IWorkflowPromptContextManager {
     /**
      * 创建一个上下文
      */
-    createContext(session : MessageSession, messageChannel: IMessageChannel): Promise<IWorkflowPromptContext>;
+    createContext(session : MessageSession): Promise<IWorkflowPromptContext>;
 
     /**
      * 获取上下文

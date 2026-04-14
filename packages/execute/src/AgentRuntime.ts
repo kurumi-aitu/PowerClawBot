@@ -100,24 +100,7 @@ export class AgentRuntime implements IAgentRuntime {
         await messageChannel.done();
     }
 
-    /**
-     * 处理用户消息
-     * @param userMessage 用户消息
-     * @param agentContext 智能体上下文
-     * @returns 是否处理成功
-     */
-    private async handleCommandMessage(userMessage: string, agentContext: IAgentBuildMessageContext) : Promise<boolean> {
-        try {
-            // 调用消息处理函数
-            const isHandleMessage = await this.commandMessageHandle?.onInputCommandMessage(userMessage, agentContext);
-            return isHandleMessage || false;
-        } catch (error) {
-            this.logger?.error(`[MessageEngineContext] 处理用户命令消息时出错: ${error}`);
-            // 发送错误消息到消息通道
-            await agentContext.messageChannel?.assistantMessage(`处理用户命令消息时出错: ${JSON.stringify(error)}`, agentContext.agent!);
-            return true;
-        }
-    }
+  
 
     /**
      * 检查并压缩上下文

@@ -8,6 +8,21 @@ import { AgentUseModel, CallUsage } from "@/datastructs/index.js";
 import { WorkflowState } from "@/enums/index.js";
 
 /**
+ * 询问用户结构
+ */
+export interface AskUserData {
+    /**
+     * 当前操作的 函数调用ID, 可以用于检索使用的 `函数调用上下文` 用于恢复消息
+     */
+    functionCallId? : string;
+
+    /**
+     * 询问用户输入的消息
+     */
+    askMessage: string;
+}
+
+/**
  * 当前工作流堆栈,记录在这个执行堆栈中，是哪个智能体正在哪个消息中执行哪个工具函数
  */
 export interface IWorkflowStack {
@@ -15,15 +30,21 @@ export interface IWorkflowStack {
      * 当前操作的 智能体 名称, 可以用于检索使用的 `智能体上下文` 用于恢复消息
      */
     agent : string;
+
+    /**
+     * 是从哪个agent 调度过来的，如果 undefined 就是用户直接调度的
+     */
+    fromAgent?: string;
+    
+    /**
+     * 询问用户数据
+     */
+    askUserData?: AskUserData;
+
     /**
      * 当前操作的 函数调用ID, 可以用于检索使用的 `函数调用上下文` 用于恢复消息
      */
-    functionCallId : string;
-
-    /**
-     * 当前操作的 智能体 回复消息ID，可能包含操作 函数调用工具
-     */
-    assistantMessageId: string;
+    functionCallId?: string;
 }
 
 /**
@@ -80,11 +101,6 @@ export interface IAgentBuildMessageContext {
      * 工作空间目录
      */
     workspaceDir?: string;
-
-    /**
-     * 消息通道
-     */
-    messageChannel?: IMessageChannel;
 
     /**
      * 当前使用的技能
@@ -210,11 +226,6 @@ export interface IWorkflowPromptContext {
      * 参与本次工作流的所有agent
      */
     agentContexts: IAgentBuildMessageContext[];
-
-    /**
-     * 是否终止当前会话（运行时标志，不持久化）
-     */
-    terminated?: boolean;
 
     /**
      * 当前工作流堆栈

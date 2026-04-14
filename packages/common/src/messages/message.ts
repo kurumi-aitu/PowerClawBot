@@ -136,6 +136,33 @@ export class ToolResultMessage extends BaseMessage {
 }
 
 /**
+ * AI 询问用户的消息结构
+ */
+export class AskUserMessage extends BaseMessage {
+    /**
+     * 构造函数
+     * @param content 消息内容
+     * @param reasonContent 推理的消息内容
+     */
+    constructor(content: string) {
+        super(MessageRole.AskUser, content);
+    }
+}
+/**
+ * 用户回答的消息结构
+ */
+export class UserAnswer extends BaseMessage {
+    /**
+     * 构造函数
+     * @param content 消息内容
+     * @param reasonContent 推理的消息内容
+     */
+    constructor(content: string) {
+        super(MessageRole.UserAnswer, content);
+    }
+}
+
+/**
  * 命令消息
  */
 export class CommandMessage extends BaseMessage {

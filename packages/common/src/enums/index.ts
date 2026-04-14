@@ -31,6 +31,14 @@ export enum MessageRole {
      * 操作消息
      */
     Option = "option",
+    /**
+     * AI 询问用户的消息
+     */
+    AskUser = "AskUser",
+    /**
+     * 用户回答的消息
+     */
+    UserAnswer = "UserAnswer",
 }
 
 

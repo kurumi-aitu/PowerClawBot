@@ -5,6 +5,33 @@ import { BaseMessage } from "@/messages/message.js";
 import { IAgent } from "./IAgent.js";
 
 /**
+ * 会话运行时
+ */
+export interface ISessionRuntime {
+
+    /**
+     * 会话ID
+     */
+    sessionId?: string;
+    /**
+     * 运行消息引擎
+     */
+    run(context : IAgentBuildMessageContext) : Promise<void>;
+    /**
+     * 终止消息引擎
+     */
+    terminate() : Promise<void>;
+    /**
+     * 暂停消息引擎
+     */
+    pause() : Promise<void>;
+    /**
+     * 继续消息引擎
+     */
+    continue() : Promise<void>;
+}
+
+/**
  * 智能体运行时
  */
 export interface IAgentRuntime {

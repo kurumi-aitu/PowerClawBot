@@ -107,18 +107,27 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
     private readonly MAX_MEMORY_ITEMS = 200;
 
     /**
+     * 互斥锁，用于保护消息追加操作
+     */
+    private messageMutex: Promise<void> = Promise.resolve();
+
+    /**
      * 追加消息
      * @param message 消息
      */
-    appendMessage(message: BaseMessage): void {
-        this.messages.push(message);
+    async appendMessage(message: BaseMessage): Promise<void> {
+        await this.withLock(() => {
+            this.messages.push(message);
+        });
     }
 
     /**
      * 追加错误消息,到列表
      */
-    appendErrorMessage(message: string): void {
-        this.messages.push(new ErrorMessage(message));
+    async appendErrorMessage(message: string): Promise<void> {
+        await this.withLock(() => {
+            this.messages.push(new ErrorMessage(message));
+        });
     }
     /**
      * 追加令牌使用情况

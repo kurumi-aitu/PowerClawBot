@@ -1,5 +1,6 @@
-import { ChannelMessageEvent, MessageConsumePosition } from "@/datastructs/index.js";
+import { ChannelMessageDataType, ChannelMessageEvent, MessageConsumePosition } from "@/datastructs/index.js";
 import { IMessageChannel } from "./IMessageChannel";
+import { ChannelMessageType } from "@/enums/index.js";
 
 /**
  * 消息中间件接口
@@ -28,15 +29,7 @@ export interface IMessageOrientedMiddleware {
      * @param messageEvent 消息事件对象
      * @returns 消息事件是否成功发送
      */
-    sendMessageEvent(sessionId: string, messageEvent: ChannelMessageEvent): Promise<boolean>;
-
-    /**
-     * 批量向指定会话发送消息事件
-     * @param sessionId 会话 ID
-     * @param messageEvents 消息事件对象数组
-     * @returns 成功发送的消息事件数量
-     */
-    sendMessageEvents(sessionId: string, messageEvents: ChannelMessageEvent[]): Promise<number>;
+    sendMessageEvent<T extends ChannelMessageType>(sessionId: string, messageEvent: ChannelMessageDataType[T]): Promise<void>;
 
     /**
      * 获取指定会话的消息消费位置

@@ -140,6 +140,22 @@ export interface ToolCallFailedEventData {
 }
 
 /**
+ * 通道消息事件数据类型映射
+ * 键为消息类型，值为对应事件数据类型
+ */
+export interface ChannelMessageDataType {
+    [ChannelMessageType.ChannelStart]: ChannelStartEventData;
+    [ChannelMessageType.OnceDone]: OnceDoneEventData;
+    [ChannelMessageType.UserMessage]: UserMessageEventData;
+    [ChannelMessageType.AssistantMessage]: AssistantMessageEventData;
+    [ChannelMessageType.Error]: ErrorEventData;
+    [ChannelMessageType.Done]: DoneEventData;
+    [ChannelMessageType.ToolCallBefore]: ToolCallBeforeEventData;
+    [ChannelMessageType.ToolCallSuccess]: ToolCallSuccessEventData;
+    [ChannelMessageType.ToolCallFailed]: ToolCallFailedEventData;
+}
+
+/**
  * 统一的通道消息事件
  */
 export interface ChannelMessageEvent {
@@ -154,8 +170,7 @@ export interface ChannelMessageEvent {
     /**
      * 事件数据（根据 type 不同而不同）
      */
-    data:
-        | ChannelStartEventData
+    data: | ChannelStartEventData
         | OnceDoneEventData
         | UserMessageEventData
         | AssistantMessageEventData
@@ -167,149 +182,3 @@ export interface ChannelMessageEvent {
 }
 
 
-/**
- * 消息事件工厂类
- * 提供创建各种类型消息事件的便捷方法
- */
-export class ChannelMessageEventFactory {
-
-    /**
-     * 创建通道启动事件
-     */
-    static createChannelStartEvent(): ChannelMessageEvent {
-        return {
-            type: ChannelMessageType.ChannelStart,
-            timestamp: Date.now(),
-            data: {} as ChannelStartEventData,
-        };
-    }
-
-    /**
-     * 创建 AI 回答完成事件
-     */
-    static createOnceDoneEvent(agent: IAgent): ChannelMessageEvent {
-        return {
-            type: ChannelMessageType.OnceDone,
-            timestamp: Date.now(),
-            data: { agent } as OnceDoneEventData,
-        };
-    }
-
-    /**
-     * 创建用户消息事件
-     */
-    static createUserMessageEvent(
-        message: UserMessage,
-        agent: IAgent
-    ): ChannelMessageEvent {
-        return {
-            type: ChannelMessageType.UserMessage,
-            timestamp: Date.now(),
-            data: {
-                agent,
-                message,
-            } as UserMessageEventData,
-        };
-    }
-
-    /**
-     * 创建助手消息事件
-     */
-    static createAssistantMessageEvent(
-        message: AssistantMessage,
-        agent: IAgent
-    ): ChannelMessageEvent {
-        return {
-            type: ChannelMessageType.AssistantMessage,
-            timestamp: Date.now(),
-            data: {
-                message,
-                agent,
-            } as AssistantMessageEventData,
-        };
-    }
-
-    /**
-     * 创建错误消息事件
-     */
-    static createErrorEvent(
-        error: ErrorMessage,
-        agent: IAgent
-    ): ChannelMessageEvent {
-        return {
-            type: ChannelMessageType.Error,
-            timestamp: Date.now(),
-            data: { error, agent } as ErrorEventData,
-        };
-    }
-
-    /**
-     * 创建完成消息事件
-     */
-    static createDoneEvent(
-        sessionId: string
-    ): ChannelMessageEvent {
-        return {
-            type: ChannelMessageType.Done,
-            timestamp: Date.now(),
-            data: { sessionId } as DoneEventData,
-        };
-    }
-
-    /**
-     * 创建工具调用前事件
-     */
-    static createToolCallBeforeEvent(
-        agent: IAgent,
-        toolName: string,
-        args: string
-    ): ChannelMessageEvent {
-        return {
-            type: ChannelMessageType.ToolCallBefore,
-            timestamp: Date.now(),
-            data: {
-                agent,
-                toolName,
-                args,
-            } as ToolCallBeforeEventData,
-        };
-    }
-
-    /**
-     * 创建工具调用成功事件
-     */
-    static createToolCallSuccessEvent(
-        agent: IAgent,
-        toolName: string,
-        result: string
-    ): ChannelMessageEvent {
-        return {
-            type: ChannelMessageType.ToolCallSuccess,
-            timestamp: Date.now(),
-            data: {
-                agent,
-                toolName,
-                result,
-            } as ToolCallSuccessEventData,
-        };
-    }
-
-    /**
-     * 创建工具调用失败事件
-     */
-    static createToolCallFailedEvent(
-        agent: IAgent,
-        toolName: string,
-        error: string
-    ): ChannelMessageEvent {
-        return {
-            type: ChannelMessageType.ToolCallFailed,
-            timestamp: Date.now(),
-            data: {
-                agent,
-                toolName,
-                error,
-            } as ToolCallFailedEventData,
-        };
-    }
-}
