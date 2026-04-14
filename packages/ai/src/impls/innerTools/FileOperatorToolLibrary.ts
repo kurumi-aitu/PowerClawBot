@@ -265,7 +265,20 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     const content = await fs.readFile(filePath, { encoding: encoding as BufferEncoding });
                     return { success: true, message: `文件读取成功: ${filePath}`, content };
                 }
-            )
+            ),
+            new FileOperatorTool(
+                "lsDir",
+                "列出目录下的所有文件和子目录",
+                [
+                    { name: "dirPath", type: "string", description: "目录路径", required: true }
+                ],
+                this,
+                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                    const dirPath = args.get("dirPath");
+                    const files = await fs.readdir(dirPath);
+                    return { success: true, message: `目录 ${dirPath} 下的文件和子目录: ${files.join(', ')}`, files };
+                }
+            ),
         ];
     }
 
