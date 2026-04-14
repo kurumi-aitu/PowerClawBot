@@ -1,4 +1,5 @@
 export * from './tables/index.js';
+export * from './ChannelMessageEventFactory.js';
 /**
  * 工具参数信息
  */

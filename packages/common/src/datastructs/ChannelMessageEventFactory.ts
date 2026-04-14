@@ -1,17 +1,171 @@
-import { IAgent } from "./IAgent.js";
+import { IAgent } from "../interfaces/IAgent.js";
 import { ChannelMessageType } from "../enums/index.js";
-import {
-    ChannelMessageEvent,
-    ChannelStartEventData,
-    OnceDoneEventData,
-    UserMessageEventData,
-    AssistantMessageEventData,
-    ErrorEventData,
-    DoneEventData,
-    ToolCallBeforeEventData,
-    ToolCallSuccessEventData,
-    ToolCallFailedEventData,
-} from "./IMessageOrientedMiddleware.js";
+import { AssistantMessage, ErrorMessage, UserMessage } from "@/messages/message.js";
+
+
+/**
+ * 消息消费位置信息
+ */
+export interface MessageConsumePosition {
+    /**
+     * 已消费的消息索引位置
+     */
+    lastConsumedIndex: number;
+    /**
+     * 最后消费时间戳
+     */
+    lastConsumeTime: number;
+}
+
+/**
+ * 通道启动事件数据
+ */
+export interface ChannelStartEventData {
+}
+
+/**
+ * AI 回答完成事件数据
+ */
+export interface OnceDoneEventData {
+    /**
+     * 智能体
+     */
+    agent: IAgent;
+}
+
+/**
+ * 用户消息事件数据
+ */
+export interface UserMessageEventData {
+    /**
+     * 智能体
+     */
+    agent: IAgent;
+    /**
+     * 用户消息
+     */
+    message : UserMessage;
+}
+
+/**
+ * 助手消息事件数据
+ */
+export interface AssistantMessageEventData {
+    /**
+     * 消息内容
+     */
+    message: AssistantMessage;
+    /**
+     * 智能体
+     */
+    agent: IAgent;
+}
+
+/**
+ * 错误消息事件数据
+ */
+export interface ErrorEventData {
+    /**
+     * 错误内容
+     */
+    error: ErrorMessage;
+    /**
+     * 智能体
+     */
+    agent : IAgent;
+}
+
+/**
+ * 完成消息事件数据
+ */
+export interface DoneEventData {
+    /**
+     * 会话 ID
+     */
+    sessionId : string;
+}
+
+/**
+ * 工具调用前事件数据
+ */
+export interface ToolCallBeforeEventData {
+    /**
+     * 智能体
+     */
+    agent: IAgent;
+    /**
+     * 工具名称
+     */
+    toolName: string;
+    /**
+     * 工具参数（已截断）
+     */
+    args: string;
+}
+
+/**
+ * 工具调用成功事件数据
+ */
+export interface ToolCallSuccessEventData {
+    /**
+     * 智能体
+     */
+    agent: IAgent;
+    /**
+     * 工具名称
+     */
+    toolName: string;
+    /**
+     * 工具执行结果（已截断）
+     */
+    result: string;
+}
+
+/**
+ * 工具调用失败事件数据
+ */
+export interface ToolCallFailedEventData {
+    /**
+     * 智能体
+     */
+    agent: IAgent;
+    /**
+     * 工具名称
+     */
+    toolName: string;
+    /**
+     * 错误信息（已截断）
+     */
+    error: string;
+}
+
+/**
+ * 统一的通道消息事件
+ */
+export interface ChannelMessageEvent {
+    /**
+     * 消息事件类型
+     */
+    type: ChannelMessageType;
+    /**
+     * 消息时间戳
+     */
+    timestamp: number;
+    /**
+     * 事件数据（根据 type 不同而不同）
+     */
+    data:
+        | ChannelStartEventData
+        | OnceDoneEventData
+        | UserMessageEventData
+        | AssistantMessageEventData
+        | ErrorEventData
+        | DoneEventData
+        | ToolCallBeforeEventData
+        | ToolCallSuccessEventData
+        | ToolCallFailedEventData;
+}
+
 
 /**
  * 消息事件工厂类
@@ -45,19 +199,15 @@ export class ChannelMessageEventFactory {
      * 创建用户消息事件
      */
     static createUserMessageEvent(
-        from: 'user' | 'agent',
-        message: string,
-        agent: IAgent,
-        fromAgent?: IAgent
+        message: UserMessage,
+        agent: IAgent
     ): ChannelMessageEvent {
         return {
             type: ChannelMessageType.UserMessage,
             timestamp: Date.now(),
             data: {
-                from,
-                message,
                 agent,
-                fromAgent,
+                message,
             } as UserMessageEventData,
         };
     }
@@ -66,7 +216,7 @@ export class ChannelMessageEventFactory {
      * 创建助手消息事件
      */
     static createAssistantMessageEvent(
-        message: string,
+        message: AssistantMessage,
         agent: IAgent
     ): ChannelMessageEvent {
         return {
@@ -82,22 +232,27 @@ export class ChannelMessageEventFactory {
     /**
      * 创建错误消息事件
      */
-    static createErrorEvent(error: string): ChannelMessageEvent {
+    static createErrorEvent(
+        error: ErrorMessage,
+        agent: IAgent
+    ): ChannelMessageEvent {
         return {
             type: ChannelMessageType.Error,
             timestamp: Date.now(),
-            data: { error } as ErrorEventData,
+            data: { error, agent } as ErrorEventData,
         };
     }
 
     /**
      * 创建完成消息事件
      */
-    static createDoneEvent(): ChannelMessageEvent {
+    static createDoneEvent(
+        sessionId: string
+    ): ChannelMessageEvent {
         return {
             type: ChannelMessageType.Done,
             timestamp: Date.now(),
-            data: {} as DoneEventData,
+            data: { sessionId } as DoneEventData,
         };
     }
 

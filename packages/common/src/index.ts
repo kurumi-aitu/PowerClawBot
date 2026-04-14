@@ -19,7 +19,6 @@ export * from './enums/index.js';
 export * from './interfaces/IAgentMemorySystem.js';
 export * from './interfaces/IAgentSystemEventHooker.js';
 export * from './interfaces/IMessageOrientedMiddleware.js';
-export * from './interfaces/ChannelMessageEventFactory.js';
 
 export * from './mate/IKnowledgeMate.js';
 export * from './interfaces/IKnowledge.js';
