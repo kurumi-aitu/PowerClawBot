@@ -1,3 +1,5 @@
+import { IAgentBuildMessageContext } from '@/interfaces/IWorkflowPromptContext.js';
+
 export * from './tables/index.js';
 export * from './ChannelMessageEventFactory.js';
 /**
@@ -83,4 +85,21 @@ export class CallUsage {
     }
 }
 
+/**
+ * 工具调用上下文
+ */
+export interface ToolCallContext {
+    /**
+     * 工具名称
+     */
+    toolName: string;
+    /**
+     * 工具调用ID
+     */
+    toolCallId : string;
+    /**
+     * 调用工具的执行上下文
+     */
+    context : IAgentBuildMessageContext;
+}
 

@@ -133,24 +133,28 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
      * 追加令牌使用情况
      * @param usage 令牌使用情况
      */
-    appendTokensUsage(usage: TokensUsage): void {
-        if(!this.tokensUsage) {
-            this.tokensUsage = {
-                promptTokens: 0,
-                completionTokens: 0,
-                totalTokens: 0,
-            };
-        }
-        this.tokensUsage.promptTokens += usage.promptTokens || 0;
-        this.tokensUsage.completionTokens += usage.completionTokens || 0;
-        this.tokensUsage.totalTokens += usage.totalTokens || 0;
+    async appendTokensUsage(usage: TokensUsage): Promise<void> {
+        await this.withLock(() => {
+            if(!this.tokensUsage) {
+                this.tokensUsage = {
+                    promptTokens: 0,
+                    completionTokens: 0,
+                    totalTokens: 0,
+                };
+            }
+            this.tokensUsage.promptTokens += usage.promptTokens || 0;
+            this.tokensUsage.completionTokens += usage.completionTokens || 0;
+            this.tokensUsage.totalTokens += usage.totalTokens || 0;
+        });
     }
 
     /**
      * 追加选项消息,到列表
      */
-    appendOptionMessage(message: string): void {
-        this.messages.push(new OptionMessage(message));
+    async appendOptionMessage(message: string): Promise<void> {
+        await this.withLock(() => {
+            this.messages.push(new OptionMessage(message));
+        });
     }
 
     /**
@@ -190,6 +194,26 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
         }
 
         throw new Error(`工具 ${toolName} 不存在`);
+    }
+
+    /**
+     * 互斥锁辅助方法
+     * @param fn 要执行的函数
+     */
+    private async withLock<T>(fn: () => T | Promise<T>): Promise<T> {
+        const previousMutex = this.messageMutex;
+        let releaseMutex: () => void;
+
+        this.messageMutex = new Promise<void>(resolve => {
+            releaseMutex = resolve;
+        });
+
+        try {
+            await previousMutex;
+            return await fn();
+        } finally {
+            releaseMutex!();
+        }
     }
 
     /**

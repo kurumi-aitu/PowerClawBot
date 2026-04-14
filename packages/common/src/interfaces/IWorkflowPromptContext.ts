@@ -1,4 +1,4 @@
-import { BaseMessage, TokensUsage } from "@/messages/message.js";
+import { BaseMessage, TokensUsage, ToolResultMessage } from "@/messages/message.js";
 import { MessageSession } from "@/messages/MessageSession.js";
 import { IAgent } from "./IAgent.js";
 import { ISkill } from "./ISkill.js";
@@ -130,10 +130,11 @@ export interface IAgentBuildMessageContext {
     /**
      * 调用工具
      * @param toolName 工具名称
+     * @param toolCallId 工具调用ID
      * @param args 参数
      * @returns 工具执行结果
      */
-    callTool(toolName: string, args: Map<string, any>): Promise<string>;
+    callTool(toolName: string, toolCallId: string, args: Record<string, any>): Promise<string>;
 
     /**
      * 创建一个上下文，继承当前所有的状态
@@ -179,6 +180,12 @@ export interface IAgentBuildMessageContext {
      * @param usage 令牌使用情况
      */
     appendTokensUsage(usage: TokensUsage): void;
+    /**
+     * 查找工具调用结果消息
+     * @param toolCallId 工具调用ID
+     * @returns 工具调用结果消息
+     */
+    findToolResultMessage(toolCallId : string) : Promise<ToolResultMessage | undefined>;
 }
 
 
@@ -265,4 +272,12 @@ export interface IWorkflowPromptContext {
      * @param usage 模型使用情况
      */
     appendModelUsage(modelId: string, usage: TokensUsage): void;
+
+    /**
+     * 推送智能体到堆栈
+     * @param agent 智能体
+     * @param toolCallId 工具调用ID, 具体是哪个工具调用产生的执行堆栈
+     * @returns 是否成功
+     */
+    pushAgentStack(agent: IAgent, toolCallId : string): Promise<boolean>;
 }

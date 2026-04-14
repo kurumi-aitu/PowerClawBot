@@ -1,6 +1,7 @@
+import { AskForUserInputTerminate } from './../../../../common/src/exceptions/index';
 
 import { standaloneService } from "@xyxandwxx/autofac";
-import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger } from "@xyxandwxx/common";
+import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger, ToolCallContext } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fakeAgentToAsk, regenerateQueries } from "../utils/index.js";
@@ -14,14 +15,14 @@ class AgentAndSkillsTool implements ITools {
     public describe: string;
     public params: IParamInfo[];
     public toolLibrary: IToolsLibrary;
-    private handler: (context: IAgentBuildMessageContext, args: Map<string, any>) => Promise<any>;
+    private handler: (context: ToolCallContext, args: Map<string, any>) => Promise<any>;
 
     constructor(
         name: string,
         describe: string,
         params: IParamInfo[],
         toolLibrary: IToolsLibrary,
-        handler: (context: IAgentBuildMessageContext, args: Map<string, any>) => Promise<any>
+        handler: (context: ToolCallContext, args: Map<string, any>) => Promise<any>
     ) {
         this.name = name;
         this.describe = describe;
@@ -30,7 +31,7 @@ class AgentAndSkillsTool implements ITools {
         this.handler = handler;
     }
 
-    async execute(context: IAgentBuildMessageContext, args: Map<string, any>): Promise<any> {
+    async execute(context: ToolCallContext, args: Map<string, any>): Promise<any> {
         return this.handler(context, args);
     }
 }
@@ -93,6 +94,10 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
      * 特殊工具：加载智能体记忆缓存索引
      */
     public loadMemoryIndex : ITools;
+    /**
+     * 特殊工具：询问用户问题
+     */
+    public askUserQuestion: ITools;
 
     constructor(
         private skillManager: ISkillManager,
@@ -111,6 +116,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
         this.saveToMemory = specialTools.saveToMemory;
         this.loadMemoryIndex = specialTools.loadMemoryIndex;
         this.unloadSkill = specialTools.unloadSkill;
+        this.askUserQuestion = specialTools.askUserQuestion;
         this.tools = this.initializeTools();
     }
 
@@ -128,19 +134,28 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     { name: "message", type: "string", description: "需要智能体执行的任务描述，要包含任务的所有必要信息", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Map<string, any>) => {
                     const agentName = args.get("agentName");
                     
                     const agent = await this.agentManager.getAgent(agentName);
                     if (!agent) {
                         throw new Error(`智能体 ${agentName} 不存在`);
                     }
+                    await context.context.workflowPromptContext?.pushAgentStack(agent, context.toolCallId);
+                    return true;
+                }
+            ),
 
-                    const agentContext = await context.workflowPromptContext?.loadAgentContext(agentName);
-                    if (!agentContext) {
-                        throw new Error(`智能体 ${agentName} 上下文不存在`);
-                    }
-                    return (await standaloneService.get<IAgentRuntime>(agentRuntimeId).runAgent(agentContext, args.get("message") as string, context.agent)).content;
+            askUserQuestion: new AgentAndSkillsTool(
+                "askUserQuestion",
+                "询问用户一些问题，等待用户根据问题提供反馈",
+                [
+                    { name: "question", type: "string", description: "要询问用户的问题", required: true }
+                ],
+                this,
+                async (context: ToolCallContext, args: Map<string, any>) => {
+                    const question = args.get("question");
+                    throw new AskForUserInputTerminate(question);
                 }
             ),
 
@@ -152,17 +167,17 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     { name: "skillName", type: "string", description: "要加载的技能名称", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Map<string, any>) => {
                     const skillName = args.get("skillName");
                     // 从技能管理器获取技能
                     const skill = await this.skillManager.getSkill(skillName);
                     if (!skill) {
-                        context.skillUsage?.addFail(skillName);
+                        context.context.skillUsage?.addFail(skillName);
                         throw new Error(`技能不存在: ${skillName}`);
                     }
-                    context.skillUsage?.addSuccess(skillName);
+                    context.context.skillUsage?.addSuccess(skillName);
                     // 加载技能到上下文
-                    context.skill = skill;
+                    context.context.skill = skill;
                     return { success: true, message: `技能加载成功: ${skillName}` };
                 }
             ),
@@ -171,11 +186,11 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 "卸载当前上下文中的技能，使技能不可用",
                 [],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    if (!context.skill) {
+                async (context: ToolCallContext, args: Map<string, any>) => {
+                    if (!context.context.skill) {
                         return { success: true, message: "当前上下文中没有加载技能" };
                     }
-                    context.skill = undefined;
+                    context.context.skill = undefined;
                     return { success: true, message: "技能卸载成功" };
                 }
             ),
@@ -187,14 +202,14 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     { name: "resourcePath", type: "string", description: "资源文件的相对路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Map<string, any>) => {
                     const resourcePath = args.get("resourcePath");
-                    if (!context.skill) {
+                    if (!context.context.skill) {
                         throw new Error("当前上下文中没有加载技能");
                     }
 
                     // 调用技能的 loadResource 方法
-                    const content = await context.skill.loadResource(resourcePath);
+                    const content = await context.context.skill.loadResource(resourcePath);
                     return { success: true, content };
                 }
             ),
@@ -207,14 +222,14 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     { name: "scriptPath", type: "string", description: "脚本文件的相对路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Map<string, any>) => {
                     const scriptPath = args.get("scriptPath");
-                    if (!context.skill) {
+                    if (!context.context.skill) {
                         throw new Error("当前上下文中没有加载技能");
                     }
 
                     // 调用技能的 loadScript 方法
-                    const content = await context.skill.loadScript(scriptPath);
+                    const content = await context.context.skill.loadScript(scriptPath);
                     return { success: true, content };
                 }
             ),
@@ -225,8 +240,8 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 "加载当前智能体的记忆缓存内容",
                 [],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const memoryIndex = await context.loadMemoryIndexContext();
+                async (context: ToolCallContext, args: Map<string, any>) => {
+                    const memoryIndex = await context.context.loadMemoryIndexContext();
                     return { success: true, memoryIndex };
                 }
             ),
@@ -240,14 +255,14 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     { name: "knowledgeIds", type: "array", description: "要查询的知识库ID列表", required: false }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Map<string, any>) => {
                     const query = args.get("query");
-                    if (!context.agent) {
+                    if (!context.context.agent) {
                         throw new Error("当前上下文中没有智能体");
                     }
 
                     // 从智能体中获取 knowledgeIds
-                    const knowledgeIds = args.get("knowledgeIds") as string[] || context.agent.knowledgeIds;
+                    const knowledgeIds = args.get("knowledgeIds") as string[] || context.context.agent.knowledgeIds;
                     if (!knowledgeIds || knowledgeIds.length === 0) {
                         throw new Error("当前智能体没有配置知识库访问权限");
                     }
@@ -261,7 +276,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
 
                         try {
                             // 使用工具函数重新生成查询语句
-                            const newQueries = await regenerateQueries(query, context, this.logger);
+                            const newQueries = await regenerateQueries(query, context.context, this.logger);
 
                             // 使用新生成的查询语句重新查询知识库
                             for (const newQuery of newQueries) {
@@ -308,7 +323,7 @@ ${slicesForAnalysis}
 
 主要任务 : 帮我提取出与查询的主题 \`${query}\` 相关的知识内容，剔除无关的消息。
 `,
-                        context,
+                        context.context,
                         'knowledge_filter',
                         '从知识库中筛选与用户查询相关的片段'
                     );
@@ -330,11 +345,11 @@ ${slicesForAnalysis}
                     { name: "content", type: "string", description: "需要记忆的正文内容", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Map<string, any>) => {
                     const index = args.get("index");
                     const title = args.get("title");
                     const content = args.get("content");
-                    await context.saveToMemory(index, title, content);
+                    await context.context.saveToMemory(index, title, content);
                     return {
                         success: true,
                         message: `记忆索引 ${index} 已保存`,
@@ -350,12 +365,12 @@ ${slicesForAnalysis}
                     { name: "indexes", type: "array", description: "要读取的记忆索引序号列表,是数组格式,每个元素是一个索引序号", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Map<string, any>) => {
                     let indexes = args.get("indexes");
                     if(typeof indexes === "string") {
                         indexes = indexes.split(",");
                     }
-                    const memoryIndex = await context.loadMemoryContent(indexes);
+                    const memoryIndex = await context.context.loadMemoryContent(indexes);
                     return {
                         success: true,
                         memoryIndex,
@@ -381,7 +396,7 @@ ${slicesForAnalysis}
                     { name: "isEnabled", type: "boolean", description: "是否启用该技能，默认true", required: false }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Map<string, any>) => {
                     const name = args.get("name")?.trim();
                     const describe = args.get("describe")?.trim();
                     const prompt = args.get("prompt")?.trim();
@@ -461,10 +476,10 @@ ${slicesForAnalysis}
                     { name: "isEnabled", type: "boolean", description: "是否启用该智能体，默认true", required: false }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const name = args.get("name")?.trim();
-                    const describe = args.get("describe")?.trim();
-                    const systemPrompt = args.get("systemPrompt")?.trim();
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const name = args["name"]?.trim();
+                    const describe = args["describe"]?.trim();
+                    const systemPrompt = args["systemPrompt"]?.trim();
 
                     // 内容检测：必填字段验证
                     if (!name) {
@@ -489,7 +504,7 @@ ${slicesForAnalysis}
                     }
 
                     // 验证 temperature 范围
-                    const temperature = args.get("temperature");
+                    const temperature = args["temperature"];
                     if (temperature !== undefined && (temperature < 0 || temperature > 2)) {
                         throw new Error("temperature 必须在 0 到 2 之间");
                     }
@@ -507,17 +522,17 @@ ${slicesForAnalysis}
                         name,
                         describe,
                         systemPrompt,
-                        icon: args.get("icon") || undefined,
-                        tools: validateArray(args.get("tools"), "tools"),
-                        skills: validateArray(args.get("skills"), "skills"),
-                        models: validateArray(args.get("models"), "models"),
-                        subAgents: validateArray(args.get("subAgents"), "subAgents"),
-                        knowledgeIds: validateArray(args.get("knowledgeIds"), "knowledgeIds"),
+                        icon: args["icon"] || undefined,
+                        tools: validateArray(args["tools"], "tools"),
+                        skills: validateArray(args["skills"], "skills"),
+                        models: validateArray(args["models"], "models"),
+                        subAgents: validateArray(args["subAgents"], "subAgents"),
+                        knowledgeIds: validateArray(args["knowledgeIds"], "knowledgeIds"),
                         temperature: temperature !== undefined ? Number(temperature) : undefined,
-                        allowAllAgents: args.get("allowAllAgents") ?? false,
-                        allowAllTools: args.get("allowAllTools") ?? false,
-                        allowAllSkills: args.get("allowAllSkills") ?? false,
-                        isEnabled: args.get("isEnabled") ?? true
+                        allowAllAgents: args["allowAllAgents"] ?? false,
+                        allowAllTools: args["allowAllTools"] ?? false,
+                        allowAllSkills: args["allowAllSkills"] ?? false,
+                        isEnabled: args["isEnabled"] ?? true
                     };
 
                     // 调用 agentManager 创建智能体
@@ -536,7 +551,7 @@ ${slicesForAnalysis}
                 "查看当前系统中所有可用的工具，返回工具名称和描述的列表.",
                 [],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Record<string, any>) => {
                     const tools = this.toolsManager.tools;
                     const toolList = tools.map(tool => ({
                         name: tool.name,
@@ -556,7 +571,7 @@ ${slicesForAnalysis}
                 "查看当前系统中所有可用的技能，返回技能名称和描述的列表",
                 [],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Record<string, any>) => {
                     const skills = this.skillManager.skills;
                     const skillList = skills.map(skill => ({
                         name: skill.name,
@@ -576,7 +591,7 @@ ${slicesForAnalysis}
                 "查看当前系统中所有可用的知识库，返回知识库的描述和标签列表",
                 [],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Record<string, any>) => {
                     const knowledges = await this.knowledgeManager.listKnowledge();
                     const knowledgeList = knowledges.map((knowledge: IKnowledgeMate) => ({
                         id: knowledge.id,
@@ -598,7 +613,7 @@ ${slicesForAnalysis}
                 "查看当前系统中所有可用的智能体，返回智能体名称和描述的列表",
                 [],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Record<string, any>) => {
                     const agents = this.agentManager.agents;
                     const agentList = agents.map(agent => ({
                         name: agent.name,
@@ -619,8 +634,8 @@ ${slicesForAnalysis}
                     { name: "name", type: "string", description: "要获取的智能体名称", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const name = args.get("name") as string;
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const name = args["name"] as string;
                     const agent = this.agentManager.agents.find(a => a.name === name);
                     return {
                         success: true,
@@ -645,8 +660,8 @@ ${slicesForAnalysis}
                     { name: "knowledgeIds", type: "array", description: "智能体可访问的知识库ID列表", required: false },
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const name = args.get("name") as string;
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const name = args["name"] as string;
 
                     // 验证智能体名称
                     if (!name) {
@@ -704,8 +719,8 @@ ${slicesForAnalysis}
                     { name: "prompt", type: "string", description: "技能提示词", required: false },
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const name = args.get("name") as string;
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const name = args["name"] as string;
 
                     // 验证技能名称
                     if (!name) {
@@ -751,10 +766,10 @@ ${slicesForAnalysis}
                     { name: "content", type: "string", description: "脚本文件内容", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const skillName = args.get("skillName")?.trim();
-                    const fileName = args.get("fileName")?.trim();
-                    const content = args.get("content");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const skillName = args["skillName"]?.trim();
+                    const fileName = args["fileName"]?.trim();
+                    const content = args["content"];
 
                     // 验证参数
                     if (!skillName) {
@@ -804,10 +819,10 @@ ${slicesForAnalysis}
                     { name: "content", type: "string", description: "资源文件内容", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const skillName = args.get("skillName")?.trim();
-                    const fileName = args.get("fileName")?.trim();
-                    const content = args.get("content");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const skillName = args["skillName"]?.trim();
+                    const fileName = args["fileName"]?.trim();
+                    const content = args["content"];
 
                     // 验证参数
                     if (!skillName) {
@@ -855,10 +870,10 @@ ${slicesForAnalysis}
      * @param toolName 工具名称
      * @param args 工具参数
      */
-    public async call(context: IAgentBuildMessageContext, toolName: string, args: Map<string, any>): Promise<any> {
-        const tool = this.tools.find(t => t.name === toolName);
+    public async call(context: ToolCallContext, args: Map<string, any>): Promise<any> {
+        const tool = this.tools.find(t => t.name === context.toolName);
         if (!tool) {
-            throw new Error(`工具未找到: ${toolName}`);
+            throw new Error(`工具未找到: ${context.toolName}`);
         }
         return tool.execute(context, args);
     }

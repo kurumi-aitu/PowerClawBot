@@ -1,3 +1,4 @@
+import { ToolCallContext } from "@/datastructs/index.js";
 import { ITools } from "./ITools.js";
 import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
 
@@ -22,10 +23,9 @@ export interface IToolsLibrary {
 
     /**
      * 调用工具
-     * @param context 智能体构建消息上下文
-     * @param toolName 工具名称
+     * @param context 工具调用上下文
      * @param args 工具参数
      */
-    call(context : IAgentBuildMessageContext, toolName : string, args : Map<string, any>): Promise<any>;
+    call(context : ToolCallContext, args : Record<string, any>): Promise<any>;
 }
 

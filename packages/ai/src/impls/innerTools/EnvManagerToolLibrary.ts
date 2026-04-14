@@ -1,4 +1,4 @@
-import { IAgentBuildMessageContext, IParamInfo, IProcessEnvManager, ITools, IToolsLibrary } from "@xyxandwxx/common";
+import { IAgentBuildMessageContext, IParamInfo, IProcessEnvManager, ITools, IToolsLibrary, ToolCallContext } from "@xyxandwxx/common";
 import * as os from "os";
 
 /**
@@ -9,14 +9,14 @@ class EnvManagerTool implements ITools {
     public describe: string;
     public params: IParamInfo[];
     public toolLibrary: IToolsLibrary;
-    private handler: (context: IAgentBuildMessageContext, args: Map<string, any>) => Promise<any>;
+    private handler: (context: ToolCallContext, args: Record<string, any>) => Promise<any>;
 
     constructor(
         name: string,
         describe: string,
         params: IParamInfo[],
         toolLibrary: IToolsLibrary,
-        handler: (context: IAgentBuildMessageContext, args: Map<string, any>) => Promise<any>
+        handler: (context: ToolCallContext, args: Record<string, any>) => Promise<any>
     ) {
         this.name = name;
         this.describe = describe;
@@ -25,7 +25,7 @@ class EnvManagerTool implements ITools {
         this.handler = handler;
     }
 
-    async execute(context: IAgentBuildMessageContext, args: Map<string, any>): Promise<any> {
+    async execute(context: ToolCallContext, args: Record<string, any>): Promise<any> {
         return this.handler(context, args);
     }
 }
@@ -70,7 +70,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                     { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Record<string, any>) => {
                     const command = args.get("command") as string;
                     const cmdArgs = args.get("args") as string[] | undefined;
                     const shell = args.get("shell") as string | undefined;
@@ -213,10 +213,10 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
      * @param toolName 工具名称
      * @param args 工具参数
      */
-    public async call(context: IAgentBuildMessageContext, toolName: string, args: Map<string, any>): Promise<any> {
-        const tool = this.tools.find(t => t.name === toolName);
+    public async call(context: ToolCallContext, args: Record<string, any>): Promise<any> {
+        const tool = this.tools.find(t => t.name === context.toolName!);
         if (!tool) {
-            throw new Error(`工具未找到: ${toolName}`);
+            throw new Error(`工具未找到: ${context.toolName!}`);
         }
         return tool.execute(context, args);
     }

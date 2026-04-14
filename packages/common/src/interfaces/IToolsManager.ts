@@ -1,3 +1,4 @@
+import { ToolCallContext } from "@/datastructs/index.js";
 import { IAgent } from "./IAgent.js";
 import { ITools } from "./ITools.js";
 import { IToolsLibrary } from "./IToolsLibrary.js";
@@ -34,7 +35,7 @@ export interface IToolsManager {
      * @param args 工具参数
      * @returns 工具执行结果
      */
-    executeTool(context: IAgentBuildMessageContext, toolName: string, args: Map<string, any>): Promise<string>;
+    executeTool(context: ToolCallContext, args: Record<string, any>): Promise<string>;
 
     /**
      * 获取所有启用的工具

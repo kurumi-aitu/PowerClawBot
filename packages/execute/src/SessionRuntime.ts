@@ -88,9 +88,16 @@ export class SessionRuntime {
             if(!agentContext) {
                 throw new Error(`智能体 ${current?.agent} 不存在`);
             }
+
+            // 运行智能体
+            await this.runAgent(current!, agentContext, userMessage);
+            // 如果出现需要用户回复的消息
+            if(current?.askUserData) {
+                this.context?.stack.push(current);
+                this.context!.state = WorkflowState.Terminated;
+                break;
+            }
             
-
-
         }
     }
 
@@ -101,19 +108,30 @@ export class SessionRuntime {
      * @param userMessage 用户消息
      */
     public async runAgent(stack : IWorkflowStack, agentContext : IAgentBuildMessageContext, newUserMessage : string) {
-        const from = fromAgent ? 'agent' : 'user';
+        const from = stack.askUserData ? 'user' : stack.fromAgent ? 'agent' : 'user';
+        // 是否是用户回复的消息
+        const isUserAnswer = stack.askUserData !== undefined;
         try {
             // 获取模型
             const model : IModel = standaloneService.get(modelId);
-            this.logger?.debug(`[MessageEngineContext] 添加用户消息: ${newUserMessage}`);
-            const userMessage = new UserMessage(newUserMessage, undefined, from, fromAgent?.name);
-            agentContext.appendMessage(userMessage);
+            // 如果不是单纯的回复消息
+            if(!isUserAnswer) {
+                this.logger?.debug(`[MessageEngineContext] 添加用户消息: ${newUserMessage}`);
+                const userMessage = new UserMessage(newUserMessage, undefined, from, stack.fromAgent);
+                agentContext.appendMessage(userMessage);
 
-            // 发送用户消息到消息通道
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.UserMessage>(this.sessionId!, {
-                message: userMessage,
-                agent : agentContext.agent!,
-            });
+                // 发送用户消息到消息通道
+                await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.UserMessage>(this.sessionId!, {
+                    message: userMessage,
+                    agent : agentContext.agent!,
+                });
+            } else {
+                const tooCallResultMessage = await agentContext.findToolResultMessage(stack.askUserData?.functionCallId!);
+                if(!tooCallResultMessage) {
+                    throw new Error(`未找到之前智能体 : ${agentContext.agent?.name} 的工具调用结果消息`);
+                }
+                tooCallResultMessage.content = newUserMessage;
+            }
 
             let loopCount = 0;
             while (agentContext.workflowPromptContext?.state !== WorkflowState.Terminated) {
@@ -140,14 +158,9 @@ export class SessionRuntime {
                 })
                 // 自动整理智能体单次会话中的消息后记忆上下文
                 await this.agentMemorySystem!.autoAgentMemoryAfterMessage(agentContext);
-                // 如果没有工具调用，结束对话循环
-                if (!hasToolCalls) {
+                // 如果没有工具调用，结束对话循环 // 如果有询问用户数据，则需要保留当前堆栈进行回退
+                if (!hasToolCalls || stack.askUserData) {
                     break;
-                }
-
-                // 如果有询问用户数据，则需要保留当前堆栈进行回退
-                if(stack.askUserData) {
-                    return new ;
                 }
             }
 
