@@ -14,13 +14,30 @@ export interface IAgentRuntime {
      */
     run(session : MessageSession, messageChannel : IMessageChannel) : Promise<void>;
 
-    
     /**
-     * 运行智能体
-     * @param agentContext 智能体上下文
-     * @param userMessage 用户消息 (如果fromAgent 为空则为用户消息, 否则为智能体消息)
-     * @param fromAgent 消息来源智能体
+     * 暂停消息引擎
+     * @param sessionId 会话 ID
      */
-    runAgent(agentContext : IAgentBuildMessageContext, userMessage: string, fromAgent? : IAgent) : Promise<BaseMessage>;
+    pause(sessionId: string): Promise<void>;
+
+    /**
+     * 继续消息引擎
+     * @param sessionId 会话 ID
+     */
+    continue(sessionId: string): Promise<void>;
+
+    /**
+     * 终止消息引擎
+     * @param sessionId 会话 ID
+     */
+    terminate(sessionId: string): Promise<void>;
+
+    // /**
+    //  * 运行智能体
+    //  * @param agentContext 智能体上下文
+    //  * @param userMessage 用户消息 (如果fromAgent 为空则为用户消息, 否则为智能体消息)
+    //  * @param fromAgent 消息来源智能体
+    //  */
+    // runAgent(agentContext : IAgentBuildMessageContext, userMessage: string, fromAgent? : IAgent) : Promise<BaseMessage>;
 }
 

@@ -1,20 +1,6 @@
 import { MessageSession } from "@/messages/MessageSession.js";
 import { IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
 import { IMessageChannel } from "./IMessageChannel.js";
-import { AssistantMessage } from "@/messages/message.js";
-
-/**
- * 当前工作流堆栈
- */
-export interface IWorkflowStack {
-
-    
-    /**
-     * 当前操作的 智能体 回复消息
-     */
-    assistantMessage: AssistantMessage;
-}
-
 
 /**
  * 工作流上下文管理器

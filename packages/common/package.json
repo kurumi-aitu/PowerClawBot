@@ -13,10 +13,11 @@
   "license": "ISC",
   "packageManager": "pnpm@10.31.0",
   "devDependencies": {
-    "tsc-alias": "^1.8.15",
-    "typescript": "^5.9.3",
     "@types/chalk": "^2.2.4",
-    "@types/proper-lockfile": "^4.1.4"
+    "@types/proper-lockfile": "^4.1.4",
+    "@types/uuid": "^9.0.8",
+    "tsc-alias": "^1.8.15",
+    "typescript": "^5.9.3"
   },
   "dependencies": {
     "@xyxandwxx/autofac": "latest",
@@ -24,7 +25,8 @@
     "@xyxandwxx/python-manager": "workspace:*",
     "chalk": "^5.3.0",
     "proper-lockfile": "^4.1.2",
-    "reflect-metadata": "^0.2.2"
+    "reflect-metadata": "^0.2.2",
+    "uuid": "^9.0.0"
   },
   "type": "module"
 }

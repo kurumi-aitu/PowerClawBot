@@ -2,10 +2,29 @@ import { BaseMessage, TokensUsage } from "@/messages/message.js";
 import { MessageSession } from "@/messages/MessageSession.js";
 import { IAgent } from "./IAgent.js";
 import { ISkill } from "./ISkill.js";
-import { UseModelContext } from "@/config/UseModelContext.js";
 import { IMessageChannel } from "./IMessageChannel.js";
 import { ITools } from "./ITools.js";
 import { AgentUseModel, CallUsage } from "@/datastructs/index.js";
+import { WorkflowState } from "@/enums/index.js";
+
+/**
+ * 当前工作流堆栈,记录在这个执行堆栈中，是哪个智能体正在哪个消息中执行哪个工具函数
+ */
+export interface IWorkflowStack {
+    /**
+     * 当前操作的 智能体 名称, 可以用于检索使用的 `智能体上下文` 用于恢复消息
+     */
+    agent : string;
+    /**
+     * 当前操作的 函数调用ID, 可以用于检索使用的 `函数调用上下文` 用于恢复消息
+     */
+    functionCallId : string;
+
+    /**
+     * 当前操作的 智能体 回复消息ID，可能包含操作 函数调用工具
+     */
+    assistantMessageId: string;
+}
 
 /**
  * 智能体构建消息上下文接口
@@ -196,6 +215,16 @@ export interface IWorkflowPromptContext {
      * 是否终止当前会话（运行时标志，不持久化）
      */
     terminated?: boolean;
+
+    /**
+     * 当前工作流堆栈
+     */
+    stack: IWorkflowStack[];
+
+    /**
+     * 当前工作流状态
+     */
+    state: WorkflowState;
 
     /**
      * 获取当前可以使用的智能体列表

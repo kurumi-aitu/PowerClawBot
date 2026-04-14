@@ -73,3 +73,65 @@ export enum PreCallFunctionStatus {
     Deny = 1,
 }
 
+
+/**
+ * 工作流状态
+ */
+export enum WorkflowState {
+    /**
+     * 运行中, 正在处理用户消息
+     */
+    Running = 0,
+    /**
+     * 本次完整对话结束
+     */
+    Terminated = 1,
+    /**
+     * 已暂停, 需要等待新的输入
+     */
+    Paused = 2,
+}
+
+
+/**
+ * 消息通道事件类型
+ */
+export enum ChannelMessageType {
+    /**
+     * 通道启动
+     */
+    ChannelStart = "channel_start",
+    /**
+     * AI 回答完成
+     */
+    OnceDone = "once_done",
+    /**
+     * 用户消息
+     */
+    UserMessage = "user_message",
+    /**
+     * 助手消息
+     */
+    AssistantMessage = "assistant_message",
+    /**
+     * 错误消息
+     */
+    Error = "error",
+    /**
+     * 完成消息
+     */
+    Done = "done",
+    /**
+     * 工具调用前事件
+     */
+    ToolCallBefore = "tool_call_before",
+    /**
+     * 工具调用成功事件
+     */
+    ToolCallSuccess = "tool_call_success",
+    /**
+     * 工具调用失败事件
+     */
+    ToolCallFailed = "tool_call_failed",
+}
+

@@ -1,6 +1,11 @@
 import { MessageRole } from "@/enums/index.js";
+import { v4 as uuidv4 } from 'uuid';
 
 export class BaseMessage {
+    /**
+     * 消息ID
+     */
+    public id: string = uuidv4();
     /**
      * 消息角色
      */
