@@ -1,4 +1,4 @@
-import { IAgentBuildMessageContext, ITools, IWorkflowPromptContext } from "@xyxandwxx/common";
+import { IAgentBuildMessageContext, ITools, IWorkflowPromptContext, ToolCallContext } from "@xyxandwxx/common";
 import path from "path";
 import fs from 'node:fs/promises';
 import { InputScheme, IParamInfo, IToolsLibrary } from "@xyxandwxx/common";
@@ -66,7 +66,7 @@ export class Tool implements ITools {
      * @param args 工具参数
      * @returns 工具执行结果
      */
-    public async execute(context: IAgentBuildMessageContext, args: Map<string, any>): Promise<string> {
+    public async execute(context: ToolCallContext, args: Map<string, any>): Promise<any> {
         try {
             // 读取脚本文件内容
             const scriptContent = await fs.readFile(this.scriptPath, 'utf-8');

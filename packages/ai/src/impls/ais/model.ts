@@ -1,4 +1,4 @@
-import { agentManagerId, IAgentManager, IKnowledgeManager, IParamInfo, ISkillManager, IToolsManager, IWorkflowPromptContext, knowledgeManagerId, PowerClawConfig, powerClawConfigId, skillManagerId, ToolResultMessage } from "@xyxandwxx/common";
+import { agentManagerId, ChannelMessageDataType, ChannelMessageType, IAgentManager, IKnowledgeManager, IMessageOrientedMiddleware, IParamInfo, ISkillManager, IToolsManager, IWorkflowPromptContext, knowledgeManagerId, messageMiddlewareId, PowerClawConfig, powerClawConfigId, skillManagerId, ToolResultMessage } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@xyxandwxx/common";
 import { IModel } from "@xyxandwxx/common";
@@ -48,6 +48,11 @@ export class ModelAI implements IModel {
      */
     @autoWired(knowledgeManagerId)
     private knowledgeManager: IKnowledgeManager | null = null;
+    /**
+     * 消息中间件
+     */
+    @autoWired(messageMiddlewareId)
+    private messageMiddleware: IMessageOrientedMiddleware | null = null;
 
     /**
      * 处理聊天消息 - 执行单次 API 调用
@@ -192,7 +197,7 @@ export class ModelAI implements IModel {
             model: staticModelInfo.modelName,
             messages: messages,
             temperature: temperature,
-            reasoning_effort: staticModelInfo.reasoning ? 'low' : undefined,
+            reasoning_effort: staticModelInfo.reasoning && this.config?.chatSettings?.showThinking ? 'low' : undefined,
             tools: tools.length > 0 ? tools : undefined,
             stream: true,
             stream_options: { include_usage: true }, // 启用流式响应中的 usage 统计
@@ -213,27 +218,39 @@ export class ModelAI implements IModel {
                     // 首次接收推理内容时，发送折叠区域的开始标签
                     if (!reasoningStarted) {
                         reasoningStarted = true;
-                        if (context.messageChannel) {
-                            await context.messageChannel.assistantMessage('\n\n<details>\n<summary>💭 推理过程</summary>\n\n', context.agent!);
-                        }
+                        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, 
+                            {
+                                message: '\n\n<details>\n<summary>💭 推理过程</summary>\n\n',
+                                agent: context.agent!
+                            }
+                        );
                     }
                     assistant.reasonContent += reasoningContent;
-                    if (context.messageChannel) {
-                        await context.messageChannel.assistantMessage(reasoningContent, context.agent!);
-                    }
+                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, 
+                        {
+                            message: reasoningContent,
+                            agent: context.agent!
+                        }
+                    );
                 } else if (reasoningStarted && !reasoningEnded) {
                     // 如果推理已经开始但本次 chunk 没有推理内容，说明推理结束了
                     reasoningEnded = true;
-                    if (context.messageChannel) {
-                        await context.messageChannel.assistantMessage('\n</details>\n\n', context.agent!);
-                    }
+                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, 
+                        {
+                            message: '\n</details>\n\n',
+                            agent: context.agent!
+                        }
+                    );
                 }
 
                 if (delta.content) {
                     assistant.content += delta.content;
-                    if (context.messageChannel) {
-                        await context.messageChannel.assistantMessage(delta.content, context.agent!);
-                    }
+                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, 
+                        {
+                            message: delta.content,
+                            agent: context.agent!
+                        }
+                    );
                 }
                 // 处理拒绝内容（与 reasoning_content 不同）
                 if (delta.refusal) {

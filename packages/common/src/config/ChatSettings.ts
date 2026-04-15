@@ -3,6 +3,12 @@
  */
 export interface ChatSettings {
     /**
+     * 是否展示思考过程
+     * 默认为 true
+     */
+    showThinking: boolean;
+
+    /**
      * 是否展示工具调用日志
      * 默认为 true
      */
@@ -20,6 +26,7 @@ export interface ChatSettings {
  * 默认聊天设置
  */
 export const defaultChatSettings: ChatSettings = {
+    showThinking: true,
     showToolCallLog: true,
     toolCallEventMaxChars: 500
 };

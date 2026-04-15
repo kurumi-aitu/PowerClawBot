@@ -3,6 +3,11 @@
 export interface IAgent {
 
     /**
+     * 是否是临时生成的假智能体，非用户创建
+     */
+    isFake?: boolean;
+
+    /**
      * 代理是否启用 (如果 undefined 则默认启用)
      */
     isEnabled? : boolean;

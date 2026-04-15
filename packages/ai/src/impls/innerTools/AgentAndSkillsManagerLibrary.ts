@@ -1,8 +1,8 @@
 import { standaloneService } from "@xyxandwxx/autofac";
-import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger, ToolCallContext, AskForUserInputTerminate } from "@xyxandwxx/common";
+import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger, ToolCallContext, AskForUserInputTerminate, fakeAgentToAsk } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { fakeAgentToAsk, regenerateQueries } from "../utils/index.js";
+import { regenerateQueries } from "../utils/index.js";
 
 
 /**

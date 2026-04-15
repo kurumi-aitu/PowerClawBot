@@ -1,4 +1,4 @@
-import { agentManagerId, envManagerId, IAgent, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId, knowledgeManagerId, IKnowledgeManager } from "@xyxandwxx/common";
+import { agentManagerId, envManagerId, IAgent, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId, knowledgeManagerId, IKnowledgeManager, ToolCallContext } from "@xyxandwxx/common";
 import { McpManager } from '@xyxandwxx/mcps';
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -45,10 +45,10 @@ class ToolsLibrary implements IToolsLibrary {
      * @param args 工具参数
      * @returns 工具执行结果
      */
-    async call(context: IAgentBuildMessageContext, toolName: string, args: Map<string, any>): Promise<any> {
-        const tool = this.tools.find(t => t.name === toolName);
+    async call(context: ToolCallContext, args: Map<string, any>): Promise<any> {
+        const tool = this.tools.find(t => t.name === context.toolName);
         if (!tool) {
-            throw new Error(`在库 ${this.name} 中未找到工具: ${toolName}`);
+            throw new Error(`在库 ${this.name} 中未找到工具: ${context.toolName}`);
         }
         return tool.execute(context, args);
     }
@@ -280,10 +280,10 @@ export class ToolsManager implements IToolsManager {
      * @param args 工具参数
      * @returns 工具执行结果
      */
-    public async executeTool(context: IAgentBuildMessageContext, toolName: string, args: Map<string, any>): Promise<string> {
-        const tool = await this.getTool(toolName);
+    public async executeTool(context: ToolCallContext, args: Map<string, any>): Promise<string> {
+        const tool = await this.getTool(context.toolName);
         if (!tool) {
-            throw new Error(`未找到工具: ${toolName}`);
+            throw new Error(`未找到工具: ${context.toolName}`);
         }
         return tool.execute(context, args);
     }

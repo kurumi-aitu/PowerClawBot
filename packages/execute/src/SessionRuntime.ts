@@ -1,11 +1,12 @@
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
-import { agentMemorySystemId, AskForUserInputTerminate, AskUserMessage, AssistantMessage, BaseMessage, CallFunction, ChannelMessageType, commandMessageHandleId, ErrorMessage, IAgentBuildMessageContext, IAgentMemorySystem, IHandleCommandMessage, ILogger, IMessageOrientedMiddleware, IModel, IWorkflowPromptContext, IWorkflowPromptContextManager, IWorkflowStack, loggerId, messageMiddlewareId, modelId, PowerClawConfig, powerClawConfigId, ToolResultMessage, UserMessage, workflowPromptContextManagerId, WorkflowState } from "@xyxandwxx/common";
+import { agentMemorySystemId, AskForUserInputTerminate, AskUserMessage, AssistantMessage, BaseMessage, CallFunction, ChannelMessageType, commandMessageHandleId, ErrorMessage, IAgentBuildMessageContext, IAgentMemorySystem, IHandleCommandMessage, ILogger, IMessageOrientedMiddleware, IModel, ISessionRuntime, IWorkflowPromptContext, IWorkflowPromptContextManager, IWorkflowStack, loggerId, messageMiddlewareId, modelId, PowerClawConfig, powerClawConfigId, ToolResultMessage, UserMessage, workflowPromptContextManagerId, WorkflowState } from "@xyxandwxx/common";
 import { sleep, truncateText, truncateValue } from "./utils/index.js";
 
 /**
  * 会话运行时
  */
-export class SessionRuntime {
+export class SessionRuntime implements ISessionRuntime {
+ 
     /**
      * 会话 ID
      */
@@ -48,61 +49,78 @@ export class SessionRuntime {
      */
     @autoWired(agentMemorySystemId)
     private agentMemorySystem? : IAgentMemorySystem;
+    /**
+     * 获取会话状态
+     */
+    private state: WorkflowState = WorkflowState.Terminated;
+    /**
+     * 获取会话状态
+     */
+    getState(): WorkflowState {
+        return this.state;
+    }
 
 
     public async run() : Promise<void> {
-        const session = this.context!.session!;
-        this.logger?.debug(`[MessageEngineContext] 开始运行消息引擎，sessionId: ${session.sessionId}, from: ${session.from}`);
+        try{
+            const session = this.context!.session!;
+            this.logger?.debug(`[MessageEngineContext] 开始运行消息引擎，sessionId: ${session.sessionId}, from: ${session.from}`);
 
-        // 获取工作流上下文管理器
-        const workflowContext : IWorkflowPromptContext = await this.workflowContextManager!.createContext(session);
-        workflowContext.state = WorkflowState.Running;
-        
-        // 检查是否指定了智能体名称
-        if(!session.agentName) {
-            this.logger?.error(`[MessageEngineContext] 会话 ${session.sessionId} 没有指定智能体名称`);
-            throw new Error(`会话 ${session.sessionId} 没有指定智能体名称`);
-        }
-
-        // 获取入口智能体上下文
-        const agentContext = await workflowContext.loadAgentContext(session.agentName);
-
-        // 处理命令消息
-        if(await this.handleCommandMessage(session.newMessage, agentContext)){
-            // 命令消息处理成功，结束会话
-            return;
-        }
-
-        let userMessage : string = this.context!.session!.newMessage;
-        // 如果执行堆栈为空，则创建初始堆栈
-        if(this.context!.stack!.length == 0) {
-            this.context!.stack.push({
-                agent: session.agentName,
-                newMessage: userMessage,
-            });
-        } 
-        // 如果需要用户回复或堆栈不为空，则继续执行
-        else if(this.context!.askUserData || this.context!.stack!.length > 0) {
-            const current = this.context!.peekAgentStack();
-            current!.newMessage = userMessage;
-            // 重置
-            this.context!.askUserData = undefined;
-        }
-        // 执行总体循环
-        while (this.context!.state !== WorkflowState.Terminated && this.context!.stack.length > 0 && !this.context!.askUserData) {
-            const current = this.context!.peekAgentStack();
-            const agentContext = await this.context!.loadAgentContext(current?.agent);    
-            if(!agentContext) {
-                throw new Error(`智能体 ${current?.agent} 不存在`);
+            // 获取工作流上下文管理器
+            const workflowContext : IWorkflowPromptContext = await this.workflowContextManager!.createContext(session);
+            this.state = WorkflowState.Running;
+            
+            // 检查是否指定了智能体名称
+            if(!session.agentName) {
+                this.logger?.error(`[MessageEngineContext] 会话 ${session.sessionId} 没有指定智能体名称`);
+                throw new Error(`会话 ${session.sessionId} 没有指定智能体名称`);
             }
-            // 运行智能体
-            await this.runAgent(current!, agentContext);
+
+            // 获取入口智能体上下文
+            const agentContext = await workflowContext.loadAgentContext(session.agentName);
+
+            // 处理命令消息
+            if(await this.handleCommandMessage(session.newMessage, agentContext)){
+                // 命令消息处理成功，结束会话
+                return;
+            }
+
+            let userMessage : string = this.context!.session!.newMessage;
+            // 如果执行堆栈为空，则创建初始堆栈
+            if(this.context!.stack!.length == 0) {
+                this.context!.stack.push({
+                    agent: session.agentName,
+                    newMessage: userMessage,
+                });
+            } 
+            // 如果需要用户回复或堆栈不为空，则继续执行
+            else if(this.context!.askUserData || this.context!.stack!.length > 0) {
+                const current = this.context!.peekAgentStack();
+                current!.newMessage = userMessage;
+                // 重置
+                this.context!.askUserData = undefined;
+            }
+            // 执行总体循环
+            while (this.state === WorkflowState.Running
+                && this.context!.stack.length > 0 
+                && !this.context!.askUserData) {
+                const current = this.context!.peekAgentStack();
+                const agentContext = await this.context!.loadAgentContext(current?.agent);    
+                if(!agentContext) {
+                    throw new Error(`智能体 ${current?.agent} 不存在`);
+                }
+                // 运行智能体
+                await this.runAgent(current!, agentContext);
+            }
+
+            // 发送执行结束
+            this.messageMiddleware?.sendMessageEvent<ChannelMessageType.Done>(this.sessionId!, {
+                sessionId: this.sessionId!,
+            });
+        } finally {
+            this.workflowContextManager?.saveContext(this.context!);
+            this.state = WorkflowState.Finished;
         }
-        
-        // 发送执行结束
-        this.messageMiddleware?.sendMessageEvent<ChannelMessageType.Done>(this.sessionId!, {
-            sessionId: this.sessionId!,
-        });
     }
 
     /**
@@ -111,7 +129,7 @@ export class SessionRuntime {
      * @param agentContext 智能体上下文
      * @param userMessage 用户消息
      */
-    public async runAgent(stack : IWorkflowStack, agentContext : IAgentBuildMessageContext) : Promise<void> {
+    public async runAgent(stack : IWorkflowStack, agentContext : IAgentBuildMessageContext) : Promise<string> {
         const from = this.context!.askUserData ? 'user' : stack.fromAgent ? 'agent' : 'user';
         // 是否是用户回复的消息
         const isUserAnswer = this.context!.askUserData !== undefined;
@@ -142,18 +160,9 @@ export class SessionRuntime {
             }
 
             let loopCount = 0;
-            while (agentContext.workflowPromptContext?.state !== WorkflowState.Terminated) {
-                // 检查是否被暂停（从 workflowContext 获取标志）
-                if(agentContext.workflowPromptContext?.state === WorkflowState.Paused) {
-                    await sleep(1000);
-                    continue;
-                }
-
+            while (this.state !== WorkflowState.Terminated) {
                 loopCount++;
                 this.logger?.debug(`[MessageEngineContext] 开始第 ${loopCount} 次对话循环`);
-
-                // 在执行模型预测前检查并压缩上下文
-                // await this.checkAndCompactContext(agentContext);
 
                 // 调用模型进行单次对话
                 const assistant = await model.chat(agentContext);
@@ -192,7 +201,8 @@ export class SessionRuntime {
         } 
 
         // 如果不是有用户数据，也不是因为切换到其他智能体，则退出当前堆栈
-        if(!this.context!.askUserData && !this.isSwitchToOtherAgent(stack, agentContext.workflowPromptContext!)) {
+        // fake 智能体不能使用 runAgent 的工具，所以不能产生堆栈
+        if(!agentContext.agent?.isFake && !this.context!.askUserData && !this.isSwitchToOtherAgent(stack, agentContext.workflowPromptContext!)) {
             // 退出当前智能体的执行堆栈
             agentContext.workflowPromptContext!.popAgentStack();
             const upStack = agentContext.workflowPromptContext!.peekAgentStack();
@@ -200,11 +210,7 @@ export class SessionRuntime {
                 upStack.newMessage = agentAnswerMessage;
             }
         }
-        // 保留堆栈
-        // if(this.context!.state === WorkflowState.Terminated) {
-        //     // todo 需要考虑如何处理执行堆栈
-
-        // }
+        return agentAnswerMessage;
     }
 
     /**
@@ -226,30 +232,10 @@ export class SessionRuntime {
     }
 
     /**
-     * 暂停会话
-     */
-    public async pause() : Promise<void> {
-        if(this.context!.state === WorkflowState.Terminated) {
-            throw new Error(`会话 ${this.context!.session!.sessionId} 已终止`);
-        }
-        this.context!.state = WorkflowState.Paused;
-    }
-
-    /**
-     * 继续会话
-     */
-    public async continue() : Promise<void> {
-        if(this.context!.state === WorkflowState.Terminated) {
-            throw new Error(`会话 ${this.context!.session!.sessionId} 已终止`);
-        }
-        this.context!.state = WorkflowState.Running;
-    }
-
-    /**
      * 终止会话
      */
     public async terminate() : Promise<void> {
-        this.context!.state = WorkflowState.Terminated;
+        this.state = WorkflowState.Terminated;
     }
     
       /**
@@ -273,7 +259,6 @@ export class SessionRuntime {
             return true;
         }
     }
-
 
     /**
      * 调用函数 执行工具调用

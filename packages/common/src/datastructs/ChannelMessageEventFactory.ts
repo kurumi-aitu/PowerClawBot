@@ -54,7 +54,7 @@ export interface AssistantMessageEventData {
     /**
      * 消息内容
      */
-    message: AssistantMessage;
+    message: string;
     /**
      * 智能体
      */

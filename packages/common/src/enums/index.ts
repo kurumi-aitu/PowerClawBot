@@ -94,10 +94,11 @@ export enum WorkflowState {
      * 本次完整对话结束
      */
     Terminated = 1,
+
     /**
-     * 已暂停, 需要等待新的输入
+     * 已完成, 无法继续处理
      */
-    Paused = 2,
+    Finished = 3,
 }
 
 

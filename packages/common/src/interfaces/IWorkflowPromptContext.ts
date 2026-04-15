@@ -240,11 +240,6 @@ export interface IWorkflowPromptContext {
     stack: IWorkflowStack[];
 
     /**
-     * 当前工作流状态
-     */
-    state: WorkflowState;
-
-    /**
      * 询问用户数据
      */
     askUserData?: AskUserData;
