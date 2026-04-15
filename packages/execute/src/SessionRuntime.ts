@@ -118,6 +118,7 @@ export class SessionRuntime implements ISessionRuntime {
                 sessionId: this.sessionId!,
             });
         } finally {
+            this.messageMiddleware?.clearSessionMessages(this.sessionId!);
             this.workflowContextManager?.saveContext(this.context!);
             this.state = WorkflowState.Finished;
         }
