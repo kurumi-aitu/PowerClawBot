@@ -1,7 +1,5 @@
-import { AskForUserInputTerminate } from './../../../../common/src/exceptions/index';
-
 import { standaloneService } from "@xyxandwxx/autofac";
-import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger, ToolCallContext } from "@xyxandwxx/common";
+import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger, ToolCallContext, AskForUserInputTerminate } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fakeAgentToAsk, regenerateQueries } from "../utils/index.js";
@@ -15,14 +13,14 @@ class AgentAndSkillsTool implements ITools {
     public describe: string;
     public params: IParamInfo[];
     public toolLibrary: IToolsLibrary;
-    private handler: (context: ToolCallContext, args: Map<string, any>) => Promise<any>;
+    private handler: (context: ToolCallContext, args: Record<string, any>) => Promise<any>;
 
     constructor(
         name: string,
         describe: string,
         params: IParamInfo[],
         toolLibrary: IToolsLibrary,
-        handler: (context: ToolCallContext, args: Map<string, any>) => Promise<any>
+        handler: (context: ToolCallContext, args: Record<string, any>) => Promise<any>
     ) {
         this.name = name;
         this.describe = describe;
@@ -31,7 +29,7 @@ class AgentAndSkillsTool implements ITools {
         this.handler = handler;
     }
 
-    async execute(context: ToolCallContext, args: Map<string, any>): Promise<any> {
+    async execute(context: ToolCallContext, args: Record<string, any>): Promise<any> {
         return this.handler(context, args);
     }
 }
@@ -134,14 +132,15 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     { name: "message", type: "string", description: "需要智能体执行的任务描述，要包含任务的所有必要信息", required: true }
                 ],
                 this,
-                async (context: ToolCallContext, args: Map<string, any>) => {
-                    const agentName = args.get("agentName");
-                    
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const agentName = args["agentName"];
+                    const message = args["message"];
+
                     const agent = await this.agentManager.getAgent(agentName);
                     if (!agent) {
                         throw new Error(`智能体 ${agentName} 不存在`);
                     }
-                    await context.context.workflowPromptContext?.pushAgentStack(agent, context.toolCallId);
+                    await context.context.workflowPromptContext?.pushAgentStack(agent, context.toolCallId, message);
                     return true;
                 }
             ),
@@ -153,8 +152,12 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     { name: "question", type: "string", description: "要询问用户的问题", required: true }
                 ],
                 this,
-                async (context: ToolCallContext, args: Map<string, any>) => {
-                    const question = args.get("question");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const question = args["question"];
+                    context.context!.workflowPromptContext!.askUserData = {
+                        askMessage: question,
+                        functionCallId: context.toolCallId,
+                    }
                     throw new AskForUserInputTerminate(question);
                 }
             ),
@@ -167,8 +170,8 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     { name: "skillName", type: "string", description: "要加载的技能名称", required: true }
                 ],
                 this,
-                async (context: ToolCallContext, args: Map<string, any>) => {
-                    const skillName = args.get("skillName");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const skillName = args["skillName"];
                     // 从技能管理器获取技能
                     const skill = await this.skillManager.getSkill(skillName);
                     if (!skill) {
@@ -186,7 +189,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 "卸载当前上下文中的技能，使技能不可用",
                 [],
                 this,
-                async (context: ToolCallContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Record<string, any>) => {
                     if (!context.context.skill) {
                         return { success: true, message: "当前上下文中没有加载技能" };
                     }
@@ -202,8 +205,8 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     { name: "resourcePath", type: "string", description: "资源文件的相对路径", required: true }
                 ],
                 this,
-                async (context: ToolCallContext, args: Map<string, any>) => {
-                    const resourcePath = args.get("resourcePath");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const resourcePath = args["resourcePath"];
                     if (!context.context.skill) {
                         throw new Error("当前上下文中没有加载技能");
                     }
@@ -222,8 +225,8 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     { name: "scriptPath", type: "string", description: "脚本文件的相对路径", required: true }
                 ],
                 this,
-                async (context: ToolCallContext, args: Map<string, any>) => {
-                    const scriptPath = args.get("scriptPath");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const scriptPath = args["scriptPath"];
                     if (!context.context.skill) {
                         throw new Error("当前上下文中没有加载技能");
                     }
@@ -240,7 +243,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 "加载当前智能体的记忆缓存内容",
                 [],
                 this,
-                async (context: ToolCallContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Record<string, any>) => {
                     const memoryIndex = await context.context.loadMemoryIndexContext();
                     return { success: true, memoryIndex };
                 }
@@ -255,14 +258,14 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     { name: "knowledgeIds", type: "array", description: "要查询的知识库ID列表", required: false }
                 ],
                 this,
-                async (context: ToolCallContext, args: Map<string, any>) => {
-                    const query = args.get("query");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const query = args["query"];
                     if (!context.context.agent) {
                         throw new Error("当前上下文中没有智能体");
                     }
 
                     // 从智能体中获取 knowledgeIds
-                    const knowledgeIds = args.get("knowledgeIds") as string[] || context.context.agent.knowledgeIds;
+                    const knowledgeIds = args["knowledgeIds"] as string[] || context.context.agent.knowledgeIds;
                     if (!knowledgeIds || knowledgeIds.length === 0) {
                         throw new Error("当前智能体没有配置知识库访问权限");
                     }
@@ -345,10 +348,10 @@ ${slicesForAnalysis}
                     { name: "content", type: "string", description: "需要记忆的正文内容", required: true }
                 ],
                 this,
-                async (context: ToolCallContext, args: Map<string, any>) => {
-                    const index = args.get("index");
-                    const title = args.get("title");
-                    const content = args.get("content");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const index = args["index"];
+                    const title = args["title"];
+                    const content = args["content"];
                     await context.context.saveToMemory(index, title, content);
                     return {
                         success: true,
@@ -365,8 +368,8 @@ ${slicesForAnalysis}
                     { name: "indexes", type: "array", description: "要读取的记忆索引序号列表,是数组格式,每个元素是一个索引序号", required: true }
                 ],
                 this,
-                async (context: ToolCallContext, args: Map<string, any>) => {
-                    let indexes = args.get("indexes");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    let indexes = args["indexes"];
                     if(typeof indexes === "string") {
                         indexes = indexes.split(",");
                     }
@@ -396,11 +399,11 @@ ${slicesForAnalysis}
                     { name: "isEnabled", type: "boolean", description: "是否启用该技能，默认true", required: false }
                 ],
                 this,
-                async (context: ToolCallContext, args: Map<string, any>) => {
-                    const name = args.get("name")?.trim();
-                    const describe = args.get("describe")?.trim();
-                    const prompt = args.get("prompt")?.trim();
-                    const isEnabled = args.get("isEnabled") ?? true;
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const name = args["name"]?.trim();
+                    const describe = args["describe"]?.trim();
+                    const prompt = args["prompt"]?.trim();
+                    const isEnabled = args["isEnabled"] ?? true;
 
                     // 内容检测：必填字段验证
                     if (!name) {
@@ -686,18 +689,18 @@ ${slicesForAnalysis}
                     const updatedAgent: IAgent = {
                         ...existingAgent,
                         name: existingAgent.name,
-                        describe: args.get("describe")?.trim() ?? existingAgent.describe,
-                        systemPrompt: args.get("systemPrompt")?.trim() ?? existingAgent.systemPrompt,
-                        tools: validateArray(args.get("tools"), "tools") ?? existingAgent.tools,
-                        skills: validateArray(args.get("skills"), "skills") ?? existingAgent.skills,
-                        models: validateArray(args.get("models"), "models") ?? existingAgent.models,
-                        subAgents: validateArray(args.get("subAgents"), "subAgents") ?? existingAgent.subAgents,
-                        knowledgeIds: validateArray(args.get("knowledgeIds"), "knowledgeIds") ?? existingAgent.knowledgeIds,
+                        describe: args["describe"]?.trim() ?? existingAgent.describe,
+                        systemPrompt: args["systemPrompt"]?.trim() ?? existingAgent.systemPrompt,
+                        tools: validateArray(args["tools"], "tools") ?? existingAgent.tools,
+                        skills: validateArray(args["skills"], "skills") ?? existingAgent.skills,
+                        models: validateArray(args["models"], "models") ?? existingAgent.models,
+                        subAgents: validateArray(args["subAgents"], "subAgents") ?? existingAgent.subAgents,
+                        knowledgeIds: validateArray(args["knowledgeIds"], "knowledgeIds") ?? existingAgent.knowledgeIds,
                         temperature: 1,
-                        allowAllAgents: args.get("allowAllAgents") !== undefined ? args.get("allowAllAgents") : existingAgent.allowAllAgents,
-                        allowAllTools: args.get("allowAllTools") !== undefined ? args.get("allowAllTools") : existingAgent.allowAllTools,
-                        allowAllSkills: args.get("allowAllSkills") !== undefined ? args.get("allowAllSkills") : existingAgent.allowAllSkills,
-                        isEnabled: args.get("isEnabled") !== undefined ? args.get("isEnabled") : existingAgent.isEnabled
+                        allowAllAgents: args["allowAllAgents"] !== undefined ? args["allowAllAgents"] : existingAgent.allowAllAgents,
+                        allowAllTools: args["allowAllTools"] !== undefined ? args["allowAllTools"] : existingAgent.allowAllTools,
+                        allowAllSkills: args["allowAllSkills"] !== undefined ? args["allowAllSkills"] : existingAgent.allowAllSkills,
+                        isEnabled: args["isEnabled"] !== undefined ? args["isEnabled"] : existingAgent.isEnabled
                     };
 
                     // 调用 agentManager 更新智能体
@@ -737,8 +740,8 @@ ${slicesForAnalysis}
                     const updatedSkill: ISkill = {
                         ...existingSkill,
                         name: existingSkill.name,
-                        describe: args.get("describe")?.trim() ?? existingSkill.describe,
-                        prompt: args.get("prompt")?.trim() ?? existingSkill.prompt,
+                        describe: args["describe"]?.trim() ?? existingSkill.describe,
+                        prompt: args["prompt"]?.trim() ?? existingSkill.prompt,
                         global: true,
                         isEnabled: true,
                         loadResource: existingSkill.loadResource,
@@ -870,7 +873,7 @@ ${slicesForAnalysis}
      * @param toolName 工具名称
      * @param args 工具参数
      */
-    public async call(context: ToolCallContext, args: Map<string, any>): Promise<any> {
+    public async call(context: ToolCallContext, args: Record<string, any>): Promise<any> {
         const tool = this.tools.find(t => t.name === context.toolName);
         if (!tool) {
             throw new Error(`工具未找到: ${context.toolName}`);

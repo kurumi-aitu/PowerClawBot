@@ -1,7 +1,6 @@
-import { ITools, IToolsLibrary, IParamInfo, IWorkflowPromptContext } from "@xyxandwxx/common";
+import { ITools, IToolsLibrary, IParamInfo, ToolCallContext } from "@xyxandwxx/common";
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { IAgentBuildMessageContext } from '@xyxandwxx/common';
 
 /**
  * 文件操作工具
@@ -26,14 +25,14 @@ class FileOperatorTool implements ITools {
     /**
      * 工具执行函数
      */
-    private handler: (context: IAgentBuildMessageContext, args: Map<string, any>) => Promise<any>;
+    private handler: (context: ToolCallContext, args: Record<string, any>) => Promise<any>;
 
     constructor(
         name: string,
         describe: string,
         params: IParamInfo[],
         toolLibrary: IToolsLibrary,
-        handler: (context: IAgentBuildMessageContext, args: Map<string, any>) => Promise<any>
+        handler: (context: ToolCallContext, args: Record<string, any>) => Promise<any>
     ) {
         this.name = name;
         this.describe = describe;
@@ -42,7 +41,7 @@ class FileOperatorTool implements ITools {
         this.handler = handler;
     }
 
-    async execute(context: IAgentBuildMessageContext, args: Map<string, any>): Promise<any> {
+    async execute(context: ToolCallContext, args: Record<string, any>): Promise<any> {
         return this.handler(context, args);
     }
 }
@@ -82,10 +81,10 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "encoding", type: "string", description: "文件编码", required: false, default: "utf-8", enum: ["utf-8", "ascii", "base64", "latin1"] }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const filePath = args.get("filePath");
-                    const content = args.get("content") || "";
-                    const encoding = args.get("encoding") || "utf-8";
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const filePath = args["filePath"];
+                    const content = args["content"] || "";
+                    const encoding = args["encoding"] || "utf-8";
 
                     try {
                         const dir = path.dirname(filePath);
@@ -106,8 +105,8 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "dirPath", type: "string", description: "目录路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const dirPath = args.get("dirPath");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const dirPath = args["dirPath"];
 
                     try {
                         await fs.mkdir(dirPath, { recursive: true });
@@ -126,8 +125,8 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "filePath", type: "string", description: "文件路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const filePath = args.get("filePath");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const filePath = args["filePath"];
 
                     try {
                         await fs.unlink(filePath);
@@ -146,8 +145,8 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "dirPath", type: "string", description: "目录路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const dirPath = args.get("dirPath");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const dirPath = args["dirPath"];
 
                     try {
                         await fs.rm(dirPath, { recursive: true, force: true });
@@ -166,8 +165,8 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "targetPath", type: "string", description: "目标路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const targetPath = args.get("targetPath");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const targetPath = args["targetPath"];
 
                     try {
                         await fs.access(targetPath);
@@ -188,10 +187,10 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "encoding", type: "string", description: "文件编码", required: false, default: "utf-8", enum: ["utf-8", "ascii", "base64", "latin1"] }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const filePath = args.get("filePath");
-                    const content = args.get("content");
-                    const encoding = args.get("encoding") || "utf-8";
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const filePath = args["filePath"];
+                    const content = args["content"];
+                    const encoding = args["encoding"] || "utf-8";
 
                     try {
                         await fs.writeFile(filePath, content, { encoding: encoding as BufferEncoding });
@@ -211,9 +210,9 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "targetPath", type: "string", description: "目标文件路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const sourcePath = args.get("sourcePath");
-                    const targetPath = args.get("targetPath");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const sourcePath = args["sourcePath"];
+                    const targetPath = args["targetPath"];
 
                     try {
                         const targetDir = path.dirname(targetPath);
@@ -235,9 +234,9 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "targetPath", type: "string", description: "目标文件路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const sourcePath = args.get("sourcePath");
-                    const targetPath = args.get("targetPath");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const sourcePath = args["sourcePath"];
+                    const targetPath = args["targetPath"];
 
                     try {
                         const targetDir = path.dirname(targetPath);
@@ -258,9 +257,9 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "encoding", type: "string", description: "文件编码", required: false, default: "utf-8", enum: ["utf-8", "ascii", "base64", "latin1"] }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const filePath = args.get("filePath");
-                    const encoding = args.get("encoding") || "utf-8";
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const filePath = args["filePath"];
+                    const encoding = args["encoding"] || "utf-8";
 
                     const content = await fs.readFile(filePath, { encoding: encoding as BufferEncoding });
                     return { success: true, message: `文件读取成功: ${filePath}`, content };
@@ -273,8 +272,8 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "dirPath", type: "string", description: "目录路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const dirPath = args.get("dirPath");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const dirPath = args["dirPath"];
                     const files = await fs.readdir(dirPath);
                     return { success: true, message: `目录 ${dirPath} 下的文件和子目录: ${files.join(', ')}`, files };
                 }
@@ -284,13 +283,13 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
 
     /**
      * 调用工具
-     * @param toolName 工具名称
+     * @param context 工具调用上下文
      * @param args 工具参数
      */
-    async call(context: IAgentBuildMessageContext, toolName: string, args: Map<string, any>): Promise<any> {
-        const tool = this.tools.find(t => t.name === toolName);
+    async call(context: ToolCallContext, args: Record<string, any>): Promise<any> {
+        const tool = this.tools.find(t => t.name === context.toolName);
         if (!tool) {
-            throw new Error(`工具未找到: ${toolName}`);
+            throw new Error(`工具未找到: ${context.toolName}`);
         }
         return tool.execute(context, args);
     }

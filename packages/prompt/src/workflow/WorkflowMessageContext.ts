@@ -1,7 +1,10 @@
 import 'reflect-metadata';
 import { IWorkflowPromptContext, IAgentBuildMessageContext, MessageSession, IAgent, IMessageChannel, 
     ISkill, UseModelContext, ITools, IAgentManager, ISkillManager, IToolsManager, skillManagerId, agentManagerId, toolsManagerId, agentBuildMessageContextId,
-    TokensUsage, 
+    TokensUsage,
+    AskUserData,
+    IWorkflowStack,
+    WorkflowState, 
     // agentBuildMessageContextId
  } from '@xyxandwxx/common';
 import path from 'path';
@@ -56,11 +59,18 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
      * 参与本次工作流的所有 agent 上下文
      */
     public agentContexts: IAgentBuildMessageContext[] = [];
-
     /**
-     * 是否终止当前会话（运行时标志，不持久化）
+     * 工作流栈
      */
-    public terminated?: boolean = false;
+    public stack: IWorkflowStack[] = [];
+    /**
+     * 工作流状态
+     */
+    public state: WorkflowState = WorkflowState.Terminated;
+    /**
+     * 询问用户数据
+     */
+    public askUserData?: AskUserData | undefined;
 
     constructor(
         @paramInject(skillManagerId) private skillManager: ISkillManager,
@@ -68,6 +78,32 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
         @paramInject(agentManagerId) private agentManager: IAgentManager
     ) {
 
+    }
+    
+    /**
+     * 推送智能体到工作流栈
+     * @param agent  智能体
+     * @param toolCallId 工具调用ID
+     * @param newMessage 新消息
+     */
+    public pushAgentStack(agent: IAgent, toolCallId: string, newMessage: string): Promise<boolean> {
+        const current = this.peekAgentStack();
+        current!.functionCallId = toolCallId;
+        this.stack.push({
+            agent: agent.name,
+            newMessage
+        });
+        return Promise.resolve(true);
+    }
+    public peekAgentStack(): IWorkflowStack | undefined {
+        return this.stack[this.stack.length - 1];
+    }
+    /**
+     * 弹出工作流栈顶部的智能体
+     * @returns 智能体
+     */
+    public popAgentStack(): IWorkflowStack | undefined {
+        return this.stack.pop();
     }
 
     /**
@@ -138,7 +174,6 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
         agentContext.agent = agent;
         agentContext.workflowPromptContext = this;
         agentContext.session = this.session;
-        agentContext.messageChannel = this.messageChannel;
         agentContext.startTime = Date.now();
         agentContext.endTime = 0;
 

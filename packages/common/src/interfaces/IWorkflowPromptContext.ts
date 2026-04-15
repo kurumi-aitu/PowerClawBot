@@ -35,16 +35,16 @@ export interface IWorkflowStack {
      * 是从哪个agent 调度过来的，如果 undefined 就是用户直接调度的
      */
     fromAgent?: string;
-    
-    /**
-     * 询问用户数据
-     */
-    askUserData?: AskUserData;
 
     /**
      * 当前操作的 函数调用ID, 可以用于检索使用的 `函数调用上下文` 用于恢复消息
      */
     functionCallId?: string;
+
+    /**
+     * 新的消息，用户输入的消息 或 调用智能体的回复消息
+     */
+    newMessage? : string;
 }
 
 /**
@@ -245,6 +245,11 @@ export interface IWorkflowPromptContext {
     state: WorkflowState;
 
     /**
+     * 询问用户数据
+     */
+    askUserData?: AskUserData;
+
+    /**
      * 获取当前可以使用的智能体列表
      */
     getAgents(): IAgent[];
@@ -279,5 +284,15 @@ export interface IWorkflowPromptContext {
      * @param toolCallId 工具调用ID, 具体是哪个工具调用产生的执行堆栈
      * @returns 是否成功
      */
-    pushAgentStack(agent: IAgent, toolCallId : string): Promise<boolean>;
+    pushAgentStack(agent: IAgent, toolCallId : string, newMessage: string): Promise<boolean>;
+
+    /**
+     * 获取当前堆栈顶部智能体执行堆栈
+     */
+    peekAgentStack(): IWorkflowStack | undefined;
+
+    /**
+     * 弹出当前堆栈顶部智能体执行堆栈
+     */
+    popAgentStack(): IWorkflowStack | undefined;
 }

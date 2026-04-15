@@ -71,11 +71,11 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
-                    const command = args.get("command") as string;
-                    const cmdArgs = args.get("args") as string[] | undefined;
-                    const shell = args.get("shell") as string | undefined;
-                    const version = args.get("version") as string | undefined;
-                    const cwd = args.get("cwd") as string | undefined;
+                    const command = args["command"] as string;
+                    const cmdArgs = args["args"] as string[] | undefined;
+                    const shell = args["shell"] as string | undefined;
+                    const version = args["version"] as string | undefined;
+                    const cwd = args["cwd"] as string | undefined;
 
                     const result = await this.envManager.runShellWithPythonEnv(command, cmdArgs, shell, version, cwd);
 
@@ -84,7 +84,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                         output: result,
                         message: `Python命令执行成功: ${command}`
                     };
-                  
+
                 }
             ),
 
@@ -100,21 +100,21 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                     { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const command = args.get("command") as string;
-                    const cmdArgs = args.get("args") as string[] | undefined;
-                    const shell = args.get("shell") as string | undefined;
-                    const version = args.get("version") as string | undefined;
-                    const cwd = args.get("cwd") as string | undefined;
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const command = args["command"] as string;
+                    const cmdArgs = args["args"] as string[] | undefined;
+                    const shell = args["shell"] as string | undefined;
+                    const version = args["version"] as string | undefined;
+                    const cwd = args["cwd"] as string | undefined;
 
-                    const result = await this.envManager.runShellWithNodeEnv(command, cmdArgs, shell, version, cwd);    
+                    const result = await this.envManager.runShellWithNodeEnv(command, cmdArgs, shell, version, cwd);
 
                     return {
                         success: true,
                         output: result,
                         message: `Node.js命令执行成功: ${command}`
                     };
-                   
+
                 }
             ),
 
@@ -130,9 +130,9 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                               { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false }
                           ],
                           this,
-                          async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                              const command = args.get("command") as string;
-                              const cwd = args.get("cwd") as string | undefined;
+                          async (context: ToolCallContext, args: Record<string, any>) => {
+                              const command = args["command"] as string;
+                              const cwd = args["cwd"] as string | undefined;
                               const result = await this.envManager.runShellCommand(command, "powershell", cwd);
                               return {
                                   success: true,
@@ -152,9 +152,9 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                               { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false }
                           ],
                           this,
-                          async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                              const command = args.get("command") as string;
-                              const cwd = args.get("cwd") as string | undefined;    
+                          async (context: ToolCallContext, args: Record<string, any>) => {
+                              const command = args["command"] as string;
+                              const cwd = args["cwd"] as string | undefined;
                               const result = await this.envManager.runShellCommand(command, "bash", cwd);
                               return {
                                   success: true,
@@ -172,8 +172,8 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                 "列出所有已安装的Python版本",
                 [],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    
+                async (context: ToolCallContext, args: Record<string, any>) => {
+
                     const versions = await this.envManager.listInstalledPythonVersions();
 
                     return {
@@ -182,7 +182,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                         count: versions.length,
                         message: `找到 ${versions.length} 个已安装的Python版本`
                     };
-                   
+
                 }
             ),
 
@@ -192,7 +192,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                 "列出所有已安装的Node.js版本",
                 [],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Record<string, any>) => {
                     const versions = await this.envManager.listInstalledNodeVersions();
 
                     return {
@@ -201,7 +201,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                         count: versions.length,
                         message: `找到 ${versions.length} 个已安装的Node.js版本`
                     };
-                   
+
                 }
             )
         ];
