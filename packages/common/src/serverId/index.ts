@@ -45,3 +45,4 @@ export const contextAutoCompactId = createDecorator<IContextAutoCompact>('contex
 export const messageMiddlewareId = createDecorator<IMessageOrientedMiddleware>('messageOrientedMiddleware');
 export const sessionRuntimeId = createDecorator<ISessionRuntime>('sessionRuntime');
 export const agentMemorySystemId = createDecorator<IAgentMemorySystem>('agentMemorySystem');
+export const sessionAgentRuntimeId = createDecorator<ISessionRuntime>('sessionAgentRuntime');

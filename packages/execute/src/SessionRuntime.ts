@@ -98,6 +98,11 @@ export class SessionRuntime {
             // 运行智能体
             await this.runAgent(current!, agentContext);
         }
+        
+        // 发送执行结束
+        this.messageMiddleware?.sendMessageEvent<ChannelMessageType.Done>(this.sessionId!, {
+            sessionId: this.sessionId!,
+        });
     }
 
     /**

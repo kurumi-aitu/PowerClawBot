@@ -24,19 +24,16 @@ import {
     UserMessage,
     workflowPromptContextManagerId,
     IHandleCommandMessage,
-    commandMessageHandleId
+    commandMessageHandleId,
+    ISessionRuntime,
+    sessionAgentRuntimeId
 } from "@xyxandwxx/common";
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import path from "node:path";
 import { truncateText, truncateValue } from './utils/textUtils.js';
 
 export class AgentRuntime implements IAgentRuntime {
-    
-    /**
-     * 配置
-     */
-    @autoWired(powerClawConfigId)
-    private config : PowerClawConfig | undefined;
+
     /**
      * 工作流上下文管理器
      */
@@ -49,28 +46,147 @@ export class AgentRuntime implements IAgentRuntime {
     @autoWired(loggerId)
     private logger : ILogger | undefined;
 
- 
+    /**
+     * 会话运行时映射表
+     * Key: sessionId, Value: SessionRuntime
+     */
+    private sessionRuntimes: Map<string, ISessionRuntime> = new Map();
 
+    /**
+     * 会话创建锁
+     * 记录正在创建中的会话，防止并发创建同一个 session
+     * Key: sessionId, Value: Promise<ISessionRuntime>
+     */
+    private sessionCreationLocks: Map<string, Promise<ISessionRuntime>> = new Map();
+
+    /**
+     * 会话执行锁
+     * 记录正在执行中的会话，防止同一个 session 被并发执行
+     * Key: sessionId, Value: Promise<void>
+     */
+    private sessionExecutionLocks: Map<string, Promise<void>> = new Map();
 
     /**
      * 运行消息引擎
      * @param session 会话上下文
-     * @param messageChannel 消息通道
      * @returns 消息引擎运行结果
      */
-    async run(session : MessageSession, messageChannel : IMessageChannel) : Promise<void> {
-        this.logger?.debug(`[MessageEngineContext] 开始运行消息引擎，sessionId: ${session.sessionId}, from: ${session.from}`);
-        // 获取工作流上下文管理器
-        const workflowContext : IWorkflowPromptContext = await this.workflowContextManager!.createContext(session);
+    async run(session : MessageSession) : Promise<void> {
+        this.logger?.debug(`[AgentRuntime] 开始运行消息引擎，sessionId: ${session.sessionId}, from: ${session.from}`);
 
-        
+        // 检查该会话是否正在执行中
+        const existingExecution = this.sessionExecutionLocks.get(session.sessionId);
+        if (existingExecution) {
+            this.logger?.warn(`[AgentRuntime] 会话 ${session.sessionId} 正在执行中，等待前一个执行完成`);
+            // 等待前一个执行完成
+            await existingExecution;
+        }
 
-        // 保存上下文
-        this.logger?.debug(`[MessageEngineContext] 开始保存工作流上下文`);
-        await this.workflowContextManager?.saveContext(workflowContext);
-        this.logger?.debug(`[MessageEngineContext] 工作流上下文保存完成，消息引擎运行结束`);
-        // 发送完成消息
-        await messageChannel.done();
+        // 创建新的执行 Promise
+        const executionPromise = this.executeSession(session);
+        this.sessionExecutionLocks.set(session.sessionId, executionPromise);
+
+        try {
+            await executionPromise;
+        } finally {
+            // 清理执行锁
+            this.sessionExecutionLocks.delete(session.sessionId);
+        }
+    }
+
+    /**
+     * 执行会话（内部方法）
+     * @param session 会话上下文
+     */
+    private async executeSession(session: MessageSession): Promise<void> {
+        // 获取或创建会话运行时（线程安全）
+        const sessionRuntime = await this.getOrCreateSessionRuntime(session);
+
+        try {
+            // 更新会话的新消息
+            if (sessionRuntime.context && sessionRuntime.context.session) {
+                sessionRuntime.context.session.newMessage = session.newMessage;
+            }
+
+            // 运行会话
+            await sessionRuntime.run();
+
+            // 保存上下文
+            this.logger?.debug(`[AgentRuntime] 开始保存工作流上下文`);
+            await this.workflowContextManager?.saveContext(sessionRuntime.context!);
+            this.logger?.debug(`[AgentRuntime] 工作流上下文保存完成，消息引擎运行结束`);
+        } catch (error) {
+            this.logger?.error(`[AgentRuntime] 会话 ${session.sessionId} 运行出错:`, error);
+            throw error;
+        } finally {
+            this.cleanupSession(session.sessionId);
+        }
+    }
+
+    /**
+     * 获取或创建会话运行时（线程安全）
+     * @param session 会话上下文
+     * @returns 会话运行时
+     */
+    private async getOrCreateSessionRuntime(session: MessageSession): Promise<ISessionRuntime> {
+        // 先尝试从缓存中获取
+        let sessionRuntime = this.sessionRuntimes.get(session.sessionId);
+        if (sessionRuntime) {
+            this.logger?.debug(`[AgentRuntime] 使用现有的 SessionRuntime 处理会话 ${session.sessionId}`);
+            return sessionRuntime;
+        }
+
+        // 检查是否正在创建中
+        let creationPromise = this.sessionCreationLocks.get(session.sessionId);
+        if (creationPromise) {
+            this.logger?.debug(`[AgentRuntime] 会话 ${session.sessionId} 正在创建中，等待创建完成`);
+            return await creationPromise;
+        }
+
+        // 创建新的会话运行时
+        creationPromise = this.createSessionRuntime(session);
+        this.sessionCreationLocks.set(session.sessionId, creationPromise);
+
+        try {
+            sessionRuntime = await creationPromise;
+            return sessionRuntime;
+        } finally {
+            // 清理创建锁
+            this.sessionCreationLocks.delete(session.sessionId);
+        }
+    }
+
+    /**
+     * 创建会话运行时（内部方法）
+     * @param session 会话上下文
+     * @returns 会话运行时
+     */
+    private async createSessionRuntime(session: MessageSession): Promise<ISessionRuntime> {
+        this.logger?.debug(`[AgentRuntime] 为会话 ${session.sessionId} 创建新的 SessionRuntime`);
+
+        // 创建新的会话运行时实例
+        const sessionRuntime = standaloneService.get<ISessionRuntime>(sessionAgentRuntimeId);
+        sessionRuntime.sessionId = session.sessionId;
+
+        // 获取工作流上下文
+        const workflowContext: IWorkflowPromptContext = await this.workflowContextManager!.createContext(session);
+        sessionRuntime.context = workflowContext;
+
+        // 保存到映射表
+        this.sessionRuntimes.set(session.sessionId, sessionRuntime);
+
+        return sessionRuntime;
+    }
+
+    /**
+     * 清理会话（内部方法）
+     * @param sessionId 会话ID
+     */
+    private cleanupSession(sessionId: string): void {
+        this.sessionRuntimes.delete(sessionId);
+        this.sessionCreationLocks.delete(sessionId);
+        this.sessionExecutionLocks.delete(sessionId);
+        this.logger?.debug(`[AgentRuntime] 会话 ${sessionId} 已清理`);
     }
 
     /**
@@ -78,7 +194,21 @@ export class AgentRuntime implements IAgentRuntime {
      * @param sessionId 会话ID
      */
     public async pause(sessionId: string): Promise<void> {
-        throw new Error('Method not implemented.');
+        this.logger?.debug(`[AgentRuntime] 暂停会话 ${sessionId}`);
+
+        // 等待会话创建完成
+        const creationPromise = this.sessionCreationLocks.get(sessionId);
+        if (creationPromise) {
+            await creationPromise;
+        }
+
+        const sessionRuntime = this.sessionRuntimes.get(sessionId);
+        if (!sessionRuntime) {
+            throw new Error(`会话 ${sessionId} 不存在或未运行`);
+        }
+
+        await sessionRuntime.pause();
+        this.logger?.debug(`[AgentRuntime] 会话 ${sessionId} 已暂停`);
     }
 
     /**
@@ -86,15 +216,70 @@ export class AgentRuntime implements IAgentRuntime {
      * @param sessionId 会话ID
      */
     public async continue(sessionId: string): Promise<void> {
-        throw new Error('Method not implemented.');
+        this.logger?.debug(`[AgentRuntime] 继续会话 ${sessionId}`);
+
+        // 等待会话创建完成
+        const creationPromise = this.sessionCreationLocks.get(sessionId);
+        if (creationPromise) {
+            await creationPromise;
+        }
+
+        const sessionRuntime = this.sessionRuntimes.get(sessionId);
+        if (!sessionRuntime) {
+            throw new Error(`会话 ${sessionId} 不存在或未运行`);
+        }
+
+        await sessionRuntime.continue();
+        this.logger?.debug(`[AgentRuntime] 会话 ${sessionId} 已继续运行`);
     }
+
     /**
      * 终止消息引擎
      * @param sessionId 会话ID
      */
     public async terminate(sessionId: string): Promise<void> {
-        throw new Error('Method not implemented.');
+        this.logger?.debug(`[AgentRuntime] 终止会话 ${sessionId}`);
+
+        // 等待会话创建完成
+        const creationPromise = this.sessionCreationLocks.get(sessionId);
+        if (creationPromise) {
+            await creationPromise;
+        }
+
+        const sessionRuntime = this.sessionRuntimes.get(sessionId);
+        if (!sessionRuntime) {
+            throw new Error(`会话 ${sessionId} 不存在或未运行`);
+        }
+
+        // 等待当前执行完成（如果正在执行）
+        const executionPromise = this.sessionExecutionLocks.get(sessionId);
+        if (executionPromise) {
+            this.logger?.debug(`[AgentRuntime] 等待会话 ${sessionId} 当前执行完成后再终止`);
+            await executionPromise;
+        }
+
+        await sessionRuntime.terminate();
+
+        // 清理会话
+        this.cleanupSession(sessionId);
+        this.logger?.debug(`[AgentRuntime] 会话 ${sessionId} 已终止并清理完成`);
     }
-    
+
+    /**
+     * 获取指定会话的运行时
+     * @param sessionId 会话ID
+     * @returns 会话运行时实例，如果不存在则返回 undefined
+     */
+    public getSessionRuntime(sessionId: string): ISessionRuntime | undefined {
+        return this.sessionRuntimes.get(sessionId);
+    }
+
+    /**
+     * 获取所有活跃的会话ID列表
+     * @returns 会话ID数组
+     */
+    public getActiveSessions(): string[] {
+        return Array.from(this.sessionRuntimes.keys());
+    }
 
 }

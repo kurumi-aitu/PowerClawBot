@@ -1,6 +1,6 @@
 import { MessageSession } from "@/messages/MessageSession.js";
 import { IMessageChannel } from "./IMessageChannel.js";
-import { IAgentBuildMessageContext } from "./IWorkflowPromptContext.js";
+import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
 import { BaseMessage } from "@/messages/message.js";
 import { IAgent } from "./IAgent.js";
 
@@ -9,22 +9,31 @@ import { IAgent } from "./IAgent.js";
  */
 export interface ISessionRuntime {
 
-    /**
-     * 会话ID
+        /**
+     * 会话 ID
      */
     sessionId?: string;
+
+    /**
+     * 工作流上下文
+     */
+    context?: IWorkflowPromptContext;
+
     /**
      * 运行消息引擎
      */
-    run(context : IAgentBuildMessageContext) : Promise<void>;
+    run() : Promise<void>;
+
     /**
      * 终止消息引擎
      */
     terminate() : Promise<void>;
+    
     /**
      * 暂停消息引擎
      */
     pause() : Promise<void>;
+    
     /**
      * 继续消息引擎
      */
@@ -39,7 +48,7 @@ export interface IAgentRuntime {
     /**
      * 运行消息引擎
      */
-    run(session : MessageSession, messageChannel : IMessageChannel) : Promise<void>;
+    run(session : MessageSession) : Promise<void>;
 
     /**
      * 暂停消息引擎
@@ -58,13 +67,5 @@ export interface IAgentRuntime {
      * @param sessionId 会话 ID
      */
     terminate(sessionId: string): Promise<void>;
-
-    // /**
-    //  * 运行智能体
-    //  * @param agentContext 智能体上下文
-    //  * @param userMessage 用户消息 (如果fromAgent 为空则为用户消息, 否则为智能体消息)
-    //  * @param fromAgent 消息来源智能体
-    //  */
-    // runAgent(agentContext : IAgentBuildMessageContext, userMessage: string, fromAgent? : IAgent) : Promise<BaseMessage>;
 }
 
