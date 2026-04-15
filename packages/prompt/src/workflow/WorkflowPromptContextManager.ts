@@ -41,59 +41,43 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
      */
     @autoWired(skillManagerId)
     private skillManager : ISkillManager | undefined;
-    /**
-     * 工具管理器
-     */
-    @autoWired(toolsManagerId)
-    private toolsManager : IToolsManager | undefined;
 
 
-    public async createContext(session: MessageSession, messageChannel: IMessageChannel): Promise<IWorkflowPromptContext> {
+    public async createContext(session: MessageSession): Promise<IWorkflowPromptContext> {
         this.logger?.debug(`[WorkflowPromptContextManager] 开始创建工作流上下文，sessionId: ${session.sessionId}`);
 
         // 尝试加载已存在的上下文
-        const existingContext = await this.loadContext(session.sessionId, messageChannel);
+        const existingContext = await this.loadContext(session.sessionId);
 
         let buildContext: IWorkflowPromptContext;
 
         if (existingContext) {
             this.logger?.debug(`[WorkflowPromptContextManager] 加载已存在的上下文成功`);
             buildContext = existingContext;
-            // 更新 session 和 messageChannel
+            // 更新 session
             buildContext.session = session;
-            buildContext.messageChannel = messageChannel;
         } else {
-            this.logger?.debug(`[WorkflowPromptContextManager] 未找到已存在的上下文文件，创建新上下文`);
             // 获取工作流上下文实例
             buildContext = standaloneService.get<IWorkflowPromptContext>(workflowPromptContextId);
 
             // 设置工作空间目录
             buildContext.workspaceDir = path.join(this.config!.rootDir, 'workflow_contexts', session.sessionId, 'workspace');
-            this.logger?.debug(`[WorkflowPromptContextManager] 工作空间目录: ${buildContext.workspaceDir}`);
+            fs.mkdirSync(buildContext.workspaceDir, { recursive: true });
 
             // 设置必要的字段
             buildContext.session = session;
-            buildContext.messageChannel = messageChannel;
             buildContext.startTime = Date.now();
             buildContext.endTime = 0;
         }
-
-        this.logger?.debug(`[WorkflowPromptContextManager] 工作流上下文创建完成`);
         return buildContext;
     }
 
-    public async loadContext(sessionId: string, messageChannel: IMessageChannel | undefined): Promise<IWorkflowPromptContext | undefined> {
+    public async loadContext(sessionId: string): Promise<IWorkflowPromptContext | undefined> {
         this.logger?.debug(`[WorkflowPromptContextManager] 开始加载工作流上下文，sessionId: ${sessionId}`);
 
         // 先查缓存
         const cachedContext = this.contextCache.get(sessionId);
         if (cachedContext) {
-            this.logger?.debug(`[WorkflowPromptContextManager] 从缓存加载上下文成功`);
-            // 更新 messageChannel
-            cachedContext.messageChannel = messageChannel;
-            for (const agentContext of cachedContext.agentContexts) {
-                agentContext.messageChannel = messageChannel;
-            }
             return cachedContext;
         }
 
@@ -120,7 +104,18 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             buildContext.startTime = contextData.startTime;
             buildContext.endTime = contextData.endTime;
             buildContext.tokens = contextData.tokens;
-            buildContext.messageChannel = messageChannel;
+
+            // 恢复执行堆栈
+            if (contextData.stack) {
+                buildContext.stack = contextData.stack;
+                this.logger?.debug(`[WorkflowPromptContextManager] 恢复执行堆栈，堆栈深度: ${buildContext.stack.length}`);
+            }
+
+            // 恢复询问用户数据
+            if (contextData.askUserData) {
+                buildContext.askUserData = contextData.askUserData;
+                this.logger?.debug(`[WorkflowPromptContextManager] 恢复询问用户数据`);
+            }
 
             // 加载各个智能体的上下文
             const agentNames: string[] = contextData.agentNames || [];
@@ -149,7 +144,6 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
                     agentContext.startTime = agentData.startTime;
                     agentContext.endTime = agentData.endTime;
                     agentContext.workspaceDir = agentData.workspaceDir;
-                    agentContext.messageChannel = messageChannel;
                     agentContext.tokensUsage = agentData.tokensUsage || undefined;
 
                     // 恢复工具调用统计
@@ -176,18 +170,15 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
                     }
 
                     buildContext.agentContexts.push(agentContext);
-                    this.logger?.debug(`[WorkflowPromptContextManager] 智能体上下文加载完成: ${agentName}, 消息数量: ${agentContext.messages.length}`);
                 } catch (error) {
                     this.logger?.error(`[WorkflowPromptContextManager] 加载智能体上下文失败: ${agentName}, 错误: ${error}`);
                 }
             }
 
             this.logger?.debug(`[WorkflowPromptContextManager] 工作流上下文加载完成，智能体数量: ${buildContext.agentContexts.length}`);
-
             // 存入缓存
             const username = this.extractUsernameFromSessionId(sessionId);
             this.contextCache.set(sessionId, buildContext, username);
-            this.logger?.debug(`[WorkflowPromptContextManager] 上下文已缓存，username: ${username}`);
 
             return buildContext;
         } catch (error) {
@@ -198,14 +189,17 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
 
     /**
      * 获取工作流上下文
-     * @param session 会话对象
+     * @param sessionId 会话ID
      * @returns 工作流上下文实例或 null
      */
     public async getContext(sessionId: string): Promise<IWorkflowPromptContext | undefined> {
-        return await this.loadContext(sessionId, undefined);
+        return await this.loadContext(sessionId);
     }
 
-
+    /**
+     * 保存工作流上下文
+     * @param context 工作流上下文实例
+     */
     public async saveContext(context: IWorkflowPromptContext): Promise<void> {
         this.logger?.debug(`[WorkflowPromptContextManager] 开始保存工作流上下文，sessionId: ${context.session?.sessionId}`);
 
@@ -227,10 +221,14 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             workspaceDir: context.workspaceDir,
             startTime: context.startTime,
             endTime: context.endTime,
-            tokens: context.tokens || 0
+            tokens: context.tokens || 0,
+            // 保存执行堆栈
+            stack: context.stack || [],
+            // 保存询问用户数据
+            askUserData: context.askUserData || null
         };
 
-        this.logger?.debug(`[WorkflowPromptContextManager] 保存主上下文数据，智能体数量: ${agentNames.length}`);
+        this.logger?.debug(`[WorkflowPromptContextManager] 保存主上下文数据，智能体数量: ${agentNames.length}, 堆栈深度: ${contextData.stack.length}`);
         // 保存主上下文
         fs.writeFileSync(contextFile, JSON.stringify(contextData, null, 2), 'utf8');
 

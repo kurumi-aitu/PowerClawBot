@@ -1,9 +1,13 @@
-import { IAgent, IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId, IAgentRuntime } from "@xyxandwxx/common";
+import { IAgent, IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId, IAgentRuntime, messageMiddlewareId } from "@xyxandwxx/common";
 import { WebSocket } from 'ws';
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import { verifyToken } from '../utils/auth.js';
 import { WebTransportServer } from "./transport/WsTransport.js";
+import { MessageOrientedMiddleware } from "@xyxandwxx/execute";
 
+/**
+ * WebSocket 消息通道
+ */
 export class WebSocketMessageChannel implements IMessageChannel {
     /**
      * WebSocket 传输通道
@@ -23,8 +27,12 @@ export class WebSocketMessageChannel implements IMessageChannel {
     /**
      * 消息引擎上下文
      */
-    @autoWired(agentRuntimeId)
-    private agentRuntime: IAgentRuntime | undefined;
+    private agentRuntime: IAgentRuntime;
+
+    /**
+     * 消息引擎中间件
+     */
+    private messageMiddleware: MessageOrientedMiddleware;
 
     /**
      * 上下文管理器
@@ -54,6 +62,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
     constructor(ws: WebSocket, token: string, sessionId?: string) {
         this.logger = standaloneService.get<ILogger>(loggerId);
         this.agentRuntime = standaloneService.get<IAgentRuntime>(agentRuntimeId);
+        this.messageMiddleware = standaloneService.get<MessageOrientedMiddleware>(messageMiddlewareId);
         this.contextManager = standaloneService.get<IWorkflowPromptContextManager>(workflowPromptContextManagerId);
 
         // 尝试从 token 或 sessionId 获取用户名
@@ -80,11 +89,11 @@ export class WebSocketMessageChannel implements IMessageChannel {
      */
     public async fromWebUserMessage(message: string, agentName?: string): Promise<void> {
         if (!this.authenticated) {
-            this.logger?.warn('[WebSocketChannel] Received message before authentication');
-            throw new Error('Not authenticated');
+            this.logger?.warn('[WebSocketChannel] 接受消息前未认证');
+            throw new Error('未认证');
         }
 
-        this.logger?.debug(`[WebSocketChannel] Received user message: ${message}`);
+        this.logger?.debug(`[WebSocketChannel] 接受用户消息: ${message}`);
 
         // 先发送用户消息确认给前端（from='user' 表示这是用户发送的消息，不是agent间消息）
         await this.sendNotification('onWeb/userMessage', 'user', message, agentName || 'main');
@@ -99,9 +108,11 @@ export class WebSocketMessageChannel implements IMessageChannel {
             messageId: `${this.sessionId}-${Date.now()}`
         };
 
+        await this.messageMiddleware.registerMessageChannel(this.sessionId, this);
+
         // 通过消息引擎处理（不等待完成，让处理在后台进行）
         // 前端会通过 done() 回调判断对话是否结束
-        this.agentRuntime?.run(session, this).catch((error) => {
+        this.agentRuntime?.run(session).catch((error) => {
             this.logger?.error('[WebSocketChannel] Message processing error:', error);
             this.error(`Message processing failed: ${error instanceof Error ? error.message : String(error)}`).catch(err => {
                 this.logger?.error('[WebSocketChannel] Failed to send error message:', err);
@@ -148,7 +159,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
                 messageId: `${this.sessionId}-${Date.now()}`
             };
 
-            const context = await this.contextManager!.createContext(session, this);
+            const context = await this.contextManager!.createContext(session);
             await this.contextManager!.saveContext(context);
 
             this.logger?.info(`[WebSocketChannel] Created and saved new context for session: ${this.sessionId}`);
@@ -286,7 +297,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
                     from: 'websocketChannel',
                     messageId: `${this.sessionId}-${Date.now()}`
                 };
-                const context = await this.contextManager.createContext(session, this);
+                const context = await this.contextManager.createContext(session);
                 await this.contextManager.saveContext(context);
                 this.logger?.debug(`[WebSocketChannel] Created and saved new context for session: ${this.sessionId}`);
             }
@@ -348,7 +359,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
      */
     public async startChannel(): Promise<void> {
         await this.transport.start();
-        this.logger?.debug(`[WebSocketChannel] Channel started for session ${this.sessionId}, user: ${this.username}`);
+        this.logger?.debug(`[WebSocketChannel] 会话 ${this.sessionId}, 用户: ${this.username} 启动消息通道`);
     }
 
     /**
@@ -484,7 +495,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
             // 加载当前 session 的上下文
             const context = await this.contextManager?.getContext(this.sessionId);
             if (!context || !context.agentContexts || context.agentContexts.length === 0) {
-                this.logger?.debug(`[WebSocketChannel] No history found for session: ${this.sessionId}`);
+                this.logger?.debug(`[WebSocketChannel] 会话 ${this.sessionId} 没有历史消息`);
                 return;
             }
 

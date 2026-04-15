@@ -9,6 +9,7 @@ import { IWorkflowPromptContext, IAgentBuildMessageContext, MessageSession, IAge
  } from '@xyxandwxx/common';
 import path from 'path';
 import { paramInject, standaloneService } from '@xyxandwxx/autofac';
+import fs from 'fs';
 
 /**
  * 工作流消息上下文
@@ -179,7 +180,7 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
 
         // 设置工作空间目录
         agentContext.workspaceDir = path.join(this.workspaceDir!, agent.name);
-
+        fs.mkdirSync(agentContext.workspaceDir, { recursive: true });
         // 添加到上下文列表
         this.agentContexts.push(agentContext);
 

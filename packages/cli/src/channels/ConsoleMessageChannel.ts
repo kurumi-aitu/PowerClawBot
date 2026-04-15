@@ -1,10 +1,11 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { agentRuntimeId, IAgent, IAgentRuntime, ILogger, IMessageChannel, IWorkflowPromptContextManager, loggerId, MessageSession, PowerClawConfig, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
+import { agentRuntimeId, IAgent, IAgentRuntime, ILogger, IMessageChannel, IWorkflowPromptContextManager, loggerId, messageMiddlewareId, MessageSession, PowerClawConfig, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
 import { staticModelInfos } from "@xyxandwxx/common";
 import * as readline from "readline";
 import chalk from "chalk";
 import { marked } from "marked";
 import { markedTerminal } from "marked-terminal";
+import { MessageOrientedMiddleware } from "@xyxandwxx/execute";
 
 
 export class ConsoleMessageChannel implements IMessageChannel {
@@ -25,6 +26,11 @@ export class ConsoleMessageChannel implements IMessageChannel {
      */
     @autoWired(loggerId)
     private logger : ILogger | undefined;
+    /**
+     * 消息引擎中间件
+     */
+    @autoWired(messageMiddlewareId)     
+    private messageOrientedMiddleware : MessageOrientedMiddleware | undefined;
 
     /**
      * markdown 渲染器
@@ -206,7 +212,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
 
         this.logger?.debug(`[ConsoleMessageChannel] 创建会话对象成功，准备调用消息引擎`);
         try {
-            await this.agentRuntime?.run(session, this);
+            await this.agentRuntime?.run(session);
             this.logger?.debug(`[ConsoleMessageChannel] 消息处理完成`);
         } catch (error) {
             this.logger?.debug(`[ConsoleMessageChannel] 消息处理出错: ${error}`);

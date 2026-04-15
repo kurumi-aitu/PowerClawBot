@@ -134,6 +134,9 @@ importers:
       '@xyxandwxx/mcps':
         specifier: workspace:*
         version: link:../mcps
+      '@xyxandwxx/memory':
+        specifier: workspace:*
+        version: link:../memory
       '@xyxandwxx/prompt':
         specifier: workspace:*
         version: link:../prompt
@@ -365,6 +368,9 @@ importers:
       '@xyxandwxx/mcps':
         specifier: workspace:*
         version: link:../mcps
+      '@xyxandwxx/memory':
+        specifier: workspace:*
+        version: link:../memory
       '@xyxandwxx/prompt':
         specifier: workspace:*
         version: link:../prompt
@@ -466,6 +472,9 @@ importers:
       '@xyxandwxx/common':
         specifier: workspace:*
         version: link:../common
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
     devDependencies:
       '@types/node':
         specifier: ^25.5.0
