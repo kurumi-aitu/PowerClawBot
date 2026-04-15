@@ -1,6 +1,5 @@
 import { PowerClawConfig } from "@/config/PowerClawConfig.js";
 import { IAgentManager } from "@/interfaces/IAgentManager.js";
-import { IAI } from "@/interfaces/IAI.js";
 import { IKnowledgeManager } from "@/interfaces/IKnowledge.js";
 import { ILogger } from "@/interfaces/ILogger.js";
 import { IUserManager } from "@/interfaces/IUser.js";
@@ -22,7 +21,6 @@ import { IMessageOrientedMiddleware } from "@/interfaces/IMessageOrientedMiddlew
 import { IAgentMemorySystem } from "@/interfaces/IAgentMemorySystem";
 
 export const loggerId = createDecorator<ILogger>('logger');
-export const aiId = createDecorator<IAI>('ai');
 export const skillManagerId = createDecorator<ISkillManager>('skillManager');
 export const agentManagerId = createDecorator<IAgentManager>('agentManager');
 export const toolsManagerId = createDecorator<IToolsManager>('toolsManager');

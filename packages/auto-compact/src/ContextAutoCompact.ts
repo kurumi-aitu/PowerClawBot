@@ -11,8 +11,6 @@ import {
     PowerClawConfig,
     powerClawConfigId,
     CompactResult,
-    IAI,
-    aiId,
     IModel,
     modelId,
     UserMessage,

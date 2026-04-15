@@ -78,6 +78,11 @@ export class WebSocketMessageChannel implements IMessageChannel {
         this.transport.registerHandleMethodWithThis('messageChannel/startNewSession', this.startNewSession, this);
         this.transport.registerHandleMethodWithThis('onWeb/terminateSession', this.terminateSession, this);
         this.transport.showLog = false;
+
+        this.transport.onCloseEvent = () => {
+            this.logger?.info('[WebSocketChannel] 连接关闭');
+            this.messageMiddleware?.unregisterMessageChannel(this.sessionId);
+        };
     }
 
     // ==================== Transport 方法注册 ====================

@@ -10,3 +10,4 @@ publish/
 logs/
 publish.zip
 publish.7z
+.claude/

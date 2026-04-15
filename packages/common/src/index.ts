@@ -5,7 +5,6 @@ export * from "./config/StaticModelInfo.js";
 export * from "./config/UseModelContext.js";
 export * from './config/ModelInfo.js';
 export * from './interfaces/IAgent.js';
-export * from './interfaces/IAI.js';
 export * from './interfaces/IAgentManager.js';
 export * from './interfaces/ILogger.js';
 export * from './interfaces/IMessageChannel.js';

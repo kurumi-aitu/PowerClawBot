@@ -348,6 +348,7 @@ const toolCallForm = ref<ToolCallConfig>({
 
 const chatSettingsForm = ref<ChatSettings>({
   showToolCallLog: true,
+  showThinking: true,
   toolCallEventMaxChars: 500
 });
 
@@ -412,6 +413,7 @@ const loadConfig = async () => {
       if (res.data?.chatSettings) {
         const config = res.data.chatSettings;
         chatSettingsForm.value = {
+          showThinking: config.showThinking ?? true,
           showToolCallLog: config.showToolCallLog ?? true,
           toolCallEventMaxChars: config.toolCallEventMaxChars ?? 500
         };
