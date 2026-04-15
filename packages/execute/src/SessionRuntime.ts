@@ -20,13 +20,13 @@ export class SessionRuntime implements ISessionRuntime {
      * 配置
      */
     @autoWired(powerClawConfigId)
-    private config? : PowerClawConfig;
+    private config : PowerClawConfig | undefined;
 
     /**
      * 消息中间件
      */
     @autoWired(messageMiddlewareId)
-    public messageMiddleware?: IMessageOrientedMiddleware;
+    public messageMiddleware: IMessageOrientedMiddleware | undefined;
     /**
      * 日志记录器
      */

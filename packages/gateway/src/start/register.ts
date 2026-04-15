@@ -1,6 +1,3 @@
-import { SessionRuntime } from './../../../execute/src/SessionRuntime';
-
-
 // 然后导入其他依赖
 import { standaloneService, SyncDescriptor } from "@xyxandwxx/autofac";
 import {
@@ -28,7 +25,7 @@ import {
     messageMiddlewareId
 } from '@xyxandwxx/common';
 import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
-import { AgentRuntime, MessageOrientedMiddleware } from "@xyxandwxx/execute";
+import { AgentRuntime, MessageOrientedMiddleware, SessionRuntime } from "@xyxandwxx/execute";
 import { AgentBuildMessageContext, CommandMessageHandle, WorkflowMessageContext, WorkflowPromptContextManager } from "@xyxandwxx/prompt";
 import { EnvManager } from '@xyxandwxx/env';
 import { KnowledgeManager } from "@xyxandwxx/rag";
@@ -58,5 +55,6 @@ standaloneService.register(commandMessageHandleId, new SyncDescriptor(CommandMes
 standaloneService.register(agentMemorySystemId, new SyncDescriptor(MemorySystem, [], true));
 standaloneService.register(sessionAgentRuntimeId, new SyncDescriptor(SessionRuntime, [], false));
 standaloneService.register(messageMiddlewareId, new SyncDescriptor(MessageOrientedMiddleware, [], true));
+
 
 standaloneService.startService();
