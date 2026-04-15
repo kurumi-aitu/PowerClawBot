@@ -136,24 +136,28 @@ export class AgentRuntime implements IAgentRuntime {
             return sessionRuntime;
         }
 
+        // 双重检查锁定模式（Double-Checked Locking）
         // 检查是否正在创建中
         let creationPromise = this.sessionCreationLocks.get(session.sessionId);
-        if (creationPromise) {
+        if (!creationPromise) {
+            // 原子操作：创建 Promise 并立即设置到 Map 中
+            // 利用 JavaScript 单线程事件循环的特性，这段同步代码不会被打断
+            creationPromise = this.createSessionRuntime(session);
+            this.sessionCreationLocks.set(session.sessionId, creationPromise);
+
+            // 包装 Promise，确保无论成功还是失败都清理锁
+            creationPromise = creationPromise.finally(() => {
+                this.sessionCreationLocks.delete(session.sessionId);
+            });
+
+            // 更新 Map 中的 Promise（包含 finally 的版本）
+            this.sessionCreationLocks.set(session.sessionId, creationPromise);
+        } else {
             this.logger?.debug(`[AgentRuntime] 会话 ${session.sessionId} 正在创建中，等待创建完成`);
-            return await creationPromise;
         }
 
-        // 创建新的会话运行时
-        creationPromise = this.createSessionRuntime(session);
-        this.sessionCreationLocks.set(session.sessionId, creationPromise);
-
-        try {
-            sessionRuntime = await creationPromise;
-            return sessionRuntime;
-        } finally {
-            // 清理创建锁
-            this.sessionCreationLocks.delete(session.sessionId);
-        }
+        // 等待创建完成
+        return await creationPromise;
     }
 
     /**
