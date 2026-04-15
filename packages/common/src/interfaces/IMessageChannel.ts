@@ -35,7 +35,7 @@ export interface IMessageChannel {
      * 发送一条错误消息
      * @param error 错误内容
      */
-    error(error : String) : Promise<void>;
+    error(error : string) : Promise<void>;
 
     /**
      * 发送一条完成消息

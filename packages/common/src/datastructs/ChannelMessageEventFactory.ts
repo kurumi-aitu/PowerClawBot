@@ -68,7 +68,7 @@ export interface ErrorEventData {
     /**
      * 错误内容
      */
-    error: ErrorMessage;
+    error: string;
     /**
      * 智能体
      */

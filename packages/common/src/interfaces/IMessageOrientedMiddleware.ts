@@ -32,32 +32,10 @@ export interface IMessageOrientedMiddleware {
     sendMessageEvent<T extends ChannelMessageType>(sessionId: string, messageEvent: ChannelMessageDataType[T]): Promise<void>;
 
     /**
-     * 获取指定会话的消息消费位置
-     * @param sessionId 会话 ID
-     * @returns 消费位置信息，如果会话不存在则返回 undefined
-     */
-    getConsumePosition(sessionId: string): MessageConsumePosition | undefined;
-
-    /**
-     * 更新指定会话的消息消费位置
-     * @param sessionId 会话 ID
-     * @param position 新的消费位置
-     */
-    updateConsumePosition(sessionId: string, position: number): void;
-
-    /**
-     * 获取指定会话未消费的消息事件列表
-     * @param sessionId 会话 ID
-     * @returns 未消费的消息事件数组
-     */
-    getUnconsumedMessageEvents(sessionId: string): ChannelMessageEvent[];
-
-    /**
      * 清理指定会话的消息历史
      * @param sessionId 会话 ID
-     * @param keepRecentCount 保留最近的消息数量，默认为 0（全部清理）
      */
-    clearSessionMessages(sessionId: string, keepRecentCount?: number): void;
+    clearSessionMessages(sessionId: string): void;
 
     /**
      * 检查指定会话是否存在

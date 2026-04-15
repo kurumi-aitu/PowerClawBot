@@ -54,7 +54,7 @@ export class MemorySystem implements IAgentMemorySystem {
                 await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(
                     agentContext.workflowPromptContext!.session!.sessionId,
                     {
-                        message: new AssistantMessage(`\n\n> 📝 **上下文已自动压缩**\n> 原消息: ${result.beforeTokens} tokens → 压缩后: ${result.afterTokens} tokens\n> 策略: ${result.strategy || 'summarize'}\n`),
+                        message: `\n\n> 📝 **上下文已自动压缩**\n> 原消息: ${result.beforeTokens} tokens → 压缩后: ${result.afterTokens} tokens\n> 策略: ${result.strategy || 'summarize'}\n`,
                         agent: agentContext.agent!
                     }
                 );

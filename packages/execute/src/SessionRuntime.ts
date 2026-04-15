@@ -189,7 +189,7 @@ export class SessionRuntime implements ISessionRuntime {
             agentContext.appendErrorMessage(`处理用户消息时出错: ${errorMessage}`);
             // 发送错误消息到消息通道
             await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.Error>(this.sessionId!, {
-                error: new ErrorMessage(errorMessage),
+                error: errorMessage,
                 agent: agentContext.agent!,
             });
             
@@ -253,7 +253,7 @@ export class SessionRuntime implements ISessionRuntime {
             this.logger?.error(`[MessageEngineContext] 处理用户命令消息时出错: ${error}`);
             // 发送错误消息到消息通道
             await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.Error>(this.sessionId!, {
-                error: new ErrorMessage(`处理用户命令消息时出错: ${JSON.stringify(error)}`),
+                error: `处理用户命令消息时出错: ${JSON.stringify(error)}`,
                 agent: agentContext.agent!
             });
             return true;

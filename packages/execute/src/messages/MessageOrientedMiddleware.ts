@@ -1,3 +1,4 @@
+import { autoWired } from "@xyxandwxx/autofac";
 import {
     IMessageOrientedMiddleware,
     IMessageChannel,
@@ -6,68 +7,125 @@ import {
     ChannelMessageEvent,
     MessageConsumePosition,
     IAgent,
+    IAgentManager,
+    agentManagerId,
 } from "@xyxandwxx/common";
 
-interface SessionState {
-    messageChannel?: IMessageChannel;
-    messages: ChannelMessageEvent[];
-    consumePosition: MessageConsumePosition;
+/**
+ * 消息池状态
+ * 针对每个 sessionId 维护一个消息池，支持多个 IMessageChannel 实例
+ */
+interface MessagePoolState {
+    /** 注册的消息通道集合 */
+    channels: Set<IMessageChannel>;
+    /** 操作锁，保证线程安全 */
+    lock: Promise<void>;
 }
 
 /**
  * 消息面向对象中间件
- * 负责连接执行引擎和消息通道，管理消息的发送、接收和恢复
+ * 负责连接执行引擎和消息通道，管理消息的发送和分发
+ *
+ * 核心特性：
+ * - 针对每个 sessionId 维护一个消息池
+ * - 支持注册多个 IMessageChannel 实例
+ * - 消息实时分发给所有注册的通道
+ * - 不维护消息历史记录
+ * - 线程安全的操作保护
  */
 export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
-    private sessions: Map<string, SessionState> = new Map();
+    /**
+     * 代理管理器
+     */
+    @autoWired(agentManagerId)
+    private agentManager? : IAgentManager;
+
+    /** 会话消息池映射表 */
+    private sessions: Map<string, MessagePoolState> = new Map();
 
     /**
-     * 注册消息通道
-     * 如果是首次注册，则创建新会话；如果会话已存在，则自动从上次消费位置恢复消息传递
+     * 获取或创建会话消息池（带线程安全保护）
+     * @param sessionId 会话 ID
+     * @returns 消息池状态
+     */
+    private getOrCreatePool(sessionId: string): MessagePoolState {
+        let pool = this.sessions.get(sessionId);
+        if (!pool) {
+            pool = {
+                channels: new Set<IMessageChannel>(),
+                lock: Promise.resolve(),
+            };
+            this.sessions.set(sessionId, pool);
+        }
+        return pool;
+    }
+
+    /**
+     * 执行带锁的异步操作
+     * @param pool 消息池状态
+     * @param operation 需要执行的操作
+     */
+    private async withLock<T>(pool: MessagePoolState, operation: () => Promise<T>): Promise<T> {
+        const currentLock = pool.lock;
+        let resolveLock: () => void;
+
+        // 创建新的锁
+        pool.lock = new Promise<void>((resolve) => {
+            resolveLock = resolve;
+        });
+
+        try {
+            // 等待之前的操作完成
+            await currentLock;
+            // 执行当前操作
+            return await operation();
+        } finally {
+            // 释放锁
+            resolveLock!();
+        }
+    }
+
+    /**
+     * 注册消息通道（线程安全）
+     * 将 IMessageChannel 实例注册到指定会话的消息池中
      * @param sessionId 会话 ID
      * @param messageChannel 消息通道
-     * @returns 恢复传递的消息数量（首次注册返回 0）
+     * @returns 始终返回 0（不再支持消息恢复）
      */
     async registerMessageChannel(sessionId: string, messageChannel: IMessageChannel): Promise<number> {
-        let session = this.sessions.get(sessionId);
-        if (!session) {
-            this.sessions.set(sessionId, {
-                messageChannel,
-                messages: [],
-                consumePosition: {
-                    lastConsumedIndex: -1,
-                    lastConsumeTime: Date.now(),
-                },
-            });
+        const pool = this.getOrCreatePool(sessionId);
+
+        return await this.withLock(pool, async () => {
+            pool.channels.add(messageChannel);
             return 0;
-        }
-
-        session.messageChannel = messageChannel;
-        const startIndex = session.consumePosition.lastConsumedIndex + 1;
-        const unconsumedMessages = session.messages.slice(startIndex);
-
-        for (const message of unconsumedMessages) {
-            await this.dispatchEvent(messageChannel, message);
-            session.consumePosition.lastConsumedIndex++;
-            session.consumePosition.lastConsumeTime = Date.now();
-        }
-
-        return unconsumedMessages.length;
+        });
     }
 
     /**
-     * 注销消息通道
+     * 注销消息通道（线程安全）
+     * 从指定会话的消息池中移除 IMessageChannel 实例
      * @param sessionId 会话 ID
+     * @param messageChannel 要注销的消息通道（如果不指定，则清空所有通道）
      */
-    unregisterMessageChannel(sessionId: string): void {
-        const session = this.sessions.get(sessionId);
-        if (session) {
-            session.messageChannel = undefined;
+    async unregisterMessageChannel(sessionId: string, messageChannel?: IMessageChannel): Promise<void> {
+        const pool = this.sessions.get(sessionId);
+        if (!pool) {
+            return;
         }
+
+        await this.withLock(pool, async () => {
+            if (messageChannel) {
+                pool.channels.delete(messageChannel);
+            } else {
+                pool.channels.clear();
+            }
+        });
     }
 
     /**
-     * 向指定会话发送消息事件
+     * 向指定会话发送消息事件（线程安全）
+     * 消息会实时分发给所有注册的 IMessageChannel 实例
+     * 如果没有注册的通道，消息将被直接丢弃
      * @param sessionId 会话 ID
      * @param messageEvent 消息事件对象
      */
@@ -75,6 +133,13 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
         sessionId: string,
         messageEvent: ChannelMessageDataType[T]
     ): Promise<void> {
+        const pool = this.sessions.get(sessionId);
+
+        // 如果会话不存在或没有注册的通道，直接丢弃消息
+        if (!pool || pool.channels.size === 0) {
+            return;
+        }
+
         const type = this.inferMessageType(messageEvent);
         const event: ChannelMessageEvent = {
             type,
@@ -82,25 +147,17 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
             data: messageEvent as ChannelMessageEvent["data"],
         };
 
-        let session = this.sessions.get(sessionId);
-        if (!session) {
-            session = {
-                messages: [],
-                consumePosition: {
-                    lastConsumedIndex: -1,
-                    lastConsumeTime: Date.now(),
-                },
-            };
-            this.sessions.set(sessionId, session);
-        }
+        // 带锁地分发消息到所有注册的通道
+        await this.withLock(pool, async () => {
+            // 并行分发消息到所有通道
+            const dispatchPromises = Array.from(pool.channels).map((channel) =>
+                this.dispatchEvent(channel, event).catch((error) => {
+                    console.error(`Failed to dispatch message to channel:`, error);
+                })
+            );
 
-        session.messages.push(event);
-
-        if (session.messageChannel) {
-            await this.dispatchEvent(session.messageChannel, event);
-            session.consumePosition.lastConsumedIndex = session.messages.length - 1;
-            session.consumePosition.lastConsumeTime = Date.now();
-        }
+            await Promise.all(dispatchPromises);
+        });
     }
 
     /**
@@ -168,42 +225,40 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
                 await channel.startChannel();
                 break;
             case ChannelMessageType.OnceDone:
-                await channel.onceDone((event.data as any).agent);
+                await channel.onceDone((event.data as ChannelMessageDataType[ChannelMessageType.OnceDone]).agent);
                 break;
             case ChannelMessageType.UserMessage: {
-                const data = event.data as any;
+                const data = event.data as ChannelMessageDataType[ChannelMessageType.UserMessage];
                 const msg = data.message;
-                const fromAgent: IAgent | undefined = msg.fromAgent
-                    ? { name: msg.fromAgent, describe: "", systemPrompt: "" }
-                    : undefined;
-                await channel.userMessage(msg.from || "user", msg.content, data.agent, fromAgent);
+
+                await channel.userMessage(msg.from, msg.content, data.agent, msg.fromAgent ? await this.agentManager?.getAgent(msg.fromAgent) : undefined);
                 break;
             }
             case ChannelMessageType.AssistantMessage: {
-                const data = event.data as any;
-                await channel.assistantMessage(data.message.content, data.agent);
+                const data = event.data as ChannelMessageDataType[ChannelMessageType.AssistantMessage];
+                await channel.assistantMessage(data.message, data.agent);
                 break;
             }
             case ChannelMessageType.Error: {
-                const data = event.data as any;
-                await channel.error(data.error.content);
+                const data = event.data as ChannelMessageDataType[ChannelMessageType.Error];
+                await channel.error(data.error);
                 break;
             }
             case ChannelMessageType.Done:
                 await channel.done();
                 break;
             case ChannelMessageType.ToolCallBefore: {
-                const data = event.data as any;
+                const data = event.data as ChannelMessageDataType[ChannelMessageType.ToolCallBefore];
                 await channel.toolCallBefore(data.agent, data.toolName, data.args);
                 break;
             }
             case ChannelMessageType.ToolCallSuccess: {
-                const data = event.data as any;
+                const data = event.data as ChannelMessageDataType[ChannelMessageType.ToolCallSuccess];
                 await channel.toolCallSuccess(data.agent, data.toolName, data.result);
                 break;
             }
             case ChannelMessageType.ToolCallFailed: {
-                const data = event.data as any;
+                const data = event.data as ChannelMessageDataType[ChannelMessageType.ToolCallFailed];
                 await channel.toolCallFailed(data.agent, data.toolName, data.error);
                 break;
             }
@@ -211,64 +266,22 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
     }
 
     /**
-     * 获取指定会话的消息消费位置
+     * 清理指定会话的消息池（线程安全） 
+     * 注销所有已注册的通道并移除会话
      * @param sessionId 会话 ID
-     * @returns 消费位置信息，如果会话不存在则返回 undefined
      */
-    getConsumePosition(sessionId: string): MessageConsumePosition | undefined {
-        return this.sessions.get(sessionId)?.consumePosition;
-    }
-
-    /**
-     * 更新指定会话的消息消费位置
-     * @param sessionId 会话 ID
-     * @param position 新的消费位置
-     */
-    updateConsumePosition(sessionId: string, position: number): void {
-        const session = this.sessions.get(sessionId);
-        if (session) {
-            session.consumePosition.lastConsumedIndex = position;
-            session.consumePosition.lastConsumeTime = Date.now();
-        }
-    }
-
-    /**
-     * 获取指定会话未消费的消息事件列表
-     * @param sessionId 会话 ID
-     * @returns 未消费的消息事件数组
-     */
-    getUnconsumedMessageEvents(sessionId: string): ChannelMessageEvent[] {
-        const session = this.sessions.get(sessionId);
-        if (!session) {
-            return [];
-        }
-        const startIndex = session.consumePosition.lastConsumedIndex + 1;
-        return session.messages.slice(startIndex);
-    }
-
-    /**
-     * 清理指定会话的消息历史
-     * @param sessionId 会话 ID
-     * @param keepRecentCount 保留最近的消息数量，默认为 0（全部清理）
-     */
-    clearSessionMessages(sessionId: string, keepRecentCount: number = 0): void {
-        const session = this.sessions.get(sessionId);
-        if (!session) {
+    public async clearSessionMessages(sessionId: string): Promise<void> {
+        const pool = this.sessions.get(sessionId);
+        if (!pool) {
             return;
         }
 
-        if (keepRecentCount <= 0) {
-            session.messages = [];
-            session.consumePosition.lastConsumedIndex = -1;
-        } else {
-            const startIndex = Math.max(0, session.messages.length - keepRecentCount);
-            session.messages = session.messages.slice(startIndex);
-            session.consumePosition.lastConsumedIndex = Math.min(
-                session.consumePosition.lastConsumedIndex,
-                session.messages.length - 1
-            );
-        }
-        session.consumePosition.lastConsumeTime = Date.now();
+        await this.withLock(pool, async () => {
+            pool.channels.clear();
+        });
+
+        // 移除会话
+        this.sessions.delete(sessionId);
     }
 
     /**
@@ -278,6 +291,16 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
      */
     hasSession(sessionId: string): boolean {
         return this.sessions.has(sessionId);
+    }
+
+    /**
+     * 获取指定会话注册的通道数量
+     * @param sessionId 会话 ID
+     * @returns 注册的通道数量
+     */
+    getChannelCount(sessionId: string): number {
+        const pool = this.sessions.get(sessionId);
+        return pool ? pool.channels.size : 0;
     }
 
     /**
