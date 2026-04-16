@@ -275,6 +275,19 @@
               </div>
             </el-form-item>
 
+            <el-form-item label="默认加载消息数量">
+              <el-input-number
+                v-model="chatSettingsForm.defaultMessageLimit"
+                :min="1"
+                :max="200"
+                :step="10"
+                placeholder="50"
+              />
+              <div class="form-tip">
+                聊天界面默认加载的历史消息数量，减少此值可以提升加载速度（默认50条）
+              </div>
+            </el-form-item>
+
             <el-form-item>
               <el-button type="primary" @click="saveChatSettings" :loading="savingChat">
                 {{ t('common.save') }}
@@ -349,7 +362,8 @@ const toolCallForm = ref<ToolCallConfig>({
 const chatSettingsForm = ref<ChatSettings>({
   showToolCallLog: true,
   showThinking: true,
-  toolCallEventMaxChars: 500
+  toolCallEventMaxChars: 500,
+  defaultMessageLimit: 50
 });
 
 onMounted(() => {
@@ -415,7 +429,8 @@ const loadConfig = async () => {
         chatSettingsForm.value = {
           showThinking: config.showThinking ?? true,
           showToolCallLog: config.showToolCallLog ?? true,
-          toolCallEventMaxChars: config.toolCallEventMaxChars ?? 500
+          toolCallEventMaxChars: config.toolCallEventMaxChars ?? 500,
+          defaultMessageLimit: config.defaultMessageLimit ?? 50
         };
       }
     }

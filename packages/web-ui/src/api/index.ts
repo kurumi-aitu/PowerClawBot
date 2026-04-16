@@ -104,3 +104,4 @@ export { configApi } from './config.js';
 export { sessionApi } from './session.js';
 export { knowledgeApi } from './knowledge.js';
 export { usersApi } from './users.js';
+export { messagesApi } from './messages.js';

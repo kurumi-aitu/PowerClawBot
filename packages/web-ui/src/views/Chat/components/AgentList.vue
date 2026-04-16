@@ -21,8 +21,9 @@
         </div>
       </div>
 
-      <!-- 入口智能体选项 -->
+      <!-- 入口智能体选项 - 只有当用户绑定了智能体时才显示 -->
       <div
+        v-if="entryAgentName"
         :class="['agent-item', { 'active': currentAgent === 'entry-agent' }]"
         @click="selectAgent('entry-agent')"
       >
@@ -32,10 +33,16 @@
         <div class="agent-info">
           <div class="agent-name-row">
             <span class="agent-name">{{ entryAgentName }}</span>
-            <span class="latest-time">{{ getLatestTime(entryAgentName!) }}</span>
+            <span class="latest-time">{{ getLatestTime(entryAgentName) }}</span>
           </div>
-          <div class="latest-message">{{ getLatestMessage(entryAgentName!) }}</div>
+          <div class="latest-message">{{ getLatestMessage(entryAgentName) }}</div>
         </div>
+      </div>
+
+      <!-- 未绑定智能体提示 -->
+      <div v-if="!entryAgentName" class="no-agent-tip">
+        <el-icon><InfoFilled /></el-icon>
+        <span>您还未绑定智能体，请联系管理员进行绑定</span>
       </div>
 
       <!-- 各个智能体（排除入口智能体，避免重复显示） -->
@@ -68,6 +75,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { InfoFilled } from '@element-plus/icons-vue';
 import type { Agent, ChatMessage } from '../../../stores/chat.js';
 import AgentIcon from '../../../components/AgentIcon.vue';
 
@@ -342,5 +350,22 @@ const formatTime = (timestamp: string): string => {
 .agent-item.active .latest-message {
   color: var(--el-color-primary);
   font-weight: 500;
+}
+
+.no-agent-tip {
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+  background-color: var(--el-fill-color-lighter);
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.no-agent-tip .el-icon {
+  font-size: 16px;
+  flex-shrink: 0;
 }
 </style>

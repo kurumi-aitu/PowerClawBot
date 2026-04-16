@@ -5,6 +5,7 @@ import { userManagerId, IUserManager, ILogger, loggerId } from '@xyxandwxx/commo
 import { generateTokenPair, verifyToken } from '../utils/auth.js';
 import { hashPassword } from '../utils/passwordHash.js';
 import { authenticateToken, requireAdmin } from '../middlewares/authMiddleware.js';
+import { tokenBlacklist } from '../services/TokenBlacklist.js';
 
 const router = Router();
 
@@ -181,6 +182,9 @@ router.post('/login', [
         // 生成 token
         const tokens = generateTokenPair(user.id, user.username, user.role);
 
+        // 注册 token（单点登录：自动使旧 token 失效）
+        tokenBlacklist.registerToken(user.id, tokens.tokenId);
+
         logger?.info(`[UserRoute] User logged in: ${username}`);
 
         res.json({
@@ -316,6 +320,9 @@ router.post('/tenant-login', [
 
         // 生成 token
         const tokens = generateTokenPair(tenant.id, tenant.username, tenant.role);
+
+        // 注册 token（单点登录：自动使旧 token 失效）
+        tokenBlacklist.registerToken(tenant.id, tokens.tokenId);
 
         logger?.info(`[UserRoute] Tenant logged in: ${tenantName}`);
 

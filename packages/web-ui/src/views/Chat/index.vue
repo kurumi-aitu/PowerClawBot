@@ -56,9 +56,14 @@ const selectedAgent = ref<string>('group-chat');
 // 是否为群聊模式（入口智能体也视为单聊模式，非群聊）
 const isGroupChat = computed(() => selectedAgent.value === 'group-chat');
 
-// 入口智能体（用户绑定的智能体，如果没有绑定则使用 'main'）
+// 入口智能体（用户绑定的智能体）
 const entryAgent = computed(() => {
-    return userStore.user?.agent || 'main';
+    return userStore.user?.agent;
+});
+
+// 是否已绑定智能体
+const hasAgentBinding = computed(() => {
+    return !!userStore.user?.agent;
 });
 
 /**
@@ -104,6 +109,12 @@ const handleSelectAgent = (agent: string) => {
 const sendMessage = (content: string) => {
   if (!chatStore.isConnected) {
     ElMessage.warning(t('chat.not_connected'));
+    return;
+  }
+
+  // 检查是否已绑定智能体
+  if (!hasAgentBinding.value) {
+    ElMessage.warning('请先绑定智能体后再进行聊天');
     return;
   }
 

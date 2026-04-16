@@ -1,9 +1,10 @@
-import { IAgent, IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId, IAgentRuntime, messageMiddlewareId } from "@xyxandwxx/common";
+import { IAgent, IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId, IAgentRuntime, messageMiddlewareId, User, userManagerId, IUserManager, IUser } from "@xyxandwxx/common";
 import { WebSocket } from 'ws';
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import { verifyToken } from '../utils/auth.js';
 import { WebTransportServer } from "./transport/WsTransport.js";
 import { MessageOrientedMiddleware } from "@xyxandwxx/execute";
+import { UserManager } from "@/managers/UserManager.js";
 
 /**
  * WebSocket 消息通道
@@ -17,7 +18,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
     /**
      * 会话 ID
      */
-    private sessionId: string;
+    private sessionId?: string;
 
     /**
      * 日志记录器
@@ -38,26 +39,19 @@ export class WebSocketMessageChannel implements IMessageChannel {
      * 上下文管理器
      */
     private contextManager: IWorkflowPromptContextManager | undefined;
-
     /**
-     * 是否已认证
+     * 用户管理器
      */
-    private authenticated: boolean = false;
-
+    @autoWired(userManagerId)
+    private userManager: IUserManager | undefined;
     /**
-     * 用户名
+     * 用户信息
      */
-    private username: string | undefined;
-
+    private user : IUser | undefined;
     /**
-     * 用户 ID
+     * 访问令牌
      */
-    private userId: string | undefined;
-
-    /**
-     * 认证成功后的回调
-     */
-    private onAuthSuccess: (() => void) | undefined;
+    private accessToken: string;
 
     constructor(ws: WebSocket, token: string, sessionId?: string) {
         this.logger = standaloneService.get<ILogger>(loggerId);
@@ -65,15 +59,12 @@ export class WebSocketMessageChannel implements IMessageChannel {
         this.messageMiddleware = standaloneService.get<MessageOrientedMiddleware>(messageMiddlewareId);
         this.contextManager = standaloneService.get<IWorkflowPromptContextManager>(workflowPromptContextManagerId);
 
-        // 尝试从 token 或 sessionId 获取用户名
-        this.username = this.getUserNameByToken(token) || (sessionId && this.extractUsernameFromSessionId(sessionId)) || 'anonymous';
-        this.sessionId = sessionId || this.generateSessionId(this.username);
-
+        this.sessionId = sessionId;
         // 创建 transport 并注册控制器
-        this.transport = new WebTransportServer(this.username, ws as any);
+        this.transport = new WebTransportServer('WebSocketChannel', ws as any);
+        this.transport.registerHandleMethodWithThis('messageChannel/initChannel', this.initChannel, this);
         this.transport.registerHandleMethodWithThis('messageChannel/fromWebUserMessage', this.fromWebUserMessage, this);
         this.transport.registerHandleMethodWithThis('messageChannel/onPong', this.onPong, this);
-        this.transport.registerHandleMethodWithThis('messageChannel/auth', this.handleAuth, this);
         this.transport.registerHandleMethodWithThis('messageChannel/getSessionOverview', this.getSessionOverview, this);
         this.transport.registerHandleMethodWithThis('messageChannel/startNewSession', this.startNewSession, this);
         this.transport.registerHandleMethodWithThis('onWeb/terminateSession', this.terminateSession, this);
@@ -81,8 +72,11 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
         this.transport.onCloseEvent = () => {
             this.logger?.info('[WebSocketChannel] 连接关闭');
-            this.messageMiddleware?.unregisterMessageChannel(this.sessionId);
+            if(this.sessionId) {
+                this.messageMiddleware?.unregisterMessageChannel(this.sessionId);
+            }   
         };
+        this.accessToken = token;
     }
 
     // ==================== Transport 方法注册 ====================
@@ -93,9 +87,20 @@ export class WebSocketMessageChannel implements IMessageChannel {
      * @param message 用户消息
      */
     public async fromWebUserMessage(message: string, agentName?: string): Promise<void> {
-        if (!this.authenticated) {
+        if (!this.user) {
             this.logger?.warn('[WebSocketChannel] 接受消息前未认证');
             throw new Error('未认证');
+        }
+
+        if(!this.user.agent && !agentName) {
+            this.logger?.warn('[WebSocketChannel] 接受消息前未指定智能体');
+            throw new Error('未指定智能体');
+        }
+        agentName = agentName || this.user.agent;
+
+        if(!this.sessionId) {
+            this.logger?.warn('[WebSocketChannel] 接受消息前未指定会话ID');
+            throw new Error('未指定会话ID');
         }
 
         this.logger?.debug(`[WebSocketChannel] 接受用户消息: ${message}`);
@@ -105,7 +110,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
         // 创建会话对象
         const session: MessageSession = {
-            sessionId: this.sessionId,
+            sessionId: this.sessionId!,
             newMessage: message,
             agentName: agentName || 'main',
             documents: [],
@@ -130,7 +135,6 @@ export class WebSocketMessageChannel implements IMessageChannel {
      * 前端通过 transport.request('messageChannel/onPong') 或 transport.send('messageChannel/onPong') 调用
      */
     public async onPong(): Promise<boolean> {
-        // this.logger?.debug('[WebSocketChannel] Pong received');
         return true;
     }
 
@@ -139,24 +143,26 @@ export class WebSocketMessageChannel implements IMessageChannel {
      * 前端通过 transport.request('messageChannel/startNewSession') 调用
      */
     public async startNewSession(): Promise<{ success: boolean; sessionId: string; message?: string }> {
-        if (!this.authenticated) {
+        if (!this.user) {
             this.logger?.warn('[WebSocketChannel] Start new session before authentication');
-            return { success: false, sessionId: this.sessionId, message: 'Not authenticated' };
+            return { success: false, sessionId: this.sessionId || '', message: '未认证' };
         }
 
         try {
             // 生成新的 sessionId
-            const newSessionId = this.generateSessionId(this.username!);
-            const oldSessionId = this.sessionId;
+            const newSessionId = this.generateSessionId();
+            const oldSessionId = this.sessionId || '';
 
-            this.logger?.info(`[WebSocketChannel] Starting new session for user: ${this.username}, old session: ${oldSessionId}, new session: ${newSessionId}`);
+            this.logger?.info(`[WebSocketChannel] Starting new session for user: ${this.user.username}, old session: ${oldSessionId}, new session: ${newSessionId}`);
 
             // 更新当前 sessionId
             this.sessionId = newSessionId;
+            // 注销旧会话
+            await this.messageMiddleware.unregisterMessageChannel(oldSessionId);
 
             // 创建新的上下文
             const session: MessageSession = {
-                sessionId: this.sessionId,
+                sessionId: this.sessionId!,
                 newMessage: '',
                 agentName: 'main',
                 documents: [],
@@ -166,9 +172,9 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
             const context = await this.contextManager!.createContext(session);
             await this.contextManager!.saveContext(context);
+            
 
             this.logger?.info(`[WebSocketChannel] Created and saved new context for session: ${this.sessionId}`);
-
 
             return {
                 success: true,
@@ -180,7 +186,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
             this.logger?.error('[WebSocketChannel] Failed to start new session:', error);
             return {
                 success: false,
-                sessionId: this.sessionId,
+                sessionId: this.sessionId || '',
                 message: 'Failed to start new session: ' + (error instanceof Error ? error.message : String(error))
             };
         }
@@ -255,9 +261,8 @@ export class WebSocketMessageChannel implements IMessageChannel {
      * 处理认证请求
      * 前端通过 transport.request('messageChannel/auth', [accessToken, sessionId]) 调用
      * @param accessToken 访问令牌
-     * @param clientSessionId 客户端传来的 sessionId（可选）
      */
-    public async handleAuth(accessToken: string, clientSessionId?: string): Promise<{ success: boolean; sessionId: string; username?: string; message?: string; code?: string }> {
+    public async initChannel(accessToken: string): Promise<{ success: boolean; message?: string, sessionId? : string, code?: string }> {
         try {
             if (!accessToken) {
                 this.logger?.error('[WebSocketChannel] Access token is required');
@@ -266,61 +271,16 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
             // 验证 JWT token
             const payload = verifyToken(accessToken);
-            this.username = payload.username;
-            this.userId = payload.userId;
+            this.user = await this.userManager!.getUser(payload.username);
 
-            // 恢复或创建 sessionId
-            let isNewSession = false;
+            // 获取或者创建工作流会话
+            await this.getOrCreateWorkflowSession();
 
-            if (clientSessionId) {
-                // 验证 sessionId 是否属于该用户
-                const extractedUser = this.extractUsernameFromSessionId(clientSessionId);
-                if (extractedUser !== this.username) {
-                    this.logger?.error('[WebSocketChannel] Invalid sessionId for this user');
-                    return { success: false, sessionId: this.sessionId, message: 'Invalid sessionId for this user' };
-                }
-                this.sessionId = clientSessionId;
-            } else {
-                // 获取最新会话或创建新会话
-                const latestSession = await this.contextManager?.getUserLatestSession(this.username);
-                if (latestSession) {
-                    this.sessionId = latestSession;
-                } else {
-                    // 没有现有会话，创建新会话
-                    this.sessionId = this.generateSessionId(this.username);
-                    isNewSession = true;
-                }
-            }
-
-            // 如果是新会话，创建并保存上下文
-            if (isNewSession && this.contextManager) {
-                const session: MessageSession = {
-                    sessionId: this.sessionId,
-                    newMessage: '',
-                    agentName: 'main',
-                    documents: [],
-                    from: 'websocketChannel',
-                    messageId: `${this.sessionId}-${Date.now()}`
-                };
-                const context = await this.contextManager.createContext(session);
-                await this.contextManager.saveContext(context);
-                this.logger?.debug(`[WebSocketChannel] Created and saved new context for session: ${this.sessionId}`);
-            }
-
-            this.authenticated = true;
-
-            this.logger?.info(`[WebSocketChannel] User authenticated: ${this.username}, sessionId: ${this.sessionId}`);
-
-            // 加载并发送历史消息
-            await this.loadAndSendSessionHistory();
-
-            // 触发认证成功回调
-            this.onAuthSuccess?.();
+            this.logger?.info(`[WebSocketChannel] User authenticated: ${this.user?.username}, sessionId: ${this.sessionId}`);
 
             return {
                 success: true,
                 sessionId: this.sessionId,
-                username: this.username,
                 message: 'Authentication successful'
             };
 
@@ -357,6 +317,28 @@ export class WebSocketMessageChannel implements IMessageChannel {
         }
     }
 
+    /**
+     * 获取或者创建工作流会话
+     */
+    private async getOrCreateWorkflowSession() {
+        if(!this.sessionId) {
+            this.sessionId = await this.contextManager!.getUserLatestSession(this.user!.username);
+        }
+        // 如果还是没有sessionId, 则创建新会话
+        if(!this.sessionId) {
+            this.sessionId = this.generateSessionId();
+            const context = await this.contextManager!.createContext({
+                sessionId: this.sessionId,
+                newMessage: '',
+                agentName: this.user!.agent,
+                documents: [],
+                from: 'websocketChannel',
+                messageId: `${this.sessionId}-${Date.now()}`
+            });
+            await this.contextManager!.saveContext(context);
+        }
+    }
+
     // ==================== IMessageChannel 接口实现 ====================
 
     /**
@@ -364,7 +346,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
      */
     public async startChannel(): Promise<void> {
         await this.transport.start();
-        this.logger?.debug(`[WebSocketChannel] 会话 ${this.sessionId}, 用户: ${this.username} 启动消息通道`);
+        this.logger?.debug(`[WebSocketChannel] 会话 ${this.sessionId}, 用户: ${this.user!.username} 启动消息通道`);
     }
 
     /**
@@ -458,120 +440,17 @@ export class WebSocketMessageChannel implements IMessageChannel {
         }
     }
 
-    /**
-     * 从 token 获取用户名（不验证，仅解码）
-     * @param token JWT token
-     * @returns 用户名
-     */
-    private getUserNameByToken(token: string): string | undefined {
-        try {
-            const payload = verifyToken(token);
-            return payload.username;
-        } catch {
-            return undefined;
-        }
-    }
+ 
 
     /**
      * 生成 sessionId
      * 格式：<username><timestamp>
-     * @param username 用户名
      * @returns sessionId
      */
-    private generateSessionId(username: string): string {
-        return `${username}${Date.now()}`;
+    private generateSessionId(): string {
+        return `${this.user!.username}${Date.now()}`;
     }
 
-    /**
-     * 从 sessionId 中提取用户名
-     * @param sessionId 会话 ID
-     * @returns 用户名
-     */
-    private extractUsernameFromSessionId(sessionId: string): string {
-        const match = sessionId.match(/^(.+?)(\d+)$/);
-        return match ? match[1] : '';
-    }
-
-    /**
-     * 加载并发送会话历史消息给前端
-     */
-    private async loadAndSendSessionHistory(): Promise<void> {
-        try {
-            // 加载当前 session 的上下文
-            const context = await this.contextManager?.getContext(this.sessionId);
-            if (!context || !context.agentContexts || context.agentContexts.length === 0) {
-                this.logger?.debug(`[WebSocketChannel] 会话 ${this.sessionId} 没有历史消息`);
-                return;
-            }
-
-            // 收集所有历史消息
-            const historyMessages: Array<{
-                role: string;
-                content: string;
-                agent: string;
-                timestamp: number;
-                from?: 'user' | 'agent';
-                fromAgent?: string;
-            }> = [];
-
-            for (const agentContext of context.agentContexts) {
-                const agentName = agentContext.agent?.name || 'main';
-
-                // 遍历该智能体的所有消息
-                for (const msg of agentContext.messages) {
-                    if(msg.content === undefined || msg.content === '') {
-                        continue;
-                    }
-                    // 只发送用户和助手消息（过滤系统消息和工具消息）
-                    if (msg.role === 'user' || msg.role === 'assistant') {
-                        const historyMsg: any = {
-                            role: msg.role,
-                            content: msg.content,
-                            agent: agentName,
-                            timestamp: msg.timestamp,
-                            from: (msg as any).from,
-                            fromAgent: (msg as any).fromAgent,
-                        };
-
-                        // 如果是 UserMessage，包含 from 和 fromAgent 字段
-                        if (msg.role === 'user' && 'from' in msg) {
-                            historyMsg.from = (msg as any).from;
-                            historyMsg.fromAgent = (msg as any).fromAgent;
-                        }
-
-                        historyMessages.push(historyMsg);
-                    }
-                }
-            }
-
-            if (historyMessages.length === 0) {
-                this.logger?.debug(`[WebSocketChannel] No user/assistant messages in history`);
-                return;
-            }
-
-            // 按时间戳排序（如果有的话）
-            historyMessages.sort((a, b) => a.timestamp - b.timestamp);
-
-            this.logger?.info(`[WebSocketChannel] Sending ${historyMessages.length} history messages to frontend`);
-
-            // 收集所有参与过的 agents
-            const agents = context.agentContexts
-                .map(ac => ({
-                    name: ac.agent?.name || 'main',
-                    description: ac.agent?.describe || ''
-                }))
-                .filter((agent, index, self) =>
-                    // 去重
-                    index === self.findIndex(a => a.name === agent.name)
-                );
-
-            // 发送历史消息和 agents 列表给前端
-            await this.sendNotification('onWeb/sessionHistory', historyMessages, agents);
-        } catch (error) {
-            this.logger?.error('[WebSocketChannel] Failed to load and send session history:', error);
-            // 发送历史消息失败不应该影响认证流程，所以只记录错误
-        }
-    }
 
     /**
      * 检查连接是否活跃
@@ -582,28 +461,15 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
     // ==================== 会话终止 ====================
 
-    /**
-     * 会话终止回调
-     */
-    private onTerminateSessionCallback: (() => void) | undefined;
 
     /**
      * 终止当前会话
      */
     public async terminateSession(): Promise<void> {
         this.logger?.info(`[WebSocketChannel] Terminating session: ${this.sessionId}`);
-
-        // 触发终止回调（通知 AgentRuntime 设置终止标志）
-        if (this.onTerminateSessionCallback) {
-            this.onTerminateSessionCallback();
-        }
+        // 尝试终止运行
+        await this.agentRuntime.terminate(this.sessionId);
     }
 
-    /**
-     * 注册会话终止回调
-     * @param callback 当会话被终止时调用的回调函数
-     */
-    public registerOnTerminateSession(callback: () => void): void {
-        this.onTerminateSessionCallback = callback;
-    }
+
 }

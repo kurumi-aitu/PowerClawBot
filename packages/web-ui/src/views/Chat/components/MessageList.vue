@@ -1,5 +1,17 @@
 <template>
   <div class="messages-area" ref="messagesContainer">
+    <!-- 加载更多按钮 -->
+    <div v-if="displayMessages.length > 0 && canLoadMore" class="load-more-container">
+      <el-button
+        size="small"
+        :loading="chatStore.isLoadingMore"
+        @click="handleLoadMore"
+        :disabled="chatStore.isLoadingMore"
+      >
+        {{ chatStore.isLoadingMore ? t('chat.loading_more') : t('chat.load_more') }}
+      </el-button>
+    </div>
+
     <div v-if="displayMessages.length === 0" class="empty-state">
       <el-empty :description="t('chat.empty_message')" />
     </div>
@@ -54,6 +66,43 @@ const { t } = useI18n();
 const chatStore = useChatStore();
 const messagesContainer = ref<HTMLElement | null>(null);
 const selectedMessageIndex = ref<number | null>(null);
+
+/**
+ * 是否可以加载更多消息
+ */
+const canLoadMore = computed(() => {
+  if (props.isGroupChat) {
+    // 群聊模式：检查全局标记
+    return chatStore.hasMoreMessages['__global__'] !== false;
+  } else {
+    // 单个智能体模式：检查特定智能体的标记
+    const actualAgent = getActualAgentName(props.currentAgent);
+    return chatStore.hasMoreMessages[actualAgent] !== false;
+  }
+});
+
+/**
+ * 处理加载更多消息
+ */
+const handleLoadMore = async () => {
+  const scrollHeightBefore = messagesContainer.value?.scrollHeight || 0;
+  const scrollTopBefore = messagesContainer.value?.scrollTop || 0;
+
+  const success = await chatStore.loadMoreMessages(
+    props.isGroupChat ? undefined : getActualAgentName(props.currentAgent)
+  );
+
+  // 加载成功后，保持当前滚动位置（不要自动滚动到底部）
+  if (success) {
+    nextTick(() => {
+      if (messagesContainer.value) {
+        const scrollHeightAfter = messagesContainer.value.scrollHeight;
+        const heightDiff = scrollHeightAfter - scrollHeightBefore;
+        messagesContainer.value.scrollTop = scrollTopBefore + heightDiff;
+      }
+    });
+  }
+};
 
 /**
  * 获取实际显示的智能体名称（处理入口智能体映射）
@@ -264,5 +313,13 @@ defineExpose({
   justify-content: flex-start;
   padding: 12px 16px;
   max-width: 80%;
+}
+
+/* Load More Button */
+.load-more-container {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0;
+  margin-bottom: 8px;
 }
 </style>

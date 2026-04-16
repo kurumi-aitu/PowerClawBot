@@ -53,4 +53,11 @@ export class WebTransportServer extends ITransport {
         this.ws.close();
         return Promise.resolve();
     }
+
+    /**
+     * 关闭连接
+     */
+    public close(code?: number, reason?: string) {
+        this.ws.close(code, reason);
+    }
 }

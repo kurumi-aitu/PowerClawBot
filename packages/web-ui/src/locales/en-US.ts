@@ -68,6 +68,8 @@ export default {
         terminate: 'Terminate',
         terminated: 'Conversation terminated',
         terminate_failed: 'Failed to terminate conversation',
+        load_more: 'Load More Messages',
+        loading_more: 'Loading...',
         message_type: {
             user: 'Me',
             assistant: 'Assistant',

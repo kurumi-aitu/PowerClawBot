@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { IJwtPayload, ITokenResponse } from '@xyxandwxx/common';
+import { randomUUID } from 'crypto';
 
 /** JWT 密钥（生产环境应使用环境变量） */
 export const JWT_SECRET = process.env.JWT_SECRET || 'power-claw-bot-default-secret-change-in-production';
@@ -33,19 +34,22 @@ export function generateRefreshToken(payload: Omit<IJwtPayload, 'iat' | 'exp'>):
  * @param userId 用户 ID
  * @param username 用户名
  * @param role 用户角色
- * @returns Token 响应对象
+ * @returns Token 响应对象和 tokenId
  */
 export function generateTokenPair(
     userId: string,
     username: string,
     role: 'admin' | 'user' | 'tenant'
-): ITokenResponse {
-    const payload = { userId, username, role };
+): ITokenResponse & { tokenId: string } {
+    // 生成唯一的 tokenId（用于单点登录）
+    const tokenId = randomUUID();
+    const payload = { userId, username, role, tokenId };
 
     return {
         accessToken: generateAccessToken(payload),
         refreshToken: generateRefreshToken(payload),
-        expiresIn: 15 * 60  // 15分钟，单位：秒
+        expiresIn: 15 * 60,  // 15分钟，单位：秒
+        tokenId
     };
 }
 

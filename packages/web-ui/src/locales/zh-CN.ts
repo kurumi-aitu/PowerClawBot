@@ -68,6 +68,8 @@ export default {
         terminate: '终止对话',
         terminated: '对话已终止',
         terminate_failed: '终止对话失败',
+        load_more: '加载更多消息',
+        loading_more: '加载中...',
         message_type: {
             user: '我',
             assistant: '助手',

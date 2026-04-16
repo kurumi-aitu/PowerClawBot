@@ -20,6 +20,13 @@ export interface ChatSettings {
      * @default 500
      */
     toolCallEventMaxChars?: number;
+
+    /**
+     * 聊天界面默认加载的消息数量
+     * 用于控制历史消息的初始加载量，减少加载时间
+     * @default 50
+     */
+    defaultMessageLimit?: number;
 }
 
 /**
@@ -28,5 +35,6 @@ export interface ChatSettings {
 export const defaultChatSettings: ChatSettings = {
     showThinking: true,
     showToolCallLog: true,
-    toolCallEventMaxChars: 500
+    toolCallEventMaxChars: 500,
+    defaultMessageLimit: 50
 };
