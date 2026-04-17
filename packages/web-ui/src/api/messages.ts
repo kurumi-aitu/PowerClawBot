@@ -1,26 +1,11 @@
 import api, { type ApiResponse } from './index.js';
-import { MessageRole } from '@xyxandwxx/common/enums';
+import type { HistoryMessage, SessionOverview } from '@xyxandwxx/power-claw-gateway/data';
 
 /**
  * 消息列表响应
  */
 export interface MessagesResponse {
-    messages: Array<{
-        role: MessageRole;
-        content: string;
-        agent?: string;
-        timestamp: number;
-        reasonContent?: string;
-        id: string;
-        fromAgent?: string;
-        toAgent?: string;
-        callFunctions?: Array<{
-            name: string;
-            arguments: string;
-            success: boolean;
-            result?: string;
-        }>;
-    }>;
+    messages: HistoryMessage[];
     agents: Array<{
         name: string;
         description: string;
@@ -31,46 +16,6 @@ export interface MessagesResponse {
         offset: number;
         hasMore: boolean;
     };
-}
-
-export interface SessionOverviewResponse {
-    tokens?: number;
-    startTime: number;
-    endTime: number;
-    usedModels?: Array<{
-        modelId: string;
-        tokensUsage: {
-            promptTokens: number;
-            completionTokens: number;
-            totalTokens: number;
-        };
-    }>;
-    workspaceDir?: string;
-    agentContexts: Array<{
-        agent: {
-            name: string;
-            describe: string;
-        } | null;
-        tokens?: number;
-        tokensUsage?: {
-            promptTokens: number;
-            completionTokens: number;
-            totalTokens: number;
-        };
-        startTime?: number;
-        endTime?: number;
-        messagesCount: number;
-        toolUsage?: {
-            totals: number;
-            success: Record<string, number>;
-            fail: Record<string, number>;
-        };
-        skillUsage?: {
-            totals: number;
-            success: Record<string, number>;
-            fail: Record<string, number>;
-        };
-    }>;
 }
 
 export const messagesApi = {
@@ -91,5 +36,5 @@ export const messagesApi = {
      * @param sessionId 会话ID
      * @returns 会话概览
      */
-    getSessionOverview: (sessionId: string) => api.get<any, ApiResponse<SessionOverviewResponse>>(`/messages/${sessionId}/overview`)
+    getSessionOverview: (sessionId: string) => api.get<any, ApiResponse<SessionOverview>>(`/messages/${sessionId}/overview`)
 };

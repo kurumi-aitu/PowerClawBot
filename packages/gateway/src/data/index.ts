@@ -1,7 +1,60 @@
 import { MessageRole } from "@xyxandwxx/common/enums";
 
 /**
- * 历史消息, 不需要展示 CommandMessage 和 OptionMessage 消息
+ * 智能体信息
+ */
+export interface Agent {
+    name: string;
+    description: string;
+    avatar?: string;
+}
+
+/**
+ * 调用使用统计
+ */
+export interface CallUsageData {
+    totals: number;
+    success: Record<string, number>;
+    fail: Record<string, number>;
+}
+
+/**
+ * 会话概览
+ */
+export interface SessionOverview {
+    tokens?: number;
+    startTime: number;
+    endTime: number;
+    usedModels?: Array<{
+        modelId: string;
+        tokensUsage: {
+            promptTokens: number;
+            completionTokens: number;
+            totalTokens: number;
+        };
+    }>;
+    workspaceDir?: string;
+    agentContexts: Array<{
+        agent: {
+            name: string;
+            describe: string;
+        } | null;
+        tokens?: number;
+        tokensUsage?: {
+            promptTokens: number;
+            completionTokens: number;
+            totalTokens: number;
+        };
+        startTime?: number;
+        endTime?: number;
+        messagesCount: number;
+        toolUsage?: CallUsageData;
+        skillUsage?: CallUsageData;
+    }>;
+}
+
+/**
+ * 历史消息/通用消息结构
  */
 export interface HistoryMessage {
     /**
@@ -33,25 +86,33 @@ export interface HistoryMessage {
      */
     toAgent?: string;
     /**
-     * 函数调用列表, 当 role = MessageRole.Assistant 时，该字段是函数调用列表
+     * 工具调用列表, 当 role = MessageRole.Assistant 时，该字段是工具调用列表
      */
-    callFunctions?: Array<{
+    toolCalls?: Array<{
         /**
-         * 函数名称
+         * 工具名称
          */
-        name: string;
+        toolName: string;
         /**
-         * 函数参数
+         * 工具参数
          */
-        arguments: string;
+        args: string;
         /**
-         * 是否成功调用函数
+         * 执行状态
          */
-        success: boolean;
+        status: 'pending' | 'success' | 'failed';
         /**
-         * 函数调用结果
+         * 执行结果
          */
         result?: string;
+        /**
+         * 错误信息
+         */
+        error?: string;
+        /**
+         * 时间戳
+         */
+        timestamp?: number;
     }>;
     /**
      * 当 role = MessageRole.Assistant 时，该字段是`智能体的名称`, 如果是 AskUser 则是表示哪个`智能体` 来询问用户的
@@ -60,5 +121,9 @@ export interface HistoryMessage {
     /**
      * 仅用作前端判断使用
      */
-    isStreaming?: boolean; // 是否正在流式接收中
+    isStreaming?: boolean;
+    /**
+     * 消息来源类型，仅前端使用
+     */
+    from?: 'user' | 'agent';
 }

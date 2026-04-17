@@ -6,7 +6,7 @@ import { standaloneService } from "@xyxandwxx/autofac";
 
 
 export * from './typeHelpers.js';
-
+export * from './textUtils.js';
 
 /**
  * 创建一个临时的模拟 agent 来对大模型进行询问

@@ -1,6 +1,5 @@
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
-import { agentMemorySystemId, AskAgentMessage, AskForUserInputTerminate, AskUserMessage, AssistantMessage, BaseMessage, CallFunction, ChannelMessageType, commandMessageHandleId, ErrorMessage, IAgentBuildMessageContext, IAgentMemorySystem, IHandleCommandMessage, ILogger, IMessageOrientedMiddleware, IModel, ISessionRuntime, IWorkflowPromptContext, IWorkflowPromptContextManager, IWorkflowStack, loggerId, messageMiddlewareId, modelId, PowerClawConfig, powerClawConfigId, ToolResultMessage, UserMessage, workflowPromptContextManagerId, WorkflowState } from "@xyxandwxx/common";
-import { sleep, truncateText, truncateValue } from "./utils/index.js";
+import { agentMemorySystemId, AskAgentMessage, AskForUserInputTerminate, AskUserMessage, AssistantMessage, BaseMessage, CallFunction, ChannelMessageType, commandMessageHandleId, ErrorMessage, IAgentBuildMessageContext, IAgentMemorySystem, IHandleCommandMessage, ILogger, IMessageOrientedMiddleware, IModel, ISessionRuntime, IWorkflowPromptContext, IWorkflowPromptContextManager, IWorkflowStack, loggerId, messageMiddlewareId, modelId, PowerClawConfig, powerClawConfigId, ToolResultMessage, truncateText, truncateValue, UserMessage, workflowPromptContextManagerId, WorkflowState } from "@xyxandwxx/common";
 
 /**
  * 会话运行时
@@ -303,14 +302,12 @@ export class SessionRuntime implements ISessionRuntime {
         stack: IWorkflowStack,
         toolCall: CallFunction
     ) {
-        // 获取配置的字符截断阈值
-        const maxChars = this.config?.chatSettings?.toolCallEventMaxChars ?? 500;
         try {
             // 解析工具参数
             const args = JSON.parse(toolCall.arguments) as Record<string, any>;
             // 推送"调用前"事件
             try {
-                const argsText = truncateValue(args, maxChars);
+                const argsText = truncateValue(args, this.config!.chatSettings!.toolCallEventMaxChars);
                 // 推送"调用前"事件
                 await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.ToolCallBefore>(
                     this.sessionId!,
@@ -333,7 +330,7 @@ export class SessionRuntime implements ISessionRuntime {
 
             // 推送"成功"事件
             try {
-                const resultText = truncateText(toolResult, maxChars);
+                const resultText = truncateText(toolResult, this.config!.chatSettings!.toolCallEventMaxChars);
                 // 推送"成功"事件
                 await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.ToolCallSuccess>(
                     this.sessionId!,
@@ -364,7 +361,7 @@ export class SessionRuntime implements ISessionRuntime {
 
             // 推送"失败"事件
             try {
-                const errorText = truncateText(errorMessage, maxChars);
+                const errorText = truncateText(errorMessage, this.config!.chatSettings!.toolCallEventMaxChars);
                 // 推送"失败"事件
                 await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.ToolCallFailed>(
                     this.sessionId!,

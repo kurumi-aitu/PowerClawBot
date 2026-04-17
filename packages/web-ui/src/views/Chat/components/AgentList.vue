@@ -76,13 +76,13 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { InfoFilled } from '@element-plus/icons-vue';
-import type { Agent, ChatMessage } from '../../../stores/chat.js';
+import type { HistoryMessage, Agent } from '@xyxandwxx/power-claw-gateway/data';
 import AgentIcon from '../../../components/AgentIcon.vue';
 
 interface Props {
   agents: Agent[];
   currentAgent: string;
-  messages: Record<string, ChatMessage[]>;
+  messages: Record<string, HistoryMessage[]>;
   entryAgentName?: string;
 }
 
@@ -144,14 +144,14 @@ const getAgentAvatarEmoji = (agent: Agent): string => {
 const getLatestMessage = (agent: string): string => {
   if (agent === 'group-chat') {
     // 群聊：获取所有消息的最新一条
-    let latestMsg: ChatMessage | null = null;
+    let latestMsg: HistoryMessage | null = null;
     let latestTime = 0;
 
     for (const agentName in props.messages) {
       const agentMessages = props.messages[agentName];
       if (agentMessages.length > 0) {
         const lastMsg = agentMessages[agentMessages.length - 1];
-        const msgTime = new Date(lastMsg.timestamp).getTime();
+        const msgTime = lastMsg.timestamp;
         if (msgTime > latestTime) {
           latestTime = msgTime;
           latestMsg = lastMsg;
@@ -186,7 +186,7 @@ const getLatestTime = (agent: string): string => {
       const agentMessages = props.messages[agentName];
       if (agentMessages.length > 0) {
         const lastMsg = agentMessages[agentMessages.length - 1];
-        const msgTime = new Date(lastMsg.timestamp).getTime();
+        const msgTime = lastMsg.timestamp;
         if (msgTime > latestTime) {
           latestTime = msgTime;
         }
@@ -194,7 +194,7 @@ const getLatestTime = (agent: string): string => {
     }
 
     if (latestTime > 0) {
-      return formatTime(new Date(latestTime).toISOString());
+      return formatTime(latestTime);
     }
     return '';
   } else {
@@ -224,7 +224,7 @@ const truncateMessage = (content: string): string => {
 /**
  * 格式化时间为简短格式
  */
-const formatTime = (timestamp: string): string => {
+const formatTime = (timestamp: number | string): string => {
   if (!timestamp) return '';
   const date = new Date(timestamp);
   const now = new Date();

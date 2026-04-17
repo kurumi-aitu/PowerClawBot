@@ -11,7 +11,7 @@
         <span class="agent-badge to-agent">🤖 {{ message.agent }}</span>
       </span>
       <!-- 智能体询问用户消息：着重展示 -->
-      <span v-else-if="message.type === MessageRole.AskUser" class="message-sender ask-user-sender">
+      <span v-else-if="message.role === MessageRole.AskUser" class="message-sender ask-user-sender">
         <el-icon class="ask-user-icon"><QuestionFilled /></el-icon>
         <span>{{ senderName }}</span>
       </span>
@@ -40,7 +40,7 @@
           </el-icon>
 
           <span>工具调用: {{ toolCall.toolName }}</span>
-          <span class="tool-time">{{ formatTime(toolCall.timestamp) }}</span>
+          <span class="tool-time">{{ toolCall.timestamp ? formatTime(toolCall.timestamp) : '' }}</span>
         </summary>
         <div class="tool-call-content">
           <div class="tool-call-section">
@@ -75,7 +75,7 @@ import { computed } from 'vue';
 import { Tools, Loading, CircleCheck, CircleClose, QuestionFilled } from '@element-plus/icons-vue';
 import MarkdownIt from 'markdown-it';
 import { MessageRole } from '@xyxandwxx/common/enums';
-import type { ChatMessage } from '../../../stores/chat.js';
+import type { HistoryMessage } from '@xyxandwxx/power-claw-gateway/data';
 
 const md = new MarkdownIt({
   html: true,
@@ -84,7 +84,7 @@ const md = new MarkdownIt({
 });
 
 interface Props {
-  message: ChatMessage;
+  message: HistoryMessage;
   showToolCalls: boolean;
   selected?: boolean;
   senderName: string;
@@ -97,20 +97,20 @@ defineEmits<{
 }>();
 
 const bubbleClass = computed(() => {
-  if (props.message.type === MessageRole.User) {
+  if (props.message.role === MessageRole.User) {
     return 'user';
-  } else if (props.message.type === MessageRole.Assistant || props.message.type === MessageRole.AskAgent || props.message.type === MessageRole.ToolResult || props.message.type === MessageRole.Command || props.message.type === MessageRole.Option) {
+  } else if (props.message.role === MessageRole.Assistant || props.message.role === MessageRole.AskAgent || props.message.role === MessageRole.ToolResult || props.message.role === MessageRole.Command || props.message.role === MessageRole.Option) {
     return 'assistant';
-  } else if (props.message.type === MessageRole.AskUser) {
+  } else if (props.message.role === MessageRole.AskUser) {
     return 'ask-user';
-  } else if (props.message.type === MessageRole.Error) {
+  } else if (props.message.role === MessageRole.Error) {
     return 'error';
   }
   return '';
 });
 
 const isAgentToAgentMessage = computed(() => {
-  return props.message.type === MessageRole.AskAgent && props.message.fromAgent;
+  return props.message.role === MessageRole.AskAgent && props.message.fromAgent;
 });
 
 const renderMarkdown = (content: string) => {
@@ -118,7 +118,7 @@ const renderMarkdown = (content: string) => {
   return md.render(content);
 };
 
-const formatTime = (timestamp: string) => {
+const formatTime = (timestamp: number | string) => {
   if (!timestamp) return '';
   const date = new Date(timestamp);
   return date.toLocaleTimeString();

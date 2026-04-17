@@ -1,34 +1,5 @@
 import api, { type ApiResponse } from './index.js';
-
-export interface SessionOverview {
-    tokens?: number;
-    startTime: number;
-    endTime: number;
-    useModels?: Array<{
-        id: string;
-        temperature?: number;
-    }>;
-    workspaceDir?: string;
-    agentContexts: Array<{
-        agent: {
-            name: string;
-            describe: string;
-        } | null;
-        tokens?: number;
-        tokensUsage?: {
-            promptTokens: number;
-            completionTokens: number;
-            totalTokens: number;
-        };
-        startTime?: number;
-        endTime?: number;
-        useModels?: Array<{
-            id: string;
-            temperature?: number;
-        }>;
-        messagesCount: number;
-    }>;
-}
+import type { SessionOverview } from '@xyxandwxx/power-claw-gateway/data';
 
 export const sessionApi = {
     /**

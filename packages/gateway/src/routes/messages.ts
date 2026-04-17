@@ -3,7 +3,10 @@ import { query, validationResult } from 'express-validator';
 import { standaloneService } from '@xyxandwxx/autofac';
 import {
     IWorkflowPromptContextManager, workflowPromptContextManagerId, ILogger, loggerId,
-    AssistantMessage, MessageRole
+    AssistantMessage, MessageRole,
+    truncateText,
+    PowerClawConfig,
+    powerClawConfigId
 } from '@xyxandwxx/common';
 import { authenticateToken } from '../middlewares/authMiddleware.js';
 import { HistoryMessage } from '@/data/index.js';
@@ -64,7 +67,7 @@ router.get('/:sessionId', authenticateToken, [
         }
 
         const context = await contextManager.getContext(sessionId);
-
+        const config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
         if (!context) {
             res.json({
                 success: true,
@@ -112,15 +115,17 @@ router.get('/:sessionId', authenticateToken, [
                     }
 
                     // 合并 assistant 的 toolCalls 与后续 tool_result 消息
-                    const callFunctions: HistoryMessage['callFunctions'] = assistantMsg.toolCalls.map(tc => {
+                    const toolCalls: HistoryMessage['toolCalls'] = assistantMsg.toolCalls.map(tc => {
                         const resultMsg = agentMessages.slice(i + 1).find(
                             m => m.role === MessageRole.ToolResult && (m as any).callId === tc.id
                         ) as any;
+                        const success = resultMsg && resultMsg.success !== false;
                         return {
-                            name: tc.name,
-                            arguments: tc.arguments,
-                            success: resultMsg ? resultMsg.success : false,
-                            result: resultMsg ? resultMsg.content : undefined
+                            toolName: tc.name,
+                            args: truncateText(tc.arguments, config!.chatSettings!.toolCallEventMaxChars),
+                            status: resultMsg ? (success ? 'success' : 'failed') : 'failed',
+                            result: resultMsg ? truncateText(resultMsg.content, config!.chatSettings!.toolCallEventMaxChars) : undefined,
+                            error: resultMsg ? (!success ? truncateText(resultMsg.content, config!.chatSettings!.toolCallEventMaxChars) : undefined) : undefined
                         };
                     });
 
@@ -131,7 +136,7 @@ router.get('/:sessionId', authenticateToken, [
                         timestamp: msg.timestamp,
                         id: msg.id,
                         agent: agentName,
-                        callFunctions
+                        toolCalls
                     });
                 } else if (msg.role === MessageRole.ToolResult) {
                     // tool_result 消息已合并到 assistant 消息中，跳过
