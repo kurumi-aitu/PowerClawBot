@@ -86,13 +86,15 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
      * @param agent  智能体
      * @param toolCallId 工具调用ID
      * @param newMessage 新消息
+     * @param fromAgent 是从哪个agent 调度过来的，如果 undefined 就是用户直接调度的
      */
-    public pushAgentStack(agent: IAgent, toolCallId: string, newMessage: string): Promise<boolean> {
+    public pushAgentStack(agent: IAgent, toolCallId: string, newMessage: string, fromAgent : string): Promise<boolean> {
         const current = this.peekAgentStack();
         current!.functionCallId = toolCallId;
         this.stack.push({
             agent: agent.name,
-            newMessage
+            newMessage,
+            fromAgent
         });
         return Promise.resolve(true);
     }

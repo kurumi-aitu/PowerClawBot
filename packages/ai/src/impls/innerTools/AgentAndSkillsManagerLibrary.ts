@@ -140,7 +140,9 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     if (!agent) {
                         throw new Error(`智能体 ${agentName} 不存在`);
                     }
-                    await context.context.workflowPromptContext?.pushAgentStack(agent, context.toolCallId, message);
+                    await context.context.workflowPromptContext?.pushAgentStack(agent, context.toolCallId, message,
+                        context.context!.agent!.name
+                    );
                     return true;
                 }
             ),

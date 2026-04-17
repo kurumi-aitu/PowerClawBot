@@ -277,9 +277,11 @@ export interface IWorkflowPromptContext {
      * 推送智能体到堆栈
      * @param agent 智能体
      * @param toolCallId 工具调用ID, 具体是哪个工具调用产生的执行堆栈
+     * @param newMessage 新的消息，用户输入的消息 或 调用智能体的回复消息
+     * @param fromAgent 是从哪个agent 调度过来的，如果 undefined 就是用户直接调度的
      * @returns 是否成功
      */
-    pushAgentStack(agent: IAgent, toolCallId : string, newMessage: string): Promise<boolean>;
+    pushAgentStack(agent: IAgent, toolCallId : string, newMessage: string, fromAgent : string): Promise<boolean>;
 
     /**
      * 获取当前堆栈顶部智能体执行堆栈

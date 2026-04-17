@@ -104,7 +104,7 @@ const { t } = useI18n();
  * 过滤后的智能体列表（排除入口智能体，避免重复显示）
  */
 const filteredAgents = computed(() => {
-  return props.agents.filter(agent => agent.name !== props.entryAgentName);
+  return (props.agents || []).filter(agent => agent && agent.name !== props.entryAgentName);
 });
 
 // 群聊默认 SVG 图标
@@ -121,7 +121,7 @@ const selectAgent = (agent: string) => {
  * 根据名称从 agents 列表中查找智能体
  */
 const getAgentByName = (agentName: string): Agent | undefined => {
-  return props.agents.find(a => a.name === agentName);
+  return (props.agents || []).find(a => a && a.name === agentName);
 };
 
 /**
