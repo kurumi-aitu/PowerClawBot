@@ -122,8 +122,4 @@ export interface HistoryMessage {
      * 仅用作前端判断使用
      */
     isStreaming?: boolean;
-    /**
-     * 消息来源类型，仅前端使用
-     */
-    from?: 'user' | 'agent';
 }

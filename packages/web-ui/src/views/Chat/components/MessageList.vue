@@ -181,17 +181,29 @@ const selectMessage = (index: number) => {
  * 判断消息位置（左边 'agent' 或右边 'user'）
  */
 const getMessagePosition = (msg: HistoryMessage): 'user' | 'agent' => {
-  // 普通用户消息：显示在右边
+  // 普通用户消息和用户回答：显示在右边
   if (msg.role === MessageRole.User || msg.role === MessageRole.UserAnswer) {
     return 'user';
   }
 
-  // Agent 间消息和询问用户消息：居中/左边显示
-  if (msg.role === MessageRole.AskAgent || msg.role === MessageRole.AskUser) {
+  // 智能体间消息：根据当前上下文判断位置
+  if (msg.role === MessageRole.AskAgent) {
+    if (props.isGroupChat) {
+      return 'agent';
+    }
+    const actualAgent = getActualAgentName(props.currentAgent);
+    // 在接收方智能体(toAgent)的视图中，显示在右边作为用户输入
+    if (msg.agent === actualAgent) {
+      return 'user';
+    }
+    // 在发送方智能体(fromAgent)的视图中，显示在左边
+    if (msg.fromAgent === actualAgent) {
+      return 'agent';
+    }
     return 'agent';
   }
 
-  // 助手消息：显示在左边
+  // 助手、询问用户、错误、工具结果等消息：显示在左边
   return 'agent';
 };
 

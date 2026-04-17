@@ -196,7 +196,6 @@ export const useChatStore = defineStore('chat', () => {
                     role: MessageRole.User,
                     content: message,
                     agent: agentName,
-                    from: 'agent',
                     fromAgent: normalizedFromAgent,
                     timestamp: Date.now()
                 };
@@ -211,7 +210,7 @@ export const useChatStore = defineStore('chat', () => {
                     const agentMessages = messages.value[agent];
                     for (let i = agentMessages.length - 1; i >= 0; i--) {
                         const msg = agentMessages[i];
-                        if (msg.role === MessageRole.User && msg.from !== 'agent') {
+                        if (msg.role === MessageRole.User) {
                             const msgTime = msg.timestamp;
                             if (msgTime > lastTimestamp) {
                                 lastTimestamp = msgTime;
@@ -224,7 +223,6 @@ export const useChatStore = defineStore('chat', () => {
 
                 if (lastUserMessage) {
                     lastUserMessage.agent = agentName;
-                    lastUserMessage.from = from;
                     lastUserMessage.fromAgent = normalizedFromAgent;
                     console.log('[Chat] Updated user message:', { agent: agentName, from, fromAgent: normalizedFromAgent });
                 }
@@ -247,7 +245,6 @@ export const useChatStore = defineStore('chat', () => {
                 role: MessageRole.AskAgent,
                 content: message,
                 agent: toAgent,
-                from: 'agent',
                 fromAgent: fromAgent,
                 timestamp: Date.now()
             };
@@ -603,9 +600,6 @@ export const useChatStore = defineStore('chat', () => {
                     if (msg.agent === undefined) {
                         msg.agent = currentAgent.value;
                     }
-                    if (msg.fromAgent) {
-                        msg.from = 'agent';
-                    }
                     addMessage(msg);
                 }
 
@@ -900,10 +894,6 @@ export const useChatStore = defineStore('chat', () => {
                     const agentName = msg.agent || 'main';
                     if (!messages.value[agentName]) {
                         messages.value[agentName] = [];
-                    }
-
-                    if (msg.fromAgent) {
-                        msg.from = 'agent';
                     }
 
                     // 插入到数组开头
