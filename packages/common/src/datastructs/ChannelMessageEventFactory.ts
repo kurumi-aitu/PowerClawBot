@@ -45,6 +45,14 @@ export interface UserMessageEventData {
      * 用户消息
      */
     message : UserMessage;
+    /**
+     * 消息来源
+     */
+    from: 'user' | 'agent';
+    /**
+     * 来源智能体名称
+     */
+    fromAgent?: string;
 }
 
 /**
@@ -150,6 +158,16 @@ export interface AskAgentMessageEventData {
 }
 
 /**
+ * 智能体询问用户消息事件数据
+ */
+export interface AskUserMessageEventData {
+    /**
+     * 智能体询问用户消息
+     */
+    message: string;
+}
+
+/**
  * 通道消息事件数据类型映射
  * 键为消息类型，值为对应事件数据类型
  */
@@ -163,6 +181,7 @@ export interface ChannelMessageDataType {
     [ChannelMessageType.ToolCallBefore]: ToolCallBeforeEventData;
     [ChannelMessageType.ToolCallSuccess]: ToolCallSuccessEventData;
     [ChannelMessageType.ToolCallFailed]: ToolCallFailedEventData;
+    [ChannelMessageType.AskUserMessage]: AskUserMessageEventData;
     [ChannelMessageType.AskAgentMessage]: AskAgentMessageEventData;
 }
 

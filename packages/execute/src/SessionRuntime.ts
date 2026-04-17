@@ -158,6 +158,7 @@ export class SessionRuntime implements ISessionRuntime {
                     await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.UserMessage>(this.sessionId!, ChannelMessageType.UserMessage, {
                         message: userMessage,
                         agent : agentContext.agent!,
+                        from: 'user',
                     });
                 }
             } else {

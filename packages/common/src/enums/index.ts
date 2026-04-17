@@ -151,5 +151,10 @@ export enum ChannelMessageType {
      * `智能体` 给 `智能体` 发送信息的消息
      */
     AskAgentMessage = "ask_agent_message",
+
+    /**
+     * `智能体` 询问 `用户` 的消息
+     */
+    AskUserMessage = "ask_user_message",
 }
 
