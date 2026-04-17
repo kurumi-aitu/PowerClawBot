@@ -313,6 +313,14 @@ export class WebSocketMessageChannel implements IMessageChannel {
     }
 
     /**
+     * 发送智能体询问用户消息到前端
+     * @param message 消息内容
+     */
+    public async askUserMessage(message: string, agent: IAgent): Promise<void> {
+        await this.sendNotification('onWeb/askUserMessage', message, agent.name);
+    }
+
+    /**
      * 发送助手消息到前端
      * @param message 消息内容
      * @param agent 智能体

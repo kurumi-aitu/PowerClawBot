@@ -165,6 +165,11 @@ export interface AskUserMessageEventData {
      * 智能体询问用户消息
      */
     message: string;
+
+    /**
+     * 智能体
+     */
+    agent: IAgent;
 }
 
 /**
@@ -209,6 +214,7 @@ export interface ChannelMessageEvent {
         | ToolCallBeforeEventData
         | ToolCallSuccessEventData
         | ToolCallFailedEventData
+        | AskUserMessageEventData
         | AskAgentMessageEventData;
 }
 

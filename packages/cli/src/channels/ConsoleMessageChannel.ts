@@ -163,6 +163,16 @@ export class ConsoleMessageChannel implements IMessageChannel {
     }
 
     /**
+     * 发送一条智能体询问用户的消息
+     * @param message 消息内容
+     */
+    public async askUserMessage(message: string, agent: IAgent): Promise<void> {
+        process.stdout.write(chalk.yellow(`\n[${agent.name} 询问用户] `));
+        process.stdout.write(message);
+        process.stdout.write('\n\n');
+    }
+
+    /**
      * 发送一条助手消息（流式）
      * @param content 消息内容（markdown 格式）
      * @param agent 智能体

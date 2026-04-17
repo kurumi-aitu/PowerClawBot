@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { query, validationResult } from 'express-validator';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { IWorkflowPromptContextManager, workflowPromptContextManagerId, ILogger, loggerId, UserMessage } from '@xyxandwxx/common';
+import { IWorkflowPromptContextManager, workflowPromptContextManagerId, ILogger, loggerId, UserMessage, AskAgentMessage } from '@xyxandwxx/common';
 import { authenticateToken } from '../middlewares/authMiddleware.js';
 
 const router = Router();
@@ -103,9 +103,11 @@ router.get('/:sessionId', authenticateToken, [
                     agent: agentName,
                     timestamp: msg.timestamp
                 };
-                if (msg instanceof UserMessage) {
-                    messageItem.from = msg.from;
+                if (msg instanceof AskAgentMessage) {
+                    messageItem.from = 'agent';
                     messageItem.fromAgent = msg.fromAgent;
+                } else if (msg instanceof UserMessage) {
+                    messageItem.from = 'user';
                 }
                 allMessages.push(messageItem);
             }

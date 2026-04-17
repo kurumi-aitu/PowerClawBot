@@ -410,9 +410,9 @@ export class SessionRuntime implements ISessionRuntime {
                 result: ask.askMessage,
             }
         );
-        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(
+        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AskUserMessage>(
             this.sessionId!,
-            ChannelMessageType.AssistantMessage,
+            ChannelMessageType.AskUserMessage,
             {
                 message: ask.askMessage,
                 agent: agentContext.agent!,
