@@ -49,6 +49,7 @@ export interface CallFunction {
      * 函数参数
      */
     arguments: string;
+
 }
 
 export interface TokensUsage {
