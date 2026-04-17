@@ -1,23 +1,24 @@
 import api, { type ApiResponse } from './index.js';
+import { MessageRole } from '@xyxandwxx/common';
 
 /**
  * 消息列表响应
  */
 export interface MessagesResponse {
     messages: Array<{
-        role: string;
+        role: MessageRole;
         content: string;
-        agent: string;
+        agent?: string;
         timestamp: number;
-        from?: 'user' | 'agent';
+        reasonContent?: string;
+        id: string;
         fromAgent?: string;
-        toolCalls?: Array<{
-            id: string;
-            toolName: string;
-            args: string;
+        toAgent?: string;
+        callFunctions?: Array<{
+            name: string;
+            arguments: string;
+            success: boolean;
             result?: string;
-            error?: string;
-            status: 'pending' | 'success' | 'failed';
         }>;
     }>;
     agents: Array<{

@@ -4,6 +4,7 @@ import { useUserStore } from './user.js';
 import { WebSocketTransport } from '@xyxandwxx/transport';
 import { SERVER_CONFIG } from '../config/index.js';
 import { messagesApi } from '../api/messages.js';
+import { MessageRole } from '@xyxandwxx/common';
 
 // ==================== 类型定义 ====================
 
@@ -662,28 +663,46 @@ export const useChatStore = defineStore('chat', () => {
                 clearMessages();
 
                 // 将历史消息转换为 ChatMessage 格式并添加
+                const roleMap: Record<MessageRole, MessageType> = {
+                    [MessageRole.System]: 'system',
+                    [MessageRole.User]: 'user',
+                    [MessageRole.Assistant]: 'assistant',
+                    [MessageRole.ToolResult]: 'assistant',
+                    [MessageRole.Command]: 'assistant',
+                    [MessageRole.Error]: 'error',
+                    [MessageRole.Option]: 'assistant',
+                    [MessageRole.AskUser]: 'ask_user',
+                    [MessageRole.UserAnswer]: 'user',
+                    [MessageRole.AskAgent]: 'ask_agent'
+                };
+
                 for (const msg of historyMessages) {
-                    const role = msg.role as MessageType;
+                    const type = roleMap[msg.role] || 'assistant';
                     const chatMessage: ChatMessage = {
-                        id: `${sessionId.value}-${msg.timestamp}-${Math.random().toString(36).substr(2, 9)}`,
-                        type: role,
+                        id: msg.id,
+                        type,
                         content: msg.content,
                         agent: msg.agent || currentAgent.value,
                         timestamp: new Date(msg.timestamp).toISOString(),
-                        isStreaming: false,
-                        from: msg.from,
-                        fromAgent: msg.fromAgent
+                        isStreaming: false
                     };
-                    if (msg.toolCalls && msg.toolCalls.length > 0) {
-                        chatMessage.toolCalls = msg.toolCalls.map((tc: any) => ({
-                            toolName: tc.toolName,
-                            args: tc.args,
-                            result: tc.result,
-                            error: tc.error,
-                            status: tc.status,
+
+                    if (msg.callFunctions && msg.callFunctions.length > 0) {
+                        chatMessage.toolCalls = msg.callFunctions.map(cf => ({
+                            toolName: cf.name,
+                            args: cf.arguments,
+                            result: cf.success ? cf.result : undefined,
+                            error: !cf.success ? cf.result : undefined,
+                            status: cf.success ? 'success' : 'failed',
                             timestamp: new Date(msg.timestamp).toISOString()
                         }));
                     }
+
+                    if (msg.fromAgent) {
+                        chatMessage.fromAgent = msg.fromAgent;
+                        chatMessage.from = 'agent';
+                    }
+
                     addMessage(chatMessage);
                 }
 
@@ -975,6 +994,19 @@ export const useChatStore = defineStore('chat', () => {
                 const { messages: newMessages, agents: newAgents, pagination } = response.data;
 
                 // 将新消息插入到现有消息数组前面
+                const loadMoreRoleMap: Record<MessageRole, MessageType> = {
+                    [MessageRole.System]: 'system',
+                    [MessageRole.User]: 'user',
+                    [MessageRole.Assistant]: 'assistant',
+                    [MessageRole.ToolResult]: 'assistant',
+                    [MessageRole.Command]: 'assistant',
+                    [MessageRole.Error]: 'error',
+                    [MessageRole.Option]: 'assistant',
+                    [MessageRole.AskUser]: 'ask_user',
+                    [MessageRole.UserAnswer]: 'user',
+                    [MessageRole.AskAgent]: 'ask_agent'
+                };
+
                 for (const msg of newMessages) {
                     const agentName = msg.agent || 'main';
                     if (!messages.value[agentName]) {
@@ -982,26 +1014,29 @@ export const useChatStore = defineStore('chat', () => {
                     }
 
                     // 创建 ChatMessage 对象
-                    const role = msg.role as MessageType;
+                    const type = loadMoreRoleMap[msg.role] || 'assistant';
                     const chatMessage: ChatMessage = {
-                        id: `${sessionId.value}-${msg.timestamp}-${Math.random().toString(36).substr(2, 9)}`,
-                        type: role,
+                        id: msg.id,
+                        type,
                         content: msg.content,
                         agent: agentName,
                         timestamp: new Date(msg.timestamp).toISOString(),
-                        isStreaming: false,
-                        from: msg.from,
-                        fromAgent: msg.fromAgent
+                        isStreaming: false
                     };
-                    if (msg.toolCalls && msg.toolCalls.length > 0) {
-                        chatMessage.toolCalls = msg.toolCalls.map((tc: any) => ({
-                            toolName: tc.toolName,
-                            args: tc.args,
-                            result: tc.result,
-                            error: tc.error,
-                            status: tc.status,
+                    if (msg.callFunctions && msg.callFunctions.length > 0) {
+                        chatMessage.toolCalls = msg.callFunctions.map(cf => ({
+                            toolName: cf.name,
+                            args: cf.arguments,
+                            result: cf.success ? cf.result : undefined,
+                            error: !cf.success ? cf.result : undefined,
+                            status: cf.success ? 'success' : 'failed',
                             timestamp: new Date(msg.timestamp).toISOString()
                         }));
+                    }
+
+                    if (msg.fromAgent) {
+                        chatMessage.fromAgent = msg.fromAgent;
+                        chatMessage.from = 'agent';
                     }
 
                     // 插入到数组开头

@@ -16,39 +16,35 @@ export interface HistoryMessage {
     /**
      * 消息角色
      */
-    role : MessageRole;
+    role: MessageRole;
     /**
      * 消息内容
      */
     content: string;
-
     /**
      * 推理的消息内容
      */
     reasonContent?: string;
-
     /**
      * 消息时间戳
      */
     timestamp: number;
-
     /**
      * 消息ID
      */
     id: string;
-    
     /**
      * 当 role = MessageRole.AskAgent 时，该字段是`询问智能体`
      */
-    fromAgent : string;
+    fromAgent?: string;
     /**
      * 当 role = MessageRole.AskAgent 时，该字段是`被询问智能体`
      */
-    toAgent : string;
+    toAgent?: string;
     /**
      * 函数调用列表, 当 role = MessageRole.Assistant 时，该字段是函数调用列表
      */
-    callFunctions : Array<{
+    callFunctions?: Array<{
         /**
          * 函数名称
          */
@@ -60,18 +56,16 @@ export interface HistoryMessage {
         /**
          * 是否成功调用函数
          */
-        success : boolean;
-
+        success: boolean;
         /**
          * 函数调用结果
          */
         result?: string;
-    }>
+    }>;
     /**
      * 当 role = MessageRole.Assistant 时，该字段是`智能体的名称`, 如果是 AskUser 则是表示哪个`智能体` 来询问用户的
      */
-    agent : string;
-
+    agent?: string;
 }
 
 
@@ -152,7 +146,7 @@ router.get('/:sessionId', authenticateToken, [
         const agentsMap = new Map<string, { name: string; description: string }>();
 
         for (const agentContext of context.agentContexts) {
-            const agentName = agentContext.agent?.name || 'main';
+            const agentName = agentContext.agent?.name || 'default';
             const agentDesc = agentContext.agent?.describe || '';
             if (agentContext.agent) {
                 agentsMap.set(agentName, { name: agentName, description: agentDesc });
@@ -162,72 +156,84 @@ router.get('/:sessionId', authenticateToken, [
             for (let i = 0; i < agentMessages.length; i++) {
                 const msg = agentMessages[i];
 
-                if (msg instanceof AssistantMessage && msg.toolCalls && msg.toolCalls.length > 0) {
-                    // 合并 assistant 的 toolCalls 与后续 tool_result 消息
-                    const toolCalls: Array<{ id: string; toolName: string; args: string; result?: string; error?: string; status: 'pending' | 'success' | 'failed' }> = msg.toolCalls.map(tc => ({
-                        id: tc.id,
-                        toolName: tc.name,
-                        args: tc.arguments,
-                        status: 'pending'
-                    }));
-
-                    // 向后查找匹配的 ToolResultMessage
-                    const toolCallIds = new Set(toolCalls.map(tc => tc.id));
-                    for (let j = i + 1; j < agentMessages.length; j++) {
-                        const nextMsg = agentMessages[j];
-                        if (nextMsg instanceof ToolResultMessage && toolCallIds.has(nextMsg.callId)) {
-                            const tc = toolCalls.find(t => t.id === nextMsg.callId);
-                            if (tc) {
-                                tc.status = nextMsg.success ? 'success' : 'failed';
-                                if (nextMsg.success) {
-                                    tc.result = nextMsg.content;
-                                } else {
-                                    tc.error = nextMsg.content;
-                                }
-                            }
-                        }
+                if (msg.role === MessageRole.Assistant) {
+                    const assistantMsg = msg as AssistantMessage;
+                    if (!assistantMsg.toolCalls || assistantMsg.toolCalls.length === 0) {
+                        allMessages.push({
+                            role: msg.role,
+                            reasonContent: msg.reasonContent,
+                            content: msg.content,
+                            timestamp: msg.timestamp,
+                            id: msg.id,
+                            agent: agentName
+                        });
+                        continue;
                     }
+
+                    // 合并 assistant 的 toolCalls 与后续 tool_result 消息
+                    const callFunctions: HistoryMessage['callFunctions'] = assistantMsg.toolCalls.map(tc => {
+                        const resultMsg = agentMessages.slice(i + 1).find(
+                            m => {
+                                if(m.role !== MessageRole.ToolResult) {
+                                    return false;
+                                }
+                                const toolResultMsg = m as ToolResultMessage;
+                                return toolResultMsg.callId === tc.id;
+                            }
+                        ) as ToolResultMessage | undefined;
+                        return {
+                            name: tc.name,
+                            arguments: tc.arguments,
+                            success: resultMsg ? resultMsg.success : false,
+                            result: resultMsg ? resultMsg.content : undefined
+                        };
+                    });
 
                     allMessages.push({
                         role: msg.role,
                         content: msg.content,
-                        agent: agentName,
+                        reasonContent: msg.reasonContent,
                         timestamp: msg.timestamp,
-                        toolCalls
+                        id: msg.id,
+                        agent: agentName,
+                        callFunctions
                     });
                 } else if (msg instanceof ToolResultMessage) {
                     // tool_result 消息已合并到 assistant 消息中，跳过
                     continue;
                 } else if (msg instanceof AskAgentMessage) {
                     allMessages.push({
-                        role: 'ask_agent',
+                        role: msg.role,
                         content: msg.content,
-                        agent: agentName,
                         timestamp: msg.timestamp,
-                        from: 'agent',
-                        fromAgent: msg.fromAgent
+                        id: msg.id,
+                        agent: agentName,
+                        fromAgent: msg.fromAgent,
+                        toAgent: msg.toAgent
                     });
                 } else if (msg instanceof AskUserMessage) {
                     allMessages.push({
-                        role: 'ask_user',
+                        role: msg.role,
                         content: msg.content,
-                        agent: agentName,
-                        timestamp: msg.timestamp
+                        timestamp: msg.timestamp,
+                        id: msg.id,
+                        agent: agentName
                     });
                 } else if (msg instanceof UserMessage) {
                     allMessages.push({
                         role: msg.role,
                         content: msg.content,
-                        agent: agentName,
                         timestamp: msg.timestamp,
-                        from: 'user'
+                        id: msg.id,
+                        agent: agentName
                     });
                 } else {
                     allMessages.push({
                         role: msg.role,
                         content: msg.content,
-                        agent: agentName,
-                        timestamp: msg.timestamp
+                        timestamp: msg.timestamp,
+                        id: msg.id,
+                        agent: agentName
                     });
                 }
             }
