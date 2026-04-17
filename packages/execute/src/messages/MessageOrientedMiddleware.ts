@@ -131,6 +131,7 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
      */
     async sendMessageEvent<T extends ChannelMessageType>(
         sessionId: string,
+        type: T,
         messageEvent: ChannelMessageDataType[T]
     ): Promise<void> {
         const pool = this.sessions.get(sessionId);
@@ -139,8 +140,6 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
         if (!pool || pool.channels.size === 0) {
             return;
         }
-
-        const type = this.inferMessageType(messageEvent);
         const event: ChannelMessageEvent = {
             type,
             timestamp: Date.now(),
@@ -158,60 +157,6 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
 
             await Promise.all(dispatchPromises);
         });
-    }
-
-    /**
-     * 推断消息事件类型
-     * @param data 消息事件数据
-     * @returns 消息类型
-     */
-    private inferMessageType(data: any): ChannelMessageType {
-        if (!data || typeof data !== "object") {
-            return ChannelMessageType.ChannelStart;
-        }
-
-        const keys = Object.keys(data);
-
-        // DoneEventData: { sessionId }
-        if ("sessionId" in data && keys.length === 1) {
-            return ChannelMessageType.Done;
-        }
-
-        // 有 message 和 agent 的
-        if ("message" in data && "agent" in data) {
-            const msg = data.message;
-            // UserMessage 有 from 字段
-            if (msg && "from" in msg) {
-                return ChannelMessageType.UserMessage;
-            }
-            return ChannelMessageType.AssistantMessage;
-        }
-
-        // 有 error 和 agent 的
-        if ("error" in data && "agent" in data) {
-            // ToolCallFailed 的 error 是 string，Error 的 error 是 ErrorMessage 对象
-            if (typeof data.error === "string") {
-                return ChannelMessageType.ToolCallFailed;
-            }
-            return ChannelMessageType.Error;
-        }
-
-        // 有 toolName 和 agent 的
-        if ("toolName" in data && "agent" in data) {
-            if ("args" in data) {
-                return ChannelMessageType.ToolCallBefore;
-            }
-            if ("result" in data) {
-                return ChannelMessageType.ToolCallSuccess;
-            }
-        }
-
-        // OnceDoneEventData: { agent }
-        if ("agent" in data && keys.length === 1) {
-            return ChannelMessageType.OnceDone;
-        }
-
-        return ChannelMessageType.ChannelStart;
     }
 
     /**

@@ -26,10 +26,11 @@ export interface IMessageOrientedMiddleware {
     /**
      * 向指定会话发送消息事件
      * @param sessionId 会话 ID
+     * @param type 消息类型
      * @param messageEvent 消息事件对象
      * @returns 消息事件是否成功发送
      */
-    sendMessageEvent<T extends ChannelMessageType>(sessionId: string, messageEvent: ChannelMessageDataType[T]): Promise<void>;
+    sendMessageEvent<T extends ChannelMessageType>(sessionId: string, type: T, messageEvent: ChannelMessageDataType[T]): Promise<void>;
 
     /**
      * 清理指定会话的消息历史

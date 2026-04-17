@@ -50,7 +50,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
         if (trimmedMessage === '/skills') {
             await this.handleSkillsCommand(context);
             // 等待一次回答结束
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(context.workflowPromptContext!.session!.sessionId, {
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.OnceDone, {
                 agent: context.agent!,
             });
             return true;
@@ -60,7 +60,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
         if (trimmedMessage === '/tools') {
             await this.handleToolsCommand(context);
             // 等待一次回答结束
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(context.workflowPromptContext!.session!.sessionId, {
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.OnceDone, {
                 agent: context.agent!,
             });
             return true;
@@ -70,7 +70,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
         if (trimmedMessage === '/agents') {
             await this.handleAgentsCommand(context);
             // 等待一次回答结束
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(context.workflowPromptContext!.session!.sessionId, {
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.OnceDone, {
                 agent: context.agent!,
             });
             return true;
@@ -80,7 +80,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
         if (trimmedMessage.startsWith('/execute ')) {
             await this.handleExecuteCommand(trimmedMessage, context);
             // 等待一次回答结束
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(context.workflowPromptContext!.session!.sessionId, {
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.OnceDone, {
                 agent: context.agent!,
             }); 
             return true;
@@ -95,7 +95,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
             
             await this.handleCheckAgentCommand(agentName, context);  
             // 等待一次回答结束
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(context.workflowPromptContext!.session!.sessionId, {
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.OnceDone, {
                 agent: context.agent!,
             });     
             return true;
@@ -111,7 +111,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
     private async handleCheckAgentCommand(agentName: string, context: IAgentBuildMessageContext) {
         const agent = await this.agentManager?.getAgent(agentName);
         if (!agent) {
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, {
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
                 agent: context.agent!,
                 message: `子agent ${agentName} 不存在`,
             });
@@ -177,7 +177,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
             markdown += `\n`;
         }
 
-        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, {
+        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
             agent: context.agent!,
             message: markdown,
         });
@@ -188,7 +188,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
      */
     private async handleSkillsCommand(context: IAgentBuildMessageContext): Promise<void> {
         if (!this.skillManager) {
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, {
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
                 agent: context.agent!,
                 message: `技能管理器未初始化`,
             });
@@ -198,7 +198,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
         const skills = this.skillManager?.skills || [];
 
         if (skills.length === 0) {
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, {
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
                 agent: context.agent!,
                 message: `暂无可用技能`,
             });
@@ -218,7 +218,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
             markdown += `| ${name} | ${description}\n`;
         }
 
-        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, {
+        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
             agent: context.agent!,
             message: markdown,
         });
@@ -229,7 +229,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
      */
     private async handleToolsCommand(context: IAgentBuildMessageContext): Promise<void> {
         if (!this.toolsManager) {
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, {
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
                 agent: context.agent!,
                 message: `工具管理器未初始化`,
             });
@@ -239,7 +239,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
         const tools = this.toolsManager?.tools || [];
 
         if (tools.length === 0) {
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, {
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
                 agent: context.agent!,
                 message: `暂无可用工具`,
             }); 
@@ -259,7 +259,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
             markdown += `| ${name} | ${description} |\n`;
         }
 
-        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, {
+        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
             agent: context.agent!,
             message: markdown,
         });
@@ -270,7 +270,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
      */
     private async handleAgentsCommand(context: IAgentBuildMessageContext): Promise<void> {
         if (!this.agentManager) {
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, {
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
                 agent: context.agent!,
                 message: `代理管理器未初始化`,
             });
@@ -280,7 +280,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
         const agents = this.agentManager?.agents || [];
 
         if (agents.length === 0) {
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, {
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
                 agent: context.agent!,
                 message: `暂无可用代理`,
             });
@@ -300,7 +300,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
             markdown += `| ${name} | ${description} |\n`;
         }
 
-        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, {
+        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
             agent: context.agent!,
             message: markdown,
         });
@@ -331,7 +331,7 @@ export class CommandMessageHandle implements IHandleCommandMessage {
         }
 
         if (!toolName) {
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, {
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
                 agent: context.agent!,
                 message: `请指定要执行的工具名称\n用法: /execute <toolName> <args>`,
             });
@@ -352,14 +352,14 @@ export class CommandMessageHandle implements IHandleCommandMessage {
             markdown += `**执行参数:** ${argsString}\n\n`;
             markdown += `**执行结果:**\n\n\`\`\`\n${JSON.stringify(result, null, 2)}\n\`\`\``;
 
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, {
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
                 agent: context.agent!,
                 message: markdown,
             });
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : String(error);
             this.logger?.error(`工具执行失败: ${errorMessage}`);
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, {
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
                 agent: context.agent!,
                 message: errorMessage,
             }); 

@@ -218,7 +218,8 @@ export class ModelAI implements IModel {
                     // 首次接收推理内容时，发送折叠区域的开始标签
                     if (!reasoningStarted) {
                         reasoningStarted = true;
-                        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, 
+                        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId,
+                            ChannelMessageType.AssistantMessage,
                             {
                                 message: '\n\n<details>\n<summary>💭 推理过程</summary>\n\n',
                                 agent: context.agent!
@@ -226,7 +227,8 @@ export class ModelAI implements IModel {
                         );
                     }
                     assistant.reasonContent += reasoningContent;
-                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, 
+                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId,
+                        ChannelMessageType.AssistantMessage,
                         {
                             message: reasoningContent,
                             agent: context.agent!
@@ -235,7 +237,8 @@ export class ModelAI implements IModel {
                 } else if (reasoningStarted && !reasoningEnded) {
                     // 如果推理已经开始但本次 chunk 没有推理内容，说明推理结束了
                     reasoningEnded = true;
-                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, 
+                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId,
+                        ChannelMessageType.AssistantMessage,
                         {
                             message: '\n</details>\n\n',
                             agent: context.agent!
@@ -245,7 +248,8 @@ export class ModelAI implements IModel {
 
                 if (delta.content) {
                     assistant.content += delta.content;
-                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, 
+                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId,
+                        ChannelMessageType.AssistantMessage,
                         {
                             message: delta.content,
                             agent: context.agent!
