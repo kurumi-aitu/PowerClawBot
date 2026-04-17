@@ -28,7 +28,13 @@
         @click="selectAgent('entry-agent')"
       >
         <div class="agent-avatar">
-          <AgentIcon :svg="entryAgentIconSvg" size="large" />
+          <AgentIcon
+            :src="getAgentAvatarSrcByName(entryAgentName)"
+            :text="getAgentAvatarTextByName(entryAgentName)"
+            :emoji="getAgentAvatarEmojiByName(entryAgentName)"
+            :svg="getAgentAvatarSvgByName(entryAgentName)"
+            size="large"
+          />
         </div>
         <div class="agent-info">
           <div class="agent-name-row">
@@ -112,11 +118,23 @@ const selectAgent = (agent: string) => {
 };
 
 /**
+ * 根据名称从 agents 列表中查找智能体
+ */
+const getAgentByName = (agentName: string): Agent | undefined => {
+  return props.agents.find(a => a.name === agentName);
+};
+
+/**
  * 获取智能体头像图片 URL
  * 如果 agent.avatar 存在且不为空，返回 avatar 作为图片 URL
  */
 const getAgentAvatarSrc = (agent: Agent): string => {
   return agent.avatar?.trim() || '';
+};
+
+const getAgentAvatarSrcByName = (agentName: string): string => {
+  const agent = getAgentByName(agentName);
+  return agent ? getAgentAvatarSrc(agent) : '';
 };
 
 /**
@@ -129,6 +147,12 @@ const getAgentAvatarText = (agent: Agent): string => {
   return agent.name?.slice(0, 2) || '?';
 };
 
+const getAgentAvatarTextByName = (agentName: string): string => {
+  const agent = getAgentByName(agentName);
+  if (agent) return getAgentAvatarText(agent);
+  return agentName?.slice(0, 2) || '?';
+};
+
 /**
  * 获取智能体 emoji 头像
  * 当既没有 avatar 也没有 name 时作为后备
@@ -136,6 +160,24 @@ const getAgentAvatarText = (agent: Agent): string => {
 const getAgentAvatarEmoji = (agent: Agent): string => {
   if (agent.avatar?.trim() || agent.name?.trim()) return '';
   return '🤖';
+};
+
+const getAgentAvatarEmojiByName = (agentName: string): string => {
+  const agent = getAgentByName(agentName);
+  if (agent) return getAgentAvatarEmoji(agent);
+  return agentName?.trim() ? '' : '🤖';
+};
+
+/**
+ * 获取智能体 SVG 头像
+ * 当没有任何头像信息时，入口智能体使用默认 SVG
+ */
+const getAgentAvatarSvgByName = (agentName: string): string => {
+  const agent = getAgentByName(agentName);
+  if (agent?.avatar?.trim() || agent?.name?.trim() || agentName?.trim()) {
+    return '';
+  }
+  return entryAgentIconSvg;
 };
 
 /**
