@@ -30,8 +30,6 @@ import {
     WorkflowState
 } from "@xyxandwxx/common";
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
-import path from "node:path";
-import { truncateText, truncateValue } from './utils/textUtils.js';
 
 export class AgentRuntime implements IAgentRuntime {
 

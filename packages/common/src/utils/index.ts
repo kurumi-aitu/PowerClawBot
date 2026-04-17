@@ -34,3 +34,8 @@ export async function fakeAgentToAsk(prompt : string, question : string, context
     return await agentRuntime.runTempAgent(filterContext, question, context.agent!);
 }
 
+
+
+export function sleep(ms: number) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}

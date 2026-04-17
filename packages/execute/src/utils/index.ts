@@ -1,10 +1,6 @@
 import { IWorkflowStack } from '@xyxandwxx/common';
 
-export * from './textUtils.js';
 
-export function sleep(ms: number) {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
 
 /**
  * 判断是否是用户输入的消息
