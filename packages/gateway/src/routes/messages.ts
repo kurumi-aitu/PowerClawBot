@@ -3,8 +3,7 @@ import { query, validationResult } from 'express-validator';
 import { standaloneService } from '@xyxandwxx/autofac';
 import {
     IWorkflowPromptContextManager, workflowPromptContextManagerId, ILogger, loggerId,
-    UserMessage, AskAgentMessage, AssistantMessage, ToolResultMessage, AskUserMessage,
-    MessageRole
+    AssistantMessage, MessageRole
 } from '@xyxandwxx/common';
 import { authenticateToken } from '../middlewares/authMiddleware.js';
 
@@ -173,14 +172,8 @@ router.get('/:sessionId', authenticateToken, [
                     // 合并 assistant 的 toolCalls 与后续 tool_result 消息
                     const callFunctions: HistoryMessage['callFunctions'] = assistantMsg.toolCalls.map(tc => {
                         const resultMsg = agentMessages.slice(i + 1).find(
-                            m => {
-                                if(m.role !== MessageRole.ToolResult) {
-                                    return false;
-                                }
-                                const toolResultMsg = m as ToolResultMessage;
-                                return toolResultMsg.callId === tc.id;
-                            }
-                        ) as ToolResultMessage | undefined;
+                            m => m.role === MessageRole.ToolResult && (m as any).callId === tc.id
+                        ) as any;
                         return {
                             name: tc.name,
                             arguments: tc.arguments,
@@ -198,20 +191,20 @@ router.get('/:sessionId', authenticateToken, [
                         agent: agentName,
                         callFunctions
                     });
-                } else if (msg instanceof ToolResultMessage) {
+                } else if (msg.role === MessageRole.ToolResult) {
                     // tool_result 消息已合并到 assistant 消息中，跳过
                     continue;
-                } else if (msg instanceof AskAgentMessage) {
+                } else if (msg.role === MessageRole.AskAgent) {
                     allMessages.push({
                         role: msg.role,
                         content: msg.content,
                         timestamp: msg.timestamp,
                         id: msg.id,
                         agent: agentName,
-                        fromAgent: msg.fromAgent,
-                        toAgent: msg.toAgent
+                        fromAgent: (msg as any).fromAgent,
+                        toAgent: (msg as any).toAgent
                     });
-                } else if (msg instanceof AskUserMessage) {
+                } else if (msg.role === MessageRole.AskUser) {
                     allMessages.push({
                         role: msg.role,
                         content: msg.content,
@@ -219,7 +212,7 @@ router.get('/:sessionId', authenticateToken, [
                         id: msg.id,
                         agent: agentName
                     });
-                } else if (msg instanceof UserMessage) {
+                } else if (msg.role === MessageRole.User) {
                     allMessages.push({
                         role: msg.role,
                         content: msg.content,
