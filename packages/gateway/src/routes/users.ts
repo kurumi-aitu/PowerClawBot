@@ -376,6 +376,9 @@ router.post('/refresh', [
         // 生成新的 token 对
         const tokens = generateTokenPair(payload.userId, payload.username, payload.role);
 
+        // 将新 token 注册到黑名单服务，确保 SSO 一致性
+        tokenBlacklist.registerToken(payload.userId, tokens.tokenId);
+
         res.json({
             success: true,
             message: 'Token refreshed successfully',

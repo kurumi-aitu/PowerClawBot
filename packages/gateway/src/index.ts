@@ -14,6 +14,8 @@ import { KnowledgeManager } from '@xyxandwxx/rag';
 import { TextEmbedding } from '@xyxandwxx/embed';
 import { UserManager } from './managers/UserManager.js';
 import { initDefaultAdmin } from './start/initDefaultAdmin.js';
+import { tokenBlacklist } from './services/TokenBlacklist.js';
+import { PowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
 
 (async () => {
     const logger = standaloneService.get<ILogger>(loggerId);
@@ -36,6 +38,13 @@ import { initDefaultAdmin } from './start/initDefaultAdmin.js';
         await (standaloneService.get(userManagerId) as UserManager).loadUsersToMemory();
         await initDefaultAdmin();
         logger?.info('[Gateway] All resources loaded successfully');
+
+        // 初始化 token 黑名单持久化
+        const config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
+        if (config?.rootDir) {
+            await tokenBlacklist.initialize(config.rootDir);
+            logger?.info('[Gateway] Token blacklist initialized');
+        }
 
         // 创建并启动 Gateway 服务器
         const server = new GatewayServer();
