@@ -11,7 +11,7 @@
         <span class="agent-badge to-agent">🤖 {{ message.agent }}</span>
       </span>
       <!-- 智能体询问用户消息：着重展示 -->
-      <span v-else-if="message.type === 'ask_user'" class="message-sender ask-user-sender">
+      <span v-else-if="message.type === MessageRole.AskUser" class="message-sender ask-user-sender">
         <el-icon class="ask-user-icon"><QuestionFilled /></el-icon>
         <span>{{ senderName }}</span>
       </span>
@@ -74,6 +74,7 @@
 import { computed } from 'vue';
 import { Tools, Loading, CircleCheck, CircleClose, QuestionFilled } from '@element-plus/icons-vue';
 import MarkdownIt from 'markdown-it';
+import { MessageRole } from '@xyxandwxx/common/enums';
 import type { ChatMessage } from '../../../stores/chat.js';
 
 const md = new MarkdownIt({
@@ -96,20 +97,20 @@ defineEmits<{
 }>();
 
 const bubbleClass = computed(() => {
-  if (props.message.type === 'user') {
+  if (props.message.type === MessageRole.User) {
     return 'user';
-  } else if (props.message.type === 'assistant' || props.message.type === 'ask_agent') {
+  } else if (props.message.type === MessageRole.Assistant || props.message.type === MessageRole.AskAgent || props.message.type === MessageRole.ToolResult || props.message.type === MessageRole.Command || props.message.type === MessageRole.Option) {
     return 'assistant';
-  } else if (props.message.type === 'ask_user') {
+  } else if (props.message.type === MessageRole.AskUser) {
     return 'ask-user';
-  } else if (props.message.type === 'error') {
+  } else if (props.message.type === MessageRole.Error) {
     return 'error';
   }
   return '';
 });
 
 const isAgentToAgentMessage = computed(() => {
-  return props.message.type === 'ask_agent' && props.message.fromAgent;
+  return props.message.type === MessageRole.AskAgent && props.message.fromAgent;
 });
 
 const renderMarkdown = (content: string) => {

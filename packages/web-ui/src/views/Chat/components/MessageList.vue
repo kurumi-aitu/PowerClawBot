@@ -23,8 +23,8 @@
       <!-- Agent Avatar (for assistant messages and left-side agent-to-agent messages) -->
       <div v-if="shouldShowAvatar(msg)" class="message-avatar">
         <AgentIcon
-          :src="getAgentAvatarSrc(msg.type === 'ask_agent' ? (msg.fromAgent || '') : (msg.agent || ''))"
-          :text="getAgentAvatarText(msg.type === 'ask_agent' ? (msg.fromAgent || '') : (msg.agent || ''))"
+          :src="getAgentAvatarSrc(msg.type === MessageRole.AskAgent ? (msg.fromAgent || '') : (msg.agent || ''))"
+          :text="getAgentAvatarText(msg.type === MessageRole.AskAgent ? (msg.fromAgent || '') : (msg.agent || ''))"
           size="medium"
         />
       </div>
@@ -48,6 +48,7 @@
 import { ref, computed, watch, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useChatStore, type Agent, type ChatMessage } from '../../../stores/chat.js';
+import { MessageRole } from '@xyxandwxx/common/enums';
 import MessageBubble from './MessageBubble.vue';
 import AgentIcon from '../../../components/AgentIcon.vue';
 
@@ -126,7 +127,7 @@ const displayMessages = computed(() => {
     for (const agentName in props.messages) {
       const agentMessages = props.messages[agentName];
       allMsgs.push(...agentMessages.filter(msg =>
-        (msg.type === 'assistant' || msg.type === 'user' || msg.type === 'ask_agent' || msg.type === 'ask_user') &&
+        (msg.type === MessageRole.Assistant || msg.type === MessageRole.User || msg.type === MessageRole.AskAgent || msg.type === MessageRole.AskUser || msg.type === MessageRole.ToolResult || msg.type === MessageRole.Command || msg.type === MessageRole.Option) &&
         msg.content !== undefined
       ));
     }
@@ -180,12 +181,12 @@ const selectMessage = (index: number) => {
  */
 const getMessagePosition = (msg: ChatMessage): 'user' | 'agent' => {
   // 普通用户消息：显示在右边
-  if (msg.type === 'user') {
+  if (msg.type === MessageRole.User || msg.type === MessageRole.UserAnswer) {
     return 'user';
   }
 
   // Agent 间消息和询问用户消息：居中/左边显示
-  if (msg.type === 'ask_agent' || msg.type === 'ask_user') {
+  if (msg.type === MessageRole.AskAgent || msg.type === MessageRole.AskUser) {
     return 'agent';
   }
 
@@ -200,7 +201,7 @@ const shouldShowAvatar = (msg: ChatMessage): boolean => {
   const position = getMessagePosition(msg);
   // 只有左边的消息显示头像
   if (position === 'agent') {
-    return msg.type === 'assistant' || msg.type === 'ask_agent';
+    return msg.type === MessageRole.Assistant || msg.type === MessageRole.AskAgent || msg.type === MessageRole.ToolResult || msg.type === MessageRole.Command || msg.type === MessageRole.Option;
   }
   return false;
 };
@@ -210,19 +211,19 @@ const shouldShowAvatar = (msg: ChatMessage): boolean => {
  * 注意：agent-to-agent 消息的格式化显示在 MessageBubble 组件中处理
  */
 const getMessageSender = (msg: ChatMessage) => {
-  if (msg.type === 'user') {
+  if (msg.type === MessageRole.User || msg.type === MessageRole.UserAnswer) {
     return t('chat.message_type.user');
-  } else if (msg.type === 'assistant') {
+  } else if (msg.type === MessageRole.Assistant || msg.type === MessageRole.ToolResult || msg.type === MessageRole.Command || msg.type === MessageRole.Option) {
     // 智能体消息，显示 agent 名称
     return msg.agent || t('chat.message_type.assistant');
-  } else if (msg.type === 'ask_agent') {
+  } else if (msg.type === MessageRole.AskAgent) {
     // Agent 间消息（MessageBubble 会自动格式化显示）
     return msg.fromAgent || msg.agent || t('chat.message_type.assistant');
-  } else if (msg.type === 'ask_user') {
+  } else if (msg.type === MessageRole.AskUser) {
     return `${msg.agent || t('chat.message_type.assistant')} ${t('chat.message_type.ask_user')}`;
-  } else if (msg.type === 'error') {
+  } else if (msg.type === MessageRole.Error) {
     return t('chat.message_type.error');
-  } else if (msg.type === 'system') {
+  } else if (msg.type === MessageRole.System) {
     return t('chat.message_type.system');
   }
   return msg.type;

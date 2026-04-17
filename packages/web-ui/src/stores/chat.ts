@@ -4,15 +4,13 @@ import { useUserStore } from './user.js';
 import { WebSocketTransport } from '@xyxandwxx/transport';
 import { SERVER_CONFIG } from '../config/index.js';
 import { messagesApi } from '../api/messages.js';
-import { MessageRole } from '@xyxandwxx/common';
+import { MessageRole } from '@xyxandwxx/common/enums';
 
 // ==================== 类型定义 ====================
 
-export type MessageType = 'user' | 'assistant' | 'system' | 'error' | 'ask_agent' | 'ask_user';
-
 export interface ChatMessage {
     id: string;
-    type: MessageType;
+    type: MessageRole;
     content: string;
     agent: string;
     timestamp: string;
@@ -257,7 +255,7 @@ export const useChatStore = defineStore('chat', () => {
                 // Agent 转发消息：创建新消息，不修改原有用户消息
                 const forwardMessage: ChatMessage = {
                     id: `${sessionId.value}-${Date.now()}-forward`,
-                    type: 'user',
+                    type: MessageRole.User,
                     content: message,
                     agent: agentName,
                     from: 'agent',
@@ -275,7 +273,7 @@ export const useChatStore = defineStore('chat', () => {
                     const agentMessages = messages.value[agent];
                     for (let i = agentMessages.length - 1; i >= 0; i--) {
                         const msg = agentMessages[i];
-                        if (msg.type === 'user' && msg.from !== 'agent') {
+                        if (msg.type === MessageRole.User && msg.from !== 'agent') {
                             const msgTime = new Date(msg.timestamp).getTime();
                             if (msgTime > lastTimestamp) {
                                 lastTimestamp = msgTime;
@@ -308,7 +306,7 @@ export const useChatStore = defineStore('chat', () => {
             console.log('[Chat] AskAgentMessage:', fromAgent, '->', toAgent, message);
             const askAgentMessage: ChatMessage = {
                 id: `${sessionId.value}-${Date.now()}-ask-agent`,
-                type: 'ask_agent',
+                type: MessageRole.AskAgent,
                 content: message,
                 agent: toAgent,
                 from: 'agent',
@@ -325,7 +323,7 @@ export const useChatStore = defineStore('chat', () => {
             console.log('[Chat] AskUserMessage from', agentName, message);
             const askUserMessage: ChatMessage = {
                 id: `${sessionId.value}-${Date.now()}-ask-user`,
-                type: 'ask_user',
+                type: MessageRole.AskUser,
                 content: message,
                 agent: agentName,
                 timestamp: new Date().toISOString()
@@ -348,7 +346,7 @@ export const useChatStore = defineStore('chat', () => {
                 // 开始新的助手消息
                 const newMessage: ChatMessage = {
                     id: `${sessionId.value}-${Date.now()}`,
-                    type: 'assistant',
+                    type: MessageRole.Assistant,
                     content: message,
                     agent: agent,
                     timestamp: new Date().toISOString(),
@@ -395,7 +393,7 @@ export const useChatStore = defineStore('chat', () => {
 
             messages.value[agent].push({
                 id: `${sessionId.value}-${Date.now()}`,
-                type: 'error',
+                type: MessageRole.Error,
                 content: error,
                 agent: agent,
                 timestamp: new Date().toISOString()
@@ -458,7 +456,7 @@ export const useChatStore = defineStore('chat', () => {
             const agentMessages = messages.value[agentName];
             let lastAssistantMsg: ChatMessage | null = null;
             for (let i = agentMessages.length - 1; i >= 0; i--) {
-                if (agentMessages[i].type === 'assistant') {
+                if (agentMessages[i].type === MessageRole.Assistant || agentMessages[i].type === MessageRole.ToolResult || agentMessages[i].type === MessageRole.Command || agentMessages[i].type === MessageRole.Option) {
                     lastAssistantMsg = agentMessages[i];
                     break;
                 }
@@ -479,7 +477,7 @@ export const useChatStore = defineStore('chat', () => {
                 // 如果没有 assistant 消息，创建一个新的
                 const toolCallMessage: ChatMessage = {
                     id: `${sessionId.value}-${Date.now()}-tool`,
-                    type: 'assistant',
+                    type: MessageRole.Assistant,
                     content: '',
                     agent: agentName,
                     timestamp: new Date().toISOString(),
@@ -507,7 +505,7 @@ export const useChatStore = defineStore('chat', () => {
 
             for (let i = agentMessages.length - 1; i >= 0; i--) {
                 const msg = agentMessages[i];
-                if (msg.type === 'assistant' && msg.toolCalls) {
+                if (msg.type === MessageRole.Assistant && msg.toolCalls) {
                     const toolCall = msg.toolCalls.find(tc => tc.toolName === toolName && tc.status === 'pending');
                     if (toolCall) {
                         toolCall.status = 'success';
@@ -528,7 +526,7 @@ export const useChatStore = defineStore('chat', () => {
 
             for (let i = agentMessages.length - 1; i >= 0; i--) {
                 const msg = agentMessages[i];
-                if (msg.type === 'assistant' && msg.toolCalls) {
+                if (msg.type === MessageRole.Assistant && msg.toolCalls) {
                     const toolCall = msg.toolCalls.find(tc => tc.toolName === toolName && tc.status === 'pending');
                     if (toolCall) {
                         toolCall.status = 'failed';
@@ -663,24 +661,10 @@ export const useChatStore = defineStore('chat', () => {
                 clearMessages();
 
                 // 将历史消息转换为 ChatMessage 格式并添加
-                const roleMap: Record<MessageRole, MessageType> = {
-                    [MessageRole.System]: 'system',
-                    [MessageRole.User]: 'user',
-                    [MessageRole.Assistant]: 'assistant',
-                    [MessageRole.ToolResult]: 'assistant',
-                    [MessageRole.Command]: 'assistant',
-                    [MessageRole.Error]: 'error',
-                    [MessageRole.Option]: 'assistant',
-                    [MessageRole.AskUser]: 'ask_user',
-                    [MessageRole.UserAnswer]: 'user',
-                    [MessageRole.AskAgent]: 'ask_agent'
-                };
-
                 for (const msg of historyMessages) {
-                    const type = roleMap[msg.role] || 'assistant';
                     const chatMessage: ChatMessage = {
                         id: msg.id,
-                        type,
+                        type: msg.role,
                         content: msg.content,
                         agent: msg.agent || currentAgent.value,
                         timestamp: new Date(msg.timestamp).toISOString(),
@@ -809,7 +793,7 @@ export const useChatStore = defineStore('chat', () => {
             // 先添加用户消息到列表
             const userMessage: ChatMessage = {
                 id: `${sessionId.value}-${Date.now()}`,
-                type: 'user',
+                type: MessageRole.User,
                 content: content.trim(),
                 agent: agent,
                 timestamp: new Date().toISOString()
@@ -831,7 +815,7 @@ export const useChatStore = defineStore('chat', () => {
             // 添加错误消息
             addMessage({
                 id: `${sessionId.value}-${Date.now()}`,
-                type: 'error',
+                type: MessageRole.Error,
                 content: '发送消息失败: ' + (error as Error).message,
                 agent: agent,
                 timestamp: new Date().toISOString()
@@ -994,19 +978,6 @@ export const useChatStore = defineStore('chat', () => {
                 const { messages: newMessages, agents: newAgents, pagination } = response.data;
 
                 // 将新消息插入到现有消息数组前面
-                const loadMoreRoleMap: Record<MessageRole, MessageType> = {
-                    [MessageRole.System]: 'system',
-                    [MessageRole.User]: 'user',
-                    [MessageRole.Assistant]: 'assistant',
-                    [MessageRole.ToolResult]: 'assistant',
-                    [MessageRole.Command]: 'assistant',
-                    [MessageRole.Error]: 'error',
-                    [MessageRole.Option]: 'assistant',
-                    [MessageRole.AskUser]: 'ask_user',
-                    [MessageRole.UserAnswer]: 'user',
-                    [MessageRole.AskAgent]: 'ask_agent'
-                };
-
                 for (const msg of newMessages) {
                     const agentName = msg.agent || 'main';
                     if (!messages.value[agentName]) {
@@ -1014,10 +985,9 @@ export const useChatStore = defineStore('chat', () => {
                     }
 
                     // 创建 ChatMessage 对象
-                    const type = loadMoreRoleMap[msg.role] || 'assistant';
                     const chatMessage: ChatMessage = {
                         id: msg.id,
-                        type,
+                        type: msg.role,
                         content: msg.content,
                         agent: agentName,
                         timestamp: new Date(msg.timestamp).toISOString(),
