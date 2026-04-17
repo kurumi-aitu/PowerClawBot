@@ -591,7 +591,6 @@ export const useChatStore = defineStore('chat', () => {
 
             if (response.success && response.data) {
                 const { messages: historyMessages, agents: historyAgents } = response.data;
-
                 // 清空现有消息
                 clearMessages();
 
