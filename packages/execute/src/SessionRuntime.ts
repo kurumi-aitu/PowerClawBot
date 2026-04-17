@@ -400,6 +400,7 @@ export class SessionRuntime implements ISessionRuntime {
     ) {
         const toolMessage = new ToolResultMessage(toolCall.id, '', true);
         agentContext.appendMessage(toolMessage);
+        agentContext.appendMessage(new AskUserMessage(ask.askMessage, agentContext.agent!.name));
         // 推送"成功"事件
         await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.ToolCallSuccess>(
             this.sessionId!,

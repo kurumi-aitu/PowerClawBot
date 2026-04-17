@@ -160,12 +160,17 @@ export class ToolResultMessage extends BaseMessage {
  */
 export class AskUserMessage extends BaseMessage {
     /**
+     * 智能体名称
+     */
+    agent: string;
+    /**
      * 构造函数
      * @param content 消息内容
      * @param reasonContent 推理的消息内容
      */
-    constructor(content: string) {
+    constructor(content: string, agent: string) {
         super(MessageRole.AskUser, content);
+        this.agent = agent;
     }
 }
 /**
