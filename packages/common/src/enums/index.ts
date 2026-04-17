@@ -39,6 +39,11 @@ export enum MessageRole {
      * 用户回答的消息
      */
     UserAnswer = "UserAnswer",
+
+    /**
+     * `智能体` 询问 `智能体` 的消息
+     */
+    AskAgent = "AskAgent",
 }
 
 

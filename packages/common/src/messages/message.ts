@@ -92,18 +92,10 @@ export class AssistantMessage extends BaseMessage {
         super(MessageRole.Assistant, content, reasonContent);
     }
 }
-
+/**
+ * 用户输入的消息
+ */
 export class UserMessage extends BaseMessage {
-    /**
-     * 消息来源
-     */
-    public from : 'user' | 'agent';
-
-    /**
-     * 如果 from 为 'agent'，表示消息来源智能体的名称
-     */
-    public fromAgent?: string;
-
     /**
      * 构造函数
      * @param content 消息内容
@@ -111,10 +103,32 @@ export class UserMessage extends BaseMessage {
      * @param from 消息来源
      * @param fromAgent 来源智能体名称
      */
-    constructor(content: string, reasonContent?: string, from?: 'user' | 'agent', fromAgent?: string) {
+    constructor(content: string, reasonContent?: string) {
         super(MessageRole.User, content, reasonContent);
-        this.from = from || 'user';
+    }
+}
+/**
+ * 记录 `fromAgent` 询问 `toAgent` 的消息
+ */
+export class AskAgentMessage extends BaseMessage {
+    /**
+     * 来源智能体名称
+     */
+    public fromAgent: string;
+    /**
+     * 目标智能体名称
+     */
+    public toAgent: string;
+    /**
+     * 构造函数
+     * @param content 消息内容
+     * @param fromAgent 来源智能体名称
+     * @param toAgent 目标智能体名称
+     */
+    constructor(content: string, fromAgent : string, toAgent : string) {
+        super(MessageRole.AskAgent, content);
         this.fromAgent = fromAgent;
+        this.toAgent = toAgent;
     }
 }
 
@@ -123,15 +137,21 @@ export class ToolResultMessage extends BaseMessage {
      * 工具消息函数调用ID
      */
     public callId: string;
+
+    /**
+     * 是否成功
+     */
+    public success: boolean;
     /**
      * 构造函数
      * @param callId 工具消息函数调用ID
      * @param content 消息内容
-     * @param reasonContent 推理的消息内容
+     * @param success 是否成功
      */
-    constructor(callId: string, content: string, reasonContent?: string) {
-        super(MessageRole.ToolResult, content, reasonContent);
+    constructor(callId: string, content: string, success : boolean) {
+        super(MessageRole.ToolResult, content);
         this.callId = callId;
+        this.success = success;
     }
 }
 
