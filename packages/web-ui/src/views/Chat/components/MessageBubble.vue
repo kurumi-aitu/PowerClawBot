@@ -10,6 +10,11 @@
         <span class="arrow">→</span>
         <span class="agent-badge to-agent">🤖 {{ message.agent }}</span>
       </span>
+      <!-- 智能体询问用户消息：着重展示 -->
+      <span v-else-if="message.type === 'ask_user'" class="message-sender ask-user-sender">
+        <el-icon class="ask-user-icon"><QuestionFilled /></el-icon>
+        <span>{{ senderName }}</span>
+      </span>
       <!-- 普通消息：直接显示名称 -->
       <span v-else class="message-sender">{{ senderName }}</span>
       <span class="message-time">{{ formatTime(message.timestamp) }}</span>
@@ -67,7 +72,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Tools, Loading, CircleCheck, CircleClose } from '@element-plus/icons-vue';
+import { Tools, Loading, CircleCheck, CircleClose, QuestionFilled } from '@element-plus/icons-vue';
 import MarkdownIt from 'markdown-it';
 import type { ChatMessage } from '../../../stores/chat.js';
 
@@ -91,10 +96,12 @@ defineEmits<{
 }>();
 
 const bubbleClass = computed(() => {
-  if (props.message.type === 'user' && props.message.from !== 'agent') {
+  if (props.message.type === 'user') {
     return 'user';
-  } else if (props.message.type === 'assistant' || props.message.from === 'agent') {
+  } else if (props.message.type === 'assistant' || props.message.type === 'ask_agent') {
     return 'assistant';
+  } else if (props.message.type === 'ask_user') {
+    return 'ask-user';
   } else if (props.message.type === 'error') {
     return 'error';
   }
@@ -102,7 +109,7 @@ const bubbleClass = computed(() => {
 });
 
 const isAgentToAgentMessage = computed(() => {
-  return props.message.type === 'user' && props.message.from === 'agent' && props.message.fromAgent;
+  return props.message.type === 'ask_agent' && props.message.fromAgent;
 });
 
 const renderMarkdown = (content: string) => {
@@ -170,6 +177,17 @@ const formatToolArgs = (args: string) => {
   align-self: flex-start;
 }
 
+/* Ask User Message */
+.message-bubble.ask-user {
+  background: linear-gradient(135deg, var(--el-color-warning-light-8) 0%, var(--el-color-warning-light-9) 100%);
+  color: var(--el-color-warning-dark-2);
+  border: 2px solid var(--el-color-warning);
+  border-bottom-left-radius: 2px;
+  border-bottom-right-radius: 2px;
+  align-self: center;
+  max-width: 85%;
+}
+
 /* Message Header */
 .message-header {
   display: flex;
@@ -218,6 +236,19 @@ const formatToolArgs = (args: string) => {
   background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
   color: #ffffff;
   box-shadow: 0 2px 4px rgba(245, 87, 108, 0.3);
+}
+
+/* 智能体询问用户消息发送者 */
+.message-sender.ask-user-sender {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.ask-user-icon {
+  font-size: 16px;
+  color: var(--el-color-warning);
 }
 
 /* 箭头 */

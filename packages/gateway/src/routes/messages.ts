@@ -1,7 +1,10 @@
 import { Router, Request, Response } from 'express';
 import { query, validationResult } from 'express-validator';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { IWorkflowPromptContextManager, workflowPromptContextManagerId, ILogger, loggerId, UserMessage, AskAgentMessage } from '@xyxandwxx/common';
+import {
+    IWorkflowPromptContextManager, workflowPromptContextManagerId, ILogger, loggerId,
+    UserMessage, AskAgentMessage, AssistantMessage, ToolResultMessage, AskUserMessage
+} from '@xyxandwxx/common';
 import { authenticateToken } from '../middlewares/authMiddleware.js';
 
 const router = Router();
@@ -86,6 +89,14 @@ router.get('/:sessionId', authenticateToken, [
             timestamp: number;
             from?: 'user' | 'agent';
             fromAgent?: string;
+            toolCalls?: Array<{
+                id: string;
+                toolName: string;
+                args: string;
+                result?: string;
+                error?: string;
+                status: 'pending' | 'success' | 'failed';
+            }>;
         }> = [];
         const agentsMap = new Map<string, { name: string; description: string }>();
 
@@ -96,20 +107,78 @@ router.get('/:sessionId', authenticateToken, [
                 agentsMap.set(agentName, { name: agentName, description: agentDesc });
             }
 
-            for (const msg of agentContext.messages) {
-                const messageItem: typeof allMessages[0] = {
-                    role: msg.role,
-                    content: msg.content,
-                    agent: agentName,
-                    timestamp: msg.timestamp
-                };
-                if (msg instanceof AskAgentMessage) {
-                    messageItem.from = 'agent';
-                    messageItem.fromAgent = msg.fromAgent;
+            const agentMessages = agentContext.messages;
+            for (let i = 0; i < agentMessages.length; i++) {
+                const msg = agentMessages[i];
+
+                if (msg instanceof AssistantMessage && msg.toolCalls && msg.toolCalls.length > 0) {
+                    // 合并 assistant 的 toolCalls 与后续 tool_result 消息
+                    const toolCalls: Array<{ id: string; toolName: string; args: string; result?: string; error?: string; status: 'pending' | 'success' | 'failed' }> = msg.toolCalls.map(tc => ({
+                        id: tc.id,
+                        toolName: tc.name,
+                        args: tc.arguments,
+                        status: 'pending'
+                    }));
+
+                    // 向后查找匹配的 ToolResultMessage
+                    const toolCallIds = new Set(toolCalls.map(tc => tc.id));
+                    for (let j = i + 1; j < agentMessages.length; j++) {
+                        const nextMsg = agentMessages[j];
+                        if (nextMsg instanceof ToolResultMessage && toolCallIds.has(nextMsg.callId)) {
+                            const tc = toolCalls.find(t => t.id === nextMsg.callId);
+                            if (tc) {
+                                tc.status = nextMsg.success ? 'success' : 'failed';
+                                if (nextMsg.success) {
+                                    tc.result = nextMsg.content;
+                                } else {
+                                    tc.error = nextMsg.content;
+                                }
+                            }
+                        }
+                    }
+
+                    allMessages.push({
+                        role: msg.role,
+                        content: msg.content,
+                        agent: agentName,
+                        timestamp: msg.timestamp,
+                        toolCalls
+                    });
+                } else if (msg instanceof ToolResultMessage) {
+                    // tool_result 消息已合并到 assistant 消息中，跳过
+                    continue;
+                } else if (msg instanceof AskAgentMessage) {
+                    allMessages.push({
+                        role: 'ask_agent',
+                        content: msg.content,
+                        agent: agentName,
+                        timestamp: msg.timestamp,
+                        from: 'agent',
+                        fromAgent: msg.fromAgent
+                    });
+                } else if (msg instanceof AskUserMessage) {
+                    allMessages.push({
+                        role: 'ask_user',
+                        content: msg.content,
+                        agent: agentName,
+                        timestamp: msg.timestamp
+                    });
                 } else if (msg instanceof UserMessage) {
-                    messageItem.from = 'user';
+                    allMessages.push({
+                        role: msg.role,
+                        content: msg.content,
+                        agent: agentName,
+                        timestamp: msg.timestamp,
+                        from: 'user'
+                    });
+                } else {
+                    allMessages.push({
+                        role: msg.role,
+                        content: msg.content,
+                        agent: agentName,
+                        timestamp: msg.timestamp
+                    });
                 }
-                allMessages.push(messageItem);
             }
         }
 

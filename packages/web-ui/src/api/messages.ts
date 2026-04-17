@@ -11,6 +11,14 @@ export interface MessagesResponse {
         timestamp: number;
         from?: 'user' | 'agent';
         fromAgent?: string;
+        toolCalls?: Array<{
+            id: string;
+            toolName: string;
+            args: string;
+            result?: string;
+            error?: string;
+            status: 'pending' | 'success' | 'failed';
+        }>;
     }>;
     agents: Array<{
         name: string;

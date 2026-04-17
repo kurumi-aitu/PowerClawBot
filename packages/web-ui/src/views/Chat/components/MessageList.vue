@@ -23,8 +23,8 @@
       <!-- Agent Avatar (for assistant messages and left-side agent-to-agent messages) -->
       <div v-if="shouldShowAvatar(msg)" class="message-avatar">
         <AgentIcon
-          :src="getAgentAvatarSrc(msg.from === 'agent' ? (msg.fromAgent || '') : (msg.agent || ''))"
-          :text="getAgentAvatarText(msg.from === 'agent' ? (msg.fromAgent || '') : (msg.agent || ''))"
+          :src="getAgentAvatarSrc(msg.type === 'ask_agent' ? (msg.fromAgent || '') : (msg.agent || ''))"
+          :text="getAgentAvatarText(msg.type === 'ask_agent' ? (msg.fromAgent || '') : (msg.agent || ''))"
           size="medium"
         />
       </div>
@@ -126,7 +126,7 @@ const displayMessages = computed(() => {
     for (const agentName in props.messages) {
       const agentMessages = props.messages[agentName];
       allMsgs.push(...agentMessages.filter(msg =>
-        (msg.type === 'assistant' || msg.type === 'user') &&
+        (msg.type === 'assistant' || msg.type === 'user' || msg.type === 'ask_agent' || msg.type === 'ask_user') &&
         msg.content !== undefined
       ));
     }
@@ -180,17 +180,12 @@ const selectMessage = (index: number) => {
  */
 const getMessagePosition = (msg: ChatMessage): 'user' | 'agent' => {
   // 普通用户消息：显示在右边
-  if (msg.type === 'user' && msg.from !== 'agent') {
+  if (msg.type === 'user') {
     return 'user';
   }
 
-  // Agent 间消息
-  if (msg.type === 'user' && msg.from === 'agent' && msg.fromAgent) {
-    // 在单独智能体对话模式下
-    if (!props.isGroupChat) {
-      return 'user';
-    }
-    // 其他情况（群聊或接收方）显示在左边
+  // Agent 间消息和询问用户消息：居中/左边显示
+  if (msg.type === 'ask_agent' || msg.type === 'ask_user') {
     return 'agent';
   }
 
@@ -205,7 +200,7 @@ const shouldShowAvatar = (msg: ChatMessage): boolean => {
   const position = getMessagePosition(msg);
   // 只有左边的消息显示头像
   if (position === 'agent') {
-    return msg.type === 'assistant' || (msg.type === 'user' && msg.from === 'agent');
+    return msg.type === 'assistant' || msg.type === 'ask_agent';
   }
   return false;
 };
@@ -216,15 +211,15 @@ const shouldShowAvatar = (msg: ChatMessage): boolean => {
  */
 const getMessageSender = (msg: ChatMessage) => {
   if (msg.type === 'user') {
-    // 用户消息
-    if (msg.from === 'agent' && msg.fromAgent) {
-      // Agent 间消息（MessageBubble 会自动格式化显示）
-      return msg.fromAgent;
-    }
     return t('chat.message_type.user');
   } else if (msg.type === 'assistant') {
     // 智能体消息，显示 agent 名称
     return msg.agent || t('chat.message_type.assistant');
+  } else if (msg.type === 'ask_agent') {
+    // Agent 间消息（MessageBubble 会自动格式化显示）
+    return msg.fromAgent || msg.agent || t('chat.message_type.assistant');
+  } else if (msg.type === 'ask_user') {
+    return `${msg.agent || t('chat.message_type.assistant')} ${t('chat.message_type.ask_user')}`;
   } else if (msg.type === 'error') {
     return t('chat.message_type.error');
   } else if (msg.type === 'system') {

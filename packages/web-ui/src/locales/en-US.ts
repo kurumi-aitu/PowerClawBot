@@ -74,7 +74,8 @@ export default {
             user: 'Me',
             assistant: 'Assistant',
             error: 'Error',
-            system: 'System'
+            system: 'System',
+            ask_user: 'Ask User'
         },
         agent_to_agent: '{from} to {to}'
     },

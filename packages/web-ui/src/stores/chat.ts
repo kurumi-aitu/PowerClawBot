@@ -7,7 +7,7 @@ import { messagesApi } from '../api/messages.js';
 
 // ==================== 类型定义 ====================
 
-export type MessageType = 'user' | 'assistant' | 'system' | 'error';
+export type MessageType = 'user' | 'assistant' | 'system' | 'error' | 'ask_agent' | 'ask_user';
 
 export interface ChatMessage {
     id: string;
@@ -300,6 +300,37 @@ export const useChatStore = defineStore('chat', () => {
             if (normalizedFromAgent) {
                 addAgent({ name: normalizedFromAgent, description: '' });
             }
+        });
+
+        // 处理智能体间消息
+        transport.registerHandleMethod('onWeb/askAgentMessage', (message: string, fromAgent: string, toAgent: string) => {
+            console.log('[Chat] AskAgentMessage:', fromAgent, '->', toAgent, message);
+            const askAgentMessage: ChatMessage = {
+                id: `${sessionId.value}-${Date.now()}-ask-agent`,
+                type: 'ask_agent',
+                content: message,
+                agent: toAgent,
+                from: 'agent',
+                fromAgent: fromAgent,
+                timestamp: new Date().toISOString()
+            };
+            addMessage(askAgentMessage);
+            addAgent({ name: fromAgent, description: '' });
+            addAgent({ name: toAgent, description: '' });
+        });
+
+        // 处理智能体询问用户消息
+        transport.registerHandleMethod('onWeb/askUserMessage', (message: string, agentName: string) => {
+            console.log('[Chat] AskUserMessage from', agentName, message);
+            const askUserMessage: ChatMessage = {
+                id: `${sessionId.value}-${Date.now()}-ask-user`,
+                type: 'ask_user',
+                content: message,
+                agent: agentName,
+                timestamp: new Date().toISOString()
+            };
+            addMessage(askUserMessage);
+            addAgent({ name: agentName, description: '' });
         });
 
         // 处理助手消息（流式接收）
@@ -632,9 +663,10 @@ export const useChatStore = defineStore('chat', () => {
 
                 // 将历史消息转换为 ChatMessage 格式并添加
                 for (const msg of historyMessages) {
+                    const role = msg.role as MessageType;
                     const chatMessage: ChatMessage = {
                         id: `${sessionId.value}-${msg.timestamp}-${Math.random().toString(36).substr(2, 9)}`,
-                        type: msg.role as MessageType,
+                        type: role,
                         content: msg.content,
                         agent: msg.agent || currentAgent.value,
                         timestamp: new Date(msg.timestamp).toISOString(),
@@ -642,6 +674,16 @@ export const useChatStore = defineStore('chat', () => {
                         from: msg.from,
                         fromAgent: msg.fromAgent
                     };
+                    if (msg.toolCalls && msg.toolCalls.length > 0) {
+                        chatMessage.toolCalls = msg.toolCalls.map((tc: any) => ({
+                            toolName: tc.toolName,
+                            args: tc.args,
+                            result: tc.result,
+                            error: tc.error,
+                            status: tc.status,
+                            timestamp: new Date(msg.timestamp).toISOString()
+                        }));
+                    }
                     addMessage(chatMessage);
                 }
 
@@ -940,9 +982,10 @@ export const useChatStore = defineStore('chat', () => {
                     }
 
                     // 创建 ChatMessage 对象
+                    const role = msg.role as MessageType;
                     const chatMessage: ChatMessage = {
                         id: `${sessionId.value}-${msg.timestamp}-${Math.random().toString(36).substr(2, 9)}`,
-                        type: msg.role as MessageType,
+                        type: role,
                         content: msg.content,
                         agent: agentName,
                         timestamp: new Date(msg.timestamp).toISOString(),
@@ -950,6 +993,16 @@ export const useChatStore = defineStore('chat', () => {
                         from: msg.from,
                         fromAgent: msg.fromAgent
                     };
+                    if (msg.toolCalls && msg.toolCalls.length > 0) {
+                        chatMessage.toolCalls = msg.toolCalls.map((tc: any) => ({
+                            toolName: tc.toolName,
+                            args: tc.args,
+                            result: tc.result,
+                            error: tc.error,
+                            status: tc.status,
+                            timestamp: new Date(msg.timestamp).toISOString()
+                        }));
+                    }
 
                     // 插入到数组开头
                     messages.value[agentName].unshift(chatMessage);

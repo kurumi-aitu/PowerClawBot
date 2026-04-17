@@ -74,7 +74,8 @@ export default {
             user: '我',
             assistant: '助手',
             error: '错误',
-            system: '系统'
+            system: '系统',
+            ask_user: '询问用户'
         },
         agent_to_agent: '{from} 发送给 {to}'
     },
