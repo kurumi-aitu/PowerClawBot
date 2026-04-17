@@ -1,4 +1,4 @@
-import { IAgent, IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId, IAgentRuntime, messageMiddlewareId, User, userManagerId, IUserManager, IUser } from "@xyxandwxx/common";
+import { IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId, IAgentRuntime, messageMiddlewareId, userManagerId, IUserManager, IUser } from "@xyxandwxx/common";
 import { WebSocket } from 'ws';
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import { verifyToken } from '../utils/auth.js';
@@ -284,21 +284,21 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
     /**
      * AI 一次回答结束
-     * @param agent 智能体
+     * @param agentName 智能体名称
      */
-    public async onceDone(agent: IAgent): Promise<void> {
-        await this.sendNotification('onWeb/agentDone', agent.name, agent.describe);
+    public async onceDone(agentName: string): Promise<void> {
+        await this.sendNotification('onWeb/agentDone', agentName);
     }
 
     /**
      * 发送用户消息到前端
      * @param from 消息来源(用户 | 智能体)
      * @param message 消息内容
-     * @param agent 智能体
-     * @param fromAgent 消息来源的智能体 假如 from 为 agent, 则 fromAgent 为 agent 的名称, 否则这个字段为undefined
+     * @param agentName 智能体名称
+     * @param fromAgentName 消息来源的智能体名称
      */
-    public async userMessage(from : 'user' | 'agent', message: string, agent: IAgent, fromAgent? : IAgent): Promise<void> {
-        await this.sendNotification('onWeb/userMessage', from, message, agent.name, fromAgent?.name);
+    public async userMessage(from : 'user' | 'agent', message: string, agentName: string, fromAgentName? : string): Promise<void> {
+        await this.sendNotification('onWeb/userMessage', from, message, agentName, fromAgentName);
     }
 
     /**
@@ -315,18 +315,19 @@ export class WebSocketMessageChannel implements IMessageChannel {
     /**
      * 发送智能体询问用户消息到前端
      * @param message 消息内容
+     * @param agentName 智能体名称
      */
-    public async askUserMessage(message: string, agent: IAgent): Promise<void> {
-        await this.sendNotification('onWeb/askUserMessage', message, agent.name);
+    public async askUserMessage(message: string, agentName: string): Promise<void> {
+        await this.sendNotification('onWeb/askUserMessage', message, agentName);
     }
 
     /**
      * 发送助手消息到前端
      * @param message 消息内容
-     * @param agent 智能体
+     * @param agentName 智能体名称
      */
-    public async assistantMessage(message: String, agent: IAgent): Promise<void> {
-        await this.sendNotification('onWeb/assistantMessage', message.toString(), agent.name);
+    public async assistantMessage(message: String, agentName: string): Promise<void> {
+        await this.sendNotification('onWeb/assistantMessage', message.toString(), agentName);
     }
 
     /**
@@ -346,32 +347,32 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
     /**
      * 工具调用前事件
-     * @param agent 智能体
+     * @param agentName 智能体名称
      * @param toolName 工具名称
      * @param args 工具参数（已截断）
      */
-    public async toolCallBefore(agent: IAgent, toolName: string, args: string): Promise<void> {
-        await this.sendNotification('onWeb/toolCallBefore', agent.name, toolName, args);
+    public async toolCallBefore(agentName: string, toolName: string, args: string): Promise<void> {
+        await this.sendNotification('onWeb/toolCallBefore', agentName, toolName, args);
     }
 
     /**
      * 工具调用成功事件
-     * @param agent 智能体
+     * @param agentName 智能体名称
      * @param toolName 工具名称
      * @param result 工具执行结果（已截断）
      */
-    public async toolCallSuccess(agent: IAgent, toolName: string, result: string): Promise<void> {
-        await this.sendNotification('onWeb/toolCallSuccess', agent.name, toolName, result);
+    public async toolCallSuccess(agentName: string, toolName: string, result: string): Promise<void> {
+        await this.sendNotification('onWeb/toolCallSuccess', agentName, toolName, result);
     }
 
     /**
      * 工具调用失败事件
-     * @param agent 智能体
+     * @param agentName 智能体名称
      * @param toolName 工具名称
      * @param error 错误信息（已截断）
      */
-    public async toolCallFailed(agent: IAgent, toolName: string, error: string): Promise<void> {
-        await this.sendNotification('onWeb/toolCallFailed', agent.name, toolName, error);
+    public async toolCallFailed(agentName: string, toolName: string, error: string): Promise<void> {
+        await this.sendNotification('onWeb/toolCallFailed', agentName, toolName, error);
     }
 
     // ==================== 私有辅助方法 ====================

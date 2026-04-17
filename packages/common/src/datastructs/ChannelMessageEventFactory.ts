@@ -1,4 +1,3 @@
-import { IAgent } from "../interfaces/IAgent.js";
 import { ChannelMessageType } from "../enums/index.js";
 import { AskAgentMessage, AssistantMessage, ErrorMessage, UserMessage } from "@/messages/message.js";
 import { WorkflowActionRunAskUserMessage } from "@/messages/WorkflowMessage.js";
@@ -29,9 +28,9 @@ export interface ChannelStartEventData {
  */
 export interface OnceDoneEventData {
     /**
-     * 智能体
+     * 智能体名称
      */
-    agent: IAgent;
+    agentName: string;
 }
 
 /**
@@ -39,9 +38,9 @@ export interface OnceDoneEventData {
  */
 export interface UserMessageEventData {
     /**
-     * 智能体
+     * 智能体名称
      */
-    agent: IAgent;
+    agentName: string;
     /**
      * 用户消息
      */
@@ -65,9 +64,9 @@ export interface AssistantMessageEventData {
      */
     message: string;
     /**
-     * 智能体
+     * 智能体名称
      */
-    agent: IAgent;
+    agentName: string;
 }
 
 /**
@@ -79,9 +78,9 @@ export interface ErrorEventData {
      */
     error: string;
     /**
-     * 智能体
+     * 智能体名称
      */
-    agent : IAgent;
+    agentName : string;
 }
 
 /**
@@ -99,9 +98,9 @@ export interface DoneEventData {
  */
 export interface ToolCallBeforeEventData {
     /**
-     * 智能体
+     * 智能体名称
      */
-    agent: IAgent;
+    agentName: string;
     /**
      * 工具名称
      */
@@ -117,9 +116,9 @@ export interface ToolCallBeforeEventData {
  */
 export interface ToolCallSuccessEventData {
     /**
-     * 智能体
+     * 智能体名称
      */
-    agent: IAgent;
+    agentName: string;
     /**
      * 工具名称
      */
@@ -135,9 +134,9 @@ export interface ToolCallSuccessEventData {
  */
 export interface ToolCallFailedEventData {
     /**
-     * 智能体
+     * 智能体名称
      */
-    agent: IAgent;
+    agentName: string;
     /**
      * 工具名称
      */

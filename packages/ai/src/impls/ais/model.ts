@@ -222,7 +222,7 @@ export class ModelAI implements IModel {
                             ChannelMessageType.AssistantMessage,
                             {
                                 message: '\n\n<details>\n<summary>💭 推理过程</summary>\n\n',
-                                agent: context.agent!
+                                agentName: context.agent!.name
                             }
                         );
                     }
@@ -231,7 +231,7 @@ export class ModelAI implements IModel {
                         ChannelMessageType.AssistantMessage,
                         {
                             message: reasoningContent,
-                            agent: context.agent!
+                            agentName: context.agent!.name
                         }
                     );
                 } else if (reasoningStarted && !reasoningEnded) {
@@ -241,7 +241,7 @@ export class ModelAI implements IModel {
                         ChannelMessageType.AssistantMessage,
                         {
                             message: '\n</details>\n\n',
-                            agent: context.agent!
+                            agentName: context.agent!.name
                         }
                     );
                 }
@@ -252,7 +252,7 @@ export class ModelAI implements IModel {
                         ChannelMessageType.AssistantMessage,
                         {
                             message: delta.content,
-                            agent: context.agent!
+                            agentName: context.agent!.name
                         }
                     );
                 }

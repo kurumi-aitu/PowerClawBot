@@ -118,7 +118,8 @@
       "Bash(F:/workspace/nodejs/power-claw-bot/node_modules/.pnpm/esbuild@0.27.7/node_modules/esbuild/node_modules/.bin/esbuild.CMD F:/workspace/nodejs/power-claw-bot/packages/execute/test-decorator.ts --log-level=verbose)",
       "Bash(pnpm --filter @xyxandwxx/web-ui type-check)",
       "Bash(pnpm --filter @xyxandwxx/web-ui build)",
-      "Bash(pnpm:*)"
+      "Bash(pnpm:*)",
+      "Bash(git stash:*)"
     ]
   }
 }

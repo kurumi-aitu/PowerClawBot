@@ -27,7 +27,9 @@ import {
     commandMessageHandleId,
     ISessionRuntime,
     sessionAgentRuntimeId,
-    WorkflowState
+    WorkflowState,
+    WorkflowAction,
+    IWorkflowStack
 } from "@xyxandwxx/common";
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 
@@ -203,10 +205,18 @@ export class AgentRuntime implements IAgentRuntime {
         const sessionRuntime = standaloneService.get<ISessionRuntime>(sessionAgentRuntimeId);
         sessionRuntime.context = context.workflowPromptContext;
         sessionRuntime.sessionId = context.workflowPromptContext?.session?.sessionId;
-        return await sessionRuntime.runAgent({
-            agent: context.agent!.name,
-            newMessage,
-            fromAgent : fromAgent.name,
-        }, context);
+        const stack: IWorkflowStack = {
+            index: 0,
+            action: WorkflowAction.runAgent,
+            message: {
+                agent: context.agent!.name,
+                message: newMessage,
+                fromAgent: fromAgent.name,
+                functionCallId: '',
+                fromStackIndex: 0,
+            },
+            isStart: false,
+        };
+        return await sessionRuntime.runAgent(stack, context);
     }
 }

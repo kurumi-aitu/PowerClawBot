@@ -138,8 +138,10 @@ export class SessionRuntime implements ISessionRuntime {
         const optionAgent = stack.action === WorkflowAction.runAgent ? (stack.message as WorkflowActionRunAgentMessage).fromAgent : (stack.message as WorkflowActionRunAskUserMessage).agent;
         const functionCallId = (stack.message as any).functionCallId;
         const fromAgentContext = await context.loadAgentContext(optionAgent!);
+        if(!fromAgentContext)return;
         const functionCallResult = await fromAgentContext.findToolResultMessage(functionCallId!);
-        functionCallResult!.content = resultMessage;
+        if(functionCallResult)
+            functionCallResult!.content = resultMessage;
     }
 
 
@@ -174,7 +176,7 @@ export class SessionRuntime implements ISessionRuntime {
                     // 发送用户消息到消息通道
                     await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.UserMessage>(this.sessionId!, ChannelMessageType.UserMessage, {
                         message: userMessage,
-                        agent : agentContext.agent!,
+                        agentName : agentContext.agent!.name,
                         from: 'user',
                     });
                 }
@@ -192,7 +194,7 @@ export class SessionRuntime implements ISessionRuntime {
                 const hasToolCalls = await this.callFunctions(agentContext, assistant);
                 // 发送工具调用完成消息到消息通道
                 this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(this.sessionId!, ChannelMessageType.OnceDone, {
-                    agent: agentContext.agent!,
+                    agentName: agentContext.agent!.name,
                 })
                 // 自动整理智能体单次会话中的消息后记忆上下文
                 await this.agentMemorySystem!.autoAgentMemoryAfterMessage(agentContext);
@@ -211,7 +213,7 @@ export class SessionRuntime implements ISessionRuntime {
             // 发送错误消息到消息通道
             await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.Error>(this.sessionId!, ChannelMessageType.Error, {
                 error: errorMessage,
-                agent: agentContext.agent!,
+                agentName: agentContext.agent!.name,
             });
             
             agentAnswerMessage = `处理用户消息时出错: ${JSON.stringify(error)}`;
@@ -257,7 +259,7 @@ export class SessionRuntime implements ISessionRuntime {
             // 发送错误消息到消息通道
             await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.Error>(this.sessionId!, ChannelMessageType.Error, {
                 error: `处理用户命令消息时出错: ${JSON.stringify(error)}`,
-                agent: agentContext.agent!
+                agentName: agentContext.agent!.name
             });
             return true;
         }
@@ -305,7 +307,7 @@ export class SessionRuntime implements ISessionRuntime {
                 ChannelMessageType.ToolCallBefore,
                 {
                     toolName: toolCall.name,
-                    agent: agentContext.agent!,
+                    agentName: agentContext.agent!.name,
                     args: truncateValue(args, this.config!.chatSettings!.toolCallEventMaxChars)
                 }
             );
@@ -322,7 +324,7 @@ export class SessionRuntime implements ISessionRuntime {
                 ChannelMessageType.ToolCallSuccess,
                 {
                     toolName: toolCall.name,
-                    agent: agentContext.agent!,
+                    agentName: agentContext.agent!.name,
                     result: truncateText(toolResult, this.config!.chatSettings!.toolCallEventMaxChars),
                 }
             );
@@ -341,7 +343,7 @@ export class SessionRuntime implements ISessionRuntime {
                 ChannelMessageType.ToolCallFailed,
                 {
                     toolName: toolCall.name,
-                    agent: agentContext.agent!,
+                    agentName: agentContext.agent!.name,
                     error: truncateText(errorMessage, this.config!.chatSettings!.toolCallEventMaxChars),
                 }
             );

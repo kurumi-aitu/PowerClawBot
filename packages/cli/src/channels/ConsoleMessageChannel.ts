@@ -1,5 +1,5 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { agentRuntimeId, IAgent, IAgentRuntime, ILogger, IMessageChannel, IWorkflowPromptContextManager, loggerId, messageMiddlewareId, MessageSession, PowerClawConfig, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
+import { agentRuntimeId, IAgentRuntime, ILogger, IMessageChannel, IWorkflowPromptContextManager, loggerId, messageMiddlewareId, MessageSession, PowerClawConfig, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
 import { staticModelInfos } from "@xyxandwxx/common";
 import * as readline from "readline";
 import chalk from "chalk";
@@ -55,13 +55,13 @@ export class ConsoleMessageChannel implements IMessageChannel {
         }) as any);
         this.sessionId = Date.now().toString();
     }
-    toolCallBefore(agent: IAgent, toolName: string, args: string): Promise<void> {
+    toolCallBefore(agentName: string, toolName: string, args: string): Promise<void> {
         throw new Error("Method not implemented.");
     }
-    toolCallSuccess(agent: IAgent, toolName: string, result: string): Promise<void> {
+    toolCallSuccess(agentName: string, toolName: string, result: string): Promise<void> {
         throw new Error("Method not implemented.");
     }
-    toolCallFailed(agent: IAgent, toolName: string, error: string): Promise<void> {
+    toolCallFailed(agentName: string, toolName: string, error: string): Promise<void> {
         throw new Error("Method not implemented.");
     }
     
@@ -115,8 +115,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
     /**
      * ai 一次回答结束
      */
-    public async onceDone(agent : IAgent): Promise<void> {
-        const agentName = agent.name;
+    public async onceDone(agentName : string): Promise<void> {
         const messageBuffer = this.agentMessageBuffers.get(agentName);
 
         if (messageBuffer && messageBuffer.trim()) {
@@ -137,16 +136,16 @@ export class ConsoleMessageChannel implements IMessageChannel {
     /**
      * 发送一条用户消息
      * @param message 用户消息内容
-     * @param agent 智能体
+     * @param agentName 智能体名称
      */
-    public async userMessage(from: 'user' | 'agent', message: string, agent : IAgent, fromAgent? : IAgent): Promise<void> {
+    public async userMessage(from: 'user' | 'agent', message: string, agentName : string, fromAgentName? : string): Promise<void> {
         // 输出用户消息提示符和内容
         process.stdout.write(chalk.blue('\n[用户] '));
         process.stdout.write(message);
         process.stdout.write('\n\n');
 
         // 输出agent标识，表示agent开始回复
-        process.stdout.write(chalk.magenta(`[${agent.name}] `));
+        process.stdout.write(chalk.magenta(`[${agentName}] `));
     }
 
     /**
@@ -165,9 +164,10 @@ export class ConsoleMessageChannel implements IMessageChannel {
     /**
      * 发送一条智能体询问用户的消息
      * @param message 消息内容
+     * @param agentName 智能体名称
      */
-    public async askUserMessage(message: string, agent: IAgent): Promise<void> {
-        process.stdout.write(chalk.yellow(`\n[${agent.name} 询问用户] `));
+    public async askUserMessage(message: string, agentName: string): Promise<void> {
+        process.stdout.write(chalk.yellow(`\n[${agentName} 询问用户] `));
         process.stdout.write(message);
         process.stdout.write('\n\n');
     }
@@ -175,11 +175,9 @@ export class ConsoleMessageChannel implements IMessageChannel {
     /**
      * 发送一条助手消息（流式）
      * @param content 消息内容（markdown 格式）
-     * @param agent 智能体
+     * @param agentName 智能体名称
      */
-    public async assistantMessage(content: string, agent : IAgent): Promise<void> {
-        const agentName = agent.name;
-
+    public async assistantMessage(content: string, agentName : string): Promise<void> {
         // 获取或初始化该 agent 的消息缓存
         const currentBuffer = this.agentMessageBuffers.get(agentName) || "";
 

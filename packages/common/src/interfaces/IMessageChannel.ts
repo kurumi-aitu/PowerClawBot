@@ -1,5 +1,3 @@
-import { IAgent } from "./IAgent.js";
-
 /**
  * 消息通道接口
  */
@@ -11,40 +9,40 @@ export interface IMessageChannel {
 
     /**
      * ai 一次回答结束
-     * @param agent 智能体
+     * @param agentName 智能体名称
      */
-    onceDone(agent : IAgent) : Promise<void>;
-    
+    onceDone(agentName : string) : Promise<void>;
+
     /**
      * 发送一条用户消息
      * @param from 消息来源(用户 | 智能体)
-     * @param fromAgent 消息来源的智能体 假如 from 为 agent, 则 fromAgent 为 agent 的名称, 否则这个字段为unde
+     * @param fromAgentName 消息来源的智能体名称 假如 from 为 agent, 则 fromAgentName 为 agent 的名称, 否则这个字段为 undefined
      * @param message 消息内容
-     * @param agent 智能体
+     * @param agentName 智能体名称
      */
-    userMessage(from : 'user' | 'agent', message : String, agent : IAgent, fromAgent? : IAgent) : Promise<void>;
+    userMessage(from : 'user' | 'agent', message : String, agentName : string, fromAgentName? : string) : Promise<void>;
 
     /**
      * 发送一条智能体间消息
      * @param message 消息内容
      * @param fromAgent 来源智能体名称
      * @param toAgent 目标智能体名称
-     * @param agent 当前处理智能体
      */
     askAgentMessage(message: String, fromAgent: string, toAgent: string): Promise<void>;
 
     /**
      * 发送一条智能体询问用户的消息
      * @param message 消息内容
+     * @param agentName 智能体名称
      */
-    askUserMessage(message: String, agent: IAgent): Promise<void>;
+    askUserMessage(message: String, agentName: string): Promise<void>;
 
     /**
      * 发送一条消息
      * @param message 消息内容
-     * @param agent 智能体
+     * @param agentName 智能体名称
      */
-    assistantMessage(message : String, agent : IAgent) : Promise<void>;
+    assistantMessage(message : String, agentName : string) : Promise<void>;
 
     /**
      * 发送一条错误消息
@@ -59,27 +57,27 @@ export interface IMessageChannel {
 
     /**
      * 工具调用前事件
-     * @param agent 智能体
+     * @param agentName 智能体名称
      * @param toolName 工具名称
      * @param args 工具参数（已截断）
      */
-    toolCallBefore(agent: IAgent, toolName: string, args: string): Promise<void>;
+    toolCallBefore(agentName: string, toolName: string, args: string): Promise<void>;
 
     /**
      * 工具调用成功事件
-     * @param agent 智能体
+     * @param agentName 智能体名称
      * @param toolName 工具名称
      * @param result 工具执行结果（已截断）
      */
-    toolCallSuccess(agent: IAgent, toolName: string, result: string): Promise<void>;
+    toolCallSuccess(agentName: string, toolName: string, result: string): Promise<void>;
 
     /**
      * 工具调用失败事件
-     * @param agent 智能体
+     * @param agentName 智能体名称
      * @param toolName 工具名称
      * @param error 错误信息（已截断）
      */
-    toolCallFailed(agent: IAgent, toolName: string, error: string): Promise<void>;
+    toolCallFailed(agentName: string, toolName: string, error: string): Promise<void>;
 
 
 }

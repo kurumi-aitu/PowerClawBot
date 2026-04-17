@@ -6,9 +6,6 @@ import {
     ChannelMessageDataType,
     ChannelMessageEvent,
     MessageConsumePosition,
-    IAgent,
-    IAgentManager,
-    agentManagerId,
 } from "@xyxandwxx/common";
 
 /**
@@ -34,12 +31,6 @@ interface MessagePoolState {
  * - 线程安全的操作保护
  */
 export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
-    /**
-     * 代理管理器
-     */
-    @autoWired(agentManagerId)
-    private agentManager? : IAgentManager;
-
     /** 会话消息池映射表 */
     private sessions: Map<string, MessagePoolState> = new Map();
 
@@ -170,18 +161,18 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
                 await channel.startChannel();
                 break;
             case ChannelMessageType.OnceDone:
-                await channel.onceDone((event.data as ChannelMessageDataType[ChannelMessageType.OnceDone]).agent);
+                await channel.onceDone((event.data as ChannelMessageDataType[ChannelMessageType.OnceDone]).agentName);
                 break;
             case ChannelMessageType.UserMessage: {
                 const data = event.data as ChannelMessageDataType[ChannelMessageType.UserMessage];
                 const msg = data.message;
 
-                await channel.userMessage(data.from, msg.content, data.agent, data.fromAgent ? await this.agentManager?.getAgent(data.fromAgent) : undefined);
+                await channel.userMessage(data.from, msg.content, data.agentName, data.fromAgent);
                 break;
             }
             case ChannelMessageType.AssistantMessage: {
                 const data = event.data as ChannelMessageDataType[ChannelMessageType.AssistantMessage];
-                await channel.assistantMessage(data.message, data.agent);
+                await channel.assistantMessage(data.message, data.agentName);
                 break;
             }
             case ChannelMessageType.AskAgentMessage: {
@@ -205,17 +196,17 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
                 break;
             case ChannelMessageType.ToolCallBefore: {
                 const data = event.data as ChannelMessageDataType[ChannelMessageType.ToolCallBefore];
-                await channel.toolCallBefore(data.agent, data.toolName, data.args);
+                await channel.toolCallBefore(data.agentName, data.toolName, data.args);
                 break;
             }
             case ChannelMessageType.ToolCallSuccess: {
                 const data = event.data as ChannelMessageDataType[ChannelMessageType.ToolCallSuccess];
-                await channel.toolCallSuccess(data.agent, data.toolName, data.result);
+                await channel.toolCallSuccess(data.agentName, data.toolName, data.result);
                 break;
             }
             case ChannelMessageType.ToolCallFailed: {
                 const data = event.data as ChannelMessageDataType[ChannelMessageType.ToolCallFailed];
-                await channel.toolCallFailed(data.agent, data.toolName, data.error);
+                await channel.toolCallFailed(data.agentName, data.toolName, data.error);
                 break;
             }
         }

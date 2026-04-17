@@ -56,7 +56,7 @@ export class MemorySystem implements IAgentMemorySystem {
                     ChannelMessageType.AssistantMessage,
                     {
                         message: `\n\n> 📝 **上下文已自动压缩**\n> 原消息: ${result.beforeTokens} tokens → 压缩后: ${result.afterTokens} tokens\n> 策略: ${result.strategy || 'summarize'}\n`,
-                        agent: agentContext.agent!
+                        agentName: agentContext.agent!.name
                     }
                 );
             } else {
