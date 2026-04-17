@@ -292,7 +292,7 @@ const formatTime = (timestamp: number | string): string => {
 
 <style scoped>
 .agent-list {
-  width: 320px;
+  width: 100%;
   height: 100%;
   display: flex;
   flex-direction: column;

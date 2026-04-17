@@ -134,14 +134,14 @@ export class SessionRuntime implements ISessionRuntime {
         // 是否是用户回复的消息
         const isUserAnswer = this.context!.askUserData !== undefined;
         let agentAnswerMessage : string = '';
-        
+        // this.logger?.debug(`[MessageEngineContext] 运行智能体 ${agentContext.agent?.name}，消息来源: ${from}，是否用户回复: ${isUserAnswer}, 消息内容: ${stack.newMessage}`);
         try {
             // 获取模型
             const model : IModel = standaloneService.get(modelId);
-            // 如果不是单纯的回复消息
-            if(!isUserAnswer) {
+            // 如果不是单纯的回复消息, 并且不是工具调用的回复
+            if(!isUserAnswer && !stack.functionCallId) {
                 const newUserMessage = stack.newMessage;
-                this.logger?.debug(`[MessageEngineContext] 添加用户消息: ${newUserMessage}`);
+                // this.logger?.debug(`[MessageEngineContext] 添加用户消息: ${newUserMessage}`);
 
                 if(stack.fromAgent) {
                     const askAgentMessage = new AskAgentMessage(newUserMessage!, stack.fromAgent, agentContext.agent!.name);
@@ -161,12 +161,14 @@ export class SessionRuntime implements ISessionRuntime {
                     });
                 }
             } else {
-                const tooCallResultMessage = await agentContext.findToolResultMessage(this.context!.askUserData?.functionCallId!);
+                const functionCallId = this.context!.askUserData?.functionCallId || stack.functionCallId;
+                const toolMessage = this.context!.askUserData?.askMessage || stack.newMessage;
+                const tooCallResultMessage = await agentContext.findToolResultMessage(functionCallId!);
                 if(!tooCallResultMessage) {
-                    throw new Error(`未找到之前智能体 : ${agentContext.agent?.name} 的工具调用结果消息`);
+                    throw new Error(`未找到之前智能体 : ${agentContext.agent?.name} 的工具调用结果消息, callId : ${functionCallId}`);
                 }
-                
-                tooCallResultMessage.content = stack.newMessage!;
+                // this.logger?.debug(`[MessageEngineContext] 找到工具调用结果消息工具名称 : ${tooCallResultMessage.callId}, 消息内容: ${toolMessage}`);
+                tooCallResultMessage.content = toolMessage!;
             }
 
             let loopCount = 0;
@@ -212,12 +214,17 @@ export class SessionRuntime implements ISessionRuntime {
 
         // 如果不是有用户数据，也不是因为切换到其他智能体，则退出当前堆栈
         // fake 智能体不能使用 runAgent 的工具，所以不能产生堆栈
-        if(!agentContext.agent?.isFake && !this.context!.askUserData && !this.isSwitchToOtherAgent(stack, agentContext.workflowPromptContext!)) {
+        if(!agentContext.agent?.isFake && 
+            !this.context!.askUserData && 
+            !this.isSwitchToOtherAgent(stack, agentContext.workflowPromptContext!)) {
             // 退出当前智能体的执行堆栈
-            agentContext.workflowPromptContext!.popAgentStack();
+            const popOut = agentContext.workflowPromptContext!.popAgentStack();
+            this.logger?.debug(`[MessageEngineContext] 退出智能体 ${popOut?.agent} 的执行堆栈`);
             const upStack = agentContext.workflowPromptContext!.peekAgentStack();
+            this.logger?.debug(`[MessageEngineContext] 当前智能体 ${agentContext.agent?.name} 的上层智能体堆栈信息: ${upStack ? upStack.agent : '无'}`);
             if(upStack) {
                 upStack.newMessage = agentAnswerMessage;
+                this.logger?.debug(`[MessageEngineContext] 将智能体 ${agentContext.agent?.name} 的回复消息设置到上层智能体 ${upStack.agent} 的堆栈中，消息内容: ${agentAnswerMessage}`);
             }
         }
         return agentAnswerMessage;

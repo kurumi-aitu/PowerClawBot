@@ -1,17 +1,5 @@
 <template>
-  <div class="messages-area" ref="messagesContainer">
-    <!-- 加载更多按钮 -->
-    <div v-if="displayMessages.length > 0 && canLoadMore" class="load-more-container">
-      <el-button
-        size="small"
-        :loading="chatStore.isLoadingMore"
-        @click="handleLoadMore"
-        :disabled="chatStore.isLoadingMore"
-      >
-        {{ chatStore.isLoadingMore ? t('chat.loading_more') : t('chat.load_more') }}
-      </el-button>
-    </div>
-
+  <div class="messages-area" ref="messagesContainer" @scroll="onScroll">
     <div v-if="displayMessages.length === 0" class="empty-state">
       <el-empty :description="t('chat.empty_message')" />
     </div>
@@ -82,6 +70,17 @@ const canLoadMore = computed(() => {
     return chatStore.hasMoreMessages[actualAgent] !== false;
   }
 });
+
+/**
+ * 滚动到顶部时自动加载更多消息
+ */
+const onScroll = () => {
+  if (!messagesContainer.value) return;
+  const { scrollTop } = messagesContainer.value;
+  if (scrollTop < 50 && canLoadMore.value && !chatStore.isLoadingMore) {
+    handleLoadMore();
+  }
+};
 
 /**
  * 处理加载更多消息
@@ -324,11 +323,4 @@ defineExpose({
   max-width: 80%;
 }
 
-/* Load More Button */
-.load-more-container {
-  display: flex;
-  justify-content: center;
-  padding: 12px 0;
-  margin-bottom: 8px;
-}
 </style>

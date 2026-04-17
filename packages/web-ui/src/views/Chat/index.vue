@@ -1,13 +1,18 @@
 <template>
-  <div class="chat-container">
+  <div class="chat-container" ref="chatContainerRef">
     <!-- 左侧：智能体列表 -->
-    <AgentList
-      :agents="chatStore.agents"
-      :current-agent="selectedAgent"
-      :messages="chatStore.messages"
-      :entry-agent-name="entryAgent"
-      @select-agent="handleSelectAgent"
-    />
+    <div class="agent-list-wrapper" :style="{ width: sidebarWidth + 'px' }">
+      <AgentList
+        :agents="chatStore.agents"
+        :current-agent="selectedAgent"
+        :messages="chatStore.messages"
+        :entry-agent-name="entryAgent"
+        @select-agent="handleSelectAgent"
+      />
+    </div>
+
+    <!-- 可拖动分隔条 -->
+    <div class="resize-handle" @mousedown="startResize" />
 
     <!-- 右侧：消息区域和输入区域 -->
     <div class="chat-main">
@@ -34,7 +39,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useChatStore } from '../../stores/chat.js';
 import { useUserStore } from '../../stores/user.js';
@@ -49,9 +54,47 @@ const router = useRouter();
 const chatStore = useChatStore();
 const userStore = useUserStore();
 const messageListRef = ref<InstanceType<typeof MessageList> | null>(null);
+const chatContainerRef = ref<HTMLElement | null>(null);
 
 // 当前选择的智能体（可以是 'group-chat' 或具体的 agent 名称）
 const selectedAgent = ref<string>('group-chat');
+
+// 左侧智能体列表宽度
+const sidebarWidth = ref(320);
+const isResizing = ref(false);
+const MIN_SIDEBAR_WIDTH = 200;
+const MAX_SIDEBAR_WIDTH = 500;
+
+/**
+ * 开始拖动调整宽度
+ */
+const startResize = () => {
+  isResizing.value = true;
+  document.body.style.cursor = 'col-resize';
+  document.body.style.userSelect = 'none';
+};
+
+/**
+ * 拖动中调整宽度
+ */
+const onResizeMove = (e: MouseEvent) => {
+  if (!isResizing.value || !chatContainerRef.value) return;
+  const containerRect = chatContainerRef.value.getBoundingClientRect();
+  let newWidth = e.clientX - containerRect.left;
+  if (newWidth < MIN_SIDEBAR_WIDTH) newWidth = MIN_SIDEBAR_WIDTH;
+  if (newWidth > MAX_SIDEBAR_WIDTH) newWidth = MAX_SIDEBAR_WIDTH;
+  sidebarWidth.value = newWidth;
+};
+
+/**
+ * 停止拖动
+ */
+const stopResize = () => {
+  if (!isResizing.value) return;
+  isResizing.value = false;
+  document.body.style.cursor = '';
+  document.body.style.userSelect = '';
+};
 
 // 是否为群聊模式（入口智能体也视为单聊模式，非群聊）
 const isGroupChat = computed(() => selectedAgent.value === 'group-chat');
@@ -87,6 +130,14 @@ onMounted(async () => {
   // 连接由 App.vue 统一管理
   // 滚动到底部
   messageListRef.value?.scrollToBottom();
+
+  window.addEventListener('mousemove', onResizeMove);
+  window.addEventListener('mouseup', stopResize);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('mousemove', onResizeMove);
+  window.removeEventListener('mouseup', stopResize);
 });
 
 /**
@@ -201,6 +252,25 @@ const startNewConversation = async () => {
   height: 100%;
   display: flex;
   background-color: var(--el-fill-color-lighter);
+}
+
+.agent-list-wrapper {
+  flex-shrink: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.resize-handle {
+  width: 4px;
+  height: 100%;
+  cursor: col-resize;
+  background-color: transparent;
+  transition: background-color 0.2s;
+  flex-shrink: 0;
+}
+
+.resize-handle:hover {
+  background-color: var(--el-color-primary);
 }
 
 .chat-main {
