@@ -1,9 +1,8 @@
 import { Router, Request, Response } from 'express';
 import { query, validationResult } from 'express-validator';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { IWorkflowPromptContextManager, workflowPromptContextManagerId, ILogger, loggerId, PowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
+import { IWorkflowPromptContextManager, workflowPromptContextManagerId, ILogger, loggerId, UserMessage } from '@xyxandwxx/common';
 import { authenticateToken } from '../middlewares/authMiddleware.js';
-import { MessageHistoryService } from '../services/MessageHistoryService.js';
 
 const router = Router();
 
@@ -43,11 +42,7 @@ router.get('/:sessionId', authenticateToken, [
         const sessionIdParam = req.params.sessionId;
         const sessionId = Array.isArray(sessionIdParam) ? sessionIdParam[0] : sessionIdParam;
 
-        // 从配置获取默认 limit
-        const config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
-        const defaultLimit = config?.chatSettings?.defaultMessageLimit || 50;
-
-        const limit = parseInt(req.query.limit as string || String(defaultLimit));
+        const limit = parseInt(req.query.limit as string || '50');
         const offset = parseInt(req.query.offset as string || '0');
         const beforeTimestamp = req.query.beforeTimestamp
             ? parseInt(req.query.beforeTimestamp as string)
@@ -64,16 +59,9 @@ router.get('/:sessionId', authenticateToken, [
             return;
         }
 
-        // 使用共享的历史消息服务
-        const result = await MessageHistoryService.getSessionHistory(
-            contextManager,
-            sessionId,
-            limit + offset, // 获取 offset + limit 条消息
-            beforeTimestamp,
-            logger
-        );
+        const context = await contextManager.getContext(sessionId);
 
-        if (result.total === 0) {
+        if (!context) {
             res.json({
                 success: true,
                 data: {
@@ -90,21 +78,63 @@ router.get('/:sessionId', authenticateToken, [
             return;
         }
 
-        // 应用分页：跳过 offset 条消息
-        const paginatedMessages = result.messages.slice(offset);
+        // 从所有 agent 上下文中提取消息
+        let allMessages: Array<{
+            role: string;
+            content: string;
+            agent: string;
+            timestamp: number;
+            from?: 'user' | 'agent';
+            fromAgent?: string;
+        }> = [];
+        const agentsMap = new Map<string, { name: string; description: string }>();
 
-        logger?.info(`[MessagesRoute] Retrieved ${paginatedMessages.length} messages for session ${sessionId} (total: ${result.total}, offset: ${offset}, limit: ${limit})`);
+        for (const agentContext of context.agentContexts) {
+            const agentName = agentContext.agent?.name || 'main';
+            const agentDesc = agentContext.agent?.describe || '';
+            if (agentContext.agent) {
+                agentsMap.set(agentName, { name: agentName, description: agentDesc });
+            }
+
+            for (const msg of agentContext.messages) {
+                const messageItem: typeof allMessages[0] = {
+                    role: msg.role,
+                    content: msg.content,
+                    agent: agentName,
+                    timestamp: msg.timestamp
+                };
+                if (msg instanceof UserMessage) {
+                    messageItem.from = msg.from;
+                    messageItem.fromAgent = msg.fromAgent;
+                }
+                allMessages.push(messageItem);
+            }
+        }
+
+        // 按时间戳升序排序（最早的消息在前）
+        allMessages.sort((a, b) => a.timestamp - b.timestamp);
+
+        // 应用 beforeTimestamp 过滤（用于滚动加载更早的消息）
+        if (beforeTimestamp !== undefined) {
+            allMessages = allMessages.filter(m => m.timestamp < beforeTimestamp);
+        }
+
+        const total = allMessages.length;
+        const paginatedMessages = allMessages.slice(offset, offset + limit);
+        const hasMore = total > offset + paginatedMessages.length;
+
+        logger?.info(`[MessagesRoute] Retrieved ${paginatedMessages.length} messages for session ${sessionId} (total: ${total}, offset: ${offset}, limit: ${limit})`);
 
         res.json({
             success: true,
             data: {
                 messages: paginatedMessages,
-                agents: result.agents,
+                agents: Array.from(agentsMap.values()),
                 pagination: {
-                    total: result.total,
+                    total: total,
                     limit: limit,
                     offset: offset,
-                    hasMore: result.total > offset + paginatedMessages.length  // 是否还有更多历史消息
+                    hasMore: hasMore
                 }
             }
         });
@@ -115,6 +145,80 @@ router.get('/:sessionId', authenticateToken, [
         res.status(500).json({
             success: false,
             error: 'Failed to retrieve messages'
+        });
+    }
+});
+
+/**
+ * 获取会话概览数据
+ * GET /api/messages/:sessionId/overview
+ */
+router.get('/:sessionId/overview', authenticateToken, async (req: Request, res: Response) => {
+    try {
+        const sessionIdParam = req.params.sessionId;
+        const sessionId = Array.isArray(sessionIdParam) ? sessionIdParam[0] : sessionIdParam;
+
+        const contextManager = standaloneService.get<IWorkflowPromptContextManager>(workflowPromptContextManagerId);
+        const logger = standaloneService.get<ILogger>(loggerId);
+
+        if (!contextManager) {
+            res.status(500).json({
+                success: false,
+                error: 'Context manager service not available'
+            });
+            return;
+        }
+
+        const context = await contextManager.getContext(sessionId);
+
+        if (!context) {
+            logger?.debug(`[MessagesRoute] No context found for session: ${sessionId}`);
+            res.json({ success: true, data: null, message: 'No active session' });
+            return;
+        }
+
+        // 构建会话概览数据
+        const overview = {
+            tokens: context.tokens,
+            startTime: context.startTime,
+            endTime: context.endTime,
+            usedModels: Array.from(context.usedModels.entries()).map(([modelId, usage]) => ({
+                modelId,
+                tokensUsage: usage
+            })),
+            workspaceDir: context.workspaceDir,
+            agentContexts: context.agentContexts?.map(agentCtx => ({
+                agent: agentCtx.agent ? {
+                    name: agentCtx.agent.name,
+                    describe: agentCtx.agent.describe
+                } : null,
+                tokens: agentCtx.tokens,
+                tokensUsage: agentCtx.tokensUsage,
+                startTime: agentCtx.startTime,
+                endTime: agentCtx.endTime,
+                messagesCount: agentCtx.messages?.length || 0,
+                toolUsage: agentCtx.toolUsage ? {
+                    totals: agentCtx.toolUsage.totals,
+                    success: Object.fromEntries(agentCtx.toolUsage.success),
+                    fail: Object.fromEntries(agentCtx.toolUsage.fail)
+                } : undefined,
+                skillUsage: agentCtx.skillUsage ? {
+                    totals: agentCtx.skillUsage.totals,
+                    success: Object.fromEntries(agentCtx.skillUsage.success),
+                    fail: Object.fromEntries(agentCtx.skillUsage.fail)
+                } : undefined
+            })) || []
+        };
+
+        logger?.debug(`[MessagesRoute] Session overview sent for: ${sessionId}`);
+        res.json({ success: true, data: overview });
+
+    } catch (error) {
+        const logger = standaloneService.get<ILogger>(loggerId);
+        logger?.error('[MessagesRoute] Failed to get session overview:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to retrieve session overview'
         });
     }
 });

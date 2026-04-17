@@ -23,7 +23,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
     /**
      * 日志记录器
      */
-    private logger: ILogger | undefined;
+    private logger: ILogger;
 
     /**
      * 消息引擎上下文
@@ -38,12 +38,11 @@ export class WebSocketMessageChannel implements IMessageChannel {
     /**
      * 上下文管理器
      */
-    private contextManager: IWorkflowPromptContextManager | undefined;
+    private contextManager: IWorkflowPromptContextManager;
     /**
      * 用户管理器
      */
-    @autoWired(userManagerId)
-    private userManager: IUserManager | undefined;
+    private userManager: IUserManager;
     /**
      * 用户信息
      */
@@ -58,14 +57,14 @@ export class WebSocketMessageChannel implements IMessageChannel {
         this.agentRuntime = standaloneService.get<IAgentRuntime>(agentRuntimeId);
         this.messageMiddleware = standaloneService.get<MessageOrientedMiddleware>(messageMiddlewareId);
         this.contextManager = standaloneService.get<IWorkflowPromptContextManager>(workflowPromptContextManagerId);
+        this.userManager = standaloneService.get<IUserManager>(userManagerId);
 
         this.sessionId = sessionId;
         // 创建 transport 并注册控制器
         this.transport = new WebTransportServer('WebSocketChannel', ws as any);
-        this.transport.registerHandleMethodWithThis('messageChannel/initChannel', this.initChannel, this);
+        this.transport.registerHandleMethodWithThis('messageChannel/handleAuth', this.handleAuth, this);
         this.transport.registerHandleMethodWithThis('messageChannel/fromWebUserMessage', this.fromWebUserMessage, this);
         this.transport.registerHandleMethodWithThis('messageChannel/onPong', this.onPong, this);
-        this.transport.registerHandleMethodWithThis('messageChannel/getSessionOverview', this.getSessionOverview, this);
         this.transport.registerHandleMethodWithThis('messageChannel/startNewSession', this.startNewSession, this);
         this.transport.registerHandleMethodWithThis('onWeb/terminateSession', this.terminateSession, this);
         this.transport.showLog = false;
@@ -193,80 +192,15 @@ export class WebSocketMessageChannel implements IMessageChannel {
     }
 
     /**
-     * 获取当前会话概览数据
-     * 前端通过 transport.request('messageChannel/getSessionOverview') 调用
-     */
-    public async getSessionOverview(): Promise<{ success: boolean; data: any; message?: string }> {
-        if (!this.authenticated) {
-            this.logger?.warn('[WebSocketChannel] Get session overview before authentication');
-            return { success: false, data: null, message: 'Not authenticated' };
-        }
-
-        try {
-            // 加载当前 session 的上下文
-            const context = await this.contextManager?.getContext(this.sessionId);
-
-            if (!context) {
-                this.logger?.debug(`[WebSocketChannel] No context found for session: ${this.sessionId}`);
-                return { success: true, data: null, message: 'No active session' };
-            }
-
-            // 构建会话概览数据
-            const overview = {
-                tokens: context.tokens,
-                startTime: context.startTime,
-                endTime: context.endTime,
-                usedModels: Array.from(context.usedModels.entries()).map(([modelId, usage]) => ({
-                    modelId,
-                    tokensUsage: usage
-                })),
-                workspaceDir: context.workspaceDir,
-                agentContexts: context.agentContexts?.map(agentCtx => ({
-                    agent: agentCtx.agent ? {
-                        name: agentCtx.agent.name,
-                        describe: agentCtx.agent.describe
-                    } : null,
-                    tokens: agentCtx.tokens,
-                    tokensUsage: agentCtx.tokensUsage,
-                    startTime: agentCtx.startTime,
-                    endTime: agentCtx.endTime,
-                    messagesCount: agentCtx.messages?.length || 0,
-                    toolUsage: agentCtx.toolUsage ? {
-                        totals: agentCtx.toolUsage.totals,
-                        success: Object.fromEntries(agentCtx.toolUsage.success),
-                        fail: Object.fromEntries(agentCtx.toolUsage.fail)
-                    } : undefined,
-                    skillUsage: agentCtx.skillUsage ? {
-                        totals: agentCtx.skillUsage.totals,
-                        success: Object.fromEntries(agentCtx.skillUsage.success),
-                        fail: Object.fromEntries(agentCtx.skillUsage.fail)
-                    } : undefined
-                })) || []
-            };
-
-            this.logger?.debug(`[WebSocketChannel] Session overview sent for: ${this.sessionId}`);
-            return { success: true, data: overview };
-
-        } catch (error) {
-            this.logger?.error('[WebSocketChannel] Failed to get session overview:', error);
-            return {
-                success: false,
-                data: null,
-                message: 'Failed to get session overview: ' + (error instanceof Error ? error.message : String(error))
-            };
-        }
-    }
-
-    /**
      * 处理认证请求
      * 前端通过 transport.request('messageChannel/auth', [accessToken, sessionId]) 调用
      * @param accessToken 访问令牌
      */
-    public async initChannel(accessToken: string): Promise<{ success: boolean; message?: string, sessionId? : string, code?: string }> {
+    public async handleAuth(accessToken: string): Promise<{ success: boolean; message?: string, sessionId? : string, code?: string }> {
         try {
             if (!accessToken) {
                 this.logger?.error('[WebSocketChannel] Access token is required');
-                return { success: false, sessionId: this.sessionId, message: 'Access token is required', code: 'TOKEN_MISSING' };
+                return { success: false, sessionId: this.sessionId, message: '必须传入访问令牌', code: 'TOKEN_MISSING' };
             }
 
             // 验证 JWT token
@@ -346,7 +280,6 @@ export class WebSocketMessageChannel implements IMessageChannel {
      */
     public async startChannel(): Promise<void> {
         await this.transport.start();
-        this.logger?.debug(`[WebSocketChannel] 会话 ${this.sessionId}, 用户: ${this.user!.username} 启动消息通道`);
     }
 
     /**
@@ -468,7 +401,9 @@ export class WebSocketMessageChannel implements IMessageChannel {
     public async terminateSession(): Promise<void> {
         this.logger?.info(`[WebSocketChannel] Terminating session: ${this.sessionId}`);
         // 尝试终止运行
-        await this.agentRuntime.terminate(this.sessionId);
+        if (this.sessionId) {
+            await this.agentRuntime.terminate(this.sessionId);
+        }
     }
 
 

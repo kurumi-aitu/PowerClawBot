@@ -33,7 +33,6 @@ export type AuthErrorCode = 'TOKEN_EXPIRED' | 'TOKEN_INVALID' | 'TOKEN_MISSING' 
 export interface AuthResult {
     success: boolean;
     sessionId: string;
-    username?: string;
     message?: string;
     code?: AuthErrorCode;
 }
@@ -677,8 +676,8 @@ export const useChatStore = defineStore('chat', () => {
         if (!transport) return;
 
         try {
-            // 传递当前的 sessionId（如果有的话）
-            const result = await transport.request<AuthResult>('messageChannel/auth', [accessToken, sessionId.value || undefined]);
+            // 调用 handleAuth 进行认证（后端会自动获取或创建会话）
+            const result = await transport.request<AuthResult>('messageChannel/handleAuth', [accessToken]);
 
             if (result.success) {
                 isAuthenticated = true;
@@ -686,7 +685,6 @@ export const useChatStore = defineStore('chat', () => {
                 // 更新 sessionId（使用后端返回的 sessionId）
                 sessionId.value = result.sessionId;
                 connectionError.value = null;
-                console.log('[Chat] Authenticated successfully:', result.username, 'sessionId:', result.sessionId);
 
                 // 认证成功后，加载历史消息
                 await loadInitialHistory();
@@ -788,20 +786,17 @@ export const useChatStore = defineStore('chat', () => {
      * @returns 成功返回 true，失败返回 false
      */
     const fetchSessionOverview = async (): Promise<boolean> => {
-        if (!isConnected.value || !isAuthenticated) {
-            console.error('[Chat] Not connected or not authenticated');
+        if (!sessionId.value) {
+            console.error('[Chat] Cannot fetch overview: sessionId is empty');
             return false;
         }
 
         sessionOverviewLoading.value = true;
         try {
-            const result = await transport!.request<{ success: boolean; data: SessionOverview | null; message?: string }>(
-                'messageChannel/getSessionOverview',
-                []
-            );
+            const result = await messagesApi.getSessionOverview(sessionId.value);
 
             if (result.success) {
-                sessionOverview.value = result.data;
+                sessionOverview.value = result.data as SessionOverview | null;
                 console.log('[Chat] Session overview loaded:', result.data);
                 return true;
             } else {
