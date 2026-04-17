@@ -1,5 +1,5 @@
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
-import { agentMemorySystemId, AskForUserInputTerminate, AskUserMessage, AssistantMessage, BaseMessage, CallFunction, ChannelMessageType, commandMessageHandleId, ErrorMessage, IAgentBuildMessageContext, IAgentMemorySystem, IHandleCommandMessage, ILogger, IMessageOrientedMiddleware, IModel, ISessionRuntime, IWorkflowPromptContext, IWorkflowPromptContextManager, IWorkflowStack, loggerId, messageMiddlewareId, modelId, PowerClawConfig, powerClawConfigId, ToolResultMessage, UserMessage, workflowPromptContextManagerId, WorkflowState } from "@xyxandwxx/common";
+import { agentMemorySystemId, AskAgentMessage, AskForUserInputTerminate, AskUserMessage, AssistantMessage, BaseMessage, CallFunction, ChannelMessageType, commandMessageHandleId, ErrorMessage, IAgentBuildMessageContext, IAgentMemorySystem, IHandleCommandMessage, ILogger, IMessageOrientedMiddleware, IModel, ISessionRuntime, IWorkflowPromptContext, IWorkflowPromptContextManager, IWorkflowStack, loggerId, messageMiddlewareId, modelId, PowerClawConfig, powerClawConfigId, ToolResultMessage, UserMessage, workflowPromptContextManagerId, WorkflowState } from "@xyxandwxx/common";
 import { sleep, truncateText, truncateValue } from "./utils/index.js";
 
 /**
@@ -143,14 +143,23 @@ export class SessionRuntime implements ISessionRuntime {
             if(!isUserAnswer) {
                 const newUserMessage = stack.newMessage;
                 this.logger?.debug(`[MessageEngineContext] 添加用户消息: ${newUserMessage}`);
-                const userMessage = new UserMessage(newUserMessage!, undefined, from, stack.fromAgent);
-                agentContext.appendMessage(userMessage);
 
-                // 发送用户消息到消息通道
-                await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.UserMessage>(this.sessionId!, ChannelMessageType.UserMessage, {
-                    message: userMessage,
-                    agent : agentContext.agent!,
-                });
+                if(stack.fromAgent) {
+                    const askAgentMessage = new AskAgentMessage(newUserMessage!, stack.fromAgent, agentContext.agent!.name);
+                    agentContext.appendMessage(askAgentMessage);
+                    // 发送智能体间消息到消息通道
+                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AskAgentMessage>(this.sessionId!, ChannelMessageType.AskAgentMessage, {
+                        message: askAgentMessage,
+                    });
+                } else {
+                    const userMessage = new UserMessage(newUserMessage!);
+                    agentContext.appendMessage(userMessage);
+                    // 发送用户消息到消息通道
+                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.UserMessage>(this.sessionId!, ChannelMessageType.UserMessage, {
+                        message: userMessage,
+                        agent : agentContext.agent!,
+                    });
+                }
             } else {
                 const tooCallResultMessage = await agentContext.findToolResultMessage(this.context!.askUserData?.functionCallId!);
                 if(!tooCallResultMessage) {

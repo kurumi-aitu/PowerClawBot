@@ -1,6 +1,6 @@
 import { IAgent } from "../interfaces/IAgent.js";
 import { ChannelMessageType } from "../enums/index.js";
-import { AssistantMessage, ErrorMessage, UserMessage } from "@/messages/message.js";
+import { AskAgentMessage, AssistantMessage, ErrorMessage, UserMessage } from "@/messages/message.js";
 
 
 /**
@@ -140,6 +140,16 @@ export interface ToolCallFailedEventData {
 }
 
 /**
+ * 智能体间消息事件数据
+ */
+export interface AskAgentMessageEventData {
+    /**
+     * 智能体间消息
+     */
+    message: AskAgentMessage;
+}
+
+/**
  * 通道消息事件数据类型映射
  * 键为消息类型，值为对应事件数据类型
  */
@@ -153,6 +163,7 @@ export interface ChannelMessageDataType {
     [ChannelMessageType.ToolCallBefore]: ToolCallBeforeEventData;
     [ChannelMessageType.ToolCallSuccess]: ToolCallSuccessEventData;
     [ChannelMessageType.ToolCallFailed]: ToolCallFailedEventData;
+    [ChannelMessageType.AskAgentMessage]: AskAgentMessageEventData;
 }
 
 /**
@@ -178,7 +189,8 @@ export interface ChannelMessageEvent {
         | DoneEventData
         | ToolCallBeforeEventData
         | ToolCallSuccessEventData
-        | ToolCallFailedEventData;
+        | ToolCallFailedEventData
+        | AskAgentMessageEventData;
 }
 
 

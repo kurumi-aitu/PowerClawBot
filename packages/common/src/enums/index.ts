@@ -147,5 +147,9 @@ export enum ChannelMessageType {
      * 工具调用失败事件
      */
     ToolCallFailed = "tool_call_failed",
+    /**
+     * `智能体` 给 `智能体` 发送信息的消息
+     */
+    AskAgentMessage = "ask_agent_message",
 }
 

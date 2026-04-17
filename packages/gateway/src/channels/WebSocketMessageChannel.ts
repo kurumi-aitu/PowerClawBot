@@ -302,6 +302,17 @@ export class WebSocketMessageChannel implements IMessageChannel {
     }
 
     /**
+     * 发送智能体间消息到前端
+     * @param message 消息内容
+     * @param fromAgent 来源智能体名称
+     * @param toAgent 目标智能体名称
+     * @param agent 当前处理智能体
+     */
+    public async askAgentMessage(message: string, fromAgent: string, toAgent: string): Promise<void> {
+        await this.sendNotification('onWeb/askAgentMessage', message, fromAgent, toAgent);
+    }
+
+    /**
      * 发送助手消息到前端
      * @param message 消息内容
      * @param agent 智能体

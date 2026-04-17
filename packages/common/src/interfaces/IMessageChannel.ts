@@ -25,6 +25,15 @@ export interface IMessageChannel {
     userMessage(from : 'user' | 'agent', message : String, agent : IAgent, fromAgent? : IAgent) : Promise<void>;
 
     /**
+     * 发送一条智能体间消息
+     * @param message 消息内容
+     * @param fromAgent 来源智能体名称
+     * @param toAgent 目标智能体名称
+     * @param agent 当前处理智能体
+     */
+    askAgentMessage(message: String, fromAgent: string, toAgent: string): Promise<void>;
+
+    /**
      * 发送一条消息
      * @param message 消息内容
      * @param agent 智能体

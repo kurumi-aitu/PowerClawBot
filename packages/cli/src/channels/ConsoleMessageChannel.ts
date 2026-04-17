@@ -150,6 +150,19 @@ export class ConsoleMessageChannel implements IMessageChannel {
     }
 
     /**
+     * 发送一条智能体间消息
+     * @param message 消息内容
+     * @param fromAgent 来源智能体名称
+     * @param toAgent 目标智能体名称
+     * @param agent 当前处理智能体
+     */
+    public async askAgentMessage(message: string, fromAgent: string, toAgent: string): Promise<void> {
+        process.stdout.write(chalk.cyan(`\n[${fromAgent} -> ${toAgent}] `));
+        process.stdout.write(message);
+        process.stdout.write('\n\n');
+    }
+
+    /**
      * 发送一条助手消息（流式）
      * @param content 消息内容（markdown 格式）
      * @param agent 智能体
