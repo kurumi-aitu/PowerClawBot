@@ -60,7 +60,7 @@ const chatContainerRef = ref<HTMLElement | null>(null);
 const selectedAgent = ref<string>('group-chat');
 
 // 左侧智能体列表宽度
-const sidebarWidth = ref(320);
+const sidebarWidth = ref(200);
 const isResizing = ref(false);
 const MIN_SIDEBAR_WIDTH = 200;
 const MAX_SIDEBAR_WIDTH = 500;
@@ -261,15 +261,35 @@ const startNewConversation = async () => {
 }
 
 .resize-handle {
-  width: 4px;
+  width: 6px;
   height: 100%;
   cursor: col-resize;
-  background-color: transparent;
-  transition: background-color 0.2s;
+  background-color: var(--el-fill-color-darker);
+  border-left: 1px solid var(--el-border-color);
+  border-right: 1px solid var(--el-border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  transition: background-color 0.2s;
 }
 
-.resize-handle:hover {
+.resize-handle::before {
+  content: '';
+  width: 2px;
+  height: 24px;
+  border-radius: 1px;
+  background-color: var(--el-text-color-secondary);
+  opacity: 0.6;
+}
+
+.resize-handle:hover,
+.resize-handle:active {
+  background-color: var(--el-color-primary-light-7);
+}
+
+.resize-handle:hover::before,
+.resize-handle:active::before {
   background-color: var(--el-color-primary);
 }
 
