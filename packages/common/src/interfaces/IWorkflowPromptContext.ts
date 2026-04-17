@@ -5,7 +5,8 @@ import { ISkill } from "./ISkill.js";
 import { IMessageChannel } from "./IMessageChannel.js";
 import { ITools } from "./ITools.js";
 import { AgentUseModel, CallUsage } from "@/datastructs/index.js";
-import { WorkflowState } from "@/enums/index.js";
+import { WorkflowAction, WorkflowState } from "@/enums/index.js";
+import { IWorkflowStack, WorkflowActionMessageDataType } from "@/messages/WorkflowMessage.js";
 
 /**
  * 询问用户结构
@@ -22,30 +23,7 @@ export interface AskUserData {
     askMessage: string;
 }
 
-/**
- * 当前工作流堆栈,记录在这个执行堆栈中，是哪个智能体正在哪个消息中执行哪个工具函数
- */
-export interface IWorkflowStack {
-    /**
-     * 当前操作的 智能体 名称, 可以用于检索使用的 `智能体上下文` 用于恢复消息
-     */
-    agent : string;
 
-    /**
-     * 是从哪个agent 调度过来的，如果 undefined 就是用户直接调度的
-     */
-    fromAgent?: string;
-
-    /**
-     * 当前操作的 函数调用ID, 可以用于检索使用的 `函数调用上下文` 用于恢复消息
-     */
-    functionCallId?: string;
-
-    /**
-     * 新的消息，用户输入的消息 或 调用智能体的回复消息
-     */
-    newMessage? : string;
-}
 
 /**
  * 智能体构建消息上下文接口
@@ -106,6 +84,11 @@ export interface IAgentBuildMessageContext {
      * 当前使用的技能
      */
     skill? : ISkill;
+
+    /**
+     * 当前运行的堆栈序号
+     */
+    currentRunStackIndex : number;
 
     /**
      * 工作流提示上下文
@@ -240,11 +223,6 @@ export interface IWorkflowPromptContext {
     stack: IWorkflowStack[];
 
     /**
-     * 询问用户数据
-     */
-    askUserData?: AskUserData;
-
-    /**
      * 获取当前可以使用的智能体列表
      */
     getAgents(): IAgent[];
@@ -274,14 +252,11 @@ export interface IWorkflowPromptContext {
     appendModelUsage(modelId: string, usage: TokensUsage): void;
 
     /**
-     * 推送智能体到堆栈
-     * @param agent 智能体
-     * @param toolCallId 工具调用ID, 具体是哪个工具调用产生的执行堆栈
-     * @param newMessage 新的消息，用户输入的消息 或 调用智能体的回复消息
-     * @param fromAgent 是从哪个agent 调度过来的，如果 undefined 就是用户直接调度的
-     * @returns 是否成功
+     * 推入一个智能体动作
+     * @param action  动作类型
+     * @param message  动作参数
      */
-    pushAgentStack(agent: IAgent, toolCallId : string, newMessage: string, fromAgent : string): Promise<boolean>;
+    pushAgentActionStack<T extends WorkflowAction>(action : T, message : WorkflowActionMessageDataType[T]): boolean;
 
     /**
      * 获取当前堆栈顶部智能体执行堆栈

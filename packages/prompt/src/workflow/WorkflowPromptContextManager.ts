@@ -113,7 +113,6 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
 
             // 恢复询问用户数据
             if (contextData.askUserData) {
-                buildContext.askUserData = contextData.askUserData;
                 this.logger?.debug(`[WorkflowPromptContextManager] 恢复询问用户数据`);
             }
 
@@ -224,8 +223,6 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             tokens: context.tokens || 0,
             // 保存执行堆栈
             stack: context.stack || [],
-            // 保存询问用户数据
-            askUserData: context.askUserData || null
         };
 
         this.logger?.debug(`[WorkflowPromptContextManager] 保存主上下文数据，智能体数量: ${agentNames.length}, 堆栈深度: ${contextData.stack.length}`);

@@ -158,3 +158,21 @@ export enum ChannelMessageType {
     AskUserMessage = "ask_user_message",
 }
 
+
+/**
+ * 工作流堆栈动作类型
+ */
+export enum WorkflowAction {
+    /**
+     * 执行用户消息的动作
+     */
+    runUser = "run_user",
+    /**
+     * 运行智能体动作
+     */
+    runAgent = "run_agent",
+    /**
+     * 运行询问用户动作
+     */
+    runAskUser = "run_ask_user",
+}

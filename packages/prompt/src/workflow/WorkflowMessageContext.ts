@@ -3,8 +3,10 @@ import { IWorkflowPromptContext, IAgentBuildMessageContext, MessageSession, IAge
     ISkill, UseModelContext, ITools, IAgentManager, ISkillManager, IToolsManager, skillManagerId, agentManagerId, toolsManagerId, agentBuildMessageContextId,
     TokensUsage,
     AskUserData,
-    IWorkflowStack,
-    WorkflowState, 
+    WorkflowState,
+    WorkflowAction,
+    WorkflowActionMessageDataType,
+    IWorkflowStack, 
     // agentBuildMessageContextId
  } from '@xyxandwxx/common';
 import path from 'path';
@@ -60,18 +62,16 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
      * 参与本次工作流的所有 agent 上下文
      */
     public agentContexts: IAgentBuildMessageContext[] = [];
+    
     /**
      * 工作流栈
      */
     public stack: IWorkflowStack[] = [];
+
     /**
      * 工作流状态
      */
     public state: WorkflowState = WorkflowState.Terminated;
-    /**
-     * 询问用户数据
-     */
-    public askUserData?: AskUserData | undefined;
 
     constructor(
         @paramInject(skillManagerId) private skillManager: ISkillManager,
@@ -88,15 +88,12 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
      * @param newMessage 新消息
      * @param fromAgent 是从哪个agent 调度过来的，如果 undefined 就是用户直接调度的
      */
-    public pushAgentStack(agent: IAgent, toolCallId: string, newMessage: string, fromAgent : string): Promise<boolean> {
-        const current = this.peekAgentStack();
-        current!.functionCallId = toolCallId;
+    public pushAgentActionStack<T extends WorkflowAction>(action : T, message : WorkflowActionMessageDataType[T]): boolean {
+        const index = this.stack.length;
         this.stack.push({
-            agent: agent.name,
-            newMessage,
-            fromAgent
+            action, message, isStart: false, index
         });
-        return Promise.resolve(true);
+        return true;
     }
     public peekAgentStack(): IWorkflowStack | undefined {
         return this.stack[this.stack.length - 1];

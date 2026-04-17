@@ -1,5 +1,7 @@
-import { standaloneService } from "@xyxandwxx/autofac";
-import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger, ToolCallContext, AskForUserInputTerminate, fakeAgentToAsk } from "@xyxandwxx/common";
+import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext, 
+    ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, 
+    IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger, ToolCallContext, 
+    fakeAgentToAsk, WorkflowAction } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { regenerateQueries } from "../utils/index.js";
@@ -140,9 +142,13 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     if (!agent) {
                         throw new Error(`智能体 ${agentName} 不存在`);
                     }
-                    await context.context.workflowPromptContext?.pushAgentStack(agent, context.toolCallId, message,
-                        context.context!.agent!.name
-                    );
+                    await context.context.workflowPromptContext?.pushAgentActionStack(WorkflowAction.runAgent, {
+                        agent: agentName,
+                        functionCallId: context.toolCallId,
+                        fromAgent: context.context.agent!.name,
+                        message,
+                        fromStackIndex: context.context.currentRunStackIndex
+                    });
                     return true;
                 }
             ),
@@ -151,16 +157,21 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 "askUserQuestion",
                 "询问用户一些问题，等待用户根据问题提供反馈",
                 [
-                    { name: "question", type: "string", description: "要询问用户的问题", required: true }
+                    { name: "question", type: "string", description: "要询问用户的问题", required: true },
+                    { name: 'items', type: "array", description: "提供给用户选择的方案/选项列表，或者给用户提供信息列表", required: false }
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
                     const question = args["question"];
-                    context.context!.workflowPromptContext!.askUserData = {
+                    const items = args["items"];
+                    context.context.workflowPromptContext!.pushAgentActionStack(WorkflowAction.runAskUser, {
                         askMessage: question,
+                        items,
+                        agent: context.context.agent!.name,
                         functionCallId: context.toolCallId,
-                    }
-                    throw new AskForUserInputTerminate(question);
+                        fromStackIndex: context.context.currentRunStackIndex
+                    });
+                    return true;
                 }
             ),
 

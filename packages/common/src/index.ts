@@ -18,7 +18,6 @@ export * from './enums/index.js';
 export * from './interfaces/IAgentMemorySystem.js';
 export * from './interfaces/IAgentSystemEventHooker.js';
 export * from './interfaces/IMessageOrientedMiddleware.js';
-export * from './exceptions/index.js';
 
 export * from './mate/IKnowledgeMate.js';
 export * from './interfaces/IKnowledge.js';
@@ -43,4 +42,5 @@ export * from './config/ContextCompactStrategyConfig.js';
 export * from './config/ToolCallConfig.js';
 export * from './config/ChatSettings.js';
 export * from './interfaces/IContextAutoCompact.js';
+export * from './messages/WorkflowMessage.js';
 export * from './utils/index.js';

@@ -1,9 +1,10 @@
 import { MessageSession } from "@/messages/MessageSession.js";
 import { IMessageChannel } from "./IMessageChannel.js";
-import { IAgentBuildMessageContext, IWorkflowPromptContext, IWorkflowStack } from "./IWorkflowPromptContext.js";
+import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
 import { BaseMessage } from "@/messages/message.js";
 import { IAgent } from "./IAgent.js";
 import { WorkflowState } from "@/enums/index.js";
+import { IWorkflowStack } from "@/messages/WorkflowMessage.js";
 
 /**
  * 会话运行时

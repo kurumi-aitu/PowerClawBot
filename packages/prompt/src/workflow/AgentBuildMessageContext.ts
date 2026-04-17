@@ -7,7 +7,10 @@ import fs from "fs";
  * 智能体构建消息上下文实现
  */
 export class AgentBuildMessageContext implements IAgentBuildMessageContext {
-    
+    /**
+     * 当前运行的堆栈序号
+     */
+    public currentRunStackIndex: number = 0;
 
     /**
      * 智能体
