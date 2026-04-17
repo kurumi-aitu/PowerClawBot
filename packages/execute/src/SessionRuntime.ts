@@ -339,7 +339,7 @@ export class SessionRuntime implements ISessionRuntime {
             }
 
             // 创建工具结果消息
-            const toolMessage = new ToolResultMessage(toolCall.id, toolResult);
+            const toolMessage = new ToolResultMessage(toolCall.id, toolResult, true);
             agentContext.appendMessage(toolMessage);
         } catch (error : any) {
             // 处理时询问用户的异常
@@ -370,7 +370,7 @@ export class SessionRuntime implements ISessionRuntime {
             }
 
             // 创建错误消息
-            const toolMessage = new ToolResultMessage(toolCall.id, "Error: " + errorMessage);
+            const toolMessage = new ToolResultMessage(toolCall.id, "Error: " + errorMessage, false);
             agentContext.appendMessage(toolMessage);
 
             // 收集错误信息
@@ -388,7 +388,7 @@ export class SessionRuntime implements ISessionRuntime {
     private async handleAskForUserMessage(ask : AskForUserInputTerminate, agentContext : IAgentBuildMessageContext
         , stack : IWorkflowStack, toolCall : CallFunction
     ) {
-        const toolMessage = new ToolResultMessage(toolCall.id, '');
+        const toolMessage = new ToolResultMessage(toolCall.id, '', true);
         agentContext.appendMessage(toolMessage);
         // 推送"成功"事件
         await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.ToolCallSuccess>(
