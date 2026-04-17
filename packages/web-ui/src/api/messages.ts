@@ -1,5 +1,5 @@
 import api, { type ApiResponse } from './index.js';
-import { MessageRole } from '@xyxandwxx/common';
+import { MessageRole } from '@xyxandwxx/common/enums';
 
 /**
  * 消息列表响应
