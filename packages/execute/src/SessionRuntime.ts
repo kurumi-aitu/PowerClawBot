@@ -167,8 +167,8 @@ export class SessionRuntime implements ISessionRuntime {
             agentContext.currentRunStackIndex = stack.index;
             // 获取模型
             const model : IModel = standaloneService.get(modelId);
-            // 如果不是单纯的回复消息, 并且不是工具调用的回复
-            if(stack.action === WorkflowAction.runUser || (stack.action === WorkflowAction.runAgent && !stack.isStart)) {
+            // 如果不是单纯的回复消息, 并且不是工具调用的回复 (stack.isStart === false 是保证相同的堆栈消息再次进入的时候，只处理一次)
+            if((stack.action === WorkflowAction.runUser || stack.action === WorkflowAction.runAgent) && !stack.isStart) {
                 const workflowMessage = stack.message as any;
                 const newUserMessage = workflowMessage.message as string;
                 // this.logger?.debug(`[MessageEngineContext] 添加用户消息: ${newUserMessage}`);
