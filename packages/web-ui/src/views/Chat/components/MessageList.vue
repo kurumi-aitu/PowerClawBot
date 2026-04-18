@@ -131,16 +131,26 @@ const displayMessages = computed(() => {
         msg.content !== undefined
       ));
     }
-    allMsgs.sort((a, b) => {
+    // 按消息 id 去重，避免同一条消息在多个 agent 数组中重复出现
+    const seenIds = new Set<string>();
+    const uniqueMsgs = allMsgs.filter(msg => {
+      if (seenIds.has(msg.id)) {
+        return false;
+      }
+      seenIds.add(msg.id);
+      return true;
+    });
+    uniqueMsgs.sort((a, b) => {
       const timeA = a.timestamp;
       const timeB = b.timestamp;
       return timeA - timeB;
     });
-    return allMsgs;
+    return uniqueMsgs;
   } else {
-    // 单个 agent 模式：只显示该 agent 的消息（处理入口智能体映射）
+    // 单个 agent 模式：只显示该 agent 的消息（处理入口智能体映射），并按时间排序
     const actualAgent = getActualAgentName(props.currentAgent);
-    return props.messages[actualAgent] || [];
+    const agentMessages = props.messages[actualAgent] || [];
+    return [...agentMessages].sort((a, b) => a.timestamp - b.timestamp);
   }
 });
 
