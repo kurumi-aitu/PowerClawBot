@@ -28,6 +28,13 @@ export interface ISkill {
     prompt : string;
 
     /**
+     * 技能根目录
+     * 用于加载技能资源文件
+     * 例如：/skills/mySkill/
+     */
+    rootDir : string;
+
+    /**
      * 加载技能资源文件路径
      * @param path 资源路径
      */

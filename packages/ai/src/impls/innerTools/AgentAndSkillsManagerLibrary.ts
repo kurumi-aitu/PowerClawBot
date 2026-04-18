@@ -442,6 +442,7 @@ ${slicesForAnalysis}
                         describe,
                         prompt,
                         global: true,
+                        rootDir: '',
                         isEnabled,
                         loadResource: async (path: string) => {
                             throw new Error("新创建的技能不支持加载资源");
@@ -467,6 +468,52 @@ ${slicesForAnalysis}
                             isEnabled: createdSkill.isEnabled
                         }
                     };
+                }
+            ),
+
+            new AgentAndSkillsTool(
+                "appendToSkill",
+                "给指定技能追加脚本、资源等内容",
+                [
+                    { name: "skillName", type: "string", description: "技能名称，唯一标识符,只能包含中文（路径允许的中文）、字母、数字、下划线和横线", required: true },
+                    { name: "name", type: "string", description: "文件名称", required: true },
+                    { name: "type", type: "string", description: "要追加的内容，可以是脚本、资源等", required: true, enum: ["script", "resource"] },
+                    { name: "content", type: "string", description: "要追加的内容，可以是脚本内容、资源内容等", required: true }
+                ],
+                this,
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const skillName = args["skillName"]?.trim();
+                    const name = args["name"]?.trim();
+                    const type = args["type"]?.trim();
+                    const content = args["content"]?.trim();
+
+                    // 内容检测：必填字段验证
+                    if (!skillName) {
+                        throw new Error("技能名称(skillName)不能为空");
+                    }
+                    if (!name) {
+                        throw new Error("文件名称(name)不能为空");
+                    }
+                    if (!type) {
+                        throw new Error("要追加的内容(type)不能为空");
+                    }
+                    if (!content) {
+                        throw new Error("要追加的内容(content)不能为空");
+                    }
+
+                    // 检查技能是否存在
+                    const existingSkill = await this.skillManager.getSkill(skillName);
+                    if (!existingSkill) {
+                        throw new Error(`技能 '${skillName}' 不存在`);
+                    }
+                    
+                    if(type === "script") {
+                        existingSkill.loadScript(path.join(existingSkill.rootDir, 'scripts', name));
+                    } else if(type === "resource") {
+                        existingSkill.loadResource(path.join(existingSkill.rootDir, 'resources', name));
+                    } else {
+                        throw new Error(`未知的内容类型 '${type}'`);
+                    }
                 }
             ),
 
