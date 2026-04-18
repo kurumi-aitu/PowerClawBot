@@ -454,11 +454,11 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
             // 如果遇到 AssistantMessage，停止查找
             if (message.role === MessageRole.Assistant) {
                 break;
-            }
+            } 
 
             // 检查是否是 ToolResultMessage 且 toolCallId 匹配
-            if (message instanceof ToolResultMessage && message.callId === toolCallId) {
-                return message;
+            if (message.role === MessageRole.ToolResult && (message as any).callId === toolCallId) {
+                return message as ToolResultMessage;
             }
         }
 

@@ -86,6 +86,9 @@ export class SessionRuntime implements ISessionRuntime {
 
             let userMessage : string = this.context!.session!.newMessage;
             let current : IWorkflowStack | undefined = this.context!.peekAgentStack();
+            // if(current) {
+            //     this.logger?.debug(`[MessageEngineContext] 当前执行堆栈: ${JSON.stringify(current)}`);
+            // }
             // 如果执行堆栈为空，则创建初始堆栈
             if(this.context!.stack!.length == 0) {
                 this.context!.pushAgentActionStack(WorkflowAction.runUser, {
@@ -93,7 +96,7 @@ export class SessionRuntime implements ISessionRuntime {
                     agent: session.agentName,
                     fromStackIndex: 0
                 });
-            } else if(current && current.action === WorkflowAction.runUser) {
+            } else if(current && current.action === WorkflowAction.runAskUser) {
                 await this.handleStackForFunctionCall(this.context!.popAgentStack()!, this.context!, userMessage);
             }
 
@@ -138,10 +141,17 @@ export class SessionRuntime implements ISessionRuntime {
         const optionAgent = stack.action === WorkflowAction.runAgent ? (stack.message as WorkflowActionRunAgentMessage).fromAgent : (stack.message as WorkflowActionRunAskUserMessage).agent;
         const functionCallId = (stack.message as any).functionCallId;
         const fromAgentContext = await context.loadAgentContext(optionAgent!);
-        if(!fromAgentContext)return;
+        if(!fromAgentContext){
+            this.logger?.error(`[MessageEngineContext] 智能体 ${optionAgent} 不存在`);
+            return;
+        }
         const functionCallResult = await fromAgentContext.findToolResultMessage(functionCallId!);
-        if(functionCallResult)
+        if(functionCallResult){
             functionCallResult!.content = resultMessage;
+        } else {
+            this.logger?.error(`[MessageEngineContext] 未找到工具调用结果消息: ${functionCallId}`);
+            return;
+        }
     }
 
 
@@ -372,8 +382,8 @@ export class SessionRuntime implements ISessionRuntime {
     private async handleAskForUserMessage(ask : WorkflowActionRunAskUserMessage, agentContext : IAgentBuildMessageContext) {
         const askMessageContent = 
 `
-${ask.askMessage}
-${ask.items?.join("\n") || ""}
+${ask.askMessage}\n\n
+${ask.items?.join("\n\n") || ""}
 `;
         agentContext.appendMessage(new AskUserMessage(askMessageContent, agentContext.agent!.name));
         await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AskUserMessage>(
