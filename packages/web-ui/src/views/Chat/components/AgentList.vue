@@ -2,6 +2,10 @@
   <div class="agent-list">
     <div class="agent-list-header">
       <h3>{{ t('chat.conversations') }}</h3>
+      <el-button type="primary" size="small" @click="handleInviteAgent">
+        <el-icon><Plus /></el-icon>
+        邀请
+      </el-button>
     </div>
     <div class="agent-list-items">
       <!-- 群聊选项 -->
@@ -75,15 +79,57 @@
         </div>
       </div>
     </div>
+
+    <!-- 邀请智能体对话框 -->
+    <el-dialog v-model="inviteDialogVisible" title="邀请智能体" width="500px">
+      <el-form>
+        <el-form-item label="选择智能体">
+          <el-select
+            v-model="selectedInviteAgent"
+            placeholder="请选择要邀请的智能体"
+            style="width: 100%"
+            filterable
+          >
+            <el-option
+              v-for="agent in availableAgentsToInvite"
+              :key="agent.name"
+              :label="agent.name"
+              :value="agent.name"
+            >
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <AgentIcon
+                  :src="getAgentAvatarSrc(agent as any)"
+                  :text="getAgentAvatarText(agent as any)"
+                  :emoji="getAgentAvatarEmoji(agent as any)"
+                  size="small"
+                />
+                <span>{{ agent.name }}</span>
+              </div>
+            </el-option>
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="inviteDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="confirmInviteAgent" :disabled="!selectedInviteAgent">
+            确认邀请
+          </el-button>
+        </span>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { InfoFilled } from '@element-plus/icons-vue';
+import { InfoFilled, Plus } from '@element-plus/icons-vue';
+import { ElMessage } from 'element-plus';
 import type { HistoryMessage, Agent } from '@xyxandwxx/power-claw-gateway/data';
+import type { IAgent } from '@xyxandwxx/common';
 import AgentIcon from '../../../components/AgentIcon.vue';
+import { agentsApi } from '../../../api/agents.js';
 
 interface Props {
   agents: Agent[];
@@ -96,15 +142,29 @@ const props = defineProps<Props>();
 
 const emit = defineEmits<{
   selectAgent: [agent: string];
+  inviteAgent: [agentName: string];
 }>();
 
 const { t } = useI18n();
+
+// 邀请智能体对话框状态
+const inviteDialogVisible = ref(false);
+const selectedInviteAgent = ref<string>('');
+const allAvailableAgents = ref<IAgent[]>([]); // 所有可用的智能体列表
 
 /**
  * 过滤后的智能体列表（排除入口智能体，避免重复显示）
  */
 const filteredAgents = computed(() => {
   return (props.agents || []).filter(agent => agent && agent.name !== props.entryAgentName);
+});
+
+/**
+ * 可邀请的智能体列表（排除已经在聊天中的智能体）
+ */
+const availableAgentsToInvite = computed(() => {
+  const currentAgentNames = new Set((props.agents || []).map(a => a.name));
+  return allAvailableAgents.value.filter(agent => !currentAgentNames.has(agent.name));
 });
 
 // 群聊默认 SVG 图标
@@ -116,6 +176,48 @@ const entryAgentIconSvg = `<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org
 const selectAgent = (agent: string) => {
   emit('selectAgent', agent);
 };
+
+/**
+ * 打开邀请智能体对话框
+ */
+const handleInviteAgent = () => {
+  inviteDialogVisible.value = true;
+  selectedInviteAgent.value = '';
+};
+
+/**
+ * 确认邀请智能体
+ */
+const confirmInviteAgent = () => {
+  if (!selectedInviteAgent.value) {
+    ElMessage.warning('请选择要邀请的智能体');
+    return;
+  }
+
+  const agentName = selectedInviteAgent.value;
+  emit('inviteAgent', agentName);
+  inviteDialogVisible.value = false;
+  selectedInviteAgent.value = '';
+  ElMessage.success(`已邀请智能体：${agentName}`);
+};
+
+/**
+ * 加载所有可用的智能体列表
+ */
+const loadAllAgents = async () => {
+  try {
+    const response = await agentsApi.getAll();
+    if (response.success && response.data) {
+      allAvailableAgents.value = response.data;
+    }
+  } catch (error) {
+    console.error('[AgentList] Failed to load agents:', error);
+  }
+};
+
+onMounted(() => {
+  loadAllAgents();
+});
 
 /**
  * 根据名称从 agents 列表中查找智能体
@@ -304,6 +406,10 @@ const formatTime = (timestamp: number | string): string => {
   padding: 20px;
   border-bottom: 1px solid var(--el-border-color);
   flex-shrink: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
 }
 
 .agent-list-header h3 {
@@ -311,6 +417,7 @@ const formatTime = (timestamp: number | string): string => {
   font-size: 18px;
   font-weight: 600;
   color: var(--el-text-color-primary);
+  flex: 1;
 }
 
 .agent-list-items {

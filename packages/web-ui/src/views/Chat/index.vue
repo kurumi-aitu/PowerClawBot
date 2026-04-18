@@ -8,6 +8,7 @@
         :messages="chatStore.messages"
         :entry-agent-name="entryAgent"
         @select-agent="handleSelectAgent"
+        @invite-agent="handleInviteAgent"
       />
     </div>
 
@@ -152,8 +153,22 @@ const handleSelectAgent = (agent: string) => {
 };
 
 /**
+ * 邀请智能体加入聊天
+ */
+const handleInviteAgent = (agentName: string) => {
+  // 将智能体添加到 agents 列表
+  chatStore.addAgent({ name: agentName, description: '' });
+  // 切换到该智能体
+  selectedAgent.value = agentName;
+  // 滚动到底部
+  setTimeout(() => {
+    messageListRef.value?.scrollToBottom();
+  }, 100);
+};
+
+/**
  * 发送消息
- * 群聊模式发送到 main agent
+ * 群聊模式发送到用户绑定的 agent
  * 单 agent 模式发送到当前选中的 agent
  * 入口智能体模式发送到绑定的智能体
  */
@@ -169,8 +184,22 @@ const sendMessage = (content: string) => {
     return;
   }
 
-  // 传入入口智能体（用户绑定的智能体）作为消息路由参数
-  chatStore.sendMessage(content);
+  // 确定目标智能体
+  let targetAgent: string;
+
+  if (isGroupChat.value) {
+    // 群聊模式：使用用户绑定的智能体
+    targetAgent = entryAgent.value || 'main';
+  } else if (selectedAgent.value === 'entry-agent') {
+    // 入口智能体模式：使用用户绑定的智能体
+    targetAgent = entryAgent.value || 'main';
+  } else {
+    // 单智能体模式：使用选中的智能体
+    targetAgent = selectedAgent.value;
+  }
+
+  // 传入目标智能体作为消息路由参数
+  chatStore.sendMessage(content, [], targetAgent);
 };
 
 /**

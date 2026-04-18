@@ -702,9 +702,10 @@ export const useChatStore = defineStore('chat', () => {
      * 发送消息到指定的 agent
      * @param content 消息内容
      * @param documents 附加文档列表（暂未使用）
+     * @param targetAgent 目标智能体名称，如果未指定则使用默认智能体
      */
-    const sendMessage = async (content: string, documents: unknown[] = []) => {
-        const agent = getDefaultAgent();
+    const sendMessage = async (content: string, documents: unknown[] = [], targetAgent?: string) => {
+        const agent = targetAgent || getDefaultAgent();
         if (!isConnected.value || !isAuthenticated) {
             console.error('[Chat] Not connected or not authenticated');
             connectionError.value = '未连接或未认证，请先登录';
@@ -732,7 +733,7 @@ export const useChatStore = defineStore('chat', () => {
 
             await transport!.request('messageChannel/fromWebUserMessage', [content.trim(), agent]);
 
-            // console.log('[Chat] Message sent successfully');
+            // console.log('[Chat] Message sent successfully to agent:', agent);
         } catch (error) {
             console.error('[Chat] Failed to send message:', error);
             connectionError.value = '发送消息失败: ' + (error as Error).message;

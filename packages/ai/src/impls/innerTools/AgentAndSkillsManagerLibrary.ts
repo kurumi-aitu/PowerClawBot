@@ -402,7 +402,7 @@ ${slicesForAnalysis}
                 "createSkill",
                 "创建一个新的技能(Skill)，需要提供技能名称、描述和提示词等必要信息",
                 [
-                    { name: "name", type: "string", description: "技能名称，唯一标识符", required: true },
+                    { name: "name", type: "string", description: "技能名称，唯一标识符,只能包含中文（路径允许的中文）、字母、数字、下划线和横线", required: true },
                     { name: "describe", type: "string", description: "技能描述，说明技能的用途", required: true },
                     { name: "prompt", type: "string", description: "技能提示词，定义技能的行为和能力", required: true },
                     { name: "isEnabled", type: "boolean", description: "是否启用该技能，默认true", required: false }
@@ -425,9 +425,9 @@ ${slicesForAnalysis}
                         throw new Error("技能提示词(prompt)不能为空");
                     }
 
-                    // 名称格式验证：只允许字母、数字、下划线、中划线
-                    if (!/^[a-zA-Z0-9_-]+$/.test(name)) {
-                        throw new Error("技能名称只能包含字母、数字、下划线和横线");
+                    // 名称格式验证：只允许中文（路径允许的中文）、字母、数字、下划线和横线
+                    if (!/^[a-zA-Z0-9\u4e00-\u9fa5_-]+$/.test(name)) {
+                        throw new Error("技能名称只能包含中文（路径允许的中文）、字母、数字、下划线和横线");
                     }
 
                     // 检查技能是否已存在
@@ -475,7 +475,7 @@ ${slicesForAnalysis}
                 "createAgent",
                 "创建一个新的智能体(Agent)，需要提供智能体名称、描述和系统提示词等必要信息",
                 [
-                    { name: "name", type: "string", description: "智能体名称，唯一标识符", required: true },
+                    { name: "name", type: "string", description: "智能体名称，唯一标识符,只能包含中文（路径允许的中文）、字母、数字、下划线和横线", required: true },
                     { name: "describe", type: "string", description: "智能体描述，说明智能体的用途", required: true },
                     { name: "systemPrompt", type: "string", description: "系统提示词，定义智能体的角色和行为", required: true },
                     { name: "tools", type: "array", description: "智能体可调用的工具名称列表", required: false },
@@ -504,9 +504,9 @@ ${slicesForAnalysis}
                         throw new Error("系统提示词(systemPrompt)不能为空");
                     }
 
-                    // 名称格式验证：只允许字母、数字、下划线、中划线
-                    if (!/^[a-zA-Z0-9_-]+$/.test(name)) {
-                        throw new Error("智能体名称只能包含字母、数字、下划线和横线");
+                    // 名称格式验证：只允许中文（路径允许的中文）、字母、数字、下划线和横线
+                    if (!/^[a-zA-Z0-9\u4e00-\u9fa5_-]+$/.test(name)) {
+                        throw new Error("智能体名称只能包含中文（路径允许的中文）、字母、数字、下划线和横线");
                     }
 
                     // 检查智能体是否已存在
