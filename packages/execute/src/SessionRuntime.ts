@@ -1,5 +1,5 @@
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
-import { agentMemorySystemId, AskAgentMessage, AskUserMessage, AssistantMessage, BaseMessage, CallFunction, ChannelMessageType, commandMessageHandleId, ErrorMessage, IAgentBuildMessageContext, IAgentMemorySystem, IHandleCommandMessage, ILogger, IMessageOrientedMiddleware, IModel, ISessionRuntime, IWorkflowPromptContext, IWorkflowPromptContextManager, IWorkflowStack, loggerId, messageMiddlewareId, modelId, PowerClawConfig, powerClawConfigId, ToolResultMessage, truncateText, truncateValue, UserMessage, WorkflowAction, WorkflowActionRunAgentMessage, WorkflowActionRunAskUserMessage, WorkflowActionRunUserMessage, workflowPromptContextManagerId, WorkflowState } from "@xyxandwxx/common";
+import { agentMemorySystemId, AskAgentMessage, AskUserMessage, AssistantMessage, BaseMessage, CallFunction, ChannelMessageType, commandMessageHandleId, ErrorMessage, IAgentBuildMessageContext, IAgentMemorySystem, IHandleCommandMessage, ILogger, IMessageOrientedMiddleware, IModel, ISessionRuntime, IWorkflowPromptContext, IWorkflowPromptContextManager, IWorkflowStack, loggerId, messageMiddlewareId, modelId, PowerClawConfig, powerClawConfigId, ToolResultMessage, truncateText, truncateValue, UserAnswer, UserMessage, WorkflowAction, WorkflowActionRunAgentMessage, WorkflowActionRunAskUserMessage, WorkflowActionRunUserMessage, workflowPromptContextManagerId, WorkflowState } from "@xyxandwxx/common";
 
 /**
  * 会话运行时
@@ -75,20 +75,18 @@ export class SessionRuntime implements ISessionRuntime {
                 throw new Error(`会话 ${session.sessionId} 没有指定智能体名称`);
             }
 
+            let current : IWorkflowStack | undefined = this.context!.peekAgentStack();
             // 获取入口智能体上下文
-            const agentContext = await workflowContext.loadAgentContext(session.agentName);
+            let agentContext = await workflowContext.loadAgentContext(current ? current.message.agent : session.agentName);
 
             // 处理命令消息
             if(await this.handleCommandMessage(session.newMessage, agentContext)){
                 // 命令消息处理成功，结束会话
                 return;
             }
-
+            // 获取用户输入消息
             let userMessage : string = this.context!.session!.newMessage;
-            let current : IWorkflowStack | undefined = this.context!.peekAgentStack();
-            // if(current) {
-            //     this.logger?.debug(`[MessageEngineContext] 当前执行堆栈: ${JSON.stringify(current)}`);
-            // }
+
             // 如果执行堆栈为空，则创建初始堆栈
             if(this.context!.stack!.length == 0) {
                 this.context!.pushAgentActionStack(WorkflowAction.runUser, {
@@ -98,6 +96,11 @@ export class SessionRuntime implements ISessionRuntime {
                 });
             } else if(current && current.action === WorkflowAction.runAskUser) {
                 await this.handleStackForFunctionCall(this.context!.popAgentStack()!, this.context!, userMessage);
+                await agentContext.appendMessage(new UserAnswer(userMessage));
+                await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.UserAnswer>(this.sessionId!, ChannelMessageType.UserAnswer, {
+                    agentName: agentContext.agent!.name,
+                    userAnswer: userMessage,
+                });
             }
 
             // 启动或恢复消息池
@@ -107,7 +110,7 @@ export class SessionRuntime implements ISessionRuntime {
             while (this.state === WorkflowState.Running
                 && this.context!.stack.length > 0) {
                 let current = this.context!.peekAgentStack();
-                const agentContext = await this.context!.loadAgentContext(current?.message.agent);    
+                agentContext = await this.context!.loadAgentContext(current?.message.agent);    
                 if(!agentContext) {
                     throw new Error(`智能体 ${current?.message.agent} 不存在`);
                 }
