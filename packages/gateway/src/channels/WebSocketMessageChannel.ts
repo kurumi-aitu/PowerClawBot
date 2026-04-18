@@ -322,6 +322,15 @@ export class WebSocketMessageChannel implements IMessageChannel {
     }
 
     /**
+     * 发送用户回答智能体消息到前端
+     * @param agentName 智能体名称
+     * @param userAnswer 用户回答内容
+     */
+    public async userAnswer(agentName: string, userAnswer: string): Promise<void> {
+        await this.sendNotification('onWeb/userAnswer', agentName, userAnswer);
+    }
+
+    /**
      * 发送助手消息到前端
      * @param message 消息内容
      * @param agentName 智能体名称

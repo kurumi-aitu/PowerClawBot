@@ -302,6 +302,11 @@ ${data.items?.join("\n\n") || ""}
                 await channel.toolCallFailed(data.agentName, data.toolName, data.error);
                 break;
             }
+            case ChannelMessageType.UserAnswer: {
+                const data = event.data as ChannelMessageDataType[ChannelMessageType.UserAnswer];
+                await channel.userAnswer(data.agentName, data.userAnswer);
+                break;
+            }
         }
     }
 

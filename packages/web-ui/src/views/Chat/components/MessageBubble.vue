@@ -15,6 +15,11 @@
         <el-icon class="ask-user-icon"><QuestionFilled /></el-icon>
         <span>{{ senderName }}</span>
       </span>
+      <!-- 用户回答消息：特殊样式展示 -->
+      <span v-else-if="message.role === MessageRole.UserAnswer" class="message-sender user-answer-sender">
+        <el-icon class="user-answer-icon"><Check /></el-icon>
+        <span>用户回答 → {{ message.agent }}</span>
+      </span>
       <!-- 普通消息：直接显示名称 -->
       <span v-else class="message-sender">{{ senderName }}</span>
       <span class="message-time">{{ formatTime(message.timestamp) }}</span>
@@ -72,7 +77,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Tools, Loading, CircleCheck, CircleClose, QuestionFilled } from '@element-plus/icons-vue';
+import { Tools, Loading, CircleCheck, CircleClose, QuestionFilled, Check } from '@element-plus/icons-vue';
 import MarkdownIt from 'markdown-it';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import type { HistoryMessage } from '@xyxandwxx/power-claw-gateway/data';
@@ -103,6 +108,8 @@ const bubbleClass = computed(() => {
     return 'assistant';
   } else if (props.message.role === MessageRole.AskUser) {
     return 'ask-user';
+  } else if (props.message.role === MessageRole.UserAnswer) {
+    return 'user-answer';
   } else if (props.message.role === MessageRole.Error) {
     return 'error';
   }
@@ -189,6 +196,17 @@ const formatToolArgs = (args: string) => {
   max-width: 85%;
 }
 
+/* User Answer Message */
+.message-bubble.user-answer {
+  background: linear-gradient(135deg, var(--el-color-success-light-8) 0%, var(--el-color-success-light-9) 100%);
+  color: var(--el-color-success-dark-2);
+  border: 2px solid var(--el-color-success);
+  border-bottom-left-radius: 2px;
+  border-bottom-right-radius: 2px;
+  align-self: center;
+  max-width: 85%;
+}
+
 /* Message Header */
 .message-header {
   display: flex;
@@ -250,6 +268,20 @@ const formatToolArgs = (args: string) => {
 .ask-user-icon {
   font-size: 16px;
   color: var(--el-color-warning);
+}
+
+/* 用户回答消息发送者 */
+.message-sender.user-answer-sender {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.user-answer-icon {
+  font-size: 16px;
+  color: var(--el-color-success);
 }
 
 /* 箭头 */

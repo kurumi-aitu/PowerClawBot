@@ -267,6 +267,20 @@ export const useChatStore = defineStore('chat', () => {
             addAgent({ name: agentName, description: '' });
         });
 
+        // 处理用户回答智能体消息
+        transport.registerHandleMethod('onWeb/userAnswer', (agentName: string, userAnswer: string) => {
+            console.log('[Chat] UserAnswer to', agentName, userAnswer);
+            const userAnswerMessage: HistoryMessage = {
+                id: `${sessionId.value}-${Date.now()}-user-answer`,
+                role: MessageRole.UserAnswer,
+                content: userAnswer,
+                agent: agentName,
+                timestamp: Date.now()
+            };
+            addMessage(userAnswerMessage);
+            addAgent({ name: agentName, description: '' });
+        });
+
         // 处理助手消息（流式接收）
         transport.registerHandleMethod('onWeb/assistantMessage', (message: string, agentName: string) => {
             // console.log('[Chat] Assistant message chunk:', message);

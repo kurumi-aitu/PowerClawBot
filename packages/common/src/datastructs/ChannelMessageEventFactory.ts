@@ -158,6 +158,20 @@ export interface AskAgentMessageEventData {
 }
 
 /**
+ * 用户回答事件数据
+ */
+export interface UserAnswerEventData {
+    /**
+     * 智能体名称
+     */
+    agentName: string;
+    /**
+     * 用户回答内容
+     */
+    userAnswer: string;
+}
+
+/**
  * 通道消息事件数据类型映射
  * 键为消息类型，值为对应事件数据类型
  */
@@ -173,6 +187,7 @@ export interface ChannelMessageDataType {
     [ChannelMessageType.ToolCallFailed]: ToolCallFailedEventData;
     [ChannelMessageType.AskUserMessage]: WorkflowActionRunAskUserMessage;
     [ChannelMessageType.AskAgentMessage]: AskAgentMessageEventData;
+    [ChannelMessageType.UserAnswer]: UserAnswerEventData;
 }
 
 /**
@@ -200,7 +215,8 @@ export interface ChannelMessageEvent {
         | ToolCallSuccessEventData
         | ToolCallFailedEventData
         | WorkflowActionRunAskUserMessage
-        | AskAgentMessageEventData;
+        | AskAgentMessageEventData
+        | UserAnswerEventData;
 }
 
 

@@ -38,6 +38,13 @@ export interface IMessageChannel {
     askUserMessage(message: String, agentName: string): Promise<void>;
 
     /**
+     * 发送一条用户回答智能体的消息
+     * @param agentName 智能体名称
+     * @param userAnswer 用户回答内容
+     */
+    userAnswer(agentName: string, userAnswer: string): Promise<void>;
+
+    /**
      * 发送一条消息
      * @param message 消息内容
      * @param agentName 智能体名称

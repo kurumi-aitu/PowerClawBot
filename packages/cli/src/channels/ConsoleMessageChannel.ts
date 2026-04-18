@@ -173,6 +173,17 @@ export class ConsoleMessageChannel implements IMessageChannel {
     }
 
     /**
+     * 发送一条用户回答智能体的消息
+     * @param agentName 智能体名称
+     * @param userAnswer 用户回答内容
+     */
+    public async userAnswer(agentName: string, userAnswer: string): Promise<void> {
+        process.stdout.write(chalk.green(`\n[用户回答 -> ${agentName}] `));
+        process.stdout.write(userAnswer);
+        process.stdout.write('\n\n');
+    }
+
+    /**
      * 发送一条助手消息（流式）
      * @param content 消息内容（markdown 格式）
      * @param agentName 智能体名称
