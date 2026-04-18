@@ -15,6 +15,12 @@ import {
 interface MessagePoolState {
     /** 注册的消息通道集合 */
     channels: Set<IMessageChannel>;
+    /** 消息队列 */
+    messageQueue: ChannelMessageEvent[];
+    /** 消费线程运行标志 */
+    isRunning: boolean;
+    /** 消费线程 Promise */
+    consumerThread: Promise<void> | null;
     /** 操作锁，保证线程安全 */
     lock: Promise<void>;
 }
@@ -26,13 +32,16 @@ interface MessagePoolState {
  * 核心特性：
  * - 针对每个 sessionId 维护一个消息池
  * - 支持注册多个 IMessageChannel 实例
- * - 消息实时分发给所有注册的通道
- * - 不维护消息历史记录
+ * - 基于生产者-消费者模型：sendMessageEvent 生产消息，独立线程消费并分发
+ * - 消息队列最多保存 50 条消息，超过则移除最旧消息
  * - 线程安全的操作保护
+ * - 消息池销毁时自动清理消费线程
  */
 export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
     /** 会话消息池映射表 */
     private sessions: Map<string, MessagePoolState> = new Map();
+    /** 消息队列最大长度 */
+    private readonly MAX_QUEUE_SIZE = 50;
 
     /**
      * 获取或创建会话消息池（带线程安全保护）
@@ -44,9 +53,14 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
         if (!pool) {
             pool = {
                 channels: new Set<IMessageChannel>(),
+                messageQueue: [],
+                isRunning: true,
+                consumerThread: null,
                 lock: Promise.resolve(),
             };
             this.sessions.set(sessionId, pool);
+            // 启动消费线程
+            pool.consumerThread = this.startConsumerThread(sessionId, pool);
         }
         return pool;
     }
@@ -73,6 +87,45 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
         } finally {
             // 释放锁
             resolveLock!();
+        }
+    }
+
+    /**
+     * 启动消费线程
+     * 独立线程循环从消息队列中取出消息并分发给所有注册的通道
+     * @param sessionId 会话 ID
+     * @param pool 消息池状态
+     */
+    private async startConsumerThread(sessionId: string, pool: MessagePoolState): Promise<void> {
+        while (pool.isRunning) {
+            try {
+                // 等待一小段时间，避免空转消耗CPU
+                await new Promise((resolve) => setTimeout(resolve, 10));
+
+                // 检查队列是否有消息
+                let event: ChannelMessageEvent | undefined;
+
+                await this.withLock(pool, async () => {
+                    if (pool.messageQueue.length > 0) {
+                        event = pool.messageQueue.shift();
+                    }
+                });
+
+                // 如果有消息，分发给所有通道
+                if (event) {
+                    const channels = Array.from(pool.channels);
+                    if (channels.length > 0) {
+                        const dispatchPromises = channels.map((channel) =>
+                            this.dispatchEvent(channel, event!).catch((error) => {
+                                console.error(`Failed to dispatch message to channel:`, error);
+                            })
+                        );
+                        await Promise.all(dispatchPromises);
+                    }
+                }
+            } catch (error) {
+                console.error(`Consumer thread error for session ${sessionId}:`, error);
+            }
         }
     }
 
@@ -114,10 +167,11 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
     }
 
     /**
-     * 向指定会话发送消息事件（线程安全）
-     * 消息会实时分发给所有注册的 IMessageChannel 实例
-     * 如果没有注册的通道，消息将被直接丢弃
+     * 向指定会话发送消息事件（生产者）
+     * 将消息加入到消息队列中，由消费线程负责分发
+     * 如果队列已满，移除最旧的消息
      * @param sessionId 会话 ID
+     * @param type 消息类型
      * @param messageEvent 消息事件对象
      */
     async sendMessageEvent<T extends ChannelMessageType>(
@@ -125,28 +179,22 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
         type: T,
         messageEvent: ChannelMessageDataType[T]
     ): Promise<void> {
-        const pool = this.sessions.get(sessionId);
+        // 获取或创建消息池（会自动启动消费线程）
+        const pool = this.getOrCreatePool(sessionId);
 
-        // 如果会话不存在或没有注册的通道，直接丢弃消息
-        if (!pool || pool.channels.size === 0) {
-            return;
-        }
         const event: ChannelMessageEvent = {
             type,
             timestamp: Date.now(),
             data: messageEvent as ChannelMessageEvent["data"],
         };
 
-        // 带锁地分发消息到所有注册的通道
+        // 将消息加入队列
         await this.withLock(pool, async () => {
-            // 并行分发消息到所有通道
-            const dispatchPromises = Array.from(pool.channels).map((channel) =>
-                this.dispatchEvent(channel, event).catch((error) => {
-                    console.error(`Failed to dispatch message to channel:`, error);
-                })
-            );
-
-            await Promise.all(dispatchPromises);
+            // 如果队列已满，移除最旧的消息
+            if (pool.messageQueue.length >= this.MAX_QUEUE_SIZE) {
+                pool.messageQueue.shift();
+            }
+            pool.messageQueue.push(event);
         });
     }
 
@@ -217,8 +265,8 @@ ${data.items?.join("\n\n") || ""}
     }
 
     /**
-     * 清理指定会话的消息池（线程安全） 
-     * 注销所有已注册的通道并移除会话
+     * 清理指定会话的消息池（线程安全）
+     * 停止消费线程，注销所有已注册的通道并移除会话
      * @param sessionId 会话 ID
      */
     public async clearSessionMessages(sessionId: string): Promise<void> {
@@ -227,8 +275,19 @@ ${data.items?.join("\n\n") || ""}
             return;
         }
 
+        // 停止消费线程
+        pool.isRunning = false;
+
+        // 等待消费线程结束
+        if (pool.consumerThread) {
+            await pool.consumerThread.catch((error) => {
+                console.error(`Error waiting for consumer thread to stop:`, error);
+            });
+        }
+
         await this.withLock(pool, async () => {
             pool.channels.clear();
+            pool.messageQueue = [];
         });
 
         // 移除会话
