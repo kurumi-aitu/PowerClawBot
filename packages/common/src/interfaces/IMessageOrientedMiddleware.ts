@@ -33,6 +33,13 @@ export interface IMessageOrientedMiddleware {
     sendMessageEvent<T extends ChannelMessageType>(sessionId: string, type: T, messageEvent: ChannelMessageDataType[T]): Promise<void>;
 
     /**
+     * 启动或恢复会话消息池
+     * 如果消息池存在且已标记停止，则清除停止信号；如果不存在则创建新的
+     * @param sessionId 会话 ID
+     */
+    startSession(sessionId: string): Promise<void>;
+
+    /**
      * 清理指定会话的消息历史
      * @param sessionId 会话 ID
      */

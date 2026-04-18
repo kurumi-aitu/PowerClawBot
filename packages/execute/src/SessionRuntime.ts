@@ -100,6 +100,9 @@ export class SessionRuntime implements ISessionRuntime {
                 await this.handleStackForFunctionCall(this.context!.popAgentStack()!, this.context!, userMessage);
             }
 
+            // 启动或恢复消息池
+            await this.messageMiddleware?.startSession(this.sessionId!);
+
             // 执行总体循环
             while (this.state === WorkflowState.Running
                 && this.context!.stack.length > 0) {

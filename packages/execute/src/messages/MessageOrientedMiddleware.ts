@@ -19,6 +19,8 @@ interface MessagePoolState {
     messageQueue: ChannelMessageEvent[];
     /** 消费线程运行标志 */
     isRunning: boolean;
+    /** 停止信号：true表示收到停止请求，但可能还在分发消息 */
+    shouldStop: boolean;
     /** 消费线程 Promise */
     consumerThread: Promise<void> | null;
     /** 操作锁，保证线程安全 */
@@ -55,6 +57,7 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
                 channels: new Set<IMessageChannel>(),
                 messageQueue: [],
                 isRunning: true,
+                shouldStop: false,
                 consumerThread: null,
                 lock: Promise.resolve(),
             };
@@ -63,6 +66,25 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
             pool.consumerThread = this.startConsumerThread(sessionId, pool);
         }
         return pool;
+    }
+
+    /**
+     * 启动或恢复会话消息池
+     * 如果消息池存在且已标记停止，则清除停止信号；如果不存在则创建新的
+     * @param sessionId 会话 ID
+     */
+    async startSession(sessionId: string): Promise<void> {
+        let pool = this.sessions.get(sessionId);
+
+        if (pool) {
+            // 如果消息池已存在，清除停止信号
+            await this.withLock(pool, async () => {
+                pool!.shouldStop = false;
+            });
+        } else {
+            // 如果不存在，创建新的消息池
+            this.getOrCreatePool(sessionId);
+        }
     }
 
     /**
@@ -102,26 +124,45 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
                 // 等待一小段时间，避免空转消耗CPU
                 await new Promise((resolve) => setTimeout(resolve, 10));
 
-                // 检查队列是否有消息
+                let shouldCleanup = false;
                 let event: ChannelMessageEvent | undefined;
 
                 await this.withLock(pool, async () => {
+                    // 检查是否应该清理消息池
+                    // 条件：收到停止信号 && 没有注册的通道 && 队列为空
+                    if (pool.shouldStop && pool.channels.size === 0 && pool.messageQueue.length === 0) {
+                        shouldCleanup = true;
+                        pool.isRunning = false;
+                        return;
+                    }
+
+                    // 如果没有注册的通道，不分发消息但继续运行（等待重新注册或停止）
+                    if (pool.channels.size === 0) {
+                        return;
+                    }
+
+                    // 从队列中取出消息
                     if (pool.messageQueue.length > 0) {
                         event = pool.messageQueue.shift();
                     }
                 });
 
-                // 如果有消息，分发给所有通道
+                // 如果需要清理，从缓存中移除消息池
+                if (shouldCleanup) {
+                    this.sessions.delete(sessionId);
+                    console.log(`[MessageOrientedMiddleware] Session ${sessionId} pool cleaned up`);
+                    break;
+                }
+
+                // 如果有消息且有通道，分发给所有通道
                 if (event) {
                     const channels = Array.from(pool.channels);
-                    if (channels.length > 0) {
-                        const dispatchPromises = channels.map((channel) =>
-                            this.dispatchEvent(channel, event!).catch((error) => {
-                                console.error(`Failed to dispatch message to channel:`, error);
-                            })
-                        );
-                        await Promise.all(dispatchPromises);
-                    }
+                    const dispatchPromises = channels.map((channel) =>
+                        this.dispatchEvent(channel, event!).catch((error) => {
+                            console.error(`Failed to dispatch message to channel:`, error);
+                        })
+                    );
+                    await Promise.all(dispatchPromises);
                 }
             } catch (error) {
                 console.error(`Consumer thread error for session ${sessionId}:`, error);
@@ -265,8 +306,8 @@ ${data.items?.join("\n\n") || ""}
     }
 
     /**
-     * 清理指定会话的消息池（线程安全）
-     * 停止消费线程，注销所有已注册的通道并移除会话
+     * 清理指定会话的消息池（优雅关闭）
+     * 发送停止信号，消费线程会在队列清空且无通道注册时自动清理
      * @param sessionId 会话 ID
      */
     public async clearSessionMessages(sessionId: string): Promise<void> {
@@ -275,23 +316,12 @@ ${data.items?.join("\n\n") || ""}
             return;
         }
 
-        // 停止消费线程
-        pool.isRunning = false;
-
-        // 等待消费线程结束
-        if (pool.consumerThread) {
-            await pool.consumerThread.catch((error) => {
-                console.error(`Error waiting for consumer thread to stop:`, error);
-            });
-        }
-
+        // 设置停止信号
         await this.withLock(pool, async () => {
-            pool.channels.clear();
-            pool.messageQueue = [];
+            pool.shouldStop = true;
         });
 
-        // 移除会话
-        this.sessions.delete(sessionId);
+        console.log(`[MessageOrientedMiddleware] Session ${sessionId} received stop signal`);
     }
 
     /**
