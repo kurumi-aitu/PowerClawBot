@@ -94,10 +94,6 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
      * 特殊工具：加载智能体记忆缓存索引
      */
     public loadMemoryIndex : ITools;
-    /**
-     * 特殊工具：询问用户问题
-     */
-    public askUserQuestion: ITools;
 
     constructor(
         private skillManager: ISkillManager,
@@ -116,7 +112,6 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
         this.saveToMemory = specialTools.saveToMemory;
         this.loadMemoryIndex = specialTools.loadMemoryIndex;
         this.unloadSkill = specialTools.unloadSkill;
-        this.askUserQuestion = specialTools.askUserQuestion;
         this.tools = this.initializeTools();
     }
 
@@ -153,27 +148,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 }
             ),
 
-            askUserQuestion: new AgentAndSkillsTool(
-                "askUserQuestion",
-                "询问用户一些问题，等待用户根据问题提供反馈",
-                [
-                    { name: "question", type: "string", description: "要询问用户的问题", required: true },
-                    { name: 'items', type: "array", description: "提供给用户选择的方案/选项列表，或者给用户提供信息列表", required: false }
-                ],
-                this,
-                async (context: ToolCallContext, args: Record<string, any>) => {
-                    const question = args["question"];
-                    const items = args["items"];
-                    context.context.workflowPromptContext!.pushAgentActionStack(WorkflowAction.runAskUser, {
-                        askMessage: question,
-                        items,
-                        agent: context.context.agent!.name,
-                        functionCallId: context.toolCallId,
-                        fromStackIndex: context.context.currentRunStackIndex
-                    });
-                    return true;
-                }
-            ),
+            
 
             // 加载技能工具
             loadSkill: new AgentAndSkillsTool(
@@ -401,6 +376,27 @@ ${slicesForAnalysis}
      */
     private initializeTools(): ITools[] {
         return [
+            new AgentAndSkillsTool(
+                "askUserQuestion",
+                "询问用户一些问题，等待用户根据问题提供反馈",
+                [
+                    { name: "question", type: "string", description: "要询问用户的问题", required: true },
+                    { name: 'items', type: "array", description: "提供给用户选择的方案/选项列表，或者给用户提供信息列表", required: false }
+                ],
+                this,
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const question = args["question"];
+                    const items = args["items"];
+                    context.context.workflowPromptContext!.pushAgentActionStack(WorkflowAction.runAskUser, {
+                        askMessage: question,
+                        items,
+                        agent: context.context.agent!.name,
+                        functionCallId: context.toolCallId,
+                        fromStackIndex: context.context.currentRunStackIndex
+                    });
+                    return true;
+                }
+            ),
             // 创建技能工具
             new AgentAndSkillsTool(
                 "createSkill",

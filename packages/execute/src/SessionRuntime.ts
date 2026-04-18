@@ -112,7 +112,7 @@ export class SessionRuntime implements ISessionRuntime {
                 // 如果需要询问用户则先退出
                 if(current && current.action === WorkflowAction.runAskUser) {
                     // 处理用户询问消息
-                    this.handleAskForUserMessage(current.message as WorkflowActionRunAskUserMessage, agentContext);
+                    await this.handleAskForUserMessage(current.message as WorkflowActionRunAskUserMessage, agentContext);
                     break;
                 }
             }
@@ -200,6 +200,11 @@ export class SessionRuntime implements ISessionRuntime {
                 await this.agentMemorySystem!.autoAgentMemoryAfterMessage(agentContext);
                 // 如果没有工具调用，结束对话循环 // 如果有询问用户数据，则需要保留当前堆栈进行回退
                 if (!hasToolCalls) {
+                    break;
+                }
+                // 如果出现不是当前堆栈的动作，则先退出当前的执行堆栈
+                const current = this.context!.peekAgentStack();
+                if(current && current.index !== stack.index) {
                     break;
                 }
             }
@@ -365,7 +370,12 @@ export class SessionRuntime implements ISessionRuntime {
      * @param toolCall 工具调用
      */
     private async handleAskForUserMessage(ask : WorkflowActionRunAskUserMessage, agentContext : IAgentBuildMessageContext) {
-        agentContext.appendMessage(new AskUserMessage(ask.askMessage, agentContext.agent!.name));
+        const askMessageContent = 
+`
+${ask.askMessage}
+${ask.items?.join("\n") || ""}
+`;
+        agentContext.appendMessage(new AskUserMessage(askMessageContent, agentContext.agent!.name));
         await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AskUserMessage>(
             this.sessionId!,
             ChannelMessageType.AskUserMessage,
