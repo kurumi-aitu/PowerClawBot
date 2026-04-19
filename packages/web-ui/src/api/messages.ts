@@ -1,3 +1,4 @@
+import type { WorkflowContextHistoryHeader } from '@xyxandwxx/common';
 import api, { type ApiResponse } from './index.js';
 import type { HistoryMessage, SessionOverview } from '@xyxandwxx/power-claw-gateway/data';
 
@@ -16,15 +17,6 @@ export interface MessagesResponse {
         offset: number;
         hasMore: boolean;
     };
-}
-
-/**
- * 会话历史响应
- */
-export interface SessionHistoryResponse {
-    sessionId: string;
-    username: string;
-    timestamp: number;
 }
 
 export const messagesApi = {
@@ -51,5 +43,5 @@ export const messagesApi = {
      * 获取用户的会话历史列表
      * @returns 会话历史列表
      */
-    getHistorySessions: () => api.get<any, ApiResponse<SessionHistoryResponse[]>>('/messages/history/sessions')
+    getHistorySessions: () => api.get<any, ApiResponse<WorkflowContextHistoryHeader[]>>('/messages/history/sessions')
 };

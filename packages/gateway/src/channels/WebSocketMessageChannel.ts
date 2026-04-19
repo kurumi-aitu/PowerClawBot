@@ -451,24 +451,24 @@ export class WebSocketMessageChannel implements IMessageChannel {
      */
     public async switchToHistory(targetSessionId: string): Promise<{ success: boolean; message?: string; sessionId?: string }> {
         if (!this.user) {
-            this.logger?.warn('[WebSocketChannel] Switch to history before authentication');
+            this.logger?.warn('[WebSocketChannel] 切换到历史会话前未认证');
             return { success: false, message: '未认证' };
         }
 
         if (!targetSessionId) {
-            this.logger?.warn('[WebSocketChannel] Target sessionId is required');
+            this.logger?.warn('[WebSocketChannel] 目标会话ID不能为空');
             return { success: false, message: '目标会话ID不能为空' };
         }
 
         try {
             const oldSessionId = this.sessionId || '';
 
-            this.logger?.info(`[WebSocketChannel] Switching session from ${oldSessionId} to ${targetSessionId} for user: ${this.user.username}`);
+            this.logger?.info(`[WebSocketChannel] 切换会话 ${oldSessionId} 到 ${targetSessionId} 为用户 ${this.user.username}`);    
 
             // 验证目标会话是否存在
             const targetContext = await this.contextManager.getContext(targetSessionId);
             if (!targetContext) {
-                this.logger?.warn(`[WebSocketChannel] Target session not found: ${targetSessionId}`);
+                this.logger?.warn(`[WebSocketChannel] 目标会话不存在: ${targetSessionId}`);
                 return {
                     success: false,
                     message: '目标会话不存在'
@@ -478,7 +478,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
             // 验证目标会话是否属于当前用户
             const targetUsername = targetContext.username || this.extractUsernameFromSessionId(targetSessionId);
             if (targetUsername !== this.user.username) {
-                this.logger?.warn(`[WebSocketChannel] User ${this.user.username} attempted to switch to session ${targetSessionId} owned by ${targetUsername}`);
+                this.logger?.warn(`[WebSocketChannel] 用户 ${this.user.username} 尝试切换会话 ${targetSessionId}，但该会话属于 ${targetUsername}`);
                 return {
                     success: false,
                     message: '无权访问该会话'
@@ -488,7 +488,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
             // 注销旧会话的消息通道
             if (oldSessionId) {
                 await this.messageMiddleware.unregisterMessageChannel(oldSessionId);
-                this.logger?.debug(`[WebSocketChannel] Unregistered message channel for old session: ${oldSessionId}`);
+                this.logger?.debug(`[WebSocketChannel] 注销旧会话的消息通道: ${oldSessionId}`);
             }
 
             // 更新当前 sessionId
@@ -496,7 +496,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
             // 注册新会话的消息通道
             await this.messageMiddleware.registerMessageChannel(this.sessionId, this);
-            this.logger?.info(`[WebSocketChannel] Registered message channel for new session: ${this.sessionId}`);
+            this.logger?.info(`[WebSocketChannel] 注册新会话的消息通道: ${this.sessionId}`);
 
             return {
                 success: true,
@@ -505,7 +505,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
             };
 
         } catch (error) {
-            this.logger?.error(`[WebSocketChannel] Failed to switch to history session:`, error);
+            this.logger?.error(`[WebSocketChannel] 切换到历史会话失败:`, error);
             return {
                 success: false,
                 message: '切换会话失败: ' + (error instanceof Error ? error.message : String(error))

@@ -704,7 +704,7 @@ export const useChatStore = defineStore('chat', () => {
                 console.error('[Chat] Authentication failed:', result.code, result.message);
             }
         } catch (error) {
-            console.error('[Chat] Authentication error:', error);
+            console.error('[Chat] 认证错误:', error);
             authErrorCode.value = 'AUTH_FAILED';
             connectionError.value = '认证错误: ' + (error as Error).message;
         }

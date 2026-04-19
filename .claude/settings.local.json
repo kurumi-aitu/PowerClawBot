@@ -119,7 +119,8 @@
       "Bash(pnpm --filter @xyxandwxx/web-ui type-check)",
       "Bash(pnpm --filter @xyxandwxx/web-ui build)",
       "Bash(pnpm:*)",
-      "Bash(git stash:*)"
+      "Bash(git stash:*)",
+      "Bash(git restore:*)"
     ]
   }
 }

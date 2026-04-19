@@ -471,7 +471,7 @@ const switchToSession = async (sessionId: string) => {
   }
 
   try {
-    const response = await transport.request('messageChannel/switchToHistory', [sessionId]);
+    const response = await transport.request<{ success: boolean; message?: string; sessionId?: string }>('messageChannel/switchToHistory', [sessionId]);
     if (response.success) {
       ElMessage.success(t('chat.switch_session_success'));
       emit('switchSession', sessionId);
@@ -479,7 +479,7 @@ const switchToSession = async (sessionId: string) => {
       ElMessage.warning(t('chat.switch_session_failed') + ': ' + (response.message || ''));
     }
   } catch (error) {
-    console.error('[AgentList] Failed to switch session:', error);
+    console.error('[AgentList] 切换会话失败:', error);
     ElMessage.error(t('chat.switch_session_failed'));
   }
 };
