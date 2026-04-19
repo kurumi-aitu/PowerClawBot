@@ -83,6 +83,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
             }   
         };
         this.accessToken = token;
+        this.transport.start();
     }
 
     // ==================== Transport 方法注册 ====================
@@ -183,15 +184,15 @@ export class WebSocketMessageChannel implements IMessageChannel {
             return {
                 success: true,
                 sessionId: this.sessionId,
-                message: 'New session created successfully'
+                message: '新的会话已成功创建'
             };
 
         } catch (error) {
-            this.logger?.error('[WebSocketChannel] Failed to start new session:', error);
+            this.logger?.error(`[WebSocketChannel] ${this.id} 创建新会话失败:`, error);
             return {
                 success: false,
                 sessionId: this.sessionId || '',
-                message: 'Failed to start new session: ' + (error instanceof Error ? error.message : String(error))
+                message: '创建新会话失败: ' + (error instanceof Error ? error.message : String(error))
             };
         }
     }
@@ -284,7 +285,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
      * 启动消息通道
      */
     public async startChannel(): Promise<void> {
-        await this.transport.start();
+        
     }
 
     /**
