@@ -1,6 +1,7 @@
 import type { WorkflowContextHistoryHeader } from '@xyxandwxx/common';
-import api, { type ApiResponse } from './index.js';
-import type { HistoryMessage, SessionOverview } from '@xyxandwxx/power-claw-gateway/data';
+import { getApiInstance } from '../client.js';
+import type { ApiResponse } from '../client.js';
+import type { SessionOverview, HistoryMessage } from '../types/gateway.js';
 
 /**
  * 消息列表响应
@@ -30,18 +31,20 @@ export const messagesApi = {
         limit?: number;
         offset?: number;
         beforeTimestamp?: number;
-    }) => api.get<any, ApiResponse<MessagesResponse>>(`/messages/${sessionId}`, { params }),
+    }) => getApiInstance().get<any, ApiResponse<MessagesResponse>>(`/messages/${sessionId}`, { params }),
 
     /**
      * 获取会话概览数据
      * @param sessionId 会话ID
      * @returns 会话概览
      */
-    getSessionOverview: (sessionId: string) => api.get<any, ApiResponse<SessionOverview>>(`/messages/${sessionId}/overview`),
+    getSessionOverview: (sessionId: string) =>
+        getApiInstance().get<any, ApiResponse<SessionOverview>>(`/messages/${sessionId}/overview`),
 
     /**
      * 获取用户的会话历史列表
      * @returns 会话历史列表
      */
-    getHistorySessions: () => api.get<any, ApiResponse<WorkflowContextHistoryHeader[]>>('/messages/history/sessions')
+    getHistorySessions: () =>
+        getApiInstance().get<any, ApiResponse<WorkflowContextHistoryHeader[]>>('/messages/history/sessions')
 };

@@ -593,11 +593,11 @@ import {
   Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Reading, Search,
   FolderAdd, ArrowRight, More, Close
 } from '@element-plus/icons-vue';
-import { agentsApi, agentGroupsApi } from '../../api/agents.js';
-import { skillsApi } from '../../api/skills.js';
-import { toolsApi } from '../../api/tools.js';
-import { configApi } from '../../api/config.js';
-import { knowledgeApi } from '../../api/knowledge.js';
+import { agentsApi, agentGroupsApi } from '../../api/index.js';
+import { skillsApi } from '../../api/index.js';
+import { toolsApi } from '../../api/index.js';
+import { configApi } from '../../api/index.js';
+import { knowledgeApi } from '../../api/index.js';
 import type { IAgent, IAgentManager, ISkill, ISkillManager, ITools, IToolsManager, UseModelContext, IKnowledgeMate, AgentGroup } from '@xyxandwxx/common';
 import AgentIcon from '../../components/AgentIcon.vue';
 import ConfigCard from '../../components/ConfigCard.vue';

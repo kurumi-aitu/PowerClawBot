@@ -77,7 +77,7 @@ import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
 import { Tools, VideoPlay } from '@element-plus/icons-vue';
-import { toolsApi } from '../../api/tools.js';
+import { toolsApi } from '../../api/index.js';
 import type { ITools } from '@xyxandwxx/common';
 import TestToolDialog from './components/TestToolDialog.vue';
 

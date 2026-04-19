@@ -3,9 +3,9 @@ import { ref, computed } from 'vue';
 import { useUserStore } from './user.js';
 import { WebSocketTransport } from '@xyxandwxx/transport';
 import { SERVER_CONFIG } from '../config/index.js';
-import { messagesApi } from '../api/messages.js';
+import { messagesApi } from '../api/index.js';
 import { MessageRole } from '@xyxandwxx/common/enums';
-import type { HistoryMessage, Agent, SessionOverview } from '@xyxandwxx/power-claw-gateway/data';
+import type { HistoryMessage, Agent, SessionOverview } from '@xyxandwxx/api-gateway';
 
 // ==================== 类型定义 ====================
 

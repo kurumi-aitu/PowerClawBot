@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router';
 import MainLayout from './layouts/MainLayout.vue';
 import { useChatStore } from './stores/chat.js';
 import { useUserStore } from './stores/user.js';
-import { configApi } from './api/config.js';
+import { configApi } from './api/index.js';
 
 const route = useRoute();
 const chatStore = useChatStore();

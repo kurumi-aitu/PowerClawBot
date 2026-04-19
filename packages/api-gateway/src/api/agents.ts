@@ -1,0 +1,54 @@
+import type { IAgent, AgentGroup } from '@xyxandwxx/common';
+import { getApiInstance } from '../client.js';
+import type { ApiResponse } from '../client.js';
+
+export const agentsApi = {
+    // 获取所有智能体
+    getAll: () => getApiInstance().get<any, ApiResponse<IAgent[]>>('/agents'),
+
+    // 获取单个智能体
+    getOne: (name: string) => getApiInstance().get<any, ApiResponse<IAgent>>(`/agents/${name}`),
+
+    // 创建智能体
+    create: (agent: IAgent) => getApiInstance().post<any, ApiResponse<IAgent>>('/agents', agent),
+
+    // 更新智能体
+    update: (name: string, agent: Partial<IAgent>) =>
+        getApiInstance().put<any, ApiResponse<IAgent>>(`/agents/${name}`, agent),
+
+    // 删除智能体
+    delete: (name: string) => getApiInstance().delete<any, ApiResponse>(`/agents/${name}`),
+
+    // 禁用/启用智能体
+    disable: (name: string, disabled: boolean) =>
+        getApiInstance().post<any, ApiResponse>(`/agents/${name}/disable`, { disabled })
+};
+
+// 智能体组相关 API
+export const agentGroupsApi = {
+    // 获取所有组
+    getAll: () => getApiInstance().get<any, ApiResponse<AgentGroup[]>>('/agents/groups/list'),
+
+    // 创建组
+    create: (name: string) =>
+        getApiInstance().post<any, ApiResponse<AgentGroup>>('/agents/groups/create', { name }),
+
+    // 删除组
+    delete: (name: string) => getApiInstance().delete<any, ApiResponse>(`/agents/groups/${name}`),
+
+    // 重命名组
+    rename: (name: string, newName: string) =>
+        getApiInstance().put<any, ApiResponse<AgentGroup>>(`/agents/groups/${name}/rename`, { newName }),
+
+    // 获取组成员
+    getMembers: (name: string) =>
+        getApiInstance().get<any, ApiResponse<string[]>>(`/agents/groups/${name}/members`),
+
+    // 添加成员到组
+    addMember: (groupName: string, agentName: string) =>
+        getApiInstance().post<any, ApiResponse<AgentGroup>>(`/agents/groups/${groupName}/members`, { agentName }),
+
+    // 从组移除成员
+    removeMember: (groupName: string, agentName: string) =>
+        getApiInstance().delete<any, ApiResponse<AgentGroup>>(`/agents/groups/${groupName}/members/${agentName}`)
+};

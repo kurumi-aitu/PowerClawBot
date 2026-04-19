@@ -124,7 +124,7 @@ import { useThemeStore } from '../stores/theme.js';
 import { useChatStore } from '../stores/chat.js';
 import { useUserStore } from '../stores/user.js';
 import { Expand, Fold, SwitchButton } from '@element-plus/icons-vue';
-import { configApi } from '../api/config.js';
+import { configApi } from '../api/index.js';
 
 const route = useRoute();
 const router = useRouter();

@@ -1,15 +1,17 @@
 import type { IKnowledgeMate, IKnowledgeMateSlice } from '@xyxandwxx/common';
-import api, { type ApiResponse } from './index.js';
+import { getApiInstance } from '../client.js';
+import type { ApiResponse } from '../client.js';
 
 export const knowledgeApi = {
     // 获取所有知识库
     getAll: (search?: string) => {
         const params = search ? { search } : {};
-        return api.get<any, ApiResponse<IKnowledgeMate[]>>('/knowledge', { params });
+        return getApiInstance().get<any, ApiResponse<IKnowledgeMate[]>>('/knowledge', { params });
     },
 
     // 获取单个知识库
-    getOne: (id: string) => api.get<any, ApiResponse<IKnowledgeMate>>(`/knowledge/${id}`),
+    getOne: (id: string) =>
+        getApiInstance().get<any, ApiResponse<IKnowledgeMate>>(`/knowledge/${id}`),
 
     // 创建知识库
     create: (knowledge: {
@@ -19,7 +21,7 @@ export const knowledgeApi = {
         documentUrl?: string;
         documentType: 'url' | 'file' | 'text';
         content?: string;
-    }) => api.post<any, ApiResponse<IKnowledgeMate>>('/knowledge', knowledge),
+    }) => getApiInstance().post<any, ApiResponse<IKnowledgeMate>>('/knowledge', knowledge),
 
     // 更新知识库
     update: (id: string, knowledge: {
@@ -29,10 +31,10 @@ export const knowledgeApi = {
         documentUrl?: string;
         documentType?: 'url' | 'file' | 'text';
         content?: string;
-    }) => api.put<any, ApiResponse<IKnowledgeMate>>(`/knowledge/${id}`, knowledge),
+    }) => getApiInstance().put<any, ApiResponse<IKnowledgeMate>>(`/knowledge/${id}`, knowledge),
 
     // 删除知识库
-    delete: (id: string) => api.delete<any, ApiResponse>(`/knowledge/${id}`),
+    delete: (id: string) => getApiInstance().delete<any, ApiResponse>(`/knowledge/${id}`),
 
     // 从 URL 导入
     importFromUrl: (data: {
@@ -41,7 +43,7 @@ export const knowledgeApi = {
         name?: string;
         description?: string;
         tags?: string[];
-    }) => api.post<any, ApiResponse<IKnowledgeMate>>('/knowledge/import', data),
+    }) => getApiInstance().post<any, ApiResponse<IKnowledgeMate>>('/knowledge/import', data),
 
     // 从文件导入
     importFromFile: (file: File, data?: {
@@ -56,7 +58,7 @@ export const knowledgeApi = {
         if (data?.description) formData.append('description', data.description);
         if (data?.tags) formData.append('tags', JSON.stringify(data.tags));
 
-        return api.post<any, ApiResponse<IKnowledgeMate | IKnowledgeMate[]>>(
+        return getApiInstance().post<any, ApiResponse<IKnowledgeMate | IKnowledgeMate[]>>(
             '/knowledge/import',
             formData,
             {
@@ -85,7 +87,7 @@ export const knowledgeApi = {
         if (data?.description) formData.append('description', data.description);
         if (data?.tags) formData.append('tags', JSON.stringify(data.tags));
 
-        return api.post<any, ApiResponse<IKnowledgeMate | IKnowledgeMate[]>>(
+        return getApiInstance().post<any, ApiResponse<IKnowledgeMate | IKnowledgeMate[]>>(
             '/knowledge/import',
             formData,
             {
@@ -99,7 +101,7 @@ export const knowledgeApi = {
     // 导出知识库
     export: (ids?: string[]) => {
         const params = ids && ids.length > 0 ? { ids: ids.join(',') } : {};
-        return api.get<any, Blob>('/knowledge/export', {
+        return getApiInstance().get<any, Blob>('/knowledge/export', {
             params,
             responseType: 'blob'
         });
@@ -107,13 +109,13 @@ export const knowledgeApi = {
 
     // 语义搜索
     search: (query: string) =>
-        api.get<any, ApiResponse<IKnowledgeMateSlice[]>>('/knowledge/search', {
+        getApiInstance().get<any, ApiResponse<IKnowledgeMateSlice[]>>('/knowledge/search', {
             params: { q: query }
         }),
 
     // 下载知识库文件
     downloadFile: (url: string) =>
-        api.get<any, Blob>(url, {
+        getApiInstance().get<any, Blob>(url, {
             responseType: 'blob'
         })
 };

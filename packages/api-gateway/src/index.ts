@@ -1,0 +1,46 @@
+// Client
+export {
+    setApiInstance,
+    getApiInstance,
+    createStandardInstance,
+    type ApiResponse
+} from './client.js';
+
+// Types
+export type {
+    Agent,
+    CallUsageData,
+    SessionOverview,
+    HistoryMessage
+} from './types/gateway.js';
+
+export type {
+    User,
+    LoginRequest,
+    LoginResponse,
+    RegisterRequest,
+    RegisterResponse,
+    RefreshTokenRequest,
+    RefreshTokenResponse,
+    TenantLoginRequest,
+    UserListItem,
+    UpdateUserAgentRequest
+} from './types/users.js';
+
+export type {
+    MessagesResponse
+} from './types/messages.js';
+
+// API Modules
+export {
+    usersApi,
+    agentsApi,
+    agentGroupsApi,
+    configApi,
+    knowledgeApi,
+    modelsApi,
+    skillsApi,
+    toolsApi,
+    sessionApi,
+    messagesApi
+} from './api/index.js';

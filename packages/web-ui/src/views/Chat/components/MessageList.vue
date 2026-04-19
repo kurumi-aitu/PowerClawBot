@@ -37,7 +37,7 @@ import { ref, computed, watch, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useChatStore } from '../../../stores/chat.js';
 import { MessageRole } from '@xyxandwxx/common/enums';
-import type { HistoryMessage, Agent } from '@xyxandwxx/power-claw-gateway/data';
+import type { HistoryMessage, Agent } from '@xyxandwxx/api-gateway';
 import MessageBubble from './MessageBubble.vue';
 import AgentIcon from '../../../components/AgentIcon.vue';
 

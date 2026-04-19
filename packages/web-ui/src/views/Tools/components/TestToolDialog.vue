@@ -87,7 +87,7 @@
 import { ref, computed, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { VideoPlay } from '@element-plus/icons-vue';
-import { toolsApi } from '../../../api/tools.js';
+import { toolsApi } from '../../../api/index.js';
 import type { ITools } from '@xyxandwxx/common';
 
 const props = defineProps<{

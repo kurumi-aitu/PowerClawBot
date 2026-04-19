@@ -80,7 +80,7 @@ import { computed } from 'vue';
 import { Tools, Loading, CircleCheck, CircleClose, QuestionFilled, Check } from '@element-plus/icons-vue';
 import MarkdownIt from 'markdown-it';
 import { MessageRole } from '@xyxandwxx/common/enums';
-import type { HistoryMessage } from '@xyxandwxx/power-claw-gateway/data';
+import type { HistoryMessage } from '@xyxandwxx/api-gateway';
 
 const md = new MarkdownIt({
   html: true,

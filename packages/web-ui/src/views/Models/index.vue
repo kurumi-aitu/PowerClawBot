@@ -220,8 +220,8 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { modelsApi } from '../../api/models.js';
-import { configApi } from '../../api/config.js';
+import { modelsApi } from '../../api/index.js';
+import { configApi } from '../../api/index.js';
 import type { ModelInfo, UseModelContext, PowerClawConfig } from '@xyxandwxx/common';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Refresh, Plus, Delete } from '@element-plus/icons-vue';

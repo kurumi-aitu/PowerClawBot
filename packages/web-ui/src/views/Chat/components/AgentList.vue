@@ -171,11 +171,11 @@ import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { InfoFilled, Plus, Refresh, ArrowUp, ArrowDown } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
-import type { HistoryMessage, Agent } from '@xyxandwxx/power-claw-gateway/data';
+import type { HistoryMessage, Agent } from '@xyxandwxx/api-gateway';
 import type { IAgent } from '@xyxandwxx/common';
 import AgentIcon from '../../../components/AgentIcon.vue';
-import { agentsApi } from '../../../api/agents.js';
-import { messagesApi } from '../../../api/messages.js';
+import { agentsApi } from '../../../api/index.js';
+import { messagesApi } from '../../../api/index.js';
 import { useChatStore } from '../../../stores/chat.js';
 
 interface Props {

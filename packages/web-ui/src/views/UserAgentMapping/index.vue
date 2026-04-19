@@ -113,8 +113,8 @@
 import { ref, onMounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import { Refresh } from '@element-plus/icons-vue';
-import { usersApi, type UserListItem } from '../../api/users.js';
-import { agentsApi } from '../../api/agents.js';
+import { usersApi, type UserListItem } from '../../api/index.js';
+import { agentsApi } from '../../api/index.js';
 import type { IAgent } from '@xyxandwxx/common';
 
 const loading = ref(false);
