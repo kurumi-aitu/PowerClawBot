@@ -169,6 +169,7 @@ const localPackages = [
   'env',
   'execute',
   'mcps',
+  'memory',
   'prompt',
   'rag',
   'auto-compact',
