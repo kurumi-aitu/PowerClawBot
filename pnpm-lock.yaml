@@ -95,6 +95,25 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
+  packages/api-gateway:
+    dependencies:
+      '@xyxandwxx/autofac':
+        specifier: latest
+        version: 0.0.2
+      '@xyxandwxx/common':
+        specifier: workspace:*
+        version: link:../common
+    devDependencies:
+      '@types/node':
+        specifier: ^25.5.0
+        version: 25.5.2
+      tsc-alias:
+        specifier: ^1.8.15
+        version: 1.8.16
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/auto-compact:
     dependencies:
       '@xyxandwxx/autofac':
@@ -6169,7 +6188,7 @@ snapshots:
 
   '@types/better-sqlite3@7.6.13':
     dependencies:
-      '@types/node': 25.5.2
+      '@types/node': 24.12.2
 
   '@types/body-parser@1.19.6':
     dependencies:
@@ -6270,7 +6289,7 @@ snapshots:
   '@types/marked-terminal@6.1.1':
     dependencies:
       '@types/cardinal': 2.1.1
-      '@types/node': 25.5.2
+      '@types/node': 24.12.2
       chalk: 5.6.2
       marked: 11.2.0
 

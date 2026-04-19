@@ -38,15 +38,15 @@
     "workflow": "工作流",
     "resourceManagement": "资源管理",
     "systemMonitoring": "系统监控",
-    "chatHub": "主控枢纽 (Chat)",
-    "taskTimeline": "任务详情 (Timeline)",
-    "teams": "团队编排 (Teams)",
-    "agents": "智能体库 (Agents)",
-    "skills": "技能引擎 (Skills)",
-    "mcpTools": "MCP 工具 (Tools)",
-    "dashboard": "数据总览 (Stats)",
-    "logs": "系统日志 (Logs)",
-    "systemSettings": "系统设置 (Settings)",
+    "chatHub": "主控枢纽",
+    "taskTimeline": "任务详情",
+    "teams": "团队编排",
+    "agents": "智能体库",
+    "skills": "技能引擎",
+    "mcpTools": "MCP 工具",
+    "dashboard": "数据总览",
+    "logs": "系统日志",
+    "systemSettings": "系统设置",
     "logoutAndLock": "注销并锁定"
   },
   "chat": {
@@ -116,9 +116,10 @@
     "createTeam": "组建新团队",
     "active": "活跃",
     "idle": "空闲",
-    "orchestrator": "对外网关 (Orchestrator Agent)",
+    "orchestrator": "对外网关",
     "orchestratorDesc": "负责接收外部指令、上下文记忆及任务拆解分发",
-    "members": "执行节点 (Team Members)"
+    "members": "执行节点",
+    "inDevelopment": "功能开发中..."
   },
   "agents": {
     "title": "智能体库",

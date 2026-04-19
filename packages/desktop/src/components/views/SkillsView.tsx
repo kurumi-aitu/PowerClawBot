@@ -1,11 +1,16 @@
 import React from 'react';
+import { Wrench } from 'lucide-react';
+import { useT } from '@/context/LanguageContext';
 
 export default function SkillsView() {
-  const componentName = 'SkillsView';
+  const t = useT();
+
   return (
     <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-[#050505]">
-      <h2 className="text-2xl font-semibold text-zinc-100 mb-8">{componentName}</h2>
-      <div className="text-zinc-500 text-center py-10">功能开发中...</div>
+      <h2 className="text-2xl font-semibold text-zinc-100 mb-8 flex items-center gap-3">
+        <Wrench className="w-6 h-6 text-indigo-400" /> {t('skills.title')}
+      </h2>
+      <div className="text-zinc-500 text-center py-10">{t('teams.inDevelopment')}</div>
     </div>
   );
 }

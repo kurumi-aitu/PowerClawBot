@@ -118,7 +118,8 @@
     "idle": "Idle",
     "orchestrator": "Orchestrator Agent",
     "orchestratorDesc": "Responsible for receiving external instructions, context memory, and task decomposition",
-    "members": "Team Members"
+    "members": "Team Members",
+    "inDevelopment": "Under Development..."
   },
   "agents": {
     "title": "Agents Library",
