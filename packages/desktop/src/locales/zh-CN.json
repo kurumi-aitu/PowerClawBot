@@ -1,0 +1,162 @@
+{
+  "common": {
+    "loading": "加载中...",
+    "save": "保存",
+    "cancel": "取消",
+    "confirm": "确认",
+    "delete": "删除",
+    "edit": "编辑",
+    "create": "创建",
+    "search": "搜索",
+    "filter": "筛选",
+    "all": "全部",
+    "online": "在线",
+    "offline": "离线",
+    "version": "版本",
+    "user": "用户",
+    "admin": "管理员",
+    "settings": "设置",
+    "logout": "注销",
+    "login": "登录",
+    "register": "注册"
+  },
+  "auth": {
+    "welcomeTitle": "欢迎使用 力器 (PowerClawBot)",
+    "welcomeSubtitle": "你的专属 AI 个人工作站",
+    "username": "用户名",
+    "password": "密码",
+    "loginButton": "进 入 工 作 站",
+    "loggingIn": "登录中...",
+    "loginFailed": "登录失败",
+    "tenantLogin": "租户登录",
+    "logoutConfirm": "确定要注销吗？"
+  },
+  "nav": {
+    "workflow": "工作流",
+    "resourceManagement": "资源管理",
+    "systemMonitoring": "系统监控",
+    "chatHub": "主控枢纽 (Chat)",
+    "taskTimeline": "任务详情 (Timeline)",
+    "teams": "团队编排 (Teams)",
+    "agents": "智能体库 (Agents)",
+    "skills": "技能引擎 (Skills)",
+    "mcpTools": "MCP 工具 (Tools)",
+    "dashboard": "数据总览 (Stats)",
+    "logs": "系统日志 (Logs)",
+    "systemSettings": "系统设置 (Settings)",
+    "logoutAndLock": "注销并锁定"
+  },
+  "chat": {
+    "placeholder": "告诉智能体你想做什么... (@ 引用文件或智能体)",
+    "send": "发送",
+    "vibeChat": "Vibe Chat",
+    "generateWorkflow": "✨ 智能拆解为工作流",
+    "welcomeMessage": "你好！我是 PowerClawBot (力器) 智能助理。你可以直接跟我聊天，或者输入一个项目想法并点击 ✨ 生成智能体工作流。",
+    "mockResponse": "我已收到你的消息。这是一个模拟响应。",
+    "workflowGenerated": "✨ 我已经深度理解了您的需求，并将项目拆解为 {count} 个智能体协同任务。请在右侧时间线查看详情。"
+  },
+  "dashboard": {
+    "title": "数据总览与统计",
+    "totalRuntime": "总运行时长",
+    "totalCalls": "工具调用总数",
+    "totalTokens": "总 Tokens 消耗",
+    "modelConsumption": "模型消耗排行",
+    "agentComputing": "智能体算力占比",
+    "tokens": "Tokens"
+  },
+  "settings": {
+    "title": "系统偏好设置",
+    "interfaceSettings": "界面设置",
+    "themeMode": "主题模式",
+    "currentTheme": "当前主题",
+    "darkTheme": "黑色极客",
+    "lightTheme": "浅色",
+    "languageSettings": "语言设置",
+    "language": "语言",
+    "chinese": "简体中文",
+    "english": "English",
+    "apiSettings": "API 配置",
+    "apiKey": "API 密钥",
+    "verifyKey": "验证密钥",
+    "defaultModel": "默认推理核心",
+    "about": "关于",
+    "appName": "应用名称",
+    "buildTime": "构建时间",
+    "systemNotifications": "系统级桌面通知",
+    "systemNotificationsDesc": "智能体完成任务或需要确认时通过 OS 弹窗提醒",
+    "performanceLogs": "性能日志上报",
+    "performanceLogsDesc": "收集运行时错误以优化 PowerClawBot 的上下文窗口"
+  },
+  "jobs": {
+    "title": "任务详情",
+    "timeline": "工作流时间线",
+    "noJobs": "暂无任务，请在主控枢纽生成工作流",
+    "completed": "已完成",
+    "inProgress": "进行中",
+    "pending": "待处理",
+    "failed": "失败",
+    "step": "步骤",
+    "terminalView": "终端视图",
+    "analyze": "分析"
+  },
+  "logs": {
+    "title": "系统运行日志",
+    "all": "全部",
+    "info": "信息",
+    "warning": "警告",
+    "error": "错误",
+    "noLogs": "当前过滤条件下没有日志记录",
+    "monitoring": "正在监听新的日志..."
+  },
+  "teams": {
+    "title": "团队编排",
+    "createTeam": "组建新团队",
+    "active": "活跃",
+    "idle": "空闲",
+    "orchestrator": "对外网关 (Orchestrator Agent)",
+    "orchestratorDesc": "负责接收外部指令、上下文记忆及任务拆解分发",
+    "members": "执行节点 (Team Members)"
+  },
+  "agents": {
+    "title": "智能体库",
+    "createAgent": "实例化新智能体",
+    "type": "类型",
+    "role": "角色",
+    "description": "描述",
+    "configure": "配置",
+    "expert": "专家",
+    "reviewer": "评审",
+    "tool": "工具"
+  },
+  "skills": {
+    "title": "技能引擎",
+    "createSkill": "录入新技能",
+    "name": "技能集名称",
+    "callType": "调用类别",
+    "agentCount": "挂载智能体数",
+    "status": "状态",
+    "functionCall": "Function Call",
+    "promptPipeline": "Prompt Pipeline",
+    "integration": "Integration"
+  },
+  "mcp": {
+    "title": "MCP 工具链",
+    "subtitle": "Model Context Protocol 外部服务桥接层",
+    "connectServer": "连接外部服务器",
+    "connected": "已连接",
+    "disconnected": "未连接",
+    "error": "错误",
+    "reconnect": "重连",
+    "managePermissions": "管理权限"
+  },
+  "topbar": {
+    "appName": "PowerClawBot",
+    "accountSettings": "账户设置"
+  },
+  "errors": {
+    "networkError": "网络错误",
+    "authError": "认证错误",
+    "serverError": "服务器错误",
+    "unknownError": "未知错误"
+  }
+}

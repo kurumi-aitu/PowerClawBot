@@ -120,7 +120,8 @@
       "Bash(pnpm --filter @xyxandwxx/web-ui build)",
       "Bash(pnpm:*)",
       "Bash(git stash:*)",
-      "Bash(git restore:*)"
+      "Bash(git restore:*)",
+      "Bash(mkdir:*)"
     ]
   }
 }

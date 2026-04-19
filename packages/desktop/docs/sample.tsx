@@ -1,5 +1,4 @@
-
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Terminal, 
   Play, 
@@ -18,9 +17,7 @@ import {
   Code2,
   PanelRightClose,
   PanelRightOpen,
-  Database
-} from 'lucide-react';
-import { 
+  Database,
   BarChart2,
   Settings,
   LogOut,
@@ -44,13 +41,15 @@ import {
   Star,
   Plus,
   ShieldCheck,
-  Network
-} from 'lucide-react'; // 补充新增的图标
+  Network,
+  Sun,
+  Moon
+} from 'lucide-react';
 
 // ==========================================
 // API 层: Gemini API Integration
 // ==========================================
-const apiKey = ""; // 执行环境将在此处自动注入 API Key
+const apiKey = ""; 
 
 const fetchWithRetry = async (url, options, retries = 5) => {
   const delays = [1000, 2000, 4000, 8000, 16000];
@@ -71,9 +70,7 @@ const fetchWithRetry = async (url, options, retries = 5) => {
 
 const callGeminiText = async (prompt) => {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
-  const payload = {
-    contents: [{ parts: [{ text: prompt }] }],
-  };
+  const payload = { contents: [{ parts: [{ text: prompt }] }] };
   const data = await fetchWithRetry(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -86,10 +83,7 @@ const callGeminiJSON = async (prompt, schema) => {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
   const payload = {
     contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: {
-      responseMimeType: "application/json",
-      responseSchema: schema
-    }
+    generationConfig: { responseMimeType: "application/json", responseSchema: schema }
   };
   const data = await fetchWithRetry(url, {
     method: 'POST',
@@ -102,7 +96,7 @@ const callGeminiJSON = async (prompt, schema) => {
 };
 
 // ==========================================
-// Mock Data (作为初始状态)
+// Mock Data
 // ==========================================
 const INITIAL_JOBS = [
   {
@@ -112,9 +106,9 @@ const INITIAL_JOBS = [
     title: '解析用户需求与意图拆解',
     status: 'completed',
     time: '10:00 AM',
-    color: 'text-purple-400',
-    bgColor: 'bg-purple-500/10',
-    borderColor: 'border-purple-500/20',
+    color: 'text-purple-600 dark:text-purple-400',
+    bgColor: 'bg-purple-100 dark:bg-purple-500/10',
+    borderColor: 'border-purple-200 dark:border-purple-500/20',
     steps: [
       { id: 's1', desc: '读取用户输入："帮我写一个贪吃蛇游戏"', status: 'done', log: '[INFO] 识别核心实体: 贪吃蛇, 游戏' },
       { id: 's2', desc: '提取约束条件', status: 'done', log: '[INFO] 平台: Web, 技术栈: HTML5 Canvas + JS' },
@@ -128,9 +122,9 @@ const INITIAL_JOBS = [
     title: '编写游戏核心逻辑与界面',
     status: 'in-progress',
     time: '10:02 AM',
-    color: 'text-indigo-400',
-    bgColor: 'bg-indigo-500/10',
-    borderColor: 'border-indigo-500/20',
+    color: 'text-indigo-600 dark:text-indigo-400',
+    bgColor: 'bg-indigo-100 dark:bg-indigo-500/10',
+    borderColor: 'border-indigo-200 dark:border-indigo-500/20',
     steps: [
       { id: 's4', desc: '初始化 Canvas 上下文', status: 'done', log: 'const canvas = document.getElementById("game");\nconst ctx = canvas.getContext("2d");' },
       { id: 's5', desc: '编写蛇的移动与碰撞检测', status: 'in-progress', log: '正在计算网格坐标映射...\n生成 checkCollision() 函数...' },
@@ -143,23 +137,30 @@ const INITIAL_JOBS = [
 // 主应用组件 & 路由架构
 // ==========================================
 export default function App() {
-  // 核心应用级状态
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [currentView, setCurrentView] = useState('chat'); // 'chat' | 'jobs' | 'dashboard' | 'logs' | 'settings'
+  const [currentView, setCurrentView] = useState('chat');
   const [isNavOpen, setIsNavOpen] = useState(true);
   const [isChatDrawerOpen, setIsChatDrawerOpen] = useState(false);
+  const [theme, setTheme] = useState('dark'); 
   
-  // 业务状态：工作流和消息
   const [inputText, setInputText] = useState('');
   const [jobs, setJobs] = useState(INITIAL_JOBS);
   const [messages, setMessages] = useState([
     { id: 1, role: 'assistant', text: '你好！我是 PowerClawBot (力器) 智能助理。你可以直接跟我聊天，或者输入一个项目想法并点击 ✨ 生成智能体工作流。', time: 'Just now' }
   ]);
 
-  // UI 交互状态
   const [isChatting, setIsChatting] = useState(false);
   const [isGeneratingTask, setIsGeneratingTask] = useState(false);
   const [diagnosingStep, setDiagnosingStep] = useState(null);
+
+  // 动态注入 Tailwind dark 模式类以适配系统层级
+  useEffect(() => {
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [theme]);
 
   // ---------- 事件处理逻辑 ----------
   const handleSend = async () => {
@@ -196,23 +197,23 @@ export default function App() {
             type: "OBJECT",
             properties: {
               id: { type: "STRING" },
-              agent: { type: "STRING", description: "例如：架构师, 前端工程师, 测试工程师" },
-              iconName: { type: "STRING", description: "必须从以下选一个: Activity, Code2, Box, Server, Database" },
-              title: { type: "STRING", description: "智能体任务标题" },
-              status: { type: "STRING", description: "completed, in-progress, 或 pending" },
-              time: { type: "STRING", description: "例如：10:00 AM" },
-              color: { type: "STRING", description: "Tailwind 文本颜色, 例如: text-emerald-400" },
-              bgColor: { type: "STRING", description: "Tailwind 背景颜色, 例如: bg-emerald-500/10" },
-              borderColor: { type: "STRING", description: "Tailwind 边框颜色, 例如: border-emerald-500/20" },
+              agent: { type: "STRING" },
+              iconName: { type: "STRING" },
+              title: { type: "STRING" },
+              status: { type: "STRING" },
+              time: { type: "STRING" },
+              color: { type: "STRING" },
+              bgColor: { type: "STRING" },
+              borderColor: { type: "STRING" },
               steps: {
                 type: "ARRAY",
                 items: {
                   type: "OBJECT",
                   properties: {
                     id: { type: "STRING" },
-                    desc: { type: "STRING", description: "具体子任务描述" },
-                    status: { type: "STRING", description: "done, in-progress, pending" },
-                    log: { type: "STRING", description: "终端日志或拟态代码片段" }
+                    desc: { type: "STRING" },
+                    status: { type: "STRING" },
+                    log: { type: "STRING" }
                   }
                 }
               }
@@ -236,14 +237,8 @@ export default function App() {
           id: `gen_job_${jIdx}_${Date.now()}`,
           steps: job.steps.map((s, sIdx) => ({ ...s, id: `gen_step_${jIdx}_${sIdx}` }))
         }));
-        
         setJobs(newJobs);
-        setMessages(prev => [...prev, { 
-          id: Date.now(), 
-          role: 'assistant', 
-          text: `✨ 我已经深度理解了您的需求，并将项目拆解为 ${newJobs.length} 个智能体协同任务。请在右侧时间线查看详情。`, 
-          time: 'Now' 
-        }]);
+        setMessages(prev => [...prev, { id: Date.now(), role: 'assistant', text: `✨ 我已经深度理解了您的需求，并将项目拆解为 ${newJobs.length} 个智能体协同任务。请在右侧时间线查看详情。`, time: 'Now' }]);
         setCurrentView('jobs');
         setIsChatDrawerOpen(true);
       }
@@ -259,48 +254,36 @@ export default function App() {
     try {
       const prompt = `作为高级研发专家，请分析以下来自开发者界面的终端日志或代码。指出关键问题、解释含义或给出后续步骤的建议。保持简短精炼，不超过80个字。\n\n日志内容：\n${logText}`;
       const analysis = await callGeminiText(prompt);
-      
       setJobs(prev => prev.map(job => 
-        job.id === jobId ? {
-          ...job,
-          steps: job.steps.map(s => 
-            s.id === stepId ? { ...s, log: s.log + `\n\n[✨ AI 智能诊断]\n${analysis}` } : s
-          )
-        } : job
+        job.id === jobId ? { ...job, steps: job.steps.map(s => s.id === stepId ? { ...s, log: s.log + `\n\n[✨ AI 智能诊断]\n${analysis}` } : s) } : job
       ));
     } catch (error) {
        setJobs(prev => prev.map(job => 
-        job.id === jobId ? {
-          ...job,
-          steps: job.steps.map(s => 
-            s.id === stepId ? { ...s, log: s.log + `\n\n[✨ 分析失败: ${error.message}]` } : s
-          )
-        } : job
+        job.id === jobId ? { ...job, steps: job.steps.map(s => s.id === stepId ? { ...s, log: s.log + `\n\n[✨ 分析失败: ${error.message}]` } : s) } : job
       ));
     } finally {
       setDiagnosingStep(null);
     }
   };
 
-  // 1. 登录界面 (拦截)
   if (!isLoggedIn) {
-    return <LoginView onLogin={() => setIsLoggedIn(true)} />;
+    return <LoginView onLogin={() => setIsLoggedIn(true)} theme={theme} />;
   }
 
   // ---------- 核心桌面端架构 ----------
   return (
-    <div className="flex flex-col h-screen w-full bg-[#09090b] text-zinc-300 font-sans overflow-hidden selection:bg-indigo-500/30">
+    <div className={`${theme} flex flex-col h-screen w-full bg-slate-50 dark:bg-[#09090b] text-slate-800 dark:text-zinc-300 font-sans overflow-hidden selection:bg-indigo-500/30 transition-colors duration-300`}>
       
-      {/* 7 & 8: 顶部状态导航栏 (取代传统标题栏) */}
       <TopStatusBar 
         toggleNav={() => setIsNavOpen(!isNavOpen)} 
         currentView={currentView}
         toggleChatDrawer={() => setIsChatDrawerOpen(!isChatDrawerOpen)}
         isChatDrawerOpen={isChatDrawerOpen}
+        theme={theme}
+        setTheme={setTheme}
       />
 
       <div className="flex flex-1 overflow-hidden relative">
-        {/* 6. 左侧可隐藏导航栏 */}
         <SideNavigation 
           isOpen={isNavOpen} 
           currentView={currentView} 
@@ -308,20 +291,18 @@ export default function App() {
           onLogout={() => setIsLoggedIn(false)} 
         />
 
-        {/* 中间主内容区 */}
-        <main className="flex-1 flex overflow-hidden relative bg-[#09090b]">
+        <main className="flex-1 flex overflow-hidden relative bg-slate-50 dark:bg-[#09090b] transition-colors duration-300">
            
-           {/* 2. 主界面 (Chat) */}
            {currentView === 'chat' && (
              <div className="flex-1 flex flex-col items-center justify-center max-w-4xl mx-auto w-full px-6 pt-10 pb-10">
                 <div className="flex-1 w-full flex flex-col justify-end pb-8 overflow-y-auto custom-scrollbar">
                    {messages.map((msg) => (
                       <div key={msg.id} className={`flex flex-col mb-6 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
                         <div className={`
-                          max-w-[85%] p-4 rounded-2xl text-base leading-relaxed
+                          max-w-[85%] p-4 rounded-2xl text-base leading-relaxed shadow-sm
                           ${msg.role === 'user' 
-                            ? 'bg-indigo-600/20 text-indigo-100 border border-indigo-500/20 rounded-br-sm' 
-                            : 'bg-transparent text-zinc-300'}
+                            ? 'bg-indigo-500/10 dark:bg-indigo-600/20 text-indigo-800 dark:text-indigo-100 border border-indigo-200 dark:border-indigo-500/20 rounded-br-sm' 
+                            : 'bg-white dark:bg-transparent border border-slate-200 dark:border-transparent text-slate-700 dark:text-zinc-300'}
                         `}>
                           {msg.text}
                         </div>
@@ -340,43 +321,28 @@ export default function App() {
              </div>
            )}
 
-           {/* 5. 任务详情界面 (Timeline) */}
            {currentView === 'jobs' && (
              <div className="flex-1 flex pt-6 px-8 pb-8 gap-8">
-               <JobTimelineView 
-                 jobs={jobs} 
-                 diagnosingStep={diagnosingStep}
-                 onDiagnose={handleDiagnoseStep}
-               />
+               <JobTimelineView jobs={jobs} diagnosingStep={diagnosingStep} onDiagnose={handleDiagnoseStep} />
              </div>
            )}
 
-           {/* --- 新增: 资源管理模块 --- */}
            {currentView === 'teams' && <TeamsView />}
            {currentView === 'agents' && <AgentsView />}
            {currentView === 'skills' && <SkillsView />}
            {currentView === 'mcp' && <MCPToolsView />}
-
-           {/* 4. 数据总览界面 */}
            {currentView === 'dashboard' && <DashboardView />}
-
-           {/* 系统日志界面 */}
            {currentView === 'logs' && <LogsView />}
-
-           {/* 3. 设置界面 */}
-           {currentView === 'settings' && <SettingsView />}
+           {currentView === 'settings' && <SettingsView theme={theme} setTheme={setTheme} />}
         </main>
 
-        {/* 侧边栏 (在非 Chat 界面时作为全局辅助) */}
-        <div 
-          className={`absolute top-0 right-0 h-full w-[400px] bg-zinc-950/95 backdrop-blur-3xl border-l border-zinc-800/50 shadow-2xl transition-transform duration-300 ease-in-out z-50 flex flex-col ${isChatDrawerOpen && currentView !== 'chat' ? 'translate-x-0' : 'translate-x-full'}`}
-        >
-          <div className="h-14 flex items-center px-6 border-b border-zinc-800/50 justify-between shrink-0">
+        <div className={`absolute top-0 right-0 h-full w-[400px] bg-white/95 dark:bg-zinc-950/95 backdrop-blur-3xl border-l border-slate-200 dark:border-zinc-800/50 shadow-2xl transition-transform duration-300 ease-in-out z-50 flex flex-col ${isChatDrawerOpen && currentView !== 'chat' ? 'translate-x-0' : 'translate-x-full'}`}>
+          <div className="h-14 flex items-center px-6 border-b border-slate-200 dark:border-zinc-800/50 justify-between shrink-0">
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 rounded-full bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.8)] animate-pulse"></div>
-              <span className="font-medium text-zinc-100 text-sm">Vibe Chat</span>
+              <span className="font-medium text-slate-800 dark:text-zinc-100 text-sm">Vibe Chat</span>
             </div>
-            <button onClick={() => setIsChatDrawerOpen(false)} className="text-zinc-500 hover:text-zinc-300 p-1 rounded hover:bg-zinc-800 transition-colors">
+            <button onClick={() => setIsChatDrawerOpen(false)} className="text-slate-500 dark:text-zinc-500 hover:text-slate-700 dark:hover:text-zinc-300 p-1 rounded hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors">
                <PanelRightClose className="w-4 h-4" />
             </button>
           </div>
@@ -385,10 +351,10 @@ export default function App() {
             {messages.map((msg) => (
               <div key={msg.id} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
                 <div className={`
-                  max-w-[95%] p-3.5 rounded-2xl text-sm leading-relaxed
+                  max-w-[95%] p-3.5 rounded-2xl text-sm leading-relaxed shadow-sm
                   ${msg.role === 'user' 
-                    ? 'bg-indigo-600/20 text-indigo-100 border border-indigo-500/20 rounded-tr-sm' 
-                    : 'bg-zinc-900/60 text-zinc-300 border border-zinc-800/50 rounded-tl-sm'}
+                    ? 'bg-indigo-50 dark:bg-indigo-600/20 text-indigo-800 dark:text-indigo-100 border border-indigo-100 dark:border-indigo-500/20 rounded-tr-sm' 
+                    : 'bg-slate-100 dark:bg-zinc-900/60 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800/50 rounded-tl-sm'}
                 `}>
                   {msg.text}
                 </div>
@@ -396,15 +362,10 @@ export default function App() {
             ))}
           </div>
 
-          <div className="p-4 border-t border-zinc-800/50 bg-zinc-950 shrink-0">
+          <div className="p-4 border-t border-slate-200 dark:border-zinc-800/50 bg-slate-50 dark:bg-zinc-950 shrink-0">
             <ChatInput 
-              inputText={inputText} 
-              setInputText={setInputText} 
-              handleSend={handleSend}
-              handleGenerateWorkflow={handleGenerateWorkflow}
-              isGeneratingTask={isGeneratingTask}
-              isChatting={isChatting}
-              size="small" 
+              inputText={inputText} setInputText={setInputText} handleSend={handleSend}
+              handleGenerateWorkflow={handleGenerateWorkflow} isGeneratingTask={isGeneratingTask} isChatting={isChatting} size="small" 
             />
           </div>
         </div>
@@ -413,8 +374,10 @@ export default function App() {
       <style dangerouslySetInnerHTML={{__html: `
         .custom-scrollbar::-webkit-scrollbar { width: 4px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525b; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #3f3f46; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525b; }
       `}} />
     </div>
   );
@@ -424,26 +387,25 @@ export default function App() {
 // 子组件：界面区域划分
 // ==========================================
 
-// 1. 登录界面
-const LoginView = ({ onLogin }) => (
-  <div className="flex h-screen w-full items-center justify-center bg-[#09090b] text-zinc-300 font-sans selection:bg-indigo-500/30" style={{ WebkitAppRegion: 'drag' }}>
-    <div className="w-full max-w-sm p-10 bg-zinc-900/40 backdrop-blur-xl border border-zinc-800/80 rounded-[2rem] shadow-2xl" style={{ WebkitAppRegion: 'no-drag' }}>
+const LoginView = ({ onLogin, theme }) => (
+  <div className={`${theme} flex h-screen w-full items-center justify-center bg-slate-50 dark:bg-[#09090b] text-slate-800 dark:text-zinc-300 font-sans selection:bg-indigo-500/30 transition-colors`} style={{ WebkitAppRegion: 'drag' }}>
+    <div className="w-full max-w-sm p-10 bg-white/80 dark:bg-zinc-900/40 backdrop-blur-xl border border-slate-200 dark:border-zinc-800/80 rounded-[2rem] shadow-2xl" style={{ WebkitAppRegion: 'no-drag' }}>
       <div className="flex justify-center mb-8">
         <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
           <Sparkles className="w-7 h-7 text-white" />
         </div>
       </div>
-      <h1 className="text-2xl font-semibold text-center text-zinc-100 mb-2">欢迎使用 力器 (PowerClawBot)</h1>
-      <p className="text-center text-zinc-500 text-sm mb-10">你的专属 AI 个人工作站</p>
+      <h1 className="text-2xl font-semibold text-center text-slate-900 dark:text-zinc-100 mb-2">欢迎使用 力器 (PowerClawBot)</h1>
+      <p className="text-center text-slate-500 dark:text-zinc-500 text-sm mb-10">你的专属 AI 个人工作站</p>
       
       <div className="space-y-5">
         <div className="relative flex items-center">
-          <User className="absolute left-4 w-4 h-4 text-zinc-500" />
-          <input type="text" placeholder="用户名" className="w-full bg-zinc-950/60 border border-zinc-800/80 rounded-xl py-3 pl-12 pr-4 text-sm focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20 transition-all text-zinc-200" defaultValue="admin" />
+          <User className="absolute left-4 w-4 h-4 text-slate-400 dark:text-zinc-500" />
+          <input type="text" placeholder="用户名" className="w-full bg-slate-50 dark:bg-zinc-950/60 border border-slate-200 dark:border-zinc-800/80 rounded-xl py-3 pl-12 pr-4 text-sm focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20 transition-all text-slate-800 dark:text-zinc-200" defaultValue="admin" />
         </div>
         <div className="relative flex items-center">
-          <Lock className="absolute left-4 w-4 h-4 text-zinc-500" />
-          <input type="password" placeholder="密码" className="w-full bg-zinc-950/60 border border-zinc-800/80 rounded-xl py-3 pl-12 pr-4 text-sm focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20 transition-all text-zinc-200" defaultValue="password" />
+          <Lock className="absolute left-4 w-4 h-4 text-slate-400 dark:text-zinc-500" />
+          <input type="password" placeholder="密码" className="w-full bg-slate-50 dark:bg-zinc-950/60 border border-slate-200 dark:border-zinc-800/80 rounded-xl py-3 pl-12 pr-4 text-sm focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20 transition-all text-slate-800 dark:text-zinc-200" defaultValue="password" />
         </div>
         <button 
           onClick={onLogin}
@@ -456,58 +418,57 @@ const LoginView = ({ onLogin }) => (
   </div>
 );
 
-// 顶部状态导航栏 (取代传统标题栏)
-const TopStatusBar = ({ toggleNav, currentView, toggleChatDrawer, isChatDrawerOpen }) => (
-  <div 
-    className="h-12 bg-zinc-950 border-b border-zinc-800/60 flex items-center justify-between px-4 select-none shrink-0"
-    style={{ WebkitAppRegion: 'drag' }}
-  >
+const TopStatusBar = ({ toggleNav, currentView, toggleChatDrawer, isChatDrawerOpen, theme, setTheme }) => (
+  <div className="h-12 bg-white dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800/60 flex items-center justify-between px-4 select-none shrink-0 transition-colors" style={{ WebkitAppRegion: 'drag' }}>
     <div className="flex items-center gap-4" style={{ WebkitAppRegion: 'no-drag' }}>
-      {/* 模拟 MacOS/Windows 窗口控制按钮 */}
       <div className="flex gap-2 mr-3 opacity-80 hover:opacity-100 transition-opacity">
         <div className="w-3 h-3 rounded-full bg-red-500 hover:bg-red-400 cursor-pointer shadow-[inset_0_0_2px_rgba(0,0,0,0.5)]"></div>
         <div className="w-3 h-3 rounded-full bg-amber-500 hover:bg-amber-400 cursor-pointer shadow-[inset_0_0_2px_rgba(0,0,0,0.5)]"></div>
         <div className="w-3 h-3 rounded-full bg-emerald-500 hover:bg-emerald-400 cursor-pointer shadow-[inset_0_0_2px_rgba(0,0,0,0.5)]"></div>
       </div>
       
-      <button onClick={toggleNav} className="text-zinc-500 hover:text-zinc-300 p-1.5 rounded-md hover:bg-zinc-800 transition-colors">
+      <button onClick={toggleNav} className="text-slate-500 dark:text-zinc-500 hover:text-slate-800 dark:hover:text-zinc-300 p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors">
         <Menu className="w-4 h-4" />
       </button>
-      <div className="flex items-center gap-2 text-xs font-semibold text-zinc-300 tracking-wide uppercase">
-        <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+      <div className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-zinc-300 tracking-wide uppercase">
+        <Sparkles className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" />
         PowerClawBot
       </div>
     </div>
     
-    <div className="flex items-center gap-5 text-xs text-zinc-500" style={{ WebkitAppRegion: 'no-drag' }}>
-      {/* 状态、版本、用户展示区 */}
-      <div className="hidden md:flex items-center gap-4 border-r border-zinc-800/80 pr-5">
-        {/* 1. 在线状态 */}
-        <div className="flex items-center gap-1.5 bg-zinc-900/50 px-2 py-1 rounded-md border border-zinc-800/50">
+    <div className="flex items-center gap-5 text-xs text-slate-600 dark:text-zinc-500" style={{ WebkitAppRegion: 'no-drag' }}>
+      <div className="hidden md:flex items-center gap-4 border-r border-slate-200 dark:border-zinc-800/80 pr-5">
+        <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-zinc-900/50 px-2 py-1 rounded-md border border-slate-200 dark:border-zinc-800/50">
           <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_5px_rgba(16,185,129,0.5)] animate-pulse"></div>
-          <span className="text-zinc-300">在线</span>
+          <span className="text-slate-700 dark:text-zinc-300">在线</span>
         </div>
         
-        {/* 2. 当前版本 */}
         <div className="flex items-center gap-1.5 px-2 py-1" title="当前系统版本">
-          <Box className="w-3.5 h-3.5 text-zinc-600" />
-          <span className="text-zinc-400 font-mono">v1.2.4-beta</span>
+          <Box className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-600" />
+          <span className="text-slate-500 dark:text-zinc-400 font-mono">v1.2.4-beta</span>
         </div>
 
-        {/* 3. 用户信息 */}
-        <div className="flex items-center gap-2 hover:bg-zinc-800/50 px-2 py-1 rounded-md cursor-pointer transition-colors" title="账户设置">
-          <div className="w-5 h-5 rounded-full bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center">
-            <User className="w-3 h-3 text-indigo-400" />
+        {/* 快捷主题切换 */}
+        <button 
+          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} 
+          className="hover:bg-slate-100 dark:hover:bg-zinc-800/50 p-1.5 rounded-md cursor-pointer transition-colors"
+          title="切换主题"
+        >
+          {theme === 'dark' ? <Sun className="w-4 h-4 text-zinc-400" /> : <Moon className="w-4 h-4 text-slate-500" />}
+        </button>
+
+        <div className="flex items-center gap-2 hover:bg-slate-100 dark:hover:bg-zinc-800/50 px-2 py-1 rounded-md cursor-pointer transition-colors" title="账户设置">
+          <div className="w-5 h-5 rounded-full bg-indigo-50 dark:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/30 flex items-center justify-center">
+            <User className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
           </div>
-          <span className="text-zinc-300 font-medium">Admin</span>
+          <span className="text-slate-800 dark:text-zinc-300 font-medium">Admin</span>
         </div>
       </div>
       
-      {/* 全局 Vibe Chat 呼出按钮 (非 Chat 界面展示) */}
       {currentView !== 'chat' && (
         <button 
           onClick={toggleChatDrawer}
-          className={`flex items-center gap-2 px-3 py-1.5 border rounded-full text-zinc-300 transition-all shadow-sm ${isChatDrawerOpen ? 'bg-indigo-500/10 border-indigo-500/30 text-indigo-300' : 'bg-zinc-900 border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700'}`}
+          className={`flex items-center gap-2 px-3 py-1.5 border rounded-full transition-all shadow-sm ${isChatDrawerOpen ? 'bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/30 text-indigo-600 dark:text-indigo-300' : 'bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800'}`}
         >
           <MessageSquare className="w-3.5 h-3.5" />
           <span className="font-medium">Vibe Chat</span>
@@ -518,7 +479,6 @@ const TopStatusBar = ({ toggleNav, currentView, toggleChatDrawer, isChatDrawerOp
   </div>
 );
 
-// 左侧可隐藏导航栏
 const SideNavigation = ({ isOpen, currentView, setCurrentView, onLogout }) => {
   const navGroups = [
     {
@@ -548,16 +508,16 @@ const SideNavigation = ({ isOpen, currentView, setCurrentView, onLogout }) => {
   ];
 
   return (
-    <div className={`flex flex-col h-full bg-zinc-950/80 border-r border-zinc-800/50 transition-all duration-300 ease-in-out shrink-0 ${isOpen ? 'w-64' : 'w-0 opacity-0 overflow-hidden border-r-0'}`}>
+    <div className={`flex flex-col h-full bg-white/80 dark:bg-zinc-950/80 border-r border-slate-200 dark:border-zinc-800/50 transition-all duration-300 ease-in-out shrink-0 ${isOpen ? 'w-64' : 'w-0 opacity-0 overflow-hidden border-r-0'}`}>
       <div className="flex-1 py-4 px-3 flex flex-col gap-6 overflow-y-auto custom-scrollbar">
         {navGroups.map((group, gIdx) => (
           <div key={gIdx} className="flex flex-col gap-1">
-            <span className="px-3 text-[10px] font-semibold text-zinc-500 uppercase tracking-wider mb-1">{group.title}</span>
+            <span className="px-3 text-[10px] font-semibold text-slate-400 dark:text-zinc-500 uppercase tracking-wider mb-1">{group.title}</span>
             {group.items.map(item => (
               <button
                 key={item.id}
                 onClick={() => setCurrentView(item.id)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all ${currentView === item.id ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 shadow-sm' : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200 border border-transparent'}`}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all ${currentView === item.id ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-500/20 shadow-sm' : 'text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-900 hover:text-slate-800 dark:hover:text-zinc-200 border border-transparent'}`}
               >
                 <item.icon className="w-[16px] h-[16px] shrink-0" />
                 <span className="text-sm font-medium whitespace-nowrap">{item.label}</span>
@@ -566,8 +526,8 @@ const SideNavigation = ({ isOpen, currentView, setCurrentView, onLogout }) => {
           </div>
         ))}
       </div>
-      <div className="p-4 border-t border-zinc-800/50 bg-zinc-950/50">
-        <button onClick={onLogout} className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-zinc-500 hover:bg-red-500/10 hover:text-red-400 hover:border-red-500/20 border border-transparent w-full transition-all">
+      <div className="p-4 border-t border-slate-200 dark:border-zinc-800/50 bg-slate-50/50 dark:bg-zinc-950/50">
+        <button onClick={onLogout} className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-slate-500 dark:text-zinc-500 hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 border border-transparent w-full transition-all">
           <LogOut className="w-4 h-4 shrink-0" />
           <span className="text-sm font-medium whitespace-nowrap">注销并锁定</span>
         </button>
@@ -576,11 +536,6 @@ const SideNavigation = ({ isOpen, currentView, setCurrentView, onLogout }) => {
   );
 };
 
-// ==========================================
-// 新增组件：资源管理模块 (Teams, Agents, Skills, MCP)
-// ==========================================
-
-// --- 团队管理界面 ---
 const TeamsView = () => {
   const mockTeams = [
     {
@@ -588,7 +543,7 @@ const TeamsView = () => {
       name: '全栈敏捷研发小队',
       status: 'active',
       desc: '负责从需求到最终代码生成的完整链路闭环。',
-      orchestrator: { name: '力器主脑 (Prime)', role: '架构师 / 对外网关', color: 'text-indigo-400', bg: 'bg-indigo-500/10' },
+      orchestrator: { name: '力器主脑 (Prime)', role: '架构师 / 对外网关', color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-100 dark:bg-indigo-500/10' },
       members: ['前端工程师 (React)', '后端工程师 (Node)', '测试专员 (QA)']
     },
     {
@@ -596,60 +551,58 @@ const TeamsView = () => {
       name: '数据情报分析组',
       status: 'idle',
       desc: '负责处理复杂表格数据并生成可视化报告。',
-      orchestrator: { name: 'Data Lead', role: '数据架构师', color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
+      orchestrator: { name: 'Data Lead', role: '数据架构师', color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-100 dark:bg-emerald-500/10' },
       members: ['爬虫工程师', 'Python 数据分析师']
     }
   ];
 
   return (
-    <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-[#050505]">
+    <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-slate-50/50 dark:bg-[#050505]">
       <div className="flex items-center justify-between mb-8">
-        <h2 className="text-2xl font-semibold text-zinc-100 flex items-center gap-3">
-          <Users className="w-6 h-6 text-indigo-400" /> 团队编排
+        <h2 className="text-2xl font-semibold text-slate-800 dark:text-zinc-100 flex items-center gap-3">
+          <Users className="w-6 h-6 text-indigo-500 dark:text-indigo-400" /> 团队编排
         </h2>
-        <button className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm transition-all shadow-lg shadow-indigo-900/20">
+        <button className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm transition-all shadow-md shadow-indigo-900/10">
           <Plus className="w-4 h-4" /> 组建新团队
         </button>
       </div>
       
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {mockTeams.map(team => (
-          <div key={team.id} className="bg-zinc-900/40 border border-zinc-800/50 rounded-2xl p-6 hover:border-zinc-700/80 transition-colors">
+          <div key={team.id} className="bg-white dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800/50 rounded-2xl p-6 hover:border-slate-300 dark:hover:border-zinc-700/80 transition-colors shadow-sm">
             <div className="flex justify-between items-start mb-4">
               <div>
-                <h3 className="text-lg font-medium text-zinc-100">{team.name}</h3>
-                <p className="text-sm text-zinc-500 mt-1">{team.desc}</p>
+                <h3 className="text-lg font-medium text-slate-900 dark:text-zinc-100">{team.name}</h3>
+                <p className="text-sm text-slate-500 dark:text-zinc-500 mt-1">{team.desc}</p>
               </div>
-              <span className={`px-2 py-1 text-[10px] uppercase font-bold rounded-md ${team.status === 'active' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-zinc-800 text-zinc-400 border border-zinc-700'}`}>
+              <span className={`px-2 py-1 text-[10px] uppercase font-bold rounded-md ${team.status === 'active' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20' : 'bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-zinc-700'}`}>
                 {team.status}
               </span>
             </div>
 
-            {/* 对外网关 (Orchestrator) 核心展示区 */}
-            <div className="mt-6 p-4 bg-zinc-950/80 border border-indigo-500/30 rounded-xl relative overflow-hidden group">
+            <div className="mt-6 p-4 bg-slate-50 dark:bg-zinc-950/80 border border-indigo-100 dark:border-indigo-500/30 rounded-xl relative overflow-hidden group">
               <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 blur-3xl rounded-full -translate-y-1/2 translate-x-1/2"></div>
-              <div className="flex items-center gap-2 mb-2 text-xs font-semibold text-indigo-400 tracking-wider">
+              <div className="flex items-center gap-2 mb-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 tracking-wider">
                 <Star className="w-3.5 h-3.5 fill-indigo-400" /> 对外网关 (Orchestrator Agent)
               </div>
-              <p className="text-xs text-zinc-500 mb-3">负责接收外部指令、上下文记忆及任务拆解分发</p>
+              <p className="text-xs text-slate-500 dark:text-zinc-500 mb-3">负责接收外部指令、上下文记忆及任务拆解分发</p>
               <div className="flex items-center gap-3">
-                <div className={`w-10 h-10 rounded-lg ${team.orchestrator.bg} flex items-center justify-center border border-zinc-800`}>
+                <div className={`w-10 h-10 rounded-lg ${team.orchestrator.bg} flex items-center justify-center border border-slate-200 dark:border-zinc-800`}>
                   <Bot className={`w-5 h-5 ${team.orchestrator.color}`} />
                 </div>
                 <div>
-                  <div className="text-sm font-medium text-zinc-200">{team.orchestrator.name}</div>
-                  <div className="text-xs text-zinc-500">{team.orchestrator.role}</div>
+                  <div className="text-sm font-medium text-slate-800 dark:text-zinc-200">{team.orchestrator.name}</div>
+                  <div className="text-xs text-slate-500 dark:text-zinc-500">{team.orchestrator.role}</div>
                 </div>
               </div>
             </div>
 
-            {/* 团队其他成员 */}
             <div className="mt-4">
-              <div className="text-xs font-medium text-zinc-500 mb-2">执行节点 (Team Members)</div>
+              <div className="text-xs font-medium text-slate-400 dark:text-zinc-500 mb-2">执行节点 (Team Members)</div>
               <div className="flex flex-wrap gap-2">
                 {team.members.map((member, idx) => (
-                  <span key={idx} className="px-3 py-1.5 bg-zinc-800/50 border border-zinc-700/50 text-zinc-300 text-xs rounded-lg flex items-center gap-1.5">
-                    <Cpu className="w-3.5 h-3.5 text-zinc-500" /> {member}
+                  <span key={idx} className="px-3 py-1.5 bg-slate-100 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700/50 text-slate-600 dark:text-zinc-300 text-xs rounded-lg flex items-center gap-1.5">
+                    <Cpu className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" /> {member}
                   </span>
                 ))}
               </div>
@@ -661,41 +614,40 @@ const TeamsView = () => {
   );
 };
 
-// --- 智能体管理界面 ---
 const AgentsView = () => {
   const mockAgents = [
-    { id: 'a1', name: '力器 Coder', type: '专家', role: '全栈开发', desc: '精通前端框架及 Node.js，擅长生成高质量 UI 组件。', color: 'text-blue-400', bg: 'bg-blue-500/10' },
-    { id: 'a2', name: 'UI/UX Critic', type: '评审', role: '视觉专家', desc: '负责对生成的界面进行审美打分及改进建议。', color: 'text-pink-400', bg: 'bg-pink-500/10' },
-    { id: 'a3', name: 'Terminal Operator', type: '工具', role: '运维执行', desc: '具备执行本地 Shell 命令及 Docker 管理权限。', color: 'text-amber-400', bg: 'bg-amber-500/10' },
+    { id: 'a1', name: '力器 Coder', type: '专家', role: '全栈开发', desc: '精通前端框架及 Node.js，擅长生成高质量 UI 组件。', color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-100 dark:bg-blue-500/10' },
+    { id: 'a2', name: 'UI/UX Critic', type: '评审', role: '视觉专家', desc: '负责对生成的界面进行审美打分及改进建议。', color: 'text-pink-600 dark:text-pink-400', bg: 'bg-pink-100 dark:bg-pink-500/10' },
+    { id: 'a3', name: 'Terminal Operator', type: '工具', role: '运维执行', desc: '具备执行本地 Shell 命令及 Docker 管理权限。', color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-100 dark:bg-amber-500/10' },
   ];
 
   return (
-    <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-[#050505]">
+    <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-slate-50/50 dark:bg-[#050505]">
       <div className="flex items-center justify-between mb-8">
-        <h2 className="text-2xl font-semibold text-zinc-100 flex items-center gap-3">
-          <Bot className="w-6 h-6 text-indigo-400" /> 智能体库
+        <h2 className="text-2xl font-semibold text-slate-800 dark:text-zinc-100 flex items-center gap-3">
+          <Bot className="w-6 h-6 text-indigo-500 dark:text-indigo-400" /> 智能体库
         </h2>
-        <button className="flex items-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-sm transition-all border border-zinc-700/50">
+        <button className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 rounded-lg text-sm transition-all border border-slate-300 dark:border-zinc-700/50 shadow-sm">
           <Plus className="w-4 h-4" /> 实例化新智能体
         </button>
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {mockAgents.map(agent => (
-          <div key={agent.id} className="bg-zinc-900/40 border border-zinc-800/50 rounded-2xl p-5 flex flex-col hover:bg-zinc-900/60 transition-colors">
+          <div key={agent.id} className="bg-white dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800/50 rounded-2xl p-5 flex flex-col hover:shadow-md dark:hover:bg-zinc-900/60 transition-all shadow-sm">
             <div className="flex items-center gap-4 mb-4">
-              <div className={`w-12 h-12 rounded-xl ${agent.bg} flex items-center justify-center border border-zinc-800 shrink-0`}>
+              <div className={`w-12 h-12 rounded-xl ${agent.bg} flex items-center justify-center border border-slate-200 dark:border-zinc-800 shrink-0`}>
                 <Bot className={`w-6 h-6 ${agent.color}`} />
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="text-base font-medium text-zinc-100 truncate">{agent.name}</h3>
-                <div className="text-xs text-zinc-500 mt-0.5">{agent.role}</div>
+                <h3 className="text-base font-medium text-slate-900 dark:text-zinc-100 truncate">{agent.name}</h3>
+                <div className="text-xs text-slate-500 dark:text-zinc-500 mt-0.5">{agent.role}</div>
               </div>
             </div>
-            <p className="text-sm text-zinc-400 mb-6 flex-1">{agent.desc}</p>
-            <div className="flex items-center justify-between pt-4 border-t border-zinc-800/50">
-              <span className="text-xs text-zinc-500 px-2 py-1 bg-zinc-950 rounded-md border border-zinc-800/50">Type: {agent.type}</span>
-              <button className="text-indigo-400 hover:text-indigo-300 text-sm font-medium transition-colors">配置</button>
+            <p className="text-sm text-slate-600 dark:text-zinc-400 mb-6 flex-1">{agent.desc}</p>
+            <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-zinc-800/50">
+              <span className="text-xs text-slate-500 dark:text-zinc-500 px-2 py-1 bg-slate-50 dark:bg-zinc-950 rounded-md border border-slate-200 dark:border-zinc-800/50">Type: {agent.type}</span>
+              <button className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300 text-sm font-medium transition-colors">配置</button>
             </div>
           </div>
         ))}
@@ -704,22 +656,21 @@ const AgentsView = () => {
   );
 };
 
-// --- 技能引擎界面 ---
 const SkillsView = () => {
   return (
-    <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-[#050505]">
+    <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-slate-50/50 dark:bg-[#050505]">
       <div className="flex items-center justify-between mb-8">
-        <h2 className="text-2xl font-semibold text-zinc-100 flex items-center gap-3">
-          <Wrench className="w-6 h-6 text-indigo-400" /> 技能引擎
+        <h2 className="text-2xl font-semibold text-slate-800 dark:text-zinc-100 flex items-center gap-3">
+          <Wrench className="w-6 h-6 text-indigo-500 dark:text-indigo-400" /> 技能引擎
         </h2>
-        <button className="flex items-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-sm transition-all border border-zinc-700/50">
+        <button className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 rounded-lg text-sm transition-all border border-slate-300 dark:border-zinc-700/50 shadow-sm">
           <Plus className="w-4 h-4" /> 录入新技能
         </button>
       </div>
 
-      <div className="bg-zinc-900/40 border border-zinc-800/50 rounded-2xl overflow-hidden">
-        <table className="w-full text-left text-sm text-zinc-400">
-          <thead className="bg-zinc-950/80 border-b border-zinc-800/50 text-xs uppercase text-zinc-500 font-semibold">
+      <div className="bg-white dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800/50 rounded-2xl overflow-hidden shadow-sm">
+        <table className="w-full text-left text-sm text-slate-600 dark:text-zinc-400">
+          <thead className="bg-slate-50 dark:bg-zinc-950/80 border-b border-slate-200 dark:border-zinc-800/50 text-xs uppercase text-slate-500 dark:text-zinc-500 font-semibold">
             <tr>
               <th className="px-6 py-4">技能集名称</th>
               <th className="px-6 py-4">调用类别</th>
@@ -727,18 +678,18 @@ const SkillsView = () => {
               <th className="px-6 py-4 text-right">状态</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-800/50">
+          <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/50">
             {[
               { name: 'Web 搜索与信息摘要', type: 'Function Call', count: 3, status: true },
               { name: '代码静态安全分析', type: 'Prompt Pipeline', count: 1, status: true },
               { name: 'GitHub Issue 读取', type: 'Integration', count: 2, status: false },
             ].map((skill, i) => (
-              <tr key={i} className="hover:bg-zinc-800/20 transition-colors">
-                <td className="px-6 py-4 font-medium text-zinc-200">{skill.name}</td>
-                <td className="px-6 py-4"><span className="px-2 py-1 bg-zinc-800 rounded text-xs">{skill.type}</span></td>
+              <tr key={i} className="hover:bg-slate-50 dark:hover:bg-zinc-800/20 transition-colors">
+                <td className="px-6 py-4 font-medium text-slate-800 dark:text-zinc-200">{skill.name}</td>
+                <td className="px-6 py-4"><span className="px-2 py-1 bg-slate-100 dark:bg-zinc-800 rounded text-xs">{skill.type}</span></td>
                 <td className="px-6 py-4">{skill.count} 个</td>
                 <td className="px-6 py-4 text-right">
-                  <div className={`inline-flex w-10 h-5 rounded-full p-0.5 cursor-pointer ${skill.status ? 'bg-indigo-500' : 'bg-zinc-700'}`}>
+                  <div className={`inline-flex w-10 h-5 rounded-full p-0.5 cursor-pointer ${skill.status ? 'bg-indigo-500' : 'bg-slate-300 dark:bg-zinc-700'}`}>
                     <div className={`w-4 h-4 bg-white rounded-full transition-transform ${skill.status ? 'translate-x-5' : 'translate-x-0'}`}></div>
                   </div>
                 </td>
@@ -751,18 +702,17 @@ const SkillsView = () => {
   );
 };
 
-// --- MCP 工具界面 ---
 const MCPToolsView = () => {
   return (
-    <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-[#050505]">
+    <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-slate-50/50 dark:bg-[#050505]">
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h2 className="text-2xl font-semibold text-zinc-100 flex items-center gap-3">
-            <PlugZap className="w-6 h-6 text-indigo-400" /> MCP 工具链
+          <h2 className="text-2xl font-semibold text-slate-800 dark:text-zinc-100 flex items-center gap-3">
+            <PlugZap className="w-6 h-6 text-indigo-500 dark:text-indigo-400" /> MCP 工具链
           </h2>
-          <p className="text-sm text-zinc-500 mt-2">Model Context Protocol 外部服务桥接层</p>
+          <p className="text-sm text-slate-500 dark:text-zinc-500 mt-2">Model Context Protocol 外部服务桥接层</p>
         </div>
-        <button className="flex items-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-sm transition-all border border-zinc-700/50">
+        <button className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 rounded-lg text-sm transition-all border border-slate-300 dark:border-zinc-700/50 shadow-sm">
           <Network className="w-4 h-4" /> 连接外部服务器
         </button>
       </div>
@@ -773,22 +723,22 @@ const MCPToolsView = () => {
           { name: 'Figma Design Tokens', url: 'https://mcp.figma.com/v1', status: 'connected', desc: '读取设计稿颜色、排版等设计令牌数据。' },
           { name: 'PostgreSQL Database', url: 'tcp://localhost:5432/mcp', status: 'error', desc: '执行只读 SQL 查询进行数据验证。' },
         ].map((tool, i) => (
-          <div key={i} className="bg-zinc-900/40 border border-zinc-800/50 rounded-2xl p-5 flex items-center gap-6">
+          <div key={i} className="bg-white dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800/50 rounded-2xl p-5 flex items-center gap-6 shadow-sm">
             <div className={`w-2 h-2 rounded-full shadow-sm shrink-0 ${tool.status === 'connected' ? 'bg-emerald-500 shadow-emerald-500/50' : 'bg-red-500 shadow-red-500/50'}`}></div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-3 mb-1">
-                <h3 className="text-base font-medium text-zinc-200">{tool.name}</h3>
-                <span className="text-xs text-zinc-500 font-mono bg-zinc-950 px-2 py-0.5 rounded border border-zinc-800">{tool.url}</span>
+                <h3 className="text-base font-medium text-slate-800 dark:text-zinc-200">{tool.name}</h3>
+                <span className="text-xs text-slate-500 dark:text-zinc-500 font-mono bg-slate-100 dark:bg-zinc-950 px-2 py-0.5 rounded border border-slate-200 dark:border-zinc-800">{tool.url}</span>
               </div>
-              <p className="text-sm text-zinc-500">{tool.desc}</p>
+              <p className="text-sm text-slate-500 dark:text-zinc-500">{tool.desc}</p>
             </div>
             <div className="shrink-0 flex gap-2">
               {tool.status === 'error' && (
-                <button className="px-3 py-1.5 text-xs text-red-400 bg-red-500/10 hover:bg-red-500/20 rounded-lg transition-colors border border-red-500/20">
+                <button className="px-3 py-1.5 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 rounded-lg transition-colors border border-red-200 dark:border-red-500/20">
                   重连
                 </button>
               )}
-              <button className="px-3 py-1.5 text-xs text-zinc-400 bg-zinc-800 hover:bg-zinc-700 rounded-lg transition-colors border border-zinc-700">
+              <button className="px-3 py-1.5 text-xs text-slate-600 dark:text-zinc-400 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 rounded-lg transition-colors border border-slate-200 dark:border-zinc-700">
                 管理权限
               </button>
             </div>
@@ -799,24 +749,22 @@ const MCPToolsView = () => {
   );
 };
 
-// 4. 数据总览界面
 const DashboardView = () => (
-  <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-[#050505]">
-    <h2 className="text-2xl font-semibold text-zinc-100 mb-8 flex items-center gap-3">
-      <LayoutDashboard className="w-6 h-6 text-indigo-400" /> 数据总览与统计
+  <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-slate-50/50 dark:bg-[#050505]">
+    <h2 className="text-2xl font-semibold text-slate-800 dark:text-zinc-100 mb-8 flex items-center gap-3">
+      <LayoutDashboard className="w-6 h-6 text-indigo-500 dark:text-indigo-400" /> 数据总览与统计
     </h2>
     
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-      <StatCard title="总运行时长" value="124h 45m" icon={Clock} color="text-blue-400" bg="bg-blue-500/10" />
-      <StatCard title="工具调用总数" value="8,432" icon={Terminal} color="text-emerald-400" bg="bg-emerald-500/10" />
-      <StatCard title="总 Tokens 消耗" value="2.4M" icon={Database} color="text-purple-400" bg="bg-purple-500/10" />
+      <StatCard title="总运行时长" value="124h 45m" icon={Clock} color="text-blue-600 dark:text-blue-400" bg="bg-blue-100 dark:bg-blue-500/10" />
+      <StatCard title="工具调用总数" value="8,432" icon={Terminal} color="text-emerald-600 dark:text-emerald-400" bg="bg-emerald-100 dark:bg-emerald-500/10" />
+      <StatCard title="总 Tokens 消耗" value="2.4M" icon={Database} color="text-purple-600 dark:text-purple-400" bg="bg-purple-100 dark:bg-purple-500/10" />
     </div>
 
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-      {/* Tokens 消耗分析 - 按模型 */}
-      <div className="bg-zinc-900/40 border border-zinc-800/50 rounded-2xl p-6">
-        <h3 className="text-sm font-medium text-zinc-400 uppercase tracking-wider mb-6 flex items-center gap-2">
-          <Cpu className="w-4 h-4 text-zinc-500" /> 模型消耗排行
+      <div className="bg-white dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800/50 rounded-2xl p-6 shadow-sm">
+        <h3 className="text-sm font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wider mb-6 flex items-center gap-2">
+          <Cpu className="w-4 h-4 text-slate-400 dark:text-zinc-500" /> 模型消耗排行
         </h3>
         <div className="space-y-5">
           <ProgressBar label="Gemini 2.5 Flash" value="1,240,000 Tokens" percent={65} color="bg-indigo-500" />
@@ -825,10 +773,9 @@ const DashboardView = () => (
         </div>
       </div>
 
-      {/* Tokens 消耗分析 - 按智能体 */}
-      <div className="bg-zinc-900/40 border border-zinc-800/50 rounded-2xl p-6">
-        <h3 className="text-sm font-medium text-zinc-400 uppercase tracking-wider mb-6 flex items-center gap-2">
-          <Activity className="w-4 h-4 text-zinc-500" /> 智能体算力占比
+      <div className="bg-white dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800/50 rounded-2xl p-6 shadow-sm">
+        <h3 className="text-sm font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wider mb-6 flex items-center gap-2">
+          <Activity className="w-4 h-4 text-slate-400 dark:text-zinc-500" /> 智能体算力占比
         </h3>
         <div className="space-y-5">
           <ProgressBar label="前端架构师 (Coder)" value="1,500,000 Tokens" percent={70} color="bg-blue-500" />
@@ -841,13 +788,13 @@ const DashboardView = () => (
 );
 
 const StatCard = ({ title, value, icon: Icon, color, bg }) => (
-  <div className="bg-zinc-900/40 border border-zinc-800/50 rounded-2xl p-6 flex items-center gap-5 shadow-sm hover:bg-zinc-900/60 transition-colors cursor-default">
+  <div className="bg-white dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800/50 rounded-2xl p-6 flex items-center gap-5 shadow-sm hover:shadow-md dark:hover:bg-zinc-900/60 transition-all cursor-default">
     <div className={`p-4 rounded-xl ${bg}`}>
       <Icon className={`w-7 h-7 ${color}`} />
     </div>
     <div>
-      <div className="text-zinc-500 text-sm font-medium mb-1">{title}</div>
-      <div className="text-3xl font-bold text-zinc-100">{value}</div>
+      <div className="text-slate-500 dark:text-zinc-500 text-sm font-medium mb-1">{title}</div>
+      <div className="text-3xl font-bold text-slate-800 dark:text-zinc-100">{value}</div>
     </div>
   </div>
 );
@@ -855,10 +802,10 @@ const StatCard = ({ title, value, icon: Icon, color, bg }) => (
 const ProgressBar = ({ label, value, percent, color }) => (
   <div className="group">
     <div className="flex justify-between text-sm mb-2.5">
-      <span className="text-zinc-200 font-medium">{label}</span>
-      <span className="text-zinc-500 font-mono text-xs">{value}</span>
+      <span className="text-slate-700 dark:text-zinc-200 font-medium">{label}</span>
+      <span className="text-slate-500 dark:text-zinc-500 font-mono text-xs">{value}</span>
     </div>
-    <div className="h-2.5 w-full bg-zinc-800/60 rounded-full overflow-hidden shadow-inner">
+    <div className="h-2.5 w-full bg-slate-100 dark:bg-zinc-800/60 rounded-full overflow-hidden shadow-inner">
       <div className={`h-full ${color} rounded-full relative group-hover:brightness-110 transition-all`} style={{ width: `${percent}%` }}>
         <div className="absolute top-0 right-0 bottom-0 w-10 bg-white/20 skew-x-[-20deg] translate-x-12 group-hover:-translate-x-full transition-transform duration-1000 ease-in-out"></div>
       </div>
@@ -866,28 +813,48 @@ const ProgressBar = ({ label, value, percent, color }) => (
   </div>
 );
 
-// 3. 设置界面
-const SettingsView = () => (
-  <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-[#050505]">
-    <h2 className="text-2xl font-semibold text-zinc-100 mb-8 flex items-center gap-3">
-      <Settings className="w-6 h-6 text-indigo-400" /> 系统偏好设置
+const SettingsView = ({ theme, setTheme }) => (
+  <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-slate-50/50 dark:bg-[#050505]">
+    <h2 className="text-2xl font-semibold text-slate-800 dark:text-zinc-100 mb-8 flex items-center gap-3">
+      <Settings className="w-6 h-6 text-indigo-500 dark:text-indigo-400" /> 系统偏好设置
     </h2>
     
     <div className="max-w-3xl space-y-8">
+      {/* 界面与主题设置 */}
       <div className="space-y-4">
-        <h3 className="text-sm font-medium text-zinc-400 uppercase tracking-wider">大语言模型 API 配置</h3>
-        <div className="bg-zinc-900/40 border border-zinc-800/50 rounded-2xl p-6 space-y-6">
-          <div>
-            <label className="block text-xs font-medium text-zinc-400 mb-2">Gemini API Key</label>
-            <div className="flex gap-3">
-              <input type="password" defaultValue="AIzaSyA***********" className="flex-1 bg-zinc-950/80 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500/50 text-zinc-300 transition-all" />
-              <button className="px-5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-sm transition-colors border border-zinc-700/50 font-medium">验证密钥</button>
+        <h3 className="text-sm font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wider">外观与界面</h3>
+        <div className="bg-white dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800/50 rounded-2xl p-6 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-sm font-medium text-slate-800 dark:text-zinc-200">系统颜色主题</div>
+              <div className="text-xs text-slate-500 dark:text-zinc-500 mt-1">随时在明亮极简风和暗夜极客风之间切换</div>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => setTheme('light')} className={`px-4 py-2 rounded-xl text-sm transition-all border ${theme === 'light' ? 'bg-indigo-50 border-indigo-200 text-indigo-600 shadow-sm' : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'}`}>
+                浅色模式
+              </button>
+              <button onClick={() => setTheme('dark')} className={`px-4 py-2 rounded-xl text-sm transition-all border ${theme === 'dark' ? 'bg-indigo-500/10 border-indigo-500/30 text-indigo-400 shadow-sm' : 'bg-zinc-900 border-zinc-700 text-zinc-400 hover:bg-zinc-800'} dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300`}>
+                深色模式
+              </button>
             </div>
           </div>
-          <div className="w-full h-px bg-zinc-800/40"></div>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <h3 className="text-sm font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wider">大语言模型 API 配置</h3>
+        <div className="bg-white dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800/50 rounded-2xl p-6 space-y-6 shadow-sm">
           <div>
-            <label className="block text-xs font-medium text-zinc-400 mb-2">默认推理核心 (Engine)</label>
-            <select className="w-full bg-zinc-950/80 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500/50 text-zinc-300 appearance-none outline-none">
+            <label className="block text-xs font-medium text-slate-500 dark:text-zinc-400 mb-2">Gemini API Key</label>
+            <div className="flex gap-3">
+              <input type="password" defaultValue="AIzaSyA***********" className="flex-1 bg-slate-50 dark:bg-zinc-950/80 border border-slate-200 dark:border-zinc-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500/50 text-slate-800 dark:text-zinc-300 transition-all" />
+              <button className="px-5 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-600 dark:text-zinc-300 rounded-xl text-sm transition-colors border border-slate-200 dark:border-zinc-700/50 font-medium">验证密钥</button>
+            </div>
+          </div>
+          <div className="w-full h-px bg-slate-100 dark:bg-zinc-800/40"></div>
+          <div>
+            <label className="block text-xs font-medium text-slate-500 dark:text-zinc-400 mb-2">默认推理核心 (Engine)</label>
+            <select className="w-full bg-slate-50 dark:bg-zinc-950/80 border border-slate-200 dark:border-zinc-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500/50 text-slate-800 dark:text-zinc-300 appearance-none outline-none">
               <option>Gemini 2.5 Flash Preview</option>
               <option>Gemini 1.5 Pro</option>
             </select>
@@ -896,25 +863,25 @@ const SettingsView = () => (
       </div>
 
       <div className="space-y-4">
-        <h3 className="text-sm font-medium text-zinc-400 uppercase tracking-wider">UI 与行为习惯</h3>
-        <div className="bg-zinc-900/40 border border-zinc-800/50 rounded-2xl p-6 space-y-6">
+        <h3 className="text-sm font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wider">UI 与行为习惯</h3>
+        <div className="bg-white dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800/50 rounded-2xl p-6 space-y-6 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-sm font-medium text-zinc-200">系统级桌面通知</div>
-              <div className="text-xs text-zinc-500 mt-1">智能体完成任务或需要确认时通过 OS 弹窗提醒</div>
+              <div className="text-sm font-medium text-slate-800 dark:text-zinc-200">系统级桌面通知</div>
+              <div className="text-xs text-slate-500 dark:text-zinc-500 mt-1">智能体完成任务或需要确认时通过 OS 弹窗提醒</div>
             </div>
             <div className="w-11 h-6 bg-indigo-600 rounded-full flex items-center p-1 cursor-pointer">
               <div className="w-4 h-4 bg-white rounded-full translate-x-5 shadow-sm transition-transform"></div>
             </div>
           </div>
-          <div className="w-full h-px bg-zinc-800/40"></div>
+          <div className="w-full h-px bg-slate-100 dark:bg-zinc-800/40"></div>
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-sm font-medium text-zinc-200">性能日志上报</div>
-              <div className="text-xs text-zinc-500 mt-1">收集运行时错误以优化 PowerClawBot 的上下文窗口</div>
+              <div className="text-sm font-medium text-slate-800 dark:text-zinc-200">性能日志上报</div>
+              <div className="text-xs text-slate-500 dark:text-zinc-500 mt-1">收集运行时错误以优化 PowerClawBot 的上下文窗口</div>
             </div>
-            <div className="w-11 h-6 bg-zinc-700 rounded-full flex items-center p-1 cursor-pointer border border-zinc-600">
-              <div className="w-4 h-4 bg-zinc-400 rounded-full translate-x-0 shadow-sm transition-transform"></div>
+            <div className="w-11 h-6 bg-slate-200 dark:bg-zinc-700 rounded-full flex items-center p-1 cursor-pointer border border-slate-300 dark:border-zinc-600">
+              <div className="w-4 h-4 bg-white dark:bg-zinc-400 rounded-full translate-x-0 shadow-sm transition-transform"></div>
             </div>
           </div>
         </div>
@@ -923,9 +890,8 @@ const SettingsView = () => (
   </div>
 );
 
-// 新增：系统日志界面
 const LogsView = () => {
-  const [filter, setFilter] = useState('all'); // all, info, warn, error
+  const [filter, setFilter] = useState('all');
 
   const mockLogs = [
     { id: 1, type: 'info', source: 'System', time: '10:00:01', message: 'PowerClawBot 核心服务启动完成。' },
@@ -948,54 +914,52 @@ const LogsView = () => {
 
   const getLogIcon = (type) => {
     switch (type) {
-      case 'info': return <Info className="w-4 h-4 text-blue-400" />;
-      case 'success': return <CheckCircle2 className="w-4 h-4 text-emerald-400" />;
-      case 'warn': return <AlertTriangle className="w-4 h-4 text-amber-400" />;
-      case 'error': return <X className="w-4 h-4 text-rose-500" />;
-      default: return <Terminal className="w-4 h-4 text-zinc-400" />;
+      case 'info': return <Info className="w-4 h-4 text-blue-500 dark:text-blue-400" />;
+      case 'success': return <CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />;
+      case 'warn': return <AlertTriangle className="w-4 h-4 text-amber-500 dark:text-amber-400" />;
+      case 'error': return <X className="w-4 h-4 text-rose-500 dark:text-rose-500" />;
+      default: return <Terminal className="w-4 h-4 text-slate-400 dark:text-zinc-400" />;
     }
   };
 
   const getLogColor = (type) => {
     switch (type) {
-      case 'info': return 'text-zinc-300';
-      case 'success': return 'text-emerald-300';
-      case 'warn': return 'text-amber-300';
-      case 'error': return 'text-rose-400 font-medium';
-      default: return 'text-zinc-300';
+      case 'info': return 'text-slate-700 dark:text-zinc-300';
+      case 'success': return 'text-emerald-700 dark:text-emerald-300';
+      case 'warn': return 'text-amber-700 dark:text-amber-300';
+      case 'error': return 'text-rose-600 dark:text-rose-400 font-medium';
+      default: return 'text-slate-700 dark:text-zinc-300';
     }
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full p-8 overflow-hidden bg-[#050505]">
+    <div className="flex-1 flex flex-col h-full p-8 overflow-hidden bg-slate-50/50 dark:bg-[#050505]">
       <div className="flex items-center justify-between mb-8 shrink-0">
-        <h2 className="text-2xl font-semibold text-zinc-100 flex items-center gap-3">
-          <FileText className="w-6 h-6 text-indigo-400" /> 系统运行日志
+        <h2 className="text-2xl font-semibold text-slate-800 dark:text-zinc-100 flex items-center gap-3">
+          <FileText className="w-6 h-6 text-indigo-500 dark:text-indigo-400" /> 系统运行日志
         </h2>
         
-        {/* 过滤器 */}
-        <div className="flex items-center gap-2 bg-zinc-900/50 p-1 rounded-xl border border-zinc-800/50">
-          <button onClick={() => setFilter('all')} className={`px-4 py-1.5 rounded-lg text-sm transition-all ${filter === 'all' ? 'bg-zinc-800 text-zinc-100 shadow-sm' : 'text-zinc-500 hover:text-zinc-300'}`}>全部</button>
-          <button onClick={() => setFilter('info')} className={`px-4 py-1.5 rounded-lg text-sm transition-all ${filter === 'info' ? 'bg-blue-500/10 text-blue-400 shadow-sm' : 'text-zinc-500 hover:text-zinc-300'}`}>信息</button>
-          <button onClick={() => setFilter('warn')} className={`px-4 py-1.5 rounded-lg text-sm transition-all ${filter === 'warn' ? 'bg-amber-500/10 text-amber-400 shadow-sm' : 'text-zinc-500 hover:text-zinc-300'}`}>警告</button>
-          <button onClick={() => setFilter('error')} className={`px-4 py-1.5 rounded-lg text-sm transition-all ${filter === 'error' ? 'bg-rose-500/10 text-rose-400 shadow-sm' : 'text-zinc-500 hover:text-zinc-300'}`}>错误</button>
+        <div className="flex items-center gap-2 bg-white dark:bg-zinc-900/50 p-1 rounded-xl border border-slate-200 dark:border-zinc-800/50 shadow-sm">
+          <button onClick={() => setFilter('all')} className={`px-4 py-1.5 rounded-lg text-sm transition-all ${filter === 'all' ? 'bg-slate-100 dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 shadow-sm' : 'text-slate-500 dark:text-zinc-500 hover:text-slate-700 dark:hover:text-zinc-300'}`}>全部</button>
+          <button onClick={() => setFilter('info')} className={`px-4 py-1.5 rounded-lg text-sm transition-all ${filter === 'info' ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-500 dark:text-zinc-500 hover:text-slate-700 dark:hover:text-zinc-300'}`}>信息</button>
+          <button onClick={() => setFilter('warn')} className={`px-4 py-1.5 rounded-lg text-sm transition-all ${filter === 'warn' ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 shadow-sm' : 'text-slate-500 dark:text-zinc-500 hover:text-slate-700 dark:hover:text-zinc-300'}`}>警告</button>
+          <button onClick={() => setFilter('error')} className={`px-4 py-1.5 rounded-lg text-sm transition-all ${filter === 'error' ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 shadow-sm' : 'text-slate-500 dark:text-zinc-500 hover:text-slate-700 dark:hover:text-zinc-300'}`}>错误</button>
         </div>
       </div>
       
-      {/* 日志控制台区域 */}
-      <div className="flex-1 bg-zinc-950/80 border border-zinc-800/80 rounded-2xl overflow-hidden flex flex-col shadow-inner backdrop-blur-sm relative">
-        <div className="h-10 bg-zinc-900/80 border-b border-zinc-800/60 flex items-center px-4 gap-2 shrink-0">
-          <Terminal className="w-4 h-4 text-zinc-500" />
-          <span className="text-xs font-mono text-zinc-500">powerclawbot.log</span>
+      <div className="flex-1 bg-slate-50 dark:bg-zinc-950/80 border border-slate-200 dark:border-zinc-800/80 rounded-2xl overflow-hidden flex flex-col shadow-inner backdrop-blur-sm relative">
+        <div className="h-10 bg-slate-100/80 dark:bg-zinc-900/80 border-b border-slate-200 dark:border-zinc-800/60 flex items-center px-4 gap-2 shrink-0">
+          <Terminal className="w-4 h-4 text-slate-400 dark:text-zinc-500" />
+          <span className="text-xs font-mono text-slate-500 dark:text-zinc-500">powerclawbot.log</span>
         </div>
         
         <div className="flex-1 overflow-y-auto p-4 custom-scrollbar font-mono text-xs space-y-1">
           {filteredLogs.map(log => (
-            <div key={log.id} className="flex gap-4 py-1.5 px-2 hover:bg-zinc-900/50 rounded transition-colors group">
-              <div className="w-20 text-zinc-600 shrink-0 select-none">{log.time}</div>
+            <div key={log.id} className="flex gap-4 py-1.5 px-2 hover:bg-white dark:hover:bg-zinc-900/50 rounded transition-colors group">
+              <div className="w-20 text-slate-400 dark:text-zinc-600 shrink-0 select-none">{log.time}</div>
               <div className="w-32 shrink-0 flex items-center gap-1.5 truncate">
                 {getLogIcon(log.type)}
-                <span className={`truncate ${log.type === 'error' ? 'text-rose-500/80' : log.type === 'warn' ? 'text-amber-500/80' : 'text-zinc-500'}`}>
+                <span className={`truncate ${log.type === 'error' ? 'text-rose-500/80' : log.type === 'warn' ? 'text-amber-600/80 dark:text-amber-500/80' : 'text-slate-400 dark:text-zinc-500'}`}>
                   [{log.source}]
                 </span>
               </div>
@@ -1003,17 +967,17 @@ const LogsView = () => {
                 {log.message}
               </div>
               <div className="opacity-0 group-hover:opacity-100 transition-opacity">
-                 <Copy className="w-3.5 h-3.5 text-zinc-500 hover:text-zinc-300 cursor-pointer" />
+                 <Copy className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 hover:text-slate-600 dark:hover:text-zinc-300 cursor-pointer" />
               </div>
             </div>
           ))}
           {filteredLogs.length === 0 && (
-            <div className="text-zinc-500 text-center py-10 flex flex-col items-center gap-2">
+            <div className="text-slate-400 dark:text-zinc-500 text-center py-10 flex flex-col items-center gap-2">
               <Filter className="w-8 h-8 opacity-20" />
               当前过滤条件下没有日志记录
             </div>
           )}
-          <div className="text-zinc-600 mt-4 animate-pulse">_ 正在监听新的日志...</div>
+          <div className="text-slate-400 dark:text-zinc-600 mt-4 animate-pulse">_ 正在监听新的日志...</div>
         </div>
       </div>
     </div>
@@ -1025,9 +989,9 @@ const LogsView = () => {
 // ==========================================
 const ChatInput = ({ inputText, setInputText, handleSend, handleGenerateWorkflow, isGeneratingTask, isChatting, size = "large" }) => (
   <div className="flex flex-col gap-2 w-full">
-    <div className={`relative w-full ${size === 'large' ? 'bg-zinc-900/50' : 'bg-zinc-900'} border border-zinc-800/80 rounded-2xl p-2 focus-within:border-indigo-500/50 focus-within:ring-1 focus-within:ring-indigo-500/20 transition-all shadow-xl shadow-black/20 backdrop-blur-md`}>
+    <div className={`relative w-full ${size === 'large' ? 'bg-white/60 dark:bg-zinc-900/50' : 'bg-white dark:bg-zinc-900'} border border-slate-200 dark:border-zinc-800/80 rounded-2xl p-2 focus-within:border-indigo-400/50 focus-within:ring-1 focus-within:ring-indigo-400/20 transition-all shadow-lg dark:shadow-xl dark:shadow-black/20 backdrop-blur-md`}>
       <div className="flex items-end gap-2">
-        <button className="p-3 text-zinc-500 hover:text-zinc-300 transition-colors shrink-0">
+        <button className="p-3 text-slate-400 dark:text-zinc-500 hover:text-slate-600 dark:hover:text-zinc-300 transition-colors shrink-0">
           <Paperclip className="w-5 h-5" />
         </button>
         <textarea 
@@ -1040,13 +1004,13 @@ const ChatInput = ({ inputText, setInputText, handleSend, handleGenerateWorkflow
             }
           }}
           placeholder="告诉智能体你想做什么... (@ 引用文件或智能体)"
-          className={`flex-1 bg-transparent border-none focus:outline-none resize-none custom-scrollbar py-3 text-zinc-200 placeholder-zinc-600 ${size === 'large' ? 'text-lg min-h-[60px] max-h-48' : 'text-sm min-h-[44px] max-h-32'}`}
+          className={`flex-1 bg-transparent border-none focus:outline-none resize-none custom-scrollbar py-3 text-slate-800 dark:text-zinc-200 placeholder-slate-400 dark:placeholder-zinc-600 ${size === 'large' ? 'text-lg min-h-[60px] max-h-48' : 'text-sm min-h-[44px] max-h-32'}`}
           rows={1}
         />
         <button 
           onClick={handleSend}
           disabled={isChatting || !inputText.trim()}
-          className={`p-3 rounded-xl shrink-0 transition-all duration-300 ${inputText.trim() ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/50 scale-100' : 'bg-zinc-800/50 text-zinc-600 scale-95'} disabled:opacity-50`}
+          className={`p-3 rounded-xl shrink-0 transition-all duration-300 ${inputText.trim() ? 'bg-indigo-600 text-white shadow-md dark:shadow-lg dark:shadow-indigo-900/50 scale-100' : 'bg-slate-100 dark:bg-zinc-800/50 text-slate-400 dark:text-zinc-600 scale-95'} disabled:opacity-50`}
         >
           {isChatting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
         </button>
@@ -1057,7 +1021,7 @@ const ChatInput = ({ inputText, setInputText, handleSend, handleGenerateWorkflow
       <button 
         onClick={handleGenerateWorkflow}
         disabled={isGeneratingTask || !inputText.trim()}
-        className="text-xs font-medium text-indigo-300 flex items-center gap-1.5 bg-indigo-500/10 px-3 py-1.5 rounded-lg border border-indigo-500/20 hover:bg-indigo-500/20 hover:text-indigo-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+        className="text-xs font-medium text-indigo-600 dark:text-indigo-300 flex items-center gap-1.5 bg-indigo-50 dark:bg-indigo-500/10 px-3 py-1.5 rounded-lg border border-indigo-100 dark:border-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 hover:text-indigo-700 dark:hover:text-indigo-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
       >
         {isGeneratingTask ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
         ✨ 智能拆解为工作流
@@ -1088,18 +1052,18 @@ const JobTimelineView = ({ jobs, diagnosingStep, onDiagnose }) => {
     }
   };
 
-  if (!activeJob) return <div className="text-zinc-500 p-8">暂无工作流数据，请在首页生成。</div>;
+  if (!activeJob) return <div className="text-slate-400 dark:text-zinc-500 p-8">暂无工作流数据，请在首页生成。</div>;
 
   return (
     <>
-      <div className="w-1/3 min-w-[300px] flex flex-col h-full bg-zinc-900/30 border border-zinc-800/50 rounded-3xl p-6 overflow-hidden">
-        <h2 className="text-lg font-medium text-zinc-200 mb-8 flex items-center gap-2">
-          <Layers className="w-5 h-5 text-indigo-400" />
+      <div className="w-1/3 min-w-[300px] flex flex-col h-full bg-white/60 dark:bg-zinc-900/30 border border-slate-200 dark:border-zinc-800/50 rounded-3xl p-6 overflow-hidden shadow-sm">
+        <h2 className="text-lg font-medium text-slate-800 dark:text-zinc-200 mb-8 flex items-center gap-2">
+          <Layers className="w-5 h-5 text-indigo-500 dark:text-indigo-400" />
           工作流时间线
         </h2>
         
         <div className="flex-1 overflow-y-auto custom-scrollbar pr-4 relative">
-          <div className="absolute left-6 top-4 bottom-4 w-[2px] bg-zinc-800/50 z-0"></div>
+          <div className="absolute left-6 top-4 bottom-4 w-[2px] bg-slate-200 dark:bg-zinc-800/50 z-0"></div>
 
           <div className="space-y-6 relative z-10">
             {jobs.map((job) => {
@@ -1108,12 +1072,12 @@ const JobTimelineView = ({ jobs, diagnosingStep, onDiagnose }) => {
                 <div 
                   key={job.id} 
                   onClick={() => setSelectedJobId(job.id)}
-                  className={`relative flex gap-4 cursor-pointer group p-3 -ml-3 rounded-2xl transition-all duration-300 ${isSelected ? 'bg-zinc-800/40' : 'hover:bg-zinc-800/20'}`}
+                  className={`relative flex gap-4 cursor-pointer group p-3 -ml-3 rounded-2xl transition-all duration-300 ${isSelected ? 'bg-slate-100 dark:bg-zinc-800/40' : 'hover:bg-slate-50 dark:hover:bg-zinc-800/20'}`}
                 >
-                  <div className={`mt-1 w-8 h-8 shrink-0 rounded-full flex items-center justify-center border-2 transition-colors ${isSelected ? 'border-indigo-500 bg-indigo-500/20 shadow-[0_0_15px_rgba(99,102,241,0.3)]' : job.status === 'completed' ? 'border-zinc-700 bg-zinc-900 group-hover:border-zinc-500' : 'border-zinc-800 bg-zinc-950'}`}>
-                     {job.status === 'completed' ? <CheckCircle2 className="w-4 h-4 text-zinc-500" /> : 
-                      job.status === 'in-progress' ? <Loader2 className="w-4 h-4 text-indigo-400 animate-spin" /> :
-                      <div className="w-2 h-2 rounded-full bg-zinc-700" />}
+                  <div className={`mt-1 w-8 h-8 shrink-0 rounded-full flex items-center justify-center border-2 transition-colors ${isSelected ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/20 shadow-[0_0_15px_rgba(99,102,241,0.2)] dark:shadow-[0_0_15px_rgba(99,102,241,0.3)]' : job.status === 'completed' ? 'border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 group-hover:border-slate-400 dark:group-hover:border-zinc-500' : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950'}`}>
+                     {job.status === 'completed' ? <CheckCircle2 className="w-4 h-4 text-slate-400 dark:text-zinc-500" /> : 
+                      job.status === 'in-progress' ? <Loader2 className="w-4 h-4 text-indigo-500 dark:text-indigo-400 animate-spin" /> :
+                      <div className="w-2 h-2 rounded-full bg-slate-300 dark:bg-zinc-700" />}
                   </div>
 
                   <div className="flex-1 min-w-0">
@@ -1121,9 +1085,9 @@ const JobTimelineView = ({ jobs, diagnosingStep, onDiagnose }) => {
                       <span className={`text-[11px] font-medium px-2 py-0.5 rounded-md ${job.bgColor} ${job.color} border ${job.borderColor} flex items-center gap-1.5 w-fit truncate`}>
                         {getIcon(job.iconName)} {job.agent}
                       </span>
-                      <span className="text-xs text-zinc-600 font-mono ml-2 shrink-0">{job.time || 'N/A'}</span>
+                      <span className="text-xs text-slate-400 dark:text-zinc-600 font-mono ml-2 shrink-0">{job.time || 'N/A'}</span>
                     </div>
-                    <h3 className={`text-sm font-medium ${isSelected ? 'text-zinc-100' : 'text-zinc-400 group-hover:text-zinc-300'} transition-colors truncate`}>
+                    <h3 className={`text-sm font-medium ${isSelected ? 'text-slate-900 dark:text-zinc-100' : 'text-slate-500 dark:text-zinc-400 group-hover:text-slate-700 dark:group-hover:text-zinc-300'} transition-colors truncate`}>
                       {job.title}
                     </h3>
                   </div>
@@ -1134,16 +1098,16 @@ const JobTimelineView = ({ jobs, diagnosingStep, onDiagnose }) => {
         </div>
       </div>
 
-      <div className="flex-1 h-full bg-[#0c0c0e] border border-zinc-800/50 rounded-3xl overflow-hidden flex flex-col shadow-lg">
-        <div className="px-8 py-6 border-b border-zinc-800/50 bg-zinc-900/20 flex items-center justify-between">
+      <div className="flex-1 h-full bg-white dark:bg-[#0c0c0e] border border-slate-200 dark:border-zinc-800/50 rounded-3xl overflow-hidden flex flex-col shadow-lg">
+        <div className="px-8 py-6 border-b border-slate-200 dark:border-zinc-800/50 bg-slate-50/80 dark:bg-zinc-900/20 flex items-center justify-between">
           <div>
             <div className={`text-sm font-medium ${activeJob.color} mb-1 flex items-center gap-2`}>
               {getIcon(activeJob.iconName)} {activeJob.agent}
             </div>
-            <h2 className="text-2xl font-semibold text-zinc-100">{activeJob.title}</h2>
+            <h2 className="text-2xl font-semibold text-slate-900 dark:text-zinc-100">{activeJob.title}</h2>
           </div>
           <div className="flex gap-2">
-            <button className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg text-sm transition-colors border border-zinc-700/50 flex items-center gap-2">
+            <button className="px-3 py-1.5 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 rounded-lg text-sm transition-colors border border-slate-200 dark:border-zinc-700/50 flex items-center gap-2 shadow-sm">
               <Terminal className="w-4 h-4" /> 终端视图
             </button>
           </div>
@@ -1152,41 +1116,41 @@ const JobTimelineView = ({ jobs, diagnosingStep, onDiagnose }) => {
         <div className="flex-1 overflow-y-auto p-8 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] bg-repeat opacity-[0.99] custom-scrollbar">
            <div className="max-w-3xl mx-auto space-y-6">
               {activeJob.steps.map((step, index) => (
-                <div key={step.id} className="bg-zinc-950/80 backdrop-blur-sm border border-zinc-800/60 rounded-xl overflow-hidden shadow-sm">
-                  <div className="px-5 py-3 border-b border-zinc-800/50 bg-zinc-900/40 flex items-center gap-3">
+                <div key={step.id} className="bg-white/90 dark:bg-zinc-950/80 backdrop-blur-sm border border-slate-200 dark:border-zinc-800/60 rounded-xl overflow-hidden shadow-sm">
+                  <div className="px-5 py-3 border-b border-slate-100 dark:border-zinc-800/50 bg-slate-50/50 dark:bg-zinc-900/40 flex items-center gap-3">
                     {step.status === 'done' || step.status === 'completed' ? (
                       <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
                     ) : step.status === 'in-progress' ? (
                       <Loader2 className="w-5 h-5 text-indigo-500 animate-spin shrink-0" />
                     ) : (
-                      <div className="w-5 h-5 rounded-full border-2 border-zinc-700 shrink-0" />
+                      <div className="w-5 h-5 rounded-full border-2 border-slate-300 dark:border-zinc-700 shrink-0" />
                     )}
-                    <span className={`text-sm font-medium ${step.status === 'pending' ? 'text-zinc-500' : 'text-zinc-200'}`}>
+                    <span className={`text-sm font-medium ${step.status === 'pending' ? 'text-slate-400 dark:text-zinc-500' : 'text-slate-800 dark:text-zinc-200'}`}>
                       步骤 {index + 1}: {step.desc}
                     </span>
                   </div>
                   
-                  <div className="p-4 bg-[#050505] font-mono text-xs relative group min-h-[60px]">
+                  <div className="p-4 bg-slate-100/50 dark:bg-[#050505] font-mono text-xs relative group min-h-[60px]">
                     <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity flex gap-2">
                       <button 
                         onClick={() => onDiagnose(activeJob.id, step.id, step.log)}
                         disabled={diagnosingStep === step.id}
-                        className="px-2 py-1.5 bg-indigo-500/20 rounded-md text-indigo-300 hover:text-indigo-100 hover:bg-indigo-500/40 border border-indigo-500/30 flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                        className="px-2 py-1.5 bg-indigo-50 dark:bg-indigo-500/20 rounded-md text-indigo-600 dark:text-indigo-300 hover:text-indigo-800 dark:hover:text-indigo-100 hover:bg-indigo-100 dark:hover:bg-indigo-500/40 border border-indigo-200 dark:border-indigo-500/30 flex items-center gap-1.5 transition-colors disabled:opacity-50"
                       >
                         {diagnosingStep === step.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                         ✨ 分析
                       </button>
-                      <button className="p-1.5 bg-zinc-800 rounded-md text-zinc-400 hover:text-white border border-zinc-700">
+                      <button className="p-1.5 bg-white dark:bg-zinc-800 rounded-md text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-white border border-slate-200 dark:border-zinc-700 shadow-sm">
                         <Copy className="w-3.5 h-3.5" />
                       </button>
                     </div>
 
                     {step.log.split('\n').map((line, i) => {
-                      let colorClass = 'text-zinc-400';
-                      if (line.includes('[INFO]')) colorClass = 'text-blue-400';
-                      if (line.includes('[SUCCESS]')) colorClass = 'text-emerald-400';
-                      if (line.includes('[✨ AI')) colorClass = 'text-indigo-300 font-semibold';
-                      if (step.status === 'pending') colorClass = 'text-zinc-700';
+                      let colorClass = 'text-slate-600 dark:text-zinc-400';
+                      if (line.includes('[INFO]')) colorClass = 'text-blue-600 dark:text-blue-400';
+                      if (line.includes('[SUCCESS]')) colorClass = 'text-emerald-600 dark:text-emerald-400';
+                      if (line.includes('[✨ AI')) colorClass = 'text-indigo-600 dark:text-indigo-300 font-semibold';
+                      if (step.status === 'pending') colorClass = 'text-slate-400 dark:text-zinc-700';
 
                       return (
                         <div key={i} className={`py-0.5 leading-relaxed whitespace-pre-wrap ${colorClass}`}>
@@ -1195,7 +1159,7 @@ const JobTimelineView = ({ jobs, diagnosingStep, onDiagnose }) => {
                       );
                     })}
                     {step.status === 'in-progress' && (
-                      <div className="mt-2 text-indigo-400/50 animate-pulse">_ 正在执行或等待指令...</div>
+                      <div className="mt-2 text-indigo-500/60 dark:text-indigo-400/50 animate-pulse">_ 正在执行或等待指令...</div>
                     )}
                   </div>
                 </div>

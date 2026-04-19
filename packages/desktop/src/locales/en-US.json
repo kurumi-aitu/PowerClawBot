@@ -1,0 +1,162 @@
+{
+  "common": {
+    "loading": "Loading...",
+    "save": "Save",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create",
+    "search": "Search",
+    "filter": "Filter",
+    "all": "All",
+    "online": "Online",
+    "offline": "Offline",
+    "version": "Version",
+    "user": "User",
+    "admin": "Admin",
+    "settings": "Settings",
+    "logout": "Logout",
+    "login": "Login",
+    "register": "Register"
+  },
+  "auth": {
+    "welcomeTitle": "Welcome to PowerClawBot",
+    "welcomeSubtitle": "Your Personal AI Workstation",
+    "username": "Username",
+    "password": "Password",
+    "loginButton": "Enter Workstation",
+    "loggingIn": "Logging in...",
+    "loginFailed": "Login failed",
+    "tenantLogin": "Tenant Login",
+    "logoutConfirm": "Are you sure you want to logout?"
+  },
+  "nav": {
+    "workflow": "Workflow",
+    "resourceManagement": "Resource Management",
+    "systemMonitoring": "System Monitoring",
+    "chatHub": "Chat Hub",
+    "taskTimeline": "Task Timeline",
+    "teams": "Teams",
+    "agents": "Agents",
+    "skills": "Skills",
+    "mcpTools": "MCP Tools",
+    "dashboard": "Dashboard",
+    "logs": "Logs",
+    "systemSettings": "System Settings",
+    "logoutAndLock": "Logout & Lock"
+  },
+  "chat": {
+    "placeholder": "Tell the agent what you want to do... (@ to reference files or agents)",
+    "send": "Send",
+    "vibeChat": "Vibe Chat",
+    "generateWorkflow": "✨ Generate Workflow",
+    "welcomeMessage": "Hello! I'm PowerClawBot, your AI assistant. You can chat with me directly, or enter a project idea and click ✨ to generate an agent workflow.",
+    "mockResponse": "I have received your message. This is a mock response.",
+    "workflowGenerated": "✨ I have thoroughly understood your requirements and broken down the project into {count} collaborative agent tasks. Please check the timeline on the right for details."
+  },
+  "dashboard": {
+    "title": "Dashboard & Statistics",
+    "totalRuntime": "Total Runtime",
+    "totalCalls": "Total Tool Calls",
+    "totalTokens": "Total Tokens",
+    "modelConsumption": "Model Consumption Ranking",
+    "agentComputing": "Agent Computing Distribution",
+    "tokens": "Tokens"
+  },
+  "settings": {
+    "title": "System Preferences",
+    "interfaceSettings": "Interface Settings",
+    "themeMode": "Theme Mode",
+    "currentTheme": "Current Theme",
+    "darkTheme": "Dark Theme",
+    "lightTheme": "Light Theme",
+    "languageSettings": "Language Settings",
+    "language": "Language",
+    "chinese": "简体中文",
+    "english": "English",
+    "apiSettings": "API Configuration",
+    "apiKey": "API Key",
+    "verifyKey": "Verify Key",
+    "defaultModel": "Default Inference Engine",
+    "about": "About",
+    "appName": "Application Name",
+    "buildTime": "Build Time",
+    "systemNotifications": "System Desktop Notifications",
+    "systemNotificationsDesc": "Notify via OS popup when agents complete tasks or need confirmation",
+    "performanceLogs": "Performance Log Reporting",
+    "performanceLogsDesc": "Collect runtime errors to optimize PowerClawBot's context window"
+  },
+  "jobs": {
+    "title": "Task Details",
+    "timeline": "Workflow Timeline",
+    "noJobs": "No tasks yet, please generate a workflow in the Chat Hub",
+    "completed": "Completed",
+    "inProgress": "In Progress",
+    "pending": "Pending",
+    "failed": "Failed",
+    "step": "Step",
+    "terminalView": "Terminal View",
+    "analyze": "Analyze"
+  },
+  "logs": {
+    "title": "System Runtime Logs",
+    "all": "All",
+    "info": "Info",
+    "warning": "Warning",
+    "error": "Error",
+    "noLogs": "No logs found for current filter criteria",
+    "monitoring": "Monitoring for new logs..."
+  },
+  "teams": {
+    "title": "Teams Management",
+    "createTeam": "Create New Team",
+    "active": "Active",
+    "idle": "Idle",
+    "orchestrator": "Orchestrator Agent",
+    "orchestratorDesc": "Responsible for receiving external instructions, context memory, and task decomposition",
+    "members": "Team Members"
+  },
+  "agents": {
+    "title": "Agents Library",
+    "createAgent": "Create New Agent",
+    "type": "Type",
+    "role": "Role",
+    "description": "Description",
+    "configure": "Configure",
+    "expert": "Expert",
+    "reviewer": "Reviewer",
+    "tool": "Tool"
+  },
+  "skills": {
+    "title": "Skills Engine",
+    "createSkill": "Create New Skill",
+    "name": "Skill Name",
+    "callType": "Call Type",
+    "agentCount": "Mounted Agents",
+    "status": "Status",
+    "functionCall": "Function Call",
+    "promptPipeline": "Prompt Pipeline",
+    "integration": "Integration"
+  },
+  "mcp": {
+    "title": "MCP Toolchain",
+    "subtitle": "Model Context Protocol External Service Bridge",
+    "connectServer": "Connect External Server",
+    "connected": "Connected",
+    "disconnected": "Disconnected",
+    "error": "Error",
+    "reconnect": "Reconnect",
+    "managePermissions": "Manage Permissions"
+  },
+  "topbar": {
+    "appName": "PowerClawBot",
+    "accountSettings": "Account Settings"
+  },
+  "errors": {
+    "networkError": "Network Error",
+    "authError": "Authentication Error",
+    "serverError": "Server Error",
+    "unknownError": "Unknown Error"
+  }
+}
