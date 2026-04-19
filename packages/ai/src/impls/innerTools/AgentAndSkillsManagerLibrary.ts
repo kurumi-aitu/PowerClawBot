@@ -455,6 +455,7 @@ ${slicesForAnalysis}
                         }
                     };
 
+
                     // 调用 skillManager 创建技能
                     const createdSkill = await this.skillManager.createSkill(skill);
 

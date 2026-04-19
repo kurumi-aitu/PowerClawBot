@@ -103,7 +103,11 @@ router.post('/:name/test', async (req: Request, res: Response) => {
 
         // 执行工具
         // @ts-ignore
-        const callResult = await toolsManager?.executeTool(undefined, name as string, argsMap);
+        const callResult = await toolsManager?.executeTool({
+            toolName : name as string,
+            toolCallId: "0001",
+            context : undefined as any
+        }, argsMap);
 
         res.json({
             success: true,
