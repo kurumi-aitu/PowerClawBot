@@ -322,7 +322,7 @@ ${memoryContent || '暂无'}
 
         if (agents && agents.length > 0) {
             prompt += `
-## 智能体列表
+## 可派遣的子智能体列表
 | 智能体名称 | 能力描述 |
 | --- | --- |
 ${agents.map(agent => `| ${agent?.name || ''} | ${agent?.describe || ''} |`).join('\n')}
