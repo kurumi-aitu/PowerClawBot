@@ -77,7 +77,14 @@ export default {
             system: '系统',
             ask_user: '询问用户'
         },
-        agent_to_agent: '{from} 发送给 {to}'
+        agent_to_agent: '{from} 发送给 {to}',
+        session_history: '会话历史',
+        no_history: '暂无历史会话',
+        load_history_failed: '加载会话历史失败',
+        switch_to_session: '切换到会话',
+        switch_session_failed: '切换会话失败',
+        switch_session_success: '切换会话成功',
+        session_time: '会话时间'
     },
     agents: {
         title: '智能体管理',

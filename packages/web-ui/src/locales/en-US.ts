@@ -77,7 +77,14 @@ export default {
             system: 'System',
             ask_user: 'Ask User'
         },
-        agent_to_agent: '{from} to {to}'
+        agent_to_agent: '{from} to {to}',
+        session_history: 'Session History',
+        no_history: 'No history sessions',
+        load_history_failed: 'Failed to load session history',
+        switch_to_session: 'Switch to session',
+        switch_session_failed: 'Failed to switch session',
+        switch_session_success: 'Session switched successfully',
+        session_time: 'Session time'
     },
     agents: {
         title: 'Agent Management',

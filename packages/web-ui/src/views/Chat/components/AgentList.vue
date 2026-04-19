@@ -7,6 +7,7 @@
         邀请
       </el-button>
     </div>
+    <div class="agent-list-content">
     <div class="agent-list-items">
       <!-- 群聊选项 -->
       <div
@@ -80,6 +81,36 @@
       </div>
     </div>
 
+    <!-- 会话历史 -->
+    <div class="session-history">
+      <div class="session-history-header">
+        <h4>{{ t('chat.session_history') }}</h4>
+        <el-button text size="small" @click="loadHistorySessions">
+          <el-icon><Refresh /></el-icon>
+        </el-button>
+      </div>
+      <div class="session-history-items">
+        <div
+          v-if="historySessions.length === 0"
+          class="no-history-tip"
+        >
+          {{ t('chat.no_history') }}
+        </div>
+        <div
+          v-for="session in historySessions"
+          :key="session.sessionId"
+          :class="['session-item', { 'active': currentSessionId === session.sessionId }]"
+          @click="switchToSession(session.sessionId)"
+        >
+          <div class="session-info">
+            <div class="session-id">{{ formatSessionId(session.sessionId) }}</div>
+            <div class="session-time">{{ formatSessionTime(session.timestamp) }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    </div>
+
     <!-- 邀请智能体对话框 -->
     <el-dialog v-model="inviteDialogVisible" title="邀请智能体" width="500px">
       <el-form>
@@ -124,18 +155,20 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { InfoFilled, Plus } from '@element-plus/icons-vue';
+import { InfoFilled, Plus, Refresh } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import type { HistoryMessage, Agent } from '@xyxandwxx/power-claw-gateway/data';
 import type { IAgent } from '@xyxandwxx/common';
 import AgentIcon from '../../../components/AgentIcon.vue';
 import { agentsApi } from '../../../api/agents.js';
+import { useChatStore } from '../../../stores/chat.js';
 
 interface Props {
   agents: Agent[];
   currentAgent: string;
   messages: Record<string, HistoryMessage[]>;
   entryAgentName?: string;
+  currentSessionId?: string;
 }
 
 const props = defineProps<Props>();
@@ -143,14 +176,23 @@ const props = defineProps<Props>();
 const emit = defineEmits<{
   selectAgent: [agent: string];
   inviteAgent: [agentName: string];
+  switchSession: [sessionId: string];
 }>();
 
 const { t } = useI18n();
+const chatStore = useChatStore();
 
 // 邀请智能体对话框状态
 const inviteDialogVisible = ref(false);
 const selectedInviteAgent = ref<string>('');
 const allAvailableAgents = ref<IAgent[]>([]); // 所有可用的智能体列表
+
+// 会话历史
+const historySessions = ref<Array<{
+  sessionId: string;
+  username: string;
+  timestamp: number;
+}>>([]);
 
 /**
  * 过滤后的智能体列表（排除入口智能体，避免重复显示）
@@ -217,6 +259,7 @@ const loadAllAgents = async () => {
 
 onMounted(() => {
   loadAllAgents();
+  loadHistorySessions();
 });
 
 /**
@@ -390,6 +433,101 @@ const formatTime = (timestamp: number | string): string => {
     return date.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
   }
 };
+
+/**
+ * 加载用户的会话历史
+ */
+const loadHistorySessions = async () => {
+  const transport = chatStore.getTransport();
+  if (!transport) {
+    console.warn('[AgentList] Transport not available');
+    return;
+  }
+
+  try {
+    const response = await transport.request('messageChannel/getUserHistorySessions', []);
+    if (response.success && response.sessions) {
+      historySessions.value = response.sessions;
+    } else {
+      console.warn('[AgentList] Failed to load history sessions:', response.message);
+      if (response.message) {
+        ElMessage.warning(t('chat.load_history_failed') + ': ' + response.message);
+      }
+    }
+  } catch (error) {
+    console.error('[AgentList] Failed to load history sessions:', error);
+    ElMessage.error(t('chat.load_history_failed'));
+  }
+};
+
+/**
+ * 切换到指定的历史会话
+ */
+const switchToSession = async (sessionId: string) => {
+  if (sessionId === props.currentSessionId) {
+    // 已经是当前会话，不需要切换
+    return;
+  }
+
+  const transport = chatStore.getTransport();
+  if (!transport) {
+    ElMessage.error('Transport not available');
+    return;
+  }
+
+  try {
+    const response = await transport.request('messageChannel/switchToHistory', [sessionId]);
+    if (response.success) {
+      ElMessage.success(t('chat.switch_session_success'));
+      emit('switchSession', sessionId);
+    } else {
+      ElMessage.warning(t('chat.switch_session_failed') + ': ' + (response.message || ''));
+    }
+  } catch (error) {
+    console.error('[AgentList] Failed to switch session:', error);
+    ElMessage.error(t('chat.switch_session_failed'));
+  }
+};
+
+/**
+ * 格式化 sessionId 显示（只显示时间戳部分）
+ */
+const formatSessionId = (sessionId: string): string => {
+  const match = sessionId.match(/^(.+?)(\d+)$/);
+  if (match) {
+    const timestamp = parseInt(match[2]);
+    const date = new Date(timestamp);
+    return date.toLocaleString('zh-CN', {
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+  return sessionId;
+};
+
+/**
+ * 格式化会话时间
+ */
+const formatSessionTime = (timestamp: number): string => {
+  const date = new Date(timestamp);
+  const now = new Date();
+  const diff = now.getTime() - date.getTime();
+  const diffDays = Math.floor(diff / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) {
+    return '今天 ' + date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  } else if (diffDays === 1) {
+    return '昨天 ' + date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  } else if (diffDays < 7) {
+    const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+    return '周' + weekdays[date.getDay()] + ' ' + date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  } else {
+    return date.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' }) + ' ' +
+           date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  }
+};
 </script>
 
 <style scoped>
@@ -420,8 +558,16 @@ const formatTime = (timestamp: number | string): string => {
   flex: 1;
 }
 
-.agent-list-items {
+.agent-list-content {
   flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.agent-list-items {
+  flex: 0 0 auto;
+  max-height: 50%;
   overflow-y: auto;
 }
 
@@ -516,5 +662,84 @@ const formatTime = (timestamp: number | string): string => {
 .no-agent-tip .el-icon {
   font-size: 16px;
   flex-shrink: 0;
+}
+
+/* 会话历史 */
+.session-history {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  border-top: 2px solid var(--el-border-color);
+  overflow: hidden;
+}
+
+.session-history-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--el-border-color);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.session-history-header h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.session-history-items {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.session-item {
+  padding: 12px 20px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.session-item:hover {
+  background-color: var(--el-fill-color-light);
+}
+
+.session-item.active {
+  background-color: var(--el-color-primary-light-9);
+  border-left: 3px solid var(--el-color-primary);
+  padding-left: 17px;
+}
+
+.session-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.session-id {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+
+.session-item.active .session-id {
+  color: var(--el-color-primary);
+}
+
+.session-time {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.session-item.active .session-time {
+  color: var(--el-color-primary);
+}
+
+.no-history-tip {
+  padding: 16px 20px;
+  text-align: center;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
 }
 </style>

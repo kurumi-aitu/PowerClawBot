@@ -7,7 +7,7 @@ import {
     //  workflowPromptContextId,
      IWorkflowPromptContextManager,
      workflowPromptContextId,
-     agentBuildMessageContextId, CallUsage} from '@xyxandwxx/common';
+     agentBuildMessageContextId, CallUsage, WorkflowContextHistoryHeader} from '@xyxandwxx/common';
 import { autoWired, standaloneService } from '@xyxandwxx/autofac';
 import { ContextCache } from './ContextCache.js';
 
@@ -68,6 +68,8 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             buildContext.session = session;
             buildContext.startTime = Date.now();
             buildContext.endTime = 0;
+            // 从 sessionId 中提取用户名
+            buildContext.username = this.extractUsernameFromSessionId(session.sessionId);
         }
         return buildContext;
     }
@@ -104,6 +106,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             buildContext.startTime = contextData.startTime;
             buildContext.endTime = contextData.endTime;
             buildContext.tokens = contextData.tokens;
+            buildContext.username = contextData.username; // 加载用户名
 
             // 恢复执行堆栈
             if (contextData.stack) {
@@ -221,6 +224,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             startTime: context.startTime,
             endTime: context.endTime,
             tokens: context.tokens || 0,
+            username: context.username, // 保存用户名
             // 保存执行堆栈
             stack: context.stack || [],
         };
@@ -327,6 +331,88 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
         // 从后往前找第一个非数字字符
         const match = sessionId.match(/^(.+?)(\d+)$/);
         return match ? match[1] : sessionId;
+    }
+
+    /**
+     * 获取用户的会话历史记录
+     * @param username 用户名
+     * @returns 会话历史记录数组，按创建时间降序排列
+     */
+    public async getUserHistorySessions(username: string): Promise<WorkflowContextHistoryHeader[]> {
+        this.logger?.debug(`[WorkflowPromptContextManager] 获取用户会话历史: ${username}`);
+
+        const contextsDir = path.join(this.config!.rootDir, 'workflow_contexts');
+
+        // 检查目录是否存在
+        if (!fs.existsSync(contextsDir)) {
+            this.logger?.debug(`[WorkflowPromptContextManager] workflow_contexts 目录不存在`);
+            return [];
+        }
+
+        try {
+            const entries = fs.readdirSync(contextsDir, { withFileTypes: true });
+            const historySessions: WorkflowContextHistoryHeader[] = [];
+
+            for (const entry of entries) {
+                if (!entry.isDirectory()) {
+                    continue;
+                }
+
+                const sessionId = entry.name;
+                const contextFile = path.join(contextsDir, sessionId, 'context.json');
+
+                // 检查 context.json 是否存在
+                if (!fs.existsSync(contextFile)) {
+                    this.logger?.debug(`[WorkflowPromptContextManager] 跳过无 context.json 的目录: ${sessionId}`);
+                    continue;
+                }
+
+                try {
+                    // 读取 context.json，只获取必要信息
+                    const contextData = JSON.parse(fs.readFileSync(contextFile, 'utf8'));
+
+                    let sessionUsername: string;
+                    let timestamp: number;
+
+                    // 判断是新版本还是老版本
+                    if (contextData.username) {
+                        // 新版本：直接从字段获取
+                        sessionUsername = contextData.username;
+                        timestamp = contextData.startTime || 0;
+                    } else {
+                        // 老版本：从文件夹名称中提取
+                        // 格式：<username><创建时间戳>
+                        const match = sessionId.match(/^(.+?)(\d+)$/);
+                        if (!match) {
+                            this.logger?.debug(`[WorkflowPromptContextManager] 无法解析 sessionId: ${sessionId}`);
+                            continue;
+                        }
+                        sessionUsername = match[1];
+                        timestamp = parseInt(match[2]);
+                    }
+
+                    // 只返回匹配用户名的会话
+                    if (sessionUsername === username) {
+                        historySessions.push({
+                            sessionId,
+                            username: sessionUsername,
+                            timestamp
+                        });
+                    }
+                } catch (error) {
+                    this.logger?.warn(`[WorkflowPromptContextManager] 读取会话上下文失败: ${sessionId}, 错误: ${error}`);
+                }
+            }
+
+            // 按创建时间降序排列
+            historySessions.sort((a, b) => b.timestamp - a.timestamp);
+
+            this.logger?.debug(`[WorkflowPromptContextManager] 找到 ${historySessions.length} 个历史会话`);
+            return historySessions;
+        } catch (error) {
+            this.logger?.error(`[WorkflowPromptContextManager] 获取会话历史失败: ${error}`);
+            return [];
+        }
     }
 
 }

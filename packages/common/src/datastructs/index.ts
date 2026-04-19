@@ -103,3 +103,24 @@ export interface ToolCallContext {
     context : IAgentBuildMessageContext;
 }
 
+
+/**
+ * 工作流上下文历史记录头
+ * 用于存储工作流上下文的历史记录，包括会话ID、用户名、调用工具的次数等。
+ */
+export interface WorkflowContextHistoryHeader {
+    /**
+     * 会话ID
+     */
+    sessionId: string;
+
+    /**
+     * 用户名
+     */
+    username: string;
+    
+    /**
+     * 创建时间
+     */
+    timestamp: number;
+}

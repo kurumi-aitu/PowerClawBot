@@ -587,6 +587,24 @@ export const useChatStore = defineStore('chat', () => {
     // ------------------ 认证 ------------------
 
     /**
+     * 重新加载历史消息
+     * 用于切换会话后重新加载新会话的历史消息
+     */
+    const reloadHistory = async () => {
+        try {
+            // 清空现有消息和智能体列表
+            clearMessages();
+            clearAgents();
+
+            // 加载历史消息
+            await loadInitialHistory();
+        } catch (error) {
+            console.error('[Chat] Failed to reload history:', error);
+            throw error;
+        }
+    };
+
+    /**
      * 加载初始历史消息（认证成功后调用）
      */
     const loadInitialHistory = async () => {
@@ -947,6 +965,14 @@ export const useChatStore = defineStore('chat', () => {
         }
     };
 
+    /**
+     * 获取 Transport 实例
+     * 用于子组件直接调用 transport 方法
+     */
+    const getTransport = () => {
+        return transport;
+    };
+
     // ------------------ 暴露的 API ------------------
 
     return {
@@ -975,6 +1001,7 @@ export const useChatStore = defineStore('chat', () => {
         disconnect,
         sendMessage,
         clearMessages,
+        reloadHistory,
         startNewSession,
         terminateSession,
         addMessage,
@@ -983,6 +1010,7 @@ export const useChatStore = defineStore('chat', () => {
         clearAgents,
         fetchSessionOverview,
         clearSessionOverview,
-        loadMoreMessages
+        loadMoreMessages,
+        getTransport
     };
 });

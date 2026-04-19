@@ -181,6 +181,11 @@ export interface IWorkflowPromptContext {
      * 令牌数
      */
     tokens?: number;
+
+    /**
+     * 用户名
+     */
+    username? : string;
     
     /**
      * 开始时间

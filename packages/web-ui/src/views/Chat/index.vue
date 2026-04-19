@@ -7,8 +7,10 @@
         :current-agent="selectedAgent"
         :messages="chatStore.messages"
         :entry-agent-name="entryAgent"
+        :current-session-id="chatStore.sessionId"
         @select-agent="handleSelectAgent"
         @invite-agent="handleInviteAgent"
+        @switch-session="handleSwitchSession"
       />
     </div>
 
@@ -164,6 +166,29 @@ const handleInviteAgent = (agentName: string) => {
   setTimeout(() => {
     messageListRef.value?.scrollToBottom();
   }, 100);
+};
+
+/**
+ * 切换到历史会话
+ * 切换成功后，后端会自动切换 sessionId 并重新注册消息通道
+ * 前端只需要重新加载历史消息即可
+ */
+const handleSwitchSession = async (targetSessionId: string) => {
+  try {
+    // 重新加载历史消息（后端已经切换到新的 sessionId）
+    await chatStore.reloadHistory();
+
+    // 切换到群聊视图
+    selectedAgent.value = 'group-chat';
+
+    // 滚动到底部
+    setTimeout(() => {
+      messageListRef.value?.scrollToBottom();
+    }, 100);
+  } catch (error) {
+    console.error('[Chat] Failed to switch session:', error);
+    ElMessage.error('切换会话后加载数据失败');
+  }
 };
 
 /**

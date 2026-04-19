@@ -29,6 +29,11 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
     public tokens?: number;
 
     /**
+     * 用户名
+     */
+    public username?: string;
+
+    /**
      * 开始时间
      */
     public startTime: number = Date.now();

@@ -75,6 +75,8 @@ export class WebSocketMessageChannel implements IMessageChannel {
         this.transport.registerHandleMethodWithThis('messageChannel/startNewSession', this.startNewSession, this);
         this.transport.registerHandleMethodWithThis('messageChannel/startChannel', this.startChannel, this);
         this.transport.registerHandleMethodWithThis('onWeb/terminateSession', this.terminateSession, this);
+        this.transport.registerHandleMethodWithThis('messageChannel/switchToHistory', this.switchToHistory, this);
+        this.transport.registerHandleMethodWithThis('messageChannel/getUserHistorySessions', this.getUserHistorySessions, this);
         this.transport.showLog = false;
 
         this.transport.onCloseEvent = () => {
@@ -441,6 +443,112 @@ export class WebSocketMessageChannel implements IMessageChannel {
         if (this.sessionId) {
             await this.agentRuntime.terminate(this.sessionId);
         }
+    }
+
+    /**
+     * 切换到历史会话
+     * 前端通过 transport.request('messageChannel/switchToHistory', [sessionId]) 调用
+     * @param targetSessionId 目标会话ID
+     */
+    public async switchToHistory(targetSessionId: string): Promise<{ success: boolean; message?: string; sessionId?: string }> {
+        if (!this.user) {
+            this.logger?.warn('[WebSocketChannel] Switch to history before authentication');
+            return { success: false, message: '未认证' };
+        }
+
+        if (!targetSessionId) {
+            this.logger?.warn('[WebSocketChannel] Target sessionId is required');
+            return { success: false, message: '目标会话ID不能为空' };
+        }
+
+        try {
+            const oldSessionId = this.sessionId || '';
+
+            this.logger?.info(`[WebSocketChannel] Switching session from ${oldSessionId} to ${targetSessionId} for user: ${this.user.username}`);
+
+            // 验证目标会话是否存在
+            const targetContext = await this.contextManager.getContext(targetSessionId);
+            if (!targetContext) {
+                this.logger?.warn(`[WebSocketChannel] Target session not found: ${targetSessionId}`);
+                return {
+                    success: false,
+                    message: '目标会话不存在'
+                };
+            }
+
+            // 验证目标会话是否属于当前用户
+            const targetUsername = targetContext.username || this.extractUsernameFromSessionId(targetSessionId);
+            if (targetUsername !== this.user.username) {
+                this.logger?.warn(`[WebSocketChannel] User ${this.user.username} attempted to switch to session ${targetSessionId} owned by ${targetUsername}`);
+                return {
+                    success: false,
+                    message: '无权访问该会话'
+                };
+            }
+
+            // 注销旧会话的消息通道
+            if (oldSessionId) {
+                await this.messageMiddleware.unregisterMessageChannel(oldSessionId);
+                this.logger?.debug(`[WebSocketChannel] Unregistered message channel for old session: ${oldSessionId}`);
+            }
+
+            // 更新当前 sessionId
+            this.sessionId = targetSessionId;
+
+            // 注册新会话的消息通道
+            await this.messageMiddleware.registerMessageChannel(this.sessionId, this);
+            this.logger?.info(`[WebSocketChannel] Registered message channel for new session: ${this.sessionId}`);
+
+            return {
+                success: true,
+                sessionId: this.sessionId,
+                message: '切换会话成功'
+            };
+
+        } catch (error) {
+            this.logger?.error(`[WebSocketChannel] Failed to switch to history session:`, error);
+            return {
+                success: false,
+                message: '切换会话失败: ' + (error instanceof Error ? error.message : String(error))
+            };
+        }
+    }
+
+    /**
+     * 获取用户的会话历史列表
+     * 前端通过 transport.request('messageChannel/getUserHistorySessions') 调用
+     */
+    public async getUserHistorySessions(): Promise<{ success: boolean; sessions?: any[]; message?: string }> {
+        if (!this.user) {
+            this.logger?.warn('[WebSocketChannel] Get user history sessions before authentication');
+            return { success: false, message: '未认证' };
+        }
+
+        try {
+            const sessions = await this.contextManager.getUserHistorySessions(this.user.username);
+            this.logger?.debug(`[WebSocketChannel] Retrieved ${sessions.length} history sessions for user: ${this.user.username}`);
+
+            return {
+                success: true,
+                sessions: sessions
+            };
+        } catch (error) {
+            this.logger?.error(`[WebSocketChannel] Failed to get user history sessions:`, error);
+            return {
+                success: false,
+                message: '获取会话历史失败: ' + (error instanceof Error ? error.message : String(error))
+            };
+        }
+    }
+
+    /**
+     * 从 sessionId 中提取用户名（辅助方法）
+     * @param sessionId 会话ID
+     * @returns 用户名
+     */
+    private extractUsernameFromSessionId(sessionId: string): string {
+        const match = sessionId.match(/^(.+?)(\d+)$/);
+        return match ? match[1] : sessionId;
     }
 
 
