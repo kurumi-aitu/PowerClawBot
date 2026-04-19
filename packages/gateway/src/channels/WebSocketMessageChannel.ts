@@ -215,7 +215,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
             // 获取或者创建工作流会话
             await this.getOrCreateWorkflowSession();
-            await this.messageMiddleware.registerMessageChannel(this.sessionId!, this);
+            
             this.logger?.info(`[WebSocketChannel] User authenticated: ${this.user?.username}, sessionId: ${this.sessionId}, register session middleware, id: ${this.id}`);
 
             return {
@@ -234,7 +234,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
                     success: false,
                     sessionId: this.sessionId,
                     code: 'TOKEN_EXPIRED',
-                    message: 'Token has expired, please login again'
+                    message: '令牌已过期，请重新登录'
                 };
             }
 
@@ -244,7 +244,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
                     success: false,
                     sessionId: this.sessionId,
                     code: 'TOKEN_INVALID',
-                    message: 'Token is invalid, please login again'
+                    message: '令牌无效，请重新登录'
                 };
             }
 
@@ -252,7 +252,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
                 success: false,
                 sessionId: this.sessionId,
                 code: 'AUTH_FAILED',
-                message: 'Authentication failed: ' + errorMessage
+                message: '认证失败: ' + errorMessage
             };
         }
     }
@@ -285,7 +285,8 @@ export class WebSocketMessageChannel implements IMessageChannel {
      * 启动消息通道
      */
     public async startChannel(): Promise<void> {
-        
+        await this.messageMiddleware.registerMessageChannel(this.sessionId!, this);
+        this.logger?.info(`[WebSocketChannel] ${this.id} 启动消息通道, sessionId: ${this.sessionId}`);
     }
 
     /**
