@@ -18,7 +18,10 @@
     "settings": "设置",
     "logout": "注销",
     "login": "登录",
-    "register": "注册"
+    "register": "注册",
+    "close": "关闭窗口",
+    "minimize": "最小化",
+    "maximize": "最大化"
   },
   "auth": {
     "welcomeTitle": "欢迎使用 力器 (PowerClawBot)",

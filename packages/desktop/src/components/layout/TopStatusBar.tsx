@@ -26,20 +26,26 @@ export default function TopStatusBar() {
         className="flex items-center gap-4"
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
       >
-        {/* 窗口控制按钮 */}
+        {/* 窗口控制按钮 - macOS 风格 */}
         <div className="flex gap-2 mr-3 opacity-80 hover:opacity-100 transition-opacity">
-          <div
+          {/* 关闭窗口 */}
+          <button
             onClick={() => window.electronAPI?.closeWindow()}
-            className="w-3 h-3 rounded-full bg-red-500 hover:bg-red-400 cursor-pointer shadow-[inset_0_0_2px_rgba(0,0,0,0.5)]"
-          ></div>
-          <div
+            title={t('common.close') || '关闭'}
+            className="w-3 h-3 rounded-full bg-red-500 hover:bg-red-400 cursor-pointer shadow-[inset_0_0_2px_rgba(0,0,0,0.5)] transition-colors focus:outline-none"
+          />
+          {/* 最小化窗口 */}
+          <button
             onClick={() => window.electronAPI?.minimizeWindow()}
-            className="w-3 h-3 rounded-full bg-amber-500 hover:bg-amber-400 cursor-pointer shadow-[inset_0_0_2px_rgba(0,0,0,0.5)]"
-          ></div>
-          <div
+            title={t('common.minimize') || '最小化'}
+            className="w-3 h-3 rounded-full bg-amber-500 hover:bg-amber-400 cursor-pointer shadow-[inset_0_0_2px_rgba(0,0,0,0.5)] transition-colors focus:outline-none"
+          />
+          {/* 最大化/还原窗口 */}
+          <button
             onClick={() => window.electronAPI?.maximizeWindow()}
-            className="w-3 h-3 rounded-full bg-emerald-500 hover:bg-emerald-400 cursor-pointer shadow-[inset_0_0_2px_rgba(0,0,0,0.5)]"
-          ></div>
+            title={t('common.maximize') || '最大化'}
+            className="w-3 h-3 rounded-full bg-emerald-500 hover:bg-emerald-400 cursor-pointer shadow-[inset_0_0_2px_rgba(0,0,0,0.5)] transition-colors focus:outline-none"
+          />
         </div>
 
         <button

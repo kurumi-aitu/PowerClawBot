@@ -19,7 +19,26 @@ function createWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       preload: path.join(__dirname, 'preload.js'),
+      // 启用安全特性
+      sandbox: false, // Vite 需要关闭沙盒
+      webSecurity: true,
     },
+  })
+
+  // 设置 Content Security Policy
+  win.webContents.session.webRequest.onHeadersReceived((details, callback) => {
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        'Content-Security-Policy': [
+          process.env.VITE_DEV_SERVER_URL
+            ? // 开发环境：允许 Vite HMR
+              "default-src 'self' 'unsafe-inline' 'unsafe-eval'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' ws://localhost:* http://localhost:* https:;"
+            : // 生产环境：更严格的策略
+              "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' http://localhost:* ws://localhost:* https:;"
+        ]
+      }
+    })
   })
 
   // 窗口控制 IPC 处理

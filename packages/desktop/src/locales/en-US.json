@@ -18,7 +18,10 @@
     "settings": "Settings",
     "logout": "Logout",
     "login": "Login",
-    "register": "Register"
+    "register": "Register",
+    "close": "Close Window",
+    "minimize": "Minimize",
+    "maximize": "Maximize"
   },
   "auth": {
     "welcomeTitle": "Welcome to PowerClawBot",

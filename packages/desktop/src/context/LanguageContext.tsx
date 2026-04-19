@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { translations, defaultLanguage, type Language, type TranslationKeys } from '@/locales';
+import { translations, defaultLanguage, type Language } from '@/locales';
 
 interface LanguageContextType {
   language: Language;
@@ -76,6 +76,11 @@ export function useTranslation(): LanguageContextType {
 
 // 便捷 Hook，只返回 t 函数
 export function useT() {
-  const { t } = useTranslation();
-  return t;
+  const context = useContext(LanguageContext);
+  if (context === undefined) {
+    // 如果在 Provider 外部使用，返回一个降级函数
+    console.warn('useT called outside LanguageProvider, using fallback');
+    return (key: string) => key;
+  }
+  return context.t;
 }
