@@ -463,9 +463,7 @@ ${slicesForAnalysis}
                         message: `技能 '${name}' 创建成功`,
                         skill: {
                             name: createdSkill.name,
-                            describe: createdSkill.describe,
-                            global: createdSkill.global,
-                            isEnabled: createdSkill.isEnabled
+                            skillDir: createdSkill.rootDir
                         }
                     };
                 }

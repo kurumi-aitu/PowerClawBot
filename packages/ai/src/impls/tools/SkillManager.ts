@@ -124,6 +124,7 @@ export class SkillManager implements ISkillManager {
             const skillContent = this.generateSkillContent(skill);
             const skillMdPath = path.join(skillDir, 'SKILL.md');
             await fs.writeFile(skillMdPath, skillContent, 'utf-8');
+            skill.rootDir = skillDir;
             // 添加到内存
             this.skills.push(skill);
             this.logger?.info(`Skill created: ${skill.name}`);
