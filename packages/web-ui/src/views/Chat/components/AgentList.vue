@@ -161,6 +161,7 @@ import type { HistoryMessage, Agent } from '@xyxandwxx/power-claw-gateway/data';
 import type { IAgent } from '@xyxandwxx/common';
 import AgentIcon from '../../../components/AgentIcon.vue';
 import { agentsApi } from '../../../api/agents.js';
+import { messagesApi } from '../../../api/messages.js';
 import { useChatStore } from '../../../stores/chat.js';
 
 interface Props {
@@ -438,16 +439,10 @@ const formatTime = (timestamp: number | string): string => {
  * 加载用户的会话历史
  */
 const loadHistorySessions = async () => {
-  const transport = chatStore.getTransport();
-  if (!transport) {
-    console.warn('[AgentList] Transport not available');
-    return;
-  }
-
   try {
-    const response = await transport.request('messageChannel/getUserHistorySessions', []);
-    if (response.success && response.sessions) {
-      historySessions.value = response.sessions;
+    const response = await messagesApi.getHistorySessions();
+    if (response.success && response.data) {
+      historySessions.value = response.data;
     } else {
       console.warn('[AgentList] Failed to load history sessions:', response.message);
       if (response.message) {

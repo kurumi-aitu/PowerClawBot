@@ -14,6 +14,54 @@ import { HistoryMessage } from '@/data/index.js';
 const router = Router();
 
 /**
+ * 获取用户的会话历史列表
+ * GET /api/messages/history/sessions
+ * 注意：必须放在 /:sessionId 路由之前，否则 "history" 会被当作 sessionId 处理
+ */
+router.get('/history/sessions', authenticateToken, async (req: Request, res: Response) => {
+    try {
+        const contextManager = standaloneService.get<IWorkflowPromptContextManager>(workflowPromptContextManagerId);
+        const logger = standaloneService.get<ILogger>(loggerId);
+
+        if (!contextManager) {
+            res.status(500).json({
+                success: false,
+                error: 'Context manager service not available'
+            });
+            return;
+        }
+
+        // 从认证中间件获取用户名
+        const username = (req as any).user?.username;
+        if (!username) {
+            res.status(401).json({
+                success: false,
+                error: 'User not authenticated'
+            });
+            return;
+        }
+
+        // 获取用户的会话历史列表
+        const sessions = await contextManager.getUserHistorySessions(username);
+
+        logger?.debug(`[MessagesRoute] Retrieved ${sessions.length} history sessions for user: ${username}`);
+
+        res.json({
+            success: true,
+            data: sessions
+        });
+
+    } catch (error) {
+        const logger = standaloneService.get<ILogger>(loggerId);
+        logger?.error('[MessagesRoute] Failed to get user history sessions:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to retrieve history sessions'
+        });
+    }
+});
+
+/**
  * 获取会话历史消息（分页）
  * GET /api/messages/:sessionId
  * 查询参数：

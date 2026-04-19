@@ -76,7 +76,6 @@ export class WebSocketMessageChannel implements IMessageChannel {
         this.transport.registerHandleMethodWithThis('messageChannel/startChannel', this.startChannel, this);
         this.transport.registerHandleMethodWithThis('onWeb/terminateSession', this.terminateSession, this);
         this.transport.registerHandleMethodWithThis('messageChannel/switchToHistory', this.switchToHistory, this);
-        this.transport.registerHandleMethodWithThis('messageChannel/getUserHistorySessions', this.getUserHistorySessions, this);
         this.transport.showLog = false;
 
         this.transport.onCloseEvent = () => {
@@ -510,33 +509,6 @@ export class WebSocketMessageChannel implements IMessageChannel {
             return {
                 success: false,
                 message: '切换会话失败: ' + (error instanceof Error ? error.message : String(error))
-            };
-        }
-    }
-
-    /**
-     * 获取用户的会话历史列表
-     * 前端通过 transport.request('messageChannel/getUserHistorySessions') 调用
-     */
-    public async getUserHistorySessions(): Promise<{ success: boolean; sessions?: any[]; message?: string }> {
-        if (!this.user) {
-            this.logger?.warn('[WebSocketChannel] Get user history sessions before authentication');
-            return { success: false, message: '未认证' };
-        }
-
-        try {
-            const sessions = await this.contextManager.getUserHistorySessions(this.user.username);
-            this.logger?.debug(`[WebSocketChannel] Retrieved ${sessions.length} history sessions for user: ${this.user.username}`);
-
-            return {
-                success: true,
-                sessions: sessions
-            };
-        } catch (error) {
-            this.logger?.error(`[WebSocketChannel] Failed to get user history sessions:`, error);
-            return {
-                success: false,
-                message: '获取会话历史失败: ' + (error instanceof Error ? error.message : String(error))
             };
         }
     }

@@ -18,6 +18,15 @@ export interface MessagesResponse {
     };
 }
 
+/**
+ * 会话历史响应
+ */
+export interface SessionHistoryResponse {
+    sessionId: string;
+    username: string;
+    timestamp: number;
+}
+
 export const messagesApi = {
     /**
      * 获取会话历史消息（分页）
@@ -36,5 +45,11 @@ export const messagesApi = {
      * @param sessionId 会话ID
      * @returns 会话概览
      */
-    getSessionOverview: (sessionId: string) => api.get<any, ApiResponse<SessionOverview>>(`/messages/${sessionId}/overview`)
+    getSessionOverview: (sessionId: string) => api.get<any, ApiResponse<SessionOverview>>(`/messages/${sessionId}/overview`),
+
+    /**
+     * 获取用户的会话历史列表
+     * @returns 会话历史列表
+     */
+    getHistorySessions: () => api.get<any, ApiResponse<SessionHistoryResponse[]>>('/messages/history/sessions')
 };
