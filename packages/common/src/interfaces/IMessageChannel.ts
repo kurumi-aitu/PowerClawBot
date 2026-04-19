@@ -3,6 +3,11 @@
  */
 export interface IMessageChannel {
     /**
+     * 消息通道唯一标识
+     */
+    id: string;
+
+    /**
      * 启动消息通道
      */
     startChannel() : Promise<void>;

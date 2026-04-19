@@ -13,8 +13,8 @@ import {
  * 针对每个 sessionId 维护一个消息池，支持多个 IMessageChannel 实例
  */
 interface MessagePoolState {
-    /** 注册的消息通道集合 */
-    channels: Set<IMessageChannel>;
+    /** 注册的消息通道集合，key 为通道 id */
+    channels: Map<string, IMessageChannel>;
     /** 消息队列 */
     messageQueue: ChannelMessageEvent[];
     /** 消费线程运行标志 */
@@ -54,7 +54,7 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
         let pool = this.sessions.get(sessionId);
         if (!pool) {
             pool = {
-                channels: new Set<IMessageChannel>(),
+                channels: new Map<string, IMessageChannel>(),
                 messageQueue: [],
                 isRunning: true,
                 shouldStop: false,
@@ -156,7 +156,7 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
 
                 // 如果有消息且有通道，分发给所有通道
                 if (event) {
-                    const channels = Array.from(pool.channels);
+                    const channels = Array.from(pool.channels.values());
                     const dispatchPromises = channels.map((channel) =>
                         this.dispatchEvent(channel, event!).catch((error) => {
                             console.error(`Failed to dispatch message to channel:`, error);
@@ -181,7 +181,7 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
         const pool = this.getOrCreatePool(sessionId);
 
         return await this.withLock(pool, async () => {
-            pool.channels.add(messageChannel);
+            pool.channels.set(messageChannel.id, messageChannel);
             return 0;
         });
     }
@@ -200,7 +200,7 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
 
         await this.withLock(pool, async () => {
             if (messageChannel) {
-                pool.channels.delete(messageChannel);
+                pool.channels.delete(messageChannel.id);
             } else {
                 pool.channels.clear();
             }

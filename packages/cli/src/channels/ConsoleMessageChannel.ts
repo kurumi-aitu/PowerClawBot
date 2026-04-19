@@ -6,9 +6,15 @@ import chalk from "chalk";
 import { marked } from "marked";
 import { markedTerminal } from "marked-terminal";
 import { MessageOrientedMiddleware } from "@xyxandwxx/execute";
+import { v4 as uuidv4 } from 'uuid';
 
 
 export class ConsoleMessageChannel implements IMessageChannel {
+    /**
+     * 消息通道唯一标识
+     */
+    id: string;
+
     /**
      * 配置文件
      */
@@ -46,6 +52,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
     private agentMessageBuffers: Map<string, string> = new Map();
 
     constructor() {
+        this.id = uuidv4();
         // 配置 marked 使用终端渲染器
         this.markdownRenderer = marked;
         this.markdownRenderer.use(markedTerminal({

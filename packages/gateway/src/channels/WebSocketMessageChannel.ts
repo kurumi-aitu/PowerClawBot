@@ -5,11 +5,17 @@ import { verifyToken } from '../utils/auth.js';
 import { WebTransportServer } from "./transport/WsTransport.js";
 import { MessageOrientedMiddleware } from "@xyxandwxx/execute";
 import { UserManager } from "@/managers/UserManager.js";
+import { v4 as uuidv4 } from 'uuid';
 
 /**
  * WebSocket 消息通道
  */
 export class WebSocketMessageChannel implements IMessageChannel {
+    /**
+     * 消息通道唯一标识
+     */
+    id: string;
+
     /**
      * WebSocket 传输通道
      */
@@ -53,6 +59,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
     private accessToken: string;
 
     constructor(ws: WebSocket, token: string, sessionId?: string) {
+        this.id = uuidv4();
         this.logger = standaloneService.get<ILogger>(loggerId);
         this.agentRuntime = standaloneService.get<IAgentRuntime>(agentRuntimeId);
         this.messageMiddleware = standaloneService.get<MessageOrientedMiddleware>(messageMiddlewareId);
@@ -70,7 +77,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
         this.transport.showLog = false;
 
         this.transport.onCloseEvent = () => {
-            this.logger?.info('[WebSocketChannel] 连接关闭');
+            this.logger?.info(`[WebSocketChannel] ${this.id} 连接关闭`);
             if(this.sessionId) {
                 this.messageMiddleware?.unregisterMessageChannel(this.sessionId);
             }   
@@ -208,7 +215,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
             // 获取或者创建工作流会话
             await this.getOrCreateWorkflowSession();
             await this.messageMiddleware.registerMessageChannel(this.sessionId!, this);
-            this.logger?.info(`[WebSocketChannel] User authenticated: ${this.user?.username}, sessionId: ${this.sessionId}, register session middleware`);
+            this.logger?.info(`[WebSocketChannel] User authenticated: ${this.user?.username}, sessionId: ${this.sessionId}, register session middleware, id: ${this.id}`);
 
             return {
                 success: true,
