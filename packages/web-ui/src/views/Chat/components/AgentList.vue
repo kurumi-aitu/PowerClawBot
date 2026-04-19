@@ -1,5 +1,5 @@
 <template>
-  <div class="agent-list">
+  <div class="agent-list" ref="agentListRef">
     <div class="agent-list-header">
       <h3>{{ t('chat.conversations') }}</h3>
       <el-button type="primary" size="small" @click="handleInviteAgent">
@@ -8,7 +8,7 @@
       </el-button>
     </div>
     <div class="agent-list-content">
-    <div class="agent-list-items">
+    <div class="agent-list-items" :style="{ height: agentListHeight + 'px' }">
       <!-- 群聊选项 -->
       <div
         :class="['agent-item', { 'active': currentAgent === 'group-chat' }]"
@@ -80,6 +80,9 @@
         </div>
       </div>
     </div>
+
+    <!-- 可拖动分隔条 -->
+    <div class="resize-handle" @mousedown="startResize" />
 
     <!-- 会话历史 -->
     <div class="session-history">
@@ -153,7 +156,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { InfoFilled, Plus, Refresh } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
@@ -194,6 +197,15 @@ const historySessions = ref<Array<{
   username: string;
   timestamp: number;
 }>>([]);
+
+// DOM 引用
+const agentListRef = ref<HTMLElement | null>(null);
+
+// 拖拽调整大小相关状态
+const agentListHeight = ref(300);
+const isResizing = ref(false);
+const MIN_AGENT_LIST_HEIGHT = 100;
+const MAX_AGENT_LIST_HEIGHT = 600;
 
 /**
  * 过滤后的智能体列表（排除入口智能体，避免重复显示）
@@ -258,9 +270,50 @@ const loadAllAgents = async () => {
   }
 };
 
+/**
+ * 开始拖动调整对话列表高度
+ */
+const startResize = () => {
+  isResizing.value = true;
+  document.body.style.cursor = 'row-resize';
+  document.body.style.userSelect = 'none';
+};
+
+/**
+ * 拖动中调整高度
+ */
+const onResizeMove = (e: MouseEvent) => {
+  if (!isResizing.value || !agentListRef.value) return;
+  const containerRect = agentListRef.value.getBoundingClientRect();
+  let newHeight = e.clientY - containerRect.top;
+  if (newHeight < MIN_AGENT_LIST_HEIGHT) newHeight = MIN_AGENT_LIST_HEIGHT;
+  if (newHeight > MAX_AGENT_LIST_HEIGHT) newHeight = MAX_AGENT_LIST_HEIGHT;
+  agentListHeight.value = newHeight;
+};
+
+/**
+ * 停止拖动
+ */
+const stopResize = () => {
+  if (!isResizing.value) return;
+  isResizing.value = false;
+  document.body.style.cursor = '';
+  document.body.style.userSelect = '';
+};
+
 onMounted(() => {
   loadAllAgents();
   loadHistorySessions();
+
+  // 监听鼠标移动和释放事件
+  window.addEventListener('mousemove', onResizeMove);
+  window.addEventListener('mouseup', stopResize);
+});
+
+onUnmounted(() => {
+  // 清理事件监听
+  window.removeEventListener('mousemove', onResizeMove);
+  window.removeEventListener('mouseup', stopResize);
 });
 
 /**
@@ -458,8 +511,8 @@ const loadHistorySessions = async () => {
 /**
  * 切换到指定的历史会话
  */
-const switchToSession = async (sessionId: string) => {
-  if (sessionId === props.currentSessionId) {
+const switchToSession = async (targetSessionId: string) => {
+  if (targetSessionId === props.currentSessionId) {
     // 已经是当前会话，不需要切换
     return;
   }
@@ -471,10 +524,13 @@ const switchToSession = async (sessionId: string) => {
   }
 
   try {
-    const response = await transport.request<{ success: boolean; message?: string; sessionId?: string }>('messageChannel/switchToHistory', [sessionId]);
+    const response = await transport.request<{ success: boolean; message?: string; sessionId?: string }>('messageChannel/switchToHistory', [targetSessionId]);
     if (response.success) {
+      // 更新 chatStore 的 sessionId，使当前会话高亮显示
+      chatStore.sessionId = targetSessionId;
+
       ElMessage.success(t('chat.switch_session_success'));
-      emit('switchSession', sessionId);
+      emit('switchSession', targetSessionId);
     } else {
       ElMessage.warning(t('chat.switch_session_failed') + ': ' + (response.message || ''));
     }
@@ -555,14 +611,13 @@ const formatSessionTime = (timestamp: number): string => {
 
 .agent-list-content {
   flex: 1;
-  overflow-y: auto;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 
 .agent-list-items {
-  flex: 0 0 auto;
-  max-height: 50%;
+  flex-shrink: 0;
   overflow-y: auto;
 }
 
@@ -659,12 +714,46 @@ const formatSessionTime = (timestamp: number): string => {
   flex-shrink: 0;
 }
 
+/* 拖拽分隔条 */
+.resize-handle {
+  height: 6px;
+  width: 100%;
+  cursor: row-resize;
+  background-color: var(--el-fill-color-darker);
+  border-top: 1px solid var(--el-border-color);
+  border-bottom: 1px solid var(--el-border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease;
+}
+
+.resize-handle::before {
+  content: '';
+  height: 2px;
+  width: 24px;
+  border-radius: 1px;
+  background-color: var(--el-text-color-secondary);
+  opacity: 0.6;
+}
+
+.resize-handle:hover,
+.resize-handle:active {
+  background-color: var(--el-color-primary-light-7);
+}
+
+.resize-handle:hover::before,
+.resize-handle:active::before {
+  background-color: var(--el-color-primary);
+  opacity: 1;
+}
+
 /* 会话历史 */
 .session-history {
   flex: 1;
   display: flex;
   flex-direction: column;
-  border-top: 2px solid var(--el-border-color);
   overflow: hidden;
 }
 
