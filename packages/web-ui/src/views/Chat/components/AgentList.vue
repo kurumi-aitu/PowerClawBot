@@ -81,18 +81,29 @@
       </div>
     </div>
 
-    <!-- 可拖动分隔条 -->
-    <div class="resize-handle" @mousedown="startResize" />
+    <!-- 可拖动分隔条 - 只在展开时显示 -->
+    <div v-if="!isHistoryCollapsed" class="resize-handle" @mousedown="startResize" />
 
     <!-- 会话历史 -->
-    <div class="session-history">
-      <div class="session-history-header">
-        <h4>{{ t('chat.session_history') }}</h4>
-        <el-button text size="small" @click="loadHistorySessions">
+    <div class="session-history" :class="{ 'collapsed': isHistoryCollapsed }">
+      <div class="session-history-header" @click="toggleHistoryCollapse">
+        <div class="header-left">
+          <el-icon class="collapse-icon">
+            <ArrowUp v-if="!isHistoryCollapsed" />
+            <ArrowDown v-if="isHistoryCollapsed" />
+          </el-icon>
+          <h4>{{ t('chat.session_history') }}</h4>
+        </div>
+        <el-button
+          v-if="!isHistoryCollapsed"
+          text
+          size="small"
+          @click.stop="loadHistorySessions"
+        >
           <el-icon><Refresh /></el-icon>
         </el-button>
       </div>
-      <div class="session-history-items">
+      <div v-if="!isHistoryCollapsed" class="session-history-items">
         <div
           v-if="historySessions.length === 0"
           class="no-history-tip"
@@ -158,7 +169,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { InfoFilled, Plus, Refresh } from '@element-plus/icons-vue';
+import { InfoFilled, Plus, Refresh, ArrowUp, ArrowDown } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import type { HistoryMessage, Agent } from '@xyxandwxx/power-claw-gateway/data';
 import type { IAgent } from '@xyxandwxx/common';
@@ -206,6 +217,9 @@ const agentListHeight = ref(300);
 const isResizing = ref(false);
 const MIN_AGENT_LIST_HEIGHT = 100;
 const MAX_AGENT_LIST_HEIGHT = 600;
+
+// 会话历史折叠状态，默认折叠
+const isHistoryCollapsed = ref(true);
 
 /**
  * 过滤后的智能体列表（排除入口智能体，避免重复显示）
@@ -271,6 +285,18 @@ const loadAllAgents = async () => {
 };
 
 /**
+ * 切换会话历史的折叠/展开状态
+ */
+const toggleHistoryCollapse = () => {
+  isHistoryCollapsed.value = !isHistoryCollapsed.value;
+
+  // 如果展开，加载会话历史
+  if (!isHistoryCollapsed.value && historySessions.value.length === 0) {
+    loadHistorySessions();
+  }
+};
+
+/**
  * 开始拖动调整对话列表高度
  */
 const startResize = () => {
@@ -303,7 +329,8 @@ const stopResize = () => {
 
 onMounted(() => {
   loadAllAgents();
-  loadHistorySessions();
+  // 默认折叠，不自动加载会话历史
+  // loadHistorySessions();
 
   // 监听鼠标移动和释放事件
   window.addEventListener('mousemove', onResizeMove);
@@ -614,6 +641,7 @@ const formatSessionTime = (timestamp: number): string => {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  min-height: 0; /* 确保 flex 子元素可以正确收缩 */
 }
 
 .agent-list-items {
@@ -755,15 +783,43 @@ const formatSessionTime = (timestamp: number): string => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  margin-top: auto; /* 推到底部 */
+}
+
+.session-history.collapsed {
+  flex: 0 0 auto; /* 折叠时不占据剩余空间 */
 }
 
 .session-history-header {
   padding: 16px 20px;
-  border-bottom: 1px solid var(--el-border-color);
+  border-top: 1px solid var(--el-border-color);
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  user-select: none;
+}
+
+.session-history-header:hover {
+  background-color: var(--el-fill-color-light);
+}
+
+.session-history.collapsed .session-history-header {
+  border-bottom: none;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.collapse-icon {
+  font-size: 16px;
+  color: var(--el-text-color-secondary);
+  transition: transform 0.2s ease;
 }
 
 .session-history-header h4 {
@@ -776,6 +832,7 @@ const formatSessionTime = (timestamp: number): string => {
 .session-history-items {
   flex: 1;
   overflow-y: auto;
+  border-bottom: 1px solid var(--el-border-color);
 }
 
 .session-item {
