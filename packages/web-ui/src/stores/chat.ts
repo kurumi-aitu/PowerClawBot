@@ -659,6 +659,10 @@ export const useChatStore = defineStore('chat', () => {
 
                 // 认证成功后，加载历史消息
                 await loadInitialHistory();
+
+                // 历史消息加载完成后，启动消息通道（避免消息顺序混乱）
+                await transport!.request('messageChannel/startChannel', []);
+                console.log('[Chat] Message channel started');
             } else {
                 // 认证失败，记录错误码
                 authErrorCode.value = result.code || 'AUTH_FAILED';

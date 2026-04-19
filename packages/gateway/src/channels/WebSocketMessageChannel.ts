@@ -73,6 +73,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
         this.transport.registerHandleMethodWithThis('messageChannel/fromWebUserMessage', this.fromWebUserMessage, this);
         this.transport.registerHandleMethodWithThis('messageChannel/onPong', this.onPong, this);
         this.transport.registerHandleMethodWithThis('messageChannel/startNewSession', this.startNewSession, this);
+        this.transport.registerHandleMethodWithThis('messageChannel/startChannel', this.startChannel, this);
         this.transport.registerHandleMethodWithThis('onWeb/terminateSession', this.terminateSession, this);
         this.transport.showLog = false;
 
