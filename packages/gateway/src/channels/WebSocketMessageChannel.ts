@@ -117,8 +117,6 @@ export class WebSocketMessageChannel implements IMessageChannel {
             messageId: `${this.sessionId}-${Date.now()}`
         };
 
-        await this.messageMiddleware.registerMessageChannel(this.sessionId, this);
-
         // 通过消息引擎处理（不等待完成，让处理在后台进行）
         // 前端会通过 done() 回调判断对话是否结束
         this.agentRuntime?.run(session).catch((error) => {
@@ -172,8 +170,8 @@ export class WebSocketMessageChannel implements IMessageChannel {
             const context = await this.contextManager!.createContext(session);
             await this.contextManager!.saveContext(context);
             
-
-            this.logger?.info(`[WebSocketChannel] Created and saved new context for session: ${this.sessionId}`);
+            await this.messageMiddleware.registerMessageChannel(this.sessionId, this);
+            this.logger?.info(`[WebSocketChannel] Created and saved new context for session: ${this.sessionId}, register session middleware`);
 
             return {
                 success: true,
@@ -209,8 +207,8 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
             // 获取或者创建工作流会话
             await this.getOrCreateWorkflowSession();
-
-            this.logger?.info(`[WebSocketChannel] User authenticated: ${this.user?.username}, sessionId: ${this.sessionId}`);
+            await this.messageMiddleware.registerMessageChannel(this.sessionId!, this);
+            this.logger?.info(`[WebSocketChannel] User authenticated: ${this.user?.username}, sessionId: ${this.sessionId}, register session middleware`);
 
             return {
                 success: true,
