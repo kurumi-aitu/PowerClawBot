@@ -188,10 +188,10 @@ export default function MessageBubble({ message, senderName, showToolCalls = tru
         <div
           className={`prose prose-sm max-w-none ${
             message.role === MessageRole.User || message.role === MessageRole.UserAnswer
-              ? 'prose-invert [&_code]:bg-white/20 [&_pre]:bg-black/20'
+              ? 'prose-invert [&_code]:bg-white/20 [&_pre]:bg-black/20 [&_pre_code]:bg-transparent'
               : message.role === MessageRole.AskUser
-              ? 'prose-amber [&_code]:bg-amber-200/50 dark:[&_code]:bg-amber-900/30 [&_pre]:bg-amber-200/50 dark:[&_pre]:bg-amber-900/30 dark:prose-invert'
-              : 'dark:prose-invert [&_code]:bg-black/10 dark:[&_code]:bg-white/10 [&_pre]:bg-zinc-200 dark:[&_pre]:bg-zinc-900'
+              ? 'prose-amber [&_code]:bg-amber-200/50 dark:[&_code]:bg-amber-900/30 [&_pre]:bg-amber-200/50 dark:[&_pre]:bg-amber-900/30 [&_pre_code]:bg-transparent dark:prose-invert'
+              : 'dark:prose-invert [&_code]:bg-black/10 dark:[&_code]:bg-white/10 [&_pre]:bg-zinc-200 [&_pre_code]:bg-transparent [&_pre_code]:text-zinc-900 dark:[&_pre]:bg-zinc-900 dark:[&_pre_code]:bg-transparent dark:[&_pre_code]:text-zinc-100'
           }`}
           dangerouslySetInnerHTML={{ __html: renderedContent }}
         />
