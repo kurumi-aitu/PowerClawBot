@@ -7,7 +7,6 @@ const TOKEN_KEY = 'power_claw_access_token';
 const REFRESH_TOKEN_KEY = 'power_claw_refresh_token';
 const USER_KEY = 'power_claw_user_info';
 const REMEMBER_ME_KEY = 'power_claw_remember_me';
-const LAST_USERNAME_KEY = 'power_claw_last_username';
 
 export interface AuthData {
   user: User;
@@ -38,18 +37,16 @@ export class AuthService {
     secureStorage.set(REFRESH_TOKEN_KEY, data.refreshToken);
     secureStorage.set(USER_KEY, data.user);
     secureStorage.set(REMEMBER_ME_KEY, rememberMe);
-    // 保存最后登录的用户名（总是保存，用于下次登录时填充）
-    secureStorage.set(LAST_USERNAME_KEY, data.user.username);
   }
 
   // 获取 token
   getToken(): string | null {
-    return secureStorage.getString(TOKEN_KEY);
+    return secureStorage.get<string>(TOKEN_KEY);
   }
 
   // 获取刷新 token
   getRefreshToken(): string | null {
-    return secureStorage.getString(REFRESH_TOKEN_KEY);
+    return secureStorage.get<string>(REFRESH_TOKEN_KEY);
   }
 
   // 获取当前用户
@@ -66,13 +63,13 @@ export class AuthService {
   clearAuth(): void {
     secureStorage.remove(TOKEN_KEY);
     secureStorage.remove(REFRESH_TOKEN_KEY);
-    secureStorage.remove(USER_KEY);
-    // 保留 REMEMBER_ME_KEY 和 LAST_USERNAME_KEY，用于下次登录时使用
+    // 保留 USER_KEY 和 REMEMBER_ME_KEY，用于下次登录时填充用户名
   }
 
-  // 获取上次登录的用户名
+  // 获取上次登录的用户名（从 USER_KEY 获取）
   getLastUsername(): string | null {
-    return secureStorage.getString(LAST_USERNAME_KEY);
+    const user = this.getUser();
+    return user?.username || null;
   }
 
   // 检查是否已认证
