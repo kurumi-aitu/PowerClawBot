@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { useUserStore } from '../stores/user.js';
+import { useUserStore } from '../stores/index.js';
 
 const routes: RouteRecordRaw[] = [
     {

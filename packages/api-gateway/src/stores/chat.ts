@@ -2,10 +2,10 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { useUserStore } from './user.js';
 import { WebSocketTransport } from '@xyxandwxx/transport';
-import { SERVER_CONFIG } from '../config/index.js';
+import { getWebSocketConfig } from '../config/websocket.js';
 import { messagesApi } from '../api/index.js';
 import { MessageRole } from '@xyxandwxx/common/enums';
-import type { HistoryMessage, Agent, SessionOverview } from '@xyxandwxx/api-gateway';
+import type { HistoryMessage, Agent, SessionOverview } from '../types/index.js';
 
 // ==================== 类型定义 ====================
 
@@ -56,7 +56,7 @@ export const useChatStore = defineStore('chat', () => {
     let currentAssistantMessageState: Record<string, number | null> = {};
 
     // Message batching for performance
-    let messageBatchTimers: Record<string, number | null> = {};
+    let messageBatchTimers: Record<string, ReturnType<typeof setTimeout> | null> = {};
     let messageBatchQueue: Record<string, string> = {};
 
     /**
@@ -136,16 +136,17 @@ export const useChatStore = defineStore('chat', () => {
 
         const userStore = useUserStore();
         const token = userStore.accessToken;
+        const wsConfig = getWebSocketConfig();
 
         // 构建 WebSocket URL
-        const wsPath = `${SERVER_CONFIG.PATH}?token=${token}${sessionId.value ? '&sessionId=' + sessionId.value : ''}`;
-        const url = new URL(window.location.href);
+        const wsPath = `${wsConfig.path}?token=${token}${sessionId.value ? '&sessionId=' + sessionId.value : ''}`;
+        const url = typeof window !== 'undefined' ? new URL(window.location.href) : { hostname: wsConfig.host };
         transport = new WebSocketTransport(
             'fromWeb',
             url.hostname,
-            SERVER_CONFIG.PORT,
+            wsConfig.port,
             wsPath,
-            SERVER_CONFIG.RECONNECT_DELAY
+            wsConfig.reconnectDelay
         );
         transport.showLog = false;
         transport.timeout = -1;

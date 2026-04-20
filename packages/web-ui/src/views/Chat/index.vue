@@ -44,8 +44,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { useChatStore } from '../../stores/chat.js';
-import { useUserStore } from '../../stores/user.js';
+import { useChatStore } from '../../stores/index.js';
+import { useUserStore } from '../../stores/index.js';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import AgentList from './components/AgentList.vue';

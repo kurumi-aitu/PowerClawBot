@@ -176,7 +176,7 @@ import type { IAgent } from '@xyxandwxx/common';
 import AgentIcon from '../../../components/AgentIcon.vue';
 import { agentsApi } from '../../../api/index.js';
 import { messagesApi } from '../../../api/index.js';
-import { useChatStore } from '../../../stores/chat.js';
+import { useChatStore } from '../../../stores/index.js';
 
 interface Props {
   agents: Agent[];

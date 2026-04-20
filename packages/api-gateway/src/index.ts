@@ -44,3 +44,28 @@ export {
     sessionApi,
     messagesApi
 } from './api/index.js';
+
+// Stores
+export {
+    useChatStore,
+    type AuthErrorCode,
+    type AuthResult
+} from './stores/chat.js';
+export { useUserStore } from './stores/user.js';
+export { useKnowledgeStore } from './stores/knowledge.js';
+
+// Config
+export {
+    setWebSocketConfig,
+    getWebSocketConfig,
+    type WebSocketConfig
+} from './config/websocket.js';
+
+// Utils
+export {
+    setNotifyHandler,
+    getNotifyHandler,
+    notify,
+    type NotifyHandler,
+    type NotifyType
+} from './utils/notify.js';

@@ -35,7 +35,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useChatStore } from '../../../stores/chat.js';
+import { useChatStore } from '../../../stores/index.js';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import type { HistoryMessage, Agent } from '@xyxandwxx/api-gateway';
 import MessageBubble from './MessageBubble.vue';

@@ -121,8 +121,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useThemeStore } from '../stores/theme.js';
-import { useChatStore } from '../stores/chat.js';
-import { useUserStore } from '../stores/user.js';
+import { useChatStore } from '../stores/index.js';
+import { useUserStore } from '../stores/index.js';
 import { Expand, Fold, SwitchButton } from '@element-plus/icons-vue';
 import { configApi } from '../api/index.js';
 
