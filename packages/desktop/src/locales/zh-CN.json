@@ -140,7 +140,14 @@
     "configure": "配置",
     "expert": "专家",
     "reviewer": "评审",
-    "tool": "工具"
+    "tool": "工具",
+    "list": "智能体列表",
+    "searchPlaceholder": "搜索智能体（名称、描述）",
+    "noData": "暂无智能体",
+    "enabled": "已启用",
+    "disabled": "已禁用",
+    "enableSuccess": "启用成功",
+    "disableSuccess": "禁用成功"
   },
   "skills": {
     "title": "技能引擎",
@@ -151,7 +158,22 @@
     "status": "状态",
     "functionCall": "Function Call",
     "promptPipeline": "Prompt Pipeline",
-    "integration": "Integration"
+    "integration": "Integration",
+    "list": "技能列表",
+    "searchPlaceholder": "搜索技能（名称、描述）",
+    "noData": "暂无技能",
+    "global": "全局",
+    "enableSuccess": "启用成功",
+    "disableSuccess": "禁用成功"
+  },
+  "tools": {
+    "title": "MCP 工具",
+    "list": "工具列表",
+    "searchPlaceholder": "搜索工具（名称、描述）",
+    "noData": "暂无工具",
+    "test": "测试",
+    "enableSuccess": "启用成功",
+    "disableSuccess": "禁用成功"
   },
   "mcp": {
     "title": "MCP 工具链",

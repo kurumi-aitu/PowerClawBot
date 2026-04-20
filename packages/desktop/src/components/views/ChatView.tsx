@@ -97,8 +97,8 @@ export default function ChatView() {
             <div
               className={`max-w-[85%] p-4 rounded-2xl text-base leading-relaxed ${
                 msg.role === 'user'
-                  ? 'bg-indigo-600/20 text-indigo-100 border border-indigo-500/20 rounded-br-sm'
-                  : 'bg-transparent text-zinc-300'
+                  ? 'bg-indigo-100 dark:bg-indigo-600/20 text-indigo-900 dark:text-indigo-100 border border-indigo-200 dark:border-indigo-500/20 rounded-br-sm'
+                  : 'bg-transparent text-zinc-800 dark:text-zinc-300'
               }`}
             >
               {msg.text}

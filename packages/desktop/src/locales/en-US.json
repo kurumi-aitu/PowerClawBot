@@ -140,7 +140,14 @@
     "configure": "Configure",
     "expert": "Expert",
     "reviewer": "Reviewer",
-    "tool": "Tool"
+    "tool": "Tool",
+    "list": "Agent List",
+    "searchPlaceholder": "Search agents (name, description)",
+    "noData": "No agents available",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "enableSuccess": "Enabled successfully",
+    "disableSuccess": "Disabled successfully"
   },
   "skills": {
     "title": "Skills Engine",
@@ -151,7 +158,22 @@
     "status": "Status",
     "functionCall": "Function Call",
     "promptPipeline": "Prompt Pipeline",
-    "integration": "Integration"
+    "integration": "Integration",
+    "list": "Skill List",
+    "searchPlaceholder": "Search skills (name, description)",
+    "noData": "No skills available",
+    "global": "Global",
+    "enableSuccess": "Enabled successfully",
+    "disableSuccess": "Disabled successfully"
+  },
+  "tools": {
+    "title": "MCP Tools",
+    "list": "Tool List",
+    "searchPlaceholder": "Search tools (name, description)",
+    "noData": "No tools available",
+    "test": "Test",
+    "enableSuccess": "Enabled successfully",
+    "disableSuccess": "Disabled successfully"
   },
   "mcp": {
     "title": "MCP Toolchain",
