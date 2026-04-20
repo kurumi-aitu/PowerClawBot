@@ -397,11 +397,28 @@ router.post('/refresh', [
  * 退出登录
  * POST /api/users/logout
  * 注意：JWT 是无状态的，客户端只需删除本地 token 即可
- * 此端点主要用于日志记录
+ * 此端点主要用于日志记录，不强制要求有效 token（因为 token 可能已过期）
  */
-router.post('/logout', authenticateToken, async (req: Request, res: Response) => {
+router.post('/logout', async (req: Request, res: Response) => {
     const logger = standaloneService.get<ILogger>(loggerId);
-    logger?.info(`[UserRoute] User logged out: ${req.user?.username}`);
+
+    // 尝试验证 token 用于日志记录，但不阻止 logout
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1];
+
+    let username = 'unknown';
+    if (token) {
+        try {
+            const { verifyToken } = await import('../utils/auth.js');
+            const payload = verifyToken(token);
+            username = payload.username;
+        } catch (error) {
+            // Token 无效或过期，但仍然允许 logout
+            logger?.info('[UserRoute] Logout with invalid/expired token');
+        }
+    }
+
+    logger?.info(`[UserRoute] User logged out: ${username}`);
 
     res.json({
         success: true,

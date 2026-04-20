@@ -163,10 +163,12 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     try {
       setIsLoading(true);
-      // 调用后端登出接口
+      // 调用后端登出接口（用于服务端日志记录）
       await usersApi.logout();
     } catch (error) {
-      console.error('Logout error:', error);
+      // 静默处理 logout 错误，因为前端无论如何都会清理本地状态
+      // 常见情况：token 已过期，无法调用后端接口
+      console.debug('Logout API call failed (will clear local state anyway):', error);
     } finally {
       // 无论后端是否成功，都清除前端状态
       setUser(null);
