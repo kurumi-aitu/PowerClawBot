@@ -78,13 +78,12 @@ router.post('/register', [
             });
             return;
         }
-
-        logger?.info(`[UserRoute] User registered: ${username}`);
-
+        logger?.info(`[UserRoute] 用户 ${username} 注册成功`);
+        
         // 返回用户信息（不含密码哈希）
         res.status(201).json({
             success: true,
-            message: 'User registered successfully',
+            message: '用户注册成功',        
             data: {
                 id: newUser.id,
                 username: newUser.username,
@@ -96,10 +95,10 @@ router.post('/register', [
 
     } catch (error) {
         const logger = standaloneService.get<ILogger>(loggerId);
-        logger?.error('[UserRoute] Registration error:', error);
+        logger?.error('[UserRoute] 用户注册错误:', error);
         res.status(500).json({
             success: false,
-            error: 'Failed to register user'
+            error: '用户注册失败'
         });
     }
 });
@@ -185,11 +184,11 @@ router.post('/login', [
         // 注册 token（单点登录：自动使旧 token 失效）
         tokenBlacklist.registerToken(user.id, tokens.tokenId);
 
-        logger?.info(`[UserRoute] User logged in: ${username}`);
+        logger?.info(`[UserRoute] 用户 : ${username} 登录成功, token : ${tokens.accessToken}`);
 
         res.json({
             success: true,
-            message: 'Login successful',
+            message: '用户登录成功',
             data: {
                 user: {
                     id: user.id,
@@ -203,10 +202,10 @@ router.post('/login', [
 
     } catch (error) {
         const logger = standaloneService.get<ILogger>(loggerId);
-        logger?.error('[UserRoute] Login error:', error);
+        logger?.error('[UserRoute] 用户登录错误:', error);
         res.status(500).json({
             success: false,
-            error: 'Failed to login'
+            error: '用户登录失败'
         });
     }
 });
@@ -324,7 +323,7 @@ router.post('/tenant-login', [
         // 注册 token（单点登录：自动使旧 token 失效）
         tokenBlacklist.registerToken(tenant.id, tokens.tokenId);
 
-        logger?.info(`[UserRoute] Tenant logged in: ${tenantName}`);
+        logger?.info(`[UserRoute] 租户 ${tenantName} 登录成功, token : ${tokens.accessToken}`);
 
         res.json({
             success: true,
@@ -405,7 +404,7 @@ router.post('/logout', async (req: Request, res: Response) => {
     // 尝试验证 token 用于日志记录，但不阻止 logout
     const authHeader = req.headers['authorization'];
     const token = authHeader && authHeader.split(' ')[1];
-
+    logger?.info(`[UserRoute] 用户退出登录，token : ${token}`);
     let username = 'unknown';
     if (token) {
         try {
@@ -413,16 +412,16 @@ router.post('/logout', async (req: Request, res: Response) => {
             const payload = verifyToken(token);
             username = payload.username;
         } catch (error) {
-            // Token 无效或过期，但仍然允许 logout
-            logger?.info('[UserRoute] Logout with invalid/expired token');
+            // Token 无效或过期，但仍然允许退出登录
+            logger?.info('[UserRoute] 用户退出登录，token 无效或过期');
         }
     }
 
-    logger?.info(`[UserRoute] User logged out: ${username}`);
+    logger?.info(`[UserRoute] 用户 ${username} 退出登录`);
 
     res.json({
         success: true,
-        message: 'Logout successful'
+        message: '用户退出登录成功'
     });
 });
 
