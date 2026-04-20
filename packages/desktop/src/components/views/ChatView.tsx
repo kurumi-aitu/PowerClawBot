@@ -83,13 +83,14 @@ export default function ChatView() {
     if (msg.role === MessageRole.User) {
       return 'right';
     }
-    // 其他消息（智能体、工具结果等）：显示在左边
+    // 其他消息（智能体、询问用户、工具结果等）：显示在左边
     return 'left';
   };
 
   // 判断消息是否应该居中显示
   const isCenteredMessage = (msg: HistoryMessage): boolean => {
-    return msg.role === MessageRole.AskUser || msg.role === MessageRole.UserAnswer;
+    // 只有用户回答消息居中显示
+    return msg.role === MessageRole.UserAnswer;
   };
 
   // 判断是否显示头像

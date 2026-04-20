@@ -38,15 +38,15 @@ export default function MessageBubble({ message, senderName, showToolCalls = tru
   const getBubbleClasses = () => {
     const baseClasses = 'rounded-2xl shadow-sm transition-shadow hover:shadow-md cursor-pointer';
 
-    if (message.role === MessageRole.User || message.role === MessageRole.UserAnswer) {
+    if (message.role === MessageRole.User) {
       // 用户消息：蓝色渐变
       return `${baseClasses} bg-gradient-to-br from-indigo-500 to-indigo-600 dark:from-indigo-600 dark:to-indigo-700 text-white rounded-br-sm`;
     } else if (message.role === MessageRole.AskUser) {
-      // 询问用户消息：黄色渐变，居中
-      return `${baseClasses} bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-900/20 dark:to-amber-800/20 text-amber-900 dark:text-amber-200 border-2 border-amber-400 dark:border-amber-600`;
+      // 询问用户消息：黄色渐变
+      return `${baseClasses} bg-gradient-to-br from-amber-100 to-amber-200 dark:from-amber-900/30 dark:to-amber-800/30 text-amber-900 dark:text-amber-200 border-2 border-amber-400 dark:border-amber-600`;
     } else if (message.role === MessageRole.UserAnswer) {
-      // 用户回答消息：绿色渐变
-      return `${baseClasses} bg-gradient-to-br from-green-50 to-green-100 dark:from-green-900/20 dark:to-green-800/20 text-green-900 dark:text-green-200 border-2 border-green-400 dark:border-green-600`;
+      // 用户回答消息：绿色渐变，增强对比度
+      return `${baseClasses} bg-gradient-to-br from-emerald-100 to-emerald-200 dark:from-emerald-900/30 dark:to-emerald-800/30 text-emerald-900 dark:text-emerald-200 border-2 border-emerald-500 dark:border-emerald-600`;
     } else if (message.role === MessageRole.Error) {
       // 错误消息：红色
       return `${baseClasses} bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 border border-red-300 dark:border-red-700 rounded-tl-sm`;
@@ -72,12 +72,12 @@ export default function MessageBubble({ message, senderName, showToolCalls = tru
             </span>
           </div>
         ) : message.role === MessageRole.AskUser ? (
-          <div className="flex items-center gap-1.5 font-semibold text-amber-700 dark:text-amber-300">
+          <div className="flex items-center gap-1.5 font-semibold text-amber-800 dark:text-amber-300">
             <HelpCircle className="w-3.5 h-3.5" />
             <span>{senderName}</span>
           </div>
         ) : message.role === MessageRole.UserAnswer ? (
-          <div className="flex items-center gap-1.5 font-semibold text-green-700 dark:text-green-300">
+          <div className="flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
             <CheckCheck className="w-3.5 h-3.5" />
             <span>用户回答 → {message.agent}</span>
           </div>
@@ -189,6 +189,10 @@ export default function MessageBubble({ message, senderName, showToolCalls = tru
           className={`prose prose-sm max-w-none ${
             message.role === MessageRole.User
               ? 'prose-invert [&_code]:bg-white/20 [&_pre]:bg-black/20'
+              : message.role === MessageRole.UserAnswer
+              ? 'prose-emerald [&_code]:bg-emerald-200/50 dark:[&_code]:bg-emerald-900/30 [&_pre]:bg-emerald-200/50 dark:[&_pre]:bg-emerald-900/30 dark:prose-invert'
+              : message.role === MessageRole.AskUser
+              ? 'prose-amber [&_code]:bg-amber-200/50 dark:[&_code]:bg-amber-900/30 [&_pre]:bg-amber-200/50 dark:[&_pre]:bg-amber-900/30 dark:prose-invert'
               : 'dark:prose-invert [&_code]:bg-black/10 dark:[&_code]:bg-white/10 [&_pre]:bg-zinc-200 dark:[&_pre]:bg-zinc-900'
           }`}
           dangerouslySetInnerHTML={{ __html: renderedContent }}
