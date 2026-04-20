@@ -13,6 +13,7 @@ import TeamsView from '../views/TeamsView';
 import AgentsView from '../views/AgentsView';
 import SkillsView from '../views/SkillsView';
 import MCPToolsView from '../views/MCPToolsView';
+import ModelsView from '../views/ModelsView';
 import ChatInput from '../chat/ChatInput';
 
 export default function MainLayout() {
@@ -44,6 +45,8 @@ export default function MainLayout() {
         return <SkillsView />;
       case 'mcp':
         return <MCPToolsView />;
+      case 'models':
+        return <ModelsView />;
       default:
         return <ChatView />;
     }

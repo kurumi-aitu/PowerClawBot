@@ -6,6 +6,7 @@ import {
   Bot,
   Wrench,
   PlugZap,
+  Brain,
   LayoutDashboard,
   FileText,
   Settings,
@@ -42,6 +43,7 @@ const navGroups: NavGroup[] = [
       { id: 'agents', icon: Bot, labelKey: 'nav.agents' },
       { id: 'skills', icon: Wrench, labelKey: 'nav.skills' },
       { id: 'mcp', icon: PlugZap, labelKey: 'nav.mcpTools' },
+      { id: 'models', icon: Brain, labelKey: 'nav.models' },
     ],
   },
   {

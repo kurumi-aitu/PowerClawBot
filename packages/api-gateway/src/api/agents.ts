@@ -47,18 +47,18 @@ export const agentGroupsApi = {
 
     // 更新组信息（全量更新）
     update: (name: string, data: Partial<Pick<AgentGroup, 'name' | 'describe' | 'entryAgent'>>) =>
-        getApiInstance().put<any, ApiResponse<AgentGroup>>(`/agents/groups/${name}`, data),
+        getApiInstance().put<any, ApiResponse<AgentGroup>>(`/agents/groups/${encodeURIComponent(name)}`, data),
 
     // 更新组描述
     updateDescription: (name: string, describe: string) =>
-        getApiInstance().patch<any, ApiResponse<AgentGroup>>(`/agents/groups/${name}/description`, { describe }),
+        getApiInstance().patch<any, ApiResponse<AgentGroup>>(`/agents/groups/${encodeURIComponent(name)}/description`, { describe }),
 
     // 更新入口智能体
     updateEntryAgent: (name: string, entryAgent: string) =>
-        getApiInstance().patch<any, ApiResponse<AgentGroup>>(`/agents/groups/${name}/entry-agent`, { entryAgent }),
+        getApiInstance().patch<any, ApiResponse<AgentGroup>>(`/agents/groups/${encodeURIComponent(name)}/entry-agent`, { entryAgent }),
 
     // 删除组
-    delete: (name: string) => getApiInstance().delete<any, ApiResponse>(`/agents/groups/${name}`),
+    delete: (name: string) => getApiInstance().delete<any, ApiResponse>(`/agents/groups/${encodeURIComponent(name)}`),
 
     // 批量删除组
     batchDelete: (names: string[]) =>
@@ -66,17 +66,17 @@ export const agentGroupsApi = {
 
     // 重命名组
     rename: (name: string, newName: string) =>
-        getApiInstance().put<any, ApiResponse<AgentGroup>>(`/agents/groups/${name}/rename`, { newName }),
+        getApiInstance().put<any, ApiResponse<AgentGroup>>(`/agents/groups/${encodeURIComponent(name)}/rename`, { newName }),
 
     // 获取组成员
     getMembers: (name: string) =>
-        getApiInstance().get<any, ApiResponse<string[]>>(`/agents/groups/${name}/members`),
+        getApiInstance().get<any, ApiResponse<string[]>>(`/agents/groups/${encodeURIComponent(name)}/members`),
 
     // 添加成员到组
     addMember: (groupName: string, agentName: string) =>
-        getApiInstance().post<any, ApiResponse<AgentGroup>>(`/agents/groups/${groupName}/members`, { agentName }),
+        getApiInstance().post<any, ApiResponse<AgentGroup>>(`/agents/groups/${encodeURIComponent(groupName)}/members`, { agentName }),
 
     // 从组移除成员
     removeMember: (groupName: string, agentName: string) =>
-        getApiInstance().delete<any, ApiResponse<AgentGroup>>(`/agents/groups/${groupName}/members/${agentName}`)
+        getApiInstance().delete<any, ApiResponse<AgentGroup>>(`/agents/groups/${encodeURIComponent(groupName)}/members/${encodeURIComponent(agentName)}`)
 };

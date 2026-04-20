@@ -290,9 +290,9 @@ const paginatedGroups = computed(() => {
   return filteredGroups.value.slice(start, end);
 });
 
-// 可作为入口智能体的列表（已启用的智能体）
+// 可作为入口智能体的列表（当前组内成员）
 const availableEntryAgents = computed(() => {
-  return agents.value.filter(a => a.isEnabled !== false);
+  return agents.value.filter(a => form.members.includes(a.name) && a.isEnabled !== false);
 });
 
 // 弹窗中可添加的成员（未在组中的智能体）

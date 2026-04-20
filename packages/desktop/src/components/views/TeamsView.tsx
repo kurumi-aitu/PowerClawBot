@@ -73,8 +73,8 @@ export default function TeamsView() {
   const totalPages = Math.ceil(filteredGroups.length / pageSize);
 
   const availableEntryAgents = useMemo(() => {
-    return agents.filter(a => a.isEnabled !== false);
-  }, [agents]);
+    return agents.filter(a => form.members.includes(a.name) && a.isEnabled !== false);
+  }, [agents, form.members]);
 
   const selectableAgents = useMemo(() => {
     return agents.filter(a => !form.members.includes(a.name));

@@ -60,6 +60,7 @@
     "agents": "智能体库",
     "skills": "技能引擎",
     "mcpTools": "MCP 工具",
+    "models": "AI模型",
     "dashboard": "数据总览",
     "logs": "系统日志",
     "systemSettings": "系统设置",
