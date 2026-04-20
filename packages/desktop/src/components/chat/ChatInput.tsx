@@ -91,7 +91,7 @@ export default function ChatInput({
   size = 'large',
 }: ChatInputProps) {
   const [inputText, setInputText] = useState('');
-  const [mentions, setMentions] = useState<MentionItem[]>([]);
+  const [mention, setMention] = useState<MentionItem | null>(null);
   const [attachments, setAttachments] = useState<FileAttachment[]>([]);
   const [showMentionPanel, setShowMentionPanel] = useState(false);
   const [mentionQuery, setMentionQuery] = useState('');
@@ -165,6 +165,9 @@ export default function ChatInput({
     const cursorPos = e.target.selectionStart;
     setInputText(value);
 
+    // 已有一个 mention，不再触发
+    if (mention) return;
+
     const textBeforeCursor = value.slice(0, cursorPos);
     const lastAtIndex = textBeforeCursor.lastIndexOf('@');
 
@@ -184,7 +187,7 @@ export default function ChatInput({
     setMentionStartIndex(-1);
   };
 
-  // 选择 mention
+  // 选择 mention（最多一个）
   const selectMention = (item: { type: 'agent' | 'group'; name: string }) => {
     if (mentionStartIndex === -1) return;
     const before = inputText.slice(0, mentionStartIndex);
@@ -192,7 +195,7 @@ export default function ChatInput({
     const mentionText = `@${item.type}:${item.name}`;
     const newText = before + mentionText + ' ' + after;
     setInputText(newText);
-    setMentions((prev) => [...prev, { type: item.type, name: item.name }]);
+    setMention({ type: item.type, name: item.name });
     setShowMentionPanel(false);
     setMentionQuery('');
     setMentionStartIndex(-1);
@@ -207,18 +210,19 @@ export default function ChatInput({
   };
 
   // 移除 mention
-  const removeMention = (index: number) => {
-    const mention = mentions[index];
+  const removeMention = () => {
+    if (!mention) return;
     const mentionText = `@${mention.type}:${mention.name}`;
     setInputText((prev) => {
       const newText = prev.replace(mentionText, '').replace(/\s+/g, ' ').trim();
       return newText;
     });
-    setMentions((prev) => prev.filter((_, i) => i !== index));
+    setMention(null);
   };
 
-  // 手动触发 mention 面板
+  // 手动触发 mention 面板（已有 mention 时不触发）
   const handleAtButtonClick = () => {
+    if (mention) return;
     const textarea = textareaRef.current;
     if (!textarea) return;
     const cursorPos = textarea.selectionStart || 0;
@@ -299,7 +303,7 @@ export default function ChatInput({
     if (!message || disabled || isLoading) return;
     onSend(message);
     setInputText('');
-    setMentions([]);
+    setMention(null);
     setAttachments([]);
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
@@ -311,7 +315,7 @@ export default function ChatInput({
     if (!message || disabled || isGenerating || !onGenerateWorkflow) return;
     onGenerateWorkflow(message);
     setInputText('');
-    setMentions([]);
+    setMention(null);
     setAttachments([]);
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
@@ -342,32 +346,29 @@ export default function ChatInput({
 
   return (
     <div className="flex flex-col gap-2 w-full">
-      {/* 已选 Mention Tags */}
-      {mentions.length > 0 && (
+      {/* 已选 Mention Tag（最多一个） */}
+      {mention && (
         <div className="flex flex-wrap gap-1.5 px-1">
-          {mentions.map((m, i) => (
-            <span
-              key={`${m.type}-${m.name}-${i}`}
-              className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border ${
-                m.type === 'agent'
-                  ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
-                  : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-              }`}
+          <span
+            className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border ${
+              mention.type === 'agent'
+                ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
+                : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+            }`}
+          >
+            {mention.type === 'agent' ? (
+              <Bot className="w-3 h-3" />
+            ) : (
+              <Users className="w-3 h-3" />
+            )}
+            <span>{mention.name}</span>
+            <button
+              onClick={removeMention}
+              className="hover:text-white transition-colors ml-0.5"
             >
-              {m.type === 'agent' ? (
-                <Bot className="w-3 h-3" />
-              ) : (
-                <Users className="w-3 h-3" />
-              )}
-              <span>{m.name}</span>
-              <button
-                onClick={() => removeMention(i)}
-                className="hover:text-white transition-colors ml-0.5"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          ))}
+              <X className="w-3 h-3" />
+            </button>
+          </span>
         </div>
       )}
 

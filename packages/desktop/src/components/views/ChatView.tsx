@@ -1,121 +1,214 @@
-import React, { useState } from 'react';
-import { useApp } from '@/context/AppContext';
+import React, { useEffect, useRef, useMemo } from 'react';
+import { useChat } from '@/context/ChatContext';
+import { useUser } from '@/context/UserContext';
 import { useT } from '@/context/LanguageContext';
-import { Sparkles, MessageCircle } from 'lucide-react';
+import { Sparkles, MessageCircle, AlertCircle } from 'lucide-react';
+import { MessageRole } from '@xyxandwxx/common/enums';
+import type { HistoryMessage } from '@/services';
 import ChatInput from '../chat/ChatInput';
+import MessageBubble from '../chat/MessageBubble';
+import AgentAvatar from '../chat/AgentAvatar';
 
 export default function ChatView() {
-  const { messages, setMessages, setJobs, setCurrentView, setIsChatDrawerOpen } = useApp();
-  const [isChatting, setIsChatting] = useState(false);
-  const [isGeneratingTask, setIsGeneratingTask] = useState(false);
+  const {
+    messages,
+    isConnected,
+    isLoading,
+    sendMessage,
+    agents,
+    connectionError,
+    isTokenExpired,
+    showToolCallLog,
+  } = useChat();
+  const { user } = useUser();
   const t = useT();
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+
+  // 群聊模式：合并所有 agent 的消息并按时间排序
+  const displayMessages = useMemo(() => {
+    const allMsgs: HistoryMessage[] = [];
+    for (const agentName in messages) {
+      const agentMessages = messages[agentName];
+      allMsgs.push(
+        ...agentMessages.filter(
+          (msg) =>
+            (msg.role === MessageRole.Assistant ||
+              msg.role === MessageRole.User ||
+              msg.role === MessageRole.AskAgent ||
+              msg.role === MessageRole.AskUser ||
+              msg.role === MessageRole.UserAnswer ||
+              msg.role === MessageRole.ToolResult ||
+              msg.role === MessageRole.Command ||
+              msg.role === MessageRole.Option) &&
+            msg.content !== undefined
+        )
+      );
+    }
+
+    // 按消息 id 去重
+    const seenIds = new Set<string>();
+    const uniqueMsgs = allMsgs.filter((msg) => {
+      if (seenIds.has(msg.id)) {
+        return false;
+      }
+      seenIds.add(msg.id);
+      return true;
+    });
+
+    uniqueMsgs.sort((a, b) => a.timestamp - b.timestamp);
+    return uniqueMsgs;
+  }, [messages]);
+
+  // 自动滚动到底部
+  useEffect(() => {
+    if (messagesContainerRef.current) {
+      messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+    }
+  }, [displayMessages]);
 
   const handleSend = async (message: string) => {
-    const newMessage = {
-      id: Date.now(),
-      role: 'user' as const,
-      text: message,
-      time: 'Now',
-    };
-    setMessages((prev) => [...prev, newMessage]);
-    setIsChatting(true);
-
-    // 模拟 AI 响应（实际应该调用 API）
-    setTimeout(() => {
-      const response = {
-        id: Date.now() + 1,
-        role: 'assistant' as const,
-        text: t('chat.mockResponse'),
-        time: 'Now',
-      };
-      setMessages((prev) => [...prev, response]);
-      setIsChatting(false);
-    }, 1000);
+    if (!message.trim() || !isConnected) return;
+    await sendMessage(message.trim());
   };
 
   const handleGenerateWorkflow = async (message: string) => {
-    const newMessage = {
-      id: Date.now(),
-      role: 'user' as const,
-      text: message,
-      time: 'Now',
-    };
-    setMessages((prev) => [...prev, newMessage]);
-    setIsGeneratingTask(true);
-
-    // 模拟生成工作流（实际应该调用 API）
-    setTimeout(() => {
-      const mockJobs = [
-        {
-          id: 'job_1',
-          agent: '需求分析师 (Analyst)',
-          iconName: 'Activity',
-          title: '解析用户需求与意图拆解',
-          status: 'completed' as const,
-          time: new Date().toLocaleTimeString(),
-          color: 'text-purple-400',
-          bgColor: 'bg-purple-500/10',
-          borderColor: 'border-purple-500/20',
-          steps: [
-            {
-              id: 's1',
-              desc: '读取用户输入',
-              status: 'done' as const,
-              log: '[INFO] 识别核心实体',
-            },
-            {
-              id: 's2',
-              desc: '提取约束条件',
-              status: 'done' as const,
-              log: '[INFO] 平台: Web, 技术栈: React',
-            },
-          ],
-        },
-      ];
-
-      setJobs(mockJobs);
-      const response = {
-        id: Date.now() + 1,
-        role: 'assistant' as const,
-        text: t('chat.workflowGenerated', { count: mockJobs.length }),
-        time: 'Now',
-      };
-      setMessages((prev) => [...prev, response]);
-      setIsGeneratingTask(false);
-      setCurrentView('jobs');
-      setIsChatDrawerOpen(true);
-    }, 2000);
+    // TODO: 实现工作流生成功能
+    if (!message.trim() || !isConnected) return;
+    await sendMessage(message.trim());
   };
 
-  const hasMessages = messages.length > 0;
+  // 判断消息位置
+  const getMessagePosition = (msg: HistoryMessage): 'left' | 'right' => {
+    // 用户消息和用户回答：显示在右边
+    if (msg.role === MessageRole.User || msg.role === MessageRole.UserAnswer) {
+      return 'right';
+    }
+    // 其他消息（智能体、工具结果等）：显示在左边
+    return 'left';
+  };
+
+  // 判断是否显示头像
+  const shouldShowAvatar = (msg: HistoryMessage): boolean => {
+    const position = getMessagePosition(msg);
+    // 只有左边的消息显示头像
+    if (position === 'left') {
+      return (
+        msg.role === MessageRole.Assistant ||
+        msg.role === MessageRole.AskAgent ||
+        msg.role === MessageRole.ToolResult ||
+        msg.role === MessageRole.Command ||
+        msg.role === MessageRole.Option
+      );
+    }
+    return false;
+  };
+
+  // 获取消息发送者名称
+  const getMessageSender = (msg: HistoryMessage): string => {
+    if (msg.role === MessageRole.User || msg.role === MessageRole.UserAnswer) {
+      return user?.username || '用户';
+    } else if (
+      msg.role === MessageRole.Assistant ||
+      msg.role === MessageRole.ToolResult ||
+      msg.role === MessageRole.Command ||
+      msg.role === MessageRole.Option
+    ) {
+      return msg.agent || '助手';
+    } else if (msg.role === MessageRole.AskAgent) {
+      return msg.fromAgent || msg.agent || '助手';
+    } else if (msg.role === MessageRole.AskUser) {
+      return `${msg.agent || '助手'} 询问`;
+    }
+    return msg.role;
+  };
+
+  // 获取智能体头像
+  const getAgentAvatar = (msg: HistoryMessage) => {
+    const agentName =
+      msg.role === MessageRole.AskAgent ? msg.fromAgent || '' : msg.agent || '';
+    const agent = agents.find((a) => a.name === agentName);
+    return { name: agentName, avatar: agent?.avatar };
+  };
+
+  const hasMessages = displayMessages.length > 0;
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center max-w-4xl mx-auto w-full px-6 pt-10 pb-10 relative">
+    <div className="flex-1 flex flex-col max-w-6xl mx-auto w-full relative">
+      {/* 连接错误提示 */}
+      {connectionError && (
+        <div className="mx-6 mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-center gap-2 text-sm text-red-700 dark:text-red-300">
+          <AlertCircle className="w-4 h-4 flex-shrink-0" />
+          <span>{connectionError}</span>
+        </div>
+      )}
+
       {/* 消息列表 */}
-      <div className={`w-full flex flex-col overflow-y-auto custom-scrollbar ${hasMessages ? 'flex-1 justify-end pb-8' : 'flex-1 justify-center items-center'}`}>
+      <div
+        ref={messagesContainerRef}
+        className={`flex-1 overflow-y-auto px-6 custom-scrollbar ${
+          hasMessages ? 'py-6' : 'flex items-center justify-center'
+        }`}
+      >
         {hasMessages ? (
-          messages.map((msg) => (
-            <div
-              key={msg.id}
-              className={`flex flex-col mb-6 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
-            >
-              <div
-                className={`max-w-[85%] p-4 rounded-2xl text-base leading-relaxed ${
-                  msg.role === 'user'
-                    ? 'bg-indigo-100 dark:bg-indigo-600/20 text-indigo-900 dark:text-indigo-100 border border-indigo-200 dark:border-indigo-500/20 rounded-br-sm'
-                    : 'bg-transparent text-zinc-800 dark:text-zinc-300'
-                }`}
-              >
-                {msg.text}
+          <div className="space-y-4">
+            {displayMessages.map((msg, index) => {
+              const position = getMessagePosition(msg);
+              const showAvatar = shouldShowAvatar(msg);
+              const senderName = getMessageSender(msg);
+              const avatarInfo = showAvatar ? getAgentAvatar(msg) : null;
+
+              return (
+                <div
+                  key={`${msg.id}-${index}`}
+                  className={`flex gap-3 ${position === 'right' ? 'justify-end pl-20' : 'justify-start pr-20'}`}
+                >
+                  {/* 左边：智能体头像 */}
+                  {showAvatar && avatarInfo && position === 'left' && (
+                    <div className="flex-shrink-0 mt-1">
+                      <AgentAvatar
+                        agentName={avatarInfo.name}
+                        avatarSrc={avatarInfo.avatar}
+                        size="medium"
+                      />
+                    </div>
+                  )}
+
+                  {/* 消息气泡 */}
+                  <MessageBubble
+                    message={msg}
+                    senderName={senderName}
+                    showToolCalls={showToolCallLog}
+                    position={position}
+                  />
+                </div>
+              );
+            })}
+
+            {/* 加载中指示器 */}
+            {isLoading && (
+              <div className="flex gap-3 justify-start pr-20">
+                <div className="flex-shrink-0 mt-1">
+                  <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-500 animate-pulse" />
+                </div>
+                <div className="max-w-[80%] p-4 rounded-2xl bg-zinc-200 dark:bg-zinc-900/60 border border-zinc-300 dark:border-zinc-800/50">
+                  <div className="flex gap-1">
+                    <span className="w-2 h-2 rounded-full bg-zinc-400 dark:bg-zinc-600 animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <span className="w-2 h-2 rounded-full bg-zinc-400 dark:bg-zinc-600 animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <span className="w-2 h-2 rounded-full bg-zinc-400 dark:bg-zinc-600 animate-bounce" style={{ animationDelay: '300ms' }} />
+                  </div>
+                </div>
               </div>
-            </div>
-          ))
+            )}
+          </div>
         ) : (
           /* 中央水印提示 */
           <div className="flex flex-col items-center justify-center text-center select-none pointer-events-none">
             <div className="relative">
               <Sparkles className="w-16 h-16 text-indigo-500/10 absolute -top-8 -right-8" />
-              <MessageCircle className="w-20 h-20 text-zinc-200 dark:text-zinc-800 mb-6" strokeWidth={1} />
+              <MessageCircle
+                className="w-20 h-20 text-zinc-200 dark:text-zinc-800 mb-6"
+                strokeWidth={1}
+              />
             </div>
             <h2 className="text-2xl font-semibold text-zinc-300 dark:text-zinc-700 mb-3">
               {t('chat.welcomeMessage')}
@@ -127,13 +220,17 @@ export default function ChatView() {
         )}
       </div>
 
-      <ChatInput
-        onSend={handleSend}
-        onGenerateWorkflow={handleGenerateWorkflow}
-        isLoading={isChatting}
-        isGenerating={isGeneratingTask}
-        size="large"
-      />
+      {/* 输入框 */}
+      <div className="px-6 pb-6">
+        <ChatInput
+          onSend={handleSend}
+          onGenerateWorkflow={handleGenerateWorkflow}
+          isLoading={isLoading}
+          isGenerating={false}
+          size="large"
+          disabled={!isConnected || isTokenExpired}
+        />
+      </div>
     </div>
   );
 }
