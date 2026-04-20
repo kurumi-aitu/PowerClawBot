@@ -1,5 +1,8 @@
 import React, { useState, useRef, useEffect, useCallback, KeyboardEvent } from 'react';
-import { Paperclip, Send, Loader2, Sparkles, AtSign, X, Bot, Users } from 'lucide-react';
+import {
+  Paperclip, Send, Loader2, Sparkles, AtSign, X, Bot, Users,
+  Image, FileText, File, Table, Code, Package, Music, Video
+} from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { agentsApi, agentGroupsApi } from '@/services';
 import { getCurrentWindow } from '@/background/Window';
@@ -10,6 +13,64 @@ interface MentionItem {
   type: 'agent' | 'group';
   name: string;
   describe?: string;
+}
+
+interface FileAttachment {
+  name: string;
+  path: string;
+  ext: string;
+}
+
+/** 根据文件后缀判断类型、图标、颜色 */
+function getFileMeta(ext: string) {
+  const e = ext.toLowerCase();
+  const map: Record<string, { label: string; icon: React.ElementType; color: string; bg: string; border: string }> = {
+    img:    { label: '图片',   icon: Image,    color: 'text-pink-400',    bg: 'bg-pink-500/10',    border: 'border-pink-500/20' },
+    doc:    { label: 'Word',   icon: FileText, color: 'text-blue-400',    bg: 'bg-blue-500/10',    border: 'border-blue-500/20' },
+    pdf:    { label: 'PDF',    icon: File,     color: 'text-red-400',     bg: 'bg-red-500/10',     border: 'border-red-500/20' },
+    sheet:  { label: '表格',   icon: Table,    color: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-500/20' },
+    code:   { label: '代码',   icon: Code,     color: 'text-violet-400',  bg: 'bg-violet-500/10',  border: 'border-violet-500/20' },
+    text:   { label: '文本',   icon: FileText, color: 'text-zinc-400',    bg: 'bg-zinc-500/10',    border: 'border-zinc-500/20' },
+    zip:    { label: '压缩包', icon: Package,  color: 'text-amber-400',   bg: 'bg-amber-500/10',   border: 'border-amber-500/20' },
+    audio:  { label: '音频',   icon: Music,    color: 'text-cyan-400',    bg: 'bg-cyan-500/10',    border: 'border-cyan-500/20' },
+    video:  { label: '视频',   icon: Video,    color: 'text-rose-400',    bg: 'bg-rose-500/10',    border: 'border-rose-500/20' },
+  };
+
+  const groups: Record<string, string[]> = {
+    img:   ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'ico', 'tiff'],
+    doc:   ['doc', 'docx', 'rtf', 'odt'],
+    pdf:   ['pdf'],
+    sheet: ['xls', 'xlsx', 'csv', 'ods'],
+    code:  ['js', 'ts', 'jsx', 'tsx', 'py', 'java', 'cpp', 'c', 'go', 'rs', 'php', 'rb', 'swift', 'kt', 'cs', 'html', 'css', 'sql'],
+    text:  ['txt', 'md', 'json', 'xml', 'yaml', 'yml', 'log', 'ini', 'conf', 'toml'],
+    zip:   ['zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz'],
+    audio: ['mp3', 'wav', 'flac', 'aac', 'ogg', 'wma', 'm4a'],
+    video: ['mp4', 'avi', 'mkv', 'mov', 'wmv', 'flv', 'webm', 'm4v'],
+  };
+
+  for (const [key, exts] of Object.entries(groups)) {
+    if (exts.includes(e)) return map[key];
+  }
+  return map.text;
+}
+
+/** 从完整路径提取文件名 */
+function getFileName(path: string): string {
+  const sep = path.includes('/') ? '/' : '\\';
+  return path.split(sep).pop() || path;
+}
+
+/** 从完整路径提取后缀 */
+function getFileExt(path: string): string {
+  const name = getFileName(path);
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot + 1) : '';
+}
+
+/** 把附件列表拼成 Markdown 链接文本 */
+function buildAttachmentText(attachments: FileAttachment[]): string {
+  if (!attachments.length) return '';
+  return attachments.map((a) => `[${a.name}](${a.path})`).join(' ');
 }
 
 interface ChatInputProps {
@@ -31,6 +92,7 @@ export default function ChatInput({
 }: ChatInputProps) {
   const [inputText, setInputText] = useState('');
   const [mentions, setMentions] = useState<MentionItem[]>([]);
+  const [attachments, setAttachments] = useState<FileAttachment[]>([]);
   const [showMentionPanel, setShowMentionPanel] = useState(false);
   const [mentionQuery, setMentionQuery] = useState('');
   const [mentionStartIndex, setMentionStartIndex] = useState(-1);
@@ -40,6 +102,8 @@ export default function ChatInput({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const mentionPanelRef = useRef<HTMLDivElement>(null);
   const t = useT();
+
+  const hasContent = inputText.trim() || attachments.length > 0;
 
   // 加载智能体和智能体组
   useEffect(() => {
@@ -101,13 +165,11 @@ export default function ChatInput({
     const cursorPos = e.target.selectionStart;
     setInputText(value);
 
-    // 检测是否在输入 @mention
     const textBeforeCursor = value.slice(0, cursorPos);
     const lastAtIndex = textBeforeCursor.lastIndexOf('@');
 
     if (lastAtIndex !== -1) {
       const textAfterAt = textBeforeCursor.slice(lastAtIndex + 1);
-      // @ 后不能有空白字符才认为是 mention 输入中
       if (!textAfterAt.includes(' ') && !textAfterAt.includes('\n')) {
         setMentionQuery(textAfterAt);
         setMentionStartIndex(lastAtIndex);
@@ -134,7 +196,6 @@ export default function ChatInput({
     setShowMentionPanel(false);
     setMentionQuery('');
     setMentionStartIndex(-1);
-    // 聚焦并移动光标到插入位置后
     setTimeout(() => {
       const textarea = textareaRef.current;
       if (textarea) {
@@ -150,7 +211,6 @@ export default function ChatInput({
     const mention = mentions[index];
     const mentionText = `@${mention.type}:${mention.name}`;
     setInputText((prev) => {
-      // 移除文本中的 mention 标记
       const newText = prev.replace(mentionText, '').replace(/\s+/g, ' ').trim();
       return newText;
     });
@@ -205,46 +265,54 @@ export default function ChatInput({
     }
   };
 
+  // 选择文件附件
   const handleAttachFile = async () => {
     try {
       const win = await getCurrentWindow();
       const filePath = await win.request<string | null>('system/selectFile', []);
       if (filePath) {
-        const textarea = textareaRef.current;
-        const cursorPos = textarea?.selectionStart ?? inputText.length;
-        const before = inputText.slice(0, cursorPos);
-        const after = inputText.slice(cursorPos);
-        const newText = before + `[文件:${filePath}]` + (after ? ' ' + after : '');
-        setInputText(newText);
-        setTimeout(() => {
-          if (textarea) {
-            const newPos = cursorPos + `[文件:${filePath}]`.length + (after ? 1 : 0);
-            textarea.setSelectionRange(newPos, newPos);
-            textarea.focus();
-          }
-        }, 0);
+        const name = getFileName(filePath);
+        const ext = getFileExt(filePath);
+        setAttachments((prev) => [...prev, { name, path: filePath, ext }]);
       }
     } catch (error) {
       console.error('Failed to select file:', error);
     }
   };
 
+  // 移除附件
+  const removeAttachment = (index: number) => {
+    setAttachments((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  // 组装最终消息文本：用户输入 + 附件 Markdown 链接
+  const composeMessage = (): string => {
+    const parts: string[] = [];
+    if (inputText.trim()) parts.push(inputText.trim());
+    const attachText = buildAttachmentText(attachments);
+    if (attachText) parts.push(attachText);
+    return parts.join('\n');
+  };
+
   const handleSend = () => {
-    if (!inputText.trim() || disabled || isLoading) return;
-    onSend(inputText);
+    const message = composeMessage();
+    if (!message || disabled || isLoading) return;
+    onSend(message);
     setInputText('');
     setMentions([]);
-    // 重置高度
+    setAttachments([]);
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
     }
   };
 
   const handleGenerateWorkflow = () => {
-    if (!inputText.trim() || disabled || isGenerating || !onGenerateWorkflow) return;
-    onGenerateWorkflow(inputText);
+    const message = composeMessage();
+    if (!message || disabled || isGenerating || !onGenerateWorkflow) return;
+    onGenerateWorkflow(message);
     setInputText('');
     setMentions([]);
+    setAttachments([]);
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
     }
@@ -300,6 +368,32 @@ export default function ChatInput({
               </button>
             </span>
           ))}
+        </div>
+      )}
+
+      {/* 附件文件 Tags */}
+      {attachments.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 px-1">
+          {attachments.map((file, i) => {
+            const meta = getFileMeta(file.ext);
+            const Icon = meta.icon;
+            return (
+              <span
+                key={`${file.path}-${i}`}
+                className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg border ${meta.bg} ${meta.color} ${meta.border}`}
+                title={file.path}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span className="max-w-[120px] truncate">{file.name}</span>
+                <button
+                  onClick={() => removeAttachment(i)}
+                  className="hover:text-white transition-colors ml-0.5"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            );
+          })}
         </div>
       )}
 
@@ -391,9 +485,9 @@ export default function ChatInput({
 
           <button
             onClick={handleSend}
-            disabled={disabled || isLoading || !inputText.trim()}
+            disabled={disabled || isLoading || !hasContent}
             className={`p-3 rounded-xl shrink-0 transition-all duration-300 ${
-              inputText.trim()
+              hasContent
                 ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/50 dark:shadow-indigo-900/50 scale-100'
                 : 'bg-zinc-300 dark:bg-zinc-800/50 text-zinc-500 dark:text-zinc-600 scale-95'
             } disabled:opacity-50`}
@@ -407,7 +501,7 @@ export default function ChatInput({
         <div className="flex gap-2 px-2 mt-1">
           <button
             onClick={handleGenerateWorkflow}
-            disabled={disabled || isGenerating || !inputText.trim()}
+            disabled={disabled || isGenerating || !hasContent}
             className="text-xs font-medium text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5 bg-indigo-100 dark:bg-indigo-500/10 px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-500/20 hover:bg-indigo-200 dark:hover:bg-indigo-500/20 hover:text-indigo-800 dark:hover:text-indigo-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isGenerating ? (

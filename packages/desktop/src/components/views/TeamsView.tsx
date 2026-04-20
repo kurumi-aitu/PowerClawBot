@@ -1,16 +1,509 @@
-import React from 'react';
-import { Users } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Users, Search, Plus, Edit2, Trash2, User, Flag, FolderOpen } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
+import { agentsApi, agentGroupsApi } from '@/services';
+import type { IAgent, AgentGroup } from '@xyxandwxx/common';
 
 export default function TeamsView() {
   const t = useT();
+  const [groups, setGroups] = useState<AgentGroup[]>([]);
+  const [agents, setAgents] = useState<IAgent[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 12;
+
+  // Dialog states
+  const [dialogVisible, setDialogVisible] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editingGroupName, setEditingGroupName] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  // Form state
+  const [form, setForm] = useState({
+    name: '',
+    describe: '',
+    entryAgent: '',
+    members: [] as string[],
+  });
+
+  // Add member dialog
+  const [addMemberVisible, setAddMemberVisible] = useState(false);
+  const [selectedMember, setSelectedMember] = useState('');
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const [agentsRes, groupsRes] = await Promise.all([agentsApi.getAll(), agentGroupsApi.getAll()]);
+
+      if (agentsRes.success && agentsRes.data) {
+        setAgents(agentsRes.data);
+      }
+
+      if (groupsRes.success && groupsRes.data) {
+        setGroups(groupsRes.data);
+      }
+    } catch (error) {
+      console.error('Failed to load data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filteredGroups = useMemo(() => {
+    if (!searchQuery.trim()) return groups;
+    const query = searchQuery.toLowerCase();
+    return groups.filter(
+      group =>
+        group.name.toLowerCase().includes(query) ||
+        (group.describe && group.describe.toLowerCase().includes(query)) ||
+        group.members.some(m => m.toLowerCase().includes(query))
+    );
+  }, [groups, searchQuery]);
+
+  const paginatedGroups = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredGroups.slice(start, start + pageSize);
+  }, [filteredGroups, currentPage]);
+
+  const totalPages = Math.ceil(filteredGroups.length / pageSize);
+
+  const availableEntryAgents = useMemo(() => {
+    return agents.filter(a => a.isEnabled !== false);
+  }, [agents]);
+
+  const selectableAgents = useMemo(() => {
+    return agents.filter(a => !form.members.includes(a.name));
+  }, [agents, form.members]);
+
+  const showCreateDialog = () => {
+    setIsEditing(false);
+    setEditingGroupName('');
+    setForm({ name: '', describe: '', entryAgent: '', members: [] });
+    setDialogVisible(true);
+  };
+
+  const editGroup = (group: AgentGroup) => {
+    setIsEditing(true);
+    setEditingGroupName(group.name);
+    setForm({
+      name: group.name,
+      describe: group.describe || '',
+      entryAgent: group.entryAgent || '',
+      members: [...group.members],
+    });
+    setDialogVisible(true);
+  };
+
+  const saveGroup = async () => {
+    if (!form.name.trim()) {
+      alert(t('agentGroups.nameRequired'));
+      return;
+    }
+    if (!form.entryAgent) {
+      alert(t('agentGroups.entryAgentRequired'));
+      return;
+    }
+
+    setSaving(true);
+    try {
+      if (isEditing) {
+        // Update group
+        const updates: Partial<Pick<AgentGroup, 'name' | 'describe' | 'entryAgent'>> = {};
+        if (form.describe !== undefined) updates.describe = form.describe;
+        if (form.entryAgent !== undefined) updates.entryAgent = form.entryAgent;
+
+        const res = await agentGroupsApi.update(editingGroupName, updates);
+        if (!res.success) {
+          alert(t('common.saveFailed'));
+          return;
+        }
+
+        // Sync members
+        const originalGroup = groups.find(g => g.name === editingGroupName);
+        if (originalGroup) {
+          const toAdd = form.members.filter(m => !originalGroup.members.includes(m));
+          const toRemove = originalGroup.members.filter(m => !form.members.includes(m));
+
+          for (const agentName of toAdd) {
+            await agentGroupsApi.addMember(editingGroupName, agentName);
+          }
+          for (const agentName of toRemove) {
+            await agentGroupsApi.removeMember(editingGroupName, agentName);
+          }
+        }
+
+        alert(t('common.saveSuccess'));
+      } else {
+        // Create new group
+        const res = await agentGroupsApi.create(form.name, form.describe, form.entryAgent);
+        if (res.success) {
+          // Add members
+          for (const agentName of form.members) {
+            await agentGroupsApi.addMember(form.name, agentName);
+          }
+          alert(t('common.success'));
+        }
+      }
+
+      setDialogVisible(false);
+      await loadData();
+    } catch (error: any) {
+      console.error('Failed to save group:', error);
+      alert(error?.response?.data?.error || t('common.error'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteGroup = async (name: string) => {
+    if (!window.confirm(t('agentGroups.deleteConfirm', { name }))) {
+      return;
+    }
+
+    try {
+      const res = await agentGroupsApi.delete(name);
+      if (res.success) {
+        await loadData();
+      }
+    } catch (error) {
+      console.error('Failed to delete group:', error);
+      alert(t('common.error'));
+    }
+  };
+
+  const openAddMemberDialog = () => {
+    setSelectedMember('');
+    setAddMemberVisible(true);
+  };
+
+  const removeMember = (member: string) => {
+    setForm({ ...form, members: form.members.filter(m => m !== member) });
+  };
+
+  const confirmAddMember = () => {
+    if (selectedMember && !form.members.includes(selectedMember)) {
+      setForm({ ...form, members: [...form.members, selectedMember] });
+    }
+    setSelectedMember('');
+    setAddMemberVisible(false);
+  };
+
+  if (loading) {
+    return (
+      <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-zinc-50 dark:bg-[#050505]">
+        <div className="text-zinc-500 dark:text-zinc-500 text-center py-10">{t('common.loading')}</div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-zinc-50 dark:bg-[#050505]">
-      <h2 className="text-2xl font-semibold text-zinc-800 dark:text-zinc-100 mb-8 flex items-center gap-3">
-        <Users className="w-6 h-6 text-indigo-400" /> {t('teams.title')}
-      </h2>
-      <div className="text-zinc-500 dark:text-zinc-500 text-center py-10">{t('teams.inDevelopment')}</div>
+      {/* Header */}
+      <div className="mb-8 flex items-center justify-between">
+        <h2 className="text-2xl font-semibold text-zinc-800 dark:text-zinc-100 flex items-center gap-3">
+          <Users className="w-6 h-6 text-indigo-400" /> {t('agentGroups.title')}
+        </h2>
+        <div className="flex items-center gap-3">
+          <div className="relative w-80">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+            <input
+              type="text"
+              placeholder={t('agentGroups.searchPlaceholder')}
+              value={searchQuery}
+              onChange={e => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full bg-zinc-200 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-sm text-zinc-800 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-500 focus:outline-none focus:border-indigo-500 transition-colors"
+            />
+          </div>
+          <button
+            onClick={showCreateDialog}
+            className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            {t('agentGroups.create')}
+          </button>
+        </div>
+      </div>
+
+      {/* Groups Grid */}
+      {paginatedGroups.length > 0 ? (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+            {paginatedGroups.map(group => (
+              <div
+                key={group.name}
+                className="bg-zinc-200/60 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg p-5 hover:border-indigo-500/50 transition-all"
+              >
+                {/* Header */}
+                <div className="flex items-start justify-between mb-4">
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <div className="flex-shrink-0 w-10 h-10 bg-indigo-500/10 rounded-lg flex items-center justify-center">
+                      <FolderOpen className="w-5 h-5 text-indigo-400" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h4 className="text-base font-semibold text-zinc-800 dark:text-zinc-100 truncate">{group.name}</h4>
+                      <p className="text-sm text-zinc-600 dark:text-zinc-400 line-clamp-2">
+                        {group.describe || t('agentGroups.noDescribe')}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-1 flex-shrink-0 ml-2">
+                    <button
+                      onClick={() => editGroup(group)}
+                      className="p-1.5 hover:bg-zinc-300 dark:hover:bg-zinc-700 rounded text-zinc-600 dark:text-zinc-400 transition-colors"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => deleteGroup(group.name)}
+                      className="p-1.5 hover:bg-red-500/10 rounded text-red-600 dark:text-red-400 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Meta */}
+                <div className="flex gap-4 mb-3 pb-3 border-b border-zinc-300 dark:border-zinc-700 text-sm">
+                  <div className="flex items-center gap-2 text-zinc-600 dark:text-zinc-400">
+                    <User className="w-4 h-4" />
+                    <span>{t('agentGroups.memberCount', { count: group.members.length })}</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-zinc-600 dark:text-zinc-400">
+                    <Flag className="w-4 h-4" />
+                    <span className="truncate">
+                      {t('agentGroups.entryAgent')}: {group.entryAgent || '-'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Members */}
+                <div className="flex flex-wrap gap-2">
+                  {group.members.slice(0, 5).map(member => (
+                    <span
+                      key={member}
+                      className="px-2 py-1 rounded text-xs bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20"
+                    >
+                      {member}
+                    </span>
+                  ))}
+                  {group.members.length > 5 && (
+                    <span className="px-2 py-1 rounded text-xs bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20">
+                      +{group.members.length - 5}
+                    </span>
+                  )}
+                  {group.members.length === 0 && (
+                    <span className="text-xs text-zinc-500 dark:text-zinc-500">{t('agentGroups.noMembers')}</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-center gap-2">
+              <button
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-1 rounded bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+              >
+                &lt;
+              </button>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                <button
+                  key={page}
+                  onClick={() => setCurrentPage(page)}
+                  className={`px-3 py-1 rounded text-sm transition-colors ${
+                    currentPage === page
+                      ? 'bg-indigo-500 text-white'
+                      : 'bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700'
+                  }`}
+                >
+                  {page}
+                </button>
+              ))}
+              <button
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1 rounded bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+              >
+                &gt;
+              </button>
+              <span className="text-sm text-zinc-500 dark:text-zinc-500 ml-2">
+                {t('common.all')} {filteredGroups.length}
+              </span>
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="text-center py-20">
+          <div className="text-zinc-500 dark:text-zinc-500 text-lg">{t('common.no_data')}</div>
+        </div>
+      )}
+
+      {/* Create/Edit Dialog */}
+      {dialogVisible && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-zinc-900 rounded-lg w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <div className="p-6 border-b border-zinc-200 dark:border-zinc-800">
+              <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">
+                {isEditing ? t('agentGroups.edit') : t('agentGroups.create')}
+              </h3>
+            </div>
+
+            <div className="p-6 space-y-4">
+              {/* Name */}
+              <div>
+                <label className="block text-sm font-medium text-zinc-800 dark:text-zinc-200 mb-2">
+                  {t('agentGroups.name')}
+                </label>
+                <input
+                  type="text"
+                  value={form.name}
+                  onChange={e => setForm({ ...form, name: e.target.value })}
+                  disabled={isEditing}
+                  placeholder={t('agentGroups.namePlaceholder')}
+                  className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500 disabled:opacity-50"
+                />
+              </div>
+
+              {/* Describe */}
+              <div>
+                <label className="block text-sm font-medium text-zinc-800 dark:text-zinc-200 mb-2">
+                  {t('agentGroups.describe')}
+                </label>
+                <textarea
+                  value={form.describe}
+                  onChange={e => setForm({ ...form, describe: e.target.value })}
+                  placeholder={t('agentGroups.describePlaceholder')}
+                  rows={2}
+                  className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500 resize-none"
+                />
+              </div>
+
+              {/* Entry Agent */}
+              <div>
+                <label className="block text-sm font-medium text-zinc-800 dark:text-zinc-200 mb-2">
+                  {t('agentGroups.entryAgent')}
+                </label>
+                <select
+                  value={form.entryAgent}
+                  onChange={e => setForm({ ...form, entryAgent: e.target.value })}
+                  className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500"
+                >
+                  <option value="">{t('agentGroups.entryAgentPlaceholder')}</option>
+                  {availableEntryAgents.map(agent => (
+                    <option key={agent.name} value={agent.name}>
+                      {agent.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Members */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-sm font-medium text-zinc-800 dark:text-zinc-200">{t('agentGroups.members')}</label>
+                  <button
+                    onClick={openAddMemberDialog}
+                    className="flex items-center gap-1 px-2 py-1 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded transition-colors"
+                  >
+                    <Plus className="w-3 h-3" />
+                    {t('agentGroups.addMember')}
+                  </button>
+                </div>
+                <div className="min-h-[60px] p-3 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg">
+                  {form.members.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {form.members.map(member => (
+                        <span
+                          key={member}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20"
+                        >
+                          {member}
+                          <button onClick={() => removeMember(member)} className="hover:text-red-600 dark:hover:text-red-400">
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-xs text-zinc-500 dark:text-zinc-500 text-center py-2">
+                      {t('agentGroups.noMembersHint')}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-6 border-t border-zinc-200 dark:border-zinc-800 flex justify-end gap-3">
+              <button
+                onClick={() => setDialogVisible(false)}
+                className="px-4 py-2 bg-zinc-200 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 rounded-lg transition-colors"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                onClick={saveGroup}
+                disabled={saving}
+                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-600/50 text-white rounded-lg transition-colors"
+              >
+                {saving ? t('common.loading') : t('common.save')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Member Dialog */}
+      {addMemberVisible && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-4">
+          <div className="bg-white dark:bg-zinc-900 rounded-lg w-full max-w-md">
+            <div className="p-6 border-b border-zinc-200 dark:border-zinc-800">
+              <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">{t('agentGroups.addMember')}</h3>
+            </div>
+
+            <div className="p-6">
+              <select
+                value={selectedMember}
+                onChange={e => setSelectedMember(e.target.value)}
+                className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500"
+              >
+                <option value="">{t('agentGroups.selectAgentPlaceholder')}</option>
+                {selectableAgents.map(agent => (
+                  <option key={agent.name} value={agent.name}>
+                    {agent.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="p-6 border-t border-zinc-200 dark:border-zinc-800 flex justify-end gap-3">
+              <button
+                onClick={() => setAddMemberVisible(false)}
+                className="px-4 py-2 bg-zinc-200 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 rounded-lg transition-colors"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                onClick={confirmAddMember}
+                disabled={!selectedMember}
+                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-600/50 text-white rounded-lg transition-colors"
+              >
+                {t('common.confirm')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
