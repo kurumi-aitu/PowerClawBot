@@ -60,17 +60,17 @@ export default function MCPToolsView() {
 
   if (loading) {
     return (
-      <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-[#050505]">
-        <div className="text-zinc-500 text-center py-10">{t('common.loading')}</div>
+      <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-zinc-50 dark:bg-[#050505]">
+        <div className="text-zinc-500 dark:text-zinc-500 text-center py-10">{t('common.loading')}</div>
       </div>
     );
   }
 
   return (
-    <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-[#050505]">
+    <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-zinc-50 dark:bg-[#050505]">
       {/* Header */}
       <div className="mb-8 flex items-center justify-between">
-        <h2 className="text-2xl font-semibold text-zinc-100 flex items-center gap-3">
+        <h2 className="text-2xl font-semibold text-zinc-800 dark:text-zinc-100 flex items-center gap-3">
           <PlugZap className="w-6 h-6 text-indigo-400" /> {t('tools.title')}
         </h2>
         <div className="relative w-80">
@@ -83,7 +83,7 @@ export default function MCPToolsView() {
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full bg-zinc-900/50 border border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-indigo-500 transition-colors"
+            className="w-full bg-zinc-200 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-sm text-zinc-800 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-500 focus:outline-none focus:border-indigo-500 transition-colors"
           />
         </div>
       </div>
@@ -95,7 +95,7 @@ export default function MCPToolsView() {
             {paginatedTools.map(tool => (
               <div
                 key={tool.name}
-                className={`bg-zinc-900/50 border border-zinc-800 rounded-lg p-5 hover:border-green-500/50 transition-all ${
+                className={`bg-zinc-200/60 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg p-5 hover:border-green-500/50 transition-all ${
                   tool.isEnabled === false ? 'opacity-50' : ''
                 }`}
               >
@@ -106,7 +106,7 @@ export default function MCPToolsView() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <h4
-                        className={`text-base font-semibold text-zinc-100 truncate ${
+                        className={`text-base font-semibold text-zinc-800 dark:text-zinc-100 truncate ${
                           tool.isEnabled === false ? 'line-through' : ''
                         }`}
                       >
@@ -121,10 +121,10 @@ export default function MCPToolsView() {
                       onChange={e => toggleToolEnabled(tool.name, e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-zinc-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-green-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-500"></div>
+                    <div className="w-11 h-6 bg-zinc-400 dark:bg-zinc-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-green-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-500"></div>
                   </label>
                 </div>
-                <p className="text-sm text-zinc-400 line-clamp-2">{tool.describe}</p>
+                <p className="text-sm text-zinc-600 dark:text-zinc-400 line-clamp-2">{tool.describe}</p>
               </div>
             ))}
           </div>
@@ -135,7 +135,7 @@ export default function MCPToolsView() {
               <button
                 onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
-                className="px-3 py-1 rounded bg-zinc-800 text-zinc-400 hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+                className="px-3 py-1 rounded bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
               >
                 &lt;
               </button>
@@ -146,7 +146,7 @@ export default function MCPToolsView() {
                   className={`px-3 py-1 rounded text-sm transition-colors ${
                     currentPage === page
                       ? 'bg-green-500 text-white'
-                      : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'
+                      : 'bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700'
                   }`}
                 >
                   {page}
@@ -155,11 +155,11 @@ export default function MCPToolsView() {
               <button
                 onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                 disabled={currentPage === totalPages}
-                className="px-3 py-1 rounded bg-zinc-800 text-zinc-400 hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+                className="px-3 py-1 rounded bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
               >
                 &gt;
               </button>
-              <span className="text-sm text-zinc-500 ml-2">
+              <span className="text-sm text-zinc-500 dark:text-zinc-500 ml-2">
                 {t('common.all')} {filteredTools.length}
               </span>
             </div>
@@ -167,7 +167,7 @@ export default function MCPToolsView() {
         </>
       ) : (
         <div className="text-center py-20">
-          <div className="text-zinc-500 text-lg">{t('tools.noData')}</div>
+          <div className="text-zinc-500 dark:text-zinc-500 text-lg">{t('tools.noData')}</div>
         </div>
       )}
     </div>

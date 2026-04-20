@@ -15,13 +15,13 @@ const StatCard = ({
   color: string;
   bg: string;
 }) => (
-  <div className="bg-zinc-900/40 border border-zinc-800/50 rounded-2xl p-6 flex items-center gap-5 shadow-sm hover:bg-zinc-900/60 transition-colors cursor-default">
+  <div className="bg-zinc-200/60 dark:bg-zinc-900/40 border border-zinc-300 dark:border-zinc-800/50 rounded-2xl p-6 flex items-center gap-5 shadow-sm hover:bg-zinc-200/80 dark:hover:bg-zinc-900/60 transition-colors cursor-default">
     <div className={`p-4 rounded-xl ${bg}`}>
       <Icon className={`w-7 h-7 ${color}`} />
     </div>
     <div>
-      <div className="text-zinc-500 text-sm font-medium mb-1">{title}</div>
-      <div className="text-3xl font-bold text-zinc-100">{value}</div>
+      <div className="text-zinc-500 dark:text-zinc-500 text-sm font-medium mb-1">{title}</div>
+      <div className="text-3xl font-bold text-zinc-800 dark:text-zinc-100">{value}</div>
     </div>
   </div>
 );
@@ -39,10 +39,10 @@ const ProgressBar = ({
 }) => (
   <div className="group">
     <div className="flex justify-between text-sm mb-2.5">
-      <span className="text-zinc-200 font-medium">{label}</span>
-      <span className="text-zinc-500 font-mono text-xs">{value}</span>
+      <span className="text-zinc-800 dark:text-zinc-200 font-medium">{label}</span>
+      <span className="text-zinc-500 dark:text-zinc-500 font-mono text-xs">{value}</span>
     </div>
-    <div className="h-2.5 w-full bg-zinc-800/60 rounded-full overflow-hidden shadow-inner">
+    <div className="h-2.5 w-full bg-zinc-300/60 dark:bg-zinc-800/60 rounded-full overflow-hidden shadow-inner">
       <div
         className={`h-full ${color} rounded-full relative group-hover:brightness-110 transition-all`}
         style={{ width: `${percent}%` }}
@@ -57,8 +57,8 @@ export default function DashboardView() {
   const t = useT();
 
   return (
-    <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-[#050505]">
-      <h2 className="text-2xl font-semibold text-zinc-100 mb-8 flex items-center gap-3">
+    <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-zinc-50 dark:bg-[#050505]">
+      <h2 className="text-2xl font-semibold text-zinc-800 dark:text-zinc-100 mb-8 flex items-center gap-3">
         <LayoutDashboard className="w-6 h-6 text-indigo-400" /> {t('dashboard.title')}
       </h2>
 
@@ -87,8 +87,8 @@ export default function DashboardView() {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <div className="bg-zinc-900/40 border border-zinc-800/50 rounded-2xl p-6">
-          <h3 className="text-sm font-medium text-zinc-400 uppercase tracking-wider mb-6 flex items-center gap-2">
+        <div className="bg-zinc-200/60 dark:bg-zinc-900/40 border border-zinc-300 dark:border-zinc-800/50 rounded-2xl p-6">
+          <h3 className="text-sm font-medium text-zinc-600 dark:text-zinc-400 uppercase tracking-wider mb-6 flex items-center gap-2">
             <Cpu className="w-4 h-4 text-zinc-500" /> {t('dashboard.modelConsumption')}
           </h3>
           <div className="space-y-5">
@@ -98,8 +98,8 @@ export default function DashboardView() {
           </div>
         </div>
 
-        <div className="bg-zinc-900/40 border border-zinc-800/50 rounded-2xl p-6">
-          <h3 className="text-sm font-medium text-zinc-400 uppercase tracking-wider mb-6 flex items-center gap-2">
+        <div className="bg-zinc-200/60 dark:bg-zinc-900/40 border border-zinc-300 dark:border-zinc-800/50 rounded-2xl p-6">
+          <h3 className="text-sm font-medium text-zinc-600 dark:text-zinc-400 uppercase tracking-wider mb-6 flex items-center gap-2">
             <Activity className="w-4 h-4 text-zinc-500" /> {t('dashboard.agentComputing')}
           </h3>
           <div className="space-y-5">

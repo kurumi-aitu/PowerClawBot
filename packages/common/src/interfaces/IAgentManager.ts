@@ -17,7 +17,7 @@ export interface AgentGroup {
     /**
      * 入口智能体名称
      */
-    entryAgent?:string;
+    entryAgent:string;
 
     /**
      * 小组能力介绍

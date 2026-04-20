@@ -50,13 +50,13 @@ export default function MainLayout() {
   };
 
   return (
-    <div className="flex flex-col h-screen w-full bg-zinc-950 dark:bg-[#09090b] text-zinc-700 dark:text-zinc-300 font-sans overflow-hidden selection:bg-indigo-500/30">
+    <div className="flex flex-col h-screen w-full bg-zinc-50 dark:bg-[#09090b] text-zinc-700 dark:text-zinc-300 font-sans overflow-hidden selection:bg-indigo-500/30">
       <TopStatusBar />
 
       <div className="flex flex-1 overflow-hidden relative">
         <SideNavigation />
 
-        <main className="flex-1 flex overflow-hidden relative bg-zinc-950 dark:bg-[#09090b]">
+        <main className="flex-1 flex overflow-hidden relative bg-zinc-50 dark:bg-[#09090b]">
           {renderView()}
         </main>
 
@@ -98,7 +98,7 @@ export default function MainLayout() {
             ))}
           </div>
 
-          <div className="p-4 border-t border-zinc-800/50 bg-zinc-950 shrink-0">
+          <div className="p-4 border-t border-zinc-300 dark:border-zinc-800/50 bg-zinc-100 dark:bg-zinc-950 shrink-0">
             <ChatInput onSend={(msg) => console.log('Send:', msg)} size="small" />
           </div>
         </div>
