@@ -61,6 +61,11 @@
       "import": "./dist/config/websocket.js",
       "default": "./dist/config/websocket.js"
     },
+    "./config/websocket": {
+      "types": "./dist/config/websocket.d.ts",
+      "import": "./dist/config/websocket.js",
+      "default": "./dist/config/websocket.js"
+    },
     "./data": {
       "types": "./dist/types/index.d.ts",
       "import": "./dist/types/index.js",
