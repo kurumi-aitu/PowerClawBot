@@ -79,12 +79,17 @@ export default function ChatView() {
 
   // 判断消息位置
   const getMessagePosition = (msg: HistoryMessage): 'left' | 'right' => {
-    // 用户消息和用户回答：显示在右边
-    if (msg.role === MessageRole.User || msg.role === MessageRole.UserAnswer) {
+    // 用户消息：显示在右边
+    if (msg.role === MessageRole.User) {
       return 'right';
     }
     // 其他消息（智能体、工具结果等）：显示在左边
     return 'left';
+  };
+
+  // 判断消息是否应该居中显示
+  const isCenteredMessage = (msg: HistoryMessage): boolean => {
+    return msg.role === MessageRole.AskUser || msg.role === MessageRole.UserAnswer;
   };
 
   // 判断是否显示头像
@@ -153,6 +158,7 @@ export default function ChatView() {
           <div className="space-y-4">
             {displayMessages.map((msg, index) => {
               const position = getMessagePosition(msg);
+              const centered = isCenteredMessage(msg);
               const showAvatar = shouldShowAvatar(msg);
               const senderName = getMessageSender(msg);
               const avatarInfo = showAvatar ? getAgentAvatar(msg) : null;
@@ -160,10 +166,16 @@ export default function ChatView() {
               return (
                 <div
                   key={`${msg.id}-${index}`}
-                  className={`flex gap-3 ${position === 'right' ? 'justify-end pl-20' : 'justify-start pr-20'}`}
+                  className={`flex gap-3 ${
+                    centered
+                      ? 'justify-center'
+                      : position === 'right'
+                      ? 'justify-end pl-20'
+                      : 'justify-start pr-20'
+                  }`}
                 >
                   {/* 左边：智能体头像 */}
-                  {showAvatar && avatarInfo && position === 'left' && (
+                  {showAvatar && avatarInfo && position === 'left' && !centered && (
                     <div className="flex-shrink-0 mt-1">
                       <AgentAvatar
                         agentName={avatarInfo.name}
