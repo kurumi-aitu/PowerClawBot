@@ -165,15 +165,14 @@ export default function ChatInput({
     const cursorPos = e.target.selectionStart;
     setInputText(value);
 
-    // 已有一个 mention，不再触发
-    if (mention) return;
-
     const textBeforeCursor = value.slice(0, cursorPos);
     const lastAtIndex = textBeforeCursor.lastIndexOf('@');
 
     if (lastAtIndex !== -1) {
       const textAfterAt = textBeforeCursor.slice(lastAtIndex + 1);
       if (!textAfterAt.includes(' ') && !textAfterAt.includes('\n')) {
+        // 检测到新的 @，覆盖旧的 mention
+        if (mention) setMention(null);
         setMentionQuery(textAfterAt);
         setMentionStartIndex(lastAtIndex);
         setShowMentionPanel(true);
@@ -187,13 +186,13 @@ export default function ChatInput({
     setMentionStartIndex(-1);
   };
 
-  // 选择 mention（最多一个）
+  // 选择 mention（只保留 tag，不在 textarea 中插入文本）
   const selectMention = (item: { type: 'agent' | 'group'; name: string }) => {
     if (mentionStartIndex === -1) return;
     const before = inputText.slice(0, mentionStartIndex);
     const after = inputText.slice(mentionStartIndex + 1 + mentionQuery.length);
-    const mentionText = `@${item.type}:${item.name}`;
-    const newText = before + mentionText + ' ' + after;
+    // 只移除 textarea 中的 @query，不插入 mention 标记文本
+    const newText = before + after;
     setInputText(newText);
     setMention({ type: item.type, name: item.name });
     setShowMentionPanel(false);
@@ -202,7 +201,7 @@ export default function ChatInput({
     setTimeout(() => {
       const textarea = textareaRef.current;
       if (textarea) {
-        const newCursorPos = before.length + mentionText.length + 1;
+        const newCursorPos = before.length;
         textarea.setSelectionRange(newCursorPos, newCursorPos);
         textarea.focus();
       }
@@ -211,18 +210,12 @@ export default function ChatInput({
 
   // 移除 mention
   const removeMention = () => {
-    if (!mention) return;
-    const mentionText = `@${mention.type}:${mention.name}`;
-    setInputText((prev) => {
-      const newText = prev.replace(mentionText, '').replace(/\s+/g, ' ').trim();
-      return newText;
-    });
     setMention(null);
   };
 
-  // 手动触发 mention 面板（已有 mention 时不触发）
+  // 手动触发 mention 面板（已有 mention 则覆盖）
   const handleAtButtonClick = () => {
-    if (mention) return;
+    if (mention) setMention(null);
     const textarea = textareaRef.current;
     if (!textarea) return;
     const cursorPos = textarea.selectionStart || 0;
@@ -289,9 +282,10 @@ export default function ChatInput({
     setAttachments((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // 组装最终消息文本：用户输入 + 附件 Markdown 链接
+  // 组装最终消息文本：mention + 用户输入 + 附件 Markdown 链接
   const composeMessage = (): string => {
     const parts: string[] = [];
+    if (mention) parts.push(`@${mention.type}:${mention.name}`);
     if (inputText.trim()) parts.push(inputText.trim());
     const attachText = buildAttachmentText(attachments);
     if (attachText) parts.push(attachText);

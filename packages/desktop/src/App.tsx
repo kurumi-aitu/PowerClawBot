@@ -3,14 +3,15 @@ import { ThemeProvider } from './context/ThemeContext';
 import { AppProvider } from './context/AppContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { UserProvider, useUser } from './context/UserContext';
-import { ChatProvider } from './context/ChatContext';
+import { ChatProvider, useChat } from './context/ChatContext';
 import { KnowledgeProvider } from './context/KnowledgeContext';
 import { useT } from './context/LanguageContext';
 import LoginView from './components/views/LoginView';
 import MainLayout from './components/layout/MainLayout';
 
 function AppContent() {
-  const { isLoggedIn, isLoading, initFromStorage } = useUser();
+  const { isLoggedIn, isLoading, initFromStorage, accessToken } = useUser();
+  const { connect, disconnect } = useChat();
   const t = useT();
 
   useEffect(() => {
@@ -19,6 +20,18 @@ function AppContent() {
     initFromStorage();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // 监听登录状态，登录后连接 WebSocket，登出后断开
+  useEffect(() => {
+    if (isLoggedIn && accessToken) {
+      console.log('[App] User logged in, connecting to WebSocket...');
+      connect(accessToken);
+    } else {
+      console.log('[App] User logged out, disconnecting from WebSocket...');
+      disconnect();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoggedIn, accessToken]);
 
   if (isLoading) {
     return (
