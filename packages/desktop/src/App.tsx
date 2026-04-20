@@ -15,8 +15,10 @@ function AppContent() {
 
   useEffect(() => {
     // 初始化用户状态：从存储加载并尝试自动登录
+    // 只在组件挂载时执行一次
     initFromStorage();
-  }, [initFromStorage]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (isLoading) {
     return (

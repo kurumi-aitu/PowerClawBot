@@ -33,20 +33,22 @@ export class AuthService {
       rememberMe,
       hasToken: !!data.accessToken
     });
-    secureStorage.set(TOKEN_KEY, data.accessToken);
-    secureStorage.set(REFRESH_TOKEN_KEY, data.refreshToken);
+    // Token 直接存储到 localStorage（不经过 JSON 序列化）
+    // 因为 axios 拦截器会直接读取，不能有额外的引号
+    localStorage.setItem(TOKEN_KEY, data.accessToken);
+    localStorage.setItem(REFRESH_TOKEN_KEY, data.refreshToken);
     secureStorage.set(USER_KEY, data.user);
     secureStorage.set(REMEMBER_ME_KEY, rememberMe);
   }
 
-  // 获取 token
+  // 获取 token（直接从 localStorage 读取，与 axios 拦截器保持一致）
   getToken(): string | null {
-    return secureStorage.get<string>(TOKEN_KEY);
+    return localStorage.getItem(TOKEN_KEY);
   }
 
-  // 获取刷新 token
+  // 获取刷新 token（直接从 localStorage 读取）
   getRefreshToken(): string | null {
-    return secureStorage.get<string>(REFRESH_TOKEN_KEY);
+    return localStorage.getItem(REFRESH_TOKEN_KEY);
   }
 
   // 获取当前用户
@@ -61,8 +63,8 @@ export class AuthService {
 
   // 清除认证信息
   clearAuth(): void {
-    secureStorage.remove(TOKEN_KEY);
-    secureStorage.remove(REFRESH_TOKEN_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(REFRESH_TOKEN_KEY);
     // 保留 USER_KEY 和 REMEMBER_ME_KEY，用于下次登录时填充用户名
   }
 

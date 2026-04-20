@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef, ReactNode } from 'react';
 import { usersApi } from '@/services';
 import { authService } from '@/services/auth';
 import type { User, LoginRequest, RegisterRequest, TenantLoginRequest } from '@/services';
@@ -82,13 +82,22 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const [refreshToken, setRefreshToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true); // 初始为 true，等待自动登录检查
 
+  // 用于防止重复初始化的 ref
+  const isInitializedRef = useRef(false);
+
   // Computed
   const isLoggedIn = useMemo(() => !!accessToken && !!user, [accessToken, user]);
   const isAdmin = useMemo(() => user?.role === 'admin', [user]);
   const isTenant = useMemo(() => user?.role === 'tenant', [user]);
 
   // 从本地存储初始化并尝试自动登录
-  const initFromStorage = async () => {
+  const initFromStorage = useCallback(async () => {
+    // 防止重复初始化
+    if (isInitializedRef.current) {
+      console.log('[UserContext] Already initialized, skipping...');
+      return;
+    }
+    isInitializedRef.current = true;
     try {
       const { accessToken: token, refreshToken: refresh, user: userData } = loadFromStorage();
 
@@ -128,7 +137,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []); // 空依赖数组，函数只创建一次
 
   // 清除存储和状态的辅助函数
   const clearStorageAndState = () => {
