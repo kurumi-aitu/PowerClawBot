@@ -27,7 +27,7 @@ interface UserContextType {
   logout: () => Promise<void>;
   refresh: () => Promise<any>;
   fetchCurrentUser: () => Promise<User | undefined>;
-  initFromStorage: () => void;
+  initFromStorage: () => Promise<void>;
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
@@ -80,21 +80,62 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true); // 初始为 true，等待自动登录检查
 
   // Computed
   const isLoggedIn = useMemo(() => !!accessToken && !!user, [accessToken, user]);
   const isAdmin = useMemo(() => user?.role === 'admin', [user]);
   const isTenant = useMemo(() => user?.role === 'tenant', [user]);
 
-  // 从本地存储初始化
-  const initFromStorage = () => {
-    const { accessToken: token, refreshToken: refresh, user: userData } = loadFromStorage();
-    if (token && refresh && userData) {
-      setAccessToken(token);
-      setRefreshToken(refresh);
-      setUser(userData);
+  // 从本地存储初始化并尝试自动登录
+  const initFromStorage = async () => {
+    try {
+      const { accessToken: token, refreshToken: refresh, user: userData } = loadFromStorage();
+
+      if (token && refresh && userData) {
+        // 有 token，尝试验证并自动登录
+        console.log('[UserContext] Found stored credentials, attempting auto-login...');
+        setAccessToken(token);
+        setRefreshToken(refresh);
+        setUser(userData);
+
+        // 验证 token 是否有效（通过获取当前用户信息）
+        try {
+          const response = await usersApi.getCurrentUser();
+          if (response.success && response.data) {
+            // Token 有效，更新用户信息
+            console.log('[UserContext] Auto-login successful');
+            setUser(response.data);
+            // 更新存储中的用户信息
+            const remember = authService.getRememberMe();
+            saveToStorage(token, refresh, response.data, remember);
+          } else {
+            // Token 无效，清除状态
+            console.log('[UserContext] Token validation failed, clearing auth state');
+            clearStorageAndState();
+          }
+        } catch (error) {
+          // Token 无效或过期，清除状态
+          console.log('[UserContext] Auto-login failed, token may be expired:', error);
+          clearStorageAndState();
+        }
+      } else {
+        console.log('[UserContext] No stored credentials found');
+      }
+    } catch (error) {
+      console.error('[UserContext] Error during initialization:', error);
+      clearStorageAndState();
+    } finally {
+      setIsLoading(false);
     }
+  };
+
+  // 清除存储和状态的辅助函数
+  const clearStorageAndState = () => {
+    setUser(null);
+    setAccessToken(null);
+    setRefreshToken(null);
+    clearStorage();
   };
 
   // 用户注册

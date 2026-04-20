@@ -2,14 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { Sparkles, User, Lock, Eye, EyeOff } from 'lucide-react';
 import { useUser } from '@/context';
 import { useT } from '@/context/LanguageContext';
-
-const REMEMBER_LOGIN_KEY = 'power_claw_remember_login';
+import { authService } from '@/services/auth';
 
 export default function LoginView() {
   const { login, register, isLoading: userLoading } = useUser();
   const t = useT();
   const [isRegister, setIsRegister] = useState(false);
-  const [username, setUsername] = useState('admin');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -18,12 +17,16 @@ export default function LoginView() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  // 初始化记住登录状态
+  // 初始化：加载上次登录的用户名和记住状态
   useEffect(() => {
-    const remember = localStorage.getItem(REMEMBER_LOGIN_KEY);
-    if (remember !== null) {
-      setRememberMe(remember === 'true');
+    const lastUsername = authService.getLastUsername();
+    const rememberMeValue = authService.getRememberMe();
+    console.log('[LoginView] 初始化登录视图，上次登录用户名:', lastUsername, '记住状态:', rememberMeValue);
+
+    if (lastUsername) {
+      setUsername(lastUsername);
     }
+    setRememberMe(rememberMeValue);
   }, []);
 
   const resetForm = () => {

@@ -14,9 +14,9 @@ function AppContent() {
   const t = useT();
 
   useEffect(() => {
-    // 初始化用户状态
+    // 初始化用户状态：从存储加载并尝试自动登录
     initFromStorage();
-  }, []);
+  }, [initFromStorage]);
 
   if (isLoading) {
     return (
