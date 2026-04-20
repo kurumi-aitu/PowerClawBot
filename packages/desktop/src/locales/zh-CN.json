@@ -21,7 +21,8 @@
     "register": "注册",
     "close": "关闭窗口",
     "minimize": "最小化",
-    "maximize": "最大化"
+    "maximize": "最大化",
+    "restore": "还原"
   },
   "auth": {
     "welcomeTitle": "欢迎使用 力器 (PowerClawBot)",
@@ -165,6 +166,12 @@
   "topbar": {
     "appName": "PowerClawBot",
     "accountSettings": "账户设置"
+  },
+  "theme": {
+    "switchToLight": "切换到亮色主题",
+    "switchToDark": "切换到暗色主题",
+    "light": "亮色",
+    "dark": "暗色"
   },
   "errors": {
     "networkError": "网络错误",

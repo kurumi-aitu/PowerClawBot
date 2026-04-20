@@ -21,7 +21,8 @@
     "register": "Register",
     "close": "Close Window",
     "minimize": "Minimize",
-    "maximize": "Maximize"
+    "maximize": "Maximize",
+    "restore": "Restore"
   },
   "auth": {
     "welcomeTitle": "Welcome to PowerClawBot",
@@ -165,6 +166,12 @@
   "topbar": {
     "appName": "PowerClawBot",
     "accountSettings": "Account Settings"
+  },
+  "theme": {
+    "switchToLight": "Switch to Light Theme",
+    "switchToDark": "Switch to Dark Theme",
+    "light": "Light",
+    "dark": "Dark"
   },
   "errors": {
     "networkError": "Network Error",

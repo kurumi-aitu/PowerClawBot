@@ -7,14 +7,19 @@ import {
   MessageSquare,
   PanelRightClose,
   PanelRightOpen,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useUser } from '@/context';
+import { useTheme } from '@/context/ThemeContext';
 import { useT } from '@/context/LanguageContext';
+import WindowControls from '../common/WindowControls';
 
 export default function TopStatusBar() {
   const { toggleNav, currentView, isChatDrawerOpen, toggleChatDrawer } = useApp();
   const { user } = useUser();
+  const { theme, toggleTheme } = useTheme();
   const t = useT();
 
   return (
@@ -27,26 +32,7 @@ export default function TopStatusBar() {
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
       >
         {/* 窗口控制按钮 - macOS 风格 */}
-        <div className="flex gap-2 mr-3 opacity-80 hover:opacity-100 transition-opacity">
-          {/* 关闭窗口 */}
-          <button
-            onClick={() => window.electronAPI?.closeWindow()}
-            title={t('common.close') || '关闭'}
-            className="w-3 h-3 rounded-full bg-red-500 hover:bg-red-400 cursor-pointer shadow-[inset_0_0_2px_rgba(0,0,0,0.5)] transition-colors focus:outline-none"
-          />
-          {/* 最小化窗口 */}
-          <button
-            onClick={() => window.electronAPI?.minimizeWindow()}
-            title={t('common.minimize') || '最小化'}
-            className="w-3 h-3 rounded-full bg-amber-500 hover:bg-amber-400 cursor-pointer shadow-[inset_0_0_2px_rgba(0,0,0,0.5)] transition-colors focus:outline-none"
-          />
-          {/* 最大化/还原窗口 */}
-          <button
-            onClick={() => window.electronAPI?.maximizeWindow()}
-            title={t('common.maximize') || '最大化'}
-            className="w-3 h-3 rounded-full bg-emerald-500 hover:bg-emerald-400 cursor-pointer shadow-[inset_0_0_2px_rgba(0,0,0,0.5)] transition-colors focus:outline-none"
-          />
-        </div>
+        <WindowControls style="macos" className="mr-3 opacity-80 hover:opacity-100 transition-opacity" />
 
         <button
           onClick={toggleNav}
@@ -77,6 +63,20 @@ export default function TopStatusBar() {
             <Box className="w-3.5 h-3.5 text-zinc-600" />
             <span className="text-zinc-400 font-mono">v0.0.1</span>
           </div>
+
+          {/* 主题切换 */}
+          <button
+            onClick={toggleTheme}
+            className="flex items-center gap-1.5 px-2 py-1 hover:bg-zinc-800/50 rounded-md transition-colors group"
+            title={theme === 'dark' ? t('theme.switchToLight') || '切换到亮色主题' : t('theme.switchToDark') || '切换到暗色主题'}
+            aria-label={theme === 'dark' ? '切换到亮色主题' : '切换到暗色主题'}
+          >
+            {theme === 'dark' ? (
+              <Sun className="w-3.5 h-3.5 text-zinc-600 group-hover:text-amber-400 transition-colors" />
+            ) : (
+              <Moon className="w-3.5 h-3.5 text-zinc-600 group-hover:text-indigo-400 transition-colors" />
+            )}
+          </button>
 
           {/* 用户信息 */}
           <div
