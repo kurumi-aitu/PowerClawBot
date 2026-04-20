@@ -1,0 +1,965 @@
+import React, { createContext, useContext, useState, useRef, useEffect, useCallback, ReactNode } from 'react';
+import { useUser } from './UserContext';
+import { WebSocketTransport } from '@xyxandwxx/transport';
+import { getWebSocketConfig } from '../../../api-gateway/src/config/websocket';
+import { messagesApi } from '../../../api-gateway/src/api';
+import { MessageRole } from '@xyxandwxx/common/enums';
+import type { HistoryMessage, Agent, SessionOverview } from '../../../api-gateway/src/types';
+
+// ==================== 类型定义 ====================
+
+export type AuthErrorCode = 'TOKEN_EXPIRED' | 'TOKEN_INVALID' | 'TOKEN_MISSING' | 'AUTH_FAILED';
+
+export interface AuthResult {
+  success: boolean;
+  sessionId: string;
+  message?: string;
+  code?: AuthErrorCode;
+}
+
+// ==================== 配置常量 ====================
+
+const MESSAGE_BATCH_CONFIG = {
+  BATCH_INTERVAL: 50, // ms - collect messages for 50ms before updating
+  MAX_BATCH_SIZE: 10   // max messages to batch before forcing update
+} as const;
+
+// ==================== Context 类型定义 ====================
+
+interface ChatContextType {
+  // State
+  messages: Record<string, HistoryMessage[]>;
+  isConnected: boolean;
+  currentAgent: string;
+  sessionId: string;
+  isLoading: boolean;
+  connectionError: string | null;
+  authErrorCode: AuthErrorCode | null;
+  agents: Agent[];
+  sessionOverview: SessionOverview | null;
+  sessionOverviewLoading: boolean;
+  showToolCallLog: boolean;
+  messageLimit: number;
+  hasMoreMessages: Record<string, boolean>;
+  isLoadingMore: boolean;
+
+  // Computed
+  currentMessages: HistoryMessage[];
+  isTokenExpired: boolean;
+
+  // Actions
+  connect: (accessToken?: string) => Promise<void>;
+  disconnect: () => void;
+  sendMessage: (content: string, documents?: unknown[], targetAgent?: string) => Promise<void>;
+  clearMessages: () => void;
+  reloadHistory: () => Promise<void>;
+  startNewSession: () => Promise<void>;
+  terminateSession: () => Promise<void>;
+  addMessage: (message: HistoryMessage) => void;
+  addAgent: (agent: Agent) => void;
+  setAgents: (agents: Agent[]) => void;
+  clearAgents: () => void;
+  fetchSessionOverview: () => Promise<boolean>;
+  clearSessionOverview: () => void;
+  loadMoreMessages: (agent?: string) => Promise<boolean>;
+  getTransport: () => WebSocketTransport | null;
+  setCurrentAgent: (agent: string) => void;
+  setShowToolCallLog: (show: boolean) => void;
+}
+
+const ChatContext = createContext<ChatContextType | undefined>(undefined);
+
+// ==================== Provider ====================
+
+export function ChatProvider({ children }: { children: ReactNode }) {
+  const { user, accessToken } = useUser();
+
+  // ------------------ State ------------------
+  const [messages, setMessages] = useState<Record<string, HistoryMessage[]>>({ main: [] });
+  const [isConnected, setIsConnected] = useState(false);
+  const [currentAgent, setCurrentAgent] = useState('main');
+  const [sessionId, setSessionId] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [authErrorCode, setAuthErrorCode] = useState<AuthErrorCode | null>(null);
+  const [agents, setAgentsState] = useState<Agent[]>([]);
+  const [sessionOverview, setSessionOverview] = useState<SessionOverview | null>(null);
+  const [sessionOverviewLoading, setSessionOverviewLoading] = useState(false);
+  const [showToolCallLog, setShowToolCallLog] = useState<boolean>(true);
+
+  // 消息分页相关状态
+  const [messageLimit] = useState<number>(50);
+  const [hasMoreMessages, setHasMoreMessages] = useState<Record<string, boolean>>({});
+  const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
+
+  // Refs
+  const transportRef = useRef<WebSocketTransport | null>(null);
+  const isAuthenticatedRef = useRef(false);
+  const currentAssistantMessageStateRef = useRef<Record<string, number | null>>({});
+  const messageBatchTimersRef = useRef<Record<string, ReturnType<typeof setTimeout> | null>>({});
+  const messageBatchQueueRef = useRef<Record<string, string>>({});
+
+  // ------------------ Computed ------------------
+  const currentMessages = messages[currentAgent] || [];
+  const isTokenExpired = authErrorCode === 'TOKEN_EXPIRED' || authErrorCode === 'TOKEN_INVALID';
+
+  // ------------------ 工具函数 ------------------
+
+  const flushMessageBatch = useCallback((agent: string) => {
+    if (messageBatchQueueRef.current[agent]) {
+      const msgIndex = currentAssistantMessageStateRef.current[agent];
+      if (msgIndex !== null) {
+        setMessages(prev => {
+          const agentMessages = [...(prev[agent] || [])];
+          if (agentMessages[msgIndex]) {
+            agentMessages[msgIndex] = {
+              ...agentMessages[msgIndex],
+              content: agentMessages[msgIndex].content + messageBatchQueueRef.current[agent]
+            };
+          }
+          return { ...prev, [agent]: agentMessages };
+        });
+      }
+      messageBatchQueueRef.current[agent] = '';
+    }
+    if (messageBatchTimersRef.current[agent]) {
+      clearTimeout(messageBatchTimersRef.current[agent]!);
+      messageBatchTimersRef.current[agent] = null;
+    }
+  }, []);
+
+  const getDefaultAgent = useCallback(() => {
+    return user?.agent || 'main';
+  }, [user]);
+
+  // ------------------ Agent 管理 ------------------
+
+  const addAgent = useCallback((agent: Agent) => {
+    setAgentsState(prev => {
+      if (!prev.find(a => a.name === agent.name)) {
+        console.log('[Chat] New agent added:', agent.name);
+        return [...prev, agent];
+      }
+      return prev;
+    });
+  }, []);
+
+  const setAgents = useCallback((newAgents: Agent[]) => {
+    setAgentsState(newAgents);
+    console.log('[Chat] Agents list updated:', newAgents.map(a => a.name));
+  }, []);
+
+  const clearAgents = useCallback(() => {
+    if (user && user.agent) {
+      setAgentsState([{ name: user.agent, description: '' }]);
+    } else {
+      setAgentsState([]);
+    }
+  }, [user]);
+
+  // ------------------ 消息管理 ------------------
+
+  const addMessage = useCallback((message: HistoryMessage) => {
+    const agent = message.agent || 'main';
+    setMessages(prev => {
+      const agentMessages = [...(prev[agent] || [])];
+      agentMessages.push(message);
+      return { ...prev, [agent]: agentMessages };
+    });
+  }, []);
+
+  const clearMessages = useCallback(() => {
+    setMessages({ main: [] });
+    currentAssistantMessageStateRef.current = {};
+    messageBatchTimersRef.current = {};
+    messageBatchQueueRef.current = {};
+  }, []);
+
+  // ------------------ WebSocket Transport 初始化 ------------------
+
+  // 声明 authenticate 为 useCallback
+  const authenticate = useCallback(async (token: string) => {
+    if (!transportRef.current) return;
+
+    try {
+      const result = await transportRef.current.request<AuthResult>('messageChannel/handleAuth', [token]);
+
+      if (result.success) {
+        isAuthenticatedRef.current = true;
+        setAuthErrorCode(null);
+        setSessionId(result.sessionId);
+        setConnectionError(null);
+
+        await loadInitialHistory();
+
+        await transportRef.current.request('messageChannel/startChannel', []);
+        console.log('[Chat] Message channel started');
+      } else {
+        setAuthErrorCode(result.code || 'AUTH_FAILED');
+        isAuthenticatedRef.current = false;
+
+        switch (result.code) {
+          case 'TOKEN_EXPIRED':
+            setConnectionError('登录已过期，请重新登录');
+            break;
+          case 'TOKEN_INVALID':
+            setConnectionError('登录凭证无效，请重新登录');
+            break;
+          case 'TOKEN_MISSING':
+            setConnectionError('缺少登录凭证，请重新登录');
+            break;
+          default:
+            setConnectionError('认证失败: ' + (result.message || '未知错误'));
+        }
+
+        console.error('[Chat] Authentication failed:', result.code, result.message);
+      }
+    } catch (error) {
+      console.error('[Chat] 认证错误:', error);
+      setAuthErrorCode('AUTH_FAILED');
+      setConnectionError('认证错误: ' + (error as Error).message);
+    }
+  }, []);
+
+  const initTransport = useCallback(() => {
+    if (transportRef.current) {
+      transportRef.current.dispose();
+    }
+
+    const token = accessToken;
+    const wsConfig = getWebSocketConfig();
+
+    const wsPath = `${wsConfig.path}?token=${token}${sessionId ? '&sessionId=' + sessionId : ''}`;
+    const url = typeof window !== 'undefined' ? new URL(window.location.href) : { hostname: wsConfig.host };
+    const transport = new WebSocketTransport(
+      'fromWeb',
+      url.hostname,
+      wsConfig.port,
+      wsPath,
+      wsConfig.reconnectDelay
+    );
+    transport.showLog = false;
+    transport.timeout = -1;
+
+    // 连接事件
+    transport.onConnectedEvent = () => {
+      console.log('[Chat] WebSocket connected');
+      setIsConnected(true);
+      setConnectionError(null);
+
+      if (token && !isAuthenticatedRef.current) {
+        authenticate(token);
+      }
+    };
+
+    transport.onDisconnectedEvent = () => {
+      console.log('[Chat] WebSocket disconnected');
+      setIsConnected(false);
+      isAuthenticatedRef.current = false;
+    };
+
+    transport.onReconnectedEvent = () => {
+      console.log('[Chat] WebSocket reconnected');
+      isAuthenticatedRef.current = false;
+      if (token) {
+        authenticate(token);
+      }
+    };
+
+    // 注册消息处理器
+    registerMessageHandlers(transport);
+
+    transportRef.current = transport;
+    return transport;
+  }, [accessToken, sessionId, authenticate]);
+
+  const registerMessageHandlers = (transport: WebSocketTransport) => {
+    // 处理用户消息确认
+    transport.registerHandleMethod('onWeb/userMessage', (from: 'user' | 'agent', message: string, agentName: string, fromAgentName?: string | null) => {
+      console.log('[Chat] User message confirmed:', 'from:', from, 'message:', message, 'agent:', agentName, 'fromAgent:', fromAgentName);
+
+      const normalizedFromAgent = fromAgentName ?? undefined;
+
+      if (!agentName) return;
+
+      if (from === 'agent') {
+        const forwardMessage: HistoryMessage = {
+          id: `${sessionId}-${Date.now()}-forward`,
+          role: MessageRole.User,
+          content: message,
+          agent: agentName,
+          fromAgent: normalizedFromAgent,
+          timestamp: Date.now()
+        };
+        addMessage(forwardMessage);
+        console.log('[Chat] Added agent forward message:', { agent: agentName, fromAgent: normalizedFromAgent });
+      } else {
+        // 查找并更新最后一条用户消息
+        setMessages(prev => {
+          let lastUserMessage: HistoryMessage | null = null;
+          let lastTimestamp = 0;
+          let targetAgent = '';
+          let targetIndex = -1;
+
+          for (const agent in prev) {
+            const agentMessages = prev[agent];
+            for (let i = agentMessages.length - 1; i >= 0; i--) {
+              const msg = agentMessages[i];
+              if (msg.role === MessageRole.User) {
+                const msgTime = msg.timestamp;
+                if (msgTime > lastTimestamp) {
+                  lastTimestamp = msgTime;
+                  lastUserMessage = msg;
+                  targetAgent = agent;
+                  targetIndex = i;
+                }
+                break;
+              }
+            }
+          }
+
+          if (lastUserMessage && targetAgent) {
+            const agentMessages = [...prev[targetAgent]];
+            agentMessages[targetIndex] = {
+              ...lastUserMessage,
+              agent: agentName,
+              fromAgent: normalizedFromAgent
+            };
+            return { ...prev, [targetAgent]: agentMessages };
+          }
+          return prev;
+        });
+      }
+
+      addAgent({ name: agentName, description: '' });
+      if (normalizedFromAgent) {
+        addAgent({ name: normalizedFromAgent, description: '' });
+      }
+    });
+
+    // 处理智能体间消息
+    transport.registerHandleMethod('onWeb/askAgentMessage', (message: string, fromAgent: string, toAgent: string) => {
+      console.log('[Chat] AskAgentMessage:', fromAgent, '->', toAgent, message);
+      const askAgentMessage: HistoryMessage = {
+        id: `${sessionId}-${Date.now()}-ask-agent`,
+        role: MessageRole.AskAgent,
+        content: message,
+        agent: toAgent,
+        fromAgent: fromAgent,
+        timestamp: Date.now()
+      };
+      addMessage(askAgentMessage);
+      addAgent({ name: fromAgent, description: '' });
+      addAgent({ name: toAgent, description: '' });
+    });
+
+    // 处理智能体询问用户
+    transport.registerHandleMethod('onWeb/askUserMessage', (message: string, agentName: string) => {
+      console.log('[Chat] AskUserMessage from', agentName, message);
+      const askUserMessage: HistoryMessage = {
+        id: `${sessionId}-${Date.now()}-ask-user`,
+        role: MessageRole.AskUser,
+        content: message,
+        agent: agentName,
+        timestamp: Date.now()
+      };
+      addMessage(askUserMessage);
+      addAgent({ name: agentName, description: '' });
+    });
+
+    // 处理用户回答
+    transport.registerHandleMethod('onWeb/userAnswer', (agentName: string, userAnswer: string) => {
+      console.log('[Chat] UserAnswer to', agentName, userAnswer);
+      const userAnswerMessage: HistoryMessage = {
+        id: `${sessionId}-${Date.now()}-user-answer`,
+        role: MessageRole.UserAnswer,
+        content: userAnswer,
+        agent: agentName,
+        timestamp: Date.now()
+      };
+      addMessage(userAnswerMessage);
+      addAgent({ name: agentName, description: '' });
+    });
+
+    // 处理助手消息（流式）
+    transport.registerHandleMethod('onWeb/assistantMessage', (message: string, agentName: string) => {
+      const agent = agentName || currentAgent;
+
+      setMessages(prev => {
+        const agentMessages = [...(prev[agent] || [])];
+
+        if (currentAssistantMessageStateRef.current[agent] === null || currentAssistantMessageStateRef.current[agent] === undefined) {
+          // 开始新消息
+          const newMessage: HistoryMessage = {
+            id: `${sessionId}-${Date.now()}`,
+            role: MessageRole.Assistant,
+            content: message,
+            agent: agent,
+            timestamp: Date.now(),
+            isStreaming: true
+          };
+          agentMessages.push(newMessage);
+          currentAssistantMessageStateRef.current[agent] = agentMessages.length - 1;
+          messageBatchQueueRef.current[agent] = '';
+          return { ...prev, [agent]: agentMessages };
+        } else {
+          // 批处理后续消息块
+          messageBatchQueueRef.current[agent] = (messageBatchQueueRef.current[agent] || '') + message;
+
+          if (messageBatchQueueRef.current[agent].length >= MESSAGE_BATCH_CONFIG.MAX_BATCH_SIZE) {
+            flushMessageBatch(agent);
+          } else {
+            if (messageBatchTimersRef.current[agent]) {
+              clearTimeout(messageBatchTimersRef.current[agent]!);
+            }
+            messageBatchTimersRef.current[agent] = setTimeout(() => {
+              flushMessageBatch(agent);
+            }, MESSAGE_BATCH_CONFIG.BATCH_INTERVAL);
+          }
+          return prev;
+        }
+      });
+    });
+
+    // 处理错误消息
+    transport.registerHandleMethod('onWeb/errorMessage', (error: string, agentName?: string) => {
+      console.error('[Chat] Error message:', error);
+      const agent = agentName || currentAgent;
+
+      if (agentName) {
+        flushMessageBatch(agentName);
+      }
+
+      addMessage({
+        id: `${sessionId}-${Date.now()}`,
+        role: MessageRole.Error,
+        content: error,
+        agent: agent,
+        timestamp: Date.now()
+      });
+      setIsLoading(false);
+
+      if (agentName) {
+        currentAssistantMessageStateRef.current[agentName] = null;
+      }
+    });
+
+    // 处理所有AI回答完成
+    transport.registerHandleMethod('onWeb/done', () => {
+      console.log('[Chat] All responses completed');
+      setIsLoading(false);
+
+      // 刷新所有批次
+      for (const agent in messageBatchQueueRef.current) {
+        flushMessageBatch(agent);
+      }
+
+      // 结束所有流式消息
+      setMessages(prev => {
+        const updated = { ...prev };
+        for (const agent in currentAssistantMessageStateRef.current) {
+          const msgIndex = currentAssistantMessageStateRef.current[agent];
+          if (msgIndex !== null && updated[agent] && updated[agent][msgIndex]) {
+            const agentMessages = [...updated[agent]];
+            agentMessages[msgIndex] = { ...agentMessages[msgIndex], isStreaming: false };
+            updated[agent] = agentMessages;
+          }
+          currentAssistantMessageStateRef.current[agent] = null;
+        }
+        return updated;
+      });
+    });
+
+    // 处理特定智能体完成
+    transport.registerHandleMethod('onWeb/agentDone', (agentName: string, agentDescription?: string) => {
+      console.log(`[Chat] Agent ${agentName} completed`);
+
+      flushMessageBatch(agentName);
+
+      setMessages(prev => {
+        const msgIndex = currentAssistantMessageStateRef.current[agentName];
+        if (msgIndex !== null && prev[agentName] && prev[agentName][msgIndex]) {
+          const agentMessages = [...prev[agentName]];
+          agentMessages[msgIndex] = { ...agentMessages[msgIndex], isStreaming: false };
+          currentAssistantMessageStateRef.current[agentName] = null;
+          return { ...prev, [agentName]: agentMessages };
+        }
+        return prev;
+      });
+
+      addAgent({ name: agentName, description: agentDescription || '' });
+    });
+
+    // 工具调用处理器
+    transport.registerHandleMethod('onWeb/toolCallBefore', (agentName: string, toolName: string, args: string) => {
+      setMessages(prev => {
+        const agentMessages = [...(prev[agentName] || [])];
+        let lastAssistantMsg: HistoryMessage | null = null;
+        let lastIndex = -1;
+
+        for (let i = agentMessages.length - 1; i >= 0; i--) {
+          if (agentMessages[i].role === MessageRole.Assistant || agentMessages[i].role === MessageRole.ToolResult || agentMessages[i].role === MessageRole.Command || agentMessages[i].role === MessageRole.Option) {
+            lastAssistantMsg = agentMessages[i];
+            lastIndex = i;
+            break;
+          }
+        }
+
+        if (lastAssistantMsg && lastIndex >= 0) {
+          agentMessages[lastIndex] = {
+            ...lastAssistantMsg,
+            toolCalls: [
+              ...(lastAssistantMsg.toolCalls || []),
+              {
+                toolName,
+                args,
+                status: 'pending',
+                timestamp: Date.now()
+              }
+            ]
+          };
+        } else {
+          agentMessages.push({
+            id: `${sessionId}-${Date.now()}-tool`,
+            role: MessageRole.Assistant,
+            content: '',
+            agent: agentName,
+            timestamp: Date.now(),
+            isStreaming: false,
+            toolCalls: [{
+              toolName,
+              args,
+              status: 'pending',
+              timestamp: Date.now()
+            }]
+          });
+        }
+
+        return { ...prev, [agentName]: agentMessages };
+      });
+
+      addAgent({ name: agentName, description: '' });
+    });
+
+    transport.registerHandleMethod('onWeb/toolCallSuccess', (agentName: string, toolName: string, result: string) => {
+      setMessages(prev => {
+        const agentMessages = [...(prev[agentName] || [])];
+        for (let i = agentMessages.length - 1; i >= 0; i--) {
+          const msg = agentMessages[i];
+          if (msg.role === MessageRole.Assistant && msg.toolCalls) {
+            const toolCallIndex = msg.toolCalls.findIndex(tc => tc.toolName === toolName && tc.status === 'pending');
+            if (toolCallIndex >= 0) {
+              const updatedToolCalls = [...msg.toolCalls];
+              updatedToolCalls[toolCallIndex] = {
+                ...updatedToolCalls[toolCallIndex],
+                status: 'success',
+                result
+              };
+              agentMessages[i] = { ...msg, toolCalls: updatedToolCalls };
+              break;
+            }
+          }
+        }
+        return { ...prev, [agentName]: agentMessages };
+      });
+    });
+
+    transport.registerHandleMethod('onWeb/toolCallFailed', (agentName: string, toolName: string, error: string) => {
+      setMessages(prev => {
+        const agentMessages = [...(prev[agentName] || [])];
+        for (let i = agentMessages.length - 1; i >= 0; i--) {
+          const msg = agentMessages[i];
+          if (msg.role === MessageRole.Assistant && msg.toolCalls) {
+            const toolCallIndex = msg.toolCalls.findIndex(tc => tc.toolName === toolName && tc.status === 'pending');
+            if (toolCallIndex >= 0) {
+              const updatedToolCalls = [...msg.toolCalls];
+              updatedToolCalls[toolCallIndex] = {
+                ...updatedToolCalls[toolCallIndex],
+                status: 'failed',
+                error
+              };
+              agentMessages[i] = { ...msg, toolCalls: updatedToolCalls };
+              break;
+            }
+          }
+        }
+        return { ...prev, [agentName]: agentMessages };
+      });
+    });
+  };
+
+  // ------------------ 加载历史消息 ------------------
+
+  const loadInitialHistory = async () => {
+    if (!sessionId) {
+      console.warn('[Chat] Cannot load history: sessionId is empty');
+      return;
+    }
+
+    try {
+      console.log('[Chat] Loading initial history for session:', sessionId);
+
+      const response = await messagesApi.getMessages(sessionId, {
+        limit: messageLimit
+      });
+
+      if (response.success && response.data) {
+        const { messages: historyMessages, agents: historyAgents } = response.data;
+        clearMessages();
+
+        for (const msg of historyMessages) {
+          if (msg.agent === undefined) {
+            msg.agent = currentAgent;
+          }
+          addMessage(msg);
+        }
+
+        if (historyAgents && historyAgents.length > 0) {
+          setAgents(historyAgents.map(a => ({ name: a.name, description: a.description })));
+        } else {
+          clearAgents();
+        }
+
+        if (!agents.find(a => a.name === currentAgent)) {
+          setCurrentAgent(getDefaultAgent());
+        }
+
+        console.log('[Chat] History loaded:', historyMessages.length, 'messages,', historyAgents.length, 'agents');
+      } else {
+        console.error('[Chat] Failed to load history:', response.message);
+      }
+    } catch (error) {
+      console.error('[Chat] Error loading history:', error);
+    }
+  };
+
+  // ------------------ 连接生命周期 ------------------
+
+  const connect = async (accessToken?: string) => {
+    if (isConnected && isAuthenticatedRef.current) return;
+
+    console.log('[Chat] Connecting...');
+    setConnectionError(null);
+    setAuthErrorCode(null);
+
+    try {
+      if (!transportRef.current) {
+        initTransport();
+      }
+
+      await transportRef.current!.start();
+
+      const connected = await transportRef.current!.waitForConnect(5000);
+      if (!connected) {
+        console.error('[Chat] Failed to connect');
+        setConnectionError('连接失败，正在尝试重连...');
+        return;
+      }
+
+      setIsConnected(true);
+      console.log('[Chat] Connected');
+
+      const token = accessToken || accessToken;
+      if (token) {
+        await authenticate(token);
+      }
+    } catch (error) {
+      console.error('[Chat] Connection error:', error);
+      setConnectionError('连接错误: ' + (error as Error).message);
+    }
+  };
+
+  const disconnect = () => {
+    for (const agent in messageBatchTimersRef.current) {
+      if (messageBatchTimersRef.current[agent]) {
+        clearTimeout(messageBatchTimersRef.current[agent]!);
+      }
+    }
+    messageBatchTimersRef.current = {};
+    messageBatchQueueRef.current = {};
+
+    if (transportRef.current) {
+      transportRef.current.dispose();
+      transportRef.current = null;
+    }
+    setIsConnected(false);
+    isAuthenticatedRef.current = false;
+    setAuthErrorCode(null);
+    console.log('[Chat] Disconnected');
+  };
+
+  const reloadHistory = async () => {
+    try {
+      clearMessages();
+      clearAgents();
+      await loadInitialHistory();
+    } catch (error) {
+      console.error('[Chat] Failed to reload history:', error);
+      throw error;
+    }
+  };
+
+  // ------------------ 发送消息 ------------------
+
+  const sendMessage = async (content: string, documents: unknown[] = [], targetAgent?: string) => {
+    const agent = targetAgent || getDefaultAgent();
+    if (!isConnected || !isAuthenticatedRef.current) {
+      console.error('[Chat] Not connected or not authenticated');
+      setConnectionError('未连接或未认证，请先登录');
+      return;
+    }
+
+    if (!content.trim()) {
+      return;
+    }
+
+    try {
+      const userMessage: HistoryMessage = {
+        id: `${sessionId}-${Date.now()}`,
+        role: MessageRole.User,
+        content: content.trim(),
+        agent: agent,
+        timestamp: Date.now()
+      };
+      addMessage(userMessage);
+
+      setIsLoading(true);
+      setCurrentAgent(agent);
+
+      await transportRef.current!.request('messageChannel/fromWebUserMessage', [content.trim(), agent]);
+    } catch (error) {
+      console.error('[Chat] Failed to send message:', error);
+      setConnectionError('发送消息失败: ' + (error as Error).message);
+      setIsLoading(false);
+
+      addMessage({
+        id: `${sessionId}-${Date.now()}`,
+        role: MessageRole.Error,
+        content: '发送消息失败: ' + (error as Error).message,
+        agent: agent,
+        timestamp: Date.now()
+      });
+    }
+  };
+
+  // ------------------ 会话管理 ------------------
+
+  const startNewSession = async () => {
+    if (!isConnected || !isAuthenticatedRef.current) {
+      console.error('[Chat] Not connected or not authenticated');
+      throw new Error('未连接或未认证');
+    }
+
+    try {
+      const oldSessionId = sessionId;
+
+      const result = await transportRef.current!.request<{ success: boolean; sessionId: string; message?: string }>(
+        'messageChannel/startNewSession',
+        []
+      );
+
+      if (result.success) {
+        setSessionId(result.sessionId);
+        clearMessages();
+        clearAgents();
+        clearSessionOverview();
+        setCurrentAgent(getDefaultAgent());
+
+        console.log('[Chat] New session started successfully, old session:', oldSessionId, 'new session:', result.sessionId);
+      } else {
+        console.error('[Chat] Failed to start new session:', result.message);
+        throw new Error(result.message || '创建新会话失败');
+      }
+    } catch (error) {
+      console.error('[Chat] Error starting new session:', error);
+      throw error;
+    }
+  };
+
+  const terminateSession = async () => {
+    if (!isConnected || !isAuthenticatedRef.current) {
+      console.error('[Chat] Not connected or not authenticated');
+      return;
+    }
+
+    try {
+      console.log('[Chat] Terminating current session:', sessionId);
+      await transportRef.current!.request('onWeb/terminateSession', []);
+      console.log('[Chat] Session termination request sent');
+    } catch (error) {
+      console.error('[Chat] Failed to terminate session:', error);
+      throw error;
+    }
+  };
+
+  // ------------------ 会话概览 ------------------
+
+  const fetchSessionOverview = async (): Promise<boolean> => {
+    if (!sessionId) {
+      console.error('[Chat] Cannot fetch overview: sessionId is empty');
+      return false;
+    }
+
+    setSessionOverviewLoading(true);
+    try {
+      const result = await messagesApi.getSessionOverview(sessionId);
+
+      if (result.success) {
+        setSessionOverview(result.data || null);
+        console.log('[Chat] Session overview loaded:', result.data);
+        return true;
+      } else {
+        console.error('[Chat] Failed to get session overview:', result.message);
+        return false;
+      }
+    } catch (error) {
+      console.error('[Chat] Error fetching session overview:', error);
+      return false;
+    } finally {
+      setSessionOverviewLoading(false);
+    }
+  };
+
+  const clearSessionOverview = () => {
+    setSessionOverview(null);
+  };
+
+  // ------------------ 加载更多消息 ------------------
+
+  const loadMoreMessages = async (agent?: string): Promise<boolean> => {
+    if (isLoadingMore || !sessionId) {
+      return false;
+    }
+
+    setIsLoadingMore(true);
+
+    try {
+      let earliestTimestamp: number | undefined;
+      if (agent) {
+        const agentMessages = messages[agent];
+        if (agentMessages && agentMessages.length > 0) {
+          earliestTimestamp = agentMessages[0].timestamp;
+        }
+      } else {
+        for (const agentName in messages) {
+          const agentMessages = messages[agentName];
+          if (agentMessages && agentMessages.length > 0) {
+            const firstTimestamp = agentMessages[0].timestamp;
+            if (!earliestTimestamp || firstTimestamp < earliestTimestamp) {
+              earliestTimestamp = firstTimestamp;
+            }
+          }
+        }
+      }
+
+      const response = await messagesApi.getMessages(sessionId, {
+        limit: messageLimit,
+        beforeTimestamp: earliestTimestamp
+      });
+
+      if (response.success && response.data) {
+        const { messages: newMessages, agents: newAgents, pagination } = response.data;
+
+        setMessages(prev => {
+          const updated = { ...prev };
+          for (const msg of newMessages) {
+            const agentName = msg.agent || 'main';
+            if (!updated[agentName]) {
+              updated[agentName] = [];
+            }
+            updated[agentName] = [msg, ...updated[agentName]];
+          }
+          return updated;
+        });
+
+        if (newAgents && newAgents.length > 0) {
+          for (const ag of newAgents) {
+            addAgent({ name: ag.name, description: ag.description });
+          }
+        }
+
+        if (agent) {
+          setHasMoreMessages(prev => ({ ...prev, [agent]: pagination.hasMore }));
+        } else {
+          setHasMoreMessages(prev => ({ ...prev, '__global__': pagination.hasMore }));
+        }
+
+        console.log(`[Chat] Loaded ${newMessages.length} more messages, hasMore: ${pagination.hasMore}`);
+        return true;
+      } else {
+        console.error('[Chat] Failed to load more messages:', response.message);
+        return false;
+      }
+    } catch (error) {
+      console.error('[Chat] Error loading more messages:', error);
+      return false;
+    } finally {
+      setIsLoadingMore(false);
+    }
+  };
+
+  const getTransport = () => {
+    return transportRef.current;
+  };
+
+  // ------------------ 清理 ------------------
+
+  useEffect(() => {
+    return () => {
+      disconnect();
+    };
+  }, []);
+
+  // ------------------ Provider Value ------------------
+
+  const value: ChatContextType = {
+    // State
+    messages,
+    isConnected,
+    currentAgent,
+    sessionId,
+    isLoading,
+    connectionError,
+    authErrorCode,
+    agents,
+    sessionOverview,
+    sessionOverviewLoading,
+    showToolCallLog,
+    messageLimit,
+    hasMoreMessages,
+    isLoadingMore,
+
+    // Computed
+    currentMessages,
+    isTokenExpired,
+
+    // Actions
+    connect,
+    disconnect,
+    sendMessage,
+    clearMessages,
+    reloadHistory,
+    startNewSession,
+    terminateSession,
+    addMessage,
+    addAgent,
+    setAgents,
+    clearAgents,
+    fetchSessionOverview,
+    clearSessionOverview,
+    loadMoreMessages,
+    getTransport,
+    setCurrentAgent,
+    setShowToolCallLog
+  };
+
+  return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
+}
+
+export function useChat(): ChatContextType {
+  const context = useContext(ChatContext);
+  if (context === undefined) {
+    throw new Error('useChat must be used within a ChatProvider');
+  }
+  return context;
+}

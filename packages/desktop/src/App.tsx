@@ -1,43 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { ThemeProvider } from './context/ThemeContext';
 import { AppProvider } from './context/AppContext';
 import { LanguageProvider } from './context/LanguageContext';
+import { UserProvider, useUser } from './context/UserContext';
+import { ChatProvider } from './context/ChatContext';
+import { KnowledgeProvider } from './context/KnowledgeContext';
 import { useT } from './context/LanguageContext';
 import LoginView from './components/views/LoginView';
 import MainLayout from './components/layout/MainLayout';
-import { authService } from './services/auth';
-import { usersApi } from '@xyxandwxx/api-gateway/api';
 
 function AppContent() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const { isLoggedIn, isLoading, initFromStorage } = useUser();
   const t = useT();
 
   useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const token = authService.getToken();
-        if (token) {
-          const response = await usersApi.getCurrentUser();
-          if (response.success) {
-            setIsAuthenticated(true);
-          } else {
-            authService.clearAuth();
-            setIsAuthenticated(false);
-          }
-        } else {
-          setIsAuthenticated(false);
-        }
-      } catch (error) {
-        console.error('Auth check failed:', error);
-        authService.clearAuth();
-        setIsAuthenticated(false);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    checkAuth();
+    // 初始化用户状态
+    initFromStorage();
   }, []);
 
   if (isLoading) {
@@ -51,7 +29,7 @@ function AppContent() {
     );
   }
 
-  if (!isAuthenticated) {
+  if (!isLoggedIn) {
     return <LoginView />;
   }
 
@@ -62,9 +40,15 @@ function App() {
   return (
     <ThemeProvider>
       <LanguageProvider>
-        <AppProvider>
-          <AppContent />
-        </AppProvider>
+        <UserProvider>
+          <ChatProvider>
+            <KnowledgeProvider>
+              <AppProvider>
+                <AppContent />
+              </AppProvider>
+            </KnowledgeProvider>
+          </ChatProvider>
+        </UserProvider>
       </LanguageProvider>
     </ThemeProvider>
   );
