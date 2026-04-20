@@ -13,7 +13,7 @@ export default function AgentTabs({ agents, currentAgent, onSelectAgent }: Agent
   const isGroupChat = currentAgent === 'group-chat';
 
   return (
-    <div className="flex items-center justify-center gap-3 px-6 py-3 border-b border-zinc-200 dark:border-zinc-800 overflow-x-auto custom-scrollbar bg-transparent">
+    <div className="flex items-center justify-center gap-3 px-6 py-3 overflow-x-auto custom-scrollbar bg-transparent">
       {/* 所有（群聊）选项 */}
       <button
         onClick={() => onSelectAgent('group-chat')}

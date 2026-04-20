@@ -163,13 +163,6 @@ export default function ChatView() {
 
   return (
     <div className="flex-1 flex flex-col w-full relative">
-      {/* 智能体选项卡 */}
-      <AgentTabs
-        agents={agents}
-        currentAgent={currentAgent}
-        onSelectAgent={setCurrentAgent}
-      />
-
       {/* 连接错误提示 */}
       {connectionError && (
         <div className="mx-6 mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-center gap-2 text-sm text-red-700 dark:text-red-300">
@@ -185,6 +178,14 @@ export default function ChatView() {
           hasMessages ? 'flex-1 py-6' : 'py-12'
         }`}
       >
+        {/* 智能体选项卡 - 悬浮在顶部 */}
+        <div className="sticky top-0 z-10 -mx-6">
+          <AgentTabs
+            agents={agents}
+            currentAgent={currentAgent}
+            onSelectAgent={setCurrentAgent}
+          />
+        </div>
         {hasMessages ? (
           <div className="space-y-4">
             {displayMessages.map((msg, index) => {
