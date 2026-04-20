@@ -30,8 +30,12 @@ export const agentGroupsApi = {
     getAll: () => getApiInstance().get<any, ApiResponse<AgentGroup[]>>('/agents/groups/list'),
 
     // 创建组
-    create: (name: string) =>
-        getApiInstance().post<any, ApiResponse<AgentGroup>>('/agents/groups/create', { name }),
+    create: (name: string, describe?: string, entryAgent?: string) =>
+        getApiInstance().post<any, ApiResponse<AgentGroup>>('/agents/groups/create', { name, describe, entryAgent }),
+
+    // 更新组信息
+    update: (name: string, data: Partial<Pick<AgentGroup, 'name' | 'describe' | 'entryAgent'>>) =>
+        getApiInstance().put<any, ApiResponse<AgentGroup>>(`/agents/groups/${name}`, data),
 
     // 删除组
     delete: (name: string) => getApiInstance().delete<any, ApiResponse>(`/agents/groups/${name}`),

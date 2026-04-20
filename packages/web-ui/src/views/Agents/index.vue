@@ -14,130 +14,30 @@
           >
             <el-icon><Plus /></el-icon>
           </el-button>
-          <el-button
-            size="small"
-            circle
-            @click="createGroup"
-            :title="t('agents.create_group')"
-          >
-            <el-icon><FolderAdd /></el-icon>
-          </el-button>
         </div>
       </div>
 
       <el-scrollbar class="agents-list">
-        <!-- 组列表 -->
         <div
-          v-for="group in groups"
-          :key="group.name"
-          class="agent-group"
-          :class="{ 'drag-over': dragOverGroup === group.name }"
-          @dragover.prevent="handleDragOver(group.name)"
-          @dragleave="handleDragLeave"
-          @drop.prevent="handleDrop(group.name)"
+          v-for="agent in agents"
+          :key="agent.name"
+          :class="['agent-item', { 'is-active': selectedAgent?.name === agent.name, 'is-disabled': agent.isEnabled === false }]"
+          @click="selectAgent(agent)"
         >
-          <div class="group-header" @click="toggleGroup(group.name)">
-            <div class="group-info">
-              <el-icon class="expand-icon" :class="{ 'is-expanded': expandedGroups.has(group.name) }">
-                <ArrowRight />
-              </el-icon>
-              <span class="group-name">{{ group.name }}</span>
-              <el-tag size="small" type="info">{{ group.members.length }}</el-tag>
-            </div>
-            <div class="group-actions" @click.stop>
-              <el-dropdown trigger="click">
-                <el-button size="small" circle>
-                  <el-icon><More /></el-icon>
-                </el-button>
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <el-dropdown-item @click="editGroupName(group.name)">
-                      <el-icon><Edit /></el-icon>
-                      {{ t('common.edit') }}
-                    </el-dropdown-item>
-                    <el-dropdown-item @click="showAddMemberDialog(group.name)">
-                      <el-icon><Plus /></el-icon>
-                      {{ t('agents.add_member') }}
-                    </el-dropdown-item>
-                    <el-dropdown-item divided @click="deleteGroup(group.name)">
-                      <el-icon><Delete /></el-icon>
-                      <span style="color: var(--el-color-danger)">{{ t('common.delete') }}</span>
-                    </el-dropdown-item>
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
-            </div>
+          <AgentIcon :emoji="agent.icon || '🤖'" size="medium" />
+          <div class="agent-item-info">
+            <span class="agent-item-name">{{ agent.name }}</span>
+            <el-tag v-if="agent.name === 'main'" size="small" type="success">
+              DEFAULT
+            </el-tag>
           </div>
-
-          <!-- 组成员列表 -->
-          <div v-show="expandedGroups.has(group.name)" class="group-members">
-            <div
-              v-for="agent in getGroupAgents(group)"
-              :key="agent.name"
-              :class="['agent-item', 'group-member-item', { 'is-active': selectedAgent?.name === agent.name, 'is-disabled': agent.isEnabled === false }]"
-              @click="selectAgent(agent)"
-            >
-              <AgentIcon :emoji="agent.icon || '🤖'" size="small" />
-              <div class="agent-item-info">
-                <span class="agent-item-name">{{ agent.name }}</span>
-                <el-tag v-if="agent.name === 'main'" size="small" type="success">
-                  DEFAULT
-                </el-tag>
-              </div>
-              <div class="member-actions">
-                <el-switch
-                  v-if="agent.name !== 'main'"
-                  :model-value="agent.isEnabled !== false"
-                  size="small"
-                  @click.stop
-                  @change="(value: boolean) => toggleAgentEnabled(agent.name, value)"
-                />
-                <el-button
-                  size="small"
-                  type="danger"
-                  link
-                  @click.stop="removeAgentFromGroup(group.name, agent.name)"
-                  :title="t('agents.remove_from_group')"
-                >
-                  <el-icon><Close /></el-icon>
-                </el-button>
-              </div>
-            </div>
-            <div v-if="getGroupAgents(group).length === 0" class="empty-group-hint">
-              {{ t('agents.empty_group') }}
-            </div>
-          </div>
-        </div>
-
-        <!-- 未分组的智能体 -->
-        <div v-if="getUngroupedAgents.length > 0" class="ungrouped-section">
-          <div class="section-divider">
-            <span>{{ t('agents.ungrouped') }}</span>
-          </div>
-          <div
-            v-for="agent in getUngroupedAgents"
-            :key="agent.name"
-            :class="['agent-item', { 'is-active': selectedAgent?.name === agent.name, 'is-disabled': agent.isEnabled === false }]"
-            draggable="true"
-            @dragstart="handleDragStart(agent)"
-            @dragend="handleDragEnd"
-            @click="selectAgent(agent)"
-          >
-            <AgentIcon :emoji="agent.icon || '🤖'" size="medium" />
-            <div class="agent-item-info">
-              <span class="agent-item-name">{{ agent.name }}</span>
-              <el-tag v-if="agent.name === 'main'" size="small" type="success">
-                DEFAULT
-              </el-tag>
-            </div>
-            <el-switch
-              v-if="agent.name !== 'main'"
-              :model-value="agent.isEnabled !== false"
-              size="small"
-              @click.stop
-              @change="(value: boolean) => toggleAgentEnabled(agent.name, value)"
-            />
-          </div>
+          <el-switch
+            v-if="agent.name !== 'main'"
+            :model-value="agent.isEnabled !== false"
+            size="small"
+            @click.stop
+            @change="(value: boolean) => toggleAgentEnabled(agent.name, value)"
+          />
         </div>
       </el-scrollbar>
     </div>
@@ -523,65 +423,6 @@
       </template>
     </el-dialog>
 
-    <!-- Group Dialog -->
-    <el-dialog
-      v-model="groupDialogVisible"
-      :title="isEditingGroup ? t('agents.edit_group') : t('agents.create_group')"
-      width="400px"
-      :close-on-click-modal="false"
-    >
-      <el-form :model="groupForm" label-width="80px">
-        <el-form-item :label="t('agents.group_name')">
-          <el-input
-            v-model="groupForm.name"
-            :placeholder="t('agents.group_name_placeholder')"
-          />
-        </el-form-item>
-      </el-form>
-
-      <template #footer>
-        <el-button @click="groupDialogVisible = false">
-          {{ t('common.cancel') }}
-        </el-button>
-        <el-button type="primary" @click="saveGroup">
-          {{ t('common.save') }}
-        </el-button>
-      </template>
-    </el-dialog>
-
-    <!-- Add Member Dialog -->
-    <el-dialog
-      v-model="addMemberDialogVisible"
-      :title="t('agents.add_member')"
-      width="400px"
-      :close-on-click-modal="false"
-    >
-      <el-form :model="addMemberForm" label-width="80px">
-        <el-form-item :label="t('agents.select_agent')">
-          <el-select
-            v-model="addMemberForm.agentName"
-            :placeholder="t('agents.select_agent_placeholder')"
-            style="width: 100%"
-          >
-            <el-option
-              v-for="agent in availableAgentsForGroup"
-              :key="agent.name"
-              :label="agent.name"
-              :value="agent.name"
-            />
-          </el-select>
-        </el-form-item>
-      </el-form>
-
-      <template #footer>
-        <el-button @click="addMemberDialogVisible = false">
-          {{ t('common.cancel') }}
-        </el-button>
-        <el-button type="primary" @click="confirmAddMember">
-          {{ t('common.confirm') }}
-        </el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
@@ -590,10 +431,9 @@ import { ref, onMounted, computed, watch, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Reading, Search,
-  FolderAdd, ArrowRight, More, Close
+  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Reading, Search
 } from '@element-plus/icons-vue';
-import { agentsApi, agentGroupsApi } from '../../api/index.js';
+import { agentsApi } from '../../api/index.js';
 import { skillsApi } from '../../api/index.js';
 import { toolsApi } from '../../api/index.js';
 import { configApi } from '../../api/index.js';

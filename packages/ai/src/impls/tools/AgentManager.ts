@@ -373,8 +373,10 @@ export class AgentManager implements IAgentManager {
     /**
      * 创建智能体组
      * @param name 组名称
+     * @param describe 组描述
+     * @param entryAgent 入口智能体名称
      */
-    async createGroup(name: string): Promise<AgentGroup> {
+    async createGroup(name: string, describe?: string, entryAgent?: string): Promise<AgentGroup> {
         return this.withLock(async () => {
             // 检查组是否已存在
             if (this.groups.some(g => g.name === name)) {
@@ -383,7 +385,9 @@ export class AgentManager implements IAgentManager {
 
             const group: AgentGroup = {
                 name,
-                members: []
+                members: [],
+                describe,
+                entryAgent: entryAgent || ''
             };
 
             this.groups.push(group);
@@ -434,6 +438,40 @@ export class AgentManager implements IAgentManager {
             await this.saveGroups();
 
             this.logger?.info(`Group renamed: ${oldName} -> ${newName}`);
+            return group;
+        });
+    }
+
+    /**
+     * 更新智能体组信息
+     * @param name 组名称
+     * @param updates 更新的字段
+     */
+    async updateGroup(name: string, updates: Partial<Pick<AgentGroup, 'name' | 'describe' | 'entryAgent'>>): Promise<AgentGroup> {
+        return this.withLock(async () => {
+            const group = this.groups.find(g => g.name === name);
+            if (!group) {
+                throw new Error(`Group not found: ${name}`);
+            }
+
+            // 检查新名称是否已被使用
+            if (updates.name && updates.name !== name && this.groups.some(g => g.name === updates.name)) {
+                throw new Error(`组 ${updates.name} 已存在`);
+            }
+
+            if (updates.name) {
+                group.name = updates.name;
+            }
+            if (updates.describe !== undefined) {
+                group.describe = updates.describe;
+            }
+            if (updates.entryAgent !== undefined) {
+                group.entryAgent = updates.entryAgent;
+            }
+
+            await this.saveGroups();
+
+            this.logger?.info(`Group updated: ${name}`);
             return group;
         });
     }

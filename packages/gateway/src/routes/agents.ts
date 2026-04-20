@@ -255,7 +255,7 @@ router.get('/groups/list', async (req: Request, res: Response) => {
  */
 router.post('/groups/create', async (req: Request, res: Response) => {
     try {
-        const { name } = req.body;
+        const { name, describe, entryAgent } = req.body;
 
         if (!name || typeof name !== 'string') {
             res.status(400).json({
@@ -265,7 +265,7 @@ router.post('/groups/create', async (req: Request, res: Response) => {
             return;
         }
 
-        const group = await agentManager?.createGroup(name);
+        const group = await agentManager?.createGroup(name, describe, entryAgent);
         res.status(201).json({
             success: true,
             message: 'Group created successfully',
@@ -285,6 +285,51 @@ router.post('/groups/create', async (req: Request, res: Response) => {
         res.status(500).json({
             success: false,
             error: 'Failed to create group'
+        });
+    }
+});
+
+/**
+ * 更新智能体组信息
+ */
+router.put('/groups/:name', async (req: Request, res: Response) => {
+    try {
+        const { name } = req.params;
+        const { name: newName, describe, entryAgent } = req.body;
+
+        const group = await agentManager?.updateGroup(name as string, {
+            name: newName,
+            describe,
+            entryAgent
+        });
+
+        res.json({
+            success: true,
+            message: 'Group updated successfully',
+            data: group
+        });
+    } catch (error: any) {
+        logger?.error('[AgentsRoute] Error updating group:', error);
+
+        if (error?.message?.includes('not found')) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        if (error?.message?.includes('已存在')) {
+            res.status(409).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        res.status(500).json({
+            success: false,
+            error: 'Failed to update group'
         });
     }
 });

@@ -90,8 +90,10 @@ export interface IAgentManager {
     /**
      * 创建智能体组
      * @param name 组名称
+     * @param describe 组描述
+     * @param entryAgent 入口智能体名称
      */
-    createGroup(name: string): Promise<AgentGroup>;
+    createGroup(name: string, describe?: string, entryAgent?: string): Promise<AgentGroup>;
 
     /**
      * 删除智能体组
@@ -105,6 +107,13 @@ export interface IAgentManager {
      * @param newName 新组名称
      */
     renameGroup(oldName: string, newName: string): Promise<AgentGroup>;
+
+    /**
+     * 更新智能体组信息
+     * @param name 组名称
+     * @param updates 更新的字段
+     */
+    updateGroup(name: string, updates: Partial<Pick<AgentGroup, 'name' | 'describe' | 'entryAgent'>>): Promise<AgentGroup>;
 
     /**
      * 添加成员到组
