@@ -1,15 +1,44 @@
-import React from 'react';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import React, { useState, useEffect } from 'react';
 import { ThemeProvider } from './context/ThemeContext';
 import { AppProvider } from './context/AppContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { useT } from './context/LanguageContext';
 import LoginView from './components/views/LoginView';
 import MainLayout from './components/layout/MainLayout';
+import { authService } from './services/auth';
+import { usersApi } from '@xyxandwxx/api-gateway/api';
 
 function AppContent() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const t = useT();
+
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const token = authService.getToken();
+        if (token) {
+          const response = await usersApi.getCurrentUser();
+          if (response.success) {
+            setIsAuthenticated(true);
+          } else {
+            authService.clearAuth();
+            setIsAuthenticated(false);
+          }
+        } else {
+          setIsAuthenticated(false);
+        }
+      } catch (error) {
+        console.error('Auth check failed:', error);
+        authService.clearAuth();
+        setIsAuthenticated(false);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    checkAuth();
+  }, []);
 
   if (isLoading) {
     return (
@@ -33,11 +62,9 @@ function App() {
   return (
     <ThemeProvider>
       <LanguageProvider>
-        <AuthProvider>
-          <AppProvider>
-            <AppContent />
-          </AppProvider>
-        </AuthProvider>
+        <AppProvider>
+          <AppContent />
+        </AppProvider>
       </LanguageProvider>
     </ThemeProvider>
   );

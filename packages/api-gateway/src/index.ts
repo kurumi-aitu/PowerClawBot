@@ -50,9 +50,9 @@ export {
     useChatStore,
     type AuthErrorCode,
     type AuthResult
-} from './stores/chat.js';
-export { useUserStore } from './stores/user.js';
-export { useKnowledgeStore } from './stores/knowledge.js';
+} from '../../web-ui/src/stores/chat.js';
+export { useUserStore } from '../../web-ui/src/stores/user.js';
+export { useKnowledgeStore } from '../../web-ui/src/stores/knowledge.js';
 
 // Config
 export {

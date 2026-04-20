@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { IKnowledgeMate, IKnowledgeMateSlice } from '@xyxandwxx/common';
-import { knowledgeApi } from '../api/index.js';
-import { notify } from '../utils/notify.js';
+import { knowledgeApi } from '../../../api-gateway/src/api/index.js';
+import { notify } from '../../../api-gateway/src/utils/notify.js';
 
 export const useKnowledgeStore = defineStore('knowledge', () => {
     // State

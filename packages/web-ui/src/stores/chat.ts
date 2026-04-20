@@ -2,10 +2,10 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { useUserStore } from './user.js';
 import { WebSocketTransport } from '@xyxandwxx/transport';
-import { getWebSocketConfig } from '../config/websocket.js';
-import { messagesApi } from '../api/index.js';
+import { getWebSocketConfig } from '../../../api-gateway/src/config/websocket.js';
+import { messagesApi } from '../../../api-gateway/src/api/index.js';
 import { MessageRole } from '@xyxandwxx/common/enums';
-import type { HistoryMessage, Agent, SessionOverview } from '../types/index.js';
+import type { HistoryMessage, Agent, SessionOverview } from '../../../api-gateway/src/types/index.js';
 
 // ==================== 类型定义 ====================
 

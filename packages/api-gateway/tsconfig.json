@@ -21,7 +21,7 @@
   "include": [
     "src/**/*",
     "test/**/*"
-  ],
+, "../web-ui/src/stores/chat.ts", "../web-ui/src/stores/knowledge.ts", "../web-ui/src/stores/user.ts"  ],
   "exclude": [
     "node_modules",
     "dist"
