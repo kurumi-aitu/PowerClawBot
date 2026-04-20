@@ -1,9 +1,11 @@
 import { usersApi } from '@xyxandwxx/api-gateway/api';
 import type { User, LoginRequest, RegisterRequest, TenantLoginRequest } from '@xyxandwxx/api-gateway/types';
+import { secureStorage } from './storage';
 
 const TOKEN_KEY = 'power-claw-token';
 const REFRESH_TOKEN_KEY = 'power-claw-refresh-token';
 const USER_KEY = 'power-claw-user';
+const REMEMBER_ME_KEY = 'power-claw-remember-me';
 
 export interface AuthData {
   user: User;
@@ -24,38 +26,44 @@ export class AuthService {
   }
 
   // 保存认证信息
-  saveAuth(data: AuthData): void {
-    localStorage.setItem(TOKEN_KEY, data.accessToken);
-    localStorage.setItem(REFRESH_TOKEN_KEY, data.refreshToken);
-    localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+  saveAuth(data: AuthData, rememberMe: boolean = true): void {
+    console.log('[Auth] Saving auth data:', {
+      username: data.user.username,
+      rememberMe,
+      hasToken: !!data.accessToken
+    });
+    secureStorage.set(TOKEN_KEY, data.accessToken);
+    secureStorage.set(REFRESH_TOKEN_KEY, data.refreshToken);
+    secureStorage.set(USER_KEY, data.user);
+    secureStorage.set(REMEMBER_ME_KEY, rememberMe);
   }
 
   // 获取 token
   getToken(): string | null {
-    return localStorage.getItem(TOKEN_KEY);
+    return secureStorage.getString(TOKEN_KEY);
   }
 
   // 获取刷新 token
   getRefreshToken(): string | null {
-    return localStorage.getItem(REFRESH_TOKEN_KEY);
+    return secureStorage.getString(REFRESH_TOKEN_KEY);
   }
 
   // 获取当前用户
   getUser(): User | null {
-    const userStr = localStorage.getItem(USER_KEY);
-    if (!userStr) return null;
-    try {
-      return JSON.parse(userStr) as User;
-    } catch {
-      return null;
-    }
+    return secureStorage.get<User>(USER_KEY);
+  }
+
+  // 获取是否记住登录
+  getRememberMe(): boolean {
+    return secureStorage.get<boolean>(REMEMBER_ME_KEY) ?? true; // 默认记住
   }
 
   // 清除认证信息
   clearAuth(): void {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(REFRESH_TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    secureStorage.remove(TOKEN_KEY);
+    secureStorage.remove(REFRESH_TOKEN_KEY);
+    secureStorage.remove(USER_KEY);
+    // 保留 REMEMBER_ME_KEY，用户下次可能还想记住
   }
 
   // 检查是否已认证
@@ -87,7 +95,7 @@ export class AuthService {
   }
 
   // 用户登录
-  async login(data: LoginRequest): Promise<AuthData> {
+  async login(data: LoginRequest, rememberMe: boolean = true): Promise<AuthData> {
     const response = await usersApi.login(data);
     if (response.success && response.data) {
       const authData: AuthData = {
@@ -95,7 +103,7 @@ export class AuthService {
         accessToken: response.data.accessToken,
         refreshToken: response.data.refreshToken,
       };
-      this.saveAuth(authData);
+      this.saveAuth(authData, rememberMe);
       return authData;
     }
     throw new Error(response.error || 'Login failed');

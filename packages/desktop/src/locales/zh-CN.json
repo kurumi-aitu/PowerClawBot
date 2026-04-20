@@ -40,7 +40,8 @@
     "switchToLogin": "已有账号？去登录",
     "confirmPassword": "确认密码",
     "passwordMismatch": "两次输入的密码不一致",
-    "registerSuccess": "注册成功，已自动登录"
+    "registerSuccess": "注册成功，已自动登录",
+    "rememberMe": "记住登录状态"
   },
   "nav": {
     "workflow": "工作流",

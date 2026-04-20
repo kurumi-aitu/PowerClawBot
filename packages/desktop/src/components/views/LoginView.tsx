@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Sparkles, User, Lock, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useT } from '@/context/LanguageContext';
+import { authService } from '@/services/auth';
 
 export default function LoginView() {
   const { login, register } = useAuth();
@@ -11,6 +12,7 @@ export default function LoginView() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(authService.getRememberMe());
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -41,7 +43,7 @@ export default function LoginView() {
         await register(username, password);
         setSuccess(t('auth.registerSuccess'));
       } else {
-        await login(username, password);
+        await login(username, password, rememberMe);
       }
     } catch (err: any) {
       setError(err.message || (isRegister ? t('auth.registerFailed') : t('auth.loginFailed')));
@@ -114,6 +116,22 @@ export default function LoginView() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 className="w-full bg-zinc-950/60 border border-zinc-800/80 rounded-xl py-3 pl-12 pr-4 text-sm focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20 transition-all text-zinc-200"
               />
+            </div>
+          )}
+
+          {!isRegister && (
+            <div className="flex items-center">
+              <label className="flex items-center cursor-pointer group">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-4 h-4 rounded border-zinc-700 bg-zinc-950/60 text-indigo-600 focus:ring-2 focus:ring-indigo-500/20 focus:ring-offset-0 cursor-pointer"
+                />
+                <span className="ml-2 text-sm text-zinc-400 group-hover:text-zinc-300 transition-colors">
+                  {t('auth.rememberMe')}
+                </span>
+              </label>
             </div>
           )}
 

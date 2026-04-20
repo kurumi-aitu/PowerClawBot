@@ -40,7 +40,8 @@
     "switchToLogin": "Already have an account? Login",
     "confirmPassword": "Confirm Password",
     "passwordMismatch": "Passwords do not match",
-    "registerSuccess": "Registration successful, logged in automatically"
+    "registerSuccess": "Registration successful, logged in automatically",
+    "rememberMe": "Remember me"
   },
   "nav": {
     "workflow": "Workflow",

@@ -11,13 +11,20 @@ export async function initApiClient() {
   const instance = await createStandardInstance(API_BASE_URL, {
     getToken: () => authService.getToken(),
     onUnauthorized: () => {
-      // Token 过期或无效，清除认证状态并刷新页面
+      // Token 过期或无效，清除认证状态
+      console.warn('[API] Token unauthorized, clearing auth');
       authService.clearAuth();
-      window.location.reload();
+
+      // 延迟刷新，避免在自动登录过程中立即清除
+      // 让用户看到错误信息
+      setTimeout(() => {
+        window.location.reload();
+      }, 1000);
     },
   });
 
   setApiInstance(instance);
+  console.log('[API] Client initialized with base URL:', API_BASE_URL);
 }
 
 // 应用启动时自动初始化
