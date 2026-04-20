@@ -22,7 +22,13 @@
     "close": "关闭窗口",
     "minimize": "最小化",
     "maximize": "最大化",
-    "restore": "还原"
+    "restore": "还原",
+    "refresh": "刷新",
+    "error": "操作失败",
+    "success": "操作成功",
+    "warning": "警告",
+    "saveFailed": "保存失败",
+    "saveSuccess": "保存成功"
   },
   "auth": {
     "welcomeTitle": "欢迎使用 力器 (PowerClawBot)",

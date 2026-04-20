@@ -39,6 +39,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '智能体管理', icon: 'User', requiresAuth: true }
     },
     {
+        path: '/agent-groups',
+        name: 'AgentGroups',
+        component: () => import('../views/AgentGroups/index.vue'),
+        meta: { title: '智能体组编排', icon: 'Collection', requiresAuth: true }
+    },
+    {
         path: '/skills',
         name: 'Skills',
         component: () => import('../views/Skills/index.vue'),

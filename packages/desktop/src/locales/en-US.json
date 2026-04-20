@@ -22,7 +22,13 @@
     "close": "Close Window",
     "minimize": "Minimize",
     "maximize": "Maximize",
-    "restore": "Restore"
+    "restore": "Restore",
+    "refresh": "Refresh",
+    "error": "Operation Failed",
+    "success": "Operation Successful",
+    "warning": "Warning",
+    "saveFailed": "Save Failed",
+    "saveSuccess": "Save Successful"
   },
   "auth": {
     "welcomeTitle": "Welcome to PowerClawBot",

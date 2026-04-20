@@ -1,6 +1,15 @@
-import React, { useState, KeyboardEvent } from 'react';
-import { Paperclip, Send, Loader2, Sparkles } from 'lucide-react';
+import React, { useState, useRef, useEffect, useCallback, KeyboardEvent } from 'react';
+import { Paperclip, Send, Loader2, Sparkles, AtSign, X, Bot, Users } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
+import { agentsApi, agentGroupsApi } from '@/services';
+import type { IAgent } from '@xyxandwxx/common';
+import type { AgentGroup } from '@xyxandwxx/common';
+
+interface MentionItem {
+  type: 'agent' | 'group';
+  name: string;
+  describe?: string;
+}
 
 interface ChatInputProps {
   onSend: (message: string) => void;
@@ -20,50 +29,334 @@ export default function ChatInput({
   size = 'large',
 }: ChatInputProps) {
   const [inputText, setInputText] = useState('');
+  const [mentions, setMentions] = useState<MentionItem[]>([]);
+  const [showMentionPanel, setShowMentionPanel] = useState(false);
+  const [mentionQuery, setMentionQuery] = useState('');
+  const [mentionStartIndex, setMentionStartIndex] = useState(-1);
+  const [agents, setAgents] = useState<IAgent[]>([]);
+  const [groups, setGroups] = useState<AgentGroup[]>([]);
+  const [selectedMentionIndex, setSelectedMentionIndex] = useState(0);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const mentionPanelRef = useRef<HTMLDivElement>(null);
   const t = useT();
 
-  const handleSend = () => {
-    if (!inputText.trim() || disabled || isLoading) return;
-    onSend(inputText);
-    setInputText('');
+  // 加载智能体和智能体组
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const [agentsRes, groupsRes] = await Promise.all([
+          agentsApi.getAll(),
+          agentGroupsApi.getAll(),
+        ]);
+        if (agentsRes.success && agentsRes.data) {
+          setAgents(agentsRes.data);
+        }
+        if (groupsRes.success && groupsRes.data) {
+          setGroups(groupsRes.data);
+        }
+      } catch (error) {
+        console.error('Failed to load agents/groups:', error);
+      }
+    };
+    loadData();
+  }, []);
+
+  // 自适应高度
+  const adjustTextareaHeight = useCallback(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    const newHeight = Math.min(textarea.scrollHeight, size === 'large' ? 192 : 128);
+    textarea.style.height = `${newHeight}px`;
+  }, [size]);
+
+  useEffect(() => {
+    adjustTextareaHeight();
+  }, [inputText, adjustTextareaHeight]);
+
+  // 过滤 mention 列表
+  const filteredItems = (() => {
+    const query = mentionQuery.toLowerCase();
+    const filteredAgents = agents
+      .filter(
+        (a) =>
+          a.name.toLowerCase().includes(query) ||
+          (a.describe && a.describe.toLowerCase().includes(query))
+      )
+      .map((a) => ({ type: 'agent' as const, name: a.name, describe: a.describe }));
+    const filteredGroups = groups
+      .filter(
+        (g) =>
+          g.name.toLowerCase().includes(query) ||
+          (g.describe && g.describe.toLowerCase().includes(query))
+      )
+      .map((g) => ({ type: 'group' as const, name: g.name, describe: g.describe }));
+    return [...filteredAgents, ...filteredGroups];
+  })();
+
+  // 处理输入变化，检测 @ 触发
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const value = e.target.value;
+    const cursorPos = e.target.selectionStart;
+    setInputText(value);
+
+    // 检测是否在输入 @mention
+    const textBeforeCursor = value.slice(0, cursorPos);
+    const lastAtIndex = textBeforeCursor.lastIndexOf('@');
+
+    if (lastAtIndex !== -1) {
+      const textAfterAt = textBeforeCursor.slice(lastAtIndex + 1);
+      // @ 后不能有空白字符才认为是 mention 输入中
+      if (!textAfterAt.includes(' ') && !textAfterAt.includes('\n')) {
+        setMentionQuery(textAfterAt);
+        setMentionStartIndex(lastAtIndex);
+        setShowMentionPanel(true);
+        setSelectedMentionIndex(0);
+        return;
+      }
+    }
+
+    setShowMentionPanel(false);
+    setMentionQuery('');
+    setMentionStartIndex(-1);
   };
 
-  const handleGenerateWorkflow = () => {
-    if (!inputText.trim() || disabled || isGenerating || !onGenerateWorkflow) return;
-    onGenerateWorkflow(inputText);
-    setInputText('');
+  // 选择 mention
+  const selectMention = (item: { type: 'agent' | 'group'; name: string }) => {
+    if (mentionStartIndex === -1) return;
+    const before = inputText.slice(0, mentionStartIndex);
+    const after = inputText.slice(mentionStartIndex + 1 + mentionQuery.length);
+    const mentionText = `@${item.type}:${item.name}`;
+    const newText = before + mentionText + ' ' + after;
+    setInputText(newText);
+    setMentions((prev) => [...prev, { type: item.type, name: item.name }]);
+    setShowMentionPanel(false);
+    setMentionQuery('');
+    setMentionStartIndex(-1);
+    // 聚焦并移动光标到插入位置后
+    setTimeout(() => {
+      const textarea = textareaRef.current;
+      if (textarea) {
+        const newCursorPos = before.length + mentionText.length + 1;
+        textarea.setSelectionRange(newCursorPos, newCursorPos);
+        textarea.focus();
+      }
+    }, 0);
   };
 
+  // 移除 mention
+  const removeMention = (index: number) => {
+    const mention = mentions[index];
+    const mentionText = `@${mention.type}:${mention.name}`;
+    setInputText((prev) => {
+      // 移除文本中的 mention 标记
+      const newText = prev.replace(mentionText, '').replace(/\s+/g, ' ').trim();
+      return newText;
+    });
+    setMentions((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  // 手动触发 mention 面板
+  const handleAtButtonClick = () => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const cursorPos = textarea.selectionStart || 0;
+    const newText = inputText.slice(0, cursorPos) + '@' + inputText.slice(cursorPos);
+    setInputText(newText);
+    setMentionQuery('');
+    setMentionStartIndex(cursorPos);
+    setShowMentionPanel(true);
+    setSelectedMentionIndex(0);
+    setTimeout(() => {
+      const pos = cursorPos + 1;
+      textarea.setSelectionRange(pos, pos);
+      textarea.focus();
+    }, 0);
+  };
+
+  // 键盘导航 mention 面板
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (showMentionPanel && filteredItems.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedMentionIndex((prev) => (prev + 1) % filteredItems.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedMentionIndex((prev) => (prev - 1 + filteredItems.length) % filteredItems.length);
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        selectMention(filteredItems[selectedMentionIndex]);
+        return;
+      }
+      if (e.key === 'Escape') {
+        setShowMentionPanel(false);
+        return;
+      }
+    }
+
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
     }
   };
 
+  const handleSend = () => {
+    if (!inputText.trim() || disabled || isLoading) return;
+    onSend(inputText);
+    setInputText('');
+    setMentions([]);
+    // 重置高度
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+    }
+  };
+
+  const handleGenerateWorkflow = () => {
+    if (!inputText.trim() || disabled || isGenerating || !onGenerateWorkflow) return;
+    onGenerateWorkflow(inputText);
+    setInputText('');
+    setMentions([]);
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+    }
+  };
+
+  // 当过滤结果变化时，确保选中索引不越界
+  useEffect(() => {
+    if (selectedMentionIndex >= filteredItems.length) {
+      setSelectedMentionIndex(0);
+    }
+  }, [filteredItems.length, selectedMentionIndex]);
+
+  // 点击外部关闭 mention 面板
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        mentionPanelRef.current &&
+        !mentionPanelRef.current.contains(e.target as Node) &&
+        textareaRef.current !== e.target
+      ) {
+        setShowMentionPanel(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   return (
     <div className="flex flex-col gap-2 w-full">
+      {/* 已选 Mention Tags */}
+      {mentions.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 px-1">
+          {mentions.map((m, i) => (
+            <span
+              key={`${m.type}-${m.name}-${i}`}
+              className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border ${
+                m.type === 'agent'
+                  ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
+                  : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+              }`}
+            >
+              {m.type === 'agent' ? (
+                <Bot className="w-3 h-3" />
+              ) : (
+                <Users className="w-3 h-3" />
+              )}
+              <span>{m.name}</span>
+              <button
+                onClick={() => removeMention(i)}
+                className="hover:text-white transition-colors ml-0.5"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
       <div
         className={`relative w-full ${
           size === 'large' ? 'bg-zinc-100 dark:bg-zinc-900/50' : 'bg-zinc-200 dark:bg-zinc-900'
         } border border-zinc-300 dark:border-zinc-800/80 rounded-2xl p-2 focus-within:border-indigo-400 dark:focus-within:border-indigo-500/50 focus-within:ring-1 focus-within:ring-indigo-500/20 transition-all shadow-xl shadow-black/20 backdrop-blur-md`}
       >
+        {/* Mention 选择面板 */}
+        {showMentionPanel && (
+          <div
+            ref={mentionPanelRef}
+            className="absolute bottom-full left-0 mb-2 w-72 max-h-64 overflow-y-auto bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl z-50 custom-scrollbar"
+          >
+            {filteredItems.length === 0 ? (
+              <div className="px-3 py-2 text-sm text-zinc-500">{t('common.search') || '搜索'}...</div>
+            ) : (
+              <div className="py-1">
+                {filteredItems.map((item, index) => (
+                  <button
+                    key={`${item.type}-${item.name}`}
+                    onClick={() => selectMention(item)}
+                    className={`w-full text-left px-3 py-2 flex items-center gap-2 transition-colors ${
+                      index === selectedMentionIndex
+                        ? 'bg-indigo-500/20 text-indigo-300'
+                        : 'text-zinc-300 hover:bg-zinc-800'
+                    }`}
+                  >
+                    {item.type === 'agent' ? (
+                      <Bot className="w-4 h-4 text-indigo-400 shrink-0" />
+                    ) : (
+                      <Users className="w-4 h-4 text-emerald-400 shrink-0" />
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium truncate">{item.name}</div>
+                      {item.describe && (
+                        <div className="text-xs text-zinc-500 truncate">{item.describe}</div>
+                      )}
+                    </div>
+                    <span
+                      className={`ml-auto text-[10px] px-1.5 py-0.5 rounded ${
+                        item.type === 'agent'
+                          ? 'bg-indigo-500/10 text-indigo-400'
+                          : 'bg-emerald-500/10 text-emerald-400'
+                      }`}
+                    >
+                      {item.type === 'agent' ? 'Agent' : 'Group'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="flex items-end gap-2">
+          <button
+            onClick={handleAtButtonClick}
+            className="p-3 text-zinc-400 dark:text-zinc-500 hover:text-indigo-500 dark:hover:text-indigo-400 transition-colors shrink-0"
+            title="@ 提及智能体或智能体组"
+          >
+            <AtSign className="w-5 h-5" />
+          </button>
+
           <button className="p-3 text-zinc-400 dark:text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors shrink-0">
             <Paperclip className="w-5 h-5" />
           </button>
 
           <textarea
+            ref={textareaRef}
             value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
+            onChange={handleInputChange}
             onKeyDown={handleKeyDown}
             placeholder={t('chat.placeholder')}
             disabled={disabled}
-            className={`flex-1 bg-transparent border-none focus:outline-none resize-none custom-scrollbar py-3 text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-600 ${
-              size === 'large'
-                ? 'text-lg min-h-[60px] max-h-48'
-                : 'text-sm min-h-[44px] max-h-32'
+            className={`flex-1 bg-transparent border-none focus:outline-none resize-none custom-scrollbar py-3 text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-600 overflow-y-auto ${
+              size === 'large' ? 'text-lg' : 'text-sm'
             }`}
+            style={{
+              minHeight: size === 'large' ? 60 : 44,
+              maxHeight: size === 'large' ? 192 : 128,
+            }}
             rows={1}
           />
 
