@@ -146,23 +146,41 @@ export default function CustomWindow() {
 }
 ```
 
-## 使用 Hook 进行自定义控制
+## 自定义窗口控制
 
-如果需要更灵活的控制，可以直接使用 `useWindowControls` Hook：
+如果需要完全自定义的控制，可以直接使用底层 API：
 
 ```tsx
-import { useWindowControls } from '@/hooks/useWindowControls';
+import { useState, useEffect } from 'react';
+import { getCurrentWindow } from '@/background/Window';
 
 function MyCustomControls() {
-  const { minimize, maximize, close, isMaximized } = useWindowControls();
+  const [window, setWindow] = useState(null);
+
+  useEffect(() => {
+    getCurrentWindow().then(setWindow);
+  }, []);
+
+  const handleMinimize = async () => {
+    if (!window) return;
+    await window.minimizeWindow();
+  };
+
+  const handleMaximize = async () => {
+    if (!window) return;
+    await window.maximizeWindow();
+  };
+
+  const handleClose = async () => {
+    if (!window) return;
+    await window.close();
+  };
 
   return (
     <div>
-      <button onClick={minimize}>最小化</button>
-      <button onClick={maximize}>
-        {isMaximized ? '还原' : '最大化'}
-      </button>
-      <button onClick={close}>关闭</button>
+      <button onClick={handleMinimize}>最小化</button>
+      <button onClick={handleMaximize}>最大化</button>
+      <button onClick={handleClose}>关闭</button>
     </div>
   );
 }
@@ -172,7 +190,7 @@ function MyCustomControls() {
 
 ### 底层 API
 
-组件使用了 `@/background/Window` 提供的窗口控制 API：
+组件直接使用 `@/background/Window` 提供的窗口控制 API：
 
 ```typescript
 import { getCurrentWindow } from '@/background/Window';
@@ -183,18 +201,21 @@ await window.maximizeWindow();  // 最大化/还原
 await window.close();            // 关闭
 ```
 
-### Hook 封装
+### 组件实现
 
-`useWindowControls` Hook 封装了窗口控制逻辑：
+组件内部直接调用 API，没有额外的抽象层：
 
 ```typescript
-export function useWindowControls() {
-  const minimize = async () => { /* ... */ };
-  const maximize = async () => { /* ... */ };
-  const close = async () => { /* ... */ };
-  
-  return { minimize, maximize, close, isMaximized };
-}
+const [window, setWindow] = useState<IMainWindow | null>(null);
+
+useEffect(() => {
+  getCurrentWindow().then(setWindow);
+}, []);
+
+const handleMinimize = async () => {
+  if (!window) return;
+  await window.minimizeWindow();
+};
 ```
 
 ## 注意事项
@@ -292,4 +313,4 @@ const win = new BrowserWindow({
 
 - [IWindow 接口文档](../../background/IWindow.ts)
 - [Window 实现文档](../../background/Window.ts)
-- [useWindowControls Hook](../../hooks/useWindowControls.ts)
+- [background README](../../background/README.MD)
