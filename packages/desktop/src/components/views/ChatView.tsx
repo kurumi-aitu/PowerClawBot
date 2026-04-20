@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useChat } from '@/context/ChatContext';
 import { useUser } from '@/context/UserContext';
 import { useT } from '@/context/LanguageContext';
@@ -8,6 +8,7 @@ import type { HistoryMessage } from '@/services';
 import ChatInput from '../chat/ChatInput';
 import MessageBubble from '../chat/MessageBubble';
 import AgentAvatar from '../chat/AgentAvatar';
+import AgentTabs from '../chat/AgentTabs';
 
 export default function ChatView() {
   const {
@@ -23,12 +24,15 @@ export default function ChatView() {
   const { user } = useUser();
   const t = useT();
   const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const [currentAgent, setCurrentAgent] = useState<string>('group-chat');
 
-  // 群聊模式：合并所有 agent 的消息并按时间排序
+  // 根据选中的智能体过滤消息
   const displayMessages = useMemo(() => {
     const allMsgs: HistoryMessage[] = [];
-    for (const agentName in messages) {
-      const agentMessages = messages[agentName];
+
+    // 如果选中特定智能体，只显示该智能体的消息
+    if (currentAgent !== 'group-chat') {
+      const agentMessages = messages[currentAgent] || [];
       allMsgs.push(
         ...agentMessages.filter(
           (msg) =>
@@ -43,6 +47,25 @@ export default function ChatView() {
             msg.content !== undefined
         )
       );
+    } else {
+      // 群聊模式：合并所有 agent 的消息
+      for (const agentName in messages) {
+        const agentMessages = messages[agentName];
+        allMsgs.push(
+          ...agentMessages.filter(
+            (msg) =>
+              (msg.role === MessageRole.Assistant ||
+                msg.role === MessageRole.User ||
+                msg.role === MessageRole.AskAgent ||
+                msg.role === MessageRole.AskUser ||
+                msg.role === MessageRole.UserAnswer ||
+                msg.role === MessageRole.ToolResult ||
+                msg.role === MessageRole.Command ||
+                msg.role === MessageRole.Option) &&
+              msg.content !== undefined
+          )
+        );
+      }
     }
 
     // 按消息 id 去重
@@ -57,7 +80,7 @@ export default function ChatView() {
 
     uniqueMsgs.sort((a, b) => a.timestamp - b.timestamp);
     return uniqueMsgs;
-  }, [messages]);
+  }, [messages, currentAgent]);
 
   // 自动滚动到底部
   useEffect(() => {
@@ -140,6 +163,13 @@ export default function ChatView() {
 
   return (
     <div className="flex-1 flex flex-col w-full relative">
+      {/* 智能体选项卡 */}
+      <AgentTabs
+        agents={agents}
+        currentAgent={currentAgent}
+        onSelectAgent={setCurrentAgent}
+      />
+
       {/* 连接错误提示 */}
       {connectionError && (
         <div className="mx-6 mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-center gap-2 text-sm text-red-700 dark:text-red-300">

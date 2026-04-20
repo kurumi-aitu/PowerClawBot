@@ -129,7 +129,7 @@ export default function MessageBubble({ message, senderName, showToolCalls = tru
               {toolCall.status === 'success' && <CheckCircle className="w-3.5 h-3.5 text-green-500" />}
               {toolCall.status === 'failed' && <XCircle className="w-3.5 h-3.5 text-red-500" />}
               <span>工具调用: {toolCall.toolName}</span>
-              <span className="ml-auto text-[10px] opacity-60">{formatTime(toolCall.timestamp)}</span>
+              <span className="ml-auto text-[10px] opacity-60">{formatTime(toolCall.timestamp!)}</span>
             </summary>
 
             <div className="mt-2 pt-2 border-t border-current/10 space-y-2">
