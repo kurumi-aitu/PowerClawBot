@@ -1,10 +1,10 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback, ReactNode } from 'react';
 import { useUser } from './UserContext';
 import { WebSocketTransport } from '@xyxandwxx/transport';
-import { getWebSocketConfig } from '../../../api-gateway/src/config/websocket';
-import { messagesApi } from '../../../api-gateway/src/api';
+import { getWebSocketConfig } from '@xyxandwxx/api-gateway/config/websocket';
+import { messagesApi } from '@/services';
 import { MessageRole } from '@xyxandwxx/common/enums';
-import type { HistoryMessage, Agent, SessionOverview } from '../../../api-gateway/src/types';
+import type { HistoryMessage, Agent, SessionOverview } from '@/services';
 
 // ==================== 类型定义 ====================
 

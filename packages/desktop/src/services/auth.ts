@@ -1,11 +1,12 @@
-import { usersApi } from '@xyxandwxx/api-gateway/api';
-import type { User, LoginRequest, RegisterRequest, TenantLoginRequest } from '@xyxandwxx/api-gateway/types';
+import { usersApi } from './index';
+import type { User, LoginRequest, RegisterRequest, TenantLoginRequest } from './index';
 import { secureStorage } from './storage';
 
-const TOKEN_KEY = 'power-claw-token';
-const REFRESH_TOKEN_KEY = 'power-claw-refresh-token';
-const USER_KEY = 'power-claw-user';
-const REMEMBER_ME_KEY = 'power-claw-remember-me';
+// 与 index.ts 保持一致的存储键
+const TOKEN_KEY = 'power_claw_access_token';
+const REFRESH_TOKEN_KEY = 'power_claw_refresh_token';
+const USER_KEY = 'power_claw_user_info';
+const REMEMBER_ME_KEY = 'power_claw_remember_me';
 
 export interface AuthData {
   user: User;

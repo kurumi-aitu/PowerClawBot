@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
-import { usersApi } from '../../../api-gateway/src/api';
-import { authService } from '../services/auth';
-import type { User, LoginRequest, RegisterRequest, TenantLoginRequest } from '../../../api-gateway/src/types';
+import { usersApi } from '@/services';
+import { authService } from '@/services/auth';
+import type { User, LoginRequest, RegisterRequest, TenantLoginRequest } from '@/services';
 
 // 使用 authService 的存储键，确保与全局保持一致
 const REMEMBER_LOGIN_KEY = 'power-claw-remember-me';
