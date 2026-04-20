@@ -79,8 +79,8 @@ export default function ChatView() {
 
   // 判断消息位置
   const getMessagePosition = (msg: HistoryMessage): 'left' | 'right' => {
-    // 用户消息：显示在右边
-    if (msg.role === MessageRole.User) {
+    // 用户消息和用户回答：显示在右边
+    if (msg.role === MessageRole.User || msg.role === MessageRole.UserAnswer) {
       return 'right';
     }
     // 其他消息（智能体、询问用户、工具结果等）：显示在左边
@@ -89,8 +89,8 @@ export default function ChatView() {
 
   // 判断消息是否应该居中显示
   const isCenteredMessage = (msg: HistoryMessage): boolean => {
-    // 只有用户回答消息居中显示
-    return msg.role === MessageRole.UserAnswer;
+    // 不需要居中显示任何消息
+    return false;
   };
 
   // 判断是否显示头像
