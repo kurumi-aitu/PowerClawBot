@@ -2,7 +2,7 @@ import { RequestAttribute, BaseController } from '@xyxandwxx/transport';
 import { dialog } from 'electron';
 import * as path from 'node:path';
 import { shell, app as electronApp } from 'electron';
-import { windowServices } from '../services/windowManagerService.js';
+import { windowServices } from '../services/windowManagerService';
 import fs from 'node:fs';
 
 /**
@@ -98,7 +98,7 @@ class SystemController extends BaseController {
 
     @RequestAttribute(SystemController.controllerName, 'createWindow')
     public createWindow(html : string, title : string, width?: number, height?: number) : number {
-        const win = windowServices.newWindow(html, title, width, height);
+        const win = windowServices.newWindow(html, title, width || 640, height || 480);
         return win.id;
     }
 

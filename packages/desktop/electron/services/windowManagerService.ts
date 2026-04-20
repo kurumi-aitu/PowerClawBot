@@ -1,5 +1,10 @@
 import { BrowserWindow } from 'electron';
 import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// ESM 模式下需要手动定义 __dirname
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 
 /**
@@ -31,11 +36,10 @@ class WindowService {
             title : title,
             webPreferences: {
                 contextIsolation: true,
-                nodeIntegration: true,
-                webSecurity: false,
-                sandbox: false,
-                allowRunningInsecureContent: true, // 允许加载不安全内容
-                preload : path.join(__dirname, '..', 'preload', 'preload.js'),
+                nodeIntegration: false,
+                webSecurity: true,
+                sandbox: false,  // 需要禁用 sandbox 以支持 preload 中的 node 模块
+                preload : path.join(__dirname, 'preload', 'preload.js'),
             },
             ...args,
         });
@@ -56,11 +60,11 @@ class WindowService {
 
         // 加载本地开发服务器或打包后的 dist 文件
         if (process.env.VITE_DEV_SERVER_URL) {
-            win.loadURL(process.env.VITE_DEV_SERVER_URL)
+            win.loadURL(indexHtml)
             // 开发环境打开开发者工具
             win.webContents.openDevTools()
         } else {
-            win.loadFile(path.resolve(__dirname, '../dist/index.html'))
+            win.loadFile(indexHtml); // path.resolve(__dirname, '../dist/index.html'))
         }
 
         // 窗口关闭
@@ -82,7 +86,7 @@ class WindowService {
      */
     public getWindow(id : number) : BrowserWindow | undefined {
         if(this.windows.has(id)) {
-            return this.windows.get(id).window;
+            return this.windows.get(id)!.window;
         }
         if(this.mainWindow && this.mainWindow.id === id) {
             return this.mainWindow;

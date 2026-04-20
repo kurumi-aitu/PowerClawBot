@@ -30,15 +30,15 @@ export function getApiInstance(): AxiosInstance {
  * @param onUnauthorized 401 时的回调
  * @returns axios 实例
  */
-export function createStandardInstance(
+export async function createStandardInstance(
     baseURL: string,
     options?: {
         getToken?: () => string | null;
         onUnauthorized?: () => void;
     }
-): AxiosInstance {
-    // 使用动态导入避免在 Node 环境中直接 require axios
-    const axios = require('axios');
+): Promise<AxiosInstance> {
+    // 动态导入 axios 以支持浏览器环境
+    const axios = (await import('axios')).default;
 
     const instance: AxiosInstance = axios.create({
         baseURL,

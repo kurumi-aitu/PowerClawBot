@@ -7,8 +7,8 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000
  * 初始化 API Gateway 客户端
  * 配置 axios 实例：自动附加 Token、统一处理 401
  */
-export function initApiClient() {
-  const instance = createStandardInstance(API_BASE_URL, {
+export async function initApiClient() {
+  const instance = await createStandardInstance(API_BASE_URL, {
     getToken: () => authService.getToken(),
     onUnauthorized: () => {
       // Token 过期或无效，清除认证状态并刷新页面
@@ -21,4 +21,6 @@ export function initApiClient() {
 }
 
 // 应用启动时自动初始化
-initApiClient();
+initApiClient().catch(err => {
+  console.error('Failed to initialize API client:', err);
+});

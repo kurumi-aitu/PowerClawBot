@@ -1,6 +1,6 @@
 import { RequestAttribute, BaseController } from '@xyxandwxx/transport';
-import { windowServices } from '../services/windowManagerService.js';
-import { transport } from '../transports/mainTransport.js';
+import { windowServices } from '../services/windowManagerService';
+import { transport } from '../transports/mainTransport';
 /**
  * 主要控制器
  */
@@ -107,7 +107,7 @@ class WindowController extends BaseController {
     @RequestAttribute(WindowController.controllerName, 'setPosition')
     public setPosition(winId : number,  x : number, y : number, anim ? : boolean){
         var win = windowServices.getWindow(winId);
-        win.setPosition(x, y, anim || true);
+        win!.setPosition(x, y, anim || true);
     }
 
     /**
@@ -117,7 +117,7 @@ class WindowController extends BaseController {
     @RequestAttribute(WindowController.controllerName, 'setSize')
     public setSize(winId : number,  width : number, height : number, anim ? : boolean){
         var win = windowServices.getWindow(winId);
-        win.setSize(width, height, anim || true)
+        win!.setSize(width, height, anim || true)
     }
 
     /**
@@ -127,7 +127,7 @@ class WindowController extends BaseController {
     @RequestAttribute(WindowController.controllerName, 'setContentSize')
     public setContentSize(winId : number,  width : number, height : number, anim ? : boolean){
         var win = windowServices.getWindow(winId);
-        win.setContentSize(width, height, anim || true)
+        win!.setContentSize(width, height, anim || true)
     }
 
     /**
@@ -137,7 +137,7 @@ class WindowController extends BaseController {
     @RequestAttribute(WindowController.controllerName, 'setTitle')
     public setTitle(winId : number, title : string){
         const win = windowServices.getWindow(winId);
-        win.setTitle(title);
+        win!.setTitle(title);
     }
     /**
      * 是否显示
@@ -221,8 +221,8 @@ class WindowController extends BaseController {
      * @param containsMain 是否包含主窗口
      */
     @RequestAttribute(WindowController.controllerName, 'closeAllWindows')
-    public closeAllWindows(containsMain : boolean) {
-        windowServices.closeAllWindows(containsMain);
+    public closeAllWindows() {
+        windowServices.closeAllWindows();
     }
 }
 

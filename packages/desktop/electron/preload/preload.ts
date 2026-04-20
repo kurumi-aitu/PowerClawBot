@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, IpcRendererEvent } from 'electron';
+import * as trans from '@xyxandwxx/transport';
 
 class ClientWindowController extends trans.BaseController {
 	/**
@@ -8,7 +9,7 @@ class ClientWindowController extends trans.BaseController {
 	/**
 	 * 更新事件
 	 */
-	public onUpdateEvent : (data : any) => void;
+	public onUpdateEvent : (data : any) => void = () => {};
 
 	constructor() {
 		super(ClientWindowController.controllerName);
@@ -82,12 +83,12 @@ const api = {
     registerHandleMethod : (method : string, callback : Function) => {
         globalTransport.registerHandleMethod(method, callback);
     },
-    registerHandle : (path : string, params : ParamData[], listener : (...funcArgs) => void) => {
+    registerHandle : (path : string, params : trans.ParamData[], listener : (...funcArgs : any[]) => void) => {
         globalTransport.registerHandleByFuncData({
             path : path,
             params : params,
             _this : undefined,
-            method : (...args) => {
+            method : (...args : any[]) => {
                 listener(...args);
             }
         });

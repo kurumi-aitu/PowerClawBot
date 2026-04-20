@@ -1,5 +1,6 @@
 import { ipcMain, IpcMainInvokeEvent } from 'electron';
-import { windowServices } from '../services/windowManagerService.js';
+import { ITransport, TransportMiddler } from '@xyxandwxx/transport';
+import { windowServices } from '../services/windowManagerService';
 
 /**
  * 创建成功的返回值
@@ -61,7 +62,7 @@ export class MainTransport extends ITransport {
                     // 获取当前的窗口id
                     if(json.method == 'window/selfWindowId') {
                         const win = windowServices.findWindowByWebContent(ev.sender);
-                        ev.sender.send('main-message', JSON.stringify(createSuccessResponse(json, win.id)));
+                        ev.sender.send('main-message', JSON.stringify(createSuccessResponse(json, win!.id)));
                     } else {
                         thaz.messages.set(json.id, ev.sender);
                         event(data);
