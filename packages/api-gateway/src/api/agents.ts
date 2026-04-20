@@ -21,7 +21,19 @@ export const agentsApi = {
 
     // 禁用/启用智能体
     disable: (name: string, disabled: boolean) =>
-        getApiInstance().post<any, ApiResponse>(`/agents/${name}/disable`, { disabled })
+        getApiInstance().post<any, ApiResponse>(`/agents/${name}/disable`, { disabled }),
+
+    // 批量禁用/启用智能体
+    batchDisable: (names: string[], disabled: boolean) =>
+        getApiInstance().post<any, ApiResponse>('/agents/batch/disable', { names, disabled }),
+
+    // 批量删除智能体
+    batchDelete: (names: string[]) =>
+        getApiInstance().post<any, ApiResponse>('/agents/batch/delete', { names }),
+
+    // 克隆智能体
+    clone: (name: string, newName: string) =>
+        getApiInstance().post<any, ApiResponse<IAgent>>(`/agents/${name}/clone`, { newName })
 };
 
 // 智能体组相关 API
@@ -33,12 +45,24 @@ export const agentGroupsApi = {
     create: (name: string, describe?: string, entryAgent?: string) =>
         getApiInstance().post<any, ApiResponse<AgentGroup>>('/agents/groups/create', { name, describe, entryAgent }),
 
-    // 更新组信息
+    // 更新组信息（全量更新）
     update: (name: string, data: Partial<Pick<AgentGroup, 'name' | 'describe' | 'entryAgent'>>) =>
         getApiInstance().put<any, ApiResponse<AgentGroup>>(`/agents/groups/${name}`, data),
 
+    // 更新组描述
+    updateDescription: (name: string, describe: string) =>
+        getApiInstance().patch<any, ApiResponse<AgentGroup>>(`/agents/groups/${name}/description`, { describe }),
+
+    // 更新入口智能体
+    updateEntryAgent: (name: string, entryAgent: string) =>
+        getApiInstance().patch<any, ApiResponse<AgentGroup>>(`/agents/groups/${name}/entry-agent`, { entryAgent }),
+
     // 删除组
     delete: (name: string) => getApiInstance().delete<any, ApiResponse>(`/agents/groups/${name}`),
+
+    // 批量删除组
+    batchDelete: (names: string[]) =>
+        getApiInstance().post<any, ApiResponse>('/agents/groups/batch/delete', { names }),
 
     // 重命名组
     rename: (name: string, newName: string) =>

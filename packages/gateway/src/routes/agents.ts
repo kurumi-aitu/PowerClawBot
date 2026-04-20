@@ -229,6 +229,172 @@ router.post('/:name/disable', async (req: Request, res: Response) => {
     }
 });
 
+/**
+ * 批量禁用/启用智能体
+ */
+router.post('/batch/disable', async (req: Request, res: Response) => {
+    try {
+        const { names, disabled } = req.body;
+
+        if (!Array.isArray(names) || names.length === 0) {
+            res.status(400).json({
+                success: false,
+                error: 'names must be a non-empty array'
+            });
+            return;
+        }
+
+        if (typeof disabled !== 'boolean') {
+            res.status(400).json({
+                success: false,
+                error: 'disabled field must be a boolean'
+            });
+            return;
+        }
+
+        const results = [];
+        const errors = [];
+
+        for (const name of names) {
+            try {
+                if (disabled) {
+                    await agentManager?.disableAgent(name);
+                } else {
+                    await agentManager?.enableAgent(name);
+                }
+                results.push({ name, success: true });
+            } catch (error: any) {
+                errors.push({ name, error: error.message });
+            }
+        }
+
+        res.json({
+            success: errors.length === 0,
+            message: `${results.length} agents ${disabled ? 'disabled' : 'enabled'} successfully`,
+            data: {
+                succeeded: results,
+                failed: errors
+            }
+        });
+    } catch (error) {
+        logger?.error('[AgentsRoute] Error batch toggling agents:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to batch toggle agents'
+        });
+    }
+});
+
+/**
+ * 批量删除智能体
+ */
+router.post('/batch/delete', async (req: Request, res: Response) => {
+    try {
+        const { names } = req.body;
+
+        if (!Array.isArray(names) || names.length === 0) {
+            res.status(400).json({
+                success: false,
+                error: 'names must be a non-empty array'
+            });
+            return;
+        }
+
+        const results = [];
+        const errors = [];
+
+        for (const name of names) {
+            try {
+                await agentManager?.deleteAgent(name);
+                results.push({ name, success: true });
+            } catch (error: any) {
+                errors.push({ name, error: error.message });
+            }
+        }
+
+        res.json({
+            success: errors.length === 0,
+            message: `${results.length} agents deleted successfully`,
+            data: {
+                succeeded: results,
+                failed: errors
+            }
+        });
+    } catch (error) {
+        logger?.error('[AgentsRoute] Error batch deleting agents:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to batch delete agents'
+        });
+    }
+});
+
+/**
+ * 克隆智能体
+ */
+router.post('/:name/clone', async (req: Request, res: Response) => {
+    try {
+        const { name } = req.params;
+        const { newName } = req.body;
+
+        if (!newName || typeof newName !== 'string') {
+            res.status(400).json({
+                success: false,
+                error: 'newName is required'
+            });
+            return;
+        }
+
+        // 获取源智能体
+        const sourceAgent = await agentManager?.getAgent(name as string);
+        if (!sourceAgent) {
+            res.status(404).json({
+                success: false,
+                error: 'Source agent not found'
+            });
+            return;
+        }
+
+        // 创建克隆
+        const clonedAgent: IAgent = {
+            ...sourceAgent,
+            name: newName,
+            describe: `${sourceAgent.describe} (克隆)`
+        };
+
+        const createdAgent = await agentManager?.createAgent(clonedAgent);
+
+        res.status(201).json({
+            success: true,
+            message: 'Agent cloned successfully',
+            data: createdAgent
+        });
+    } catch (error: any) {
+        logger?.error('[AgentsRoute] Error cloning agent:', error);
+
+        if (error?.message?.includes('已存在')) {
+            res.status(409).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        if (error?.message?.includes('not found')) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        res.status(500).json({
+            success: false,
+            error: 'Failed to clone agent'
+        });
+    }
+});
+
 // ============ 智能体组相关接口 ============
 
 /**
@@ -290,7 +456,7 @@ router.post('/groups/create', async (req: Request, res: Response) => {
 });
 
 /**
- * 更新智能体组信息
+ * 更新智能体组信息（全量更新）
  */
 router.put('/groups/:name', async (req: Request, res: Response) => {
     try {
@@ -335,6 +501,98 @@ router.put('/groups/:name', async (req: Request, res: Response) => {
 });
 
 /**
+ * 更新组描述（部分更新）
+ */
+router.patch('/groups/:name/description', async (req: Request, res: Response) => {
+    try {
+        const { name } = req.params;
+        const { describe } = req.body;
+
+        if (typeof describe !== 'string') {
+            res.status(400).json({
+                success: false,
+                error: 'Description must be a string'
+            });
+            return;
+        }
+
+        const group = await agentManager?.updateGroup(name as string, { describe });
+
+        res.json({
+            success: true,
+            message: 'Group description updated successfully',
+            data: group
+        });
+    } catch (error: any) {
+        logger?.error('[AgentsRoute] Error updating group description:', error);
+
+        if (error?.message?.includes('not found')) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        res.status(500).json({
+            success: false,
+            error: 'Failed to update group description'
+        });
+    }
+});
+
+/**
+ * 更新入口智能体（部分更新）
+ */
+router.patch('/groups/:name/entry-agent', async (req: Request, res: Response) => {
+    try {
+        const { name } = req.params;
+        const { entryAgent } = req.body;
+
+        if (!entryAgent || typeof entryAgent !== 'string') {
+            res.status(400).json({
+                success: false,
+                error: 'Entry agent is required and must be a string'
+            });
+            return;
+        }
+
+        // 验证入口智能体是否存在
+        const agent = await agentManager?.getAgent(entryAgent);
+        if (!agent) {
+            res.status(404).json({
+                success: false,
+                error: `Entry agent '${entryAgent}' not found`
+            });
+            return;
+        }
+
+        const group = await agentManager?.updateGroup(name as string, { entryAgent });
+
+        res.json({
+            success: true,
+            message: 'Entry agent updated successfully',
+            data: group
+        });
+    } catch (error: any) {
+        logger?.error('[AgentsRoute] Error updating entry agent:', error);
+
+        if (error?.message?.includes('not found')) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        res.status(500).json({
+            success: false,
+            error: 'Failed to update entry agent'
+        });
+    }
+});
+
+/**
  * 删除智能体组
  */
 router.delete('/groups/:name', async (req: Request, res: Response) => {
@@ -361,6 +619,50 @@ router.delete('/groups/:name', async (req: Request, res: Response) => {
         res.status(500).json({
             success: false,
             error: 'Failed to delete group'
+        });
+    }
+});
+
+/**
+ * 批量删除智能体组
+ */
+router.post('/groups/batch/delete', async (req: Request, res: Response) => {
+    try {
+        const { names } = req.body;
+
+        if (!Array.isArray(names) || names.length === 0) {
+            res.status(400).json({
+                success: false,
+                error: 'names must be a non-empty array'
+            });
+            return;
+        }
+
+        const results = [];
+        const errors = [];
+
+        for (const name of names) {
+            try {
+                await agentManager?.deleteGroup(name);
+                results.push({ name, success: true });
+            } catch (error: any) {
+                errors.push({ name, error: error.message });
+            }
+        }
+
+        res.json({
+            success: errors.length === 0,
+            message: `${results.length} groups deleted successfully`,
+            data: {
+                succeeded: results,
+                failed: errors
+            }
+        });
+    } catch (error) {
+        logger?.error('[AgentsRoute] Error batch deleting groups:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to batch delete groups'
         });
     }
 });
