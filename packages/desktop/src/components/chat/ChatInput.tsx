@@ -472,7 +472,7 @@ export default function ChatInput({
               size === 'large' ? 'text-lg' : 'text-sm'
             }`}
             style={{
-              minHeight: size === 'large' ? 60 : 44,
+              minHeight: size === 'large' ? 44 : 36,
               maxHeight: size === 'large' ? 192 : 128,
             }}
             rows={1}

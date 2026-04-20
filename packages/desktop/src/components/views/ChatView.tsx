@@ -139,7 +139,7 @@ export default function ChatView() {
   const hasMessages = displayMessages.length > 0;
 
   return (
-    <div className="flex-1 flex flex-col max-w-6xl mx-auto w-full relative">
+    <div className="flex-1 flex flex-col w-full relative">
       {/* 连接错误提示 */}
       {connectionError && (
         <div className="mx-6 mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-center gap-2 text-sm text-red-700 dark:text-red-300">
@@ -234,7 +234,7 @@ export default function ChatView() {
       </div>
 
       {/* 输入框 */}
-      <div className="px-6 pb-6">
+      <div className="px-6 pb-6 max-w-5xl mx-auto w-full">
         <ChatInput
           onSend={handleSend}
           onGenerateWorkflow={handleGenerateWorkflow}
