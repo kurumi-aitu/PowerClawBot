@@ -62,7 +62,7 @@ export default function SideNavigation() {
   return (
     <div
       className={`flex flex-col h-full bg-zinc-950/80 border-r border-zinc-800/50 transition-all duration-300 ease-in-out shrink-0 ${
-        isNavOpen ? 'w-64' : 'w-0 opacity-0 overflow-hidden border-r-0'
+        isNavOpen ? 'w-auto' : 'w-0 opacity-0 overflow-hidden border-r-0'
       }`}
     >
       <div className="flex-1 py-4 px-3 flex flex-col gap-6 overflow-y-auto custom-scrollbar">

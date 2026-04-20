@@ -34,6 +34,7 @@ class WindowService {
         const win = new BrowserWindow({
             width, height,
             title : title,
+            autoHideMenuBar: true,  // 自动隐藏菜单栏（按 Alt 可显示）
             webPreferences: {
                 contextIsolation: true,
                 nodeIntegration: false,
@@ -66,6 +67,9 @@ class WindowService {
         } else {
             win.loadFile(indexHtml); // path.resolve(__dirname, '../dist/index.html'))
         }
+
+        // 完全移除菜单栏
+        win.setMenuBarVisibility(false);
 
         // 窗口关闭
         win.on('closed', () => {
