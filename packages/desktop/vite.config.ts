@@ -94,10 +94,7 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
-      '@xyxandwxx/api-gateway/client': path.resolve(__dirname, '../api-gateway/dist/client.js'),
-      '@xyxandwxx/api-gateway/api': path.resolve(__dirname, '../api-gateway/dist/api/index.js'),
-      '@xyxandwxx/api-gateway/types': path.resolve(__dirname, '../api-gateway/dist/types/index.js'),
+      '@': path.resolve(__dirname, './src')
     },
   },
 })
