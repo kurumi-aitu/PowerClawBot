@@ -1,29 +1,56 @@
 import React, { useState } from 'react';
-import { Sparkles, User, Lock } from 'lucide-react';
+import { Sparkles, User, Lock, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useT } from '@/context/LanguageContext';
 
 export default function LoginView() {
-  const { login } = useAuth();
+  const { login, register } = useAuth();
   const t = useT();
+  const [isRegister, setIsRegister] = useState(false);
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const resetForm = () => {
+    setError('');
+    setSuccess('');
+    setPassword('');
+    setConfirmPassword('');
+  };
+
+  const handleSwitchMode = () => {
+    setIsRegister(!isRegister);
+    resetForm();
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSuccess('');
     setIsLoading(true);
 
     try {
-      await login(username, password);
+      if (isRegister) {
+        if (password !== confirmPassword) {
+          throw new Error(t('auth.passwordMismatch'));
+        }
+        await register(username, password);
+        setSuccess(t('auth.registerSuccess'));
+      } else {
+        await login(username, password);
+      }
     } catch (err: any) {
-      setError(err.message || t('auth.loginFailed'));
+      setError(err.message || (isRegister ? t('auth.registerFailed') : t('auth.loginFailed')));
     } finally {
       setIsLoading(false);
     }
   };
+
+  const canSubmit = username && password && (!isRegister || confirmPassword);
 
   return (
     <div
@@ -47,7 +74,7 @@ export default function LoginView() {
           {t('auth.welcomeSubtitle')}
         </p>
 
-        <form onSubmit={handleLogin} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-5">
           <div className="relative flex items-center">
             <User className="absolute left-4 w-4 h-4 text-zinc-500" />
             <input
@@ -62,13 +89,33 @@ export default function LoginView() {
           <div className="relative flex items-center">
             <Lock className="absolute left-4 w-4 h-4 text-zinc-500" />
             <input
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               placeholder={t('auth.password')}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-zinc-950/60 border border-zinc-800/80 rounded-xl py-3 pl-12 pr-4 text-sm focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20 transition-all text-zinc-200"
+              className="w-full bg-zinc-950/60 border border-zinc-800/80 rounded-xl py-3 pl-12 pr-10 text-sm focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20 transition-all text-zinc-200"
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3 text-zinc-500 hover:text-zinc-300 transition-colors"
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
           </div>
+
+          {isRegister && (
+            <div className="relative flex items-center">
+              <Lock className="absolute left-4 w-4 h-4 text-zinc-500" />
+              <input
+                type={showPassword ? 'text' : 'password'}
+                placeholder={t('auth.confirmPassword')}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="w-full bg-zinc-950/60 border border-zinc-800/80 rounded-xl py-3 pl-12 pr-4 text-sm focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20 transition-all text-zinc-200"
+              />
+            </div>
+          )}
 
           {error && (
             <div className="text-red-400 text-sm text-center bg-red-500/10 border border-red-500/20 rounded-lg py-2">
@@ -76,13 +123,35 @@ export default function LoginView() {
             </div>
           )}
 
+          {success && (
+            <div className="text-emerald-400 text-sm text-center bg-emerald-500/10 border border-emerald-500/20 rounded-lg py-2">
+              {success}
+            </div>
+          )}
+
           <button
             type="submit"
-            disabled={isLoading || !username || !password}
+            disabled={isLoading || !canSubmit}
             className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-3 rounded-xl transition-all shadow-lg shadow-indigo-900/20 mt-4 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isLoading ? t('auth.loggingIn') : t('auth.loginButton')}
+            {isLoading
+              ? isRegister
+                ? t('auth.registering')
+                : t('auth.loggingIn')
+              : isRegister
+                ? t('auth.registerButton')
+                : t('auth.loginButton')}
           </button>
+
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={handleSwitchMode}
+              className="text-sm text-zinc-500 hover:text-indigo-400 transition-colors"
+            >
+              {isRegister ? t('auth.switchToLogin') : t('auth.switchToRegister')}
+            </button>
+          </div>
         </form>
       </div>
     </div>

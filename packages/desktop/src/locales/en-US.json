@@ -29,10 +29,18 @@
     "username": "Username",
     "password": "Password",
     "loginButton": "Enter Workstation",
+    "registerButton": "Register Account",
     "loggingIn": "Logging in...",
+    "registering": "Registering...",
     "loginFailed": "Login failed",
+    "registerFailed": "Registration failed",
     "tenantLogin": "Tenant Login",
-    "logoutConfirm": "Are you sure you want to logout?"
+    "logoutConfirm": "Are you sure you want to logout?",
+    "switchToRegister": "No account? Register",
+    "switchToLogin": "Already have an account? Login",
+    "confirmPassword": "Confirm Password",
+    "passwordMismatch": "Passwords do not match",
+    "registerSuccess": "Registration successful, logged in automatically"
   },
   "nav": {
     "workflow": "Workflow",

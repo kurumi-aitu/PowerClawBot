@@ -121,7 +121,8 @@
       "Bash(pnpm:*)",
       "Bash(git stash:*)",
       "Bash(git restore:*)",
-      "Bash(mkdir:*)"
+      "Bash(mkdir:*)",
+      "Bash(npx vite:*)"
     ]
   }
 }

@@ -1,15 +1,15 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { authService } from '@/services/auth';
-import { apiService } from '@/services/api';
-import type { User, LoginResponse } from '@/types';
+import type { User, LoginRequest, RegisterRequest, TenantLoginRequest } from '@xyxandwxx/api-gateway/types';
 
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (username: string, password: string) => Promise<void>;
+  register: (username: string, password: string, role?: 'admin' | 'user' | 'tenant') => Promise<void>;
   tenantLogin: (tenantName: string, tenantSecret: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -27,7 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (savedUser && token) {
         try {
           // 验证 token 是否仍然有效
-          await apiService.getCurrentUser();
+          await authService.fetchCurrentUser();
           setUser(savedUser);
         } catch (error) {
           // Token 无效，清除认证信息
@@ -42,35 +42,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (username: string, password: string) => {
-    try {
-      const response: LoginResponse = await apiService.login(username, password);
-      if (response.success) {
-        authService.saveAuth(response.data);
-        setUser(response.data.user);
-      } else {
-        throw new Error(response.message || 'Login failed');
-      }
-    } catch (error) {
-      throw error;
-    }
+    const data: LoginRequest = { username, password };
+    const result = await authService.login(data);
+    setUser(result.user);
+  };
+
+  const register = async (username: string, password: string, role?: 'admin' | 'user' | 'tenant') => {
+    const data: RegisterRequest = { username, password, role };
+    const result = await authService.register(data);
+    setUser(result.user);
   };
 
   const tenantLogin = async (tenantName: string, tenantSecret: string) => {
-    try {
-      const response: LoginResponse = await apiService.tenantLogin(tenantName, tenantSecret);
-      if (response.success) {
-        authService.saveAuth(response.data);
-        setUser(response.data.user);
-      } else {
-        throw new Error(response.message || 'Tenant login failed');
-      }
-    } catch (error) {
-      throw error;
-    }
+    const data: TenantLoginRequest = { tenantName, tenantSecret };
+    const result = await authService.tenantLogin(data);
+    setUser(result.user);
   };
 
-  const logout = () => {
-    authService.clearAuth();
+  const logout = async () => {
+    await authService.logout();
     setUser(null);
   };
 
@@ -79,6 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isAuthenticated: !!user,
     isLoading,
     login,
+    register,
     tenantLogin,
     logout,
   };

@@ -1,5 +1,13 @@
+import {
+  agentsApi,
+  skillsApi,
+  toolsApi,
+  messagesApi,
+  configApi,
+  modelsApi,
+} from '@xyxandwxx/api-gateway/api';
 import { authService } from './auth';
-import type { LoginResponse, Agent, Skill, Tool } from '@/types';
+import type { Agent, Skill, Tool } from '@/types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
 
@@ -15,15 +23,15 @@ export class ApiService {
     return ApiService.instance;
   }
 
-  // 通用请求方法
+  // 通用请求方法（用于 api-gateway 未覆盖的接口）
   private async request<T>(
     endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
     const token = authService.getToken();
-    const headers: HeadersInit = {
+    const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      ...options.headers,
+      ...(options.headers as Record<string, string> || {}),
     };
 
     if (token) {
@@ -45,65 +53,40 @@ export class ApiService {
     return response.json();
   }
 
-  // 认证相关
-  async login(username: string, password: string): Promise<LoginResponse> {
-    return this.request<LoginResponse>('/users/login', {
-      method: 'POST',
-      body: JSON.stringify({ username, password }),
-    });
-  }
-
-  async tenantLogin(tenantName: string, tenantSecret: string): Promise<LoginResponse> {
-    return this.request<LoginResponse>('/users/tenant-login', {
-      method: 'POST',
-      body: JSON.stringify({ tenantName, tenantSecret }),
-    });
-  }
-
-  async getCurrentUser() {
-    return this.request('/users/me');
-  }
-
   // 智能体相关
   async getAgents(): Promise<{ success: boolean; data: Agent[] }> {
-    return this.request('/agents');
+    return agentsApi.getAll() as unknown as Promise<{ success: boolean; data: Agent[] }>;
   }
 
   async createAgent(agent: Agent): Promise<{ success: boolean; data: Agent }> {
-    return this.request('/agents', {
-      method: 'POST',
-      body: JSON.stringify(agent),
-    });
+    return agentsApi.create(agent as any) as unknown as Promise<{ success: boolean; data: Agent }>;
   }
 
   async updateAgent(id: string, agent: Partial<Agent>): Promise<{ success: boolean; data: Agent }> {
-    return this.request(`/agents/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(agent),
-    });
+    return agentsApi.update(id, agent as any) as unknown as Promise<{ success: boolean; data: Agent }>;
   }
 
   // 技能相关
   async getSkills(): Promise<{ success: boolean; data: Skill[] }> {
-    return this.request('/skills');
+    return skillsApi.getAll() as unknown as Promise<{ success: boolean; data: Skill[] }>;
   }
 
   async createSkill(skill: Skill): Promise<{ success: boolean; data: Skill }> {
-    return this.request('/skills', {
-      method: 'POST',
-      body: JSON.stringify(skill),
-    });
+    return skillsApi.create(skill as any) as unknown as Promise<{ success: boolean; data: Skill }>;
   }
 
   // 工具相关
   async getTools(): Promise<{ success: boolean; data: Tool[] }> {
-    return this.request('/tools');
+    return toolsApi.getAll() as unknown as Promise<{ success: boolean; data: Tool[] }>;
   }
 
-  // 消息相关
+  // 消息相关（api-gateway 中 getMessages 需要 sessionId）
   async getMessages(sessionId?: string) {
-    const endpoint = sessionId ? `/messages?sessionId=${sessionId}` : '/messages';
-    return this.request(endpoint);
+    if (sessionId) {
+      return messagesApi.getMessages(sessionId);
+    }
+    // 无 sessionId 时走通用请求
+    return this.request('/messages');
   }
 
   async sendMessage(message: string, sessionId?: string) {
@@ -115,28 +98,16 @@ export class ApiService {
 
   // 配置相关
   async getConfig() {
-    return this.request('/config');
+    return configApi.get();
   }
 
   async updateConfig(config: Record<string, any>) {
-    return this.request('/config', {
-      method: 'PUT',
-      body: JSON.stringify(config),
-    });
+    return configApi.update(config as any);
   }
 
   // 模型相关
   async getModels() {
-    return this.request('/models');
-  }
-
-  // 日志相关
-  async getLogs(limit?: number, offset?: number) {
-    const params = new URLSearchParams();
-    if (limit) params.append('limit', limit.toString());
-    if (offset) params.append('offset', offset.toString());
-    const query = params.toString() ? `?${params.toString()}` : '';
-    return this.request(`/logs${query}`);
+    return modelsApi.getAll();
   }
 
   // 会话相关
@@ -149,6 +120,15 @@ export class ApiService {
       method: 'POST',
       body: JSON.stringify({ name }),
     });
+  }
+
+  // 日志相关
+  async getLogs(limit?: number, offset?: number) {
+    const params = new URLSearchParams();
+    if (limit) params.append('limit', limit.toString());
+    if (offset) params.append('offset', offset.toString());
+    const query = params.toString() ? `?${params.toString()}` : '';
+    return this.request(`/logs${query}`);
   }
 
   // 健康检查

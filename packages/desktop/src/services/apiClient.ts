@@ -1,0 +1,24 @@
+import { createStandardInstance, setApiInstance } from '@xyxandwxx/api-gateway/client';
+import { authService } from './auth';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+
+/**
+ * 初始化 API Gateway 客户端
+ * 配置 axios 实例：自动附加 Token、统一处理 401
+ */
+export function initApiClient() {
+  const instance = createStandardInstance(API_BASE_URL, {
+    getToken: () => authService.getToken(),
+    onUnauthorized: () => {
+      // Token 过期或无效，清除认证状态并刷新页面
+      authService.clearAuth();
+      window.location.reload();
+    },
+  });
+
+  setApiInstance(instance);
+}
+
+// 应用启动时自动初始化
+initApiClient();

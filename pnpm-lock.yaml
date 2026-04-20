@@ -276,9 +276,21 @@ importers:
 
   packages/desktop:
     dependencies:
+      '@xyxandwxx/api-gateway':
+        specifier: workspace:*
+        version: link:../api-gateway
+      '@xyxandwxx/autofac':
+        specifier: ^0.0.2
+        version: 0.0.2
       '@xyxandwxx/common':
         specifier: workspace:*
         version: link:../common
+      '@xyxandwxx/transport':
+        specifier: ^0.1.4
+        version: 0.1.4
+      axios:
+        specifier: ^1.7.9
+        version: 1.14.0
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1

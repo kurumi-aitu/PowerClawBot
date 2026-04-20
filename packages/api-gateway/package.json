@@ -33,10 +33,37 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./api": {
+      "types": "./dist/api/index.d.ts",
+      "import": "./dist/api/index.js",
+      "default": "./dist/api/index.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js",
+      "default": "./dist/client.js"
+    },
+    "./types": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/types/index.js",
+      "default": "./dist/types/index.js"
+    },
+    "./utils": {
+      "types": "./dist/utils/notify.d.ts",
+      "import": "./dist/utils/notify.js",
+      "default": "./dist/utils/notify.js"
+    },
+    "./config": {
+      "types": "./dist/config/websocket.d.ts",
+      "import": "./dist/config/websocket.js",
+      "default": "./dist/config/websocket.js"
     },
     "./data": {
       "types": "./dist/types/index.d.ts",
+      "import": "./dist/types/index.js",
       "default": "./dist/types/index.js"
     }
   }

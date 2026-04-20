@@ -29,10 +29,18 @@
     "username": "用户名",
     "password": "密码",
     "loginButton": "进 入 工 作 站",
+    "registerButton": "注 册 账 号",
     "loggingIn": "登录中...",
+    "registering": "注册中...",
     "loginFailed": "登录失败",
+    "registerFailed": "注册失败",
     "tenantLogin": "租户登录",
-    "logoutConfirm": "确定要注销吗？"
+    "logoutConfirm": "确定要注销吗？",
+    "switchToRegister": "还没有账号？去注册",
+    "switchToLogin": "已有账号？去登录",
+    "confirmPassword": "确认密码",
+    "passwordMismatch": "两次输入的密码不一致",
+    "registerSuccess": "注册成功，已自动登录"
   },
   "nav": {
     "workflow": "工作流",
