@@ -5,8 +5,7 @@
 ```
 src/services/
 ├── storage.ts          # 存储服务
-├── auth.ts            # 认证服务
-├── apiClient.ts       # API 客户端初始化
+├── index.ts           # API 客户端和导出
 └── README.md          # 本文档
 ```
 
@@ -32,41 +31,16 @@ secureStorage.remove('key');
 secureStorage.clear();
 ```
 
-### 2. auth.ts - 认证服务
+### 2. index.ts - API 客户端
 
-管理用户认证状态，与 `UserContext` 共享存储。
+配置 axios 实例并导出所有 API 模块：
 
-**注意:** 通常不需要直接使用，应该使用 `UserContext`。
-
-```typescript
-import { authService } from '@/services/auth';
-
-// 获取 token（主要给 apiClient 使用）
-const token = authService.getToken();
-
-// 检查是否已认证
-const isAuth = authService.isAuthenticated();
-
-// 获取当前用户
-const user = authService.getUser();
-```
-
-**与 UserContext 的关系:**
-- `UserContext` 使用 `authService` 进行持久化存储
-- `apiClient` 使用 `authService` 获取 token
-- 两者共享相同的存储，确保状态同步
-
-### 3. apiClient.ts - API 客户端初始化
-
-在应用启动时自动初始化 API 客户端，配置：
 - 自动附加 token 到请求头
-- 统一处理 401 未授权错误
-
-**注意:** 这个文件会在 `main.tsx` 中自动导入，无需手动调用。
+- 统一处理 401/403 错误
+- 自动刷新过期的 token
 
 ```typescript
-// main.tsx 中已经导入
-import '@/services/apiClient';
+import { usersApi, agentsApi } from '@/services';
 ```
 
 ## 如何使用 API
@@ -301,28 +275,28 @@ function AgentsManagement() {
 
 ### Token 是如何附加到请求的？
 
-`apiClient.ts` 在应用启动时配置了全局 axios 实例：
+`services/index.ts` 配置了 axios 请求拦截器：
 
 ```typescript
-const instance = await createStandardInstance(API_BASE_URL, {
-  getToken: () => authService.getToken(),
-  onUnauthorized: () => {
-    authService.clearAuth();
-    window.location.reload();
-  },
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('power_claw_access_token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
 });
 ```
 
 这意味着：
 1. ✅ 所有请求自动附加 token
-2. ✅ Token 过期时自动清除并刷新页面
+2. ✅ Token 过期时自动刷新
 3. ✅ 无需手动管理 token
 
 ### 示例：不需要手动添加 token
 
 ```typescript
 // ❌ 不需要这样做
-const token = authService.getToken();
+const token = localStorage.getItem('power_claw_access_token');
 const result = await agentsApi.getAll({ headers: { Authorization: `Bearer ${token}` } });
 
 // ✅ 直接调用即可，token 自动附加
@@ -365,9 +339,10 @@ try {
 
 ### 401 未授权处理
 
-当 API 返回 401 时，`apiClient` 会自动：
-1. 调用 `authService.clearAuth()` 清除认证信息
-2. 刷新页面，让用户重新登录
+当 API 返回 401 时，axios 响应拦截器会自动：
+1. 尝试使用 refreshToken 刷新 accessToken
+2. 刷新成功后重新发送原请求
+3. 刷新失败则清除认证信息并跳转到登录页
 
 无需手动处理 401 错误。
 
@@ -469,25 +444,27 @@ A: 在自定义 Hook 或组件中添加业务逻辑，而不是创建新的封�
 ```
 ┌─────────────────────────────────────────┐
 │           组件/自定义 Hook                │
-│  (直接使用 @xyxandwxx/api-gateway/api)  │
+│      (使用 @/services 导出的 API)       │
 └──────────────┬──────────────────────────┘
                │
                ↓
 ┌─────────────────────────────────────────┐
-│      @xyxandwxx/api-gateway/api         │
+│          services/index.ts               │
+│    (axios 配置 + API 导出)              │
+│    - 请求拦截器（添加 token）            │
+│    - 响应拦截器（处理 401）              │
+└──────────────┬──────────────────────────┘
+               │
+               ↓
+┌─────────────────────────────────────────┐
+│      @xyxandwxx/api-gateway             │
 │    (agentsApi, skillsApi, etc.)         │
 └──────────────┬──────────────────────────┘
                │
                ↓
 ┌─────────────────────────────────────────┐
-│           apiClient.ts                   │
-│    (配置 axios，自动附加 token)          │
-└──────────────┬──────────────────────────┘
-               │
-               ↓
-┌─────────────────────────────────────────┐
-│            auth.ts                       │
-│         (提供 token)                     │
+│          UserContext                     │
+│      (认证状态管理 + storage)            │
 └──────────────┬──────────────────────────┘
                │
                ↓

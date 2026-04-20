@@ -1,10 +1,13 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useMemo, useCallback, useRef, ReactNode } from 'react';
 import { usersApi } from '@/services';
-import { authService } from '@/services/auth';
+import { secureStorage } from '@/services/storage';
 import type { User, LoginRequest, RegisterRequest, TenantLoginRequest } from '@/services';
 
-// 使用 authService 的存储键，确保与全局保持一致
-const REMEMBER_LOGIN_KEY = 'power-claw-remember-me';
+// 存储键
+const TOKEN_KEY = 'power_claw_access_token';
+const REFRESH_TOKEN_KEY = 'power_claw_refresh_token';
+const USER_KEY = 'power_claw_user_info';
+const REMEMBER_ME_KEY = 'power_claw_remember_me';
 
 // ==================== Context 类型定义 ====================
 
@@ -28,12 +31,13 @@ interface UserContextType {
   refresh: () => Promise<any>;
   fetchCurrentUser: () => Promise<User | undefined>;
   initFromStorage: () => Promise<void>;
+  getLastUsername: () => string | null;
+  getRememberMe: () => boolean;
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
 // ==================== Storage Helper Functions ====================
-// 使用 authService 进行统一的存储管理，确保与 apiClient 同步
 
 const saveToStorage = (
   accessToken: string,
@@ -41,11 +45,18 @@ const saveToStorage = (
   user: User,
   remember: boolean = false
 ) => {
-  authService.saveAuth({ user, accessToken, refreshToken }, remember);
+  // Token 直接存储到 localStorage（不经过 JSON 序列化）
+  // 因为 axios 拦截器会直接读取，不能有额外的引号
+  localStorage.setItem(TOKEN_KEY, accessToken);
+  localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  secureStorage.set(USER_KEY, user);
+  secureStorage.set(REMEMBER_ME_KEY, remember);
 };
 
 const clearStorage = () => {
-  authService.clearAuth();
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
+  // 保留 USER_KEY 和 REMEMBER_ME_KEY，用于下次登录时填充用户名
 };
 
 const loadFromStorage = (): {
@@ -54,9 +65,9 @@ const loadFromStorage = (): {
   user: User | null;
 } => {
   try {
-    const accessToken = authService.getToken();
-    const refreshToken = authService.getRefreshToken();
-    const user = authService.getUser();
+    const accessToken = localStorage.getItem(TOKEN_KEY);
+    const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+    const user = secureStorage.get<User>(USER_KEY);
 
     if (accessToken && refreshToken && user) {
       return { accessToken, refreshToken, user };
@@ -71,6 +82,15 @@ const loadFromStorage = (): {
     refreshToken: null,
     user: null
   };
+};
+
+const getLastUsername = (): string | null => {
+  const user = secureStorage.get<User>(USER_KEY);
+  return user?.username || null;
+};
+
+const getRememberMe = (): boolean => {
+  return secureStorage.get<boolean>(REMEMBER_ME_KEY) ?? true; // 默认记住
 };
 
 // ==================== Provider ====================
@@ -90,6 +110,14 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const isAdmin = useMemo(() => user?.role === 'admin', [user]);
   const isTenant = useMemo(() => user?.role === 'tenant', [user]);
 
+  // 清除存储和状态的辅助函数
+  const clearStorageAndState = useCallback(() => {
+    setUser(null);
+    setAccessToken(null);
+    setRefreshToken(null);
+    clearStorage();
+  }, []);
+
   // 从本地存储初始化并尝试自动登录
   const initFromStorage = useCallback(async () => {
     // 防止重复初始化
@@ -98,6 +126,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
       return;
     }
     isInitializedRef.current = true;
+
     try {
       const { accessToken: token, refreshToken: refresh, user: userData } = loadFromStorage();
 
@@ -116,7 +145,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
             console.log('[UserContext] Auto-login successful');
             setUser(response.data);
             // 更新存储中的用户信息
-            const remember = authService.getRememberMe();
+            const remember = getRememberMe();
             saveToStorage(token, refresh, response.data, remember);
           } else {
             // Token 无效，清除状态
@@ -137,15 +166,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  }, []); // 空依赖数组，函数只创建一次
-
-  // 清除存储和状态的辅助函数
-  const clearStorageAndState = () => {
-    setUser(null);
-    setAccessToken(null);
-    setRefreshToken(null);
-    clearStorage();
-  };
+  }, [clearStorageAndState]); // 空依赖数组，函数只创建一次
 
   // 用户注册
   const register = async (data: RegisterRequest) => {
@@ -162,7 +183,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
   };
 
   // 用户登录
-  const login = async (data: LoginRequest, remember: boolean = false) => {
+  const login = async (data: LoginRequest, remember: boolean = true) => {
     try {
       setIsLoading(true);
       const response = await usersApi.login(data);
@@ -186,7 +207,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
   };
 
   // 租户登录
-  const tenantLogin = async (data: TenantLoginRequest, remember: boolean = false) => {
+  const tenantLogin = async (data: TenantLoginRequest, remember: boolean = true) => {
     try {
       setIsLoading(true);
       const response = await usersApi.tenantLogin(data);
@@ -221,10 +242,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
       console.debug('Logout API call failed (will clear local state anyway):', error);
     } finally {
       // 无论后端是否成功，都清除前端状态
-      setUser(null);
-      setAccessToken(null);
-      setRefreshToken(null);
-      clearStorage();
+      clearStorageAndState();
       setIsLoading(false);
     }
   };
@@ -245,7 +263,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
         setRefreshToken(response.data.refreshToken);
 
         // 保持原有的记住登录状态
-        const remember = authService.getRememberMe();
+        const remember = getRememberMe();
         if (user) {
           saveToStorage(
             response.data.accessToken,
@@ -274,7 +292,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
         setUser(response.data);
 
         // 保持原有的记住登录状态
-        const remember = authService.getRememberMe();
+        const remember = getRememberMe();
         if (accessToken && refreshToken) {
           saveToStorage(accessToken, refreshToken, response.data, remember);
         }
@@ -285,11 +303,6 @@ export function UserProvider({ children }: { children: ReactNode }) {
       setIsLoading(false);
     }
   };
-
-  // 初始化时从本地存储恢复状态
-  useEffect(() => {
-    initFromStorage();
-  }, []);
 
   const value: UserContextType = {
     // State
@@ -310,7 +323,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
     logout,
     refresh,
     fetchCurrentUser,
-    initFromStorage
+    initFromStorage,
+    getLastUsername,
+    getRememberMe
   };
 
   return <UserContext.Provider value={value}>{children}</UserContext.Provider>;

@@ -2,10 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { Sparkles, User, Lock, Eye, EyeOff } from 'lucide-react';
 import { useUser } from '@/context';
 import { useT } from '@/context/LanguageContext';
-import { authService } from '@/services/auth';
 
 export default function LoginView() {
-  const { login, register, isLoading: userLoading } = useUser();
+  const { login, register, isLoading: userLoading, getLastUsername, getRememberMe } = useUser();
   const t = useT();
   const [isRegister, setIsRegister] = useState(false);
   const [username, setUsername] = useState('');
@@ -19,15 +18,15 @@ export default function LoginView() {
 
   // 初始化：加载上次登录的用户名和记住状态
   useEffect(() => {
-    const lastUsername = authService.getLastUsername();
-    const rememberMeValue = authService.getRememberMe();
+    const lastUsername = getLastUsername();
+    const rememberMeValue = getRememberMe();
     console.log('[LoginView] 初始化登录视图，上次登录用户名:', lastUsername, '记住状态:', rememberMeValue);
 
     if (lastUsername) {
       setUsername(lastUsername);
     }
     setRememberMe(rememberMeValue);
-  }, []);
+  }, [getLastUsername, getRememberMe]);
 
   const resetForm = () => {
     setError('');
