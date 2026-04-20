@@ -2,10 +2,10 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import path from 'path'
 import { fileURLToPath } from 'url';
-import { transport } from './transports/mainTransport';
-import { windowServices } from './services/windowServices';
-import { windowController } from './controllers/windowController';
-import { systemController } from './controllers/systemController';
+import { transport } from './transports/mainTransport.js';
+import { windowServices } from './services/windowManagerService.js';
+import { windowController } from './controllers/windowController.js';
+import { systemController } from './controllers/systemController.js';
 
 
 const __filename = fileURLToPath(import.meta.url)

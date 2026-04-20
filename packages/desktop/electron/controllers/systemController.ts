@@ -1,9 +1,8 @@
 import { RequestAttribute, BaseController } from '@xyxandwxx/transport';
 import { dialog } from 'electron';
-import * as path from 'path';
+import * as path from 'node:path';
 import { shell, app as electronApp } from 'electron';
-import { windowServices } from '../services/windowManagerService';
-import * as nodeService from '../plugins/pluginLoader';
+import { windowServices } from '../services/windowManagerService.js';
 import fs from 'node:fs';
 
 /**

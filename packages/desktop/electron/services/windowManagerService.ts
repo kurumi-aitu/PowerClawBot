@@ -35,7 +35,7 @@ class WindowService {
                 webSecurity: false,
                 sandbox: false,
                 allowRunningInsecureContent: true, // 允许加载不安全内容
-                preload : path.join(getElectronDir(), 'preload', 'preload.js'),
+                preload : path.join(__dirname, '..', 'preload', 'preload.js'),
             },
             ...args,
         });
@@ -84,9 +84,8 @@ class WindowService {
         if(this.windows.has(id)) {
             return this.windows.get(id).window;
         }
-        const mainWindow : BrowserWindow = getMainWindow();
-        if(mainWindow.id === id) {
-            return mainWindow;
+        if(this.mainWindow && this.mainWindow.id === id) {
+            return this.mainWindow;
         }
         return undefined;
     }
@@ -128,9 +127,8 @@ class WindowService {
         for(const item of this.windows) {
             if(item[1].window.webContents.id === contents.id) return item[1].window;
         }
-        const mainWindow : BrowserWindow = getMainWindow();
-        if(mainWindow.webContents.id === contents.id) {
-            return mainWindow;
+        if(this.mainWindow && this.mainWindow.webContents.id === contents.id) {
+            return this.mainWindow;
         }
         return undefined;
     }
@@ -140,16 +138,15 @@ class WindowService {
      * @param title 标题
      */
     public findWindowByTitle(title : string) {
-        for(const item of this.windows) { 
+        for(const item of this.windows) {
             const id = item[0];
             const winInfo = item[1]
             if(winInfo.title === title || winInfo.window.title === title) {
                 return winInfo.window;
             }
         }
-        const mainWin : BrowserWindow = getMainWindow();
-        if(mainWin.title === title) {
-            return mainWin;
+        if(this.mainWindow && this.mainWindow.title === title) {
+            return this.mainWindow;
         }
         return undefined;
     }

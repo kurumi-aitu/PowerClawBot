@@ -1,6 +1,6 @@
 import { RequestAttribute, BaseController } from '@xyxandwxx/transport';
-import { windowServices } from '../services/windowManagerService';
-import { transport } from '../transports/mainTransport';
+import { windowServices } from '../services/windowManagerService.js';
+import { transport } from '../transports/mainTransport.js';
 /**
  * 主要控制器
  */

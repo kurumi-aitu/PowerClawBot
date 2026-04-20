@@ -1,5 +1,5 @@
 import { ipcMain, IpcMainInvokeEvent } from 'electron';
-import { windowServices } from '../services/windowManagerService';
+import { windowServices } from '../services/windowManagerService.js';
 
 /**
  * 创建成功的返回值
