@@ -190,7 +190,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         setSessionId(result.sessionId);
         setConnectionError(null);
 
-        await loadInitialHistory();
+        await loadInitialHistory(result.sessionId);
 
         await transportRef.current.request('messageChannel/startChannel', []);
         console.log('[Chat] Message channel started');
@@ -590,16 +590,17 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   // ------------------ 加载历史消息 ------------------
 
-  const loadInitialHistory = async () => {
-    if (!sessionId) {
+  const loadInitialHistory = async (sid?: string) => {
+    const currentSessionId = sid || sessionId;
+    if (!currentSessionId) {
       console.warn('[Chat] Cannot load history: sessionId is empty');
       return;
     }
 
     try {
-      console.log('[Chat] Loading initial history for session:', sessionId);
+      console.log('[Chat] Loading initial history for session:', currentSessionId);
 
-      const response = await messagesApi.getMessages(sessionId, {
+      const response = await messagesApi.getMessages(currentSessionId, {
         limit: messageLimit
       });
 

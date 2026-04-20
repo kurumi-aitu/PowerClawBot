@@ -22,7 +22,9 @@ app.whenReady().then(() => {
 
   windowServices.newWindow(
     process.env.VITE_DEV_SERVER_URL ? process.env.VITE_DEV_SERVER_URL || '' : path.resolve(__dirname, '../dist/index.html'),
-    'Power Claw Bot', 640, 480
+    'Power Claw Bot', 640, 480, {
+      frame: false
+    }
   );
 
   app.on('activate', () => {

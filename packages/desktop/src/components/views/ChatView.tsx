@@ -145,8 +145,8 @@ export default function ChatView() {
       {/* 消息列表 */}
       <div
         ref={messagesContainerRef}
-        className={`flex-1 overflow-y-auto px-6 custom-scrollbar ${
-          hasMessages ? 'py-6' : 'flex items-center justify-center'
+        className={`overflow-y-auto px-6 custom-scrollbar ${
+          hasMessages ? 'flex-1 py-6' : 'py-12'
         }`}
       >
         {hasMessages ? (
@@ -204,16 +204,16 @@ export default function ChatView() {
           /* 中央水印提示 */
           <div className="flex flex-col items-center justify-center text-center select-none pointer-events-none">
             <div className="relative">
-              <Sparkles className="w-16 h-16 text-indigo-500/10 absolute -top-8 -right-8" />
+              <Sparkles className="w-10 h-10 text-indigo-500/10 absolute -top-4 -right-4" />
               <MessageCircle
-                className="w-20 h-20 text-zinc-200 dark:text-zinc-800 mb-6"
+                className="w-12 h-12 text-zinc-200 dark:text-zinc-800 mb-4"
                 strokeWidth={1}
               />
             </div>
-            <h2 className="text-2xl font-semibold text-zinc-300 dark:text-zinc-700 mb-3">
+            <h2 className="text-lg font-semibold text-zinc-300 dark:text-zinc-700 mb-2">
               {t('chat.welcomeMessage')}
             </h2>
-            <p className="text-sm text-zinc-400 dark:text-zinc-600 max-w-md">
+            <p className="text-xs text-zinc-400 dark:text-zinc-600 max-w-sm">
               {t('chat.placeholder')}
             </p>
           </div>
