@@ -45,15 +45,6 @@ export {
     messagesApi
 } from './api/index.js';
 
-// Stores
-export {
-    useChatStore,
-    type AuthErrorCode,
-    type AuthResult
-} from '../../web-ui/src/stores/chat.js';
-export { useUserStore } from '../../web-ui/src/stores/user.js';
-export { useKnowledgeStore } from '../../web-ui/src/stores/knowledge.js';
-
 // Config
 export {
     setWebSocketConfig,
