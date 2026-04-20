@@ -1,21 +1,30 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Sparkles, User, Lock, Eye, EyeOff } from 'lucide-react';
-import { useAuth } from '@/context/AuthContext';
+import { useUser } from '@/context';
 import { useT } from '@/context/LanguageContext';
-import { authService } from '@/services/auth';
+
+const REMEMBER_LOGIN_KEY = 'power_claw_remember_login';
 
 export default function LoginView() {
-  const { login, register } = useAuth();
+  const { login, register, isLoading: userLoading } = useUser();
   const t = useT();
   const [isRegister, setIsRegister] = useState(false);
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(authService.getRememberMe());
+  const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  // 初始化记住登录状态
+  useEffect(() => {
+    const remember = localStorage.getItem(REMEMBER_LOGIN_KEY);
+    if (remember !== null) {
+      setRememberMe(remember === 'true');
+    }
+  }, []);
 
   const resetForm = () => {
     setError('');
@@ -40,10 +49,22 @@ export default function LoginView() {
         if (password !== confirmPassword) {
           throw new Error(t('auth.passwordMismatch'));
         }
-        await register(username, password);
+        await register({
+          username,
+          password,
+        });
         setSuccess(t('auth.registerSuccess'));
+        // 注册成功后切换到登录模式
+        setTimeout(() => {
+          setIsRegister(false);
+          setSuccess('');
+        }, 1500);
       } else {
-        await login(username, password, rememberMe);
+        await login({
+          username,
+          password,
+        }, rememberMe);
+        // 登录成功，UserContext 会自动处理状态更新
       }
     } catch (err: any) {
       setError(err.message || (isRegister ? t('auth.registerFailed') : t('auth.loginFailed')));
@@ -149,10 +170,10 @@ export default function LoginView() {
 
           <button
             type="submit"
-            disabled={isLoading || !canSubmit}
+            disabled={isLoading || userLoading || !canSubmit}
             className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-3 rounded-xl transition-all shadow-lg shadow-indigo-900/20 mt-4 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isLoading
+            {(isLoading || userLoading)
               ? isRegister
                 ? t('auth.registering')
                 : t('auth.loggingIn')

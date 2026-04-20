@@ -1,13 +1,10 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
 import { usersApi } from '../../../api-gateway/src/api';
+import { authService } from '../services/auth';
 import type { User, LoginRequest, RegisterRequest, TenantLoginRequest } from '../../../api-gateway/src/types';
 
-// ==================== Token存储键 ====================
-
-const ACCESS_TOKEN_KEY = 'power_claw_access_token';
-const REFRESH_TOKEN_KEY = 'power_claw_refresh_token';
-const USER_INFO_KEY = 'power_claw_user_info';
-const REMEMBER_LOGIN_KEY = 'power_claw_remember_login';
+// 使用 authService 的存储键，确保与全局保持一致
+const REMEMBER_LOGIN_KEY = 'power-claw-remember-me';
 
 // ==================== Context 类型定义 ====================
 
@@ -36,6 +33,7 @@ interface UserContextType {
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
 // ==================== Storage Helper Functions ====================
+// 使用 authService 进行统一的存储管理，确保与 apiClient 同步
 
 const saveToStorage = (
   accessToken: string,
@@ -43,21 +41,11 @@ const saveToStorage = (
   user: User,
   remember: boolean = false
 ) => {
-  const storage = remember ? localStorage : sessionStorage;
-  storage.setItem(ACCESS_TOKEN_KEY, accessToken);
-  storage.setItem(REFRESH_TOKEN_KEY, refreshToken);
-  storage.setItem(USER_INFO_KEY, JSON.stringify(user));
-  localStorage.setItem(REMEMBER_LOGIN_KEY, remember.toString());
+  authService.saveAuth({ user, accessToken, refreshToken }, remember);
 };
 
 const clearStorage = () => {
-  localStorage.removeItem(ACCESS_TOKEN_KEY);
-  localStorage.removeItem(REFRESH_TOKEN_KEY);
-  localStorage.removeItem(USER_INFO_KEY);
-  localStorage.removeItem(REMEMBER_LOGIN_KEY);
-  sessionStorage.removeItem(ACCESS_TOKEN_KEY);
-  sessionStorage.removeItem(REFRESH_TOKEN_KEY);
-  sessionStorage.removeItem(USER_INFO_KEY);
+  authService.clearAuth();
 };
 
 const loadFromStorage = (): {
@@ -66,19 +54,12 @@ const loadFromStorage = (): {
   user: User | null;
 } => {
   try {
-    const remember = localStorage.getItem(REMEMBER_LOGIN_KEY) === 'true';
-    const storage = remember ? localStorage : sessionStorage;
+    const accessToken = authService.getToken();
+    const refreshToken = authService.getRefreshToken();
+    const user = authService.getUser();
 
-    const storedAccessToken = storage.getItem(ACCESS_TOKEN_KEY);
-    const storedRefreshToken = storage.getItem(REFRESH_TOKEN_KEY);
-    const storedUser = storage.getItem(USER_INFO_KEY);
-
-    if (storedAccessToken && storedRefreshToken && storedUser) {
-      return {
-        accessToken: storedAccessToken,
-        refreshToken: storedRefreshToken,
-        user: JSON.parse(storedUser)
-      };
+    if (accessToken && refreshToken && user) {
+      return { accessToken, refreshToken, user };
     }
   } catch (error) {
     console.error('Failed to load from storage:', error);
@@ -212,7 +193,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
         setRefreshToken(response.data.refreshToken);
 
         // 保持原有的记住登录状态
-        const remember = localStorage.getItem(REMEMBER_LOGIN_KEY) === 'true';
+        const remember = authService.getRememberMe();
         if (user) {
           saveToStorage(
             response.data.accessToken,
@@ -241,7 +222,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
         setUser(response.data);
 
         // 保持原有的记住登录状态
-        const remember = localStorage.getItem(REMEMBER_LOGIN_KEY) === 'true';
+        const remember = authService.getRememberMe();
         if (accessToken && refreshToken) {
           saveToStorage(accessToken, refreshToken, response.data, remember);
         }

@@ -9,12 +9,12 @@ import {
   PanelRightOpen,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { useAuth } from '@/context/AuthContext';
+import { useUser } from '@/context';
 import { useT } from '@/context/LanguageContext';
 
 export default function TopStatusBar() {
   const { toggleNav, currentView, isChatDrawerOpen, toggleChatDrawer } = useApp();
-  const { user } = useAuth();
+  const { user } = useUser();
   const t = useT();
 
   return (

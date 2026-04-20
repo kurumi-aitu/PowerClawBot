@@ -12,7 +12,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { useAuth } from '@/context/AuthContext';
+import { useUser } from '@/context';
 import { useT } from '@/context/LanguageContext';
 import type { ViewType } from '@/types';
 
@@ -56,7 +56,7 @@ const navGroups: NavGroup[] = [
 
 export default function SideNavigation() {
   const { isNavOpen, currentView, setCurrentView } = useApp();
-  const { logout } = useAuth();
+  const { logout } = useUser();
   const t = useT();
 
   return (
