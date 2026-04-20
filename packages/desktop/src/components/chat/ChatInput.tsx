@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback, KeyboardEvent } from '
 import { Paperclip, Send, Loader2, Sparkles, AtSign, X, Bot, Users } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { agentsApi, agentGroupsApi } from '@/services';
+import { getCurrentWindow } from '@/background/Window';
 import type { IAgent } from '@xyxandwxx/common';
 import type { AgentGroup } from '@xyxandwxx/common';
 
@@ -204,6 +205,30 @@ export default function ChatInput({
     }
   };
 
+  const handleAttachFile = async () => {
+    try {
+      const win = await getCurrentWindow();
+      const filePath = await win.request<string | null>('system/selectFile', []);
+      if (filePath) {
+        const textarea = textareaRef.current;
+        const cursorPos = textarea?.selectionStart ?? inputText.length;
+        const before = inputText.slice(0, cursorPos);
+        const after = inputText.slice(cursorPos);
+        const newText = before + `[文件:${filePath}]` + (after ? ' ' + after : '');
+        setInputText(newText);
+        setTimeout(() => {
+          if (textarea) {
+            const newPos = cursorPos + `[文件:${filePath}]`.length + (after ? 1 : 0);
+            textarea.setSelectionRange(newPos, newPos);
+            textarea.focus();
+          }
+        }, 0);
+      }
+    } catch (error) {
+      console.error('Failed to select file:', error);
+    }
+  };
+
   const handleSend = () => {
     if (!inputText.trim() || disabled || isLoading) return;
     onSend(inputText);
@@ -339,7 +364,11 @@ export default function ChatInput({
             <AtSign className="w-5 h-5" />
           </button>
 
-          <button className="p-3 text-zinc-400 dark:text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors shrink-0">
+          <button
+            onClick={handleAttachFile}
+            className="p-3 text-zinc-400 dark:text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors shrink-0"
+            title="添加附件"
+          >
             <Paperclip className="w-5 h-5" />
           </button>
 
