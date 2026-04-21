@@ -5,6 +5,7 @@ import { getWebSocketConfig } from '@xyxandwxx/api-gateway/config/websocket';
 import { messagesApi } from '@/services';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import type { HistoryMessage, Agent, SessionOverview } from '@/services';
+import { UserMessage } from '@xyxandwxx/common';
 
 // ==================== 类型定义 ====================
 
@@ -280,65 +281,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }, [accessToken, sessionId, authenticate]);
 
   const registerMessageHandlers = (transport: WebSocketTransport) => {
-    // 处理用户消息确认
-    transport.registerHandleMethod('onWeb/userMessage', (from: 'user' | 'agent', message: string, agentName: string, fromAgentName?: string | null) => {
-      console.log('[Chat] : 开始正式进入聊天.')
-      const normalizedFromAgent = fromAgentName ?? undefined;
-      if (!agentName) return;
-
-      if (from === 'agent') {
-        const forwardMessage: HistoryMessage = {
-          id: `${sessionId}-${Date.now()}-forward`,
-          role: MessageRole.User,
-          content: message,
-          agent: agentName,
-          fromAgent: normalizedFromAgent,
-          timestamp: Date.now()
-        };
-        addMessage(forwardMessage);
-        console.log('[Chat] Added agent forward message:', { agent: agentName, fromAgent: normalizedFromAgent });
-      } else {
-        // 查找并更新最后一条用户消息
-        setMessages(prev => {
-          let lastUserMessage: HistoryMessage | null = null;
-          let lastTimestamp = 0;
-          let targetAgent = '';
-          let targetIndex = -1;
-
-          for (const agent in prev) {
-            const agentMessages = prev[agent];
-            for (let i = agentMessages.length - 1; i >= 0; i--) {
-              const msg = agentMessages[i];
-              if (msg.role === MessageRole.User) {
-                const msgTime = msg.timestamp;
-                if (msgTime > lastTimestamp) {
-                  lastTimestamp = msgTime;
-                  lastUserMessage = msg;
-                  targetAgent = agent;
-                  targetIndex = i;
-                }
-                break;
-              }
-            }
-          }
-
-          if (lastUserMessage && targetAgent) {
-            const agentMessages = [...prev[targetAgent]];
-            agentMessages[targetIndex] = {
-              ...lastUserMessage,
-              agent: agentName,
-              fromAgent: normalizedFromAgent
-            };
-            return { ...prev, [targetAgent]: agentMessages };
-          }
-          return prev;
-        });
-      }
-
-      addAgent({ name: agentName, description: '' });
-      if (normalizedFromAgent) {
-        addAgent({ name: normalizedFromAgent, description: '' });
-      }
+    // 注意：不再处理 onWeb/userMessage，用户消息在发送时直接添加到消息队列
+    transport.registerHandleMethod('onWeb/userMessage', (userMessage: UserMessage) => {
+        console.log('[Chat] UserMessage:', userMessage);
+        // addMessage(userMessage);
     });
 
     // 处理智能体间消息
@@ -421,7 +367,6 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         agentMessages.push(newMessage);
         currentAssistantMessageStateRef.current[agent] = agentMessages.length - 1;
         messageBatchQueueRef.current[agent] = '';
-        console.log('[Chat] Started new streaming message for agent:', agent);
         return { ...prev, [agent]: agentMessages };
       });
     });
@@ -753,11 +698,25 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
 
     try {
+      console.log('[Chat] 发送消息:', content.trim(), agent, documents);
+      const userMessage: HistoryMessage = {
+        id: `${sessionId}-${Date.now()}`,
+        role: MessageRole.User,
+        content: content.trim(),
+        agent: agent,
+        timestamp: Date.now()
+      };
+      addMessage(userMessage);
+
+      // 确保该 agent 已添加到列表中
+      addAgent({ name: agent, description: '' });
+
       setIsLoading(true);
       setCurrentAgent(agent);
 
       await transportRef.current!.request('messageChannel/fromWebUserMessage', [content.trim(), agent, documents]);
     } catch (error) {
+      console.error('[Chat] 发送消息失败:', error);
       setConnectionError('发送消息失败: ' + (error as Error).message);
       setIsLoading(false);
 

@@ -97,15 +97,26 @@ export class AssistantMessage extends BaseMessage {
  * 用户输入的消息
  */
 export class UserMessage extends BaseMessage {
+
+    /**
+     * 智能体名称
+     */
+    public agent: string;
+    /**
+     * 文档列表
+     */
+    public documents?: string[];
+
     /**
      * 构造函数
      * @param content 消息内容
-     * @param reasonContent 推理的消息内容
-     * @param from 消息来源
-     * @param fromAgent 来源智能体名称
+     * @param agent 智能体名称
+     * @param documents 文档列表
      */
-    constructor(content: string, reasonContent?: string) {
-        super(MessageRole.User, content, reasonContent);
+    constructor(content: string, agent: string, documents?: string[]) {
+        super(MessageRole.User, content);
+        this.agent = agent;
+        this.documents = documents;
     }
 }
 /**

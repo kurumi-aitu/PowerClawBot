@@ -1,3 +1,5 @@
+import { UserMessage } from "@/messages/message.js";
+
 /**
  * 消息通道接口
  */
@@ -20,12 +22,9 @@ export interface IMessageChannel {
 
     /**
      * 发送一条用户消息
-     * @param from 消息来源(用户 | 智能体)
-     * @param fromAgentName 消息来源的智能体名称 假如 from 为 agent, 则 fromAgentName 为 agent 的名称, 否则这个字段为 undefined
      * @param message 消息内容
-     * @param agentName 智能体名称
      */
-    userMessage(from : 'user' | 'agent', message : String, agentName : string, fromAgentName? : string) : Promise<void>;
+    userMessage(message : UserMessage) : Promise<void>;
 
     /**
      * 发送一条智能体间消息

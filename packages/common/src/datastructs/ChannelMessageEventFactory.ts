@@ -33,27 +33,6 @@ export interface OnceDoneEventData {
     agentName: string;
 }
 
-/**
- * 用户消息事件数据
- */
-export interface UserMessageEventData {
-    /**
-     * 智能体名称
-     */
-    agentName: string;
-    /**
-     * 用户消息
-     */
-    message : UserMessage;
-    /**
-     * 消息来源
-     */
-    from: 'user' | 'agent';
-    /**
-     * 来源智能体名称
-     */
-    fromAgent?: string;
-}
 
 /**
  * 助手消息事件数据
@@ -178,7 +157,7 @@ export interface UserAnswerEventData {
 export interface ChannelMessageDataType {
     [ChannelMessageType.ChannelStart]: ChannelStartEventData;
     [ChannelMessageType.OnceDone]: OnceDoneEventData;
-    [ChannelMessageType.UserMessage]: UserMessageEventData;
+    [ChannelMessageType.UserMessage]: UserMessage;
     [ChannelMessageType.AssistantMessage]: AssistantMessageEventData;
     [ChannelMessageType.Error]: ErrorEventData;
     [ChannelMessageType.Done]: DoneEventData;
@@ -207,7 +186,7 @@ export interface ChannelMessageEvent {
      */
     data: | ChannelStartEventData
         | OnceDoneEventData
-        | UserMessageEventData
+        | UserMessage
         | AssistantMessageEventData
         | ErrorEventData
         | DoneEventData

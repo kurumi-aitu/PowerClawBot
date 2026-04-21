@@ -254,9 +254,7 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
                 break;
             case ChannelMessageType.UserMessage: {
                 const data = event.data as ChannelMessageDataType[ChannelMessageType.UserMessage];
-                const msg = data.message;
-
-                await channel.userMessage(data.from, msg.content, data.agentName, data.fromAgent);
+                await channel.userMessage(data);
                 break;
             }
             case ChannelMessageType.AssistantMessage: {

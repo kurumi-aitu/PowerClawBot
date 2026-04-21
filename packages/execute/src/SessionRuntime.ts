@@ -89,22 +89,26 @@ export class SessionRuntime implements ISessionRuntime {
                 // 命令消息处理成功，结束会话
                 return;
             }
-            // 获取用户输入消息
-            let userMessage : string = this.context!.session!.newMessage;
 
             // 如果执行堆栈为空，则创建初始堆栈
             if(this.context!.stack!.length == 0) {
+                // 添加运行用户堆栈和消息
                 this.context!.pushAgentActionStack(WorkflowAction.runUser, {
-                    message: userMessage,
+                    message: session.newMessage,
                     agent: session.agentName,
                     fromStackIndex: 0
                 });
+                const newUserMessage = new UserMessage(session.newMessage!, agentContext.agent!.name, session.documents);
+                this.logger?.debug(`[MessageEngineContext] 添加用户消息 : `, newUserMessage);
+                agentContext.appendMessage(newUserMessage);
+                // 发送用户消息到消息通道
+                await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.UserMessage>(this.sessionId!, ChannelMessageType.UserMessage, newUserMessage);
             } else if(current && current.action === WorkflowAction.runAskUser) {
-                await this.handleStackForFunctionCall(this.context!.popAgentStack()!, this.context!, userMessage);
-                await agentContext.appendMessage(new UserAnswer(userMessage));
+                await this.handleStackForFunctionCall(this.context!.popAgentStack()!, this.context!, session.newMessage);
+                await agentContext.appendMessage(new UserAnswer(session.newMessage));
                 await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.UserAnswer>(this.sessionId!, ChannelMessageType.UserAnswer, {
                     agentName: agentContext.agent!.name,
-                    userAnswer: userMessage,
+                    userAnswer: session.newMessage,
                 });
             }
 
@@ -191,16 +195,7 @@ export class SessionRuntime implements ISessionRuntime {
                     await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AskAgentMessage>(this.sessionId!, ChannelMessageType.AskAgentMessage, {
                         message: askAgentMessage,
                     });
-                } else {
-                    const userMessage = new UserMessage(newUserMessage!);
-                    agentContext.appendMessage(userMessage);
-                    // 发送用户消息到消息通道
-                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.UserMessage>(this.sessionId!, ChannelMessageType.UserMessage, {
-                        message: userMessage,
-                        agentName : agentContext.agent!.name,
-                        from: 'user',
-                    });
-                }
+                } 
             }
 
             let loopCount = 0;

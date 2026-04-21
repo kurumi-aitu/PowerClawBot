@@ -179,62 +179,9 @@ export const useChatStore = defineStore('chat', () => {
         };
 
         // ------------------ 注册消息处理器 ------------------
-
-        // 处理用户消息确认（后端已接收）
-        // 参数：from ('user' | 'agent'), message, agentName, fromAgentName
-        transport.registerHandleMethod('onWeb/userMessage', (message : UserMessage) => {
-
-            // 将 null 转换为 undefined，保持类型一致性
-            const normalizedFromAgent = fromAgentName ?? undefined;
-
-            if (!agentName) return;
-
-            if (from === 'agent') {
-                // Agent 转发消息：创建新消息，不修改原有用户消息
-                const forwardMessage: HistoryMessage = {
-                    id: `${sessionId.value}-${Date.now()}-forward`,
-                    role: MessageRole.User,
-                    content: message,
-                    agent: agentName,
-                    fromAgent: normalizedFromAgent,
-                    timestamp: Date.now()
-                };
-                addMessage(forwardMessage);
-                console.log('[Chat] Added agent forward message:', { agent: agentName, fromAgent: normalizedFromAgent });
-            } else {
-                // 用户原始消息：查找并更新最后一条用户消息
-                let lastUserMessage: HistoryMessage | null = null;
-                let lastTimestamp = 0;
-
-                for (const agent in messages.value) {
-                    const agentMessages = messages.value[agent];
-                    for (let i = agentMessages.length - 1; i >= 0; i--) {
-                        const msg = agentMessages[i];
-                        if (msg.role === MessageRole.User) {
-                            const msgTime = msg.timestamp;
-                            if (msgTime > lastTimestamp) {
-                                lastTimestamp = msgTime;
-                                lastUserMessage = msg;
-                            }
-                            break;
-                        }
-                    }
-                }
-
-                if (lastUserMessage) {
-                    lastUserMessage.agent = agentName;
-                    lastUserMessage.fromAgent = normalizedFromAgent;
-                    console.log('[Chat] Updated user message:', { agent: agentName, from, fromAgent: normalizedFromAgent });
-                }
-            }
-
-            // 确保该 agent 已添加到列表中
-            addAgent({ name: agentName, description: '' });
-
-            // 如果有 fromAgent，也确保它在列表中
-            if (normalizedFromAgent) {
-                addAgent({ name: normalizedFromAgent, description: '' });
-            }
+        transport.registerHandleMethod('onWeb/userMessage', (userMessage: UserMessage) => {
+            console.log('[Chat] UserMessage:', userMessage);
+            // addMessage(userMessage);
         });
 
         // 处理智能体间消息
@@ -749,11 +696,14 @@ export const useChatStore = defineStore('chat', () => {
             };
             addMessage(userMessage);
 
+            // 确保该 agent 已添加到列表中
+            addAgent({ name: agent, description: '' });
+
             // 设置加载状态
             isLoading.value = true;
             currentAgent.value = agent;
 
-            await transport!.request('messageChannel/fromWebUserMessage', [content.trim(), agent]);
+            await transport!.request('messageChannel/fromWebUserMessage', [content.trim(), agent, documents]);
 
             // console.log('[Chat] Message sent successfully to agent:', agent);
         } catch (error) {

@@ -322,7 +322,7 @@ export class ContextAutoCompact implements IContextAutoCompact {
         const tmpAgentContext = agentContext.forkContext();
 
         tmpAgentContext.messages = [
-            new UserMessage(messagesText)
+            new UserMessage(messagesText, agentContext.agent!.name)
         ];
         tmpAgentContext.agent = this.compactAgent;
         // 获取ai对话接口

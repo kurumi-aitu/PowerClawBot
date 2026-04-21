@@ -1,4 +1,4 @@
-import { IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId, IAgentRuntime, messageMiddlewareId, userManagerId, IUserManager, IUser } from "@xyxandwxx/common";
+import { IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId, IAgentRuntime, messageMiddlewareId, userManagerId, IUserManager, IUser, UserMessage } from "@xyxandwxx/common";
 import { WebSocket } from 'ws';
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import { verifyToken } from '../utils/auth.js';
@@ -303,13 +303,10 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
     /**
      * 发送用户消息到前端
-     * @param from 消息来源(用户 | 智能体)
-     * @param message 消息内容
-     * @param agentName 智能体名称
-     * @param fromAgentName 消息来源的智能体名称
+     * @param userMessage 消息内容
      */
-    public async userMessage(from : 'user' | 'agent', message: string, agentName: string, fromAgentName? : string): Promise<void> {
-        await this.sendNotification('onWeb/userMessage', from, message, agentName, fromAgentName);
+    public async userMessage(userMessage : UserMessage): Promise<void> {
+        await this.sendNotification('onWeb/userMessage', userMessage);
     }
 
     /**
