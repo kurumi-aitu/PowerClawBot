@@ -16,6 +16,7 @@ export default function ChatView() {
     isConnected,
     isLoading,
     sendMessage,
+    terminateSession,
     agents,
     connectionError,
     isTokenExpired,
@@ -25,6 +26,7 @@ export default function ChatView() {
   const t = useT();
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const [currentAgent, setCurrentAgent] = useState<string>('group-chat');
+  const [isWaitingResponse, setIsWaitingResponse] = useState(false);
 
   // 根据选中的智能体过滤消息
   const displayMessages = useMemo(() => {
@@ -90,6 +92,13 @@ export default function ChatView() {
     }
   }, [displayMessages]);
 
+  // 监听 isLoading 状态，当加载完成时重置 isWaitingResponse
+  useEffect(() => {
+    if (!isLoading) {
+      setIsWaitingResponse(false);
+    }
+  }, [isLoading]);
+
   const handleSend = async (
     message: string,
     mention?: { type: 'agent' | 'group'; name: string },
@@ -97,6 +106,7 @@ export default function ChatView() {
   ) => {
     if (!message.trim() && (!documents || documents.length === 0)) return;
     if (!isConnected) return;
+    setIsWaitingResponse(true);
     await sendMessage(message.trim(), documents, mention?.name);
   };
 
@@ -108,16 +118,39 @@ export default function ChatView() {
     // TODO: 实现工作流生成功能
     if (!message.trim() && (!documents || documents.length === 0)) return;
     if (!isConnected) return;
+    setIsWaitingResponse(true);
     await sendMessage(message.trim(), documents, mention?.name);
+  };
+
+  const handleStopResponse = async() => {
+    setIsWaitingResponse(false);
+    await terminateSession();
   };
 
   // 判断消息位置
   const getMessagePosition = (msg: HistoryMessage): 'left' | 'right' => {
-    // 用户消息和用户回答：显示在右边
+    // 普通用户消息和用户回答：显示在右边
     if (msg.role === MessageRole.User || msg.role === MessageRole.UserAnswer) {
       return 'right';
     }
-    // 其他消息（智能体、询问用户、工具结果等）：显示在左边
+
+    // 智能体间消息：根据当前上下文判断位置
+    if (msg.role === MessageRole.AskAgent) {
+      if (currentAgent === 'group-chat') {
+        return 'left';
+      }
+      // 在接收方智能体(toAgent)的视图中，显示在右边作为用户输入
+      if (msg.agent === currentAgent) {
+        return 'right';
+      }
+      // 在发送方智能体(fromAgent)的视图中，显示在左边
+      if (msg.fromAgent === currentAgent) {
+        return 'left';
+      }
+      return 'left';
+    }
+
+    // 助手、询问用户、错误、工具结果等消息：显示在左边
     return 'left';
   };
 
@@ -280,8 +313,10 @@ export default function ChatView() {
         <ChatInput
           onSend={handleSend}
           onGenerateWorkflow={handleGenerateWorkflow}
+          onStop={handleStopResponse}
           isLoading={isLoading}
           isGenerating={false}
+          isWaitingResponse={isWaitingResponse}
           size="large"
           disabled={!isConnected || isTokenExpired}
         />

@@ -308,21 +308,9 @@ export default function ChatInput({
     }
   };
 
-  const handleStop = async () => {
-    try {
-      const win = await getCurrentWindow();
-      await win.request('onWeb/terminateSession', []);
-      if (onStop) {
-        onStop();
-      }
-    } catch (error) {
-      console.error('Failed to terminate session:', error);
-    }
-  };
-
   const handleSendOrStop = () => {
     if (isWaitingResponse) {
-      handleStop();
+      onStop?.();
     } else {
       handleSend();
     }

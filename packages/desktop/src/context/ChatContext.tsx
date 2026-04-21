@@ -109,7 +109,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     const batchContent = messageBatchQueueRef.current[agent];
     if (batchContent) {
       const msgIndex = currentAssistantMessageStateRef.current[agent];
-      console.log('[Chat] Flushing batch for agent:', agent, 'length:', batchContent.length, 'msgIndex:', msgIndex);
+      // console.log('[Chat] Flushing batch for agent:', agent, 'length:', batchContent.length, 'msgIndex:', msgIndex);
       if (msgIndex !== null && msgIndex !== undefined) {
         setMessages(prev => {
           const agentMessages = [...(prev[agent] || [])];
@@ -120,7 +120,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
               content: oldContent + batchContent
             };
             agentMessages[msgIndex] = updatedMessage;
-            console.log('[Chat] Updated message content length:', updatedMessage.content.length);
+            // console.log('[Chat] Updated message content length:', updatedMessage.content.length);
             return { ...prev, [agent]: agentMessages };
           }
           return prev;
@@ -282,7 +282,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const registerMessageHandlers = (transport: WebSocketTransport) => {
     // 处理用户消息确认
     transport.registerHandleMethod('onWeb/userMessage', (from: 'user' | 'agent', message: string, agentName: string, fromAgentName?: string | null) => {
-      console.log('[Chat] User message confirmed:', 'from:', from, 'message:', message, 'agent:', agentName, 'fromAgent:', fromAgentName);
+      console.log('[Chat] : 开始正式进入聊天.')
 
       const normalizedFromAgent = fromAgentName ?? undefined;
 
@@ -345,7 +345,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     // 处理智能体间消息
     transport.registerHandleMethod('onWeb/askAgentMessage', (message: string, fromAgent: string, toAgent: string) => {
-      console.log('[Chat] AskAgentMessage:', fromAgent, '->', toAgent, message);
+      // console.log('[Chat] AskAgentMessage:', fromAgent, '->', toAgent, message);
       const askAgentMessage: HistoryMessage = {
         id: `${sessionId}-${Date.now()}-ask-agent`,
         role: MessageRole.AskAgent,
@@ -361,7 +361,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     // 处理智能体询问用户
     transport.registerHandleMethod('onWeb/askUserMessage', (message: string, agentName: string) => {
-      console.log('[Chat] AskUserMessage from', agentName, message);
+      // console.log('[Chat] AskUserMessage from', agentName, message);
       const askUserMessage: HistoryMessage = {
         id: `${sessionId}-${Date.now()}-ask-user`,
         role: MessageRole.AskUser,
@@ -375,7 +375,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     // 处理用户回答
     transport.registerHandleMethod('onWeb/userAnswer', (agentName: string, userAnswer: string) => {
-      console.log('[Chat] UserAnswer to', agentName, userAnswer);
+      // console.log('[Chat] UserAnswer to', agentName, userAnswer);
       const userAnswerMessage: HistoryMessage = {
         id: `${sessionId}-${Date.now()}-user-answer`,
         role: MessageRole.UserAnswer,
@@ -390,7 +390,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     // 处理助手消息（流式）
     transport.registerHandleMethod('onWeb/assistantMessage', (message: string, agentName: string) => {
       const agent = agentName || currentAgent;
-      console.log('[Chat] Received assistant message chunk:', { agent, length: message.length, chunk: message.substring(0, 50) });
+      // console.log('[Chat] Received assistant message chunk:', { agent, length: message.length, chunk: message.substring(0, 50) });
 
       // 批处理后续消息块
       if (currentAssistantMessageStateRef.current[agent] !== null && currentAssistantMessageStateRef.current[agent] !== undefined) {
