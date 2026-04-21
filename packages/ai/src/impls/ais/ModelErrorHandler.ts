@@ -1,4 +1,5 @@
 import { AssistantMessage, BaseMessage, CallFunction, ChannelMessageType, IAgentBuildMessageContext, ILogger, IMessageOrientedMiddleware, MessageRole, ToolResultMessage, UseModelContext } from "@xyxandwxx/common";
+import { AbortError } from "./AbortError.js";
 
 /**
  * 错误处理结果状态
@@ -15,7 +16,11 @@ export enum ErrorHandleStatus {
     /**
      * 错误已处理，但不应重试（已发送错误消息给用户）
      */
-    HandledNoRetry = "handled_no_retry"
+    HandledNoRetry = "handled_no_retry",
+    /**
+     * 请求已被终止，立即停止所有尝试
+     */
+    Abort = "abort"
 }
 
 /**
@@ -66,6 +71,14 @@ export class ModelErrorHandler {
         handleState: ErrorHandleState,
         context: IAgentBuildMessageContext
     ): Promise<ErrorHandleResult> {
+        // 检测是否是 AbortError
+        if (error instanceof AbortError) {
+            return {
+                status: ErrorHandleStatus.Abort,
+                error: error.message
+            };
+        }
+
         const errorMessage = typeof error === 'string' ? error : error.message;
 
         // 检测是否是工具调用匹配错误
@@ -239,21 +252,5 @@ export class ModelErrorHandler {
         }
 
         return errorDetails;
-    }
-
-    /**
-     * 发送错误消息给用户
-     * @param errorMessage 错误信息
-     * @param context 智能体构建消息上下文
-     */
-    async sendErrorMessage(errorMessage: string, context: IAgentBuildMessageContext): Promise<void> {
-        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.Error>(
-            context.workflowPromptContext!.session!.sessionId,
-            ChannelMessageType.Error,
-            {
-                error: errorMessage,
-                agentName: context.agent!.name
-            }
-        );
     }
 }

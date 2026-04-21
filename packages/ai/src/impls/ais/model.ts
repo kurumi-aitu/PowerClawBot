@@ -5,8 +5,8 @@ import { IModel } from "@xyxandwxx/common";
 import { loggerId, AssistantMessage, IAgentBuildMessageContext, getStaticModelInfo, ILogger, MessageRole, UseModelContext } from "@xyxandwxx/common";
 import { OpenAI } from "openai";
 import { ChatCompletionMessageParam, ChatCompletionTool, ChatCompletionChunk } from "openai/resources.mjs";
-import path from "node:path";
 import { ModelErrorHandler, ErrorHandleStatus, ErrorHandleState } from "./ModelErrorHandler.js";
+import { AbortError } from "./AbortError.js";
 
 /**
  * 推理状态
@@ -39,6 +39,16 @@ export class ModelAI implements IModel {
      * 模型错误处理器
      */
     protected errorHandler: ModelErrorHandler;
+
+    /**
+     * 终止标志
+     */
+    private aborted: boolean = false;
+
+    /**
+     * 当前的 OpenAI 流式响应控制器
+     */
+    private currentAbortController: AbortController | null = null;
 
     /**
      * 工具管理器
@@ -97,33 +107,43 @@ export class ModelAI implements IModel {
     }
 
     /**
+     * 终止当前正在进行的流式回复
+     */
+    abort(): void {
+        this.logger?.warn(`[ModelAI] 收到终止请求，正在中断流式回复`);
+        this.aborted = true;
+
+        // 如果有正在进行的请求，中断它
+        if (this.currentAbortController) {
+            this.currentAbortController.abort();
+            this.currentAbortController = null;
+        }
+    }
+
+    /**
      * 处理聊天消息 - 执行单次 API 调用
      * @param context 智能体构建消息上下文
      * @returns 助手消息
      */
     async chat(context: IAgentBuildMessageContext): Promise<AssistantMessage> {
+        // 重置终止标志
+        this.aborted = false;
+        this.currentAbortController = null;
         this.ensureErrorHandler();
-        try {
-            const result = await this.callAPIStream(context);
-            this.logger?.debug(`[ModelAI] API 调用完成，助手响应长度: ${result.content?.length || 0}, 工具调用数: ${result.toolCalls?.length || 0}`);
+        const result = await this.callAPIStream(context);
+        this.logger?.debug(`[ModelAI] API 调用完成，助手响应长度: ${result.content?.length || 0}, 工具调用数: ${result.toolCalls?.length || 0}`);
 
-            // 统计 tokens 并累加到 context
-            if (result.usage) {
-                context.appendTokensUsage(result.usage);
-                // 记录使用的模型ID
-                if(result.useModelId) {
-                    context.workflowPromptContext?.appendModelUsage(result.useModelId, result.usage);
-                }
-                this.logger?.debug(`[ModelAI] Tokens 统计 - 提示: ${result.usage?.promptTokens || 0}, 完成: ${result.usage?.completionTokens || 0}, 总计: ${result.usage?.totalTokens || 0}`);
-                this.logger?.debug(`[ModelAI] 累计 Tokens - 提示: ${context.tokensUsage?.promptTokens || 0}, 完成: ${context.tokensUsage?.completionTokens || 0}, 总计: ${context.tokensUsage?.totalTokens || 0}`);
+        // 统计 tokens 并累加到 context
+        if (result.usage) {
+            context.appendTokensUsage(result.usage);
+            // 记录使用的模型ID
+            if(result.useModelId) {
+                context.workflowPromptContext?.appendModelUsage(result.useModelId, result.usage);
             }
-
-            return result;
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "Unknown error occurred";
-            this.logger?.error(`[ModelAI] API 调用出错: ${errorMessage}`);
-            throw error;
+            this.logger?.debug(`[ModelAI] Tokens 统计 - 提示: ${result.usage?.promptTokens || 0}, 完成: ${result.usage?.completionTokens || 0}, 总计: ${result.usage?.totalTokens || 0}`);
+            this.logger?.debug(`[ModelAI] 累计 Tokens - 提示: ${context.tokensUsage?.promptTokens || 0}, 完成: ${context.tokensUsage?.completionTokens || 0}, 总计: ${context.tokensUsage?.totalTokens || 0}`);
         }
+        return result;
     }
 
     /**
@@ -169,6 +189,11 @@ export class ModelAI implements IModel {
             // this.logger?.debug(`[ModelAI] 尝试使用模型: ${modelContext.id}, 共有 ${modelContext.apiKeys.length} 个API Key`);
             // 遍历当前模型的所有API Key
             for (let i = 0; i < modelContext.apiKeys.length; i++) {
+                // 检查是否已被终止
+                if (this.aborted) {
+                    throw new AbortError("请求已被终止");
+                }
+
                 try{
                     const result = await this.streamMessage(modelContext, context);
                     result.useModelId = modelContext.id;
@@ -200,6 +225,11 @@ export class ModelAI implements IModel {
                         i--;
                         continue;
                     }
+                    // 如果错误处理器返回 Abort 状态，立即停止所有尝试
+                    if (handleResult.status === ErrorHandleStatus.Abort) {
+                        this.logger?.warn(`[ModelAI] 错误处理器返回 Abort 状态，停止所有尝试`);
+                        throw error;
+                    }
                 }
             }
             // 当前模型的所有API Key都失败，尝试下一个模型
@@ -208,11 +238,6 @@ export class ModelAI implements IModel {
 
         // 所有模型和API Key都失败
         const errorDetails = this.errorHandler.formatErrors(errors, modelsToUse);
-        this.logger?.error(`[ModelAI] ${errorDetails}`);
-
-        // 发送错误消息给用户
-        await this.errorHandler.sendErrorMessage(errorDetails, context);
-
         throw new Error(errorDetails);
     }
 
@@ -344,6 +369,14 @@ export class ModelAI implements IModel {
         this.logger?.info(`[ModelAI] 可用技能 (${skills?.length || 0}): ${skills?.map(s => s.name).join(', ') || '无'}`);
         this.logger?.info(`[ModelAI] =====================================`);
 
+        // 检查是否已被终止
+        if (this.aborted) {
+            throw new AbortError();
+        }
+
+        // 创建 AbortController
+        this.currentAbortController = new AbortController();
+
         // 创建OpenAI客户端
         // this.logger?.debug(`[ModelAI] 创建OpenAI客户端，baseURL: ${staticModelInfo.baseUrl}, model: ${staticModelInfo.modelName}, temperature: ${temperature}`);
         const openai = new OpenAI({
@@ -352,38 +385,59 @@ export class ModelAI implements IModel {
             timeout: 60000, // 设置60秒超时
         });
 
-        // 使用 OpenAI SDK 进行流式调用
-        const stream = await openai.chat.completions.create({
-            model: staticModelInfo.modelName,
-            messages: messages,
-            temperature: temperature,
-            reasoning_effort: staticModelInfo.reasoning && this.config?.chatSettings?.showThinking ? 'low' : undefined,
-            tools: tools.length > 0 ? tools : undefined,
-            stream: true,
-            stream_options: { include_usage: true }, // 启用流式响应中的 usage 统计
-        });
+        try {
+            // 使用 OpenAI SDK 进行流式调用
+            const stream = await openai.chat.completions.create({
+                model: staticModelInfo.modelName,
+                messages: messages,
+                temperature: temperature,
+                reasoning_effort: staticModelInfo.reasoning && this.config?.chatSettings?.showThinking ? 'low' : undefined,
+                tools: tools.length > 0 ? tools : undefined,
+                stream: true,
+                stream_options: { include_usage: true }, // 启用流式响应中的 usage 统计
+            }, {
+                signal: this.currentAbortController.signal
+            });
 
-        this.logger?.debug(`[ModelAI] API调用成功，开始接收流式响应`);
-        const assistant = new AssistantMessage('');
-        const reasoningState: ReasoningState = { started: false, ended: false };
+            this.logger?.debug(`[ModelAI] API调用成功，开始接收流式响应`);
+            const assistant = new AssistantMessage('');
+            const reasoningState: ReasoningState = { started: false, ended: false };
 
-        for await (const chunk of stream) {
-            const delta = chunk.choices[0]?.delta;
-            if (delta) {
-                await this.processDelta(delta, assistant, reasoningState, context);
+            for await (const chunk of stream) {
+                // 检查是否已被终止
+                if (this.aborted) {
+                    this.logger?.warn(`[ModelAI] 检测到终止标志，中断流式响应`);
+                    throw new AbortError();
+                }
+
+                const delta = chunk.choices[0]?.delta;
+                if (delta) {
+                    await this.processDelta(delta, assistant, reasoningState, context);
+                }
+                // 获取 usage 信息（在流式响应的最后一个 chunk 中）
+                if (chunk.usage) {
+                    assistant.usage = {
+                        promptTokens: chunk.usage.prompt_tokens || 0,
+                        completionTokens: chunk.usage.completion_tokens || 0,
+                        totalTokens: chunk.usage.total_tokens || 0
+                    };
+                }
             }
-            // 获取 usage 信息（在流式响应的最后一个 chunk 中）
-            if (chunk.usage) {
-                assistant.usage = {
-                    promptTokens: chunk.usage.prompt_tokens || 0,
-                    completionTokens: chunk.usage.completion_tokens || 0,
-                    totalTokens: chunk.usage.total_tokens || 0
-                };
+
+            this.logger?.debug(`[ModelAI] 流式响应接收完成`);
+            return assistant;
+        } catch (error) {
+            // 检查是否是 AbortController 抛出的错误
+            if (error instanceof Error && error.name === 'AbortError') {
+                this.logger?.warn(`[ModelAI] 请求被终止: ${error.message}`);
+                throw new AbortError();
             }
+            // 重新抛出其他错误
+            throw error;
+        } finally {
+            // 清理 AbortController
+            this.currentAbortController = null;
         }
-
-        this.logger?.debug(`[ModelAI] 流式响应接收完成`);
-        return assistant;
     }
 
     /**
