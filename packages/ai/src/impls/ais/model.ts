@@ -200,7 +200,6 @@ export class ModelAI implements IModel {
                         i--;
                         continue;
                     }
-                    throw error;
                 }
             }
             // 当前模型的所有API Key都失败，尝试下一个模型
