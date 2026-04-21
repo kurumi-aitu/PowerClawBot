@@ -254,7 +254,7 @@ export default function ChatView() {
 
               return (
                 <div
-                  key={`${msg.id}-${index}`}
+                  key={msg.id}
                   className={`flex gap-3 ${
                     centered
                       ? 'justify-center'

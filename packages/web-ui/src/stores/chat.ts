@@ -230,7 +230,7 @@ export const useChatStore = defineStore('chat', () => {
 
         // 处理助手消息（流式接收）
         transport.registerHandleMethod('onWeb/assistantMessage', (message: string, agentName: string) => {
-            console.log('[Chat] Assistant message chunk:', message);
+            console.log(`[Chat] Assistant message chunk: ${message} agent : ${agentName}`);
             const agent = agentName || currentAgent.value;
 
             // 确保该 agent 的消息数组存在
@@ -253,6 +253,9 @@ export const useChatStore = defineStore('chat', () => {
 
                 // 初始化批处理队列
                 messageBatchQueue[agent] = '';
+
+                // 确保该 agent 已添加到列表中
+                addAgent({ name: agent, description: '' });
             } else {
                 // 批处理后续消息块
                 messageBatchQueue[agent] = (messageBatchQueue[agent] || '') + message;

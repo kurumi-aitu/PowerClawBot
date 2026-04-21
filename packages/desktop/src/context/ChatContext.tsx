@@ -336,6 +336,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       const agent = agentName || currentAgent;
       // console.log('[Chat] Received assistant message chunk:', { agent, length: message.length, chunk: message.substring(0, 50) });
 
+      // 确保该 agent 已添加到列表中
+      addAgent({ name: agent, description: '' });
+
       // 批处理后续消息块
       if (currentAssistantMessageStateRef.current[agent] !== null && currentAssistantMessageStateRef.current[agent] !== undefined) {
         messageBatchQueueRef.current[agent] = (messageBatchQueueRef.current[agent] || '') + message;

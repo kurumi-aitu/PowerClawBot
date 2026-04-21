@@ -5,7 +5,7 @@
     </div>
     <div
       v-for="(msg, index) in displayMessages"
-      :key="`${msg.id}-${msg.agent || ''}-${index}`"
+      :key="msg.id"
       :class="['message-wrapper', getMessagePosition(msg)]"
     >
       <!-- Agent Avatar (for assistant messages and left-side agent-to-agent messages) -->
