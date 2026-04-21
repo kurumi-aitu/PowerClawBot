@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, KeyboardEvent } from 'react';
 import {
   Paperclip, Send, Loader2, Sparkles, AtSign, X, Bot, Users,
-  Image, FileText, File, Table, Code, Package, Music, Video
+  Image, FileText, File, Table, Code, Package, Music, Video, Square
 } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { agentsApi, agentGroupsApi } from '@/services';
@@ -76,18 +76,22 @@ function buildAttachmentText(attachments: FileAttachment[]): string {
 interface ChatInputProps {
   onSend: (message: string, mention?: { type: 'agent' | 'group'; name: string }, documents?: string[]) => void;
   onGenerateWorkflow?: (message: string, mention?: { type: 'agent' | 'group'; name: string }, documents?: string[]) => void;
+  onStop?: () => void;
   disabled?: boolean;
   isLoading?: boolean;
   isGenerating?: boolean;
+  isWaitingResponse?: boolean;
   size?: 'small' | 'large';
 }
 
 export default function ChatInput({
   onSend,
   onGenerateWorkflow,
+  onStop,
   disabled = false,
   isLoading = false,
   isGenerating = false,
+  isWaitingResponse = false,
   size = 'large',
 }: ChatInputProps) {
   const [inputText, setInputText] = useState('');
@@ -294,13 +298,33 @@ export default function ChatInput({
 
   const handleSend = () => {
     const message = composeMessage();
-    if ((!message && !attachments.length) || disabled || isLoading) return;
+    if ((!message && !attachments.length) || disabled) return;
     onSend(message, mention || undefined, getAttachmentPaths());
     setInputText('');
     setMention(null);
     setAttachments([]);
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
+    }
+  };
+
+  const handleStop = async () => {
+    try {
+      const win = await getCurrentWindow();
+      await win.request('onWeb/terminateSession', []);
+      if (onStop) {
+        onStop();
+      }
+    } catch (error) {
+      console.error('Failed to terminate session:', error);
+    }
+  };
+
+  const handleSendOrStop = () => {
+    if (isWaitingResponse) {
+      handleStop();
+    } else {
+      handleSend();
     }
   };
 
@@ -479,15 +503,22 @@ export default function ChatInput({
           />
 
           <button
-            onClick={handleSend}
-            disabled={disabled || isLoading || !hasContent}
+            onClick={handleSendOrStop}
+            disabled={disabled || (!hasContent && !isWaitingResponse)}
             className={`p-3 rounded-xl shrink-0 transition-all duration-300 ${
-              hasContent
-                ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/50 dark:shadow-indigo-900/50 scale-100'
+              isWaitingResponse
+                ? 'bg-red-600 text-white shadow-lg shadow-red-900/50 dark:shadow-red-900/50 scale-100 hover:bg-red-700'
+                : hasContent
+                ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/50 dark:shadow-indigo-900/50 scale-100 hover:bg-indigo-700'
                 : 'bg-zinc-300 dark:bg-zinc-800/50 text-zinc-500 dark:text-zinc-600 scale-95'
-            } disabled:opacity-50`}
+            } disabled:opacity-50 disabled:cursor-not-allowed`}
+            title={isWaitingResponse ? '终止生成' : '发送消息'}
           >
-            {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
+            {isWaitingResponse ? (
+              <Square className="w-5 h-5 fill-current" />
+            ) : (
+              <Send className="w-5 h-5" />
+            )}
           </button>
         </div>
       </div>

@@ -53,6 +53,11 @@ export class SessionRuntime implements ISessionRuntime {
      */
     private state: WorkflowState = WorkflowState.Terminated;
     /**
+     * 模型
+     */
+    private model : IModel | undefined;
+
+    /**
      * 获取会话状态
      */
     getState(): WorkflowState {
@@ -172,7 +177,7 @@ export class SessionRuntime implements ISessionRuntime {
         try {
             agentContext.currentRunStackIndex = stack.index;
             // 获取模型
-            const model : IModel = standaloneService.get(modelId);
+            this.model = standaloneService.get(modelId);
             // 如果不是单纯的回复消息, 并且不是工具调用的回复 (stack.isStart === false 是保证相同的堆栈消息再次进入的时候，只处理一次)
             if((stack.action === WorkflowAction.runUser || stack.action === WorkflowAction.runAgent) && !stack.isStart) {
                 const workflowMessage = stack.message as any;
@@ -204,7 +209,7 @@ export class SessionRuntime implements ISessionRuntime {
                 this.logger?.debug(`[MessageEngineContext] 开始第 ${loopCount} 次对话循环`);
 
                 // 调用模型进行单次对话
-                const assistant = await model.chat(agentContext);
+                const assistant = await this.model!.chat(agentContext);
                 agentContext.appendMessage(assistant);
                 // 判断是否还有工具调用
                 const hasToolCalls = await this.callFunctions(agentContext, assistant);
@@ -262,6 +267,9 @@ export class SessionRuntime implements ISessionRuntime {
      */
     public async terminate() : Promise<void> {
         this.state = WorkflowState.Terminated;
+        if(this.model) {
+            this.model.abort();
+        }
     }
     
       /**

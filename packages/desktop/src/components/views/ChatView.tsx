@@ -28,7 +28,7 @@ export default function ChatView() {
 
   // 根据选中的智能体过滤消息
   const displayMessages = useMemo(() => {
-    console.log('[ChatView] Computing displayMessages, currentAgent:', currentAgent, 'messages keys:', Object.keys(messages));
+    // console.log('[ChatView] Computing displayMessages, currentAgent:', currentAgent, 'messages keys:', Object.keys(messages));
     const allMsgs: HistoryMessage[] = [];
 
     // 如果选中特定智能体，只显示该智能体的消息
@@ -51,7 +51,7 @@ export default function ChatView() {
       // 群聊模式：合并所有 agent 的消息
       for (const agentName in messages) {
         const agentMessages = messages[agentName];
-        console.log('[ChatView] Processing agent:', agentName, 'messages count:', agentMessages.length);
+        // console.log('[ChatView] Processing agent:', agentName, 'messages count:', agentMessages.length);
         allMsgs.push(
           ...agentMessages.filter(
             (msg) =>
@@ -79,7 +79,7 @@ export default function ChatView() {
     });
 
     uniqueMsgs.sort((a, b) => a.timestamp - b.timestamp);
-    console.log('[ChatView] Final displayMessages count:', uniqueMsgs.length, 'last message content length:', uniqueMsgs[uniqueMsgs.length - 1]?.content?.length);
+    // console.log('[ChatView] Final displayMessages count:', uniqueMsgs.length, 'last message content length:', uniqueMsgs[uniqueMsgs.length - 1]?.content?.length);
     return uniqueMsgs;
   }, [messages, currentAgent]);
 
