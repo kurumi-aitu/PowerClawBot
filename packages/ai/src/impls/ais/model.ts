@@ -2,8 +2,10 @@ import { agentManagerId, ChannelMessageDataType, ChannelMessageType, IAgentManag
 import { autoWired } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@xyxandwxx/common";
 import { IModel } from "@xyxandwxx/common";
-import { loggerId, AssistantMessage, IAgentBuildMessageContext, getStaticModelInfo, ILogger, MessageRole, UseModelContext } from "@xyxandwxx/common";
+import { loggerId, AssistantMessage, IAgentBuildMessageContext, getStaticModelInfo, ILogger, MessageRole, UseModelContext, UserMessage } from "@xyxandwxx/common";
 import { OpenAI } from "openai";
+import fs from "fs/promises";
+import path from "path";
 import { ChatCompletionMessageParam, ChatCompletionTool, ChatCompletionChunk } from "openai/resources.mjs";
 import { ModelErrorHandler, ErrorHandleStatus, ErrorHandleState } from "./ModelErrorHandler.js";
 import { AbortError } from "./AbortError.js";
@@ -525,18 +527,77 @@ ${currentLoadedSkill.prompt}
      */
     private async buildMessages(context : IAgentBuildMessageContext)  : Promise<Array<ChatCompletionMessageParam>> {
         const messages : ChatCompletionMessageParam[] = []
-    
+
         messages.push({
             role: 'system',
             content: await this.buildSystemPrompt(context)
         })
 
-        context.messages.forEach(message => {
+        for (const message of context.messages) {
             if(message.role === MessageRole.User || message.role === MessageRole.AskAgent) {
+                let content: string | Array<{ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }> = message.content;
+
+                if (message.role === MessageRole.User) {
+                    const userMsg = message as UserMessage;
+                    if (userMsg.documents && userMsg.documents.length > 0) {
+                        const imageParts: Array<{ type: 'image_url'; image_url: { url: string } }> = [];
+                        const docRefs: string[] = [];
+
+                        for (const docPath of userMsg.documents) {
+                            try {
+                                const ext = path.extname(docPath).toLowerCase();
+                                const mimeMap: Record<string, string> = {
+                                    '.png': 'image/png',
+                                    '.jpg': 'image/jpeg',
+                                    '.jpeg': 'image/jpeg',
+                                    '.gif': 'image/gif',
+                                    '.webp': 'image/webp',
+                                    '.svg': 'image/svg+xml',
+                                };
+                                const mimeType = mimeMap[ext];
+                                if (mimeType) {
+                                    const buffer = await fs.readFile(docPath);
+                                    const base64 = buffer.toString('base64');
+                                    imageParts.push({
+                                        type: 'image_url',
+                                        image_url: { url: `data:${mimeType};base64,${base64}` }
+                                    });
+                                } else {
+                                    const fileName = path.basename(docPath);
+                                    docRefs.push(`[${fileName}](${docPath})`);
+                                }
+                            } catch (err) {
+                                const errMsg = err instanceof Error ? err.message : String(err);
+                                this.logger?.warn(`[ModelAI] 读取文件失败 ${docPath}: ${errMsg}`);
+                            }
+                        }
+
+                        const textParts: string[] = [];
+                        if (docRefs.length > 0) {
+                            textParts.push(docRefs.join('\n'));
+                        }
+                        if (message.content) {
+                            textParts.push(message.content);
+                        }
+
+                        const parts: Array<{ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }> = [];
+                        if (textParts.length > 0) {
+                            parts.push({ type: 'text', text: textParts.join('\n\n') });
+                        }
+                        parts.push(...imageParts);
+
+                        if (parts.length > 0) {
+                            content = parts;
+                        }
+                        this.logger?.info
+                    }
+                }
+
                 messages.push({
                     role: 'user',
-                    content: message.content
+                    content
                 })
+
             } else if(message.role === MessageRole.Assistant) {
                 const assistantMessage = message as AssistantMessage;
                 const msg: ChatCompletionMessageParam = {
@@ -567,8 +628,8 @@ ${currentLoadedSkill.prompt}
                     tool_call_id: toolMessage.callId
                 })
             }
-        })
-    
+        }
+
         return messages;
     }
     

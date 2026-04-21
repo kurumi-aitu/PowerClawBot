@@ -339,6 +339,16 @@ try {
       continue;
     }
 
+    // 对于 ai 包，额外复制 default_agents 目录
+    if (pkg === 'ai') {
+      const defaultAgentsSource = path.join(pkgSource, 'default_agents');
+      if (fs.existsSync(defaultAgentsSource)) {
+        const defaultAgentsDest = path.join(pkgDest, 'default_agents');
+        copyRecursive(defaultAgentsSource, defaultAgentsDest);
+        log(`  ✓ ${pkg}/default_agents`, colors.green);
+      }
+    }
+
     // 不复制 src 目录（源码）
 
     // 读取并修改 package.json - 移除 prepare 脚本

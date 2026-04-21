@@ -31,7 +31,11 @@ export default function ModelsView() {
   const [showCreateDialog, setShowCreateDialog] = useState(false);
 
   // Form states
-  const [configForm, setConfigForm] = useState({ temperature: 0.7, reasoning: false });
+  const [configForm, setConfigForm] = useState({
+    temperature: 0.7,
+    reasoning: false,
+    supports: ['text'] as ('text' | 'image' | 'document')[],
+  });
   const [newKeyForm, setNewKeyForm] = useState({ apiKey: '' });
   const [createForm, setCreateForm] = useState({
     id: '',
@@ -88,7 +92,11 @@ export default function ModelsView() {
   const selectModel = (model: ModelInfo) => {
     setSelectedModel(model);
     const existingConfig = getModelConfig(model.id);
-    setConfigForm({ temperature: existingConfig?.temperature || 0.7, reasoning: model.reasoning || false });
+    setConfigForm({
+      temperature: existingConfig?.temperature || 0.7,
+      reasoning: model.reasoning || false,
+      supports: model.supports || ['text'],
+    });
     setDialogVisible(true);
   };
 
@@ -155,8 +163,11 @@ export default function ModelsView() {
         return;
       }
 
-      // 再更新模型信息（reasoning 等字段）
-      const modelRes = await modelsApi.update(selectedModel.id, { reasoning: configForm.reasoning });
+      // 再更新模型信息（reasoning、supports 等字段）
+      const modelRes = await modelsApi.update(selectedModel.id, {
+        reasoning: configForm.reasoning,
+        supports: configForm.supports,
+      });
       if (!modelRes.success) {
         alert(t('common.error'));
         return;
@@ -398,6 +409,32 @@ export default function ModelsView() {
                   className="w-full"
                 />
                 <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-2">{t('models.temperatureTip')}</p>
+              </div>
+
+              {/* Supports */}
+              <div>
+                <label className="block text-sm font-medium text-zinc-800 dark:text-zinc-200 mb-3">
+                  {t('models.supports') || '支持能力'}
+                </label>
+                <div className="flex gap-4">
+                  {['text', 'image', 'document'].map(capability => (
+                    <label key={capability} className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={configForm.supports.includes(capability as any)}
+                        onChange={e => {
+                          if (e.target.checked) {
+                            setConfigForm(prev => ({ ...prev, supports: [...prev.supports, capability as any] }));
+                          } else {
+                            setConfigForm(prev => ({ ...prev, supports: prev.supports.filter(s => s !== capability) }));
+                          }
+                        }}
+                        className="w-4 h-4"
+                      />
+                      <span className="text-sm text-zinc-700 dark:text-zinc-300 capitalize">{capability}</span>
+                    </label>
+                  ))}
+                </div>
               </div>
 
               {/* Reasoning */}

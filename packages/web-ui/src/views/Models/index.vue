@@ -115,6 +115,21 @@
             />
             <p class="form-tip">{{ t('models.temperature_tip') }}</p>
           </el-form-item>
+
+          <!-- Supports Section -->
+          <el-form-item :label="t('models.supports')">
+            <el-checkbox-group v-model="configForm.supports">
+              <el-checkbox label="text">Text</el-checkbox>
+              <el-checkbox label="image">Image</el-checkbox>
+              <el-checkbox label="document">Document</el-checkbox>
+            </el-checkbox-group>
+          </el-form-item>
+
+          <!-- Reasoning Section -->
+          <el-form-item :label="t('models.reasoning')">
+            <el-switch v-model="configForm.reasoning" />
+            <p class="form-tip">{{ t('models.reasoning_tip') }}</p>
+          </el-form-item>
         </el-form>
       </div>
 
@@ -252,7 +267,9 @@ const creating = ref(false);
 const createFormRef = ref();
 
 const configForm = ref({
-  temperature: 0.7
+  temperature: 0.7,
+  reasoning: false,
+  supports: ['text'] as ('text' | 'image' | 'document')[]
 });
 
 const newKeyForm = ref({
@@ -343,6 +360,8 @@ const selectModel = (model: ModelInfo) => {
   selectedModel.value = model;
   const existingConfig = getModelConfig(model.id);
   configForm.value.temperature = existingConfig?.temperature || 0.7;
+  configForm.value.reasoning = model.reasoning || false;
+  configForm.value.supports = model.supports || ['text'];
   dialogVisible.value = true;
 };
 
@@ -403,14 +422,26 @@ const saveConfig = async () => {
 
   saving.value = true;
   try {
-    const res = await configApi.update(config.value);
-    if (res.success) {
-      ElMessage.success(t('common.save_success'));
-      dialogVisible.value = false;
-      await loadData();
-    } else {
+    // 先保存配置（temperature、apiKeys）
+    const configRes = await configApi.update(config.value);
+    if (!configRes.success) {
       ElMessage.error(t('common.save_failed'));
+      return;
     }
+
+    // 再更新模型信息（reasoning、supports 等字段）
+    const modelRes = await modelsApi.update(selectedModel.value.id, {
+      reasoning: configForm.value.reasoning,
+      supports: configForm.value.supports
+    });
+    if (!modelRes.success) {
+      ElMessage.error(t('common.save_failed'));
+      return;
+    }
+
+    ElMessage.success(t('common.save_success'));
+    dialogVisible.value = false;
+    await loadData();
   } catch (error) {
     console.error('Failed to save config:', error);
     ElMessage.error(t('common.error'));
