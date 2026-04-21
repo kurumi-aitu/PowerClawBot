@@ -5,8 +5,13 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { promisify } from 'util';
 import { EventEmitter } from 'events';
+import { fileURLToPath } from 'url';
 
 const execAsync = promisify(exec);
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const SOURCE_PYTHON_PATH = path.join(__dirname, '..', '..', 'python');
 
 /**
  * JSON-RPC 请求格式
@@ -52,15 +57,33 @@ export class TextEmbedding implements ITextEmbedding {
      */
     @autoWired(envManagerId)
     private envManager : IProcessEnvManager | undefined;
+    
     /**
-     * 日志记录器
+     * 知识库目录
      */
-    @autoWired(loggerId)
-    private logger : ILogger | undefined;
+    private knowledgeWorkspace: string;
+    /**
+     * Python 项目路径
+     */
+    private pythonProjectPath: string;
 
     constructor(
-        @paramInject(powerClawConfigId) private config: PowerClawConfig) {
+        @paramInject(powerClawConfigId) private config: PowerClawConfig,
+        @paramInject(loggerId) private logger: ILogger | undefined) {
         this.eventEmitter.setMaxListeners(100);
+        this.knowledgeWorkspace = path.join(config.rootDir, 'knowledge');
+        this.pythonProjectPath = path.join(this.knowledgeWorkspace, 'python');
+
+        // 如果目标目录不存在，从包内拷贝 Python 项目
+        if (!fs.existsSync(this.pythonProjectPath)) {
+            if (fs.existsSync(SOURCE_PYTHON_PATH)) {
+                fs.mkdirSync(this.knowledgeWorkspace, { recursive: true });
+                fs.cpSync(SOURCE_PYTHON_PATH, this.pythonProjectPath, { recursive: true });
+                this.logger?.info(`[TextEmbedding] Copied python project from ${SOURCE_PYTHON_PATH} to ${this.pythonProjectPath}`);
+            } else {
+                this.logger?.warn(`[TextEmbedding] Source python path not found: ${SOURCE_PYTHON_PATH}`);
+            }
+        }
     }
 
     /**
