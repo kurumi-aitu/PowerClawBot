@@ -74,8 +74,8 @@ function buildAttachmentText(attachments: FileAttachment[]): string {
 }
 
 interface ChatInputProps {
-  onSend: (message: string) => void;
-  onGenerateWorkflow?: (message: string) => void;
+  onSend: (message: string, mention?: { type: 'agent' | 'group'; name: string }) => void;
+  onGenerateWorkflow?: (message: string, mention?: { type: 'agent' | 'group'; name: string }) => void;
   disabled?: boolean;
   isLoading?: boolean;
   isGenerating?: boolean;
@@ -282,10 +282,9 @@ export default function ChatInput({
     setAttachments((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // 组装最终消息文本：mention + 用户输入 + 附件 Markdown 链接
+  // 组装最终消息文本：用户输入 + 附件 Markdown 链接（mention 不拼在消息里）
   const composeMessage = (): string => {
     const parts: string[] = [];
-    if (mention) parts.push(`@${mention.type}:${mention.name}`);
     if (inputText.trim()) parts.push(inputText.trim());
     const attachText = buildAttachmentText(attachments);
     if (attachText) parts.push(attachText);
@@ -295,7 +294,7 @@ export default function ChatInput({
   const handleSend = () => {
     const message = composeMessage();
     if (!message || disabled || isLoading) return;
-    onSend(message);
+    onSend(message, mention || undefined);
     setInputText('');
     setMention(null);
     setAttachments([]);
@@ -307,7 +306,7 @@ export default function ChatInput({
   const handleGenerateWorkflow = () => {
     const message = composeMessage();
     if (!message || disabled || isGenerating || !onGenerateWorkflow) return;
-    onGenerateWorkflow(message);
+    onGenerateWorkflow(message, mention || undefined);
     setInputText('');
     setMention(null);
     setAttachments([]);

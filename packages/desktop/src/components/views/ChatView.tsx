@@ -90,15 +90,21 @@ export default function ChatView() {
     }
   }, [displayMessages]);
 
-  const handleSend = async (message: string) => {
+  const handleSend = async (
+    message: string,
+    mention?: { type: 'agent' | 'group'; name: string }
+  ) => {
     if (!message.trim() || !isConnected) return;
-    await sendMessage(message.trim());
+    await sendMessage(message.trim(), [], mention?.name);
   };
 
-  const handleGenerateWorkflow = async (message: string) => {
+  const handleGenerateWorkflow = async (
+    message: string,
+    mention?: { type: 'agent' | 'group'; name: string }
+  ) => {
     // TODO: 实现工作流生成功能
     if (!message.trim() || !isConnected) return;
-    await sendMessage(message.trim());
+    await sendMessage(message.trim(), [], mention?.name);
   };
 
   // 判断消息位置
