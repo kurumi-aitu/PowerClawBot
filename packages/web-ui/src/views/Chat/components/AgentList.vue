@@ -8,7 +8,10 @@
       </el-button>
     </div>
     <div class="agent-list-content">
-    <div class="agent-list-items" :style="{ height: agentListHeight + 'px' }">
+    <div
+      class="agent-list-items"
+      :style="!isHistoryCollapsed ? { height: agentListHeight + 'px' } : {}"
+    >
       <!-- 群聊选项 -->
       <div
         :class="['agent-item', { 'active': currentAgent === 'group-chat' }]"
@@ -81,8 +84,8 @@
       </div>
     </div>
 
-    <!-- 可拖动分隔条 - 只在展开时显示 -->
-    <div v-if="!isHistoryCollapsed" class="resize-handle" @mousedown="startResize" />
+    <!-- 可拖动分隔条 - 始终显示 -->
+    <div class="resize-handle" @mousedown="startResize" />
 
     <!-- 会话历史 -->
     <div class="session-history" :class="{ 'collapsed': isHistoryCollapsed }">
@@ -645,8 +648,18 @@ const formatSessionTime = (timestamp: number): string => {
 }
 
 .agent-list-items {
-  flex-shrink: 0;
   overflow-y: auto;
+  min-height: 0; /* 确保 flex 子元素可以正确收缩 */
+}
+
+/* 当历史会话折叠时，智能体列表占据所有剩余空间 */
+.session-history.collapsed ~ .agent-list-content .agent-list-items {
+  flex: 1;
+}
+
+/* 当历史会话展开时，智能体列表使用固定高度 */
+.agent-list-content .agent-list-items {
+  flex-shrink: 0;
 }
 
 .agent-item {
@@ -783,11 +796,11 @@ const formatSessionTime = (timestamp: number): string => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  margin-top: auto; /* 推到底部 */
+  min-height: 0; /* 确保可以收缩 */
 }
 
 .session-history.collapsed {
-  flex: 0 0 auto; /* 折叠时不占据剩余空间 */
+  flex: 0 0 auto; /* 折叠时不占据剩余空间，只显示标题栏 */
 }
 
 .session-history-header {
