@@ -20,8 +20,8 @@ export interface AuthResult {
 // ==================== 配置常量 ====================
 
 const MESSAGE_BATCH_CONFIG = {
-  BATCH_INTERVAL: 50, // ms - collect messages for 50ms before updating
-  MAX_BATCH_SIZE: 10   // max messages to batch before forcing update
+  BATCH_INTERVAL: 16, // ms - collect messages for ~60fps update rate
+  MAX_BATCH_SIZE: 5   // max messages to batch before forcing update
 } as const;
 
 // ==================== Context 类型定义 ====================
@@ -106,18 +106,24 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   // ------------------ 工具函数 ------------------
 
   const flushMessageBatch = useCallback((agent: string) => {
-    if (messageBatchQueueRef.current[agent]) {
+    const batchContent = messageBatchQueueRef.current[agent];
+    if (batchContent) {
       const msgIndex = currentAssistantMessageStateRef.current[agent];
-      if (msgIndex !== null) {
+      console.log('[Chat] Flushing batch for agent:', agent, 'length:', batchContent.length, 'msgIndex:', msgIndex);
+      if (msgIndex !== null && msgIndex !== undefined) {
         setMessages(prev => {
           const agentMessages = [...(prev[agent] || [])];
           if (agentMessages[msgIndex]) {
-            agentMessages[msgIndex] = {
+            const oldContent = agentMessages[msgIndex].content || '';
+            const updatedMessage = {
               ...agentMessages[msgIndex],
-              content: agentMessages[msgIndex].content + messageBatchQueueRef.current[agent]
+              content: oldContent + batchContent
             };
+            agentMessages[msgIndex] = updatedMessage;
+            console.log('[Chat] Updated message content length:', updatedMessage.content.length);
+            return { ...prev, [agent]: agentMessages };
           }
-          return { ...prev, [agent]: agentMessages };
+          return prev;
         });
       }
       messageBatchQueueRef.current[agent] = '';
@@ -384,40 +390,41 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     // 处理助手消息（流式）
     transport.registerHandleMethod('onWeb/assistantMessage', (message: string, agentName: string) => {
       const agent = agentName || currentAgent;
+      console.log('[Chat] Received assistant message chunk:', { agent, length: message.length, chunk: message.substring(0, 50) });
 
+      // 批处理后续消息块
+      if (currentAssistantMessageStateRef.current[agent] !== null && currentAssistantMessageStateRef.current[agent] !== undefined) {
+        messageBatchQueueRef.current[agent] = (messageBatchQueueRef.current[agent] || '') + message;
+
+        if (messageBatchQueueRef.current[agent].length >= MESSAGE_BATCH_CONFIG.MAX_BATCH_SIZE) {
+          flushMessageBatch(agent);
+        } else {
+          if (messageBatchTimersRef.current[agent]) {
+            clearTimeout(messageBatchTimersRef.current[agent]!);
+          }
+          messageBatchTimersRef.current[agent] = setTimeout(() => {
+            flushMessageBatch(agent);
+          }, MESSAGE_BATCH_CONFIG.BATCH_INTERVAL);
+        }
+        return;
+      }
+
+      // 开始新消息
       setMessages(prev => {
         const agentMessages = [...(prev[agent] || [])];
-
-        if (currentAssistantMessageStateRef.current[agent] === null || currentAssistantMessageStateRef.current[agent] === undefined) {
-          // 开始新消息
-          const newMessage: HistoryMessage = {
-            id: `${sessionId}-${Date.now()}`,
-            role: MessageRole.Assistant,
-            content: message,
-            agent: agent,
-            timestamp: Date.now(),
-            isStreaming: true
-          };
-          agentMessages.push(newMessage);
-          currentAssistantMessageStateRef.current[agent] = agentMessages.length - 1;
-          messageBatchQueueRef.current[agent] = '';
-          return { ...prev, [agent]: agentMessages };
-        } else {
-          // 批处理后续消息块
-          messageBatchQueueRef.current[agent] = (messageBatchQueueRef.current[agent] || '') + message;
-
-          if (messageBatchQueueRef.current[agent].length >= MESSAGE_BATCH_CONFIG.MAX_BATCH_SIZE) {
-            flushMessageBatch(agent);
-          } else {
-            if (messageBatchTimersRef.current[agent]) {
-              clearTimeout(messageBatchTimersRef.current[agent]!);
-            }
-            messageBatchTimersRef.current[agent] = setTimeout(() => {
-              flushMessageBatch(agent);
-            }, MESSAGE_BATCH_CONFIG.BATCH_INTERVAL);
-          }
-          return prev;
-        }
+        const newMessage: HistoryMessage = {
+          id: `${sessionId}-${Date.now()}`,
+          role: MessageRole.Assistant,
+          content: message,
+          agent: agent,
+          timestamp: Date.now(),
+          isStreaming: true
+        };
+        agentMessages.push(newMessage);
+        currentAssistantMessageStateRef.current[agent] = agentMessages.length - 1;
+        messageBatchQueueRef.current[agent] = '';
+        console.log('[Chat] Started new streaming message for agent:', agent);
+        return { ...prev, [agent]: agentMessages };
       });
     });
 
@@ -449,22 +456,31 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       console.log('[Chat] All responses completed');
       setIsLoading(false);
 
-      // 刷新所有批次
-      for (const agent in messageBatchQueueRef.current) {
-        flushMessageBatch(agent);
-      }
-
-      // 结束所有流式消息
+      // 合并所有待处理的批次并结束流式消息
       setMessages(prev => {
         const updated = { ...prev };
         for (const agent in currentAssistantMessageStateRef.current) {
           const msgIndex = currentAssistantMessageStateRef.current[agent];
-          if (msgIndex !== null && updated[agent] && updated[agent][msgIndex]) {
+          const batchContent = messageBatchQueueRef.current[agent];
+
+          if (msgIndex !== null && msgIndex !== undefined && updated[agent] && updated[agent][msgIndex]) {
             const agentMessages = [...updated[agent]];
-            agentMessages[msgIndex] = { ...agentMessages[msgIndex], isStreaming: false };
+            const oldContent = agentMessages[msgIndex].content || '';
+            agentMessages[msgIndex] = {
+              ...agentMessages[msgIndex],
+              content: batchContent ? oldContent + batchContent : oldContent,
+              isStreaming: false
+            };
             updated[agent] = agentMessages;
+            console.log('[Chat] Finalized message for agent:', agent, 'length:', agentMessages[msgIndex].content.length);
           }
+
           currentAssistantMessageStateRef.current[agent] = null;
+          messageBatchQueueRef.current[agent] = '';
+          if (messageBatchTimersRef.current[agent]) {
+            clearTimeout(messageBatchTimersRef.current[agent]!);
+            messageBatchTimersRef.current[agent] = null;
+          }
         }
         return updated;
       });
@@ -474,18 +490,42 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     transport.registerHandleMethod('onWeb/agentDone', (agentName: string, agentDescription?: string) => {
       console.log(`[Chat] Agent ${agentName} completed`);
 
-      flushMessageBatch(agentName);
+      // 先刷新批处理，再标记流式结束
+      const msgIndex = currentAssistantMessageStateRef.current[agentName];
+      const batchContent = messageBatchQueueRef.current[agentName];
 
-      setMessages(prev => {
-        const msgIndex = currentAssistantMessageStateRef.current[agentName];
-        if (msgIndex !== null && prev[agentName] && prev[agentName][msgIndex]) {
-          const agentMessages = [...prev[agentName]];
-          agentMessages[msgIndex] = { ...agentMessages[msgIndex], isStreaming: false };
-          currentAssistantMessageStateRef.current[agentName] = null;
+      if (batchContent && msgIndex !== null && msgIndex !== undefined) {
+        // 合并批处理内容和结束流式状态到一次更新
+        setMessages(prev => {
+          const agentMessages = [...(prev[agentName] || [])];
+          if (agentMessages[msgIndex]) {
+            const oldContent = agentMessages[msgIndex].content || '';
+            agentMessages[msgIndex] = {
+              ...agentMessages[msgIndex],
+              content: oldContent + batchContent,
+              isStreaming: false
+            };
+            console.log('[Chat] Agent completed, final message length:', agentMessages[msgIndex].content.length);
+          }
           return { ...prev, [agentName]: agentMessages };
-        }
-        return prev;
-      });
+        });
+        messageBatchQueueRef.current[agentName] = '';
+      } else if (msgIndex !== null && msgIndex !== undefined) {
+        // 只需要标记流式结束
+        setMessages(prev => {
+          const agentMessages = [...(prev[agentName] || [])];
+          if (agentMessages[msgIndex]) {
+            agentMessages[msgIndex] = { ...agentMessages[msgIndex], isStreaming: false };
+          }
+          return { ...prev, [agentName]: agentMessages };
+        });
+      }
+
+      if (messageBatchTimersRef.current[agentName]) {
+        clearTimeout(messageBatchTimersRef.current[agentName]!);
+        messageBatchTimersRef.current[agentName] = null;
+      }
+      currentAssistantMessageStateRef.current[agentName] = null;
 
       addAgent({ name: agentName, description: agentDescription || '' });
     });

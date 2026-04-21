@@ -184,7 +184,7 @@ export default function MessageBubble({ message, senderName, showToolCalls = tru
       {renderHeader()}
 
       {/* 消息内容 */}
-      {message.content && (
+      {(message.content || message.isStreaming) && (
         <div
           className={`prose prose-sm max-w-none ${
             message.role === MessageRole.User || message.role === MessageRole.UserAnswer

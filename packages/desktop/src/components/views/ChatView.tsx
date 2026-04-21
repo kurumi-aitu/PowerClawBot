@@ -28,6 +28,7 @@ export default function ChatView() {
 
   // 根据选中的智能体过滤消息
   const displayMessages = useMemo(() => {
+    console.log('[ChatView] Computing displayMessages, currentAgent:', currentAgent, 'messages keys:', Object.keys(messages));
     const allMsgs: HistoryMessage[] = [];
 
     // 如果选中特定智能体，只显示该智能体的消息
@@ -36,33 +37,32 @@ export default function ChatView() {
       allMsgs.push(
         ...agentMessages.filter(
           (msg) =>
-            (msg.role === MessageRole.Assistant ||
-              msg.role === MessageRole.User ||
-              msg.role === MessageRole.AskAgent ||
-              msg.role === MessageRole.AskUser ||
-              msg.role === MessageRole.UserAnswer ||
-              msg.role === MessageRole.ToolResult ||
-              msg.role === MessageRole.Command ||
-              msg.role === MessageRole.Option) &&
-            msg.content !== undefined
+            msg.role === MessageRole.Assistant ||
+            msg.role === MessageRole.User ||
+            msg.role === MessageRole.AskAgent ||
+            msg.role === MessageRole.AskUser ||
+            msg.role === MessageRole.UserAnswer ||
+            msg.role === MessageRole.ToolResult ||
+            msg.role === MessageRole.Command ||
+            msg.role === MessageRole.Option
         )
       );
     } else {
       // 群聊模式：合并所有 agent 的消息
       for (const agentName in messages) {
         const agentMessages = messages[agentName];
+        console.log('[ChatView] Processing agent:', agentName, 'messages count:', agentMessages.length);
         allMsgs.push(
           ...agentMessages.filter(
             (msg) =>
-              (msg.role === MessageRole.Assistant ||
-                msg.role === MessageRole.User ||
-                msg.role === MessageRole.AskAgent ||
-                msg.role === MessageRole.AskUser ||
-                msg.role === MessageRole.UserAnswer ||
-                msg.role === MessageRole.ToolResult ||
-                msg.role === MessageRole.Command ||
-                msg.role === MessageRole.Option) &&
-              msg.content !== undefined
+              msg.role === MessageRole.Assistant ||
+              msg.role === MessageRole.User ||
+              msg.role === MessageRole.AskAgent ||
+              msg.role === MessageRole.AskUser ||
+              msg.role === MessageRole.UserAnswer ||
+              msg.role === MessageRole.ToolResult ||
+              msg.role === MessageRole.Command ||
+              msg.role === MessageRole.Option
           )
         );
       }
@@ -79,6 +79,7 @@ export default function ChatView() {
     });
 
     uniqueMsgs.sort((a, b) => a.timestamp - b.timestamp);
+    console.log('[ChatView] Final displayMessages count:', uniqueMsgs.length, 'last message content length:', uniqueMsgs[uniqueMsgs.length - 1]?.content?.length);
     return uniqueMsgs;
   }, [messages, currentAgent]);
 
