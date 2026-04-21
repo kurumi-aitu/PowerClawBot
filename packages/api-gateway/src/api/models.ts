@@ -17,6 +17,10 @@ export const modelsApi = {
     create: (model: Partial<ModelInfo>) =>
         getApiInstance().post<any, ApiResponse<ModelInfo>>('/models', model),
 
+    // 更新模型信息
+    update: (modelId: string, updates: Partial<ModelInfo>) =>
+        getApiInstance().put<any, ApiResponse<ModelInfo>>(`/models/${modelId}`, updates),
+
     // 删除模型
     delete: (modelId: string) =>
         getApiInstance().delete<any, ApiResponse<void>>(`/models/${modelId}`)

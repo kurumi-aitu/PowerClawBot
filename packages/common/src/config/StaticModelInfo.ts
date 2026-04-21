@@ -140,6 +140,18 @@ export function removeCustomModel(modelId: string): boolean {
 }
 
 /**
+ * 更新模型信息（内置模型和自定义模型都允许更新部分字段）
+ */
+export function updateModelInfo(modelId: string, updates: Partial<ModelInfo>): boolean {
+    const index = staticModelInfos.findIndex(m => m.id === modelId);
+    if (index !== -1) {
+        staticModelInfos[index] = { ...staticModelInfos[index], ...updates };
+        return true;
+    }
+    return false;
+}
+
+/**
  * 重置模型列表（完全替换）
  */
 export function resetModelInfos(models: ModelInfo[]): void {

@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { PowerClawConfig, powerClawConfigId, ILogger, loggerId, staticModelInfos, addCustomModel, removeCustomModel, isBuiltinModel } from '@xyxandwxx/common';
+import { PowerClawConfig, powerClawConfigId, ILogger, loggerId, staticModelInfos, addCustomModel, removeCustomModel, updateModelInfo } from '@xyxandwxx/common';
 
 const router = Router();
 const logger = standaloneService.get<ILogger>(loggerId);
@@ -133,6 +133,41 @@ router.post('/', async (req: Request, res: Response) => {
         res.status(500).json({
             success: false,
             error: 'Failed to add model'
+        });
+    }
+});
+
+/**
+ * 更新模型信息
+ */
+router.put('/:id', async (req: Request, res: Response) => {
+    try {
+        const modelId: string = req.params.id as string;
+        const updates = req.body;
+
+        const success = updateModelInfo(modelId, updates);
+
+        if (!success) {
+            res.status(404).json({
+                success: false,
+                error: 'Model not found'
+            });
+            return;
+        }
+
+        // 保存到文件
+        config?.saveCustomModels();
+
+        res.json({
+            success: true,
+            message: 'Model updated successfully',
+            data: staticModelInfos.find(m => m.id === modelId)
+        });
+    } catch (error) {
+        logger?.error('[ModelsRoute] Error updating model:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to update model'
         });
     }
 });

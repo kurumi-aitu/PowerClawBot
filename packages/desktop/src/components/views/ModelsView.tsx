@@ -31,7 +31,7 @@ export default function ModelsView() {
   const [showCreateDialog, setShowCreateDialog] = useState(false);
 
   // Form states
-  const [configForm, setConfigForm] = useState({ temperature: 0.7 });
+  const [configForm, setConfigForm] = useState({ temperature: 0.7, reasoning: false });
   const [newKeyForm, setNewKeyForm] = useState({ apiKey: '' });
   const [createForm, setCreateForm] = useState({
     id: '',
@@ -88,7 +88,7 @@ export default function ModelsView() {
   const selectModel = (model: ModelInfo) => {
     setSelectedModel(model);
     const existingConfig = getModelConfig(model.id);
-    setConfigForm({ temperature: existingConfig?.temperature || 0.7 });
+    setConfigForm({ temperature: existingConfig?.temperature || 0.7, reasoning: model.reasoning || false });
     setDialogVisible(true);
   };
 
@@ -148,12 +148,23 @@ export default function ModelsView() {
 
     setSaving(true);
     try {
-      const res = await configApi.update(config);
-      if (res.success) {
-        alert(t('common.saveSuccess'));
-        setDialogVisible(false);
-        await loadData();
+      // 先保存配置（temperature、apiKeys）
+      const configRes = await configApi.update(config);
+      if (!configRes.success) {
+        alert(t('common.error'));
+        return;
       }
+
+      // 再更新模型信息（reasoning 等字段）
+      const modelRes = await modelsApi.update(selectedModel.id, { reasoning: configForm.reasoning });
+      if (!modelRes.success) {
+        alert(t('common.error'));
+        return;
+      }
+
+      alert(t('common.saveSuccess'));
+      setDialogVisible(false);
+      await loadData();
     } catch (error) {
       console.error('Failed to save config:', error);
       alert(t('common.error'));
@@ -383,10 +394,26 @@ export default function ModelsView() {
                   max="2"
                   step="0.1"
                   value={configForm.temperature}
-                  onChange={e => setConfigForm({ temperature: parseFloat(e.target.value) })}
+                  onChange={e => setConfigForm(prev => ({ ...prev, temperature: parseFloat(e.target.value) }))}
                   className="w-full"
                 />
                 <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-2">{t('models.temperatureTip')}</p>
+              </div>
+
+              {/* Reasoning */}
+              <div>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={configForm.reasoning}
+                    onChange={e => setConfigForm(prev => ({ ...prev, reasoning: e.target.checked }))}
+                    className="w-4 h-4"
+                  />
+                  <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200">{t('models.reasoning') || '支持推理'}</span>
+                </label>
+                <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">
+                  {t('models.reasoningTip') || '开启后模型将支持思维链推理模式'}
+                </p>
               </div>
             </div>
 
