@@ -92,19 +92,23 @@ export default function ChatView() {
 
   const handleSend = async (
     message: string,
-    mention?: { type: 'agent' | 'group'; name: string }
+    mention?: { type: 'agent' | 'group'; name: string },
+    documents?: string[]
   ) => {
-    if (!message.trim() || !isConnected) return;
-    await sendMessage(message.trim(), [], mention?.name);
+    if (!message.trim() && (!documents || documents.length === 0)) return;
+    if (!isConnected) return;
+    await sendMessage(message.trim(), documents, mention?.name);
   };
 
   const handleGenerateWorkflow = async (
     message: string,
-    mention?: { type: 'agent' | 'group'; name: string }
+    mention?: { type: 'agent' | 'group'; name: string },
+    documents?: string[]
   ) => {
     // TODO: 实现工作流生成功能
-    if (!message.trim() || !isConnected) return;
-    await sendMessage(message.trim(), [], mention?.name);
+    if (!message.trim() && (!documents || documents.length === 0)) return;
+    if (!isConnected) return;
+    await sendMessage(message.trim(), documents, mention?.name);
   };
 
   // 判断消息位置

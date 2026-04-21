@@ -74,8 +74,8 @@ function buildAttachmentText(attachments: FileAttachment[]): string {
 }
 
 interface ChatInputProps {
-  onSend: (message: string, mention?: { type: 'agent' | 'group'; name: string }) => void;
-  onGenerateWorkflow?: (message: string, mention?: { type: 'agent' | 'group'; name: string }) => void;
+  onSend: (message: string, mention?: { type: 'agent' | 'group'; name: string }, documents?: string[]) => void;
+  onGenerateWorkflow?: (message: string, mention?: { type: 'agent' | 'group'; name: string }, documents?: string[]) => void;
   disabled?: boolean;
   isLoading?: boolean;
   isGenerating?: boolean;
@@ -282,19 +282,20 @@ export default function ChatInput({
     setAttachments((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // 组装最终消息文本：用户输入 + 附件 Markdown 链接（mention 不拼在消息里）
+  // 组装最终消息文本：只有用户输入（mention 和附件不拼在消息里）
   const composeMessage = (): string => {
-    const parts: string[] = [];
-    if (inputText.trim()) parts.push(inputText.trim());
-    const attachText = buildAttachmentText(attachments);
-    if (attachText) parts.push(attachText);
-    return parts.join('\n');
+    return inputText.trim();
+  };
+
+  /** 获取附件路径列表 */
+  const getAttachmentPaths = (): string[] => {
+    return attachments.map((a) => a.path);
   };
 
   const handleSend = () => {
     const message = composeMessage();
-    if (!message || disabled || isLoading) return;
-    onSend(message, mention || undefined);
+    if ((!message && !attachments.length) || disabled || isLoading) return;
+    onSend(message, mention || undefined, getAttachmentPaths());
     setInputText('');
     setMention(null);
     setAttachments([]);
@@ -305,8 +306,8 @@ export default function ChatInput({
 
   const handleGenerateWorkflow = () => {
     const message = composeMessage();
-    if (!message || disabled || isGenerating || !onGenerateWorkflow) return;
-    onGenerateWorkflow(message, mention || undefined);
+    if ((!message && !attachments.length) || disabled || isGenerating || !onGenerateWorkflow) return;
+    onGenerateWorkflow(message, mention || undefined, getAttachmentPaths());
     setInputText('');
     setMention(null);
     setAttachments([]);

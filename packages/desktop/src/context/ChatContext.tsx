@@ -50,7 +50,7 @@ interface ChatContextType {
   // Actions
   connect: (accessToken?: string) => Promise<void>;
   disconnect: () => void;
-  sendMessage: (content: string, documents?: unknown[], targetAgent?: string) => Promise<void>;
+  sendMessage: (content: string, documents?: string[], targetAgent?: string) => Promise<void>;
   clearMessages: () => void;
   reloadHistory: () => Promise<void>;
   startNewSession: () => Promise<void>;
@@ -742,7 +742,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   // ------------------ 发送消息 ------------------
 
-  const sendMessage = async (content: string, documents: unknown[] = [], targetAgent?: string) => {
+  const sendMessage = async (content: string, documents: string[] = [], targetAgent?: string) => {
     const agent = targetAgent || getDefaultAgent();
     if (!isConnected || !isAuthenticatedRef.current) {
       console.error('[Chat] Not connected or not authenticated');
@@ -750,7 +750,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (!content.trim()) {
+    if (!content.trim() && documents.length === 0) {
       return;
     }
 
@@ -767,7 +767,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       setIsLoading(true);
       setCurrentAgent(agent);
 
-      await transportRef.current!.request('messageChannel/fromWebUserMessage', [content.trim(), agent]);
+      await transportRef.current!.request('messageChannel/fromWebUserMessage', [content.trim(), agent, documents]);
     } catch (error) {
       console.error('[Chat] Failed to send message:', error);
       setConnectionError('发送消息失败: ' + (error as Error).message);

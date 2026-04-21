@@ -92,10 +92,12 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
     /**
      * 从 WebSocket 接收用户消息
-     * 前端通过 transport.request('messageChannel/fromWebUserMessage', [userMessage, agentName?]) 调用
+     * 前端通过 transport.request('messageChannel/fromWebUserMessage', [userMessage, agentName?, documents?]) 调用
      * @param message 用户消息
+     * @param agentName 目标智能体名称
+     * @param documents 附件路径列表
      */
-    public async fromWebUserMessage(message: string, agentName?: string): Promise<void> {
+    public async fromWebUserMessage(message: string, agentName?: string, documents: string[] = []): Promise<void> {
         if (!this.user) {
             this.logger?.warn('[WebSocketChannel] 接受消息前未认证');
             throw new Error('未认证');
@@ -112,7 +114,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
             throw new Error('未指定会话ID');
         }
 
-        this.logger?.debug(`[WebSocketChannel] 接受用户消息: ${message}`);
+        this.logger?.debug(`[WebSocketChannel] 接受用户消息: ${message}, 附件数: ${documents.length}`);
 
         // 先发送用户消息确认给前端（from='user' 表示这是用户发送的消息，不是agent间消息）
         await this.sendNotification('onWeb/userMessage', 'user', message, agentName || 'main');
@@ -122,7 +124,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
             sessionId: this.sessionId!,
             newMessage: message,
             agentName: agentName || 'main',
-            documents: [],
+            documents: documents,
             from: 'websocketChannel',
             messageId: `${this.sessionId}-${Date.now()}`
         };
