@@ -84,7 +84,7 @@ export const useChatStore = defineStore('chat', () => {
      * 如果 agent 已存在则不重复添加
      */
     const addAgent = (agent: Agent) => {
-        // 检查是否已存在
+         // 检查是否已存在
         if (!agents.value.find(a => a.name === agent.name)) {
             agents.value.push(agent);
             console.log('[Chat] New agent added:', agent.name);
