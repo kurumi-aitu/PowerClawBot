@@ -5,6 +5,7 @@ import { WebSocketTransport } from '@xyxandwxx/transport';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import { getWebSocketConfig, type Agent, type HistoryMessage, type SessionOverview } from '@xyxandwxx/api-gateway';
 import { messagesApi } from '../api/index.js';
+import type { UserMessage } from '@xyxandwxx/common';
 
 // ==================== 类型定义 ====================
 
@@ -181,8 +182,7 @@ export const useChatStore = defineStore('chat', () => {
 
         // 处理用户消息确认（后端已接收）
         // 参数：from ('user' | 'agent'), message, agentName, fromAgentName
-        transport.registerHandleMethod('onWeb/userMessage', (from: 'user' | 'agent', message: string, agentName: string, fromAgentName?: string | null) => {
-            console.log('[Chat] User message confirmed:', 'from:', from, 'message:', message, 'agent:', agentName, 'fromAgent:', fromAgentName);
+        transport.registerHandleMethod('onWeb/userMessage', (message : UserMessage) => {
 
             // 将 null 转换为 undefined，保持类型一致性
             const normalizedFromAgent = fromAgentName ?? undefined;

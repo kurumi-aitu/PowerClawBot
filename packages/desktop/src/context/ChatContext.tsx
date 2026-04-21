@@ -283,9 +283,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     // 处理用户消息确认
     transport.registerHandleMethod('onWeb/userMessage', (from: 'user' | 'agent', message: string, agentName: string, fromAgentName?: string | null) => {
       console.log('[Chat] : 开始正式进入聊天.')
-
       const normalizedFromAgent = fromAgentName ?? undefined;
-
       if (!agentName) return;
 
       if (from === 'agent') {
@@ -633,12 +631,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const loadInitialHistory = async (sid?: string) => {
     const currentSessionId = sid || sessionId;
     if (!currentSessionId) {
-      console.warn('[Chat] Cannot load history: sessionId is empty');
+      console.warn('[Chat] 无法加载初始历史消息: 会话ID为空');
       return;
     }
 
     try {
-      console.log('[Chat] Loading initial history for session:', currentSessionId);
+      console.log('[Chat] 正在加载初始历史消息，会话ID:', currentSessionId);
 
       const response = await messagesApi.getMessages(currentSessionId, {
         limit: messageLimit
@@ -665,12 +663,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           setCurrentAgent(getDefaultAgent());
         }
 
-        console.log('[Chat] History loaded:', historyMessages.length, 'messages,', historyAgents.length, 'agents');
+        console.log('[Chat] 历史消息加载成功:', historyMessages.length, '条消息,', historyAgents.length, '个智能体');
       } else {
-        console.error('[Chat] Failed to load history:', response.message);
+        console.error('[Chat] 无法加载历史消息:', response.message);
       }
     } catch (error) {
-      console.error('[Chat] Error loading history:', error);
+      console.error('[Chat] 加载历史消息失败:', error);
     }
   };
 
@@ -679,7 +677,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const connect = async (accessToken?: string) => {
     if (isConnected && isAuthenticatedRef.current) return;
 
-    console.log('[Chat] Connecting...');
+    console.log('[Chat] 正在连接...');
     setConnectionError(null);
     setAuthErrorCode(null);
 
@@ -692,20 +690,20 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
       const connected = await transportRef.current!.waitForConnect(5000);
       if (!connected) {
-        console.error('[Chat] Failed to connect');
+        console.error('[Chat] 连接失败，正在尝试重连...');
         setConnectionError('连接失败，正在尝试重连...');
         return;
       }
 
       setIsConnected(true);
-      console.log('[Chat] Connected');
+      console.log('[Chat] 已连接');
 
       const token = accessToken || accessToken;
       if (token) {
         await authenticate(token);
       }
     } catch (error) {
-      console.error('[Chat] Connection error:', error);
+      console.error('[Chat] 连接错误:', error);
       setConnectionError('连接错误: ' + (error as Error).message);
     }
   };
@@ -734,8 +732,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       clearMessages();
       clearAgents();
       await loadInitialHistory();
-    } catch (error) {
-      console.error('[Chat] Failed to reload history:', error);
+      } catch (error) {
+      console.error('[Chat] 重新加载历史消息失败，错误:', error);
       throw error;
     }
   };
@@ -745,7 +743,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const sendMessage = async (content: string, documents: string[] = [], targetAgent?: string) => {
     const agent = targetAgent || getDefaultAgent();
     if (!isConnected || !isAuthenticatedRef.current) {
-      console.error('[Chat] Not connected or not authenticated');
+      console.error('[Chat] 未连接或未认证，请先登录');
       setConnectionError('未连接或未认证，请先登录');
       return;
     }
@@ -755,21 +753,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      const userMessage: HistoryMessage = {
-        id: `${sessionId}-${Date.now()}`,
-        role: MessageRole.User,
-        content: content.trim(),
-        agent: agent,
-        timestamp: Date.now()
-      };
-      addMessage(userMessage);
-
       setIsLoading(true);
       setCurrentAgent(agent);
 
       await transportRef.current!.request('messageChannel/fromWebUserMessage', [content.trim(), agent, documents]);
     } catch (error) {
-      console.error('[Chat] Failed to send message:', error);
       setConnectionError('发送消息失败: ' + (error as Error).message);
       setIsLoading(false);
 
@@ -787,8 +775,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const startNewSession = async () => {
     if (!isConnected || !isAuthenticatedRef.current) {
-      console.error('[Chat] Not connected or not authenticated');
-      throw new Error('未连接或未认证');
+      console.error('[Chat] 未连接或未认证，请先登录');
+      throw new Error('未连接或未认证，请先登录');
     }
 
     try {
@@ -806,9 +794,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         clearSessionOverview();
         setCurrentAgent(getDefaultAgent());
 
-        console.log('[Chat] New session started successfully, old session:', oldSessionId, 'new session:', result.sessionId);
+        console.log('[Chat] 新会话创建成功，旧会话:', oldSessionId, '新会话:', result.sessionId);
       } else {
-        console.error('[Chat] Failed to start new session:', result.message);
+        console.error('[Chat] 无法创建新会话:', result.message);
         throw new Error(result.message || '创建新会话失败');
       }
     } catch (error) {
@@ -819,16 +807,16 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const terminateSession = async () => {
     if (!isConnected || !isAuthenticatedRef.current) {
-      console.error('[Chat] Not connected or not authenticated');
+      console.error('[Chat] 未连接或未认证，请先登录');
       return;
     }
 
     try {
-      console.log('[Chat] Terminating current session:', sessionId);
+      console.log('[Chat] 正在终止当前会话:', sessionId);
       await transportRef.current!.request('onWeb/terminateSession', []);
-      console.log('[Chat] Session termination request sent');
+      console.log('[Chat] 会话终止请求已发送');
     } catch (error) {
-      console.error('[Chat] Failed to terminate session:', error);
+      console.error('[Chat] 会话终止失败，错误:', error);
       throw error;
     }
   };
@@ -837,7 +825,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const fetchSessionOverview = async (): Promise<boolean> => {
     if (!sessionId) {
-      console.error('[Chat] Cannot fetch overview: sessionId is empty');
+      console.error('[Chat] 会话ID为空，无法获取会话概览');
       return false;
     }
 
@@ -847,14 +835,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
       if (result.success) {
         setSessionOverview(result.data || null);
-        console.log('[Chat] Session overview loaded:', result.data);
+        console.log('[Chat] 会话概览加载成功:', result.data);
         return true;
       } else {
-        console.error('[Chat] Failed to get session overview:', result.message);
+        console.error('[Chat] 无法获取会话概览:', result.message);
         return false;
       }
     } catch (error) {
-      console.error('[Chat] Error fetching session overview:', error);
+      console.error('[Chat] 会话概览加载失败，错误:', error);
       return false;
     } finally {
       setSessionOverviewLoading(false);

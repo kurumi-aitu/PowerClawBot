@@ -428,7 +428,12 @@ export class ModelAI implements IModel {
             return assistant;
         } catch (error) {
             // 检查是否是 AbortController 抛出的错误
-            if (error instanceof Error && error.name === 'AbortError') {
+            if (error instanceof Error && 
+                (
+                    error.name.toLocaleLowerCase() === 'aborterror' || 
+                    error.message.toLocaleLowerCase() === 'request was aborted'
+                )
+            ) {
                 this.logger?.warn(`[ModelAI] 请求被终止: ${error.message}`);
                 throw new AbortError();
             }
