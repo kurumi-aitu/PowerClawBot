@@ -4,14 +4,41 @@ import { toolsManagerId } from "@xyxandwxx/common";
 import { IModel } from "@xyxandwxx/common";
 import { loggerId, AssistantMessage, IAgentBuildMessageContext, getStaticModelInfo, ILogger, MessageRole, UseModelContext } from "@xyxandwxx/common";
 import { OpenAI } from "openai";
-import { ChatCompletionMessageParam, ChatCompletionTool } from "openai/resources.mjs";
+import { ChatCompletionMessageParam, ChatCompletionTool, ChatCompletionChunk } from "openai/resources.mjs";
 import path from "node:path";
+import { ModelErrorHandler, ErrorHandleStatus, ErrorHandleState } from "./ModelErrorHandler.js";
+
+/**
+ * 推理状态
+ */
+interface ReasoningState {
+    /**
+     * 推理是否已开始
+     */
+    started: boolean;
+    /**
+     * 推理是否已结束
+     */
+    ended: boolean;
+}
+
+// 错误信息收集器
+interface ErrorInfo {
+    modelId: string;
+    keyIndex: number;
+    error: string;
+}
 
 export class ModelAI implements IModel {
     /**
      * 助手消息
      */
     protected assistant: AssistantMessage = new AssistantMessage('');
+
+    /**
+     * 模型错误处理器
+     */
+    protected errorHandler: ModelErrorHandler;
 
     /**
      * 工具管理器
@@ -54,13 +81,28 @@ export class ModelAI implements IModel {
     @autoWired(messageMiddlewareId)
     private messageMiddleware: IMessageOrientedMiddleware | null = null;
 
+    constructor() {
+        // errorHandler 会在 logger 和 messageMiddleware 注入后初始化
+        this.errorHandler = new ModelErrorHandler();
+    }
+
+    /**
+     * 确保 errorHandler 有 logger 和 messageMiddleware
+     */
+    private ensureErrorHandler(): void {
+        if ((this.logger || this.messageMiddleware) &&
+            (!this.errorHandler['logger'] || !this.errorHandler['messageMiddleware'])) {
+            this.errorHandler = new ModelErrorHandler(this.logger, this.messageMiddleware!);
+        }
+    }
+
     /**
      * 处理聊天消息 - 执行单次 API 调用
      * @param context 智能体构建消息上下文
      * @returns 助手消息
      */
     async chat(context: IAgentBuildMessageContext): Promise<AssistantMessage> {
-        this.logger?.debug(`[ModelAI] 开始单次 API 调用`);
+        this.ensureErrorHandler();
         try {
             const result = await this.callAPIStream(context);
             this.logger?.debug(`[ModelAI] API 调用完成，助手响应长度: ${result.content?.length || 0}, 工具调用数: ${result.toolCalls?.length || 0}`);
@@ -115,25 +157,50 @@ export class ModelAI implements IModel {
         // 获取模型配置上下文
         const modelsToUse: UseModelContext[] = this.getUseModelInfos(context);
 
+        // 错误信息收集器
+        const errors: ErrorInfo[] = [];
+        // 异常处理状态
+        const errorHandleState : ErrorHandleState = {
+            toolCallMismatchRetried: false,
+        }
+
         // 遍历所有模型
         for (const modelContext of modelsToUse) {
-            this.logger?.debug(`[ModelAI] 尝试使用模型: ${modelContext.id}, 共有 ${modelContext.apiKeys.length} 个API Key`);
+            // this.logger?.debug(`[ModelAI] 尝试使用模型: ${modelContext.id}, 共有 ${modelContext.apiKeys.length} 个API Key`);
             // 遍历当前模型的所有API Key
             for (let i = 0; i < modelContext.apiKeys.length; i++) {
-                this.logger?.debug(`[ModelAI] 尝试第 ${i + 1}/${modelContext.apiKeys.length} 个API Key`);
-                try {
+                try{
                     const result = await this.streamMessage(modelContext, context);
                     result.useModelId = modelContext.id;
                     return result;
                 } catch (error) {
-                    console.error(error);
                     const errorMessage = error instanceof Error ? error.message : JSON.stringify(error);
-                    this.logger?.error(`[ModelAI] 模型 ${modelContext.id} 的第 ${i + 1}/${modelContext.apiKeys.length} 个API Key失败: ${errorMessage}`);
-                    // 如果还有更多API Key，继续尝试
-                    if (i < modelContext.apiKeys.length - 1) {
-                        this.logger?.debug(`[ModelAI] 继续尝试下一个API Key...`);
+                    // 收集错误信息
+                    const errorInfo: ErrorInfo = {
+                        modelId: modelContext.id,
+                        keyIndex: i,
+                        error: errorMessage
+                    };
+                    errors.push(errorInfo);
+
+                    this.logger?.error(
+                        `[ModelAI] 模型 ${modelContext.id} 的第 ${i + 1}/${modelContext.apiKeys.length} 个API Key失败: ${errorMessage}`
+                    );
+
+                    // 使用错误处理器处理错误
+                    const handleResult = await this.errorHandler.handleError(
+                        error instanceof Error ? error : new Error(errorMessage),
+                        context.messages,
+                        errorHandleState,
+                        context
+                    );
+
+                    // 根据处理结果决定是否递归重试
+                    if (handleResult.status === ErrorHandleStatus.Retry) {
+                        i--;
+                        continue;
                     }
-                    continue;
+                    throw error;
                 }
             }
             // 当前模型的所有API Key都失败，尝试下一个模型
@@ -141,10 +208,104 @@ export class ModelAI implements IModel {
         }
 
         // 所有模型和API Key都失败
-        const totalModels = modelsToUse.length;
-        const totalKeys = modelsToUse.reduce((sum, m) => sum + m.apiKeys.length, 0);
-        this.logger?.error(`[ModelAI] 所有模型和API Key都失败 - 共尝试了 ${totalModels} 个模型, ${totalKeys} 个API Key`);
-        throw new Error(`所有模型和API Key都失败 - 共尝试了 ${totalModels} 个模型, ${totalKeys} 个API Key`);
+        const errorDetails = this.errorHandler.formatErrors(errors, modelsToUse);
+        this.logger?.error(`[ModelAI] ${errorDetails}`);
+
+        // 发送错误消息给用户
+        await this.errorHandler.sendErrorMessage(errorDetails, context);
+
+        throw new Error(errorDetails);
+    }
+
+    /**
+     * 处理流式响应的 delta 数据
+     * @param delta chunk 的 delta 数据
+     * @param assistant 助手消息对象
+     * @param reasoningState 推理状态
+     * @param context 智能体构建消息上下文
+     */
+    private async processDelta(
+        delta: ChatCompletionChunk.Choice.Delta,
+        assistant: AssistantMessage,
+        reasoningState: ReasoningState,
+        context: IAgentBuildMessageContext
+    ): Promise<void> {
+        // 处理推理内容 (thinking 模式)
+        // 使用类型断言访问 reasoning_content 字段（OpenAI SDK 类型定义可能未包含此字段）
+        const reasoningContent = (delta as any).reasoning_content;
+        if (reasoningContent) {
+            // 首次接收推理内容时，发送折叠区域的开始标签
+            if (!reasoningState.started) {
+                reasoningState.started = true;
+                await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(
+                    context.workflowPromptContext!.session!.sessionId,
+                    ChannelMessageType.AssistantMessage,
+                    {
+                        message: '\n\n<details>\n<summary>💭 推理过程</summary>\n\n',
+                        agentName: context.agent!.name
+                    }
+                );
+            }
+            assistant.reasonContent += reasoningContent;
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(
+                context.workflowPromptContext!.session!.sessionId,
+                ChannelMessageType.AssistantMessage,
+                {
+                    message: reasoningContent,
+                    agentName: context.agent!.name
+                }
+            );
+        } else if (reasoningState.started && !reasoningState.ended) {
+            // 如果推理已经开始但本次 chunk 没有推理内容，说明推理结束了
+            reasoningState.ended = true;
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(
+                context.workflowPromptContext!.session!.sessionId,
+                ChannelMessageType.AssistantMessage,
+                {
+                    message: '\n</details>\n\n',
+                    agentName: context.agent!.name
+                }
+            );
+        }
+
+        // 处理普通内容
+        if (delta.content) {
+            assistant.content += delta.content;
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(
+                context.workflowPromptContext!.session!.sessionId,
+                ChannelMessageType.AssistantMessage,
+                {
+                    message: delta.content,
+                    agentName: context.agent!.name
+                }
+            );
+        }
+
+        // 处理拒绝内容（与 reasoning_content 不同）
+        if (delta.refusal) {
+            this.logger?.warn(`[ModelAI] 模型拒绝回答: ${delta.refusal}`);
+        }
+
+        // 处理工具调用
+        if (delta.tool_calls) {
+            if (!assistant.toolCalls) {
+                assistant.toolCalls = [];
+            }
+            for (const toolCall of delta.tool_calls) {
+                if (toolCall.index !== undefined) {
+                    if (!assistant.toolCalls[toolCall.index]) {
+                        assistant.toolCalls[toolCall.index] = {
+                            id: toolCall.id || "",
+                            name: toolCall.function?.name || "",
+                            arguments: ""
+                        };
+                    }
+                    if (toolCall.function?.arguments) {
+                        assistant.toolCalls[toolCall.index].arguments += toolCall.function.arguments;
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -205,80 +366,12 @@ export class ModelAI implements IModel {
 
         this.logger?.debug(`[ModelAI] API调用成功，开始接收流式响应`);
         const assistant = new AssistantMessage('');
-        let reasoningStarted = false; // 标记推理内容是否已开始
-        let reasoningEnded = false;   // 标记推理内容是否已结束
+        const reasoningState: ReasoningState = { started: false, ended: false };
 
         for await (const chunk of stream) {
             const delta = chunk.choices[0]?.delta;
             if (delta) {
-                // 处理推理内容 (thinking 模式)
-                // 使用类型断言访问 reasoning_content 字段（OpenAI SDK 类型定义可能未包含此字段）
-                const reasoningContent = (delta as any).reasoning_content;
-                if (reasoningContent) {
-                    // 首次接收推理内容时，发送折叠区域的开始标签
-                    if (!reasoningStarted) {
-                        reasoningStarted = true;
-                        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId,
-                            ChannelMessageType.AssistantMessage,
-                            {
-                                message: '\n\n<details>\n<summary>💭 推理过程</summary>\n\n',
-                                agentName: context.agent!.name
-                            }
-                        );
-                    }
-                    assistant.reasonContent += reasoningContent;
-                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId,
-                        ChannelMessageType.AssistantMessage,
-                        {
-                            message: reasoningContent,
-                            agentName: context.agent!.name
-                        }
-                    );
-                } else if (reasoningStarted && !reasoningEnded) {
-                    // 如果推理已经开始但本次 chunk 没有推理内容，说明推理结束了
-                    reasoningEnded = true;
-                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId,
-                        ChannelMessageType.AssistantMessage,
-                        {
-                            message: '\n</details>\n\n',
-                            agentName: context.agent!.name
-                        }
-                    );
-                }
-
-                if (delta.content) {
-                    assistant.content += delta.content;
-                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId,
-                        ChannelMessageType.AssistantMessage,
-                        {
-                            message: delta.content,
-                            agentName: context.agent!.name
-                        }
-                    );
-                }
-                // 处理拒绝内容（与 reasoning_content 不同）
-                if (delta.refusal) {
-                    this.logger?.warn(`[ModelAI] 模型拒绝回答: ${delta.refusal}`);
-                }
-                if (delta.tool_calls) {
-                    if (!assistant.toolCalls) {
-                        assistant.toolCalls = [];
-                    }
-                    for (const toolCall of delta.tool_calls) {
-                        if (toolCall.index !== undefined) {
-                            if (!assistant.toolCalls[toolCall.index]) {
-                                assistant.toolCalls[toolCall.index] = {
-                                    id: toolCall.id || "",
-                                    name: toolCall.function?.name || "",
-                                    arguments: ""
-                                };
-                            }
-                            if (toolCall.function?.arguments) {
-                                assistant.toolCalls[toolCall.index].arguments += toolCall.function.arguments;
-                            }
-                        }
-                    }
-                }
+                await this.processDelta(delta, assistant, reasoningState, context);
             }
             // 获取 usage 信息（在流式响应的最后一个 chunk 中）
             if (chunk.usage) {
