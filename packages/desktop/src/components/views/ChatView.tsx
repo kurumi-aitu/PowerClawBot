@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useChat } from '@/context/ChatContext';
 import { useUser } from '@/context/UserContext';
 import { useT } from '@/context/LanguageContext';
-import { Sparkles, MessageCircle, AlertCircle } from 'lucide-react';
+import { Sparkles, MessageCircle, AlertCircle, Plus } from 'lucide-react';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import type { HistoryMessage } from '@/services';
 import ChatInput from '../chat/ChatInput';
@@ -17,6 +17,7 @@ export default function ChatView() {
     isLoading,
     sendMessage,
     terminateSession,
+    startNewSession,
     agents,
     connectionError,
     isTokenExpired,
@@ -27,6 +28,7 @@ export default function ChatView() {
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const [currentAgent, setCurrentAgent] = useState<string>('group-chat');
   const [isWaitingResponse, setIsWaitingResponse] = useState(false);
+  const [isCreatingNewSession, setIsCreatingNewSession] = useState(false);
 
   // 根据选中的智能体过滤消息
   const displayMessages = useMemo(() => {
@@ -127,6 +129,19 @@ export default function ChatView() {
     await terminateSession();
   };
 
+  const handleNewSession = async () => {
+    if (isCreatingNewSession || !isConnected) return;
+    try {
+      setIsCreatingNewSession(true);
+      await startNewSession();
+      setCurrentAgent('group-chat');
+    } catch (error) {
+      console.error('[ChatView] Failed to start new session:', error);
+    } finally {
+      setIsCreatingNewSession(false);
+    }
+  };
+
   // 判断消息位置
   const getMessagePosition = (msg: HistoryMessage): 'left' | 'right' => {
     // 普通用户消息和用户回答：显示在右边
@@ -218,9 +233,7 @@ export default function ChatView() {
       {/* 消息列表 */}
       <div
         ref={messagesContainerRef}
-        className={`overflow-y-auto px-6 custom-scrollbar ${
-          hasMessages ? 'flex-1 py-6' : 'py-12'
-        }`}
+        className="flex-1 overflow-y-auto px-6 py-6 custom-scrollbar"
       >
         {/* 智能体选项卡 - 悬浮在顶部 */}
         <div className="sticky top-0 z-10 -mx-6">
@@ -290,26 +303,28 @@ export default function ChatView() {
           </div>
         ) : (
           /* 中央水印提示 */
-          <div className="flex flex-col items-center justify-center text-center select-none pointer-events-none">
-            <div className="relative">
-              <Sparkles className="w-10 h-10 text-indigo-500/10 absolute -top-4 -right-4" />
-              <MessageCircle
-                className="w-12 h-12 text-zinc-200 dark:text-zinc-800 mb-4"
-                strokeWidth={1}
-              />
+          <div className="flex items-center justify-center h-full">
+            <div className="flex flex-col items-center text-center select-none pointer-events-none">
+              <div className="relative">
+                <Sparkles className="w-10 h-10 text-indigo-500/10 absolute -top-4 -right-4" />
+                <MessageCircle
+                  className="w-12 h-12 text-zinc-200 dark:text-zinc-800 mb-4"
+                  strokeWidth={1}
+                />
+              </div>
+              <h2 className="text-lg font-semibold text-zinc-300 dark:text-zinc-700 mb-2">
+                {t('chat.welcomeMessage')}
+              </h2>
+              <p className="text-xs text-zinc-400 dark:text-zinc-600 max-w-sm">
+                {t('chat.placeholder')}
+              </p>
             </div>
-            <h2 className="text-lg font-semibold text-zinc-300 dark:text-zinc-700 mb-2">
-              {t('chat.welcomeMessage')}
-            </h2>
-            <p className="text-xs text-zinc-400 dark:text-zinc-600 max-w-sm">
-              {t('chat.placeholder')}
-            </p>
           </div>
         )}
       </div>
 
-      {/* 输入框 */}
-      <div className="px-6 pb-6 max-w-5xl mx-auto w-full">
+      {/* 输入框和新会话按钮 */}
+      <div className="px-6 pb-6 max-w-5xl mx-auto w-full space-y-3">
         <ChatInput
           onSend={handleSend}
           onGenerateWorkflow={handleGenerateWorkflow}
@@ -320,6 +335,18 @@ export default function ChatView() {
           size="large"
           disabled={!isConnected || isTokenExpired}
         />
+
+        {/* 新会话按钮 */}
+        <div className="flex justify-center">
+          <button
+            onClick={handleNewSession}
+            disabled={isCreatingNewSession || !isConnected || isTokenExpired}
+            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-300 dark:border-zinc-700/50 rounded-xl hover:bg-zinc-200 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{isCreatingNewSession ? '创建中...' : '新会话'}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

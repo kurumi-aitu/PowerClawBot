@@ -386,6 +386,7 @@ export class ModelAI implements IModel {
         });
 
         try {
+            // this.logger?.debug(`[ModelAI] 开始流式调用[${context.agent?.name} : \n\n]`, JSON.stringify(messages, null, 2), '\n\n');
             // 使用 OpenAI SDK 进行流式调用
             const stream = await openai.chat.completions.create({
                 model: staticModelInfo.modelName,
@@ -531,7 +532,7 @@ ${currentLoadedSkill.prompt}
         })
 
         context.messages.forEach(message => {
-            if(message.role === MessageRole.User) {
+            if(message.role === MessageRole.User || message.role === MessageRole.AskAgent) {
                 messages.push({
                     role: 'user',
                     content: message.content

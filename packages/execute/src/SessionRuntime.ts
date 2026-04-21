@@ -99,7 +99,6 @@ export class SessionRuntime implements ISessionRuntime {
                     fromStackIndex: 0
                 });
                 const newUserMessage = new UserMessage(session.newMessage!, agentContext.agent!.name, session.documents);
-                this.logger?.debug(`[MessageEngineContext] 添加用户消息 : `, newUserMessage);
                 agentContext.appendMessage(newUserMessage);
                 // 发送用户消息到消息通道
                 await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.UserMessage>(this.sessionId!, ChannelMessageType.UserMessage, newUserMessage);
@@ -186,7 +185,6 @@ export class SessionRuntime implements ISessionRuntime {
             if((stack.action === WorkflowAction.runUser || stack.action === WorkflowAction.runAgent) && !stack.isStart) {
                 const workflowMessage = stack.message as any;
                 const newUserMessage = workflowMessage.message as string;
-                // this.logger?.debug(`[MessageEngineContext] 添加用户消息: ${newUserMessage}`);
 
                 if(stack.action === WorkflowAction.runAgent) {
                     const askAgentMessage = new AskAgentMessage(newUserMessage!, workflowMessage.fromAgent, workflowMessage.agent);
