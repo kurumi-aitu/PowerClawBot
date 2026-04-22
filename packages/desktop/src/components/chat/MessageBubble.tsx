@@ -184,9 +184,10 @@ export default function MessageBubble({ message, senderName, showToolCalls = tru
       <div className={`mt-3 pt-3 flex flex-col gap-2 ${
         'border-t border-white/20'
       }`}>
-        {documents.map((doc: string, index: number) => {
-          const IconComponent = getFileIcon(doc);
-          const colorClass = getFileTypeColorClass(doc);
+        {documents.map((doc: any, index: number) => {
+          const filePath = typeof doc === 'string' ? doc : (doc.localPath || doc.fileName || doc.url || '');
+          const IconComponent = getFileIcon(filePath);
+          const colorClass = getFileTypeColorClass(filePath);
 
           return (
             <div
@@ -195,7 +196,7 @@ export default function MessageBubble({ message, senderName, showToolCalls = tru
             >
               <IconComponent className={`w-4 h-4 flex-shrink-0 ${colorClass}`} />
               <span className="text-xs text-white/95 truncate flex-1">
-                {getFileName(doc)}
+                {getFileName(filePath)}
               </span>
             </div>
           );
