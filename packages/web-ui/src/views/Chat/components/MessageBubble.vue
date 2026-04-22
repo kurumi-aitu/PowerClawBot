@@ -154,14 +154,23 @@ const hasDocuments = computed(() => {
 
 const messageDocuments = computed(() => {
   if (!hasDocuments.value) return [];
-  return (props.message as any).documents || [];
+  const docs = (props.message as any).documents || [];
+  // 兼容处理：如果是字符串数组，转换为 DocumentInfo 对象
+  return docs.map((doc: any) => {
+    if (typeof doc === 'string') {
+      // 如果是字符串，假定为文件路径，提取文件名
+      const fileName = doc.split('/').pop() || doc.split('\\').pop() || doc;
+      return { fileName, localPath: doc, url: '' } as DocumentInfo;
+    }
+    return doc as DocumentInfo;
+  });
 });
 
 /**
  * 获取文件名
  */
 const getFileName = (doc: DocumentInfo): string => {
-  return doc.fileName;
+  return doc.fileName || '';
 };
 
 /**

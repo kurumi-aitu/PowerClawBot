@@ -1,4 +1,5 @@
 import { MessageRole } from "@xyxandwxx/common/enums";
+import type { DocumentInfo } from "@xyxandwxx/common";
 
 /**
  * 智能体信息
@@ -73,6 +74,10 @@ export interface HistoryMessage {
      * 消息时间戳
      */
     timestamp: number;
+    /**
+     * 文件附件列表
+     */
+    documents?: DocumentInfo[];
     /**
      * 消息ID
      */
