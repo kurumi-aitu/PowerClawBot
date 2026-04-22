@@ -4,6 +4,7 @@ import { RuntimeInfo } from "@/config/RuntimeInfo.js";
 import { ContextCompactStrategyConfig } from "@/config/ContextCompactStrategyConfig.js";
 import { ToolCallConfig } from "@/config/ToolCallConfig.js";
 import { ChatSettings } from "@/config/ChatSettings.js";
+import { TokensUsage } from "@/messages/message";
 
 export interface IPowerClawConfig {
     /**
@@ -76,4 +77,10 @@ export interface IPowerClawConfig {
      * 保存配置文件
      */
     saveConfig() : Promise<void>;
+    /**
+     * 追加模型的总用量
+     * @param modelId 模型ID
+     * @param tokenUsage Tokens用量
+     */
+    appendModelTokenUsage(modelId: string, tokenUsage: TokensUsage): void;
 }

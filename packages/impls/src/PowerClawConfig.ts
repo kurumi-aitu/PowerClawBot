@@ -1,5 +1,5 @@
 import path from "path";
-import { defaultChatSettings, defaultContextCompactStrategyConfig, defaultToolCallConfig, getBuiltinModelInfos, IPowerClawConfig, resetModelInfos, staticModelInfos, UseModelContext } from "@xyxandwxx/common";
+import { defaultChatSettings, defaultContextCompactStrategyConfig, defaultToolCallConfig, getBuiltinModelInfos, IPowerClawConfig, resetModelInfos, staticModelInfos, TokensUsage, UseModelContext } from "@xyxandwxx/common";
 import fs from "fs";
 import os from "os";
 import { KnowledgeRagConfig } from "@xyxandwxx/common";
@@ -208,5 +208,23 @@ export class PowerClawConfig implements IPowerClawConfig {
             const configPath = path.join(this.rootDir, 'config.json');
             await fs.promises.writeFile(configPath, JSON.stringify(this, null, 2));
         }
+    }
+
+    /**
+     * 追加模型的总用量
+     * @param modelId 模型ID
+     * @param tokenUsage Tokens用量
+     */
+    public appendModelTokenUsage(modelId: string, tokenUsage: TokensUsage): void {
+        const model = this.useModelContext.find(m => m.id === modelId);
+        if(model) {
+            if(!model.tokenUsage) {
+                model.tokenUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+            }
+            model.tokenUsage.promptTokens += tokenUsage.promptTokens;
+            model.tokenUsage.completionTokens += tokenUsage.completionTokens;
+            model.tokenUsage.totalTokens += tokenUsage.totalTokens;
+        }
+        this.saveCustomModels();
     }
 }

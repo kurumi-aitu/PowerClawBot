@@ -142,6 +142,7 @@ export class ModelAI implements IModel {
             if(result.useModelId) {
                 context.workflowPromptContext?.appendModelUsage(result.useModelId, result.usage);
             }
+            
             this.logger?.debug(`[ModelAI] Tokens 统计 - 提示: ${result.usage?.promptTokens || 0}, 完成: ${result.usage?.completionTokens || 0}, 总计: ${result.usage?.totalTokens || 0}`);
             this.logger?.debug(`[ModelAI] 累计 Tokens - 提示: ${context.tokensUsage?.promptTokens || 0}, 完成: ${context.tokensUsage?.completionTokens || 0}, 总计: ${context.tokensUsage?.totalTokens || 0}`);
         }

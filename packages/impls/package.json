@@ -16,7 +16,8 @@
     "tsc-alias": "^1.8.15",
     "typescript": "^5.9.3",
     "@types/chalk": "^2.2.4",
-    "@types/proper-lockfile": "^4.1.4"
+    "@types/proper-lockfile": "^4.1.4",
+    "@types/node": "^25.5.0"
   },
   "dependencies": {
     "@xyxandwxx/common": "workspace:*",

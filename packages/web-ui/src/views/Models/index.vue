@@ -396,7 +396,8 @@ const addApiKey = () => {
     config.value.useModelContext.push({
       id: selectedModel.value.id,
       apiKeys: [newKeyForm.value.apiKey],
-      temperature: configForm.value.temperature
+      temperature: configForm.value.temperature,
+      tokenUsage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 }
     });
   }
 
