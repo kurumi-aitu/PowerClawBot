@@ -10,6 +10,7 @@ import type {
   ToolCallConfig,
   ChatSettings,
 } from '@xyxandwxx/common';
+import { useToast } from '@/components/common/Toast/useToast';
 
 interface CompactForm {
   enabled: boolean;
@@ -28,6 +29,7 @@ export default function SettingsView() {
   const { theme, toggleTheme } = useTheme();
   const { language, setLanguage } = useTranslation();
   const t = useT();
+  const toast = useToast();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -144,12 +146,12 @@ export default function SettingsView() {
       });
 
       if (res.success) {
-        alert(t('common.save_success'));
+        toast.success(t('common.save_success'));
         await loadConfig();
       }
     } catch (error) {
       console.error('Failed to save config:', error);
-      alert(t('common.error'));
+      toast.error(t('common.error'));
     } finally {
       setSaving(false);
     }
