@@ -7,6 +7,8 @@ import MarkdownIt from 'markdown-it';
 import { useT } from '@/context/LanguageContext';
 import { agentsApi, skillsApi, toolsApi, configApi, knowledgeApi } from '@/services';
 import type { IAgent, ISkill, ITools, UseModelContext, IKnowledgeMate } from '@xyxandwxx/common';
+import { useToast } from '@/components/common/Toast/useToast';
+import { useModal } from '@/components/common/Modal/useModal';
 
 const md = new MarkdownIt({
   html: true,
@@ -79,6 +81,8 @@ const TAB_DEFS = [
 
 export default function AgentsView() {
   const t = useT();
+  const toast = useToast();
+  const modal = useModal();
 
   // ===== 列表状态 =====
   const [agents, setAgents] = useState<IAgent[]>([]);
@@ -246,15 +250,15 @@ export default function AgentsView() {
 
       const res = await agentsApi.update(editingAgent.name, updateData);
       if (res.success) {
-        alert(t('common.saveSuccess'));
+        toast.success(t('common.saveSuccess'));
         await loadAgents();
         closeEditPanel();
       } else {
-        alert(t('common.saveFailed'));
+        toast.error(t('common.saveFailed'));
       }
     } catch (error) {
       console.error('Failed to save agent:', error);
-      alert(t('common.error'));
+      toast.error(t('common.error'));
     } finally {
       setSaving(false);
     }
@@ -262,14 +266,23 @@ export default function AgentsView() {
 
   const deleteAgent = async (agent: IAgent) => {
     if (agent.name === 'main') return;
-    if (!window.confirm(t('agents.deleteConfirm', { name: agent.name }))) {
+
+    const confirmed = await modal.confirm({
+      title: t('dialog.deleteTitle'),
+      message: t('agents.deleteConfirm', { name: agent.name }),
+      confirmText: t('dialog.delete'),
+      cancelText: t('dialog.cancel'),
+      type: 'danger',
+    });
+
+    if (!confirmed) {
       return;
     }
 
     try {
       const res = await agentsApi.delete(agent.name);
       if (res.success) {
-        alert(t('common.deleteSuccess'));
+        toast.success(t('common.deleteSuccess'));
         if (editingAgent?.name === agent.name) {
           closeEditPanel();
         }
@@ -277,7 +290,7 @@ export default function AgentsView() {
       }
     } catch (error) {
       console.error('Failed to delete agent:', error);
-      alert(t('common.error'));
+      toast.error(t('common.error'));
     }
   };
 
@@ -289,7 +302,7 @@ export default function AgentsView() {
       }
     } catch (error) {
       console.error('Failed to toggle agent:', error);
-      alert(t('common.error'));
+      toast.error(t('common.error'));
     }
   };
 
