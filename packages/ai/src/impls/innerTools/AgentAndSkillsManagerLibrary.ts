@@ -329,7 +329,7 @@ ${slicesForAnalysis}
             // 保存智能体记忆缓存工具
             saveToMemory: new AgentAndSkillsTool(
                 "saveToMemory",
-                "将需要记忆的内容保存到本地记忆文件中，正文会单独存储，记忆文件作为索引目录,记忆数量不能超过200条索引，超出的需要覆盖原先的，所以index参数不要大于200",
+                "将需要记忆的内容保存到本地记忆文件中，正文会单独存储，记忆文件作为索引目录,记忆数量不能超过1000条索引，超出的需要覆盖原先的，所以index参数不要大于1000",
                 [
                     { name: "index", type: "number", description: "索引序号", required: true },
                     { name: "title", type: "string", description: "摘要标题", required: true },

@@ -29,7 +29,11 @@
     "warning": "警告",
     "saveFailed": "保存失败",
     "saveSuccess": "保存成功",
-    "deleteSuccess": "删除成功"
+    "deleteSuccess": "删除成功",
+    "creating": "创建中...",
+    "createSuccess": "创建成功",
+    "createFailed": "创建失败",
+    "no_data": "暂无数据"
   },
   "auth": {
     "welcomeTitle": "欢迎使用 力器 (PowerClawBot)",
@@ -272,7 +276,16 @@
     "name": "名称",
     "describe": "描述",
     "icon": "图标",
-    "no_role": "未配置角色"
+    "no_role": "未配置角色",
+    "agentName": "智能体名称",
+    "agentNamePlaceholder": "请输入智能体名称",
+    "agentNameHint": "智能体的唯一标识符",
+    "agentDescription": "智能体描述",
+    "agentDescriptionPlaceholder": "请输入智能体的简要描述",
+    "agentDescriptionHint": "描述该智能体的功能和用途",
+    "nameRequired": "请输入智能体名称",
+    "describeRequired": "请输入智能体描述",
+    "createAgentNote": "创建智能体后，您可以在编辑面板中配置系统提示词、技能、工具等详细设置。"
   },
   "skills": {
     "title": "技能引擎",

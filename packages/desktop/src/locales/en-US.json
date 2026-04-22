@@ -29,7 +29,11 @@
     "warning": "Warning",
     "saveFailed": "Save Failed",
     "saveSuccess": "Save Successful",
-    "deleteSuccess": "Deleted successfully"
+    "deleteSuccess": "Deleted successfully",
+    "creating": "Creating...",
+    "createSuccess": "Created successfully",
+    "createFailed": "Failed to create",
+    "no_data": "No data"
   },
   "auth": {
     "welcomeTitle": "Welcome to PowerClawBot",
@@ -272,7 +276,16 @@
     "name": "Name",
     "describe": "Description",
     "icon": "Icon",
-    "no_role": "No role configured"
+    "no_role": "No role configured",
+    "agentName": "Agent Name",
+    "agentNamePlaceholder": "Enter agent name",
+    "agentNameHint": "Unique identifier for the agent",
+    "agentDescription": "Agent Description",
+    "agentDescriptionPlaceholder": "Enter a brief description of the agent",
+    "agentDescriptionHint": "Describe what this agent does",
+    "nameRequired": "Agent name is required",
+    "describeRequired": "Agent description is required",
+    "createAgentNote": "After creating the agent, you can configure its system prompt, skills, tools, and other settings in the edit panel."
   },
   "skills": {
     "title": "Skills Engine",

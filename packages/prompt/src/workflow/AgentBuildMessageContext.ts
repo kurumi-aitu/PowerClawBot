@@ -368,10 +368,10 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
         const existingIndex = indexItems.findIndex(item => item.startsWith(`${index}.`));
         if (existingIndex >= 0) {
             // 更新现有条目
-            indexItems[existingIndex] = `${index}. [${title}](${memoryItemPath})`;
+            indexItems[existingIndex] = `${index}. ${title}`;
         } else {
             // 添加新条目
-            indexItems.push(`${index}. [${title}](${memoryItemPath})`);
+            indexItems.push(`${index}. ${title}`);
         }
 
         // 确保不超过最大记忆数量

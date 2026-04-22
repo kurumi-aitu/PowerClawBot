@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Bot, Search, Edit2, Trash2, X, Check, Wand2, Wrench, Brain, Users, BookOpen,
-  FileText, Eye, Save, Loader2, Pencil
+  FileText, Eye, Save, Loader2, Pencil, Plus
 } from 'lucide-react';
 import MarkdownIt from 'markdown-it';
 import { useT } from '@/context/LanguageContext';
@@ -96,6 +96,14 @@ export default function AgentsView() {
   const [editingAgent, setEditingAgent] = useState<IAgent | null>(null);
   const [activeTab, setActiveTab] = useState('role');
   const [saving, setSaving] = useState(false);
+
+  // ===== 创建智能体状态 =====
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    name: '',
+    describe: '',
+  });
+  const [creating, setCreating] = useState(false);
 
   // ===== 编辑表单 =====
   const [editForm, setEditForm] = useState({
@@ -261,6 +269,54 @@ export default function AgentsView() {
       toast.error(t('common.error'));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const createAgent = async () => {
+    if (!createForm.name.trim()) {
+      toast.error(t('agents.nameRequired') || 'Agent name is required');
+      return;
+    }
+    if (!createForm.describe.trim()) {
+      toast.error(t('agents.describeRequired') || 'Agent description is required');
+      return;
+    }
+
+    setCreating(true);
+    try {
+      const newAgent: IAgent = {
+        name: createForm.name.trim(),
+        describe: createForm.describe.trim(),
+        systemPrompt: `You are ${createForm.name.trim()}, ${createForm.describe.trim()}`,
+        tools: [],
+        skills: [],
+        models: [],
+        subAgents: [],
+        knowledgeIds: [],
+        allowAllAgents: false,
+        allowAllTools: true,
+        allowAllSkills: true,
+        isEnabled: true,
+      };
+
+      const res = await agentsApi.create(newAgent);
+      if (res.success) {
+        toast.success(t('common.createSuccess') || 'Agent created successfully');
+        setCreateModalOpen(false);
+        setCreateForm({ name: '', describe: '' });
+        await loadAgents();
+        // 自动打开编辑面板
+        if (res.data) {
+          openEditPanel(res.data);
+        }
+      } else {
+        toast.error(t('common.createFailed') || 'Failed to create agent');
+      }
+    } catch (error) {
+      console.error('Failed to create agent:', error);
+      toast.error(t('common.error'));
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -824,18 +880,27 @@ export default function AgentsView() {
         <h2 className="text-2xl font-semibold text-zinc-800 dark:text-zinc-100 flex items-center gap-3">
           <Bot className="w-6 h-6 text-indigo-400" /> {t('agents.title')}
         </h2>
-        <div className="relative w-80">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-          <input
-            type="text"
-            placeholder={t('agents.searchPlaceholder')}
-            value={searchQuery}
-            onChange={e => {
-              setSearchQuery(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="w-full bg-zinc-200 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-sm text-zinc-800 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-500 focus:outline-none focus:border-indigo-500 transition-colors"
-          />
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setCreateModalOpen(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            {t('agents.createAgent') || 'Create Agent'}
+          </button>
+          <div className="relative w-80">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+            <input
+              type="text"
+              placeholder={t('agents.searchPlaceholder')}
+              value={searchQuery}
+              onChange={e => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full bg-zinc-200 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-sm text-zinc-800 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-500 focus:outline-none focus:border-indigo-500 transition-colors"
+            />
+          </div>
         </div>
       </div>
 
@@ -1039,6 +1104,106 @@ export default function AgentsView() {
           </>
         )}
       </div>
+
+      {/* ===== Create Agent Modal ===== */}
+      {createModalOpen && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100]">
+          <div className="bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 rounded-lg shadow-2xl w-[min(90vw,500px)] max-h-[90vh] overflow-y-auto">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between p-6 border-b border-zinc-300 dark:border-zinc-800">
+              <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                <Bot className="w-5 h-5 text-indigo-500" />
+                {t('agents.createAgent') || 'Create Agent'}
+              </h3>
+              <button
+                onClick={() => {
+                  setCreateModalOpen(false);
+                  setCreateForm({ name: '', describe: '' });
+                }}
+                className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 space-y-5">
+              {/* Agent Name */}
+              <div>
+                <label className="block text-sm font-medium text-zinc-800 dark:text-zinc-200 mb-2">
+                  {t('agents.agentName') || 'Agent Name'} <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={createForm.name}
+                  onChange={e => setCreateForm(prev => ({ ...prev, name: e.target.value }))}
+                  placeholder={t('agents.agentNamePlaceholder') || 'Enter agent name'}
+                  className="w-full px-3 py-2 bg-zinc-200 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-indigo-500 transition-colors"
+                  autoFocus
+                />
+                <p className="mt-1 text-xs text-zinc-500">
+                  {t('agents.agentNameHint') || 'Unique identifier for the agent'}
+                </p>
+              </div>
+
+              {/* Agent Description */}
+              <div>
+                <label className="block text-sm font-medium text-zinc-800 dark:text-zinc-200 mb-2">
+                  {t('agents.agentDescription') || 'Description'} <span className="text-red-500">*</span>
+                </label>
+                <textarea
+                  value={createForm.describe}
+                  onChange={e => setCreateForm(prev => ({ ...prev, describe: e.target.value }))}
+                  placeholder={t('agents.agentDescriptionPlaceholder') || 'Brief description of the agent'}
+                  rows={3}
+                  className="w-full px-3 py-2 bg-zinc-200 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-indigo-500 resize-none transition-colors"
+                />
+                <p className="mt-1 text-xs text-zinc-500">
+                  {t('agents.agentDescriptionHint') || 'Describe what this agent does'}
+                </p>
+              </div>
+
+              {/* Info Note */}
+              <div className="bg-indigo-500/10 border border-indigo-500/30 rounded-lg p-3">
+                <p className="text-xs text-indigo-700 dark:text-indigo-400">
+                  {t('agents.createAgentNote') || 'After creating the agent, you can configure its system prompt, skills, tools, and other settings in the edit panel.'}
+                </p>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-end gap-3 p-6 border-t border-zinc-300 dark:border-zinc-800">
+              <button
+                onClick={() => {
+                  setCreateModalOpen(false);
+                  setCreateForm({ name: '', describe: '' });
+                }}
+                disabled={creating}
+                className="px-4 py-2 bg-zinc-300 dark:bg-zinc-800 hover:bg-zinc-400 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 rounded-lg text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                onClick={createAgent}
+                disabled={creating || !createForm.name.trim() || !createForm.describe.trim()}
+                className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-600/50 text-white rounded-lg text-sm transition-colors disabled:cursor-not-allowed"
+              >
+                {creating ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    {t('common.creating') || 'Creating...'}
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-4 h-4" />
+                    {t('common.create') || 'Create'}
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
