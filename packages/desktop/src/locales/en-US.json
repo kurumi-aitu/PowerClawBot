@@ -302,7 +302,8 @@
     "noData": "No skills available",
     "global": "Global",
     "enableSuccess": "Enabled successfully",
-    "disableSuccess": "Disabled successfully"
+    "disableSuccess": "Disabled successfully",
+    "prompt": "Skill Prompt"
   },
   "tools": {
     "title": "MCP Tools",

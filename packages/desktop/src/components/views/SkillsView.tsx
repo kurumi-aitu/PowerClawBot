@@ -1,8 +1,15 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Wrench, Search, Sparkles } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Wrench, Search, Sparkles, X, Eye } from 'lucide-react';
+import MarkdownIt from 'markdown-it';
 import { useT } from '@/context/LanguageContext';
 import { skillsApi } from '@/services';
 import type { ISkill } from '@xyxandwxx/common';
+
+const md = new MarkdownIt({
+  html: true,
+  linkify: true,
+  typographer: true,
+});
 
 export default function SkillsView() {
   const t = useT();
@@ -11,6 +18,10 @@ export default function SkillsView() {
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 12;
+
+  // 查看面板状态
+  const [viewPanelOpen, setViewPanelOpen] = useState(false);
+  const [viewingSkill, setViewingSkill] = useState<ISkill | null>(null);
 
   useEffect(() => {
     loadSkills();
@@ -58,6 +69,23 @@ export default function SkillsView() {
     }
   };
 
+  const openViewPanel = useCallback((skill: ISkill) => {
+    setViewingSkill(skill);
+    setViewPanelOpen(true);
+  }, []);
+
+  const closeViewPanel = useCallback(() => {
+    setViewPanelOpen(false);
+    setTimeout(() => {
+      setViewingSkill(null);
+    }, 300);
+  }, []);
+
+  const promptPreviewHtml = useMemo(() => {
+    if (!viewingSkill) return '';
+    return md.render(viewingSkill.prompt || '');
+  }, [viewingSkill]);
+
   if (loading) {
     return (
       <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-zinc-50 dark:bg-[#050505]">
@@ -67,7 +95,7 @@ export default function SkillsView() {
   }
 
   return (
-    <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-zinc-50 dark:bg-[#050505]">
+    <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-zinc-50 dark:bg-[#050505] relative">
       {/* Header */}
       <div className="mb-8 flex items-center justify-between">
         <h2 className="text-2xl font-semibold text-zinc-800 dark:text-zinc-100 flex items-center gap-3">
@@ -124,12 +152,25 @@ export default function SkillsView() {
                     <div className="w-11 h-6 bg-zinc-400 dark:bg-zinc-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-500"></div>
                   </label>
                 </div>
-                <p className="text-sm text-zinc-600 dark:text-zinc-400 line-clamp-2 mb-2">{skill.describe}</p>
-                {skill.global && (
-                  <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-green-500/10 text-green-700 dark:text-green-400 border border-green-500/20">
-                    {t('skills.global')}
-                  </span>
-                )}
+                <p className="text-sm text-zinc-600 dark:text-zinc-400 line-clamp-2 mb-3">{skill.describe}</p>
+
+                {/* Tags and Actions */}
+                <div className="flex items-center justify-between pt-3 border-t border-zinc-300 dark:border-zinc-700">
+                  <div className="flex flex-wrap gap-2">
+                    {skill.global && (
+                      <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-green-500/10 text-green-700 dark:text-green-400 border border-green-500/20">
+                        {t('skills.global')}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => openViewPanel(skill)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-zinc-300 dark:bg-zinc-800 hover:bg-zinc-400 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 rounded transition-colors"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    {t('agents.preview') || '预览'}
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -175,6 +216,97 @@ export default function SkillsView() {
           <div className="text-zinc-500 dark:text-zinc-500 text-lg">{t('skills.noData')}</div>
         </div>
       )}
+
+      {/* ===== Slide-out View Panel ===== */}
+      <div
+        className={`absolute top-0 right-0 h-full w-[min(75vw,1250px)] bg-zinc-100/95 dark:bg-zinc-950/95 backdrop-blur-3xl border-l border-zinc-300 dark:border-zinc-800/50 shadow-2xl transition-transform duration-300 ease-in-out z-50 flex flex-col ${
+          viewPanelOpen ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
+        {viewingSkill && (
+          <>
+            {/* Panel Header */}
+            <div className="h-16 flex items-center px-6 border-b border-zinc-300 dark:border-zinc-800/50 justify-between shrink-0">
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <div className="flex-shrink-0 w-10 h-10 bg-indigo-500/10 rounded-lg flex items-center justify-center">
+                  <Sparkles className="w-5 h-5 text-indigo-400" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 text-sm truncate">
+                    {viewingSkill.name}
+                  </h3>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-500 truncate">{viewingSkill.describe}</p>
+                </div>
+              </div>
+              <button
+                onClick={closeViewPanel}
+                className="text-zinc-400 dark:text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 p-1.5 rounded hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Panel Content */}
+            <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+              <div className="space-y-4">
+                {/* Basic Info */}
+                <div className="p-4 bg-zinc-200/60 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg">
+                  <div className="flex items-center gap-2 mb-2">
+                    <h4 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
+                      {t('skills.name') || '技能名称'}
+                    </h4>
+                  </div>
+                  <p className="text-sm text-zinc-600 dark:text-zinc-400">{viewingSkill.name}</p>
+                </div>
+
+                <div className="p-4 bg-zinc-200/60 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg">
+                  <div className="flex items-center gap-2 mb-2">
+                    <h4 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
+                      {t('agents.description') || '描述'}
+                    </h4>
+                  </div>
+                  <p className="text-sm text-zinc-600 dark:text-zinc-400">{viewingSkill.describe}</p>
+                </div>
+
+                {/* Prompt Content */}
+                <div className="space-y-2">
+                  <h4 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200 flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-indigo-400" />
+                    {t('skills.prompt') || '技能提示词'}
+                  </h4>
+                  <div
+                    className="prose prose-sm dark:prose-invert max-w-none px-4 py-3 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg min-h-[200px] overflow-y-auto custom-scrollbar"
+                    dangerouslySetInnerHTML={{ __html: promptPreviewHtml }}
+                  />
+                </div>
+
+                {/* Additional Info */}
+                <div className="p-4 bg-zinc-200/60 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg">
+                  <div className="flex items-center gap-2 mb-2">
+                    <h4 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
+                      {t('skills.status') || '状态'}
+                    </h4>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <span className={`px-2 py-1 rounded text-xs font-medium ${
+                      viewingSkill.isEnabled !== false
+                        ? 'bg-green-500/10 text-green-700 dark:text-green-400 border border-green-500/20'
+                        : 'bg-red-500/10 text-red-700 dark:text-red-400 border border-red-500/20'
+                    }`}>
+                      {viewingSkill.isEnabled !== false ? t('agents.enabled') || '已启用' : t('agents.disabled') || '已禁用'}
+                    </span>
+                    {viewingSkill.global && (
+                      <span className="px-2 py-1 rounded text-xs font-medium bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20">
+                        {t('skills.global') || '全局'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }
