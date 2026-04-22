@@ -3,6 +3,8 @@ import { Cpu, RefreshCw, Plus, Trash2, X } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { modelsApi, configApi } from '@/services';
 import type { ModelInfo, UseModelContext, PowerClawConfig } from '@xyxandwxx/common';
+import { useToast } from '@/components/common/Toast/useToast';
+import { useModal } from '@/components/common/Modal/useModal';
 
 // 内置模型列表（与后端 builtinModelInfos 保持一致）
 const BUILTIN_MODEL_IDS = [
@@ -18,6 +20,8 @@ const BUILTIN_MODEL_IDS = [
 
 export default function ModelsView() {
   const t = useT();
+  const toast = useToast();
+  const modal = useModal();
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [config, setConfig] = useState<PowerClawConfig | null>(null);
   const [loading, setLoading] = useState(true);
@@ -107,7 +111,7 @@ export default function ModelsView() {
 
   const addApiKey = () => {
     if (!newKeyForm.apiKey.trim()) {
-      alert(t('models.keyRequired'));
+      toast.warning(t('models.keyRequired'));
       return;
     }
 
@@ -130,7 +134,7 @@ export default function ModelsView() {
 
     setNewKeyForm({ apiKey: '' });
     setShowAddKeyDialog(false);
-    alert(t('models.keyAdded'));
+    toast.success(t('models.keyAdded'));
   };
 
   const removeApiKey = (index: number) => {
@@ -150,7 +154,7 @@ export default function ModelsView() {
     if (existingConfig) {
       existingConfig.temperature = configForm.temperature;
     } else {
-      alert(t('models.addKeyFirst'));
+      toast.warning(t('models.addKeyFirst'));
       return;
     }
 
@@ -159,7 +163,7 @@ export default function ModelsView() {
       // 先保存配置（temperature、apiKeys）
       const configRes = await configApi.update(config);
       if (!configRes.success) {
-        alert(t('common.error'));
+        toast.error(t('common.error'));
         return;
       }
 
@@ -169,16 +173,16 @@ export default function ModelsView() {
         supports: configForm.supports,
       });
       if (!modelRes.success) {
-        alert(t('common.error'));
+        toast.error(t('common.error'));
         return;
       }
 
-      alert(t('common.saveSuccess'));
+      toast.success(t('common.saveSuccess'));
       setDialogVisible(false);
       await loadData();
     } catch (error) {
       console.error('Failed to save config:', error);
-      alert(t('common.error'));
+      toast.error(t('common.error'));
     } finally {
       setSaving(false);
     }
@@ -190,7 +194,7 @@ export default function ModelsView() {
 
   const handleCreate = async () => {
     if (!createForm.id.trim()) {
-      alert(t('models.idRequired'));
+      toast.warning(t('models.idRequired'));
       return;
     }
 
@@ -198,7 +202,7 @@ export default function ModelsView() {
     try {
       const res = await modelsApi.create(createForm);
       if (res.success) {
-        alert(t('models.createSuccess'));
+        toast.success(t('models.createSuccess'));
         setShowCreateDialog(false);
         setCreateForm({
           id: '',
@@ -215,7 +219,7 @@ export default function ModelsView() {
       }
     } catch (error) {
       console.error('Failed to create model:', error);
-      alert(t('common.error'));
+      toast.error(t('common.error'));
     } finally {
       setCreating(false);
     }
@@ -223,11 +227,19 @@ export default function ModelsView() {
 
   const handleDelete = async (modelId: string) => {
     if (isBuiltinModel(modelId)) {
-      alert(t('models.cannotDeleteBuiltin'));
+      toast.warning(t('models.cannotDeleteBuiltin'));
       return;
     }
 
-    if (!window.confirm(t('models.deleteConfirm'))) {
+    const confirmed = await modal.confirm({
+      title: t('dialog.deleteTitle'),
+      message: t('models.deleteConfirm'),
+      confirmText: t('dialog.delete'),
+      cancelText: t('dialog.cancel'),
+      type: 'danger',
+    });
+
+    if (!confirmed) {
       return;
     }
 
@@ -238,7 +250,7 @@ export default function ModelsView() {
       }
     } catch (error) {
       console.error('Failed to delete model:', error);
-      alert(t('common.error'));
+      toast.error(t('common.error'));
     }
   };
 
