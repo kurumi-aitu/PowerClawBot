@@ -93,6 +93,27 @@ export class AssistantMessage extends BaseMessage {
         super(MessageRole.Assistant, content, reasonContent);
     }
 }
+
+/**
+ * 文件附件信息
+ */
+export interface DocumentInfo {
+    /**
+     * 文件名称
+     */
+    fileName : string;
+
+    /**
+     * 本地路径
+     */
+    localPath : string;
+
+    /**
+     * 网络请求地址
+     */
+    url: string;
+}
+
 /**
  * 用户输入的消息
  */
@@ -105,7 +126,7 @@ export class UserMessage extends BaseMessage {
     /**
      * 文档列表
      */
-    public documents?: string[];
+    public documents?: DocumentInfo[];
 
     /**
      * 构造函数
@@ -113,7 +134,7 @@ export class UserMessage extends BaseMessage {
      * @param agent 智能体名称
      * @param documents 文档列表
      */
-    constructor(content: string, agent: string, documents?: string[]) {
+    constructor(content: string, agent: string, documents?: DocumentInfo[]) {
         super(MessageRole.User, content);
         this.agent = agent;
         this.documents = documents;

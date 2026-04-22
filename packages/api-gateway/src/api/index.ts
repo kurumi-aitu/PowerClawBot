@@ -7,4 +7,4 @@ export { skillsApi } from './skills.js';
 export { toolsApi } from './tools.js';
 export { sessionApi } from './session.js';
 export { messagesApi } from './messages.js';
-export { uploadApi, type UploadFileResult } from './upload.js';
+export { uploadApi, type UploadFileResult, type DocumentInfo } from './upload.js';

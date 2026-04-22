@@ -543,8 +543,9 @@ ${currentLoadedSkill.prompt}
                         const imageParts: Array<{ type: 'image_url'; image_url: { url: string } }> = [];
                         const docRefs: string[] = [];
 
-                        for (const docPath of userMsg.documents) {
+                        for (const doc of userMsg.documents) {
                             try {
+                                const docPath = doc.localPath;
                                 const ext = path.extname(docPath).toLowerCase();
                                 const mimeMap: Record<string, string> = {
                                     '.png': 'image/png',
@@ -563,12 +564,12 @@ ${currentLoadedSkill.prompt}
                                         image_url: { url: `data:${mimeType};base64,${base64}` }
                                     });
                                 } else {
-                                    const fileName = path.basename(docPath);
-                                    docRefs.push(`[${fileName}](${docPath})`);
+                                    // 对于非图片文件，使用 localPath
+                                    docRefs.push(`[${doc.fileName}](${doc.localPath})`);
                                 }
                             } catch (err) {
                                 const errMsg = err instanceof Error ? err.message : String(err);
-                                this.logger?.warn(`[ModelAI] 读取文件失败 ${docPath}: ${errMsg}`);
+                                this.logger?.warn(`[ModelAI] 读取文件失败 ${doc.localPath}: ${errMsg}`);
                             }
                         }
 

@@ -1,13 +1,23 @@
 import { getApiInstance } from '../client.js';
 
 /**
- * 文件上传结果
+ * 文件上传结果（已废弃，使用 DocumentInfo）
+ * @deprecated 使用 DocumentInfo 替代
  */
 export interface UploadFileResult {
     filename: string;
     dateFolder: string;
     size: number;
     path: string;
+}
+
+/**
+ * 文档信息
+ */
+export interface DocumentInfo {
+    fileName: string;
+    localPath: string;
+    url: string;
 }
 
 /**
@@ -21,7 +31,7 @@ export const uploadApi = {
      */
     async uploadFile(file: File): Promise<{
         success: boolean;
-        data?: UploadFileResult;
+        data?: DocumentInfo;
         message?: string;
     }> {
         const api = getApiInstance();
@@ -45,7 +55,7 @@ export const uploadApi = {
      */
     async uploadFiles(files: File[]): Promise<{
         success: boolean;
-        data?: UploadFileResult[];
+        data?: DocumentInfo[];
         message?: string;
     }> {
         const api = getApiInstance();

@@ -6,7 +6,7 @@ import {
 import { useT } from '@/context/LanguageContext';
 import { agentsApi, agentGroupsApi } from '@/services';
 import { getCurrentWindow } from '@/background/Window';
-import type { IAgent } from '@xyxandwxx/common';
+import type { IAgent, DocumentInfo } from '@xyxandwxx/common';
 import type { AgentGroup } from '@xyxandwxx/common';
 
 interface MentionItem {
@@ -15,10 +15,10 @@ interface MentionItem {
   describe?: string;
 }
 
-interface FileAttachment {
-  name: string;
-  path: string;
-  ext: string;
+interface FileAttachment extends Partial<DocumentInfo> {
+  fileName: string;
+  localPath: string;
+  ext: string; // 用于前端显示图标
 }
 
 /** 根据文件后缀判断类型、图标、颜色 */
@@ -67,15 +67,9 @@ function getFileExt(path: string): string {
   return dot > 0 ? name.slice(dot + 1) : '';
 }
 
-/** 把附件列表拼成 Markdown 链接文本 */
-function buildAttachmentText(attachments: FileAttachment[]): string {
-  if (!attachments.length) return '';
-  return attachments.map((a) => `[${a.name}](${a.path})`).join(' ');
-}
-
 interface ChatInputProps {
-  onSend: (message: string, mention?: { type: 'agent' | 'group'; name: string }, documents?: string[]) => void;
-  onGenerateWorkflow?: (message: string, mention?: { type: 'agent' | 'group'; name: string }, documents?: string[]) => void;
+  onSend: (message: string, mention?: { type: 'agent' | 'group'; name: string }, documents?: DocumentInfo[]) => void;
+  onGenerateWorkflow?: (message: string, mention?: { type: 'agent' | 'group'; name: string }, documents?: DocumentInfo[]) => void;
   onStop?: () => void;
   disabled?: boolean;
   isLoading?: boolean;
@@ -274,7 +268,11 @@ export default function ChatInput({
       if (filePath) {
         const name = getFileName(filePath);
         const ext = getFileExt(filePath);
-        setAttachments((prev) => [...prev, { name, path: filePath, ext }]);
+        setAttachments((prev) => [...prev, {
+          fileName: name,
+          localPath: filePath,
+          ext
+        }]);
       }
     } catch (error) {
       console.error('Failed to select file:', error);
@@ -291,15 +289,19 @@ export default function ChatInput({
     return inputText.trim();
   };
 
-  /** 获取附件路径列表 */
-  const getAttachmentPaths = (): string[] => {
-    return attachments.map((a) => a.path);
+  /** 获取附件 DocumentInfo 列表 */
+  const getAttachments = (): DocumentInfo[] => {
+    return attachments.map((a) => ({
+      fileName: a.fileName,
+      localPath: a.localPath,
+      url: '' // 前端不需要设置 url，只设置 fileName 和 localPath
+    }));
   };
 
   const handleSend = () => {
     const message = composeMessage();
     if ((!message && !attachments.length) || disabled) return;
-    onSend(message, mention || undefined, getAttachmentPaths());
+    onSend(message, mention || undefined, getAttachments());
     setInputText('');
     setMention(null);
     setAttachments([]);
@@ -319,7 +321,7 @@ export default function ChatInput({
   const handleGenerateWorkflow = () => {
     const message = composeMessage();
     if ((!message && !attachments.length) || disabled || isGenerating || !onGenerateWorkflow) return;
-    onGenerateWorkflow(message, mention || undefined, getAttachmentPaths());
+    onGenerateWorkflow(message, mention || undefined, getAttachments());
     setInputText('');
     setMention(null);
     setAttachments([]);
@@ -386,12 +388,12 @@ export default function ChatInput({
             const Icon = meta.icon;
             return (
               <span
-                key={`${file.path}-${i}`}
+                key={`${file.localPath}-${i}`}
                 className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg border ${meta.bg} ${meta.color} ${meta.border}`}
-                title={file.path}
+                title={file.localPath}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="max-w-[120px] truncate">{file.name}</span>
+                <span className="max-w-[120px] truncate">{file.fileName}</span>
                 <button
                   onClick={() => removeAttachment(i)}
                   className="hover:text-white transition-colors ml-0.5"

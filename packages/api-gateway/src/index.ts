@@ -32,7 +32,8 @@ export type {
 } from './types/messages.js';
 
 export type {
-    UploadFileResult
+    UploadFileResult,
+    DocumentInfo
 } from './api/upload.js';
 
 // API Modules

@@ -3,7 +3,7 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { powerClawConfigId, type PowerClawConfig } from '@xyxandwxx/common';
+import { powerClawConfigId, type PowerClawConfig, type DocumentInfo } from '@xyxandwxx/common';
 
 const router = Router();
 
@@ -81,14 +81,18 @@ router.post('/', upload.single('file'), (req: Request, res: Response) => {
         const originalName = Buffer.from(req.file.originalname, 'latin1').toString('utf8');
         const dateFolder = getDateFolder();
 
+        // 构建文件访问 URL
+        const fileUrl = `/api/files/${dateFolder}/${encodeURIComponent(originalName)}`;
+
+        const documentInfo: DocumentInfo = {
+            fileName: originalName,
+            localPath: req.file.path,
+            url: fileUrl
+        };
+
         return res.json({
             success: true,
-            data: {
-                filename: originalName,
-                dateFolder: dateFolder,
-                size: req.file.size,
-                path: req.file.path
-            },
+            data: documentInfo,
             message: '文件上传成功'
         });
     } catch (error) {
@@ -114,13 +118,15 @@ router.post('/multiple', upload.array('files', 10), (req: Request, res: Response
         }
 
         const dateFolder = getDateFolder();
-        const uploadedFiles = req.files.map(file => {
+        const uploadedFiles: DocumentInfo[] = req.files.map(file => {
             const originalName = Buffer.from(file.originalname, 'latin1').toString('utf8');
+            // 构建文件访问 URL
+            const fileUrl = `/api/files/${dateFolder}/${encodeURIComponent(originalName)}`;
+
             return {
-                filename: originalName,
-                dateFolder: dateFolder,
-                size: file.size,
-                path: file.path
+                fileName: originalName,
+                localPath: file.path,
+                url: fileUrl
             };
         });
 
