@@ -1,5 +1,5 @@
 import { autoWired, paramInject } from '@xyxandwxx/autofac';
-import { envManagerId, ILogger, IProcessEnvManager, ITextEmbedding, loggerId, PowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
+import { envManagerId, ILogger, IProcessEnvManager, ITextEmbedding, loggerId, IPowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
 import { spawn, ChildProcess, exec } from 'child_process';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -68,7 +68,7 @@ export class TextEmbedding implements ITextEmbedding {
     private pythonProjectPath: string;
 
     constructor(
-        @paramInject(powerClawConfigId) private config: PowerClawConfig,
+        @paramInject(powerClawConfigId) private config: IPowerClawConfig,
         @paramInject(loggerId) private logger: ILogger | undefined) {
         this.eventEmitter.setMaxListeners(100);
         this.knowledgeWorkspace = path.join(config.rootDir, 'knowledge');

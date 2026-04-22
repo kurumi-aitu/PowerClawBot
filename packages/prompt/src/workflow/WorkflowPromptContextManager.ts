@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import {
     // agentBuildMessageContextId,
      agentManagerId, IAgentBuildMessageContext, IAgentManager, ILogger, IMessageChannel, ISkillManager, IToolsManager, IWorkflowPromptContext,
-      loggerId, MessageSession, PowerClawConfig, powerClawConfigId, skillManagerId, toolsManagerId,
+      loggerId, MessageSession, IPowerClawConfig, powerClawConfigId, skillManagerId, toolsManagerId,
     //  workflowPromptContextId,
      IWorkflowPromptContextManager,
      workflowPromptContextId,
@@ -18,7 +18,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
      * 配置
      */
     @autoWired(powerClawConfigId)
-    private config : PowerClawConfig | undefined;
+    private config : IPowerClawConfig | undefined;
 
     /**
      * 日志记录器

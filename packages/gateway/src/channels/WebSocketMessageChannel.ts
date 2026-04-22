@@ -1,4 +1,6 @@
-import { IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId, IAgentRuntime, messageMiddlewareId, userManagerId, IUserManager, IUser, UserMessage, powerClawConfigId, PowerClawConfig, RunAgentInfo, RunAgentType, DocumentInfo } from "@xyxandwxx/common";
+import { IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, 
+    workflowPromptContextManagerId, IAgentRuntime, messageMiddlewareId, userManagerId, IUserManager, IUser, 
+    UserMessage, powerClawConfigId, IPowerClawConfig, RunAgentInfo, RunAgentType, DocumentInfo } from "@xyxandwxx/common";
 import { WebSocket } from 'ws';
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import { verifyToken } from '../utils/auth.js';
@@ -62,7 +64,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
     /**
      * 配置
      */
-    private config: PowerClawConfig;
+    private config: IPowerClawConfig;
 
     constructor(ws: WebSocket, token: string, sessionId?: string) {
         this.id = uuidv4();
@@ -71,7 +73,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
         this.messageMiddleware = standaloneService.get<MessageOrientedMiddleware>(messageMiddlewareId);
         this.contextManager = standaloneService.get<IWorkflowPromptContextManager>(workflowPromptContextManagerId);
         this.userManager = standaloneService.get<IUserManager>(userManagerId);
-        this.config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
+        this.config = standaloneService.get<IPowerClawConfig>(powerClawConfigId);
 
         this.sessionId = sessionId;
         // 创建 transport 并注册控制器

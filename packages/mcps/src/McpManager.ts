@@ -1,5 +1,5 @@
 import { autoWired } from '@xyxandwxx/autofac';
-import { ILogger, IProcessEnvManager, IToolsLibrary, loggerId, PowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
+import { ILogger, IProcessEnvManager, IToolsLibrary, loggerId, IPowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
 import { MCPClient, MCPClientConfig, MCPClientFactory } from "./mcps/index.js";
 import path from "path";
 import fs from "fs";
@@ -14,7 +14,7 @@ export class McpManager {
      /**
       * MCP 服务配置
       */
-    private config : PowerClawConfig;
+    private config : IPowerClawConfig;
     /**
      * 日志记录器
      */
@@ -26,7 +26,7 @@ export class McpManager {
     /**
      * 构造函数
      */
-    constructor(config: PowerClawConfig, logger: ILogger, envManager: IProcessEnvManager) {
+    constructor(config: IPowerClawConfig, logger: ILogger, envManager: IProcessEnvManager) {
         this.config = config;
         this.logger = logger;
         this.envManager = envManager;

@@ -3,12 +3,12 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { powerClawConfigId, type PowerClawConfig, type DocumentInfo } from '@xyxandwxx/common';
+import { powerClawConfigId, type IPowerClawConfig, type DocumentInfo } from '@xyxandwxx/common';
 
 const router = Router();
 
 // 获取配置
-const config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
+const config = standaloneService.get<IPowerClawConfig>(powerClawConfigId);
 
 // 最大文件大小：10MB
 const MAX_FILE_SIZE = 10 * 1024 * 1024;

@@ -1,5 +1,10 @@
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
-import { agentMemorySystemId, AskAgentMessage, AskUserMessage, AssistantMessage, BaseMessage, CallFunction, ChannelMessageType, commandMessageHandleId, ErrorMessage, IAgentBuildMessageContext, IAgentMemorySystem, IAgentManager, agentManagerId, IHandleCommandMessage, ILogger, IMessageOrientedMiddleware, IModel, ISessionRuntime, IWorkflowPromptContext, IWorkflowPromptContextManager, IWorkflowStack, loggerId, messageMiddlewareId, modelId, PowerClawConfig, powerClawConfigId, ToolResultMessage, truncateText, truncateValue, UserAnswer, UserMessage, WorkflowAction, WorkflowActionRunAgentMessage, WorkflowActionRunAskUserMessage, WorkflowActionRunUserMessage, workflowPromptContextManagerId, WorkflowState, RunAgentType } from "@xyxandwxx/common";
+import { agentMemorySystemId, AskAgentMessage, AskUserMessage, AssistantMessage, 
+    BaseMessage, CallFunction, ChannelMessageType, commandMessageHandleId, 
+    ErrorMessage, IAgentBuildMessageContext, IAgentMemorySystem, IAgentManager, 
+    agentManagerId, IHandleCommandMessage, ILogger, IMessageOrientedMiddleware, IModel, 
+    ISessionRuntime, IWorkflowPromptContext, IWorkflowPromptContextManager, IWorkflowStack, loggerId, messageMiddlewareId, modelId, 
+    IPowerClawConfig, powerClawConfigId, ToolResultMessage, truncateText, truncateValue, UserAnswer, UserMessage, WorkflowAction, WorkflowActionRunAgentMessage, WorkflowActionRunAskUserMessage, WorkflowActionRunUserMessage, workflowPromptContextManagerId, WorkflowState, RunAgentType } from "@xyxandwxx/common";
 
 /**
  * 会话运行时
@@ -19,7 +24,7 @@ export class SessionRuntime implements ISessionRuntime {
      * 配置
      */
     @autoWired(powerClawConfigId)
-    private config : PowerClawConfig | undefined;
+    private config : IPowerClawConfig | undefined;
 
     /**
      * 消息中间件

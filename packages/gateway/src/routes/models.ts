@@ -1,12 +1,12 @@
 import { Router, Request, Response } from 'express';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { PowerClawConfig, powerClawConfigId, ILogger, 
+import { IPowerClawConfig, powerClawConfigId, ILogger, 
     loggerId, staticModelInfos, addCustomModel, removeCustomModel, 
     updateModelInfo, isBuiltinModel } from '@xyxandwxx/common';
 
 const router = Router();
 const logger = standaloneService.get<ILogger>(loggerId);
-const config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
+const config = standaloneService.get<IPowerClawConfig>(powerClawConfigId);
 
 /**
  * 获取所有支持的模型列表

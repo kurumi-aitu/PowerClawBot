@@ -1,0 +1,29 @@
+{
+  "name": "@xyxandwxx/impls",
+  "version": "1.0.0",
+  "description": "",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc && tsc-alias",
+    "prepare": "pnpm run build"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.31.0",
+  "devDependencies": {
+    "tsc-alias": "^1.8.15",
+    "typescript": "^5.9.3",
+    "@types/chalk": "^2.2.4",
+    "@types/proper-lockfile": "^4.1.4"
+  },
+  "dependencies": {
+    "@xyxandwxx/common": "workspace:*",
+    "@xyxandwxx/impls": "workspace:*",
+    "reflect-metadata": "^0.2.2",
+    "chalk": "^5.3.0",
+    "proper-lockfile": "^4.1.2"
+  },
+  "type": "module"
+}

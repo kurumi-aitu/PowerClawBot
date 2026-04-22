@@ -25,6 +25,7 @@
     "@xyxandwxx/rag": "workspace:*",
     "@xyxandwxx/auto-compact": "workspace:*",
     "@xyxandwxx/memory": "workspace:*",
+    "@xyxandwxx/impls": "workspace:*",
     "@xyxandwxx/transport": "^0.1.3",
     "axios": "^1.13.6",
     "bcrypt": "^6.0.0",

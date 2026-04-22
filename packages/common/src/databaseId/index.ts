@@ -1,5 +1,5 @@
-import { User } from '../datastructs/tables/user.js';
-import { Entity, DatabaseField } from './database_config.js';
+import { User } from '@/datastructs/tables/user.js';
+import { Entity, DatabaseField } from '@/databaseId/database_config.js';
 
 export { Entity, DatabaseField };
 

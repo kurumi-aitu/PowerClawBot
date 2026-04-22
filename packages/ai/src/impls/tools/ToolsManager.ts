@@ -2,7 +2,7 @@ import { agentManagerId, envManagerId, IAgent, IAgentBuildMessageContext, IAgent
 import { McpManager } from '@xyxandwxx/mcps';
 import fs from "node:fs/promises";
 import path from "node:path";
-import { ILogger, loggerId, PowerClawConfig, powerClawConfigId, IToolsLibrary, ITools } from "@xyxandwxx/common";
+import { ILogger, loggerId, IPowerClawConfig, powerClawConfigId, IToolsLibrary, ITools } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 import { Tool } from "./Tool.js";
 import { FileOperatorToolLibrary } from "../innerTools/FileOperatorToolLibrary";
@@ -92,7 +92,7 @@ export class ToolsManager implements IToolsManager {
      * 配置文件
      */
     @autoWired(powerClawConfigId)
-    private config: PowerClawConfig | undefined;
+    private config: IPowerClawConfig | undefined;
 
     /**
      * 技能管理器

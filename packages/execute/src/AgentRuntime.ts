@@ -18,7 +18,7 @@ import {
     loggerId,
     MessageSession,
     modelId,
-    PowerClawConfig,
+    IPowerClawConfig,
     powerClawConfigId,
     ToolResultMessage,
     UserMessage,

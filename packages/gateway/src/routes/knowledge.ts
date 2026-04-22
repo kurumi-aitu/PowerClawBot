@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { IKnowledgeManager, knowledgeManagerId, ILogger, loggerId, IKnowledgeMate, PowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
+import { IKnowledgeManager, knowledgeManagerId, ILogger, loggerId, IKnowledgeMate, IPowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
 import { body, param, query, validationResult } from 'express-validator';
 import multer from 'multer';
 import * as path from 'path';
@@ -12,7 +12,7 @@ import { UrlFetcher } from '../utils/urlFetcher.js';
 const router = Router();
 const logger = standaloneService.get<ILogger>(loggerId);
 const knowledgeManager = standaloneService.get<IKnowledgeManager>(knowledgeManagerId);
-const config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
+const config = standaloneService.get<IPowerClawConfig>(powerClawConfigId);
 
 // 配置文件上传 - 使用 PowerClawConfig.knowledgeRagConfig.uploadDir
 const getUploadDir = () => {

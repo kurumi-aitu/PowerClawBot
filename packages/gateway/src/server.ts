@@ -3,7 +3,7 @@ import cors from 'cors';
 import { createServer, Server as HTTPServer } from 'http';
 import { WebSocketServer } from 'ws';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { ILogger, loggerId, PowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
+import { ILogger, loggerId, IPowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -12,11 +12,11 @@ export class GatewayServer {
     private httpServer: HTTPServer;
     private wss: WebSocketServer;
     private logger: ILogger | undefined;
-    private config: PowerClawConfig;
+    private config: IPowerClawConfig;
 
     constructor() {
         this.logger = standaloneService.get<ILogger>(loggerId);
-        this.config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
+        this.config = standaloneService.get<IPowerClawConfig>(powerClawConfigId);
 
         this.app = express();
         this.httpServer = createServer(this.app);

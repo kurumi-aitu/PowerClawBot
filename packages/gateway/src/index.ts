@@ -15,7 +15,7 @@ import { TextEmbedding } from '@xyxandwxx/embed';
 import { UserManager } from './managers/UserManager.js';
 import { initDefaultAdmin } from './start/initDefaultAdmin.js';
 import { tokenBlacklist } from './services/TokenBlacklist.js';
-import { PowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
+import { IPowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
 
 (async () => {
     const logger = standaloneService.get<ILogger>(loggerId);
@@ -40,7 +40,7 @@ import { PowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
         logger?.info('[Gateway] All resources loaded successfully');
 
         // 初始化 token 黑名单持久化
-        const config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
+        const config = standaloneService.get<IPowerClawConfig>(powerClawConfigId);
         if (config?.rootDir) {
             await tokenBlacklist.initialize(config.rootDir);
             logger?.info('[Gateway] Token blacklist initialized');

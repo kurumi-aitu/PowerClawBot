@@ -6,7 +6,7 @@ import {
     IUser,
     IUserManager,
     ILogger,
-    PowerClawConfig,
+    IPowerClawConfig,
     powerClawConfigId,
     loggerId
 } from '@xyxandwxx/common';
@@ -32,7 +32,7 @@ export class UserManager implements IUserManager {
      * 配置
      */
     @autoWired(powerClawConfigId)
-    private config: PowerClawConfig | undefined;
+    private config: IPowerClawConfig | undefined;
 
     /**
      * 日志记录器

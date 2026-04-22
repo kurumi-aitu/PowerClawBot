@@ -1,4 +1,4 @@
-import { agentManagerId, ChannelMessageDataType, ChannelMessageType, IAgentManager, IKnowledgeManager, IMessageOrientedMiddleware, IParamInfo, ISkillManager, IToolsManager, IWorkflowPromptContext, knowledgeManagerId, messageMiddlewareId, PowerClawConfig, powerClawConfigId, skillManagerId, ToolResultMessage } from "@xyxandwxx/common";
+import { agentManagerId, ChannelMessageDataType, ChannelMessageType, IAgentManager, IKnowledgeManager, IMessageOrientedMiddleware, IParamInfo, ISkillManager, IToolsManager, IWorkflowPromptContext, knowledgeManagerId, messageMiddlewareId, IPowerClawConfig, powerClawConfigId, skillManagerId, ToolResultMessage } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@xyxandwxx/common";
 import { IModel } from "@xyxandwxx/common";
@@ -80,7 +80,7 @@ export class ModelAI implements IModel {
      * 配置
      */
     @autoWired(powerClawConfigId)
-    private config: PowerClawConfig | undefined;
+    private config: IPowerClawConfig | undefined;
 
     /**
      * 知识库管理器

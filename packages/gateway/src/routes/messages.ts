@@ -5,7 +5,7 @@ import {
     IWorkflowPromptContextManager, workflowPromptContextManagerId, ILogger, loggerId,
     AssistantMessage, MessageRole,
     truncateText,
-    PowerClawConfig,
+    IPowerClawConfig,
     powerClawConfigId
 } from '@xyxandwxx/common';
 import { authenticateToken } from '../middlewares/authMiddleware.js';
@@ -115,7 +115,7 @@ router.get('/:sessionId', authenticateToken, [
         }
 
         const context = await contextManager.getContext(sessionId);
-        const config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
+        const config = standaloneService.get<IPowerClawConfig>(powerClawConfigId);
         if (!context) {
             res.json({
                 success: true,

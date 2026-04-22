@@ -1,4 +1,4 @@
-import { ChannelMessageType } from "../enums/index.js";
+import { ChannelMessageType } from "@/enums/index.js";
 import { AskAgentMessage, AssistantMessage, ErrorMessage, UserMessage } from "@/messages/message.js";
 import { WorkflowActionRunAskUserMessage } from "@/messages/WorkflowMessage.js";
 

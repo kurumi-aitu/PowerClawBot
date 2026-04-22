@@ -1,7 +1,7 @@
 import { Agent } from "./Agent.js";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { IAgent, IAgentManager, ILogger, ISkillManager, IToolsManager, loggerId, PowerClawConfig, powerClawConfigId, skillManagerId, toolsManagerId, AgentGroup } from "@xyxandwxx/common";
+import { IAgent, IAgentManager, ILogger, ISkillManager, IToolsManager, loggerId, IPowerClawConfig, powerClawConfigId, skillManagerId, toolsManagerId, AgentGroup } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 
 export class AgentManager implements IAgentManager {
@@ -23,7 +23,7 @@ export class AgentManager implements IAgentManager {
      * 配置
      */
     @autoWired(powerClawConfigId)
-    private config : PowerClawConfig | undefined;
+    private config : IPowerClawConfig | undefined;
     /**
      * 技能管理器
      */

@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 export * from "./config/RuntimeInfo.js";
-export * from "./config/PowerClawConfig.js";
+export * from "./interfaces/IPowerClawConfig.js";
 export * from "./config/StaticModelInfo.js";
 export * from "./config/UseModelContext.js";
 export * from './config/ModelInfo.js';
@@ -33,7 +33,6 @@ export * from './datastructs/index.js';
 export * from './interfaces/IAgentRuntime.js';
 export * from './interfaces/IWorkflowPromptContextManager.js';
 export * from './interfaces/IProcessEnvManager.js';
-export * from './impls/logger/index.js';
 export * from './interfaces/ITextEmbedding.js';
 export * from './databaseId/index.js';
 export * from './interfaces/IDataBase.js';

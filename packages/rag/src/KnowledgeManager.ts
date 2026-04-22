@@ -5,7 +5,7 @@ import {
     ITextEmbedding,
     textEmbeddingId,
     KnowledgeRagConfig,
-    PowerClawConfig,
+    IPowerClawConfig,
     powerClawConfigId,
     supportedImportFileExtensions
 } from "@xyxandwxx/common";
@@ -77,7 +77,7 @@ export class KnowledgeManager implements IKnowledgeManager {
      * 知识库管理器
      * @param config PowerClaw 配置信息
      */
-    constructor(@paramInject(powerClawConfigId) private config: PowerClawConfig) {
+    constructor(@paramInject(powerClawConfigId) private config: IPowerClawConfig) {
         this.knowledgeRagConfig = this.config.knowledgeRagConfig;
 
         // 验证配置

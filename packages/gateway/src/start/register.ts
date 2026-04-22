@@ -4,7 +4,7 @@ import {
     agentManagerId,
     agentRuntimeId,
     modelId,
-    PowerClawConfig,
+    IPowerClawConfig,
     powerClawConfigId,
     skillManagerId,
     toolsManagerId,
@@ -12,7 +12,6 @@ import {
     loggerId,
     LogLevel,
     envManagerId,
-    CliLogger,
     workflowPromptContextId,
     agentBuildMessageContextId,
     knowledgeManagerId,
@@ -33,6 +32,7 @@ import { TextEmbedding } from "@xyxandwxx/embed";
 import { UserManager } from '../managers/UserManager.js';
 import { ContextAutoCompact } from "@xyxandwxx/auto-compact";
 import { MemorySystem } from "@xyxandwxx/memory";
+import { CliLogger, PowerClawConfig } from "@xyxandwxx/impls";
 
 // 注册基础 Logger
 standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true));

@@ -1,15 +1,14 @@
 import path from "path";
-import { UseModelContext } from "./UseModelContext.js";
+import { defaultChatSettings, defaultContextCompactStrategyConfig, defaultToolCallConfig, getBuiltinModelInfos, IPowerClawConfig, resetModelInfos, staticModelInfos, UseModelContext } from "@xyxandwxx/common";
 import fs from "fs";
 import os from "os";
-import { KnowledgeRagConfig } from "./KnowledgeRagConfig.js";
-import { RuntimeInfo } from "./RuntimeInfo.js";
-import { ContextCompactStrategyConfig, defaultContextCompactStrategyConfig } from "./ContextCompactStrategyConfig.js";
-import { ToolCallConfig, defaultToolCallConfig } from "./ToolCallConfig.js";
-import { resetModelInfos, getBuiltinModelInfos, staticModelInfos } from "./StaticModelInfo.js";
-import { ChatSettings, defaultChatSettings } from "./ChatSettings.js";
+import { KnowledgeRagConfig } from "@xyxandwxx/common";
+import { RuntimeInfo } from "@xyxandwxx/common";
+import { ContextCompactStrategyConfig } from "@xyxandwxx/common";
+import { ToolCallConfig } from "@xyxandwxx/common";
+import { ChatSettings } from "@xyxandwxx/common";
 
-export class PowerClawConfig {
+export class PowerClawConfig implements IPowerClawConfig {
     /**
      * 端口号
      */

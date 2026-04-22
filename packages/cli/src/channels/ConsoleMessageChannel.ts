@@ -1,5 +1,5 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { agentRuntimeId, IAgentRuntime, ILogger, IMessageChannel, IWorkflowPromptContextManager, loggerId, messageMiddlewareId, MessageSession, PowerClawConfig, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
+import { agentRuntimeId, IAgentRuntime, ILogger, IMessageChannel, IWorkflowPromptContextManager, loggerId, messageMiddlewareId, MessageSession, IPowerClawConfig, powerClawConfigId, workflowPromptContextManagerId, UserMessage, RunAgentType } from "@xyxandwxx/common";
 import { staticModelInfos } from "@xyxandwxx/common";
 import * as readline from "readline";
 import chalk from "chalk";
@@ -19,7 +19,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
      * 配置文件
      */
     @autoWired(powerClawConfigId)
-    private config : PowerClawConfig | undefined;
+    private config : IPowerClawConfig | undefined;
 
     /**
      * 消息引擎上下文
@@ -145,14 +145,14 @@ export class ConsoleMessageChannel implements IMessageChannel {
      * @param message 用户消息内容
      * @param agentName 智能体名称
      */
-    public async userMessage(from: 'user' | 'agent', message: string, agentName : string, fromAgentName? : string): Promise<void> {
+    public async userMessage(message: UserMessage): Promise<void> {
         // 输出用户消息提示符和内容
         process.stdout.write(chalk.blue('\n[用户] '));
-        process.stdout.write(message);
+        process.stdout.write(message.content);
         process.stdout.write('\n\n');
 
         // 输出agent标识，表示agent开始回复
-        process.stdout.write(chalk.magenta(`[${agentName}] `));
+        process.stdout.write(chalk.magenta(`[${message.agent}] `));
     }
 
     /**
@@ -243,7 +243,10 @@ export class ConsoleMessageChannel implements IMessageChannel {
         const session : MessageSession = {
             sessionId: this.sessionId,
             newMessage: message,
-            agentName: 'main',
+            runAgent: {
+                name: 'main',
+                type: RunAgentType.Agent,
+            },
             documents: [],
             from: "consoleChannel",
             messageId: message,

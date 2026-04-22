@@ -8,7 +8,7 @@ import {
     MessageRole,
     AssistantMessage,
     getStaticModelInfo,
-    PowerClawConfig,
+    IPowerClawConfig,
     powerClawConfigId,
     CompactResult,
     IModel,
@@ -28,7 +28,7 @@ export class ContextAutoCompact implements IContextAutoCompact {
      * 配置
      */
     @autoWired(powerClawConfigId)
-    private config: PowerClawConfig | undefined;
+    private config: IPowerClawConfig | undefined;
 
     /**
      * 日志记录器

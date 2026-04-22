@@ -4,10 +4,7 @@ import chalk from "chalk";
 import path from "node:path";
 import fs from "node:fs";
 import lockfile from "proper-lockfile";
-import { powerClawConfigId } from "@/serverId/index.js";
-import { LogLevel } from "@/enums/index.js";
-import { ILogger } from "@/interfaces/ILogger.js";
-import { PowerClawConfig } from "@/config/PowerClawConfig.js";
+import { ILogger, IPowerClawConfig, LogLevel, powerClawConfigId } from '@xyxandwxx/common';
 
 
 /**
@@ -31,7 +28,7 @@ export class CliLogger implements ILogger {
       * 日志记录器
       */
     @autoWired(powerClawConfigId)
-    private config : PowerClawConfig | undefined;
+    private config : IPowerClawConfig | undefined;
 
     /**
      * 日志文件最大大小（5MB）

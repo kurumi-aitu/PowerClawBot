@@ -1,5 +1,6 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { AgentUseModel, BaseMessage, CallUsage, ErrorMessage, IAgent, IAgentBuildMessageContext, ILogger, IMessageChannel, ISkill, IToolsManager, IWorkflowPromptContext, loggerId, MessageRole, MessageSession, OptionMessage, TokensUsage, toolsManagerId, UseModelContext, PowerClawConfig, powerClawConfigId, ToolResultMessage } from "@xyxandwxx/common";
+import { AgentUseModel, BaseMessage, CallUsage, ErrorMessage, IAgent, IAgentBuildMessageContext, ILogger, IMessageChannel, ISkill, IToolsManager, IWorkflowPromptContext, loggerId, MessageRole, MessageSession, OptionMessage, TokensUsage, toolsManagerId, UseModelContext, 
+    IPowerClawConfig, powerClawConfigId, ToolResultMessage } from "@xyxandwxx/common";
 import path from "path";
 import fs from "fs";
 
@@ -103,7 +104,7 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
      * 配置
      */
     @autoWired(powerClawConfigId)
-    private config: PowerClawConfig | undefined;
+    private config: IPowerClawConfig | undefined;
 
     /**
      * 最大记忆数量

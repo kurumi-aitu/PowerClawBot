@@ -4,11 +4,10 @@ import 'reflect-metadata';
 // 然后导入其他依赖
 import { createDecorator, standaloneService, SyncDescriptor } from "@xyxandwxx/autofac";
 import { agentManagerId, messageChannelId, agentRuntimeId, modelId, 
-    PowerClawConfig, 
+    IPowerClawConfig, 
     powerClawConfigId, 
     skillManagerId, toolsManagerId,  workflowPromptContextManagerId, loggerId, LogLevel, 
     envManagerId,
-    CliLogger,
     // workflowPromptContextId,
     // agentBuildMessageContextId,
     IWorkflowPromptContext,
@@ -26,6 +25,7 @@ import { ConsoleMessageChannel } from './channels/ConsoleMessageChannel.js';
 import { EnvManager } from '@xyxandwxx/env';
 import { CommandMessageHandle } from '@xyxandwxx/prompt';
 import { MemorySystem } from '@xyxandwxx/memory';
+import { CliLogger, PowerClawConfig } from '@xyxandwxx/impls';
 
 standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true))
 standaloneService.register(agentManagerId, new SyncDescriptor(AgentManager, [], true));

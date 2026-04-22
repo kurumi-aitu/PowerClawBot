@@ -1,10 +1,10 @@
 import { Router, Request, Response } from 'express';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { PowerClawConfig, powerClawConfigId, ILogger, loggerId } from '@xyxandwxx/common';
+import { IPowerClawConfig, powerClawConfigId, ILogger, loggerId } from '@xyxandwxx/common';
 
 const router = Router();
 const logger = standaloneService.get<ILogger>(loggerId);
-const config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
+const config = standaloneService.get<IPowerClawConfig>(powerClawConfigId);
 
 /**
  * 对 API Key 进行脱敏处理，保留前4位和后4位，中间用 * 替换
