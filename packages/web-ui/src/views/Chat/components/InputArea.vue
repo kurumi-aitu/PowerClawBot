@@ -40,7 +40,7 @@
       >
         <el-button class="upload-btn" :disabled="!isConnected || uploading">
           <el-icon><Paperclip /></el-icon>
-          <span>{{ t('chat.attach_file') || '附件' }}</span>
+          <span>{{ t('chat.attach_file') }}</span>
         </el-button>
       </el-upload>
 
@@ -61,7 +61,7 @@
         :loading="uploading"
       >
         <el-icon><Promotion /></el-icon>
-        <span>{{ uploading ? t('chat.uploading') || '上传中...' : t('chat.send') }}</span>
+        <span>{{ uploading ? t('chat.uploading') : t('chat.send') }}</span>
       </el-button>
       <el-button
         v-else
@@ -121,7 +121,7 @@ const formatFileSize = (bytes: number): string => {
  */
 const beforeUpload = (file: File): boolean => {
   if (file.size > MAX_FILE_SIZE) {
-    ElMessage.error(`文件 ${file.name} 大小超过 10MB 限制`);
+    ElMessage.error(t('chat.file_size_exceeded', { name: file.name }));
     return false;
   }
   return true;
@@ -135,7 +135,7 @@ const handleFileChange = (file: UploadFile) => {
 
   // 检查文件大小
   if (file.raw.size > MAX_FILE_SIZE) {
-    ElMessage.error(`文件 ${file.name} 大小超过 10MB 限制`);
+    ElMessage.error(t('chat.file_size_exceeded', { name: file.name }));
     return;
   }
 
@@ -173,13 +173,13 @@ const handleSend = async () => {
         // 直接使用返回的 DocumentInfo 数组
         documents = result.data;
       } else {
-        ElMessage.error('文件上传失败: ' + (result.message || '未知错误'));
+        ElMessage.error(t('chat.upload_failed') + ': ' + (result.message || t('common.error')));
         uploading.value = false;
         return;
       }
     } catch (error) {
       console.error('[InputArea] 文件上传失败:', error);
-      ElMessage.error('文件上传失败: ' + (error instanceof Error ? error.message : String(error)));
+      ElMessage.error(t('chat.upload_failed') + ': ' + (error instanceof Error ? error.message : String(error)));
       uploading.value = false;
       return;
     } finally {
