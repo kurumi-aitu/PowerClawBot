@@ -84,6 +84,7 @@
     "totalRuntime": "Total Runtime",
     "totalCalls": "Total Tool Calls",
     "totalTokens": "Total Tokens",
+    "total_tokens": "Total Tokens",
     "modelConsumption": "Model Consumption Ranking",
     "agentComputing": "Agent Computing Distribution",
     "tokens": "Tokens",

@@ -84,6 +84,7 @@
     "totalRuntime": "总运行时长",
     "totalCalls": "工具调用总数",
     "totalTokens": "总 Tokens 消耗",
+    "total_tokens": "总 Tokens 消耗",
     "modelConsumption": "模型消耗排行",
     "agentComputing": "智能体算力占比",
     "tokens": "Tokens",

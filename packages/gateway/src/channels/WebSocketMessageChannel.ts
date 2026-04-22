@@ -165,7 +165,8 @@ export class WebSocketMessageChannel implements IMessageChannel {
             documents: resolvedDocuments,
             from: 'websocketChannel',
             messageId: `${this.sessionId}-${Date.now()}`,
-            runAgent: runAgent
+            runAgent: runAgent,
+            user : this.user
         };
 
         // 通过消息引擎处理（不等待完成，让处理在后台进行）
@@ -218,7 +219,8 @@ export class WebSocketMessageChannel implements IMessageChannel {
                 runAgent: {
                     name: this.user!.agent || 'main',
                     type: RunAgentType.Agent
-                }
+                },
+                user : this.user!
             };
 
             const context = await this.contextManager!.createContext(session);
@@ -322,7 +324,8 @@ export class WebSocketMessageChannel implements IMessageChannel {
                 runAgent: {
                     name: this.user!.agent || 'main',
                     type: RunAgentType.Agent
-                }
+                },
+                user : this.user!
             });
             await this.contextManager!.saveContext(context);
         }

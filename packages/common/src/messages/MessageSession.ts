@@ -1,4 +1,5 @@
-import type { DocumentInfo } from './message.js';
+import { IUser } from '@/interfaces/IUser.js';
+import type { DocumentInfo } from '@/messages/message.js';
 
 /**
  * 运行的智能体类型
@@ -61,5 +62,9 @@ export interface MessageSession {
      * 智能体名称
      */
     runAgent? : RunAgentInfo;
+    /**
+     * 用户信息
+     */
+    user: IUser;
 }
 

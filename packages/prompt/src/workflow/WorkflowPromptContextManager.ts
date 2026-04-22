@@ -69,7 +69,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             buildContext.startTime = Date.now();
             buildContext.endTime = 0;
             // 从 sessionId 中提取用户名
-            buildContext.username = this.extractUsernameFromSessionId(session.sessionId);
+            buildContext.username = session.user.username;
         }
         return buildContext;
     }
