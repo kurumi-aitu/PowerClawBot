@@ -5,6 +5,7 @@ import { LanguageProvider } from './context/LanguageContext';
 import { UserProvider, useUser } from './context/UserContext';
 import { ChatProvider, useChat } from './context/ChatContext';
 import { KnowledgeProvider } from './context/KnowledgeContext';
+import { DialogProvider } from './components/common/DialogProvider';
 import { useT } from './context/LanguageContext';
 import LoginView from './components/views/LoginView';
 import MainLayout from './components/layout/MainLayout';
@@ -59,7 +60,9 @@ function App() {
           <ChatProvider>
             <KnowledgeProvider>
               <AppProvider>
-                <AppContent />
+                <DialogProvider>
+                  <AppContent />
+                </DialogProvider>
               </AppProvider>
             </KnowledgeProvider>
           </ChatProvider>
