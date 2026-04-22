@@ -462,6 +462,13 @@ export class ModelAI implements IModel {
         const memoryContent = await agentContext.loadMemoryIndexContext();
         const knowledgeIds = agent.knowledgeIds || [];
 
+        const userworkspaceDir = path.join(agentContext.workflowPromptContext!.workspaceDir!, 'workspace');
+        try {
+            await fs.access(userworkspaceDir);
+        } catch {
+            await fs.mkdir(userworkspaceDir, { recursive: true });
+        }
+
 const now = new Date();
 const year = now.getFullYear();
 const month = now.getMonth() + 1;
@@ -471,7 +478,7 @@ const date = now.getDate();
 # 关键信息
 - **系统平台**: ${this.config?.systemRuntimeInfo?.platform || 'N/A'}
 - **当前时间**: ${year}-${month}-${date}
-- [用户工作目录](${path.join(agentContext.workflowPromptContext!.workspaceDir!, 'workspace')}),存放多\`智能体\`共享内容,如有指定则优先使用指定.
+- [用户工作目录](${userworkspaceDir}),存放多\`智能体\`共享内容,如有指定则优先使用指定.
 - [当前智能体工作目录](${agentContext.workspaceDir}) 仅当前 \`智能体\` 可访问.
 - 用户默认昵称 : ${agentContext.workflowPromptContext?.username || ''}
 ## 记忆索引

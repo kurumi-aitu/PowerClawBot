@@ -99,6 +99,7 @@ export default function ChatInput({
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const mentionPanelRef = useRef<HTMLDivElement>(null);
+  const selectedItemRef = useRef<HTMLButtonElement>(null);
   const t = useT();
 
   const hasContent = inputText.trim() || attachments.length > 0;
@@ -337,6 +338,16 @@ export default function ChatInput({
     }
   }, [filteredItems.length, selectedMentionIndex]);
 
+  // 自动滚动到选中项
+  useEffect(() => {
+    if (selectedItemRef.current && showMentionPanel) {
+      selectedItemRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+      });
+    }
+  }, [selectedMentionIndex, showMentionPanel]);
+
   // 点击外部关闭 mention 面板
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -424,6 +435,7 @@ export default function ChatInput({
                 {filteredItems.map((item, index) => (
                   <button
                     key={`${item.type}-${item.name}`}
+                    ref={index === selectedMentionIndex ? selectedItemRef : null}
                     onClick={() => selectMention(item)}
                     className={`w-full text-left px-3 py-2 flex items-center gap-2 transition-colors ${
                       index === selectedMentionIndex
