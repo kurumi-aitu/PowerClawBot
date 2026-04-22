@@ -89,9 +89,8 @@
 import { computed } from 'vue';
 import { Tools, Loading, CircleCheck, CircleClose, QuestionFilled, Check, Document, Picture, VideoCamera, Headset, Folder } from '@element-plus/icons-vue';
 import MarkdownIt from 'markdown-it';
-import { MessageRole } from '@xyxandwxx/common/enums';
+import { MessageRole, type DocumentInfo } from '@xyxandwxx/common';
 import type { HistoryMessage } from '@xyxandwxx/api-gateway';
-import path from 'path-browserify';
 
 const md = new MarkdownIt({
   html: true,
@@ -159,25 +158,28 @@ const messageDocuments = computed(() => {
 });
 
 /**
- * 获取文件名（从路径中提取）
+ * 获取文件名
  */
-const getFileName = (filePath: string): string => {
-  return path.basename(filePath);
+const getFileName = (doc: DocumentInfo): string => {
+  return doc.fileName;
 };
 
 /**
  * 获取文件扩展名
  */
 const getFileExtension = (fileName: string): string => {
-  const ext = path.extname(fileName).toLowerCase();
-  return ext.startsWith('.') ? ext.substring(1) : ext;
+  const lastDotIndex = fileName.lastIndexOf('.');
+  if (lastDotIndex === -1 || lastDotIndex === fileName.length - 1) {
+    return '';
+  }
+  return fileName.substring(lastDotIndex + 1).toLowerCase();
 };
 
 /**
  * 根据文件扩展名获取图标
  */
-const getFileIcon = (filePath: string) => {
-  const fileName = getFileName(filePath);
+const getFileIcon = (doc: DocumentInfo) => {
+  const fileName = doc.fileName;
   const ext = getFileExtension(fileName);
 
   // 图片文件
@@ -203,8 +205,8 @@ const getFileIcon = (filePath: string) => {
 /**
  * 根据文件类型获取样式类名
  */
-const getFileTypeClass = (filePath: string): string => {
-  const fileName = getFileName(filePath);
+const getFileTypeClass = (doc: DocumentInfo): string => {
+  const fileName = doc.fileName;
   const ext = getFileExtension(fileName);
 
   if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'webp', 'ico'].includes(ext)) {
