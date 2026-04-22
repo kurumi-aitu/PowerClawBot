@@ -304,7 +304,8 @@ export default function ChatInput({
     if ((!message && !attachments.length) || disabled) return;
     onSend(message, mention || undefined, getAttachments());
     setInputText('');
-    setMention(null);
+    // 不清除 mention，保持选中状态
+    // setMention(null);
     setAttachments([]);
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
@@ -324,7 +325,8 @@ export default function ChatInput({
     if ((!message && !attachments.length) || disabled || isGenerating || !onGenerateWorkflow) return;
     onGenerateWorkflow(message, mention || undefined, getAttachments());
     setInputText('');
-    setMention(null);
+    // 不清除 mention，保持选中状态
+    // setMention(null);
     setAttachments([]);
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
