@@ -3,9 +3,13 @@ import { Users, Search, Plus, Edit2, Trash2, User, Flag, FolderOpen } from 'luci
 import { useT } from '@/context/LanguageContext';
 import { agentsApi, agentGroupsApi } from '@/services';
 import type { IAgent, AgentGroup } from '@xyxandwxx/common';
+import { useToast } from '@/components/common/Toast/useToast';
+import { useModal } from '@/components/common/Modal/useModal';
 
 export default function TeamsView() {
   const t = useT();
+  const toast = useToast();
+  const modal = useModal();
   const [groups, setGroups] = useState<AgentGroup[]>([]);
   const [agents, setAgents] = useState<IAgent[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -101,11 +105,11 @@ export default function TeamsView() {
 
   const saveGroup = async () => {
     if (!form.name.trim()) {
-      alert(t('agentGroups.nameRequired'));
+      toast.warning(t('agentGroups.nameRequired'));
       return;
     }
     if (!form.entryAgent) {
-      alert(t('agentGroups.entryAgentRequired'));
+      toast.warning(t('agentGroups.entryAgentRequired'));
       return;
     }
 
@@ -119,7 +123,7 @@ export default function TeamsView() {
 
         const res = await agentGroupsApi.update(editingGroupName, updates);
         if (!res.success) {
-          alert(t('common.saveFailed'));
+          toast.error(t('common.saveFailed'));
           return;
         }
 
@@ -137,7 +141,7 @@ export default function TeamsView() {
           }
         }
 
-        alert(t('common.saveSuccess'));
+        toast.success(t('common.saveSuccess'));
       } else {
         // Create new group
         const res = await agentGroupsApi.create(form.name, form.describe, form.entryAgent);
@@ -146,7 +150,7 @@ export default function TeamsView() {
           for (const agentName of form.members) {
             await agentGroupsApi.addMember(form.name, agentName);
           }
-          alert(t('common.success'));
+          toast.success(t('common.success'));
         }
       }
 
@@ -154,14 +158,22 @@ export default function TeamsView() {
       await loadData();
     } catch (error: any) {
       console.error('Failed to save group:', error);
-      alert(error?.response?.data?.error || t('common.error'));
+      toast.error(error?.response?.data?.error || t('common.error'));
     } finally {
       setSaving(false);
     }
   };
 
   const deleteGroup = async (name: string) => {
-    if (!window.confirm(t('agentGroups.deleteConfirm', { name }))) {
+    const confirmed = await modal.confirm({
+      title: t('dialog.deleteTitle'),
+      message: t('agentGroups.deleteConfirm', { name }),
+      confirmText: t('dialog.delete'),
+      cancelText: t('dialog.cancel'),
+      type: 'danger',
+    });
+
+    if (!confirmed) {
       return;
     }
 
@@ -172,7 +184,7 @@ export default function TeamsView() {
       }
     } catch (error) {
       console.error('Failed to delete group:', error);
-      alert(t('common.error'));
+      toast.error(t('common.error'));
     }
   };
 
