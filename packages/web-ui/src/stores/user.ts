@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import { usersApi } from '../api/index.js'
-import type { User, LoginRequest, RegisterRequest, TenantLoginRequest } from '../api/index.js';
+import { usersApi } from '@/api/index.js'
+import type { User, LoginRequest, RegisterRequest, TenantLoginRequest } from '@/api/index.js';
 
 /**
  * Token存储键

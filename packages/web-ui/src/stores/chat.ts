@@ -1,11 +1,11 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import { useUserStore } from './user.js';
+import { useUserStore } from '@/stores/user.js';
 import { WebSocketTransport } from '@xyxandwxx/transport';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import { getWebSocketConfig, type Agent, type HistoryMessage, type SessionOverview } from '@xyxandwxx/api-gateway';
-import { messagesApi } from '../api/index.js';
-import type { UserMessage } from '@xyxandwxx/common';
+import { messagesApi } from '@/api/index.js';
+import type { DocumentInfo, UserMessage } from '@xyxandwxx/common';
 
 // ==================== 类型定义 ====================
 
@@ -673,10 +673,10 @@ export const useChatStore = defineStore('chat', () => {
     /**
      * 发送消息到指定的 agent
      * @param content 消息内容
-     * @param documents 附加文档列表（暂未使用）
+     * @param documents 附加文档列表
      * @param targetAgent 目标智能体名称，如果未指定则使用默认智能体
      */
-    const sendMessage = async (content: string, documents: unknown[] = [], targetAgent?: string) => {
+    const sendMessage = async (content: string, documents: DocumentInfo[] = [], targetAgent?: string) => {
         const agent = targetAgent || getDefaultAgent();
         if (!isConnected.value || !isAuthenticated) {
             console.error('[Chat] Not connected or not authenticated');

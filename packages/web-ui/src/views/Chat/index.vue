@@ -44,8 +44,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { useChatStore } from '../../stores/index.js';
-import { useUserStore } from '../../stores/index.js';
+import { useChatStore } from '@/stores/index.js';
+import { useUserStore } from '@/stores/index.js';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import AgentList from './components/AgentList.vue';
@@ -116,6 +116,7 @@ const hasAgentBinding = computed(() => {
  * 监听认证错误码，自动跳转到登录页
  */
 import { watch } from 'vue';
+import type { DocumentInfo } from '@xyxandwxx/common';
 
 watch(() => chatStore.authErrorCode, (code) => {
   if (code === 'TOKEN_EXPIRED' || code === 'TOKEN_INVALID' || code === 'TOKEN_MISSING') {
@@ -197,7 +198,7 @@ const handleSwitchSession = async (targetSessionId: string) => {
  * 单 agent 模式发送到当前选中的 agent
  * 入口智能体模式发送到绑定的智能体
  */
-const sendMessage = (content: string, documents: string[] = []) => {
+const sendMessage = (content: string, documents: DocumentInfo[] = []) => {
   if (!chatStore.isConnected) {
     ElMessage.warning(t('chat.not_connected'));
     return;

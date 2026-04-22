@@ -1,4 +1,4 @@
-import { IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId, IAgentRuntime, messageMiddlewareId, userManagerId, IUserManager, IUser, UserMessage, powerClawConfigId, PowerClawConfig } from "@xyxandwxx/common";
+import { IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId, IAgentRuntime, messageMiddlewareId, userManagerId, IUserManager, IUser, UserMessage, powerClawConfigId, PowerClawConfig, RunAgentInfo, RunAgentType, DocumentInfo } from "@xyxandwxx/common";
 import { WebSocket } from 'ws';
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import { verifyToken } from '../utils/auth.js';
@@ -99,22 +99,43 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
     /**
      * 从 WebSocket 接收用户消息
-     * 前端通过 transport.request('messageChannel/fromWebUserMessage', [userMessage, agentName?, documents?]) 调用
+     * 前端通过 transport.request('messageChannel/fromWebUserMessage', [userMessage, agent?, documents?]) 调用
      * @param message 用户消息
-     * @param agentName 目标智能体名称
-     * @param documents 附件路径列表
+     * @param agent 目标智能体名称或 RunAgentInfo 对象
+     * @param documents 附件 DocumentInfo 列表
      */
-    public async fromWebUserMessage(message: string, agentName?: string, documents: string[] = []): Promise<void> {
+    public async fromWebUserMessage(message: string, agent?: string | RunAgentInfo, documents: DocumentInfo[] = []): Promise<void> {
         if (!this.user) {
             this.logger?.warn('[WebSocketChannel] 接受消息前未认证');
             throw new Error('未认证');
         }
 
-        if(!this.user.agent && !agentName) {
+        // 解析 agent 参数，构建 runAgent
+        let runAgent: RunAgentInfo;
+        let agentName: string;
+
+        if (typeof agent === 'string') {
+            agentName = agent;
+            runAgent = {
+                name: agent,
+                type: RunAgentType.Agent
+            };
+        } else if (agent) {
+            runAgent = agent;
+            agentName = agent.name;
+        } else {
+            // 使用用户默认智能体
+            agentName = this.user.agent || 'main';
+            runAgent = {
+                name: this.user.agent || 'main',
+                type: RunAgentType.Agent
+            };
+        }
+
+        if(!agentName) {
             this.logger?.warn('[WebSocketChannel] 接受消息前未指定智能体');
             throw new Error('未指定智能体');
         }
-        agentName = agentName || this.user.agent;
 
         if(!this.sessionId) {
             this.logger?.warn('[WebSocketChannel] 接受消息前未指定会话ID');
@@ -123,26 +144,26 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
         this.logger?.debug(`[WebSocketChannel] 接受用户消息: ${message}, 附件数: ${documents.length}`);
 
-        // 解析文件路径
-        let resolvedDocuments: string[] = [];
+        // 解析文件路径（将 DocumentInfo 转换为完整的 DocumentInfo，补全 localPath）
+        let resolvedDocuments: DocumentInfo[] = [];
         try {
-            resolvedDocuments = this.resolveDocumentPaths(documents);
+            resolvedDocuments = this.resolveDocuments(documents);
         } catch (error) {
             this.logger?.error('[WebSocketChannel] 文件路径解析失败:', error);
             throw error;
         }
 
         // 先发送用户消息确认给前端（from='user' 表示这是用户发送的消息，不是agent间消息）
-        await this.sendNotification('onWeb/userMessage', 'user', message, agentName || 'main');
+        await this.sendNotification('onWeb/userMessage', 'user', message, agentName);
 
         // 创建会话对象
         const session: MessageSession = {
             sessionId: this.sessionId!,
             newMessage: message,
-            agentName: agentName || 'main',
             documents: resolvedDocuments,
             from: 'websocketChannel',
-            messageId: `${this.sessionId}-${Date.now()}`
+            messageId: `${this.sessionId}-${Date.now()}`,
+            runAgent: runAgent
         };
 
         // 通过消息引擎处理（不等待完成，让处理在后台进行）
@@ -189,10 +210,13 @@ export class WebSocketMessageChannel implements IMessageChannel {
             const session: MessageSession = {
                 sessionId: this.sessionId!,
                 newMessage: '',
-                agentName: 'main',
                 documents: [],
                 from: 'websocketChannel',
-                messageId: `${this.sessionId}-${Date.now()}`
+                messageId: `${this.sessionId}-${Date.now()}`,
+                runAgent: {
+                    name: this.user!.agent || 'main',
+                    type: RunAgentType.Agent
+                }
             };
 
             const context = await this.contextManager!.createContext(session);
@@ -290,10 +314,13 @@ export class WebSocketMessageChannel implements IMessageChannel {
             const context = await this.contextManager!.createContext({
                 sessionId: this.sessionId,
                 newMessage: '',
-                agentName: this.user!.agent,
                 documents: [],
                 from: 'websocketChannel',
-                messageId: `${this.sessionId}-${Date.now()}`
+                messageId: `${this.sessionId}-${Date.now()}`,
+                runAgent: {
+                    name: this.user!.agent || 'main',
+                    type: RunAgentType.Agent
+                }
             });
             await this.contextManager!.saveContext(context);
         }
@@ -438,60 +465,26 @@ export class WebSocketMessageChannel implements IMessageChannel {
     }
 
     /**
-     * 解析文件路径
-     * 如果路径不存在，尝试在 .tmp/uploads/<yyyy_MM_dd>/ 目录下查找
-     * @param documents 文档文件名列表
-     * @returns 解析后的完整路径列表
+     * 解析文档信息
+     * 验证前端传来的 DocumentInfo 是否有效
+     * @param documents 文档信息列表
+     * @returns 验证后的 DocumentInfo 列表
      */
-    private resolveDocumentPaths(documents: string[]): string[] {
+    private resolveDocuments(documents: DocumentInfo[]): DocumentInfo[] {
         if (!documents || documents.length === 0) {
             return [];
         }
 
-        const resolvedPaths: string[] = [];
-
+        // 验证每个文档的路径是否存在
         for (const doc of documents) {
-            // 如果路径存在，直接使用
-            if (fs.existsSync(doc)) {
-                resolvedPaths.push(doc);
-                continue;
+            if (!fs.existsSync(doc.localPath)) {
+                this.logger?.error(`[WebSocketChannel] 文件不存在: ${doc.fileName} (${doc.localPath})`);
+                throw new Error(`文件不存在: ${doc.fileName}`);
             }
-
-            // 尝试在当天的上传目录中查找
-            const today = new Date();
-            const year = today.getFullYear();
-            const month = String(today.getMonth() + 1).padStart(2, '0');
-            const day = String(today.getDate()).padStart(2, '0');
-            const dateFolder = `${year}_${month}_${day}`;
-
-            const uploadPath = path.join(this.config.rootDir, '.tmp', 'uploads', dateFolder, doc);
-
-            if (fs.existsSync(uploadPath)) {
-                resolvedPaths.push(uploadPath);
-                continue;
-            }
-
-            // 尝试昨天的目录
-            const yesterday = new Date(today);
-            yesterday.setDate(yesterday.getDate() - 1);
-            const yesterdayYear = yesterday.getFullYear();
-            const yesterdayMonth = String(yesterday.getMonth() + 1).padStart(2, '0');
-            const yesterdayDay = String(yesterday.getDate()).padStart(2, '0');
-            const yesterdayFolder = `${yesterdayYear}_${yesterdayMonth}_${yesterdayDay}`;
-
-            const yesterdayPath = path.join(this.config.rootDir, '.tmp', 'uploads', yesterdayFolder, doc);
-
-            if (fs.existsSync(yesterdayPath)) {
-                resolvedPaths.push(yesterdayPath);
-                continue;
-            }
-
-            // 如果都找不到，抛出错误
-            this.logger?.error(`[WebSocketChannel] 文件不存在: ${doc}`);
-            throw new Error(`文件不存在: ${doc}`);
         }
 
-        return resolvedPaths;
+        // 直接返回文档列表，路径已经由前端提供
+        return documents;
     }
 
 

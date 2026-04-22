@@ -4,7 +4,8 @@
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
     "types": ["vite/client"],
     "paths": {
-      "@xyxandwxx/power-claw-gateway/data": ["../gateway/src/data/index.ts"]
+      "@xyxandwxx/power-claw-gateway/data": ["../gateway/src/data/index.ts"],
+      "@/*": ["src/*"]
     },
 
     /* Linting */
@@ -13,7 +14,8 @@
     "noUnusedParameters": false,
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedSideEffectImports": true
+    "noUncheckedSideEffectImports": true,
+    "baseUrl": "."
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.vue"]
 }

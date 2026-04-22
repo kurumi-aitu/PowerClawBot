@@ -1,3 +1,5 @@
+import type { DocumentInfo } from './message.js';
+
 /**
  * 运行的智能体类型
  */
@@ -43,7 +45,7 @@ export interface MessageSession {
     /**
      * 文档列表
      */
-    documents: string[];
+    documents: DocumentInfo[];
 
     /**
      * 发送者

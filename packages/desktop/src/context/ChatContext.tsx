@@ -5,7 +5,7 @@ import { getWebSocketConfig } from '@xyxandwxx/api-gateway/config/websocket';
 import { messagesApi } from '@/services';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import type { HistoryMessage, Agent, SessionOverview } from '@/services';
-import { UserMessage } from '@xyxandwxx/common';
+import { DocumentInfo, UserMessage, RunAgentInfo } from '@xyxandwxx/common';
 
 // ==================== 类型定义 ====================
 
@@ -51,7 +51,7 @@ interface ChatContextType {
   // Actions
   connect: (accessToken?: string) => Promise<void>;
   disconnect: () => void;
-  sendMessage: (content: string, documents?: string[], targetAgent?: string) => Promise<void>;
+  sendMessage: (content: string, documents?: DocumentInfo[], targetAgent?: string | RunAgentInfo) => Promise<void>;
   clearMessages: () => void;
   reloadHistory: () => Promise<void>;
   startNewSession: () => Promise<void>;
@@ -688,8 +688,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   // ------------------ 发送消息 ------------------
 
-  const sendMessage = async (content: string, documents: string[] = [], targetAgent?: string) => {
-    const agent = targetAgent || getDefaultAgent();
+  const sendMessage = async (content: string, documents: DocumentInfo[] = [], targetAgent?: string | RunAgentInfo) => {
+    // 确定显示用的 agent 名称
+    const agentName = typeof targetAgent === 'string'
+      ? targetAgent
+      : targetAgent?.name || getDefaultAgent();
+
     if (!isConnected || !isAuthenticatedRef.current) {
       console.error('[Chat] 未连接或未认证，请先登录');
       setConnectionError('未连接或未认证，请先登录');
@@ -701,23 +705,24 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      console.log('[Chat] 发送消息:', content.trim(), agent, documents);
+      console.log('[Chat] 发送消息:', content.trim(), targetAgent, documents);
       const userMessage: HistoryMessage = {
         id: `${sessionId}-${Date.now()}`,
         role: MessageRole.User,
         content: content.trim(),
-        agent: agent,
+        agent: agentName,
         timestamp: Date.now()
       };
       addMessage(userMessage);
 
       // 确保该 agent 已添加到列表中
-      addAgent({ name: agent, description: '' });
+      addAgent({ name: agentName, description: '' });
 
       setIsLoading(true);
-      setCurrentAgent(agent);
+      setCurrentAgent(agentName);
 
-      await transportRef.current!.request('messageChannel/fromWebUserMessage', [content.trim(), agent, documents]);
+      // 传递 targetAgent（可能是 string 或 RunAgentInfo）
+      await transportRef.current!.request('messageChannel/fromWebUserMessage', [content.trim(), targetAgent || getDefaultAgent(), documents]);
     } catch (error) {
       console.error('[Chat] 发送消息失败:', error);
       setConnectionError('发送消息失败: ' + (error as Error).message);
@@ -727,7 +732,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         id: `${sessionId}-${Date.now()}`,
         role: MessageRole.Error,
         content: '发送消息失败: ' + (error as Error).message,
-        agent: agent,
+        agent: agentName,
         timestamp: Date.now()
       });
     }

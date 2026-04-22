@@ -1,3 +1,4 @@
+import { DocumentInfo } from '@xyxandwxx/common';
 import { getApiInstance } from '../client.js';
 
 /**
@@ -9,15 +10,6 @@ export interface UploadFileResult {
     dateFolder: string;
     size: number;
     path: string;
-}
-
-/**
- * 文档信息
- */
-export interface DocumentInfo {
-    fileName: string;
-    localPath: string;
-    url: string;
 }
 
 /**

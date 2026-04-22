@@ -9,6 +9,7 @@ import ChatInput from '../chat/ChatInput';
 import MessageBubble from '../chat/MessageBubble';
 import AgentAvatar from '../chat/AgentAvatar';
 import AgentTabs from '../chat/AgentTabs';
+import { DocumentInfo, RunAgentInfo, RunAgentType } from '@xyxandwxx/common';
 
 export default function ChatView() {
   const {
@@ -104,24 +105,44 @@ export default function ChatView() {
   const handleSend = async (
     message: string,
     mention?: { type: 'agent' | 'group'; name: string },
-    documents?: string[]
+    documents?: DocumentInfo[]
   ) => {
     if (!message.trim() && (!documents || documents.length === 0)) return;
     if (!isConnected) return;
     setIsWaitingResponse(true);
-    await sendMessage(message.trim(), documents, mention?.name);
+
+    // 将 mention 转换为 RunAgentInfo
+    let targetAgent: string | RunAgentInfo | undefined;
+    if (mention) {
+      targetAgent = {
+        name: mention.name,
+        type: mention.type === 'group' ? RunAgentType.Group : RunAgentType.Agent
+      };
+    }
+
+    await sendMessage(message.trim(), documents, targetAgent);
   };
 
   const handleGenerateWorkflow = async (
     message: string,
     mention?: { type: 'agent' | 'group'; name: string },
-    documents?: string[]
+    documents?: DocumentInfo[]
   ) => {
     // TODO: 实现工作流生成功能
     if (!message.trim() && (!documents || documents.length === 0)) return;
     if (!isConnected) return;
     setIsWaitingResponse(true);
-    await sendMessage(message.trim(), documents, mention?.name);
+
+    // 将 mention 转换为 RunAgentInfo
+    let targetAgent: string | RunAgentInfo | undefined;
+    if (mention) {
+      targetAgent = {
+        name: mention.name,
+        type: mention.type === 'group' ? RunAgentType.Group : RunAgentType.Agent
+      };
+    }
+
+    await sendMessage(message.trim(), documents, targetAgent);
   };
 
   const handleStopResponse = async() => {

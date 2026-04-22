@@ -176,10 +176,10 @@ import { InfoFilled, Plus, Refresh, ArrowUp, ArrowDown } from '@element-plus/ico
 import { ElMessage } from 'element-plus';
 import type { HistoryMessage, Agent } from '@xyxandwxx/api-gateway';
 import type { IAgent } from '@xyxandwxx/common';
-import AgentIcon from '../../../components/AgentIcon.vue';
-import { agentsApi } from '../../../api/index.js';
-import { messagesApi } from '../../../api/index.js';
-import { useChatStore } from '../../../stores/index.js';
+import AgentIcon from '@/components/AgentIcon.vue';
+import { agentsApi } from '@/api/index.js';
+import { messagesApi } from '@/api/index.js';
+import { useChatStore } from '@/stores/index.js';
 
 interface Props {
   agents: Agent[];

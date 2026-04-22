@@ -81,7 +81,8 @@ import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { DocumentAdd, Promotion, CircleClose, Paperclip, Document } from '@element-plus/icons-vue';
 import { ElMessage, type UploadFile } from 'element-plus';
-import { uploadApi } from '../../../api/index.js';
+import { uploadApi } from '@/api/index.js';
+import type { DocumentInfo, RunAgentInfo } from '@xyxandwxx/common';
 
 interface Props {
   isConnected: boolean;
@@ -92,7 +93,7 @@ interface Props {
 defineProps<Props>();
 
 const emit = defineEmits<{
-  send: [message: string, documents: string[]];
+  send: [message: string, documents: DocumentInfo[], targetAgent?: string | RunAgentInfo];
   newConversation: [];
   terminate: [];
 }>();
@@ -159,7 +160,7 @@ const removeFile = (index: number) => {
 const handleSend = async () => {
   if (!inputMessage.value.trim() && uploadedFiles.value.length === 0) return;
 
-  let documents: string[] = [];
+  let documents: DocumentInfo[] = [];
 
   // 如果有文件，先上传
   if (uploadedFiles.value.length > 0) {
@@ -169,8 +170,8 @@ const handleSend = async () => {
       const result = await uploadApi.uploadFiles(files);
 
       if (result.success && result.data) {
-        // 使用文件名作为 documents
-        documents = result.data.map(item => item.filename);
+        // 直接使用返回的 DocumentInfo 数组
+        documents = result.data;
       } else {
         ElMessage.error('文件上传失败: ' + (result.message || '未知错误'));
         uploading.value = false;
