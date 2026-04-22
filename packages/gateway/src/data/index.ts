@@ -74,6 +74,11 @@ export interface HistoryMessage {
      */
     timestamp: number;
     /**
+     * 文件附件列表
+     */
+    documents?: string[];
+
+    /**
      * 消息ID
      */
     id: string;

@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import MarkdownIt from 'markdown-it';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import type { HistoryMessage } from '@/services';
-import { CheckCircle, XCircle, Loader2, HelpCircle, CheckCheck } from 'lucide-react';
+import { CheckCircle, XCircle, Loader2, HelpCircle, CheckCheck, File, Image, Video, Headphones, FolderArchive } from 'lucide-react';
 
 const md = new MarkdownIt({
   html: true,
@@ -99,6 +99,107 @@ export default function MessageBubble({ message, senderName, showToolCalls = tru
         }`}>
           {formatTime(message.timestamp)}
         </span>
+      </div>
+    );
+  };
+
+  // 获取文件名（从路径中提取）
+  const getFileName = (filePath: string): string => {
+    const parts = filePath.split(/[\\/]/);
+    return parts[parts.length - 1] || filePath;
+  };
+
+  // 获取文件扩展名
+  const getFileExtension = (fileName: string): string => {
+    const lastDot = fileName.lastIndexOf('.');
+    if (lastDot === -1) return '';
+    return fileName.substring(lastDot + 1).toLowerCase();
+  };
+
+  // 根据文件扩展名获取图标组件
+  const getFileIcon = (filePath: string) => {
+    const fileName = getFileName(filePath);
+    const ext = getFileExtension(fileName);
+
+    // 图片文件
+    if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'webp', 'ico'].includes(ext)) {
+      return Image;
+    }
+    // 视频文件
+    if (['mp4', 'avi', 'mov', 'wmv', 'flv', 'mkv', 'webm'].includes(ext)) {
+      return Video;
+    }
+    // 音频文件
+    if (['mp3', 'wav', 'flac', 'aac', 'ogg', 'm4a', 'wma'].includes(ext)) {
+      return Headphones;
+    }
+    // 压缩文件
+    if (['zip', 'rar', '7z', 'tar', 'gz', 'bz2'].includes(ext)) {
+      return FolderArchive;
+    }
+    // 默认文档图标
+    return File;
+  };
+
+  // 根据文件类型获取颜色类名
+  const getFileTypeColorClass = (filePath: string): string => {
+    const fileName = getFileName(filePath);
+    const ext = getFileExtension(fileName);
+
+    if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'webp', 'ico'].includes(ext)) {
+      return 'text-green-600';
+    }
+    if (['mp4', 'avi', 'mov', 'wmv', 'flv', 'mkv', 'webm'].includes(ext)) {
+      return 'text-amber-600';
+    }
+    if (['mp3', 'wav', 'flac', 'aac', 'ogg', 'm4a', 'wma'].includes(ext)) {
+      return 'text-blue-600';
+    }
+    if (['zip', 'rar', '7z', 'tar', 'gz', 'bz2'].includes(ext)) {
+      return 'text-gray-600';
+    }
+    if (['pdf'].includes(ext)) {
+      return 'text-red-600';
+    }
+    if (['doc', 'docx'].includes(ext)) {
+      return 'text-blue-700';
+    }
+    if (['xls', 'xlsx'].includes(ext)) {
+      return 'text-green-700';
+    }
+    if (['ppt', 'pptx'].includes(ext)) {
+      return 'text-orange-700';
+    }
+    return 'text-gray-500';
+  };
+
+  // 渲染文件附件
+  const renderDocuments = () => {
+    const documents = (message as any).documents;
+    if (message.role !== MessageRole.User || !documents || documents.length === 0) {
+      return null;
+    }
+
+    return (
+      <div className={`mt-3 pt-3 flex flex-col gap-2 ${
+        'border-t border-white/20'
+      }`}>
+        {documents.map((doc: string, index: number) => {
+          const IconComponent = getFileIcon(doc);
+          const colorClass = getFileTypeColorClass(doc);
+
+          return (
+            <div
+              key={index}
+              className="flex items-center gap-2 px-3 py-2 bg-white/15 rounded-lg hover:bg-white/25 transition-colors"
+            >
+              <IconComponent className={`w-4 h-4 flex-shrink-0 ${colorClass}`} />
+              <span className="text-xs text-white/95 truncate flex-1">
+                {getFileName(doc)}
+              </span>
+            </div>
+          );
+        })}
       </div>
     );
   };
@@ -205,6 +306,9 @@ export default function MessageBubble({ message, senderName, showToolCalls = tru
           <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" style={{ animationDelay: '300ms' }} />
         </div>
       )}
+
+      {/* 文件附件 */}
+      {renderDocuments()}
 
       {/* 工具调用 */}
       {renderToolCalls()}

@@ -213,7 +213,8 @@ router.get('/:sessionId', authenticateToken, [
                         content: msg.content,
                         timestamp: msg.timestamp,
                         id: msg.id,
-                        agent: agentName
+                        agent: agentName,
+                        documents: (msg as any).documents || []
                     });
                 } else {
                     allMessages.push({
