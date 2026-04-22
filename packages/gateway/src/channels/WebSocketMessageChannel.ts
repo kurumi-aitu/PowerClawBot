@@ -1,4 +1,4 @@
-import { IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId, IAgentRuntime, messageMiddlewareId, userManagerId, IUserManager, IUser, UserMessage } from "@xyxandwxx/common";
+import { IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, workflowPromptContextManagerId, IAgentRuntime, messageMiddlewareId, userManagerId, IUserManager, IUser, UserMessage, powerClawConfigId, PowerClawConfig } from "@xyxandwxx/common";
 import { WebSocket } from 'ws';
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import { verifyToken } from '../utils/auth.js';
@@ -6,6 +6,8 @@ import { WebTransportServer } from "./transport/WsTransport.js";
 import { MessageOrientedMiddleware } from "@xyxandwxx/execute";
 import { UserManager } from "@/managers/UserManager.js";
 import { v4 as uuidv4 } from 'uuid';
+import path from 'path';
+import fs from 'fs';
 
 /**
  * WebSocket 消息通道
@@ -57,6 +59,10 @@ export class WebSocketMessageChannel implements IMessageChannel {
      * 访问令牌
      */
     private accessToken: string;
+    /**
+     * 配置
+     */
+    private config: PowerClawConfig;
 
     constructor(ws: WebSocket, token: string, sessionId?: string) {
         this.id = uuidv4();
@@ -65,6 +71,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
         this.messageMiddleware = standaloneService.get<MessageOrientedMiddleware>(messageMiddlewareId);
         this.contextManager = standaloneService.get<IWorkflowPromptContextManager>(workflowPromptContextManagerId);
         this.userManager = standaloneService.get<IUserManager>(userManagerId);
+        this.config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
 
         this.sessionId = sessionId;
         // 创建 transport 并注册控制器
@@ -116,6 +123,15 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
         this.logger?.debug(`[WebSocketChannel] 接受用户消息: ${message}, 附件数: ${documents.length}`);
 
+        // 解析文件路径
+        let resolvedDocuments: string[] = [];
+        try {
+            resolvedDocuments = this.resolveDocumentPaths(documents);
+        } catch (error) {
+            this.logger?.error('[WebSocketChannel] 文件路径解析失败:', error);
+            throw error;
+        }
+
         // 先发送用户消息确认给前端（from='user' 表示这是用户发送的消息，不是agent间消息）
         await this.sendNotification('onWeb/userMessage', 'user', message, agentName || 'main');
 
@@ -124,7 +140,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
             sessionId: this.sessionId!,
             newMessage: message,
             agentName: agentName || 'main',
-            documents: documents,
+            documents: resolvedDocuments,
             from: 'websocketChannel',
             messageId: `${this.sessionId}-${Date.now()}`
         };
@@ -419,6 +435,63 @@ export class WebSocketMessageChannel implements IMessageChannel {
      */
     private generateSessionId(): string {
         return `${this.user!.username}${Date.now()}`;
+    }
+
+    /**
+     * 解析文件路径
+     * 如果路径不存在，尝试在 .tmp/uploads/<yyyy_MM_dd>/ 目录下查找
+     * @param documents 文档文件名列表
+     * @returns 解析后的完整路径列表
+     */
+    private resolveDocumentPaths(documents: string[]): string[] {
+        if (!documents || documents.length === 0) {
+            return [];
+        }
+
+        const resolvedPaths: string[] = [];
+
+        for (const doc of documents) {
+            // 如果路径存在，直接使用
+            if (fs.existsSync(doc)) {
+                resolvedPaths.push(doc);
+                continue;
+            }
+
+            // 尝试在当天的上传目录中查找
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            const dateFolder = `${year}_${month}_${day}`;
+
+            const uploadPath = path.join(this.config.rootDir, '.tmp', 'uploads', dateFolder, doc);
+
+            if (fs.existsSync(uploadPath)) {
+                resolvedPaths.push(uploadPath);
+                continue;
+            }
+
+            // 尝试昨天的目录
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+            const yesterdayYear = yesterday.getFullYear();
+            const yesterdayMonth = String(yesterday.getMonth() + 1).padStart(2, '0');
+            const yesterdayDay = String(yesterday.getDate()).padStart(2, '0');
+            const yesterdayFolder = `${yesterdayYear}_${yesterdayMonth}_${yesterdayDay}`;
+
+            const yesterdayPath = path.join(this.config.rootDir, '.tmp', 'uploads', yesterdayFolder, doc);
+
+            if (fs.existsSync(yesterdayPath)) {
+                resolvedPaths.push(yesterdayPath);
+                continue;
+            }
+
+            // 如果都找不到，抛出错误
+            this.logger?.error(`[WebSocketChannel] 文件不存在: ${doc}`);
+            throw new Error(`文件不存在: ${doc}`);
+        }
+
+        return resolvedPaths;
     }
 
 

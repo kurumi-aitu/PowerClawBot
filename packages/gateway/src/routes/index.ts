@@ -9,6 +9,7 @@ import sessionRouter from './session.js';
 import knowledgeRouter from './knowledge.js';
 import usersRouter from './users.js';
 import messagesRouter from './messages.js';
+import uploadRouter from './upload.js';
 
 const router = Router();
 
@@ -23,6 +24,7 @@ router.use('/session', sessionRouter);
 router.use('/knowledge', knowledgeRouter);
 router.use('/users', usersRouter);
 router.use('/messages', messagesRouter);
+router.use('/upload', uploadRouter);
 
 // 健康检查端点
 router.get('/health', (req, res) => {

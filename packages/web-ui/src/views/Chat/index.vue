@@ -197,7 +197,7 @@ const handleSwitchSession = async (targetSessionId: string) => {
  * 单 agent 模式发送到当前选中的 agent
  * 入口智能体模式发送到绑定的智能体
  */
-const sendMessage = (content: string) => {
+const sendMessage = (content: string, documents: string[] = []) => {
   if (!chatStore.isConnected) {
     ElMessage.warning(t('chat.not_connected'));
     return;
@@ -224,7 +224,7 @@ const sendMessage = (content: string) => {
   }
 
   // 传入目标智能体作为消息路由参数
-  chatStore.sendMessage(content, [], targetAgent);
+  chatStore.sendMessage(content, documents, targetAgent);
 };
 
 /**

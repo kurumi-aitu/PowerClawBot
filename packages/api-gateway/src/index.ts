@@ -31,6 +31,10 @@ export type {
     MessagesResponse
 } from './types/messages.js';
 
+export type {
+    UploadFileResult
+} from './api/upload.js';
+
 // API Modules
 export {
     usersApi,
@@ -42,7 +46,8 @@ export {
     skillsApi,
     toolsApi,
     sessionApi,
-    messagesApi
+    messagesApi,
+    uploadApi
 } from './api/index.js';
 
 // Config

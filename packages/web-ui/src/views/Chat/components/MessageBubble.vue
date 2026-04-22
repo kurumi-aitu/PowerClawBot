@@ -26,6 +26,16 @@
     </div>
     <div v-if="message.content" class="message-content" v-html="renderMarkdown(message.content)"></div>
 
+    <!-- 文件附件显示 -->
+    <div v-if="hasDocuments" class="message-documents">
+      <div v-for="(doc, index) in messageDocuments" :key="index" class="document-item">
+        <el-icon :class="['document-icon', getFileTypeClass(doc)]">
+          <component :is="getFileIcon(doc)" />
+        </el-icon>
+        <span class="document-name">{{ getFileName(doc) }}</span>
+      </div>
+    </div>
+
     <!-- 工具调用日志 -->
     <div v-if="showToolCalls && message.toolCalls && message.toolCalls.length > 0" class="tool-calls-container">
       <details v-for="(toolCall, index) in message.toolCalls" :key="index" class="tool-call-details">
@@ -77,10 +87,11 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Tools, Loading, CircleCheck, CircleClose, QuestionFilled, Check } from '@element-plus/icons-vue';
+import { Tools, Loading, CircleCheck, CircleClose, QuestionFilled, Check, Document, Picture, VideoCamera, Headset, Folder } from '@element-plus/icons-vue';
 import MarkdownIt from 'markdown-it';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import type { HistoryMessage } from '@xyxandwxx/api-gateway';
+import path from 'path-browserify';
 
 const md = new MarkdownIt({
   html: true,
@@ -133,6 +144,97 @@ const formatTime = (timestamp: number | string) => {
 
 const formatToolArgs = (args: string) => {
   return args; // 直接返回，因为已经是格式化后的字符串
+};
+
+// 文件相关的计算属性和方法
+const hasDocuments = computed(() => {
+  return props.message.role === MessageRole.User &&
+         (props.message as any).documents &&
+         (props.message as any).documents.length > 0;
+});
+
+const messageDocuments = computed(() => {
+  if (!hasDocuments.value) return [];
+  return (props.message as any).documents || [];
+});
+
+/**
+ * 获取文件名（从路径中提取）
+ */
+const getFileName = (filePath: string): string => {
+  return path.basename(filePath);
+};
+
+/**
+ * 获取文件扩展名
+ */
+const getFileExtension = (fileName: string): string => {
+  const ext = path.extname(fileName).toLowerCase();
+  return ext.startsWith('.') ? ext.substring(1) : ext;
+};
+
+/**
+ * 根据文件扩展名获取图标
+ */
+const getFileIcon = (filePath: string) => {
+  const fileName = getFileName(filePath);
+  const ext = getFileExtension(fileName);
+
+  // 图片文件
+  if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'webp', 'ico'].includes(ext)) {
+    return Picture;
+  }
+  // 视频文件
+  if (['mp4', 'avi', 'mov', 'wmv', 'flv', 'mkv', 'webm'].includes(ext)) {
+    return VideoCamera;
+  }
+  // 音频文件
+  if (['mp3', 'wav', 'flac', 'aac', 'ogg', 'm4a', 'wma'].includes(ext)) {
+    return Headset;
+  }
+  // 压缩文件
+  if (['zip', 'rar', '7z', 'tar', 'gz', 'bz2'].includes(ext)) {
+    return Folder;
+  }
+  // 默认文档图标
+  return Document;
+};
+
+/**
+ * 根据文件类型获取样式类名
+ */
+const getFileTypeClass = (filePath: string): string => {
+  const fileName = getFileName(filePath);
+  const ext = getFileExtension(fileName);
+
+  if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'webp', 'ico'].includes(ext)) {
+    return 'file-image';
+  }
+  if (['mp4', 'avi', 'mov', 'wmv', 'flv', 'mkv', 'webm'].includes(ext)) {
+    return 'file-video';
+  }
+  if (['mp3', 'wav', 'flac', 'aac', 'ogg', 'm4a', 'wma'].includes(ext)) {
+    return 'file-audio';
+  }
+  if (['zip', 'rar', '7z', 'tar', 'gz', 'bz2'].includes(ext)) {
+    return 'file-archive';
+  }
+  if (['pdf'].includes(ext)) {
+    return 'file-pdf';
+  }
+  if (['doc', 'docx'].includes(ext)) {
+    return 'file-word';
+  }
+  if (['xls', 'xlsx'].includes(ext)) {
+    return 'file-excel';
+  }
+  if (['ppt', 'pptx'].includes(ext)) {
+    return 'file-ppt';
+  }
+  if (['txt', 'md'].includes(ext)) {
+    return 'file-text';
+  }
+  return 'file-document';
 };
 </script>
 
@@ -542,5 +644,107 @@ const formatToolArgs = (args: string) => {
   40% {
     transform: scale(1);
   }
+}
+
+/* 文件附件样式 */
+.message-documents {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.message-bubble.assistant .message-documents {
+  border-top-color: var(--el-border-color-lighter);
+}
+
+.document-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background-color: rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  font-size: 13px;
+  transition: background-color 0.2s ease;
+}
+
+.message-bubble.user .document-item {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.message-bubble.assistant .document-item {
+  background-color: var(--el-fill-color-light);
+}
+
+.document-item:hover {
+  background-color: rgba(255, 255, 255, 0.25);
+}
+
+.message-bubble.assistant .document-item:hover {
+  background-color: var(--el-fill-color);
+}
+
+.document-icon {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+/* 文件类型颜色 */
+.document-icon.file-image {
+  color: #67c23a;
+}
+
+.document-icon.file-video {
+  color: #e6a23c;
+}
+
+.document-icon.file-audio {
+  color: #409eff;
+}
+
+.document-icon.file-archive {
+  color: #909399;
+}
+
+.document-icon.file-pdf {
+  color: #f56c6c;
+}
+
+.document-icon.file-word {
+  color: #2b579a;
+}
+
+.document-icon.file-excel {
+  color: #217346;
+}
+
+.document-icon.file-ppt {
+  color: #d24726;
+}
+
+.document-icon.file-text {
+  color: #606266;
+}
+
+.document-icon.file-document {
+  color: #909399;
+}
+
+.document-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.message-bubble.user .document-name {
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.message-bubble.assistant .document-name {
+  color: var(--el-text-color-primary);
 }
 </style>

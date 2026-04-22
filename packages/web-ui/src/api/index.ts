@@ -103,7 +103,8 @@ export {
     skillsApi,
     toolsApi,
     sessionApi,
-    messagesApi
+    messagesApi,
+    uploadApi
 } from '@xyxandwxx/api-gateway';
 
 // 重新导出数据类型
@@ -122,5 +123,6 @@ export type {
     TenantLoginRequest,
     UserListItem,
     UpdateUserAgentRequest,
-    MessagesResponse
+    MessagesResponse,
+    UploadFileResult
 } from '@xyxandwxx/api-gateway';
