@@ -345,5 +345,13 @@
     "authError": "认证错误",
     "serverError": "服务器错误",
     "unknownError": "未知错误"
+  },
+  "dialog": {
+    "confirm": "确认",
+    "cancel": "取消",
+    "close": "关闭",
+    "delete": "删除",
+    "deleteTitle": "删除确认",
+    "ok": "好的"
   }
 }

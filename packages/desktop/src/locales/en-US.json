@@ -345,5 +345,13 @@
     "authError": "Authentication Error",
     "serverError": "Server Error",
     "unknownError": "Unknown Error"
+  },
+  "dialog": {
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "close": "Close",
+    "delete": "Delete",
+    "deleteTitle": "Delete Confirmation",
+    "ok": "OK"
   }
 }
