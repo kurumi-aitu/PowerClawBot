@@ -29,6 +29,7 @@ export default function ChatView() {
     showToolCallLog,
     currentMention,
     setCurrentMention,
+    sessionAgentGroups,
   } = useChat();
   const { user } = useUser();
   const t = useT();

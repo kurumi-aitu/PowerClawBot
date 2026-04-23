@@ -10,6 +10,7 @@ export interface MessagesResponse {
         description: string;
     }>;
     title?: string;
+    agentGroups?: string[];
     pagination: {
         total: number;
         limit: number;

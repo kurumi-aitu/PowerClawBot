@@ -45,6 +45,7 @@ interface ChatContextType {
   hasMoreMessages: Record<string, boolean>;
   isLoadingMore: boolean;
   currentMention: { type: 'agent' | 'group'; name: string } | null;
+  sessionAgentGroups: string[];
 
   // Computed
   currentMessages: HistoryMessage[];
@@ -71,6 +72,7 @@ interface ChatContextType {
   setShowToolCallLog: (show: boolean) => void;
   setSessionTitle: (title: string) => void;
   setCurrentMention: (mention: { type: 'agent' | 'group'; name: string } | null) => void;
+  setSessionAgentGroups: (groups: string[]) => void;
 }
 
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
@@ -94,6 +96,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [sessionTitle, setSessionTitle] = useState('');
   const [showToolCallLog, setShowToolCallLog] = useState<boolean>(true);
   const [currentMention, setCurrentMention] = useState<{ type: 'agent' | 'group'; name: string } | null>(null);
+  const [sessionAgentGroups, setSessionAgentGroups] = useState<string[]>([]);
 
   // 消息分页相关状态
   const [messageLimit] = useState<number>(50);
@@ -598,9 +601,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       });
 
       if (response.success && response.data) {
-        const { messages: historyMessages, agents: historyAgents, title: historyTitle } = response.data;
+        const { messages: historyMessages, agents: historyAgents, title: historyTitle, agentGroups: historyAgentGroups } = response.data;
         clearMessages();
         setSessionTitle(historyTitle || '');
+        console.log('[Chat] 历史消息智能体组:', historyAgentGroups);
+        setSessionAgentGroups(historyAgentGroups || []);
 
         for (const msg of historyMessages) {
           if (msg.agent === undefined) {
@@ -769,6 +774,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         clearSessionOverview();
         setSessionTitle('');
         setCurrentMention(null);
+        setSessionAgentGroups([]);
         setCurrentAgent(getDefaultAgent());
 
         console.log('[Chat] 新会话创建成功，旧会话:', oldSessionId, '新会话:', result.sessionId);
@@ -914,10 +920,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       });
 
       if (response.success && response.data) {
-        const { messages: newMessages, agents: newAgents, pagination, title: moreTitle } = response.data;
+        const { messages: newMessages, agents: newAgents, pagination, title: moreTitle, agentGroups: moreAgentGroups } = response.data;
 
         if (moreTitle && !sessionTitle) {
           setSessionTitle(moreTitle);
+        }
+        if (moreAgentGroups && moreAgentGroups.length > 0) {
+          setSessionAgentGroups(moreAgentGroups);
         }
 
         setMessages(prev => {
@@ -990,6 +999,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     hasMoreMessages,
     isLoadingMore,
     currentMention,
+    sessionAgentGroups,
 
     // Computed
     currentMessages,
@@ -1015,7 +1025,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     setCurrentAgent,
     setShowToolCallLog,
     setSessionTitle,
-    setCurrentMention
+    setCurrentMention,
+    setSessionAgentGroups
   };
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;

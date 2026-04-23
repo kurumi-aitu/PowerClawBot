@@ -247,6 +247,7 @@ router.get('/:sessionId', authenticateToken, [
             success: true,
             data: {
                 title: context.title,
+                agentGroups: context.agentGroups,
                 messages: paginatedMessages,
                 agents: Array.from(agentsMap.values()),
                 pagination: {
