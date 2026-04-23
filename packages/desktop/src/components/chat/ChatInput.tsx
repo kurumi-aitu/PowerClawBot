@@ -76,6 +76,8 @@ interface ChatInputProps {
   isGenerating?: boolean;
   isWaitingResponse?: boolean;
   size?: 'small' | 'large';
+  mention?: { type: 'agent' | 'group'; name: string } | null;
+  onMentionChange?: (mention: { type: 'agent' | 'group'; name: string } | null) => void;
 }
 
 export default function ChatInput({
@@ -87,9 +89,11 @@ export default function ChatInput({
   isGenerating = false,
   isWaitingResponse = false,
   size = 'large',
+  mention: externalMention,
+  onMentionChange,
 }: ChatInputProps) {
   const [inputText, setInputText] = useState('');
-  const [mention, setMention] = useState<MentionItem | null>(null);
+  const [localMention, setLocalMention] = useState<MentionItem | null>(null);
   const [attachments, setAttachments] = useState<FileAttachment[]>([]);
   const [showMentionPanel, setShowMentionPanel] = useState(false);
   const [mentionQuery, setMentionQuery] = useState('');
@@ -101,6 +105,17 @@ export default function ChatInput({
   const mentionPanelRef = useRef<HTMLDivElement>(null);
   const selectedItemRef = useRef<HTMLButtonElement>(null);
   const t = useT();
+
+  // 受控/非受控兼容：外部提供了 mention 就用外部的，否则用本地 state
+  const isControlled = externalMention !== undefined;
+  const effectiveMention = isControlled ? externalMention : localMention;
+  const setEffectiveMention = (value: MentionItem | null) => {
+    if (isControlled) {
+      onMentionChange?.(value);
+    } else {
+      setLocalMention(value);
+    }
+  };
 
   const hasContent = inputText.trim() || attachments.length > 0;
 
@@ -171,7 +186,7 @@ export default function ChatInput({
       const textAfterAt = textBeforeCursor.slice(lastAtIndex + 1);
       if (!textAfterAt.includes(' ') && !textAfterAt.includes('\n')) {
         // 检测到新的 @，覆盖旧的 mention
-        if (mention) setMention(null);
+        if (effectiveMention) setEffectiveMention(null);
         setMentionQuery(textAfterAt);
         setMentionStartIndex(lastAtIndex);
         setShowMentionPanel(true);
@@ -193,7 +208,7 @@ export default function ChatInput({
     // 只移除 textarea 中的 @query，不插入 mention 标记文本
     const newText = before + after;
     setInputText(newText);
-    setMention({ type: item.type, name: item.name });
+    setEffectiveMention({ type: item.type, name: item.name });
     setShowMentionPanel(false);
     setMentionQuery('');
     setMentionStartIndex(-1);
@@ -209,12 +224,12 @@ export default function ChatInput({
 
   // 移除 mention
   const removeMention = () => {
-    setMention(null);
+    setEffectiveMention(null);
   };
 
   // 手动触发 mention 面板（已有 mention 则覆盖）
   const handleAtButtonClick = () => {
-    if (mention) setMention(null);
+    if (effectiveMention) setEffectiveMention(null);
     const textarea = textareaRef.current;
     if (!textarea) return;
     const cursorPos = textarea.selectionStart || 0;
@@ -302,7 +317,7 @@ export default function ChatInput({
   const handleSend = () => {
     const message = composeMessage();
     if ((!message && !attachments.length) || disabled) return;
-    onSend(message, mention || undefined, getAttachments());
+    onSend(message, effectiveMention || undefined, getAttachments());
     setInputText('');
     // 不清除 mention，保持选中状态
     // setMention(null);
@@ -323,7 +338,7 @@ export default function ChatInput({
   const handleGenerateWorkflow = () => {
     const message = composeMessage();
     if ((!message && !attachments.length) || disabled || isGenerating || !onGenerateWorkflow) return;
-    onGenerateWorkflow(message, mention || undefined, getAttachments());
+    onGenerateWorkflow(message, effectiveMention || undefined, getAttachments());
     setInputText('');
     // 不清除 mention，保持选中状态
     // setMention(null);
@@ -368,21 +383,21 @@ export default function ChatInput({
   return (
     <div className="flex flex-col gap-2 w-full">
       {/* 已选 Mention Tag（最多一个） */}
-      {mention && (
+      {effectiveMention && (
         <div className="flex flex-wrap gap-1.5 px-1">
           <span
             className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border ${
-              mention.type === 'agent'
+              effectiveMention.type === 'agent'
                 ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
                 : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
             }`}
           >
-            {mention.type === 'agent' ? (
+            {effectiveMention.type === 'agent' ? (
               <Bot className="w-3 h-3" />
             ) : (
               <Users className="w-3 h-3" />
             )}
-            <span>{mention.name}</span>
+            <span>{effectiveMention.name}</span>
             <button
               onClick={removeMention}
               className="hover:text-white transition-colors ml-0.5"

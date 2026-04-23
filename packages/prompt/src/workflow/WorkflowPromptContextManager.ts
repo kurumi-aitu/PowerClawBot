@@ -108,6 +108,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             buildContext.tokens = contextData.tokens;
             buildContext.username = contextData.username; // 加载用户名
             buildContext.title = contextData.title; // 加载标题
+            buildContext.agentGroups = contextData.agentGroups || [];
 
             // 恢复执行堆栈
             if (contextData.stack) {
@@ -229,6 +230,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             username: context.username, // 保存用户名
             // 保存执行堆栈
             stack: context.stack || [],
+            agentGroups: context.agentGroups || []
         };
 
         this.logger?.debug(`[WorkflowPromptContextManager] 保存主上下文数据，智能体数量: ${agentNames.length}, 堆栈深度: ${contextData.stack.length}`);

@@ -90,6 +90,23 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
     ) {
 
     }
+
+    /**
+     * 智能体组列表
+     */
+    public agentGroups: string[] = [];
+
+
+    /**
+     * 追加智能体组
+     * @param agentGroupName 智能体组名称
+     */
+    appendAgentGroup(agentGroupName: string): void {
+        if(this.agentGroups.includes(agentGroupName)) {
+            return;
+        }
+        this.agentGroups.push(agentGroupName);
+    }
     
     /**
      * 推送智能体到工作流栈

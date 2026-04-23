@@ -10,7 +10,8 @@ import MessageBubble from '../chat/MessageBubble';
 import AgentAvatar from '../chat/AgentAvatar';
 import AgentTabs from '../chat/AgentTabs';
 import SessionTabs from '../chat/SessionTabs';
-import { DocumentInfo, RunAgentInfo, RunAgentType } from '@xyxandwxx/common';
+import { DocumentInfo, RunAgentInfo, RunAgentType, AgentGroup } from '@xyxandwxx/common';
+import { agentGroupsApi } from '@/services';
 
 export default function ChatView() {
   const {
@@ -26,6 +27,8 @@ export default function ChatView() {
     connectionError,
     isTokenExpired,
     showToolCallLog,
+    currentMention,
+    setCurrentMention,
   } = useChat();
   const { user } = useUser();
   const t = useT();
@@ -33,6 +36,27 @@ export default function ChatView() {
   const [currentAgent, setCurrentAgent] = useState<string>('group-chat');
   const [isWaitingResponse, setIsWaitingResponse] = useState(false);
   const [isCreatingNewSession, setIsCreatingNewSession] = useState(false);
+  const [agentGroups, setAgentGroups] = useState<AgentGroup[]>([]);
+
+  // 加载智能体组数据
+  useEffect(() => {
+    const loadGroups = async () => {
+      try {
+        const res = await agentGroupsApi.getAll();
+        if (res.success && res.data) {
+          setAgentGroups(res.data);
+        }
+      } catch (error) {
+        console.error('[ChatView] Failed to load agent groups:', error);
+      }
+    };
+    loadGroups();
+  }, []);
+
+  // 判断当前选中的 agent 是否是智能体组
+  const currentGroup = useMemo(() => {
+    return agentGroups.find((g) => g.name === currentAgent);
+  }, [agentGroups, currentAgent]);
 
   // 根据选中的智能体过滤消息
   const displayMessages = useMemo(() => {
@@ -41,20 +65,43 @@ export default function ChatView() {
 
     // 如果选中特定智能体，只显示该智能体的消息
     if (currentAgent !== 'group-chat') {
-      const agentMessages = messages[currentAgent] || [];
-      allMsgs.push(
-        ...agentMessages.filter(
-          (msg) =>
-            msg.role === MessageRole.Assistant ||
-            msg.role === MessageRole.User ||
-            msg.role === MessageRole.AskAgent ||
-            msg.role === MessageRole.AskUser ||
-            msg.role === MessageRole.UserAnswer ||
-            msg.role === MessageRole.ToolResult ||
-            msg.role === MessageRole.Command ||
-            msg.role === MessageRole.Option
-        )
-      );
+      // 检查当前选中的是否是智能体组
+      if (currentGroup) {
+        // 组模式：收集该组所有成员的消息
+        const memberSet = new Set(currentGroup.members);
+        for (const memberName of memberSet) {
+          const memberMessages = messages[memberName] || [];
+          allMsgs.push(
+            ...memberMessages.filter(
+              (msg) =>
+                msg.role === MessageRole.Assistant ||
+                msg.role === MessageRole.User ||
+                msg.role === MessageRole.AskAgent ||
+                msg.role === MessageRole.AskUser ||
+                msg.role === MessageRole.UserAnswer ||
+                msg.role === MessageRole.ToolResult ||
+                msg.role === MessageRole.Command ||
+                msg.role === MessageRole.Option
+            )
+          );
+        }
+      } else {
+        // 单个智能体模式
+        const agentMessages = messages[currentAgent] || [];
+        allMsgs.push(
+          ...agentMessages.filter(
+            (msg) =>
+              msg.role === MessageRole.Assistant ||
+              msg.role === MessageRole.User ||
+              msg.role === MessageRole.AskAgent ||
+              msg.role === MessageRole.AskUser ||
+              msg.role === MessageRole.UserAnswer ||
+              msg.role === MessageRole.ToolResult ||
+              msg.role === MessageRole.Command ||
+              msg.role === MessageRole.Option
+          )
+        );
+      }
     } else {
       // 群聊模式：合并所有 agent 的消息
       for (const agentName in messages) {
@@ -89,7 +136,7 @@ export default function ChatView() {
     uniqueMsgs.sort((a, b) => a.timestamp - b.timestamp);
     // console.log('[ChatView] Final displayMessages count:', uniqueMsgs.length, 'last message content length:', uniqueMsgs[uniqueMsgs.length - 1]?.content?.length);
     return uniqueMsgs;
-  }, [messages, currentAgent]);
+  }, [messages, currentAgent, currentGroup]);
 
   // 自动滚动到底部
   useEffect(() => {
@@ -164,6 +211,10 @@ export default function ChatView() {
     } finally {
       setIsCreatingNewSession(false);
     }
+  };
+
+  const handleSelectMember = (memberName: string) => {
+    setCurrentAgent(memberName);
   };
 
   const handleSwitchSession = async (newSessionId: string) => {
@@ -282,6 +333,8 @@ export default function ChatView() {
             agents={agents}
             currentAgent={currentAgent}
             onSelectAgent={setCurrentAgent}
+            groups={agentGroups}
+            onSelectMember={handleSelectMember}
           />
         </div>
         {hasMessages ? (
@@ -376,6 +429,8 @@ export default function ChatView() {
           isWaitingResponse={isWaitingResponse}
           size="large"
           disabled={!isConnected || isTokenExpired}
+          mention={currentMention}
+          onMentionChange={setCurrentMention}
         />
       </div>
     </div>

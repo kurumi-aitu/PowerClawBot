@@ -1,6 +1,31 @@
-import { ITools, IToolsLibrary, IParamInfo, ToolCallContext } from "@xyxandwxx/common";
+import { ITools, IToolsLibrary, IParamInfo, ToolCallContext, IAgentBuildMessageContext } from "@xyxandwxx/common";
 import fs from 'node:fs/promises';
 import path from 'node:path';
+
+/**
+ * 路径处理通用函数
+ * 如果传入的是相对路径，则拼接工作空间目录返回绝对路径
+ * @param context 智能体构建消息上下文
+ * @param inputPath 输入路径
+ * @returns 绝对路径
+ */
+function resolvePath(context: ToolCallContext, inputPath: string): string {
+    // 如果已经是绝对路径，直接返回
+    if (path.isAbsolute(inputPath)) {
+        return inputPath;
+    }
+
+    // 获取工作空间目录
+    const workspaceDir = context.context?.workflowPromptContext?.workspaceDir;
+
+    // 如果存在工作空间目录，则拼接；否则使用当前工作目录
+    if (workspaceDir) {
+        return path.join(workspaceDir, inputPath);
+    }
+
+    // 如果没有工作空间目录，返回原始路径
+    return inputPath;
+}
 
 /**
  * 文件操作工具
@@ -82,7 +107,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
-                    const filePath = args["filePath"];
+                    const filePath = resolvePath(context, args["filePath"]);
                     const content = args["content"] || "";
                     const encoding = args["encoding"] || "utf-8";
 
@@ -106,7 +131,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
-                    const dirPath = args["dirPath"];
+                    const dirPath = resolvePath(context, args["dirPath"]);
 
                     try {
                         await fs.mkdir(dirPath, { recursive: true });
@@ -126,7 +151,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
-                    const filePath = args["filePath"];
+                    const filePath = resolvePath(context, args["filePath"]);
 
                     try {
                         await fs.unlink(filePath);
@@ -146,7 +171,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
-                    const dirPath = args["dirPath"];
+                    const dirPath = resolvePath(context, args["dirPath"]);
 
                     try {
                         await fs.rm(dirPath, { recursive: true, force: true });
@@ -166,7 +191,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
-                    const targetPath = args["targetPath"];
+                    const targetPath = resolvePath(context, args["targetPath"]);
 
                     try {
                         await fs.access(targetPath);
@@ -188,7 +213,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
-                    const filePath = args["filePath"];
+                    const filePath = resolvePath(context, args["filePath"]);
                     const content = args["content"];
                     const encoding = args["encoding"] || "utf-8";
 
@@ -211,8 +236,8 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
-                    const sourcePath = args["sourcePath"];
-                    const targetPath = args["targetPath"];
+                    const sourcePath = resolvePath(context, args["sourcePath"]);
+                    const targetPath = resolvePath(context, args["targetPath"]);
 
                     try {
                         const targetDir = path.dirname(targetPath);
@@ -235,8 +260,8 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
-                    const sourcePath = args["sourcePath"];
-                    const targetPath = args["targetPath"];
+                    const sourcePath = resolvePath(context, args["sourcePath"]);
+                    const targetPath = resolvePath(context, args["targetPath"]);
 
                     try {
                         const targetDir = path.dirname(targetPath);
@@ -258,7 +283,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
-                    const filePath = args["filePath"];
+                    const filePath = resolvePath(context, args["filePath"]);
                     const encoding = args["encoding"] || "utf-8";
 
                     const content = await fs.readFile(filePath, { encoding: encoding as BufferEncoding });
@@ -273,7 +298,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
-                    const dirPath = args["dirPath"];
+                    const dirPath = resolvePath(context, args["dirPath"]);
                     const files = await fs.readdir(dirPath);
                     return { success: true, message: `目录 ${dirPath} 下的文件和子目录: ${files.join(', ')}`, files };
                 }

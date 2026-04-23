@@ -223,6 +223,11 @@ export interface IWorkflowPromptContext {
     messageChannel?: IMessageChannel;
 
     /**
+     * 智能体组列表
+     */
+    agentGroups: string[];
+
+    /**
      * 参与本次工作流的所有agent
      */
     agentContexts: IAgentBuildMessageContext[];
@@ -277,4 +282,10 @@ export interface IWorkflowPromptContext {
      * 弹出当前堆栈顶部智能体执行堆栈
      */
     popAgentStack(): IWorkflowStack | undefined;
+    
+    /**
+     * 追加智能体组
+     * @param agentGroupName 智能体组名称
+     */
+    appendAgentGroup(agentGroupName : string): void;
 }

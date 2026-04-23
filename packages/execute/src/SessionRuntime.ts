@@ -134,6 +134,7 @@ export class SessionRuntime implements ISessionRuntime {
                 agentName = session.runAgent.name;
             } else if (session.runAgent.type === RunAgentType.Group) {
                 // 从智能体组获取入口智能体
+                this.context?.appendAgentGroup(session.runAgent!.name);
                 const groups = this.agentManager!.getGroups();
                 const targetGroup = groups.find(g => g.name === session.runAgent!.name);
                 if (!targetGroup) {

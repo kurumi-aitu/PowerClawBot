@@ -44,6 +44,7 @@ interface ChatContextType {
   messageLimit: number;
   hasMoreMessages: Record<string, boolean>;
   isLoadingMore: boolean;
+  currentMention: { type: 'agent' | 'group'; name: string } | null;
 
   // Computed
   currentMessages: HistoryMessage[];
@@ -69,6 +70,7 @@ interface ChatContextType {
   setCurrentAgent: (agent: string) => void;
   setShowToolCallLog: (show: boolean) => void;
   setSessionTitle: (title: string) => void;
+  setCurrentMention: (mention: { type: 'agent' | 'group'; name: string } | null) => void;
 }
 
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
@@ -91,6 +93,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [sessionOverviewLoading, setSessionOverviewLoading] = useState(false);
   const [sessionTitle, setSessionTitle] = useState('');
   const [showToolCallLog, setShowToolCallLog] = useState<boolean>(true);
+  const [currentMention, setCurrentMention] = useState<{ type: 'agent' | 'group'; name: string } | null>(null);
 
   // 消息分页相关状态
   const [messageLimit] = useState<number>(50);
@@ -765,6 +768,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         clearAgents();
         clearSessionOverview();
         setSessionTitle('');
+        setCurrentMention(null);
         setCurrentAgent(getDefaultAgent());
 
         console.log('[Chat] 新会话创建成功，旧会话:', oldSessionId, '新会话:', result.sessionId);
@@ -811,6 +815,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         clearMessages();
         clearAgents();
         clearSessionOverview();
+        setCurrentMention(null);
         setCurrentAgent(getDefaultAgent());
 
         // 重新加载新会话的历史消息
@@ -984,6 +989,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     messageLimit,
     hasMoreMessages,
     isLoadingMore,
+    currentMention,
 
     // Computed
     currentMessages,
@@ -1008,7 +1014,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     getTransport,
     setCurrentAgent,
     setShowToolCallLog,
-    setSessionTitle
+    setSessionTitle,
+    setCurrentMention
   };
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;

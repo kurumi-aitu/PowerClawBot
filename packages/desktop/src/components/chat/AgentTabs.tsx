@@ -1,6 +1,7 @@
 import React from 'react';
 import { Users } from 'lucide-react';
 import type { Agent } from '@/services';
+import type { AgentGroup } from '@xyxandwxx/common';
 import AgentAvatar from './AgentAvatar';
 import { RunAgentType } from '@xyxandwxx/common';
 
@@ -8,9 +9,11 @@ interface AgentTabsProps {
   agents: Agent[];
   currentAgent: string;
   onSelectAgent: (agentName: string) => void;
+  groups?: AgentGroup[];
+  onSelectMember?: (memberName: string) => void;
 }
 
-export default function AgentTabs({ agents, currentAgent, onSelectAgent }: AgentTabsProps) {
+export default function AgentTabs({ agents, currentAgent, onSelectAgent, groups = [], onSelectMember }: AgentTabsProps) {
   const isGroupChat = currentAgent === 'group-chat';
 
   return (
@@ -41,6 +44,7 @@ export default function AgentTabs({ agents, currentAgent, onSelectAgent }: Agent
       {agents.map((agent) => {
         const isActive = currentAgent === agent.name;
         const isGroup = agent.type === RunAgentType.Group;
+        const group = isGroup ? groups.find((g) => g.name === agent.name) : undefined;
 
         return (
           <button
@@ -52,12 +56,26 @@ export default function AgentTabs({ agents, currentAgent, onSelectAgent }: Agent
             }`}
           >
             <div className={`${isActive ? 'ring-2 ring-indigo-500/50' : 'hover:ring-2 hover:ring-zinc-400 dark:hover:ring-zinc-600'} rounded-lg transition-all`}>
-              <AgentAvatar
-                agentName={agent.name}
-                avatarSrc={agent.avatar}
-                size="medium"
-                isGroup={isGroup}
-              />
+              {isGroup && group ? (
+                <div onClick={(e) => e.stopPropagation()}>
+                  <AgentAvatar
+                    agentName={agent.name}
+                    avatarSrc={agent.avatar}
+                    size="medium"
+                    isGroup={isGroup}
+                    members={group.members}
+                    onSelectMember={onSelectMember}
+                    groupAgents={agents}
+                  />
+                </div>
+              ) : (
+                <AgentAvatar
+                  agentName={agent.name}
+                  avatarSrc={agent.avatar}
+                  size="medium"
+                  isGroup={isGroup}
+                />
+              )}
             </div>
           </button>
         );
