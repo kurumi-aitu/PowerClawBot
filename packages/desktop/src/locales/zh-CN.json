@@ -36,7 +36,7 @@
     "no_data": "暂无数据"
   },
   "auth": {
-    "welcomeTitle": "欢迎使用 力器 (PowerClawBot)",
+    "welcomeTitle": "欢迎使用 PowerClawBot",
     "welcomeSubtitle": "你的专属 AI 个人工作站",
     "username": "用户名",
     "password": "密码",
@@ -76,7 +76,7 @@
     "send": "发送",
     "vibeChat": "Vibe Chat",
     "generateWorkflow": "✨ 智能拆解为工作流",
-    "welcomeMessage": "你好！我是 PowerClawBot (力器) 智能助理。你可以直接跟我聊天，或者输入一个项目想法并点击 ✨ 生成智能体工作流。",
+    "welcomeMessage": "你好！我是 PowerClawBot 智能助理。你可以直接跟我聊天，或者输入一个项目想法并点击 ✨ 生成智能体工作流。",
     "mockResponse": "我已收到你的消息。这是一个模拟响应。",
     "workflowGenerated": "✨ 我已经深度理解了您的需求，并将项目拆解为 {count} 个智能体协同任务。请在右侧时间线查看详情。"
   },

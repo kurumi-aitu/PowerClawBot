@@ -426,7 +426,7 @@ export default function SettingsView() {
             <div className="space-y-3">
               <div className="flex justify-between text-sm">
                 <span className="text-zinc-500 dark:text-zinc-500">{t('settings.appName')}</span>
-                <span className="text-zinc-800 dark:text-zinc-200">PowerClawBot (力器)</span>
+                <span className="text-zinc-800 dark:text-zinc-200">PowerClawBot</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-zinc-500 dark:text-zinc-500">{t('common.version')}</span>
