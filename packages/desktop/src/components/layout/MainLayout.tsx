@@ -173,7 +173,7 @@ export default function MainLayout() {
         {/* Chat Drawer - 仅在非聊天页面显示 */}
         {currentView !== 'chat' && (
           <div
-            className={`absolute top-0 right-0 h-full w-[400px] bg-zinc-100/95 dark:bg-zinc-950/95 backdrop-blur-3xl border-l border-zinc-300 dark:border-zinc-800/50 shadow-2xl transition-transform duration-300 ease-in-out z-50 flex flex-col ${
+            className={`absolute top-0 right-0 h-full w-[740px] bg-zinc-100/95 dark:bg-zinc-950/95 backdrop-blur-3xl border-l border-zinc-300 dark:border-zinc-800/50 shadow-2xl transition-transform duration-300 ease-in-out z-50 flex flex-col ${
               isChatDrawerOpen ? 'translate-x-0' : 'translate-x-full'
             }`}
           >
