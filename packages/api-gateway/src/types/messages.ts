@@ -9,6 +9,7 @@ export interface MessagesResponse {
         name: string;
         description: string;
     }>;
+    title?: string;
     pagination: {
         total: number;
         limit: number;

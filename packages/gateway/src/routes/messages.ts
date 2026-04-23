@@ -6,7 +6,8 @@ import {
     AssistantMessage, MessageRole,
     truncateText,
     IPowerClawConfig,
-    powerClawConfigId
+    powerClawConfigId,
+    IWorkflowPromptContext
 } from '@xyxandwxx/common';
 import { authenticateToken } from '../middlewares/authMiddleware.js';
 import { HistoryMessage } from '@/data/index.js';
@@ -114,7 +115,7 @@ router.get('/:sessionId', authenticateToken, [
             return;
         }
 
-        const context = await contextManager.getContext(sessionId);
+        const context : IWorkflowPromptContext | undefined = await contextManager.getContext(sessionId);
         const config = standaloneService.get<IPowerClawConfig>(powerClawConfigId);
         if (!context) {
             res.json({
@@ -245,6 +246,7 @@ router.get('/:sessionId', authenticateToken, [
         res.json({
             success: true,
             data: {
+                title: context.title,
                 messages: paginatedMessages,
                 agents: Array.from(agentsMap.values()),
                 pagination: {

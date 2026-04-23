@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Plus, X } from 'lucide-react';
 import { messagesApi } from '@/services';
+import { useChat } from '@/context/ChatContext';
 import type { WorkflowContextHistoryHeader } from '@xyxandwxx/common';
 
 interface SessionTabsProps {
@@ -10,6 +11,7 @@ interface SessionTabsProps {
 }
 
 export default function SessionTabs({ currentSessionId, onSelectSession, onCreateSession }: SessionTabsProps) {
+  const { sessionTitle } = useChat();
   const [openTabs, setOpenTabs] = useState<WorkflowContextHistoryHeader[]>([]);
   const [historySessions, setHistorySessions] = useState<WorkflowContextHistoryHeader[]>([]);
   const [showHistoryDropdown, setShowHistoryDropdown] = useState(false);
@@ -151,9 +153,9 @@ export default function SessionTabs({ currentSessionId, onSelectSession, onCreat
                 {formatTime(tab.timestamp)}
               </span>
               {/* 第二行：标题 */}
-              {tab.title && (
+              {(tab.title || sessionTitle) && (
                 <span className="text-xs font-medium truncate max-w-[110px]">
-                  {tab.title}
+                  {tab.title || sessionTitle}
                 </span>
               )}
             </div>
