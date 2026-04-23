@@ -2,13 +2,14 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useChat } from '@/context/ChatContext';
 import { useUser } from '@/context/UserContext';
 import { useT } from '@/context/LanguageContext';
-import { Sparkles, MessageCircle, AlertCircle, Plus } from 'lucide-react';
+import { Sparkles, MessageCircle, AlertCircle } from 'lucide-react';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import type { HistoryMessage } from '@/services';
 import ChatInput from '../chat/ChatInput';
 import MessageBubble from '../chat/MessageBubble';
 import AgentAvatar from '../chat/AgentAvatar';
 import AgentTabs from '../chat/AgentTabs';
+import SessionTabs from '../chat/SessionTabs';
 import { DocumentInfo, RunAgentInfo, RunAgentType } from '@xyxandwxx/common';
 
 export default function ChatView() {
@@ -19,6 +20,8 @@ export default function ChatView() {
     sendMessage,
     terminateSession,
     startNewSession,
+    switchSession,
+    sessionId,
     agents,
     connectionError,
     isTokenExpired,
@@ -163,6 +166,16 @@ export default function ChatView() {
     }
   };
 
+  const handleSwitchSession = async (newSessionId: string) => {
+    if (!isConnected) return;
+    try {
+      await switchSession(newSessionId);
+      setCurrentAgent('group-chat');
+    } catch (error) {
+      console.error('[ChatView] Failed to switch session:', error);
+    }
+  };
+
   // 判断消息位置
   const getMessagePosition = (msg: HistoryMessage): 'left' | 'right' => {
     // 普通用户消息和用户回答：显示在右边
@@ -236,13 +249,20 @@ export default function ChatView() {
     const agentName =
       msg.role === MessageRole.AskAgent ? msg.fromAgent || '' : msg.agent || '';
     const agent = agents.find((a) => a.name === agentName);
-    return { name: agentName, avatar: agent?.avatar };
+    return { name: agentName, avatar: agent?.avatar, isGroup: agent?.type === 'group' };
   };
 
   const hasMessages = displayMessages.length > 0;
 
   return (
     <div className="flex-1 flex flex-col w-full relative">
+      {/* 会话标签页 */}
+      <SessionTabs
+        currentSessionId={sessionId}
+        onSelectSession={handleSwitchSession}
+        onCreateSession={handleNewSession}
+      />
+
       {/* 连接错误提示 */}
       {connectionError && (
         <div className="mx-6 mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-center gap-2 text-sm text-red-700 dark:text-red-300">
@@ -291,6 +311,7 @@ export default function ChatView() {
                         agentName={avatarInfo.name}
                         avatarSrc={avatarInfo.avatar}
                         size="medium"
+                        isGroup={avatarInfo.isGroup}
                       />
                     </div>
                   )}
@@ -344,8 +365,8 @@ export default function ChatView() {
         )}
       </div>
 
-      {/* 输入框和新会话按钮 */}
-      <div className="px-6 pb-6 max-w-5xl mx-auto w-full space-y-3">
+      {/* 输入框 */}
+      <div className="px-6 pb-6 max-w-5xl mx-auto w-full">
         <ChatInput
           onSend={handleSend}
           onGenerateWorkflow={handleGenerateWorkflow}
@@ -356,18 +377,6 @@ export default function ChatView() {
           size="large"
           disabled={!isConnected || isTokenExpired}
         />
-
-        {/* 新会话按钮 */}
-        <div className="flex justify-center">
-          <button
-            onClick={handleNewSession}
-            disabled={isCreatingNewSession || !isConnected || isTokenExpired}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-300 dark:border-zinc-700/50 rounded-xl hover:bg-zinc-200 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{isCreatingNewSession ? '创建中...' : '新会话'}</span>
-          </button>
-        </div>
       </div>
     </div>
   );

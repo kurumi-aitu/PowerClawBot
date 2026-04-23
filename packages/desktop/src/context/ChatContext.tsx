@@ -55,6 +55,7 @@ interface ChatContextType {
   clearMessages: () => void;
   reloadHistory: () => Promise<void>;
   startNewSession: () => Promise<void>;
+  switchSession: (sessionId: string) => Promise<void>;
   terminateSession: () => Promise<void>;
   addMessage: (message: HistoryMessage) => void;
   addAgent: (agent: Agent) => void;
@@ -772,6 +773,48 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const switchSession = async (newSessionId: string) => {
+    if (newSessionId === sessionId) {
+      console.log('[Chat] 已在该会话中，无需切换');
+      return;
+    }
+
+    try {
+      console.log('[Chat] 切换会话，从:', sessionId, '到:', newSessionId);
+
+      // 先停止当前会话的消息流（如果已连接）
+      if (isConnected && isAuthenticatedRef.current) {
+        try {
+          await terminateSession();
+        } catch (error) {
+          console.warn('[Chat] 终止当前会话时出错:', error);
+        }
+      }
+
+      // 断开当前连接
+      disconnect();
+
+      // 切换会话ID - 这将触发 initTransport 重新创建连接
+      setSessionId(newSessionId);
+      clearMessages();
+      clearAgents();
+      clearSessionOverview();
+      setCurrentAgent(getDefaultAgent());
+
+      // 等待 sessionId 状态更新后重新连接
+      // 使用 setTimeout 确保状态已更新
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      // 重新连接
+      await connect();
+
+      console.log('[Chat] 会话切换成功:', newSessionId);
+    } catch (error) {
+      console.error('[Chat] 切换会话失败:', error);
+      throw error;
+    }
+  };
+
   const terminateSession = async () => {
     if (!isConnected || !isAuthenticatedRef.current) {
       console.error('[Chat] 未连接或未认证，请先登录');
@@ -936,6 +979,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     clearMessages,
     reloadHistory,
     startNewSession,
+    switchSession,
     terminateSession,
     addMessage,
     addAgent,

@@ -107,6 +107,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             buildContext.endTime = contextData.endTime;
             buildContext.tokens = contextData.tokens;
             buildContext.username = contextData.username; // 加载用户名
+            buildContext.title = contextData.title; // 加载标题
 
             // 恢复执行堆栈
             if (contextData.stack) {
@@ -224,6 +225,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             startTime: context.startTime,
             endTime: context.endTime,
             tokens: context.tokens || 0,
+            title: context.title, // 保存标题
             username: context.username, // 保存用户名
             // 保存执行堆栈
             stack: context.stack || [],

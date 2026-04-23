@@ -29,6 +29,11 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
     public tokens?: number;
 
     /**
+     * 标题
+     */
+    public title? : string;
+
+    /**
      * 用户名
      */
     public username?: string;

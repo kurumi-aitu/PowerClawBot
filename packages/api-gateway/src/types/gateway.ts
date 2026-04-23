@@ -1,5 +1,5 @@
 import { MessageRole } from "@xyxandwxx/common/enums";
-import type { DocumentInfo } from "@xyxandwxx/common";
+import type { DocumentInfo, RunAgentType } from "@xyxandwxx/common";
 
 /**
  * 智能体信息
@@ -8,6 +8,7 @@ export interface Agent {
     name: string;
     description: string;
     avatar?: string;
+    type?: RunAgentType; // 智能体类型：普通智能体或智能体组
 }
 
 /**

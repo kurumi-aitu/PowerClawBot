@@ -183,6 +183,11 @@ export interface IWorkflowPromptContext {
     tokens?: number;
 
     /**
+     * 标题
+     */
+    title? : string;
+
+    /**
      * 用户名
      */
     username? : string;

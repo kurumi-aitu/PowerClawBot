@@ -4,7 +4,8 @@ import { agentMemorySystemId, AskAgentMessage, AskUserMessage, AssistantMessage,
     ErrorMessage, IAgentBuildMessageContext, IAgentMemorySystem, IAgentManager, 
     agentManagerId, IHandleCommandMessage, ILogger, IMessageOrientedMiddleware, IModel, 
     ISessionRuntime, IWorkflowPromptContext, IWorkflowPromptContextManager, IWorkflowStack, loggerId, messageMiddlewareId, modelId, 
-    IPowerClawConfig, powerClawConfigId, ToolResultMessage, truncateText, truncateValue, UserAnswer, UserMessage, WorkflowAction, WorkflowActionRunAgentMessage, WorkflowActionRunAskUserMessage, WorkflowActionRunUserMessage, workflowPromptContextManagerId, WorkflowState, RunAgentType } from "@xyxandwxx/common";
+    IPowerClawConfig, powerClawConfigId, ToolResultMessage, truncateText, truncateValue, UserAnswer, UserMessage, WorkflowAction, WorkflowActionRunAgentMessage, WorkflowActionRunAskUserMessage, WorkflowActionRunUserMessage, workflowPromptContextManagerId, WorkflowState, RunAgentType, 
+    fakeAgentToAsk} from "@xyxandwxx/common";
 
 /**
  * 会话运行时
@@ -72,6 +73,21 @@ export class SessionRuntime implements ISessionRuntime {
      */
     getState(): WorkflowState {
         return this.state;
+    }
+
+    /**
+     * 创建标题
+     * @param userMessage 用户消息
+     */
+    private async createTitle(userMessage : string, agentContext : IAgentBuildMessageContext) : Promise<string> {
+        return await fakeAgentToAsk(
+`
+# 请为以下用户消息创建一个简短的标题，要求能概括消息的主要内容，且不超过10个字:\n\n
+## 注意
+1. 只需要返回标题文本，不要任何解释说明。除了标题任何多余的字符都不需要.
+`, 
+userMessage, agentContext
+);
     }
 
 
@@ -143,6 +159,11 @@ export class SessionRuntime implements ISessionRuntime {
 
             // 启动或恢复消息池
             await this.messageMiddleware?.startSession(this.sessionId!);
+
+            // 尝试创建新的标题
+            if(!this.context?.title && session.newMessage) {
+                this.context!.title = await this.createTitle(session.newMessage, agentContext);
+            }
 
             // 执行总体循环
             while (this.state === WorkflowState.Running
