@@ -22,7 +22,9 @@ export default function SessionTabs({ currentSessionId, onSelectSession, onCreat
     try {
       const response = await messagesApi.getHistorySessions();
       if (response.success && response.data) {
-        setHistorySessions(response.data);
+        // 按时间戳降序排序（最新的在前面）
+        const sortedSessions = [...response.data].sort((a, b) => b.timestamp - a.timestamp);
+        setHistorySessions(sortedSessions);
       }
     } catch (error) {
       console.error('[SessionTabs] 加载历史会话失败:', error);
@@ -74,10 +76,15 @@ export default function SessionTabs({ currentSessionId, onSelectSession, onCreat
   const formatTime = (timestamp: number) => {
     const date = new Date(timestamp);
     const now = new Date();
-    const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
+
+    // 只比较日期部分（年月日），忽略时分秒
+    const dateOnly = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const nowOnly = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.floor((nowOnly.getTime() - dateOnly.getTime()) / (1000 * 60 * 60 * 24));
 
     if (diffDays === 0) {
-      return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+      // 今天：显示时分秒
+      return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     } else if (diffDays === 1) {
       return '昨天';
     } else if (diffDays < 7) {
@@ -114,25 +121,43 @@ export default function SessionTabs({ currentSessionId, onSelectSession, onCreat
       {/* 会话标签 */}
       <div className="flex items-center gap-2 flex-1 overflow-x-auto custom-scrollbar">
         {openTabs.map((tab) => (
-          <button
+          <div
             key={tab.sessionId}
-            onClick={() => onSelectSession(tab.sessionId)}
             className={`
-              flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all
+              relative group px-3 py-2 rounded-lg transition-all min-w-[140px] cursor-pointer
               ${tab.sessionId === currentSessionId
                 ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-sm border border-zinc-300 dark:border-zinc-700'
                 : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60'
               }
             `}
+            onClick={() => onSelectSession(tab.sessionId)}
           >
-            <span>{formatTime(tab.timestamp)}</span>
+            {/* 关闭按钮 - 右上角 */}
             {openTabs.length > 1 && (
-              <X
-                className="w-3.5 h-3.5 hover:text-red-500 dark:hover:text-red-400"
+              <button
+                className="absolute top-1 right-1 opacity-70 hover:opacity-100 transition-opacity z-10"
                 onClick={(e) => handleCloseTab(tab.sessionId, e)}
-              />
+                type="button"
+                aria-label="关闭标签"
+              >
+                <X className="w-3 h-3 hover:text-red-500 dark:hover:text-red-400" />
+              </button>
             )}
-          </button>
+
+            {/* 两行内容 */}
+            <div className="flex flex-col items-start text-left pr-5">
+              {/* 第一行：日期（小字） */}
+              <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                {formatTime(tab.timestamp)}
+              </span>
+              {/* 第二行：标题 */}
+              {tab.title && (
+                <span className="text-xs font-medium truncate max-w-[110px]">
+                  {tab.title}
+                </span>
+              )}
+            </div>
+          </div>
         ))}
       </div>
 
@@ -185,13 +210,25 @@ export default function SessionTabs({ currentSessionId, onSelectSession, onCreat
                       onClick={() => handleSelectSession(session.sessionId)}
                       className="w-full px-4 py-2.5 text-left hover:bg-zinc-50 dark:hover:bg-zinc-700/50 transition-colors"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-zinc-700 dark:text-zinc-300 font-medium">
-                          {formatTime(session.timestamp)}
-                        </span>
-                        <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                          {new Date(session.timestamp).toLocaleDateString('zh-CN')}
-                        </span>
+                      <div className="flex flex-col gap-1">
+                        {/* 标题 */}
+                        {session.title && (
+                          <div className="text-xs text-zinc-900 dark:text-zinc-100 font-medium truncate">
+                            {session.title}
+                          </div>
+                        )}
+                        {/* 时间信息 */}
+                        <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                          <span>{formatTime(session.timestamp)}</span>
+                          <span>•</span>
+                          <span>{new Date(session.timestamp).toLocaleString('zh-CN', {
+                            month: '2-digit',
+                            day: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit'
+                          })}</span>
+                        </div>
                       </div>
                     </button>
                   ))}

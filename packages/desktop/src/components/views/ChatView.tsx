@@ -249,7 +249,7 @@ export default function ChatView() {
     const agentName =
       msg.role === MessageRole.AskAgent ? msg.fromAgent || '' : msg.agent || '';
     const agent = agents.find((a) => a.name === agentName);
-    return { name: agentName, avatar: agent?.avatar, isGroup: agent?.type === 'group' };
+    return { name: agentName, avatar: agent?.avatar, isGroup: agent?.type === RunAgentType.Group };
   };
 
   const hasMessages = displayMessages.length > 0;

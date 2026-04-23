@@ -119,9 +119,14 @@ export interface WorkflowContextHistoryHeader {
      * 用户名
      */
     username: string;
-    
+
     /**
      * 创建时间
      */
     timestamp: number;
+
+    /**
+     * 会话标题
+     */
+    title?: string;
 }

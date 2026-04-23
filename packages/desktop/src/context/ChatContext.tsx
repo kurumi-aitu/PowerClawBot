@@ -779,36 +779,43 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    if (!isConnected || !isAuthenticatedRef.current) {
+      console.error('[Chat] 未连接或未认证，无法切换会话');
+      throw new Error('未连接或未认证');
+    }
+
+    if (!transportRef.current) {
+      console.error('[Chat] Transport 不可用');
+      throw new Error('Transport 不可用');
+    }
+
     try {
       console.log('[Chat] 切换会话，从:', sessionId, '到:', newSessionId);
 
-      // 先停止当前会话的消息流（如果已连接）
-      if (isConnected && isAuthenticatedRef.current) {
-        try {
-          await terminateSession();
-        } catch (error) {
-          console.warn('[Chat] 终止当前会话时出错:', error);
-        }
+      // 调用后端切换会话接口
+      const response = await transportRef.current.request<{ success: boolean; message?: string; sessionId?: string }>(
+        'messageChannel/switchToHistory',
+        [newSessionId]
+      );
+
+      if (response.success) {
+        // 更新 sessionId
+        setSessionId(newSessionId);
+
+        // 清空当前消息和状态
+        clearMessages();
+        clearAgents();
+        clearSessionOverview();
+        setCurrentAgent(getDefaultAgent());
+
+        // 重新加载新会话的历史消息
+        await loadInitialHistory(newSessionId);
+
+        console.log('[Chat] 会话切换成功:', newSessionId);
+      } else {
+        console.error('[Chat] 切换会话失败:', response.message);
+        throw new Error(response.message || '切换会话失败');
       }
-
-      // 断开当前连接
-      disconnect();
-
-      // 切换会话ID - 这将触发 initTransport 重新创建连接
-      setSessionId(newSessionId);
-      clearMessages();
-      clearAgents();
-      clearSessionOverview();
-      setCurrentAgent(getDefaultAgent());
-
-      // 等待 sessionId 状态更新后重新连接
-      // 使用 setTimeout 确保状态已更新
-      await new Promise(resolve => setTimeout(resolve, 100));
-
-      // 重新连接
-      await connect();
-
-      console.log('[Chat] 会话切换成功:', newSessionId);
     } catch (error) {
       console.error('[Chat] 切换会话失败:', error);
       throw error;
