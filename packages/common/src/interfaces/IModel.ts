@@ -8,6 +8,8 @@ import { AssistantMessage } from "@/messages/message.js";
  */
 export interface IModel {
 
+    
+
     /**
      * 发送一条消息
      * @param context 上下文

@@ -56,7 +56,7 @@ export class SessionRuntime implements ISessionRuntime {
     /**
      * 获取会话状态
      */
-    private state: WorkflowState = WorkflowState.Terminated;
+    private state: WorkflowState = WorkflowState.Running;
     /**
      * 模型
      */
@@ -93,14 +93,22 @@ export class SessionRuntime implements ISessionRuntime {
      * @param userMessage 用户消息
      */
     private async createTitle(userMessage : string, agentContext : IAgentBuildMessageContext) : Promise<string> {
-        return await fakeAgentToAsk(
+        try {
+            this.logger?.debug(`[SessionRuntime] 开始创建标题，用户消息: ${truncateText(userMessage, 50)}`);
+            const title = await fakeAgentToAsk(
 `
 # 请为以下用户消息创建一个简短的标题，要求能概括消息的主要内容，且不超过10个字:\n\n
 ## 注意
 1. 只需要返回标题文本，不要任何解释说明。除了标题任何多余的字符都不需要.
-`, 
-userMessage, agentContext
-);
+`,
+            userMessage, agentContext
+            );
+            this.logger?.debug(`[SessionRuntime] 标题创建完成: "${title}"`);
+            return title;
+        } catch (error) {
+            this.logger?.error(`[SessionRuntime] 创建标题失败:`, error);
+            return ''; // 返回空字符串作为后备
+        }
     }
 
 

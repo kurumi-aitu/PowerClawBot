@@ -31,6 +31,7 @@ export async function fakeAgentToAsk(prompt : string, question : string, context
 
     // 使用agentRuntime运行整理任务
     const agentRuntime = standaloneService.get<IAgentRuntime>(agentRuntimeId);
+    
     return await agentRuntime.runTempAgent(filterContext, question, context.agent!);
 }
 

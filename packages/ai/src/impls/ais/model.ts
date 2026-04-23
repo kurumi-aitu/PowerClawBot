@@ -1,5 +1,5 @@
 import { agentManagerId, ChannelMessageDataType, ChannelMessageType, IAgentManager, IKnowledgeManager, IMessageOrientedMiddleware, IParamInfo, ISkillManager, IToolsManager, IWorkflowPromptContext, knowledgeManagerId, messageMiddlewareId, IPowerClawConfig, powerClawConfigId, skillManagerId, ToolResultMessage } from "@xyxandwxx/common";
-import { autoWired } from "@xyxandwxx/autofac";
+import { autoWired, paramInject } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@xyxandwxx/common";
 import { IModel } from "@xyxandwxx/common";
 import { loggerId, AssistantMessage, IAgentBuildMessageContext, getStaticModelInfo, ILogger, MessageRole, UseModelContext, UserMessage } from "@xyxandwxx/common";
@@ -90,12 +90,13 @@ export class ModelAI implements IModel {
     /**
      * 消息中间件
      */
-    @autoWired(messageMiddlewareId)
-    private messageMiddleware: IMessageOrientedMiddleware | null = null;
+    private messageMiddleware: IMessageOrientedMiddleware | undefined;
 
-    constructor() {
+    constructor(
+        @paramInject(messageMiddlewareId) messageMiddleware: IMessageOrientedMiddleware) {
         // errorHandler 会在 logger 和 messageMiddleware 注入后初始化
         this.errorHandler = new ModelErrorHandler();
+        this.messageMiddleware = messageMiddleware;
     }
 
     /**
@@ -128,6 +129,9 @@ export class ModelAI implements IModel {
      * @returns 助手消息
      */
     async chat(context: IAgentBuildMessageContext): Promise<AssistantMessage> {
+        if(context.agent!.isFake) {
+            this.messageMiddleware = undefined; // 临时智能体不使用消息中间件
+        }
         // 重置终止标志
         this.aborted = false;
         this.currentAbortController = null;
