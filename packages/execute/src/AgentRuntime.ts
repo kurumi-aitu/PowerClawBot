@@ -217,6 +217,7 @@ export class AgentRuntime implements IAgentRuntime {
             },
             isStart: false,
         };
+        sessionRuntime.messageMiddleware = undefined; // 临时智能体不使用消息中间件
         return await sessionRuntime.runAgent(stack, context);
     }
 }

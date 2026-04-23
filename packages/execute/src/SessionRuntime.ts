@@ -1,4 +1,4 @@
-import { autoWired, standaloneService } from "@xyxandwxx/autofac";
+import { autoWired, paramInject, standaloneService } from "@xyxandwxx/autofac";
 import { agentMemorySystemId, AskAgentMessage, AskUserMessage, AssistantMessage, 
     BaseMessage, CallFunction, ChannelMessageType, commandMessageHandleId, 
     ErrorMessage, IAgentBuildMessageContext, IAgentMemorySystem, IAgentManager, 
@@ -24,40 +24,34 @@ export class SessionRuntime implements ISessionRuntime {
     /**
      * 配置
      */
-    @autoWired(powerClawConfigId)
-    private config : IPowerClawConfig | undefined;
+    private config : IPowerClawConfig;
 
     /**
      * 消息中间件
      */
-    @autoWired(messageMiddlewareId)
-    public messageMiddleware: IMessageOrientedMiddleware | undefined;
+    public messageMiddleware?: IMessageOrientedMiddleware;
+
     /**
      * 日志记录器
      */
-    @autoWired(loggerId)
-    public logger?: ILogger;
+    public logger: ILogger;
 
     /**
      * 工作流上下文管理器
      */
-    @autoWired(workflowPromptContextManagerId)
-    public workflowContextManager?: IWorkflowPromptContextManager;
+    public workflowContextManager: IWorkflowPromptContextManager;
     
-   /**
-    * 命令消息处理函数
-    */
-    @autoWired(commandMessageHandleId)
-    private commandMessageHandle? : IHandleCommandMessage;
+    /**
+     * 命令消息处理函数
+     */
+    private commandMessageHandle : IHandleCommandMessage;
     /**
      * 智能体记忆系统
      */
-    @autoWired(agentMemorySystemId)
-    private agentMemorySystem? : IAgentMemorySystem;
+    private agentMemorySystem : IAgentMemorySystem;
     /**
      * 智能体管理器
      */
-    @autoWired(agentManagerId)
     private agentManager? : IAgentManager;
     /**
      * 获取会话状态
@@ -67,6 +61,25 @@ export class SessionRuntime implements ISessionRuntime {
      * 模型
      */
     private model : IModel | undefined;
+
+
+    constructor(
+    @paramInject(powerClawConfigId) config : IPowerClawConfig, 
+    @paramInject(messageMiddlewareId) messageMiddleware : IMessageOrientedMiddleware, 
+    @paramInject(loggerId) logger : ILogger, 
+    @paramInject(workflowPromptContextManagerId) workflowContextManager : IWorkflowPromptContextManager,
+    @paramInject(commandMessageHandleId) commandMessageHandle : IHandleCommandMessage,
+    @paramInject(agentMemorySystemId) agentMemorySystem : IAgentMemorySystem,
+    @paramInject(agentManagerId) agentManager : IAgentManager
+) {
+        this.config = config;
+        this.messageMiddleware = messageMiddleware;
+        this.logger = logger;
+        this.workflowContextManager = workflowContextManager;
+        this.commandMessageHandle = commandMessageHandle;
+        this.agentMemorySystem = agentMemorySystem;
+        this.agentManager = agentManager;
+    }
 
     /**
      * 获取会话状态

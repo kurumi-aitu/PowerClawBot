@@ -2,6 +2,7 @@ import React from 'react';
 import { Users } from 'lucide-react';
 import type { Agent } from '@/services';
 import AgentAvatar from './AgentAvatar';
+import { RunAgentType } from '@xyxandwxx/common';
 
 interface AgentTabsProps {
   agents: Agent[];
@@ -39,40 +40,25 @@ export default function AgentTabs({ agents, currentAgent, onSelectAgent }: Agent
       {/* 各个智能体 */}
       {agents.map((agent) => {
         const isActive = currentAgent === agent.name;
-        const avatarText = agent.name?.slice(0, 2) || '?';
+        const isGroup = agent.type === RunAgentType.Group;
 
         return (
           <button
             key={agent.name}
             onClick={() => onSelectAgent(agent.name)}
             title={agent.name}
-            className="flex-shrink-0 transition-all"
+            className={`flex-shrink-0 transition-all ${
+              isActive ? 'scale-110' : 'hover:scale-105'
+            }`}
           >
-            {agent.avatar ? (
-              <div
-                className={`w-10 h-10 rounded-lg overflow-hidden transition-all ${
-                  isActive
-                    ? 'ring-2 ring-indigo-500/50 scale-110'
-                    : 'hover:ring-2 hover:ring-zinc-400 dark:hover:ring-zinc-600 hover:scale-105'
-                }`}
-              >
-                <img
-                  src={agent.avatar}
-                  alt={agent.name}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            ) : (
-              <div
-                className={`w-10 h-10 rounded-lg flex items-center justify-center text-white text-sm font-semibold transition-all ${
-                  isActive
-                    ? 'bg-gradient-to-br from-indigo-500 to-purple-500 ring-2 ring-indigo-500/50 scale-110'
-                    : 'bg-gradient-to-br from-zinc-400 to-zinc-500 dark:from-zinc-600 dark:to-zinc-700 hover:ring-2 hover:ring-zinc-400 dark:hover:ring-zinc-600 hover:scale-105'
-                }`}
-              >
-                {avatarText}
-              </div>
-            )}
+            <div className={`${isActive ? 'ring-2 ring-indigo-500/50' : 'hover:ring-2 hover:ring-zinc-400 dark:hover:ring-zinc-600'} rounded-lg transition-all`}>
+              <AgentAvatar
+                agentName={agent.name}
+                avatarSrc={agent.avatar}
+                size="medium"
+                isGroup={isGroup}
+              />
+            </div>
           </button>
         );
       })}

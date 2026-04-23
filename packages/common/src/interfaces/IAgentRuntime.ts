@@ -5,6 +5,7 @@ import { BaseMessage } from "@/messages/message.js";
 import { IAgent } from "./IAgent.js";
 import { WorkflowState } from "@/enums/index.js";
 import { IWorkflowStack } from "@/messages/WorkflowMessage.js";
+import { IMessageOrientedMiddleware } from "./IMessageOrientedMiddleware.js";
 
 /**
  * 会话运行时
@@ -20,6 +21,11 @@ export interface ISessionRuntime {
      * 工作流上下文
      */
     context?: IWorkflowPromptContext;
+
+    /**
+     *  消息通道
+     */
+    messageMiddleware?: IMessageOrientedMiddleware;
 
     /**
      * 获取会话状态
