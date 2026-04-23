@@ -135,6 +135,13 @@ export default function AgentsView() {
   const [knowledgePage, setKnowledgePage] = useState(1);
   const knowledgePageSize = 12;
 
+  // 编辑面板分页
+  const [skillsPage, setSkillsPage] = useState(1);
+  const [toolsPage, setToolsPage] = useState(1);
+  const [modelsPage, setModelsPage] = useState(1);
+  const [subAgentsPage, setSubAgentsPage] = useState(1);
+  const editPanelPageSize = 6;
+
   // Role tab 编辑模式: 'preview' | 'split'
   const [roleMode, setRoleMode] = useState<'preview' | 'split'>('preview');
 
@@ -225,6 +232,10 @@ export default function AgentsView() {
       setRoleMode('preview');
       setKnowledgeSearch('');
       setKnowledgePage(1);
+      setSkillsPage(1);
+      setToolsPage(1);
+      setModelsPage(1);
+      setSubAgentsPage(1);
       await loadAllResources();
       setEditPanelOpen(true);
     },
@@ -413,6 +424,44 @@ export default function AgentsView() {
     });
   }, [availableTools, toolsSearch, editForm.tools]);
 
+  // ===== 技能分页 =====
+  const paginatedSkills = useMemo(() => {
+    const start = (skillsPage - 1) * editPanelPageSize;
+    return filteredSkills.slice(start, start + editPanelPageSize);
+  }, [filteredSkills, skillsPage]);
+
+  const skillsTotalPages = Math.ceil(filteredSkills.length / editPanelPageSize);
+
+  // ===== 工具分页 =====
+  const paginatedTools = useMemo(() => {
+    const start = (toolsPage - 1) * editPanelPageSize;
+    return filteredTools.slice(start, start + editPanelPageSize);
+  }, [filteredTools, toolsPage]);
+
+  const toolsTotalPages = Math.ceil(filteredTools.length / editPanelPageSize);
+
+  // ===== 计算可选项 =====
+  const availableSubAgents = useMemo(() => {
+    if (!editingAgent) return [];
+    return agents.filter(a => a.name !== editingAgent.name);
+  }, [agents, editingAgent]);
+
+  // ===== 模型分页 =====
+  const paginatedModels = useMemo(() => {
+    const start = (modelsPage - 1) * editPanelPageSize;
+    return configuredModels.slice(start, start + editPanelPageSize);
+  }, [configuredModels, modelsPage]);
+
+  const modelsTotalPages = Math.ceil(configuredModels.length / editPanelPageSize);
+
+  // ===== 子智能体分页 =====
+  const paginatedSubAgents = useMemo(() => {
+    const start = (subAgentsPage - 1) * editPanelPageSize;
+    return availableSubAgents.slice(start, start + editPanelPageSize);
+  }, [availableSubAgents, subAgentsPage]);
+
+  const subAgentsTotalPages = Math.ceil(availableSubAgents.length / editPanelPageSize);
+
   // ===== 知识库过滤 =====
   const filteredKnowledge = useMemo(() => {
     if (!knowledgeSearch.trim()) return availableKnowledge;
@@ -431,12 +480,6 @@ export default function AgentsView() {
   }, [filteredKnowledge, knowledgePage]);
 
   const knowledgeTotalPages = Math.ceil(filteredKnowledge.length / knowledgePageSize);
-
-  // ===== 计算可选项 =====
-  const availableSubAgents = useMemo(() => {
-    if (!editingAgent) return [];
-    return agents.filter(a => a.name !== editingAgent.name);
-  }, [agents, editingAgent]);
 
   // 角色配置的 Markdown 预览
   const rolePreviewHtml = useMemo(() => {
@@ -540,28 +583,65 @@ export default function AgentsView() {
                 type="text"
                 placeholder={t('common.search')}
                 value={skillsSearch}
-                onChange={e => setSkillsSearch(e.target.value)}
+                onChange={e => {
+                  setSkillsSearch(e.target.value);
+                  setSkillsPage(1);
+                }}
                 className="w-full bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg pl-10 pr-4 py-2 text-sm text-zinc-800 dark:text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-indigo-500"
               />
             </div>
             {loadingResources ? (
               <div className="text-center py-10 text-zinc-500">{t('common.loading')}</div>
             ) : (
-              <div className="grid grid-cols-1 gap-3">
-                {filteredSkills.map(skill => (
-                  <ConfigCard
-                    key={skill.name}
-                    title={skill.name}
-                    description={skill.describe}
-                    enabled={editForm.skills.includes(skill.name)}
-                    disabled={editForm.allowAllSkills}
-                    onToggle={checked => toggleItem('skills', skill.name, checked)}
-                  />
-                ))}
-                {filteredSkills.length === 0 && (
-                  <div className="text-center py-8 text-zinc-500 text-sm">{t('common.no_data') || 'No data'}</div>
+              <>
+                <div className="grid grid-cols-1 gap-3">
+                  {paginatedSkills.map(skill => (
+                    <ConfigCard
+                      key={skill.name}
+                      title={skill.name}
+                      description={skill.describe}
+                      enabled={editForm.skills.includes(skill.name)}
+                      disabled={editForm.allowAllSkills}
+                      onToggle={checked => toggleItem('skills', skill.name, checked)}
+                    />
+                  ))}
+                  {paginatedSkills.length === 0 && (
+                    <div className="text-center py-8 text-zinc-500 text-sm">{t('common.no_data') || 'No data'}</div>
+                  )}
+                </div>
+                {/* 技能分页 */}
+                {skillsTotalPages > 1 && (
+                  <div className="flex items-center justify-center gap-2 pt-4">
+                    <button
+                      onClick={() => setSkillsPage(p => Math.max(1, p - 1))}
+                      disabled={skillsPage === 1}
+                      className="px-3 py-1 rounded bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+                    >
+                      &lt;
+                    </button>
+                    {Array.from({ length: skillsTotalPages }, (_, i) => i + 1).map(page => (
+                      <button
+                        key={page}
+                        onClick={() => setSkillsPage(page)}
+                        className={`px-3 py-1 rounded text-sm transition-colors ${
+                          skillsPage === page
+                            ? 'bg-indigo-500 text-white'
+                            : 'bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700'
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => setSkillsPage(p => Math.min(skillsTotalPages, p + 1))}
+                      disabled={skillsPage === skillsTotalPages}
+                      className="px-3 py-1 rounded bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+                    >
+                      &gt;
+                    </button>
+                  </div>
                 )}
-              </div>
+              </>
             )}
           </div>
         );
@@ -593,28 +673,65 @@ export default function AgentsView() {
                 type="text"
                 placeholder={t('common.search')}
                 value={toolsSearch}
-                onChange={e => setToolsSearch(e.target.value)}
+                onChange={e => {
+                  setToolsSearch(e.target.value);
+                  setToolsPage(1);
+                }}
                 className="w-full bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg pl-10 pr-4 py-2 text-sm text-zinc-800 dark:text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-indigo-500"
               />
             </div>
             {loadingResources ? (
               <div className="text-center py-10 text-zinc-500">{t('common.loading')}</div>
             ) : (
-              <div className="grid grid-cols-1 gap-3">
-                {filteredTools.map(tool => (
-                  <ConfigCard
-                    key={tool.name}
-                    title={tool.name}
-                    description={tool.describe}
-                    enabled={editForm.tools.includes(tool.name)}
-                    disabled={editForm.allowAllTools}
-                    onToggle={checked => toggleItem('tools', tool.name, checked)}
-                  />
-                ))}
-                {filteredTools.length === 0 && (
-                  <div className="text-center py-8 text-zinc-500 text-sm">{t('common.no_data') || 'No data'}</div>
+              <>
+                <div className="grid grid-cols-1 gap-3">
+                  {paginatedTools.map(tool => (
+                    <ConfigCard
+                      key={tool.name}
+                      title={tool.name}
+                      description={tool.describe}
+                      enabled={editForm.tools.includes(tool.name)}
+                      disabled={editForm.allowAllTools}
+                      onToggle={checked => toggleItem('tools', tool.name, checked)}
+                    />
+                  ))}
+                  {paginatedTools.length === 0 && (
+                    <div className="text-center py-8 text-zinc-500 text-sm">{t('common.no_data') || 'No data'}</div>
+                  )}
+                </div>
+                {/* 工具分页 */}
+                {toolsTotalPages > 1 && (
+                  <div className="flex items-center justify-center gap-2 pt-4">
+                    <button
+                      onClick={() => setToolsPage(p => Math.max(1, p - 1))}
+                      disabled={toolsPage === 1}
+                      className="px-3 py-1 rounded bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+                    >
+                      &lt;
+                    </button>
+                    {Array.from({ length: toolsTotalPages }, (_, i) => i + 1).map(page => (
+                      <button
+                        key={page}
+                        onClick={() => setToolsPage(page)}
+                        className={`px-3 py-1 rounded text-sm transition-colors ${
+                          toolsPage === page
+                            ? 'bg-indigo-500 text-white'
+                            : 'bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700'
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => setToolsPage(p => Math.min(toolsTotalPages, p + 1))}
+                      disabled={toolsPage === toolsTotalPages}
+                      className="px-3 py-1 rounded bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+                    >
+                      &gt;
+                    </button>
+                  </div>
                 )}
-              </div>
+              </>
             )}
           </div>
         );
@@ -625,17 +742,54 @@ export default function AgentsView() {
             {loadingResources ? (
               <div className="text-center py-10 text-zinc-500">{t('common.loading')}</div>
             ) : (
-              <div className="grid grid-cols-1 gap-3">
-                {configuredModels.map(model => (
-                  <ConfigCard
-                    key={model.id}
-                    title={model.id}
-                    description={`${t('models.temperature')}: ${model.temperature ?? 1}`}
-                    enabled={editForm.models.includes(model.id)}
-                    onToggle={checked => toggleItem('models', model.id, checked)}
-                  />
-                ))}
-              </div>
+              <>
+                <div className="grid grid-cols-1 gap-3">
+                  {paginatedModels.map(model => (
+                    <ConfigCard
+                      key={model.id}
+                      title={model.id}
+                      description={`${t('models.temperature')}: ${model.temperature ?? 1}`}
+                      enabled={editForm.models.includes(model.id)}
+                      onToggle={checked => toggleItem('models', model.id, checked)}
+                    />
+                  ))}
+                  {paginatedModels.length === 0 && (
+                    <div className="text-center py-8 text-zinc-500 text-sm">{t('common.no_data') || 'No data'}</div>
+                  )}
+                </div>
+                {/* 模型分页 */}
+                {modelsTotalPages > 1 && (
+                  <div className="flex items-center justify-center gap-2 pt-4">
+                    <button
+                      onClick={() => setModelsPage(p => Math.max(1, p - 1))}
+                      disabled={modelsPage === 1}
+                      className="px-3 py-1 rounded bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+                    >
+                      &lt;
+                    </button>
+                    {Array.from({ length: modelsTotalPages }, (_, i) => i + 1).map(page => (
+                      <button
+                        key={page}
+                        onClick={() => setModelsPage(page)}
+                        className={`px-3 py-1 rounded text-sm transition-colors ${
+                          modelsPage === page
+                            ? 'bg-indigo-500 text-white'
+                            : 'bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700'
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => setModelsPage(p => Math.min(modelsTotalPages, p + 1))}
+                      disabled={modelsPage === modelsTotalPages}
+                      className="px-3 py-1 rounded bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+                    >
+                      &gt;
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         );
@@ -663,18 +817,52 @@ export default function AgentsView() {
             {availableSubAgents.length === 0 ? (
               <div className="text-center py-10 text-zinc-500">{t('agents.no_sub_agents')}</div>
             ) : (
-              <div className="grid grid-cols-1 gap-3">
-                {availableSubAgents.map(agent => (
-                  <ConfigCard
-                    key={agent.name}
-                    title={agent.name}
-                    description={agent.describe}
-                    enabled={editForm.subAgents.includes(agent.name)}
-                    disabled={editForm.allowAllAgents}
-                    onToggle={checked => toggleItem('subAgents', agent.name, checked)}
-                  />
-                ))}
-              </div>
+              <>
+                <div className="grid grid-cols-1 gap-3">
+                  {paginatedSubAgents.map(agent => (
+                    <ConfigCard
+                      key={agent.name}
+                      title={agent.name}
+                      description={agent.describe}
+                      enabled={editForm.subAgents.includes(agent.name)}
+                      disabled={editForm.allowAllAgents}
+                      onToggle={checked => toggleItem('subAgents', agent.name, checked)}
+                    />
+                  ))}
+                </div>
+                {/* 子智能体分页 */}
+                {subAgentsTotalPages > 1 && (
+                  <div className="flex items-center justify-center gap-2 pt-4">
+                    <button
+                      onClick={() => setSubAgentsPage(p => Math.max(1, p - 1))}
+                      disabled={subAgentsPage === 1}
+                      className="px-3 py-1 rounded bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+                    >
+                      &lt;
+                    </button>
+                    {Array.from({ length: subAgentsTotalPages }, (_, i) => i + 1).map(page => (
+                      <button
+                        key={page}
+                        onClick={() => setSubAgentsPage(page)}
+                        className={`px-3 py-1 rounded text-sm transition-colors ${
+                          subAgentsPage === page
+                            ? 'bg-indigo-500 text-white'
+                            : 'bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700'
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => setSubAgentsPage(p => Math.min(subAgentsTotalPages, p + 1))}
+                      disabled={subAgentsPage === subAgentsTotalPages}
+                      className="px-3 py-1 rounded bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+                    >
+                      &gt;
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         );
