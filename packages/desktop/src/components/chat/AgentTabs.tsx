@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { Users } from 'lucide-react';
 import type { Agent } from '@/services';
 import type { AgentGroup } from '@xyxandwxx/common';
@@ -13,9 +13,6 @@ interface AgentTabsProps {
 
 export default function AgentTabs({ agents, currentAgent, onSelectAgent, groups = [] }: AgentTabsProps) {
   const isGroupChat = currentAgent === 'group-chat';
-
-  // 哪些组处于展开状态
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
   // 计算独立智能体和活跃组
   const { standaloneAgents, activeGroups } = useMemo(() => {
@@ -43,18 +40,6 @@ export default function AgentTabs({ agents, currentAgent, onSelectAgent, groups 
 
     return { standaloneAgents: standalone, activeGroups: active };
   }, [agents, groups]);
-
-  const toggleGroup = (groupName: string) => {
-    setExpandedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(groupName)) {
-        next.delete(groupName);
-      } else {
-        next.add(groupName);
-      }
-      return next;
-    });
-  };
 
   return (
     <div className="flex items-center justify-center gap-3 px-6 py-3 overflow-x-auto custom-scrollbar bg-transparent">
@@ -103,29 +88,26 @@ export default function AgentTabs({ agents, currentAgent, onSelectAgent, groups 
 
       {/* 智能体组 */}
       {activeGroups.map((group) => {
-        const isExpanded = expandedGroups.has(group.name);
         const isGroupActive = currentAgent === group.name;
 
         return (
           <div
             key={group.name}
             className={`inline-flex items-center gap-1.5 rounded-xl transition-all ${
-              isExpanded
+              isGroupActive
                 ? 'px-1.5 py-1 bg-amber-500/10 border border-amber-500/30'
                 : ''
             }`}
           >
-            {/* 组头像 — 收起/展开由点击自身切换 */}
+            {/* 组头像 — 点击选中该组 */}
             <button
-              onClick={() => toggleGroup(group.name)}
+              onClick={() => onSelectAgent(group.name)}
               title={group.name}
-              className={`flex-shrink-0 transition-all ${
-                isGroupActive && !isExpanded ? 'scale-110' : 'hover:scale-105'
-              }`}
+              className={`flex-shrink-0 transition-all ${isGroupActive ? 'scale-110' : 'hover:scale-105'}`}
             >
               <div
                 className={`${
-                  isGroupActive && !isExpanded
+                  isGroupActive
                     ? 'ring-2 ring-amber-500/50'
                     : 'hover:ring-2 hover:ring-amber-400 dark:hover:ring-amber-500'
                 } rounded-lg transition-all`}
@@ -134,8 +116,8 @@ export default function AgentTabs({ agents, currentAgent, onSelectAgent, groups 
               </div>
             </button>
 
-            {/* 展开后的成员 */}
-            {isExpanded &&
+            {/* 组被选中时显示成员 */}
+            {isGroupActive &&
               group.members.map((memberName) => {
                 const memberAgent = agents.find((a) => a.name === memberName);
                 const isMemberActive = currentAgent === memberName;
