@@ -214,11 +214,9 @@ export default function SessionTabs({ currentSessionId, onSelectSession, onCreat
                     >
                       <div className="flex flex-col gap-1">
                         {/* 标题 */}
-                        {session.title && (
-                          <div className="text-xs text-zinc-900 dark:text-zinc-100 font-medium truncate">
-                            {session.title}
-                          </div>
-                        )}
+                        <div className="text-xs text-zinc-900 dark:text-zinc-100 font-medium truncate">
+                          {session.title || session.sessionId.slice(0, 8)}
+                        </div>
                         {/* 时间信息 */}
                         <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                           <span>{formatTime(session.timestamp)}</span>
