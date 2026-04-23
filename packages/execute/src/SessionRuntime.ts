@@ -174,8 +174,12 @@ userMessage, agentContext
             await this.messageMiddleware?.startSession(this.sessionId!);
 
             // 尝试创建新的标题
-            if(!this.context?.title && session.newMessage) {
-                this.context!.title = await this.createTitle(session.newMessage, agentContext);
+            this.logger?.debug(`[MessageEngineContext] title : ${this.context?.title}, newMessage: ${session.newMessage}`);
+            if(this.context!.title === undefined) {
+                this.logger?.debug(`[MessageEngineContext] 尝试创建新的标题`);
+                if(session.newMessage) {
+                    this.context!.title = await this.createTitle(session.newMessage, agentContext);
+                }
             }
 
             // 执行总体循环
@@ -307,8 +311,8 @@ userMessage, agentContext
 
         // 重新查看当前的执行堆栈
         const current = this.context!.peekAgentStack();
-        // 如果当前是完整执行了, 没有产生新的执行堆栈
-        if(current && current.index === stack.index) {
+        // 如果当前是完整执行了, 没有产生新的执行堆栈, 并且不能是临时智能体
+        if(current && current.index === stack.index && !agentContext.agent!.isFake) {
             // 处理结果消息
             await this.handleStackForFunctionCall(current, this.context!, agentAnswerMessage);
             this.context!.popAgentStack();

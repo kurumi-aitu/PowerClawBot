@@ -15,11 +15,16 @@ export default function LogsView() {
   const logsEndRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const matchRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const isConnectingRef = useRef(false); // 防止重复连接
+  const isMountedRef = useRef(true); // 追踪组件挂载状态
 
   useEffect(() => {
+    isMountedRef.current = true;
     connectLogStream();
     return () => {
+      isMountedRef.current = false;
       abortControllerRef.current?.abort();
+      isConnectingRef.current = false;
     };
   }, []);
 
@@ -28,6 +33,19 @@ export default function LogsView() {
    * 使用 fetch + ReadableStream 替代 EventSource
    */
   const connectLogStream = async () => {
+    // 防止重复连接
+    if (isConnectingRef.current) {
+      console.log('[Logs] Already connecting, skipping...');
+      return;
+    }
+
+    isConnectingRef.current = true;
+
+    // 取消之前的连接
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+
     abortControllerRef.current = new AbortController();
 
     // 获取 API 基础路径 - 移除末尾的 /api 因为我们要构建完整路径
@@ -37,7 +55,11 @@ export default function LogsView() {
     const url = `${apiBase}/api/logs/stream`;
 
     console.log('[Logs] Connecting to:', url);
-    setConnectionStatus('connecting');
+
+    // 只有在组件挂载时才更新状态
+    if (isMountedRef.current) {
+      setConnectionStatus('connecting');
+    }
 
     try {
       const response = await fetch(url, {
@@ -46,8 +68,11 @@ export default function LogsView() {
 
       if (!response.ok) {
         console.error('[Logs] Failed to connect to log stream:', response.statusText);
-        setConnectionStatus('error');
-        setLogs(prev => [...prev, `[错误] 连接日志流失败: ${response.statusText}`]);
+        if (isMountedRef.current) {
+          setConnectionStatus('error');
+          setLogs(prev => [...prev, `[错误] 连接日志流失败: ${response.statusText}`]);
+        }
+        isConnectingRef.current = false;
         return;
       }
 
@@ -56,22 +81,29 @@ export default function LogsView() {
 
       if (!reader) {
         console.error('[Logs] Response body is not readable');
-        setConnectionStatus('error');
-        setLogs(prev => [...prev, '[错误] 无法读取响应体']);
+        if (isMountedRef.current) {
+          setConnectionStatus('error');
+          setLogs(prev => [...prev, '[错误] 无法读取响应体']);
+        }
+        isConnectingRef.current = false;
         return;
       }
 
       console.log('[Logs] Connected successfully');
-      setConnectionStatus('connected');
+      if (isMountedRef.current) {
+        setConnectionStatus('connected');
+      }
 
       // 读取 stream 数据
       let buffer = '';
-      while (true) {
+      while (isMountedRef.current) {
         const { done, value } = await reader.read();
 
         if (done) {
           console.log('[Logs] Stream ended');
-          setConnectionStatus('disconnected');
+          if (isMountedRef.current) {
+            setConnectionStatus('disconnected');
+          }
           break;
         }
 
@@ -84,7 +116,7 @@ export default function LogsView() {
 
         for (const line of lines) {
           const message = line.trimEnd();
-          if (message) {
+          if (message && isMountedRef.current) {
             setLogs(prev => {
               const newLogs = [...prev, message];
               // 限制日志数量，避免内存溢出
@@ -99,12 +131,18 @@ export default function LogsView() {
     } catch (error: any) {
       if (error.name === 'AbortError') {
         console.log('[Logs] Stream aborted');
-        setConnectionStatus('disconnected');
+        if (isMountedRef.current) {
+          setConnectionStatus('disconnected');
+        }
       } else {
         console.error('[Logs] Stream error:', error);
-        setConnectionStatus('error');
-        setLogs(prev => [...prev, `[错误] ${error.message}`]);
+        if (isMountedRef.current) {
+          setConnectionStatus('error');
+          setLogs(prev => [...prev, `[错误] ${error.message}`]);
+        }
       }
+    } finally {
+      isConnectingRef.current = false;
     }
   };
 
@@ -113,7 +151,10 @@ export default function LogsView() {
   };
 
   const reconnect = () => {
-    abortControllerRef.current?.abort();
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    isConnectingRef.current = false;
     setLogs([]);
     connectLogStream();
   };

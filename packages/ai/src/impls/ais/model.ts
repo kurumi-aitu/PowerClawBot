@@ -367,6 +367,7 @@ export class ModelAI implements IModel {
         const toolNames = tools.filter(t => t.type === 'function').map(t => t.function.name).join(', ') || '无';
         this.logger?.info(`[ModelAI] ========== 模型执行信息 ==========`);
         this.logger?.info(`[ModelAI] Agent名称: ${context.agent?.name || 'N/A'}`);
+        this.logger?.info(`[ModelAI] 是否是临时智能体: ${context.agent?.isFake}`);
         this.logger?.info(`[ModelAI] 模型名称: ${staticModelInfo.modelName} (${modelContext.id})`);
         this.logger?.info(`[ModelAI] 可用工具 (${tools.length}): ${toolNames}`);
         this.logger?.info(`[ModelAI] 可用技能 (${skills?.length || 0}): ${skills?.map(s => s.name).join(', ') || '无'}`);
@@ -456,6 +457,11 @@ export class ModelAI implements IModel {
      * @returns 系统提示
      */
     private async buildSystemPrompt(agentContext : IAgentBuildMessageContext) : Promise<string> {
+        if(agentContext.agent!.isFake) {
+            return agentContext.agent?.systemPrompt || '';
+        }
+
+
         const agent = agentContext.agent!;
         const agents = await this.agentManager!.getSubAgents(agent);
         const skills = await this.skillManager!.getSkills(agent);
@@ -650,6 +656,9 @@ ${currentLoadedSkill.prompt}
      * @returns 工具列表
      */
     private async buildTools(context : IAgentBuildMessageContext) : Promise<Array<ChatCompletionTool>> {
+        if(context.agent!.isFake) {
+            return [];
+        }
         const tools = await this.toolsManager!.getTools(context.agent!);
         return tools!.map(tool => ({
             type: "function" as const,
