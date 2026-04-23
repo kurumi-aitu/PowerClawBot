@@ -68,12 +68,12 @@ export default function ChatView() {
     if (currentAgent !== 'group-chat') {
       // 检查当前选中的是否是智能体组
       if (currentGroup) {
-        // 组模式：收集该组所有成员的消息
-        const memberSet = new Set(currentGroup.members);
-        for (const memberName of memberSet) {
-          const memberMessages = messages[memberName] || [];
+        // 组模式：收集该组所有成员的消息 + 以组名为 key 的消息（如 @组 的用户消息）
+        const keysToCollect = new Set([currentAgent, ...currentGroup.members]);
+        for (const key of keysToCollect) {
+          const msgs = messages[key] || [];
           allMsgs.push(
-            ...memberMessages.filter(
+            ...msgs.filter(
               (msg) =>
                 msg.role === MessageRole.Assistant ||
                 msg.role === MessageRole.User ||
