@@ -214,10 +214,6 @@ export default function ChatView() {
     }
   };
 
-  const handleSelectMember = (memberName: string) => {
-    setCurrentAgent(memberName);
-  };
-
   const handleSwitchSession = async (newSessionId: string) => {
     if (!isConnected) return;
     try {
@@ -335,7 +331,6 @@ export default function ChatView() {
             currentAgent={currentAgent}
             onSelectAgent={setCurrentAgent}
             groups={agentGroups}
-            onSelectMember={handleSelectMember}
           />
         </div>
         {hasMessages ? (

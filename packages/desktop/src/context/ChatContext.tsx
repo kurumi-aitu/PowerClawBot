@@ -5,7 +5,7 @@ import { getWebSocketConfig } from '@xyxandwxx/api-gateway/config/websocket';
 import { messagesApi } from '@/services';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import type { HistoryMessage, Agent, SessionOverview } from '@/services';
-import { DocumentInfo, UserMessage, RunAgentInfo } from '@xyxandwxx/common';
+import { DocumentInfo, UserMessage, RunAgentInfo, RunAgentType } from '@xyxandwxx/common';
 
 // ==================== 类型定义 ====================
 
@@ -614,8 +614,22 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           addMessage(msg);
         }
 
-        if (historyAgents && historyAgents.length > 0) {
-          setAgents(historyAgents.map(a => ({ name: a.name, description: a.description })));
+        const groupSet = new Set(historyAgentGroups || []);
+        const agentList = (historyAgents || []).map(a => ({
+          name: a.name,
+          description: a.description,
+          type: groupSet.has(a.name) ? RunAgentType.Group : undefined
+        }));
+
+        // 将不在 agents 列表中的组也添加为虚拟 Agent
+        for (const groupName of groupSet) {
+          if (!agentList.find(a => a.name === groupName)) {
+            agentList.push({ name: groupName, description: '', type: RunAgentType.Group });
+          }
+        }
+
+        if (agentList.length > 0) {
+          setAgents(agentList);
         } else {
           clearAgents();
         }
@@ -942,8 +956,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         });
 
         if (newAgents && newAgents.length > 0) {
+          const groupSet = new Set(moreAgentGroups || sessionAgentGroups || []);
           for (const ag of newAgents) {
-            addAgent({ name: ag.name, description: ag.description });
+            addAgent({ name: ag.name, description: ag.description, type: groupSet.has(ag.name) ? RunAgentType.Group : undefined });
+          }
+          // 将不在 agents 列表中的组也添加为虚拟 Agent
+          for (const groupName of groupSet) {
+            addAgent({ name: groupName, description: '', type: RunAgentType.Group });
           }
         }
 
