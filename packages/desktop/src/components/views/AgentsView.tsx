@@ -260,7 +260,6 @@ export default function AgentsView() {
       if (res.success) {
         toast.success(t('common.saveSuccess'));
         await loadAgents();
-        closeEditPanel();
       } else {
         toast.error(t('common.saveFailed'));
       }
@@ -380,25 +379,39 @@ export default function AgentsView() {
 
   // ===== 技能过滤 =====
   const filteredSkills = useMemo(() => {
-    if (!skillsSearch.trim()) return availableSkills;
-    const query = skillsSearch.toLowerCase();
-    return availableSkills.filter(s => {
-      if (s.name.toLowerCase().includes(query)) return true;
-      if (s.describe?.toLowerCase().includes(query)) return true;
-      return false;
+    let result = availableSkills;
+    if (skillsSearch.trim()) {
+      const query = skillsSearch.toLowerCase();
+      result = availableSkills.filter(s => {
+        if (s.name.toLowerCase().includes(query)) return true;
+        if (s.describe?.toLowerCase().includes(query)) return true;
+        return false;
+      });
+    }
+    return [...result].sort((a, b) => {
+      const aSelected = editForm.skills.includes(a.name) ? 1 : 0;
+      const bSelected = editForm.skills.includes(b.name) ? 1 : 0;
+      return bSelected - aSelected;
     });
-  }, [availableSkills, skillsSearch]);
+  }, [availableSkills, skillsSearch, editForm.skills]);
 
   // ===== 工具过滤 =====
   const filteredTools = useMemo(() => {
-    if (!toolsSearch.trim()) return availableTools;
-    const query = toolsSearch.toLowerCase();
-    return availableTools.filter(tool => {
-      if (tool.name.toLowerCase().includes(query)) return true;
-      if (tool.describe?.toLowerCase().includes(query)) return true;
-      return false;
+    let result = availableTools;
+    if (toolsSearch.trim()) {
+      const query = toolsSearch.toLowerCase();
+      result = availableTools.filter(tool => {
+        if (tool.name.toLowerCase().includes(query)) return true;
+        if (tool.describe?.toLowerCase().includes(query)) return true;
+        return false;
+      });
+    }
+    return [...result].sort((a, b) => {
+      const aSelected = editForm.tools.includes(a.name) ? 1 : 0;
+      const bSelected = editForm.tools.includes(b.name) ? 1 : 0;
+      return bSelected - aSelected;
     });
-  }, [availableTools, toolsSearch]);
+  }, [availableTools, toolsSearch, editForm.tools]);
 
   // ===== 知识库过滤 =====
   const filteredKnowledge = useMemo(() => {
