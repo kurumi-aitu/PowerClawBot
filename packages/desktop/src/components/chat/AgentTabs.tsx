@@ -89,19 +89,28 @@ export default function AgentTabs({ agents, currentAgent, onSelectAgent, groups 
       {/* 智能体组 */}
       {activeGroups.map((group) => {
         const isGroupActive = currentAgent === group.name;
+        const isAnyMemberActive = group.members.includes(currentAgent);
+        const isExpanded = isGroupActive || isAnyMemberActive;
 
         return (
           <div
             key={group.name}
             className={`inline-flex items-center gap-1.5 rounded-xl transition-all ${
-              isGroupActive
+              isExpanded
                 ? 'px-1.5 py-1 bg-amber-500/10 border border-amber-500/30'
                 : ''
             }`}
           >
-            {/* 组头像 — 点击选中该组 */}
+            {/* 组头像 — 点击时切换展开/收起状态 */}
             <button
-              onClick={() => onSelectAgent(group.name)}
+              onClick={() => {
+                // 如果组已经展开，点击收起；否则选中该组并展开
+                if (isExpanded) {
+                  onSelectAgent('group-chat');
+                } else {
+                  onSelectAgent(group.name);
+                }
+              }}
               title={group.name}
               className={`flex-shrink-0 transition-all ${isGroupActive ? 'scale-110' : 'hover:scale-105'}`}
             >
@@ -116,8 +125,8 @@ export default function AgentTabs({ agents, currentAgent, onSelectAgent, groups 
               </div>
             </button>
 
-            {/* 组被选中时显示成员 */}
-            {isGroupActive &&
+            {/* 组展开时显示成员 */}
+            {isExpanded &&
               group.members.map((memberName) => {
                 const memberAgent = agents.find((a) => a.name === memberName);
                 const isMemberActive = currentAgent === memberName;
