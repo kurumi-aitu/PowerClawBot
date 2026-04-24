@@ -63,11 +63,21 @@ export class UserManager implements IUserManager {
             // 检查 users.json 是否存在
             const fileExists = await fs.access(usersFilePath).then(() => true).catch(() => false);
             if (!fileExists) {
-                // 创建空的用户文件
-                const emptyData: UsersData = { users: [] };
-                await fs.writeFile(usersFilePath, JSON.stringify(emptyData, null, 2), 'utf-8');
-                this.logger?.info(`[UserManager] 创建空用户文件: ${usersFilePath}`);
-                this.users = [];
+                // 创建默认 admin 用户
+                const now = Date.now();
+                const adminUser: IUser = {
+                    id: uuidv4(),
+                    username: 'admin',
+                    passwordHash: await hashPassword('123456'),
+                    isEnabled: true,
+                    role: 'admin',
+                    createdAt: now,
+                    updatedAt: now
+                };
+                const data: UsersData = { users: [adminUser] };
+                await fs.writeFile(usersFilePath, JSON.stringify(data, null, 2), 'utf-8');
+                this.logger?.info(`[UserManager] 创建默认用户文件，已添加 admin 用户: ${usersFilePath}`);
+                this.users = [adminUser];
                 return;
             }
 
