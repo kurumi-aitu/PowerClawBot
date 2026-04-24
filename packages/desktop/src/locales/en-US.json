@@ -79,6 +79,7 @@
     "generateWorkflow": "✨ Generate Workflow",
     "welcomeMessage": "Hello! I'm PowerClawBot, your AI assistant. You can chat with me directly, or enter a project idea and click ✨ to generate an agent workflow.",
     "mockResponse": "I have received your message. This is a mock response.",
+    "loadingMore": "Loading more messages...",
     "workflowGenerated": "✨ I have thoroughly understood your requirements and broken down the project into {count} collaborative agent tasks. Please check the timeline on the right for details."
   },
   "dashboard": {

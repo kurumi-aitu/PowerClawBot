@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Plus, X } from 'lucide-react';
 import { messagesApi } from '@/services';
-import { useChat } from '@/context/ChatContext';
 import type { WorkflowContextHistoryHeader } from '@xyxandwxx/common';
 
 interface SessionTabsProps {
@@ -11,7 +10,6 @@ interface SessionTabsProps {
 }
 
 export default function SessionTabs({ currentSessionId, onSelectSession, onCreateSession }: SessionTabsProps) {
-  const { sessionTitle } = useChat();
   const [openTabs, setOpenTabs] = useState<WorkflowContextHistoryHeader[]>([]);
   const [historySessions, setHistorySessions] = useState<WorkflowContextHistoryHeader[]>([]);
   const [showHistoryDropdown, setShowHistoryDropdown] = useState(false);
@@ -152,10 +150,10 @@ export default function SessionTabs({ currentSessionId, onSelectSession, onCreat
               <span className="text-xs text-zinc-500 dark:text-zinc-400">
                 {formatTime(tab.timestamp)}
               </span>
-              {/* 第二行：标题 */}
-              {(tab.title || sessionTitle) && (
+              {/* 第二行：标题（每个标签用自己的标题） */}
+              {tab.title && (
                 <span className="text-xs font-medium truncate max-w-[110px]">
-                  {tab.title || sessionTitle}
+                  {tab.title}
                 </span>
               )}
             </div>
@@ -215,7 +213,7 @@ export default function SessionTabs({ currentSessionId, onSelectSession, onCreat
                       <div className="flex flex-col gap-1">
                         {/* 标题 */}
                         <div className="text-xs text-zinc-900 dark:text-zinc-100 font-medium truncate">
-                          {session.title || session.sessionId.slice(0, 8)}
+                          {session.title || formatTime(session.timestamp)}
                         </div>
                         {/* 时间信息 */}
                         <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
