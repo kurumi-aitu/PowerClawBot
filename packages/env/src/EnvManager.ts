@@ -1,5 +1,5 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { ILogger, IProcessEnvManager, loggerId, PowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
+import { ILogger, IProcessEnvManager, loggerId, IPowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
 import path from "node:path";
 import { InstalledPython, PythonVersion, PythonVersionManager } from "@xyxandwxx/python-manager";
 import { NodeManager, NodeVersion, NVMConfig } from "@xyxandwxx/node-manager";
@@ -10,14 +10,12 @@ import { EnvProcess } from "./EnvProcess.js";
  * 环境管理器
  */
 export class EnvManager implements IProcessEnvManager {
-    
-    
 
     /**
      * 环境配置
      */
     @autoWired(powerClawConfigId)
-    public config : PowerClawConfig | undefined;
+    public config : IPowerClawConfig | undefined;
     /**
      * Python版本管理器
      */

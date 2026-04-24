@@ -169,6 +169,8 @@ const localPackages = [
   'env',
   'execute',
   'mcps',
+  'impls',
+  'api-gateway',
   'memory',
   'prompt',
   'rag',
