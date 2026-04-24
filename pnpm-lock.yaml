@@ -388,6 +388,9 @@ importers:
       '@xyxandwxx/python-manager':
         specifier: workspace:*
         version: link:../python-manager
+      iconv-lite:
+        specifier: ^0.7.2
+        version: 0.7.2
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2

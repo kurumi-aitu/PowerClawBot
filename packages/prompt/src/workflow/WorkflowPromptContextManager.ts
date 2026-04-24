@@ -400,7 +400,8 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
                         historySessions.push({
                             sessionId,
                             username: sessionUsername,
-                            timestamp
+                            timestamp,
+                            title: contextData.title
                         });
                     }
                 } catch (error) {

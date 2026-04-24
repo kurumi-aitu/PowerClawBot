@@ -1,6 +1,6 @@
 import { execSync } from 'child_process';
 import * as os from 'os';
-import * as iconv from 'iconv-lite';
+import iconv from 'iconv-lite';
 
 export class EnvProcess {
 

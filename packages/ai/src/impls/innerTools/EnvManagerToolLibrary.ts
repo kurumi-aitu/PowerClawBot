@@ -118,52 +118,36 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                 }
             ),
 
-            // 3. 运行平台特定的Shell命令工具
-            ...(os.platform() === "win32"
-                ? [
-                      // Windows: PowerShell命令工具
-                      new EnvManagerTool(
-                          "runPowershellCommand",
-                          "在PowerShell中运行Windows命令，支持PowerShell特有的cmdlet和语法",
-                          [
-                              { name: "command", type: "string", description: "要执行的PowerShell命令", required: true },
-                              { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false }
-                          ],
-                          this,
-                          async (context: ToolCallContext, args: Record<string, any>) => {
-                              const command = args["command"] as string;
-                              const cwd = args["cwd"] as string | undefined;
-                              const result = await this.envManager.runShellCommand(command, "powershell", cwd);
-                              return {
-                                  success: true,
-                                  output: result,
-                                  message: `PowerShell命令执行成功: ${command}`
-                              };
-                          }
-                      )
-                  ]
-                : [
-                      // Linux/Mac: Bash命令工具
-                      new EnvManagerTool(
-                          "runBashCommand",
-                          "在Bash中运行Linux/macOS命令，支持标准Shell语法和管道操作",
-                          [
-                              { name: "command", type: "string", description: "要执行的Bash命令", required: true },
-                              { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false }
-                          ],
-                          this,
-                          async (context: ToolCallContext, args: Record<string, any>) => {
-                              const command = args["command"] as string;
-                              const cwd = args["cwd"] as string | undefined;
-                              const result = await this.envManager.runShellCommand(command, "bash", cwd);
-                              return {
-                                  success: true,
-                                  output: result,
-                                  message: `Bash命令执行成功: ${command}`
-                              };
-                          }
-                      )
-                  ]
+            // 3. 运行Shell命令工具（根据平台自动选择解释器）
+            new EnvManagerTool(
+                "runBashCommand",
+                (() => {
+                    const platform = os.platform();
+                    const platformDesc = platform === "win32"
+                        ? "Windows (使用PowerShell)"
+                        : platform === "darwin"
+                            ? "macOS (使用Bash/Zsh)"
+                            : "Linux (使用Bash/Shell)";
+                    return `在系统默认Shell中运行命令。当前平台: ${platformDesc}，支持标准Shell语法和管道操作`;
+                })(),
+                [
+                    { name: "command", type: "string", description: "要执行的Shell命令", required: true },
+                    { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false }
+                ],
+                this,
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const command = args["command"] as string;
+                    const cwd = args["cwd"] as string | undefined;
+                    const platform = os.platform();
+                    const shell = platform === "win32" ? "powershell" : "bash";
+                    const shellName = platform === "win32" ? "PowerShell" : platform === "darwin" ? "Bash" : "Shell";
+                    const result = await this.envManager.runShellCommand(command, shell, cwd);
+                    return {
+                        success: true,
+                        output: result,
+                        message: `${shellName}命令执行成功: ${command}`
+                    };
+                }
             ),
 
             // 4. 列出已安装的Python版本工具
