@@ -67,7 +67,8 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                     { name: "args", type: "array", description: "命令参数数组（可选）", required: false },
                     { name: "shell", type: "string", description: "脚本解释器，如bash、powershell等（可选）", required: false },
                     { name: "version", type: "string", description: "Python版本，如3.9、3.10等（可选）", required: false },
-                    { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false }
+                    { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false },
+                    { name: "timeoutMs", type: "number", description: "超时时间（毫秒），默认30000，超出后强制终止并返回已收集的输出", required: false }
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
@@ -76,15 +77,18 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                     const shell = args["shell"] as string | undefined;
                     const version = args["version"] as string | undefined;
                     const cwd = args["cwd"] as string | undefined;
+                    const timeoutMs = args["timeoutMs"] as number | undefined;
 
-                    const result = await this.envManager.runShellWithPythonEnv(command, cmdArgs, shell, version, cwd);
+                    const result = await this.envManager.runShellWithPythonEnv(command, cmdArgs, shell, version, cwd, timeoutMs);
 
                     return {
-                        success: true,
-                        output: result,
-                        message: `Python命令执行成功: ${command}`
+                        stdout: result.stdout,
+                        stderr: result.stderr,
+                        killed: result.killed,
+                        message: result.killed
+                            ? `Python命令执行超时（${timeoutMs || 30000}ms），已强制终止: ${command}`
+                            : `Python命令执行成功: ${command}`
                     };
-
                 }
             ),
 
@@ -97,7 +101,8 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                     { name: "args", type: "array", description: "命令参数数组（可选）", required: false },
                     { name: "shell", type: "string", description: "脚本解释器，如bash、powershell等（可选）", required: false },
                     { name: "version", type: "string", description: "Node.js版本，如16、18、20等（可选）", required: false },
-                    { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false }
+                    { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false },
+                    { name: "timeoutMs", type: "number", description: "超时时间（毫秒），默认30000，超出后强制终止并返回已收集的输出", required: false }
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
@@ -106,15 +111,18 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                     const shell = args["shell"] as string | undefined;
                     const version = args["version"] as string | undefined;
                     const cwd = args["cwd"] as string | undefined;
+                    const timeoutMs = args["timeoutMs"] as number | undefined;
 
-                    const result = await this.envManager.runShellWithNodeEnv(command, cmdArgs, shell, version, cwd);
+                    const result = await this.envManager.runShellWithNodeEnv(command, cmdArgs, shell, version, cwd, timeoutMs);
 
                     return {
-                        success: true,
-                        output: result,
-                        message: `Node.js命令执行成功: ${command}`
+                        stdout: result.stdout,
+                        stderr: result.stderr,
+                        killed: result.killed,
+                        message: result.killed
+                            ? `Node.js命令执行超时（${timeoutMs || 30000}ms），已强制终止: ${command}`
+                            : `Node.js命令执行成功: ${command}`
                     };
-
                 }
             ),
 
@@ -132,20 +140,27 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                 })(),
                 [
                     { name: "command", type: "string", description: "要执行的Shell命令", required: true },
-                    { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false }
+                    { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false },
+                    { name: "timeoutMs", type: "number", description: "超时时间（毫秒），默认30000，超出后强制终止并返回已收集的输出", required: false }
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
                     const command = args["command"] as string;
                     const cwd = args["cwd"] as string | undefined;
+                    const timeoutMs = args["timeoutMs"] as number | undefined;
                     const platform = os.platform();
                     const shell = platform === "win32" ? "powershell" : "bash";
                     const shellName = platform === "win32" ? "PowerShell" : platform === "darwin" ? "Bash" : "Shell";
-                    const result = await this.envManager.runShellCommand(command, shell, cwd);
+
+                    const result = await this.envManager.runShellCommand(command, shell, cwd, timeoutMs);
+
                     return {
-                        success: true,
-                        output: result,
-                        message: `${shellName}命令执行成功: ${command}`
+                        killed: result.killed,
+                        stdout: result.stdout,
+                        stderr: result.stderr,
+                        message: result.killed
+                            ? `${shellName}命令执行超时（${timeoutMs || 30000}ms），已强制终止: ${command}`
+                            : `${shellName}命令执行成功: ${command}`
                     };
                 }
             ),
@@ -157,7 +172,6 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                 [],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
-
                     const versions = await this.envManager.listInstalledPythonVersions();
 
                     return {
@@ -166,7 +180,6 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                         count: versions.length,
                         message: `找到 ${versions.length} 个已安装的Python版本`
                     };
-
                 }
             ),
 
@@ -185,7 +198,6 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                         count: versions.length,
                         message: `找到 ${versions.length} 个已安装的Node.js版本`
                     };
-
                 }
             )
         ];

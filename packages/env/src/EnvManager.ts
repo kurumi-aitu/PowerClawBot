@@ -1,7 +1,7 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { ILogger, IProcessEnvManager, loggerId, IPowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
+import { ILogger, IProcessEnvManager, loggerId, IPowerClawConfig, powerClawConfigId, ShellExecResult } from "@xyxandwxx/common";
 import path from "node:path";
-import { InstalledPython, PythonVersion, PythonVersionManager } from "@xyxandwxx/python-manager";
+import { InstalledPython, PythonVersionManager } from "@xyxandwxx/python-manager";
 import { NodeManager, NodeVersion, NVMConfig } from "@xyxandwxx/node-manager";
 import { EnvProcess } from "./EnvProcess.js";
 
@@ -44,7 +44,7 @@ export class EnvManager implements IProcessEnvManager {
      * 是否初始化
      */
     private isInitialized : boolean = false;
-    
+
     /**
      * 初始化环境管理器
      */
@@ -88,7 +88,7 @@ export class EnvManager implements IProcessEnvManager {
         await this.init();
         return (await this.pythonManager!.listInstalledPythonVersions()).map(version => version.version);
     }
-    
+
     /**
      * 列出已安装的Node.js版本
      * @returns 已安装的Node.js版本列表
@@ -97,8 +97,15 @@ export class EnvManager implements IProcessEnvManager {
         await this.init();
         return (await this.nodeManager!.getInstalledVersions()).map(version => version.version);
     }
-    
-    async runShellWithPythonEnv(command: string, args?: string[], shell?: string, version?: string, cwd?: string): Promise<string> {
+
+    async runShellWithPythonEnv(
+        command: string,
+        args?: string[],
+        shell?: string,
+        version?: string,
+        cwd?: string,
+        timeoutMs: number = 30000
+    ): Promise<ShellExecResult> {
         await this.init();
         if(!version) {
             version = this.defaultPythonVersion?.version;
@@ -114,10 +121,17 @@ export class EnvManager implements IProcessEnvManager {
         // 获取pythonExec 所在的目录
         const pythonDir = path.dirname(versionInfo.path);
         console.log('pythonDir:', pythonDir);
-        return await EnvProcess.runShell(command, args, shell, [pythonDir], undefined, undefined, cwd);
-
+        return await EnvProcess.runShell(command, args, shell, [pythonDir], true, undefined, cwd, timeoutMs);
     }
-    async runShellWithNodeEnv(command: string, args?: string[], shell?: string, version?: string, cwd?: string): Promise<string> {
+
+    async runShellWithNodeEnv(
+        command: string,
+        args?: string[],
+        shell?: string,
+        version?: string,
+        cwd?: string,
+        timeoutMs: number = 30000
+    ): Promise<ShellExecResult> {
         await this.init();
         if(!version) {
             version = this.defaultNodeVersion?.version;
@@ -133,7 +147,7 @@ export class EnvManager implements IProcessEnvManager {
         }
         // 获取node可执行文件所在的目录
         const nodeDir = path.dirname(nodeVersion.path);
-        return await EnvProcess.runShell(command, args, shell, [nodeDir], undefined, undefined, cwd);
+        return await EnvProcess.runShell(command, args, shell, [nodeDir], true, undefined, cwd, timeoutMs);
     }
 
     /**
@@ -141,10 +155,11 @@ export class EnvManager implements IProcessEnvManager {
      * @param command 命令， 如 "echo"
      * @param shell 脚本解释器， 如 "powershell", "cmd", "bash" 等，可选
      * @param cwd 命令行的当前工作目录， 如 "C:\\Users\\Administrator\\Desktop\\test"，可选
+     * @param timeoutMs 超时时间（毫秒），默认30000
      * @returns 命令执行结果
      */
-    async runShellCommand(command: string, shell?: string, cwd?: string): Promise<string> {
-        return await EnvProcess.runShell(command, [], shell, undefined, undefined, undefined, cwd);
+    async runShellCommand(command: string, shell?: string, cwd?: string, timeoutMs: number = 30000): Promise<ShellExecResult> {
+        return await EnvProcess.runShell(command, [], shell, undefined, true, undefined, cwd, timeoutMs);
     }
 
     public async joinPythonPATH(PATH?: string, version?: string): Promise<string> {
@@ -195,7 +210,7 @@ export class EnvManager implements IProcessEnvManager {
             version = defaultNode.version;
         }
 
-        // 安装并获取 Node 版本信息
+        // 安装并获取 Node 版本
         await this.nodeManager!.install(version);
         const nodeVersion = this.nodeManager!.getVersionPath(version);
         if (!nodeVersion || !nodeVersion.installed || !nodeVersion.path) {
@@ -205,7 +220,7 @@ export class EnvManager implements IProcessEnvManager {
         // 拼接 PATH
         return `${nodeVersion.nodeDir}${pathSeparator}${currentPATH}`;
     }
-   
+
     /**
      * 合并Uv环境变量
      * @param PATH 环境变量
@@ -228,10 +243,12 @@ export class EnvManager implements IProcessEnvManager {
      * @param command 命令
      * @param args 命令参数
      * @param shell 脚本解释器
+     * @param cwd 命令行的当前工作目录
+     * @param timeoutMs 超时时间（毫秒），默认30000
      * @returns 命令执行结果
      */
-    async runShellWithUvEnv(command: string, args?: string[], shell?: string, cwd?: string): Promise<string> {
-        return await EnvProcess.runShell(command, args, shell, [this.pythonManager!.uvManager.getUvPath()], undefined, undefined, cwd); 
+    async runShellWithUvEnv(command: string, args?: string[], shell?: string, cwd?: string, timeoutMs: number = 30000): Promise<ShellExecResult> {
+        return await EnvProcess.runShell(command, args, shell, [this.pythonManager!.uvManager.getUvPath()], true, undefined, cwd, timeoutMs);
     }
 
     async installNode(version: string): Promise<string> {
@@ -241,4 +258,3 @@ export class EnvManager implements IProcessEnvManager {
         return await this.pythonManager!.installPythonVersion(version);
     }
 }
-
