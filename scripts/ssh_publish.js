@@ -10,6 +10,7 @@
  *   "username": "用户名",
  *   "password": "密码",
  *   "publicKeyPath": "私钥路径（可选，优先于密码）",
+ *   "passphrase": "私钥密码短语（私钥加密时需要）",
  *   "serverDir": "/远程/目标/目录",
  *   "app": "power-claw-bot"
  * }
@@ -130,6 +131,9 @@ function connectSSH(config) {
       const privateKeyPath = config.publicKeyPath.replace('.pub', '');
       if (fs.existsSync(privateKeyPath)) {
         connConfig.privateKey = fs.readFileSync(privateKeyPath);
+        if (config.passphrase) {
+          connConfig.passphrase = config.passphrase;
+        }
         log(`使用私钥登录: ${privateKeyPath}`, colors.cyan);
       } else {
         log(`警告: 私钥文件不存在 ${privateKeyPath}，尝试使用密码`, colors.yellow);
