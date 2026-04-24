@@ -11,6 +11,7 @@ import {
   FileText,
   Settings,
   LogOut,
+  FolderOpen,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useUser } from '@/context';
@@ -44,6 +45,7 @@ const navGroups: NavGroup[] = [
       { id: 'skills', icon: Wrench, labelKey: 'nav.skills' },
       { id: 'mcp', icon: PlugZap, labelKey: 'nav.mcpTools' },
       { id: 'models', icon: Brain, labelKey: 'nav.models' },
+      { id: 'workspace', icon: FolderOpen, labelKey: 'nav.workspace' },
     ],
   },
   {

@@ -104,7 +104,8 @@ export {
     toolsApi,
     sessionApi,
     messagesApi,
-    uploadApi
+    uploadApi,
+    workspaceApi
 } from '@xyxandwxx/api-gateway';
 
 // 重新导出数据类型

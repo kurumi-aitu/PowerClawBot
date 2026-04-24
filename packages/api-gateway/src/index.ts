@@ -47,8 +47,13 @@ export {
     toolsApi,
     sessionApi,
     messagesApi,
-    uploadApi
+    uploadApi,
+    workspaceApi
 } from './api/index.js';
+
+export type {
+    FileItem
+} from './api/workspace.js';
 
 // Config
 export {

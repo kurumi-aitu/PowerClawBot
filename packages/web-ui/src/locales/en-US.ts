@@ -37,6 +37,7 @@ export default {
         knowledge: 'Knowledge',
         logs: 'Logs',
         useragentmapping: 'User-Agent Mapping',
+        workspace: 'Workspace',
         settings: 'Settings'
     },
     chat: {
@@ -351,6 +352,23 @@ export default {
         tag_filter: 'Filter by Tags',
         all_knowledge: 'All Knowledge',
         clear_filters: 'Clear Filters'
+    },
+    workspace: {
+        title: 'Workspace',
+        fileTree: 'File List',
+        preview: 'File Preview',
+        noSession: 'No active session or workspace directory',
+        emptyDir: 'Workspace directory is empty',
+        selectFileHint: 'Select a file from the left to preview',
+        fileSize: 'File Size',
+        modifiedAt: 'Modified At',
+        download: 'Download File',
+        downloadSuccess: 'Download successful',
+        downloadFailed: 'Download failed',
+        loadFailed: 'Failed to load workspace directory',
+        loadFilesFailed: 'Failed to load file list',
+        readFailed: 'Failed to read file',
+        loadImageFailed: 'Failed to load image'
     },
     user: {
         admin: 'Admin',

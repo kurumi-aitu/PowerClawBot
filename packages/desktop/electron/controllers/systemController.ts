@@ -113,6 +113,93 @@ class SystemController extends BaseController {
         }
     }
 
+    /**
+     * 列出工作目录下的文件/目录
+     * @param dirPath 目录绝对路径
+     */
+    @RequestAttribute(SystemController.controllerName, 'listWorkspaceFiles')
+    public listWorkspaceFiles(dirPath: string): { name: string; isDirectory: boolean; size: number; mtime: number }[] {
+        if (!dirPath || !fs.existsSync(dirPath)) {
+            return [];
+        }
+
+        const entries = fs.readdirSync(dirPath, { withFileTypes: true });
+        const files = entries.map(entry => {
+            const entryPath = path.join(dirPath, entry.name);
+            const stat = fs.statSync(entryPath);
+            return {
+                name: entry.name,
+                isDirectory: entry.isDirectory(),
+                size: stat.size,
+                mtime: stat.mtime.getTime()
+            };
+        });
+
+        // 目录在前，文件在后，各自按名称排序
+        files.sort((a, b) => {
+            if (a.isDirectory === b.isDirectory) {
+                return a.name.localeCompare(b.name);
+            }
+            return a.isDirectory ? -1 : 1;
+        });
+
+        return files;
+    }
+
+    /**
+     * 读取工作区文件内容
+     * @param filePath 文件绝对路径
+     * @returns 文件内容（文本返回字符串，二进制返回 base64）
+     */
+    @RequestAttribute(SystemController.controllerName, 'readWorkspaceFile')
+    public readWorkspaceFile(filePath: string): { content: string; isBinary: boolean } {
+        if (!filePath || !fs.existsSync(filePath)) {
+            return { content: '', isBinary: false };
+        }
+
+        const stat = fs.statSync(filePath);
+        if (stat.isDirectory()) {
+            return { content: '', isBinary: false };
+        }
+
+        // 限制读取大小为 5MB
+        const MAX_SIZE = 5 * 1024 * 1024;
+        if (stat.size > MAX_SIZE) {
+            return { content: '', isBinary: false };
+        }
+
+        // 通过扩展名判断是否为二进制文件
+        const binaryExts = ['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.svg', '.webp', '.ico',
+            '.mp4', '.avi', '.mov', '.wmv', '.flv', '.mkv', '.webm',
+            '.mp3', '.wav', '.flac', '.aac', '.ogg', '.m4a', '.wma',
+            '.zip', '.rar', '.7z', '.tar', '.gz', '.bz2',
+            '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx',
+            '.exe', '.dll', '.so', '.dylib'];
+        const ext = path.extname(filePath).toLowerCase();
+        const isBinary = binaryExts.includes(ext);
+
+        if (isBinary) {
+            const data = fs.readFileSync(filePath);
+            return { content: data.toString('base64'), isBinary: true };
+        }
+
+        const content = fs.readFileSync(filePath, 'utf-8');
+        return { content, isBinary: false };
+    }
+
+    /**
+     * 使用系统默认程序打开文件
+     * @param filePath 文件绝对路径
+     */
+    @RequestAttribute(SystemController.controllerName, 'openFileWithSystem')
+    public openFileWithSystem(filePath: string): boolean {
+        if (!filePath || !fs.existsSync(filePath)) {
+            return false;
+        }
+        shell.openPath(filePath);
+        return true;
+    }
+
 }
 
 

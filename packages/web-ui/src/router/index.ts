@@ -86,6 +86,12 @@ const routes: RouteRecordRaw[] = [
         }
     },
     {
+        path: '/workspace',
+        name: 'Workspace',
+        component: () => import('../views/Workspace/index.vue'),
+        meta: { title: '当前会话工作目录', icon: 'Folder', requiresAuth: true }
+    },
+    {
         path: '/settings',
         name: 'Settings',
         component: () => import('../views/Settings/index.vue'),

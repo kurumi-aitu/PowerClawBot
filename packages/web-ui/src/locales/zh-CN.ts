@@ -37,6 +37,7 @@ export default {
         knowledge: '知识库管理',
         logs: '日志管理',
         useragentmapping: '用户Agent匹配',
+        workspace: '当前会话工作目录',
         settings: '设置'
     },
     chat: {
@@ -376,6 +377,23 @@ export default {
         tag_filter: '标签筛选',
         all_knowledge: '全部知识',
         clear_filters: '清除筛选'
+    },
+    workspace: {
+        title: '当前会话工作目录',
+        fileTree: '文件列表',
+        preview: '文件预览',
+        noSession: '暂无活动会话或工作目录',
+        emptyDir: '工作目录为空',
+        selectFileHint: '在左侧选择一个文件进行预览',
+        fileSize: '文件大小',
+        modifiedAt: '修改时间',
+        download: '下载文件',
+        downloadSuccess: '下载成功',
+        downloadFailed: '下载失败',
+        loadFailed: '加载工作目录失败',
+        loadFilesFailed: '加载文件列表失败',
+        readFailed: '读取文件失败',
+        loadImageFailed: '加载图片失败'
     },
     user: {
         admin: '管理员',
