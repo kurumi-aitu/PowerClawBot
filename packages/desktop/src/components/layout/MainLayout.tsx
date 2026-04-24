@@ -155,8 +155,9 @@ export default function MainLayout() {
         return <MCPToolsView />;
       case 'models':
         return <ModelsView />;
-      case 'workspace':
-        return <WorkspaceView />;
+      // Workspace 功能已移至聊天页面的侧边栏
+      // case 'workspace':
+      //   return <WorkspaceView />;
       default:
         return <ChatView />;
     }

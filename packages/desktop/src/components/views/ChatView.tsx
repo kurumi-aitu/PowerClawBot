@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useChat } from '@/context/ChatContext';
 import { useUser } from '@/context/UserContext';
 import { useT } from '@/context/LanguageContext';
-import { Sparkles, MessageCircle, AlertCircle } from 'lucide-react';
+import { Sparkles, MessageCircle, AlertCircle, FolderOpen } from 'lucide-react';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import type { HistoryMessage } from '@/services';
 import ChatInput from '../chat/ChatInput';
@@ -10,6 +10,7 @@ import MessageBubble from '../chat/MessageBubble';
 import AgentAvatar from '../chat/AgentAvatar';
 import AgentTabs from '../chat/AgentTabs';
 import SessionTabs from '../chat/SessionTabs';
+import WorkspaceSidebar from '../chat/WorkspaceSidebar';
 import { DocumentInfo, RunAgentInfo, RunAgentType, AgentGroup } from '@xyxandwxx/common';
 import { agentGroupsApi } from '@/services';
 
@@ -41,6 +42,7 @@ export default function ChatView() {
   const [isWaitingResponse, setIsWaitingResponse] = useState(false);
   const [isCreatingNewSession, setIsCreatingNewSession] = useState(false);
   const [agentGroups, setAgentGroups] = useState<AgentGroup[]>([]);
+  const [isWorkspaceSidebarOpen, setIsWorkspaceSidebarOpen] = useState(false);
 
   // 加载智能体组数据
   useEffect(() => {
@@ -501,6 +503,21 @@ export default function ChatView() {
           onMentionChange={setCurrentMention}
         />
       </div>
+
+      {/* 工作目录侧边栏切换按钮 */}
+      <button
+        onClick={() => setIsWorkspaceSidebarOpen(!isWorkspaceSidebarOpen)}
+        className="fixed right-6 top-1/2 -translate-y-1/2 z-40 w-12 h-12 rounded-full bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800/50 shadow-lg hover:shadow-xl transition-all flex items-center justify-center text-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:scale-110"
+        title={t('nav.workspace')}
+      >
+        <FolderOpen className="w-5 h-5" />
+      </button>
+
+      {/* 工作目录侧边栏 */}
+      <WorkspaceSidebar
+        isOpen={isWorkspaceSidebarOpen}
+        onClose={() => setIsWorkspaceSidebarOpen(false)}
+      />
     </div>
   );
 }

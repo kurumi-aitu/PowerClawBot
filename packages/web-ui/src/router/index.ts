@@ -85,12 +85,13 @@ const routes: RouteRecordRaw[] = [
             requiresAdmin: true  // 仅管理员可访问
         }
     },
-    {
-        path: '/workspace',
-        name: 'Workspace',
-        component: () => import('../views/Workspace/index.vue'),
-        meta: { title: '当前会话工作目录', icon: 'Folder', requiresAuth: true }
-    },
+    // Workspace 功能已移至聊天页面的侧边栏
+    // {
+    //     path: '/workspace',
+    //     name: 'Workspace',
+    //     component: () => import('../views/Workspace/index.vue'),
+    //     meta: { title: '当前会话工作目录', icon: 'Folder', requiresAuth: true }
+    // },
     {
         path: '/settings',
         name: 'Settings',

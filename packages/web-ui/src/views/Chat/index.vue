@@ -37,7 +37,18 @@
         @new-conversation="startNewConversation"
         @terminate="terminateConversation"
       />
+
+      <!-- 工作目录侧边栏切换按钮 -->
+      <button class="workspace-toggle-btn" @click="isWorkspaceSidebarOpen = !isWorkspaceSidebarOpen">
+        <el-icon><Folder /></el-icon>
+      </button>
     </div>
+
+    <!-- 工作目录侧边栏 -->
+    <WorkspaceSidebar
+      v-model:visible="isWorkspaceSidebarOpen"
+      :session-id="chatStore.sessionId"
+    />
   </div>
 </template>
 
@@ -51,6 +62,8 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import AgentList from './components/AgentList.vue';
 import MessageList from './components/MessageList.vue';
 import InputArea from './components/InputArea.vue';
+import WorkspaceSidebar from './components/WorkspaceSidebar.vue';
+import { Folder } from '@element-plus/icons-vue';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -61,6 +74,9 @@ const chatContainerRef = ref<HTMLElement | null>(null);
 
 // 当前选择的智能体（可以是 'group-chat' 或具体的 agent 名称）
 const selectedAgent = ref<string>('group-chat');
+
+// 工作目录侧边栏状态
+const isWorkspaceSidebarOpen = ref(false);
 
 // 左侧智能体列表宽度
 const sidebarWidth = ref(200);
@@ -360,5 +376,32 @@ const startNewConversation = async () => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  position: relative;
+}
+
+.workspace-toggle-btn {
+  position: fixed;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 99;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--el-border-color);
+  background-color: var(--el-bg-color);
+  color: var(--el-color-primary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+}
+
+.workspace-toggle-btn:hover {
+  background-color: var(--el-color-primary);
+  color: #fff;
+  transform: translateY(-50%) scale(1.1);
 }
 </style>
