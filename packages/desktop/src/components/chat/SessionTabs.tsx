@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Plus, X } from 'lucide-react';
 import { messagesApi } from '@/services';
+import { useChat } from '@/context/ChatContext';
 import type { WorkflowContextHistoryHeader } from '@xyxandwxx/common';
 
 interface SessionTabsProps {
@@ -10,6 +11,7 @@ interface SessionTabsProps {
 }
 
 export default function SessionTabs({ currentSessionId, onSelectSession, onCreateSession }: SessionTabsProps) {
+  const { sessionTitle } = useChat();
   const [openTabs, setOpenTabs] = useState<WorkflowContextHistoryHeader[]>([]);
   const [historySessions, setHistorySessions] = useState<WorkflowContextHistoryHeader[]>([]);
   const [showHistoryDropdown, setShowHistoryDropdown] = useState(false);
@@ -45,7 +47,8 @@ export default function SessionTabs({ currentSessionId, onSelectSession, onCreat
         setOpenTabs([{
           sessionId: currentSessionId,
           username: '',
-          timestamp: Date.now()
+          timestamp: Date.now(),
+          title: sessionTitle || undefined
         }]);
       }
     }
@@ -71,6 +74,21 @@ export default function SessionTabs({ currentSessionId, onSelectSession, onCreat
       loadHistorySessions();
     }
   }, [showHistoryDropdown]);
+
+  // 当 historySessions 加载完成后，更新已打开标签的标题
+  useEffect(() => {
+    if (historySessions.length === 0) return;
+
+    setOpenTabs(prev =>
+      prev.map(tab => {
+        const session = historySessions.find(s => s.sessionId === tab.sessionId);
+        if (session && (!tab.title || tab.title !== session.title)) {
+          return { ...tab, ...session };
+        }
+        return tab;
+      })
+    );
+  }, [historySessions]);
 
   // 格式化时间
   const formatTime = (timestamp: number) => {
