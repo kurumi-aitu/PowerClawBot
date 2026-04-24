@@ -103,6 +103,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [hasMoreMessages, setHasMoreMessages] = useState<Record<string, boolean>>({});
   const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
 
+  // 记录每个 agent 的消息边界时间戳，用于加载更多和内存管理
+  const messageBoundariesRef = useRef<Record<string, {
+    oldestTimestamp?: number;
+    newestTimestamp?: number;
+    loadCount: number; // 记录已加载的批次数量
+  }>>({});
+
   // Refs
   const transportRef = useRef<WebSocketTransport | null>(null);
   const isAuthenticatedRef = useRef(false);
@@ -190,6 +197,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     currentAssistantMessageStateRef.current = {};
     messageBatchTimersRef.current = {};
     messageBatchQueueRef.current = {};
+    messageBoundariesRef.current = {};
   }, []);
 
   // ------------------ WebSocket Transport 初始化 ------------------
@@ -596,6 +604,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     try {
       console.log('[Chat] 正在加载初始历史消息，会话ID:', currentSessionId);
 
+      // 不传 offset 和 beforeTimestamp，后端会默认返回最新的 messageLimit 条消息
       const response = await messagesApi.getMessages(currentSessionId, {
         limit: messageLimit
       });
@@ -604,7 +613,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         const { messages: historyMessages, agents: historyAgents, title: historyTitle, agentGroups: historyAgentGroups } = response.data;
         clearMessages();
         setSessionTitle(historyTitle || '');
-        console.log('[Chat] 历史消息智能体组:', historyAgentGroups);
+        console.log('[Chat] 历史消息:', historyMessages);
         setSessionAgentGroups(historyAgentGroups || []);
 
         for (const msg of historyMessages) {
@@ -911,6 +920,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     try {
       let earliestTimestamp: number | undefined;
+      const targetAgent = agent || '__global__';
+
+      // 获取当前最早的时间戳
       if (agent) {
         const agentMessages = messages[agent];
         if (agentMessages && agentMessages.length > 0) {
@@ -943,8 +955,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           setSessionAgentGroups(moreAgentGroups);
         }
 
+        // 更新消息并实现内存限制
         setMessages(prev => {
           const updated = { ...prev };
+
+          // 添加新消息到头部
           for (const msg of newMessages) {
             const agentName = msg.agent || 'main';
             if (!updated[agentName]) {
@@ -952,6 +967,34 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             }
             updated[agentName] = [msg, ...updated[agentName]];
           }
+
+          // 实现内存限制：保留最多 2 * messageLimit 条消息
+          for (const agentName in updated) {
+            const agentMessages = updated[agentName];
+
+            // 初始化边界记录
+            if (!messageBoundariesRef.current[agentName]) {
+              messageBoundariesRef.current[agentName] = { loadCount: 0 };
+            }
+
+            // 更新加载计数
+            const boundary = messageBoundariesRef.current[agentName];
+            boundary.loadCount++;
+
+            // 如果消息数超过 2 倍 messageLimit，删除最新的消息
+            if (agentMessages.length > 2 * messageLimit) {
+              const excessCount = agentMessages.length - 2 * messageLimit;
+              updated[agentName] = agentMessages.slice(0, -excessCount);
+              console.log(`[Chat] Trimmed ${excessCount} newest messages from ${agentName}, keeping ${updated[agentName].length}`);
+            }
+
+            // 更新边界时间戳
+            if (updated[agentName].length > 0) {
+              boundary.oldestTimestamp = updated[agentName][0].timestamp;
+              boundary.newestTimestamp = updated[agentName][updated[agentName].length - 1].timestamp;
+            }
+          }
+
           return updated;
         });
 
@@ -966,11 +1009,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           }
         }
 
-        if (agent) {
-          setHasMoreMessages(prev => ({ ...prev, [agent]: pagination.hasMore }));
-        } else {
-          setHasMoreMessages(prev => ({ ...prev, '__global__': pagination.hasMore }));
-        }
+        setHasMoreMessages(prev => ({ ...prev, [targetAgent]: pagination.hasMore }));
 
         console.log(`[Chat] Loaded ${newMessages.length} more messages, hasMore: ${pagination.hasMore}`);
         return true;

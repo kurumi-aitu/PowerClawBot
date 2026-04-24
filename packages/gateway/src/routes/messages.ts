@@ -238,10 +238,25 @@ router.get('/:sessionId', authenticateToken, [
         }
 
         const total = allMessages.length;
-        const paginatedMessages = allMessages.slice(offset, offset + limit);
-        const hasMore = total > offset + paginatedMessages.length;
 
-        logger?.info(`[MessagesRoute] Retrieved ${paginatedMessages.length} messages for session ${sessionId} (total: ${total}, offset: ${offset}, limit: ${limit})`);
+        // 如果没有指定 offset 和 beforeTimestamp，默认返回最新的消息
+        let paginatedMessages: HistoryMessage[];
+        let hasMore: boolean;
+        let actualOffset: number;
+
+        if (offset === 0 && beforeTimestamp === undefined) {
+            // 默认情况：返回最新的 limit 条消息
+            actualOffset = Math.max(0, total - limit);
+            paginatedMessages = allMessages.slice(actualOffset);
+            hasMore = actualOffset > 0; // 如果 offset > 0，说明还有更早的消息
+        } else {
+            // 明确指定了 offset 或使用 beforeTimestamp 滚动加载
+            actualOffset = offset;
+            paginatedMessages = allMessages.slice(offset, offset + limit);
+            hasMore = total > offset + paginatedMessages.length;
+        }
+
+        logger?.info(`[MessagesRoute] Retrieved ${paginatedMessages.length} messages for session ${sessionId} (total: ${total}, offset: ${actualOffset}, limit: ${limit})`);
 
         res.json({
             success: true,
@@ -253,7 +268,7 @@ router.get('/:sessionId', authenticateToken, [
                 pagination: {
                     total: total,
                     limit: limit,
-                    offset: offset,
+                    offset: actualOffset,
                     hasMore: hasMore
                 }
             }

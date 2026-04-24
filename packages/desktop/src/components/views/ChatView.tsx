@@ -30,6 +30,9 @@ export default function ChatView() {
     currentMention,
     setCurrentMention,
     sessionAgentGroups,
+    loadMoreMessages,
+    isLoadingMore,
+    hasMoreMessages,
   } = useChat();
   const { user } = useUser();
   const t = useT();
@@ -139,10 +142,41 @@ export default function ChatView() {
     return uniqueMsgs;
   }, [messages, currentAgent, currentGroup]);
 
-  // 自动滚动到底部
+  // 自动滚动到底部（仅在新消息到达时）
+  const prevMessageCountRef = useRef(0);
+  const isLoadingMoreRef = useRef(false);
+  const lastScrollHeightRef = useRef(0);
+  const userHasScrolledUpRef = useRef(false);
+
   useEffect(() => {
     if (messagesContainerRef.current) {
-      messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+      const container = messagesContainerRef.current;
+      const currentCount = displayMessages.length;
+      const prevCount = prevMessageCountRef.current;
+
+      // 如果正在加载更多（往上加载历史消息），保持滚动位置
+      if (isLoadingMoreRef.current) {
+        const newScrollHeight = container.scrollHeight;
+        const scrollDiff = newScrollHeight - lastScrollHeightRef.current;
+        container.scrollTop += scrollDiff;
+        isLoadingMoreRef.current = false;
+        prevMessageCountRef.current = currentCount;
+        return;
+      }
+
+      // 检查用户是否向上滚动（距离底部超过100px）
+      const isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 100;
+
+      // 只有当消息总数增加，且用户在底部附近时，才自动滚动到底部
+      if (currentCount > prevCount && (isNearBottom || !userHasScrolledUpRef.current)) {
+        container.scrollTop = container.scrollHeight;
+        userHasScrolledUpRef.current = false;
+      } else if (currentCount > prevCount) {
+        // 用户已向上滚动，新消息到达时不自动滚动
+        userHasScrolledUpRef.current = true;
+      }
+
+      prevMessageCountRef.current = currentCount;
     }
   }, [displayMessages]);
 
@@ -152,6 +186,33 @@ export default function ChatView() {
       setIsWaitingResponse(false);
     }
   }, [isLoading]);
+
+  // 处理滚动事件，实现加载更多历史消息
+  const handleScroll = async (e: React.UIEvent<HTMLDivElement>) => {
+    const container = e.currentTarget;
+    const scrollTop = container.scrollTop;
+    const scrollThreshold = 200; // 距离顶部200px时触发加载
+
+    // 获取当前上下文的 agent key
+    const agentKey = currentAgent === 'group-chat' ? '__global__' : currentAgent;
+    const hasMoreOlder = hasMoreMessages[agentKey] !== false; // 默认 true，除非明确设置为 false
+
+    // 向上滚动：加载更早的历史消息
+    if (scrollTop < scrollThreshold && !isLoadingMore && hasMoreOlder) {
+      console.log('[ChatView] Triggering load more older messages');
+
+      // 记录加载前的滚动高度
+      lastScrollHeightRef.current = container.scrollHeight;
+      isLoadingMoreRef.current = true;
+
+      // 调用加载更多消息
+      const success = await loadMoreMessages(currentAgent === 'group-chat' ? undefined : currentAgent);
+
+      if (!success) {
+        isLoadingMoreRef.current = false;
+      }
+    }
+  };
 
   const handleSend = async (
     message: string,
@@ -323,6 +384,7 @@ export default function ChatView() {
       <div
         ref={messagesContainerRef}
         className="flex-1 overflow-y-auto px-6 py-6 custom-scrollbar"
+        onScroll={handleScroll}
       >
         {/* 智能体选项卡 - 悬浮在顶部 */}
         <div className="sticky top-0 z-10 -mx-6">
@@ -335,6 +397,16 @@ export default function ChatView() {
         </div>
         {hasMessages ? (
           <div className="space-y-4">
+            {/* 加载更多指示器 */}
+            {isLoadingMore && (
+              <div className="flex justify-center py-3">
+                <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800 px-3 py-1.5 rounded-full">
+                  <div className="w-3 h-3 border-2 border-zinc-400 dark:border-zinc-500 border-t-transparent rounded-full animate-spin" />
+                  <span>{t('chat.loadingMore') || '加载历史消息...'}</span>
+                </div>
+              </div>
+            )}
+
             {displayMessages.map((msg, index) => {
               const position = getMessagePosition(msg);
               const centered = isCenteredMessage(msg);
