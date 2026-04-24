@@ -5,7 +5,8 @@ import { WebSocketTransport } from '@xyxandwxx/transport';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import { getWebSocketConfig, type Agent, type HistoryMessage, type SessionOverview } from '@xyxandwxx/api-gateway';
 import { messagesApi } from '@/api/index.js';
-import type { DocumentInfo, UserMessage } from '@xyxandwxx/common';
+import type { DocumentInfo, UserMessage, RunAgentInfo } from '@xyxandwxx/common';
+import { RunAgentType } from '@xyxandwxx/common';
 
 // ==================== 类型定义 ====================
 
@@ -676,8 +677,10 @@ export const useChatStore = defineStore('chat', () => {
      * @param documents 附加文档列表
      * @param targetAgent 目标智能体名称，如果未指定则使用默认智能体
      */
-    const sendMessage = async (content: string, documents: DocumentInfo[] = [], targetAgent?: string) => {
-        const agent = targetAgent || getDefaultAgent();
+    const sendMessage = async (content: string, documents: DocumentInfo[] = [], targetAgent?: string | RunAgentInfo) => {
+        const agentName = typeof targetAgent === 'string'
+            ? targetAgent
+            : targetAgent?.name || getDefaultAgent();
         if (!isConnected.value || !isAuthenticated) {
             console.error('[Chat] Not connected or not authenticated');
             connectionError.value = '未连接或未认证，请先登录';
@@ -694,19 +697,19 @@ export const useChatStore = defineStore('chat', () => {
                 id: `${sessionId.value}-${Date.now()}`,
                 role: MessageRole.User,
                 content: content.trim(),
-                agent: agent,
+                agent: agentName,
                 timestamp: Date.now()
             };
             addMessage(userMessage);
 
             // 确保该 agent 已添加到列表中
-            addAgent({ name: agent, description: '' });
+            addAgent({ name: agentName, description: '' });
 
             // 设置加载状态
             isLoading.value = true;
-            currentAgent.value = agent;
+            currentAgent.value = agentName;
 
-            await transport!.request('messageChannel/fromWebUserMessage', [content.trim(), agent, documents]);
+            await transport!.request('messageChannel/fromWebUserMessage', [content.trim(), targetAgent || getDefaultAgent(), documents]);
 
             // console.log('[Chat] Message sent successfully to agent:', agent);
         } catch (error) {
@@ -719,7 +722,7 @@ export const useChatStore = defineStore('chat', () => {
                 id: `${sessionId.value}-${Date.now()}`,
                 role: MessageRole.Error,
                 content: '发送消息失败: ' + (error as Error).message,
-                agent: agent,
+                agent: agentName,
                 timestamp: Date.now()
             });
         }

@@ -116,7 +116,8 @@ const hasAgentBinding = computed(() => {
  * 监听认证错误码，自动跳转到登录页
  */
 import { watch } from 'vue';
-import type { DocumentInfo } from '@xyxandwxx/common';
+import type { DocumentInfo, RunAgentInfo } from '@xyxandwxx/common';
+import { RunAgentType } from '@xyxandwxx/common';
 
 watch(() => chatStore.authErrorCode, (code) => {
   if (code === 'TOKEN_EXPIRED' || code === 'TOKEN_INVALID' || code === 'TOKEN_MISSING') {
@@ -198,7 +199,7 @@ const handleSwitchSession = async (targetSessionId: string) => {
  * 单 agent 模式发送到当前选中的 agent
  * 入口智能体模式发送到绑定的智能体
  */
-const sendMessage = (content: string, documents: DocumentInfo[] = []) => {
+const sendMessage = (content: string, documents: DocumentInfo[] = [], mention?: { type: 'agent' | 'group'; name: string }) => {
   if (!chatStore.isConnected) {
     ElMessage.warning(t('chat.not_connected'));
     return;
@@ -211,9 +212,15 @@ const sendMessage = (content: string, documents: DocumentInfo[] = []) => {
   }
 
   // 确定目标智能体
-  let targetAgent: string;
+  let targetAgent: string | RunAgentInfo;
 
-  if (isGroupChat.value) {
+  if (mention) {
+    // @ 提及优先
+    targetAgent = {
+      name: mention.name,
+      type: mention.type === 'group' ? RunAgentType.Group : RunAgentType.Agent
+    };
+  } else if (isGroupChat.value) {
     // 群聊模式：使用用户绑定的智能体
     targetAgent = entryAgent.value || 'main';
   } else if (selectedAgent.value === 'entry-agent') {

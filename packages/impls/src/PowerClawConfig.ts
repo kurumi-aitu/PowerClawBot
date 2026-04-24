@@ -109,6 +109,13 @@ export class PowerClawConfig implements IPowerClawConfig {
         if(this.knowledgeRagConfig.uploadDir === undefined) {
             this.knowledgeRagConfig.uploadDir = path.join(this.rootDir, 'knowledge', 'uploads');
         }
+
+        // 如果配置未从文件加载，则保存一份默认配置
+        if(!this.isLoaded) {
+            const defaultConfigPath = path.join(this.rootDir, 'config.json');
+            fs.writeFileSync(defaultConfigPath, JSON.stringify(this, null, 2), 'utf8');
+            this.isLoaded = true;
+        }
     }
 
     /**
