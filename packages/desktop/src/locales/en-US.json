@@ -33,7 +33,8 @@
     "creating": "Creating...",
     "createSuccess": "Created successfully",
     "createFailed": "Failed to create",
-    "no_data": "No data"
+    "no_data": "No data",
+    "back": "Back"
   },
   "auth": {
     "welcomeTitle": "Welcome to PowerClawBot",

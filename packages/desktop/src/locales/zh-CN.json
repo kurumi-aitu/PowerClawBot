@@ -33,7 +33,8 @@
     "creating": "创建中...",
     "createSuccess": "创建成功",
     "createFailed": "创建失败",
-    "no_data": "暂无数据"
+    "no_data": "暂无数据",
+    "back": "返回"
   },
   "auth": {
     "welcomeTitle": "欢迎使用 PowerClawBot",
