@@ -1,13 +1,14 @@
-import { agentManagerId, envManagerId, IAgent, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId, knowledgeManagerId, IKnowledgeManager, ToolCallContext } from "@xyxandwxx/common";
+import { agentManagerId, envManagerId, IAgent, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId, knowledgeManagerId, IKnowledgeManager, ToolCallContext, pageRouterManagerId, IPageRouterManager } from "@xyxandwxx/common";
 import { McpManager } from '@xyxandwxx/mcps';
 import fs from "node:fs/promises";
 import path from "node:path";
 import { ILogger, loggerId, IPowerClawConfig, powerClawConfigId, IToolsLibrary, ITools } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 import { Tool } from "./Tool.js";
-import { FileOperatorToolLibrary } from "../innerTools/FileOperatorToolLibrary";
-import { AgentAndSkillsManagerLibrary } from "../innerTools/AgentAndSkillsManagerLibrary";
-import { EnvManagerToolLibrary } from "../innerTools/EnvManagerToolLibrary";
+import { FileOperatorToolLibrary } from "../innerTools/FileOperatorToolLibrary.js";
+import { AgentAndSkillsManagerLibrary } from "../innerTools/AgentAndSkillsManagerLibrary.js";
+import { EnvManagerToolLibrary } from "../innerTools/EnvManagerToolLibrary.js";
+import { StaticPageManagerLibrary } from "../innerTools/StaticPageManagerLibrary.js";
 
 /**
  * 工具库实现
@@ -113,6 +114,12 @@ export class ToolsManager implements IToolsManager {
     private knowledgeManager: IKnowledgeManager | undefined;
 
     /**
+     * 页面路由管理器
+     */
+    @autoWired(pageRouterManagerId)
+    private pageRouterManager: IPageRouterManager | undefined;
+
+    /**
      * 操作锁
      */
     private operationLock: Promise<void> | undefined = Promise.resolve();
@@ -141,6 +148,10 @@ export class ToolsManager implements IToolsManager {
             // 赋值特殊工具到字段中，不放入 tools 数组
             this.agentAndSkillsLib = new AgentAndSkillsManagerLibrary(this.skillManager!, this.agentManager!, this.knowledgeManager!, this, this.logger!);
             this.tools.push(...this.agentAndSkillsLib.tools);
+
+            // 加载静态页面管理工具库
+            this.addToolLibrary(new StaticPageManagerLibrary(this.pageRouterManager!));
+
             // 加载其他工具库
             const toolsDir = path.join(this.config!.rootDir, 'tools');
             const dirExists = await fs.access(toolsDir).then(() => true).catch(() => false);

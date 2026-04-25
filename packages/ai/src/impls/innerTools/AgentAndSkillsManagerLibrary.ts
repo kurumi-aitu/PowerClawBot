@@ -1,40 +1,11 @@
-import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext, 
-    ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, 
-    IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger, ToolCallContext, 
+import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext,
+    ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager,
+    IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger, ToolCallContext,
     fakeAgentToAsk, WorkflowAction } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { regenerateQueries } from "../utils/index.js";
-
-
-/**
- * 代理和技能管理工具
- */
-class AgentAndSkillsTool implements ITools {
-    public name: string;
-    public describe: string;
-    public params: IParamInfo[];
-    public toolLibrary: IToolsLibrary;
-    private handler: (context: ToolCallContext, args: Record<string, any>) => Promise<any>;
-
-    constructor(
-        name: string,
-        describe: string,
-        params: IParamInfo[],
-        toolLibrary: IToolsLibrary,
-        handler: (context: ToolCallContext, args: Record<string, any>) => Promise<any>
-    ) {
-        this.name = name;
-        this.describe = describe;
-        this.params = params;
-        this.toolLibrary = toolLibrary;
-        this.handler = handler;
-    }
-
-    async execute(context: ToolCallContext, args: Record<string, any>): Promise<any> {
-        return this.handler(context, args);
-    }
-}
+import { SimpleTool } from './datastructs/index.js';
 
 export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
     /**
@@ -121,7 +92,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
     private initializeSpecialTools() {
         return {
             // 运行代理工具
-            runAgent: new AgentAndSkillsTool(
+            runAgent: new SimpleTool(
                 "runAgent",
                 "根据智能体名称运行智能体代理，指定一个智能体代理来完成指定任务，返回智能体的回复",
                 [
@@ -148,10 +119,10 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 }
             ),
 
-            
+
 
             // 加载技能工具
-            loadSkill: new AgentAndSkillsTool(
+            loadSkill: new SimpleTool(
                 "loadSkill",
                 "根据技能名称加载技能到当前上下文，使技能可用",
                 [
@@ -172,7 +143,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     return { success: true, message: `技能加载成功: ${skillName}` };
                 }
             ),
-            unloadSkill : new AgentAndSkillsTool(
+            unloadSkill : new SimpleTool(
                 "unloadSkill",
                 "卸载当前上下文中的技能，使技能不可用",
                 [],
@@ -186,7 +157,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 }
             ),
             // 加载技能资源工具
-            loadSkillResource: new AgentAndSkillsTool(
+            loadSkillResource: new SimpleTool(
                 "loadSkillResource",
                 "加载当前技能的资源文件内容",
                 [
@@ -206,7 +177,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
             ),
 
             // 加载技能脚本工具
-            loadSkillScript: new AgentAndSkillsTool(
+            loadSkillScript: new SimpleTool(
                 "loadSkillScript",
                 "加载当前技能的脚本文件内容",
                 [
@@ -226,7 +197,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
             ),
 
             // 加载智能体记忆缓存工具
-            loadAgentMemory: new AgentAndSkillsTool(
+            loadAgentMemory: new SimpleTool(
                 "loadAgentMemory",
                 "加载当前智能体的记忆缓存内容",
                 [],
@@ -238,7 +209,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
             ),
 
             // 加载智能体知识库工具
-            loadAgentKnowledge: new AgentAndSkillsTool(
+            loadAgentKnowledge: new SimpleTool(
                 "loadAgentKnowledge",
                 "根据查询内容加载当前智能体可访问的知识库内容",
                 [
@@ -309,7 +280,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
 5. 尽量保留原文，不要改写
 `,
 `
-# 知识内容如下: 
+# 知识内容如下:
 ${slicesForAnalysis}
 
 主要任务 : 帮我提取出与查询的主题 \`${query}\` 相关的知识内容，剔除无关的消息。
@@ -327,7 +298,7 @@ ${slicesForAnalysis}
             ),
 
             // 保存智能体记忆缓存工具
-            saveToMemory: new AgentAndSkillsTool(
+            saveToMemory: new SimpleTool(
                 "saveToMemory",
                 "将需要记忆的内容保存到本地记忆文件中，正文会单独存储，记忆文件作为索引目录,记忆数量不能超过1000条索引，超出的需要覆盖原先的，所以index参数不要大于1000",
                 [
@@ -349,7 +320,7 @@ ${slicesForAnalysis}
             ),
 
             // 加载智能体记忆缓存索引工具
-            loadMemoryIndex: new AgentAndSkillsTool(
+            loadMemoryIndex: new SimpleTool(
                 "loadMemoryIndex",
                 "读取指定索引的记忆内容",
                 [
@@ -376,7 +347,7 @@ ${slicesForAnalysis}
      */
     private initializeTools(): ITools[] {
         return [
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "askUserQuestion",
                 "询问用户一些问题，等待用户根据问题提供反馈",
                 [
@@ -398,7 +369,7 @@ ${slicesForAnalysis}
                 }
             ),
             // 创建技能工具
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "createSkill",
                 "创建一个新的技能(Skill)，需要提供技能名称、描述和提示词等必要信息",
                 [
@@ -470,54 +441,8 @@ ${slicesForAnalysis}
                 }
             ),
 
-            // new AgentAndSkillsTool(
-            //     "appendToSkill",
-            //     "给指定技能追加脚本、资源等内容",
-            //     [
-            //         { name: "skillName", type: "string", description: "技能名称，唯一标识符,只能包含中文（路径允许的中文）、字母、数字、下划线和横线", required: true },
-            //         { name: "name", type: "string", description: "文件名称", required: true },
-            //         { name: "type", type: "string", description: "要追加的内容，可以是脚本、资源等", required: true, enum: ["script", "resource"] },
-            //         { name: "content", type: "string", description: "要追加的内容，可以是脚本内容、资源内容等", required: true }
-            //     ],
-            //     this,
-            //     async (context: ToolCallContext, args: Record<string, any>) => {
-            //         const skillName = args["skillName"]?.trim();
-            //         const name = args["name"]?.trim();
-            //         const type = args["type"]?.trim();
-            //         const content = args["content"]?.trim();
-
-            //         // 内容检测：必填字段验证
-            //         if (!skillName) {
-            //             throw new Error("技能名称(skillName)不能为空");
-            //         }
-            //         if (!name) {
-            //             throw new Error("文件名称(name)不能为空");
-            //         }
-            //         if (!type) {
-            //             throw new Error("要追加的内容(type)不能为空");
-            //         }
-            //         if (!content) {
-            //             throw new Error("要追加的内容(content)不能为空");
-            //         }
-
-            //         // 检查技能是否存在
-            //         const existingSkill = await this.skillManager.getSkill(skillName);
-            //         if (!existingSkill) {
-            //             throw new Error(`技能 '${skillName}' 不存在`);
-            //         }
-                    
-            //         if(type === "script") {
-            //             existingSkill.loadScript(path.join(existingSkill.rootDir, 'scripts', name));
-            //         } else if(type === "resource") {
-            //             existingSkill.loadResource(path.join(existingSkill.rootDir, 'resources', name));
-            //         } else {
-            //             throw new Error(`未知的内容类型 '${type}'`);
-            //         }
-            //     }
-            // ),
-
             // 创建智能体工具
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "createAgent",
                 "创建一个新的智能体(Agent)，需要提供智能体名称、描述和系统提示词等必要信息",
                 [
@@ -604,7 +529,7 @@ ${slicesForAnalysis}
             ),
 
             // 查看所有可用工具列表
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "listAvailableTools",
                 "查看当前系统中所有可用的工具，返回工具名称和描述的列表.",
                 [],
@@ -624,7 +549,7 @@ ${slicesForAnalysis}
             ),
 
             // 查看所有可用技能列表
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "listAvailableSkills",
                 "查看当前系统中所有可用的技能，返回技能名称和描述的列表",
                 [],
@@ -644,7 +569,7 @@ ${slicesForAnalysis}
             ),
 
             // 查看所有知识库列表
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "listAvailableKnowledges",
                 "查看当前系统中所有可用的知识库，返回知识库的描述和标签列表",
                 [],
@@ -666,7 +591,7 @@ ${slicesForAnalysis}
             ),
 
             // 查看所有可用智能体列表
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "listAvailableAgents",
                 "查看当前系统中所有可用的智能体，返回智能体名称和描述的列表",
                 [],
@@ -685,7 +610,7 @@ ${slicesForAnalysis}
                     };
                 }
             ),
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "getAgentInfo",
                 "获取智能体的详细信息",
                 [
@@ -701,14 +626,14 @@ ${slicesForAnalysis}
                     };
                 }
             ),
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "modifyAgent",
                 "修改智能体的信息，根据name获取智能体并修改其他字段",
                 [
                     { name: "name", type: "string", description: "要修改的智能体名称", required: true },
                     { name: "describe", type: "string", description: "智能体描述", required: true },
                     { name: "systemPrompt", type: "string", description: "系统提示词", required: true },
-                    { name: "icon", type: "string", description: "智能体图标", required: true }, 
+                    { name: "icon", type: "string", description: "智能体图标", required: true },
                     { name: "tools", type: "array", description: "智能体可调用的工具名称列表", required: false },
                     { name: "skills", type: "array", description: "智能体可使用的技能名称列表", required: false },
                     { name: "subAgents", type: "array", description: "智能体可调用的子智能体名称列表", required: false },
@@ -768,7 +693,7 @@ ${slicesForAnalysis}
             ),
 
             // 修改技能工具
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "modifySkill",
                 "修改技能的信息，根据name获取技能并修改其他字段",
                 [
@@ -815,7 +740,7 @@ ${slicesForAnalysis}
             ),
 
             // 给指定 skill 添加脚本文件
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "addSkillScript",
                 "给指定技能添加脚本文件，会保存在技能的 scripts 目录下",
                 [
@@ -867,7 +792,7 @@ ${slicesForAnalysis}
             ),
 
             // 给指定 skill 添加资源文件
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "addSkillResource",
                 "给指定技能添加资源文件，会保存在技能的 resources 目录下",
                 [
@@ -935,4 +860,3 @@ ${slicesForAnalysis}
     }
 
 }
-

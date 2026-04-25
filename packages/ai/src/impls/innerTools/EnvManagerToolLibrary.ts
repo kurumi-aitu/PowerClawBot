@@ -1,34 +1,6 @@
-import { IAgentBuildMessageContext, IParamInfo, IProcessEnvManager, ITools, IToolsLibrary, ToolCallContext } from "@xyxandwxx/common";
+import { IAgentBuildMessageContext, IProcessEnvManager, IToolsLibrary, ToolCallContext } from "@xyxandwxx/common";
 import * as os from "os";
-
-/**
- * 环境管理工具
- */
-class EnvManagerTool implements ITools {
-    public name: string;
-    public describe: string;
-    public params: IParamInfo[];
-    public toolLibrary: IToolsLibrary;
-    private handler: (context: ToolCallContext, args: Record<string, any>) => Promise<any>;
-
-    constructor(
-        name: string,
-        describe: string,
-        params: IParamInfo[],
-        toolLibrary: IToolsLibrary,
-        handler: (context: ToolCallContext, args: Record<string, any>) => Promise<any>
-    ) {
-        this.name = name;
-        this.describe = describe;
-        this.params = params;
-        this.toolLibrary = toolLibrary;
-        this.handler = handler;
-    }
-
-    async execute(context: ToolCallContext, args: Record<string, any>): Promise<any> {
-        return this.handler(context, args);
-    }
-}
+import { SimpleTool } from './datastructs/index.js';
 
 /**
  * 环境管理工具库
@@ -47,7 +19,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
     /**
      * 工具库工具列表
      */
-    public tools: ITools[];
+    public tools: SimpleTool[];
 
     constructor(private envManager: IProcessEnvManager) {
         this.tools = this.initializeTools();
@@ -56,10 +28,10 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
     /**
      * 初始化工具列表
      */
-    private initializeTools(): ITools[] {
+    private initializeTools(): SimpleTool[] {
         return [
             // 1. 运行Python命令工具
-            new EnvManagerTool(
+            new SimpleTool(
                 "runPythonCommand",
                 "在具有Python环境变量中运行Shell命令，自动设置Python环境变量,如果python版本不存在则会进行下载安装,如果不指定版本则使用默认安装的版本",
                 [
@@ -93,7 +65,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
             ),
 
             // 2. 运行Node.js命令工具
-            new EnvManagerTool(
+            new SimpleTool(
                 "runNodeCommand",
                 "在Node.js环境变量中运行Shell命令，自动设置Node.js环境变量,如果node版本不存在会进行下载安装,如果不指定版本则使用默认安装的版本",
                 [
@@ -127,7 +99,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
             ),
 
             // 3. 运行Shell命令工具（根据平台自动选择解释器）
-            new EnvManagerTool(
+            new SimpleTool(
                 "runBashCommand",
                 (() => {
                     const platform = os.platform();
@@ -166,7 +138,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
             ),
 
             // 4. 列出已安装的Python版本工具
-            new EnvManagerTool(
+            new SimpleTool(
                 "listInstalledPythonVersions",
                 "列出所有已安装的Python版本",
                 [],
@@ -184,7 +156,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
             ),
 
             // 5. 列出已安装的Node.js版本工具
-            new EnvManagerTool(
+            new SimpleTool(
                 "listInstalledNodeVersions",
                 "列出所有已安装的Node.js版本",
                 [],

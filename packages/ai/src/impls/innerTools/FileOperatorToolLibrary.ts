@@ -1,6 +1,7 @@
-import { ITools, IToolsLibrary, IParamInfo, ToolCallContext, IAgentBuildMessageContext } from "@xyxandwxx/common";
+import { IToolsLibrary, IParamInfo, ToolCallContext } from "@xyxandwxx/common";
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { SimpleTool } from './datastructs/index.js';
 
 /**
  * 路径处理通用函数
@@ -28,49 +29,8 @@ function resolvePath(context: ToolCallContext, inputPath: string): string {
 }
 
 /**
- * 文件操作工具
+ * 文件操作工具库
  */
-class FileOperatorTool implements ITools {
-    /**
-     * 工具名称
-     */
-    public name: string;
-    /**
-     * 工具描述
-     */
-    public describe: string;
-    /**
-     * 工具参数
-     */
-    public params: IParamInfo[];
-    /**
-     * 工具库
-     */
-    public toolLibrary: IToolsLibrary;
-    /**
-     * 工具执行函数
-     */
-    private handler: (context: ToolCallContext, args: Record<string, any>) => Promise<any>;
-
-    constructor(
-        name: string,
-        describe: string,
-        params: IParamInfo[],
-        toolLibrary: IToolsLibrary,
-        handler: (context: ToolCallContext, args: Record<string, any>) => Promise<any>
-    ) {
-        this.name = name;
-        this.describe = describe;
-        this.params = params;
-        this.toolLibrary = toolLibrary;
-        this.handler = handler;
-    }
-
-    async execute(context: ToolCallContext, args: Record<string, any>): Promise<any> {
-        return this.handler(context, args);
-    }
-}
-
 export class FileOperatorToolLibrary implements IToolsLibrary {
     /**
      * 工具库名称
@@ -85,7 +45,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
     /**
      * 工具库中的工具列表
      */
-    public tools: ITools[];
+    public tools: SimpleTool[];
 
     constructor() {
         this.tools = this.initializeTools();
@@ -94,10 +54,10 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
     /**
      * 初始化工具列表
      */
-    private initializeTools(): ITools[] {
+    private initializeTools(): SimpleTool[] {
         return [
             // 1. 创建文件工具
-            new FileOperatorTool(
+            new SimpleTool(
                 "createFile",
                 "创建文件，如果存在则覆盖，可以指定初始内容和编码",
                 [
@@ -123,7 +83,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
             ),
 
             // 2. 创建目录工具
-            new FileOperatorTool(
+            new SimpleTool(
                 "createDirectory",
                 "创建目录，支持递归创建父目录",
                 [
@@ -143,7 +103,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
             ),
 
             // 3. 删除文件工具
-            new FileOperatorTool(
+            new SimpleTool(
                 "deleteFile",
                 "删除指定的文件",
                 [
@@ -163,7 +123,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
             ),
 
             // 4. 删除目录工具
-            new FileOperatorTool(
+            new SimpleTool(
                 "deleteDirectory",
                 "删除指定的目录及其所有内容",
                 [
@@ -183,7 +143,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
             ),
 
             // 5. 判断路径是否存在工具
-            new FileOperatorTool(
+            new SimpleTool(
                 "pathExists",
                 "判断指定的文件或目录路径是否存在",
                 [
@@ -203,7 +163,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
             ),
 
             // 6. 写入内容到文件工具
-            new FileOperatorTool(
+            new SimpleTool(
                 "writeFile",
                 "写入内容到文件，可以指定编码",
                 [
@@ -227,7 +187,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
             ),
 
             // 7. 移动文件工具
-            new FileOperatorTool(
+            new SimpleTool(
                 "moveFile",
                 "将文件从路径A移动到路径B",
                 [
@@ -251,7 +211,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
             ),
 
             // 8. 复制文件工具
-            new FileOperatorTool(
+            new SimpleTool(
                 "copyFile",
                 "将文件从路径A复制到路径B",
                 [
@@ -274,7 +234,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                 }
             ),
 
-            new FileOperatorTool(
+            new SimpleTool(
                 "readFile",
                 "读取文件内容，可以指定编码",
                 [
@@ -290,7 +250,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     return { success: true, message: `文件读取成功: ${filePath}`, content };
                 }
             ),
-            new FileOperatorTool(
+            new SimpleTool(
                 "lsDir",
                 "列出目录下的所有文件和子目录",
                 [
@@ -319,4 +279,3 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
         return tool.execute(context, args);
     }
 }
-
