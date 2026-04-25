@@ -32,20 +32,20 @@ export interface IPageRouterManager {
      * 根据页面 ID 获取页面配置
      * @param pageId 页面 ID
      */
-    getPage(pageId: string): ICustomPageConfig | undefined;
+    getPage(pageId: string): Promise<ICustomPageConfig | undefined>;
 
     /**
      * 添加或更新页面（自动持久化到文件）
      * @param pageId 页面 ID
      * @param config 页面配置
      */
-    setPage(pageId: string, config: ICustomPageConfig): void;
+    setPage(pageId: string, config: ICustomPageConfig): Promise<ICustomPageConfig>;
 
     /**
      * 移除页面（自动持久化到文件）
      * @param pageId 页面 ID
      */
-    removePage(pageId: string): void;
+    removePage(pageId: string): Promise<void>;
 
     /**
      * 重新加载所有页面配置

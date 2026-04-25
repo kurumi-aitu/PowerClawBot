@@ -58,17 +58,18 @@ export class StaticPageManagerLibrary implements IToolsLibrary {
                         throw new Error("页面名称(name)不能为空");
                     }
 
-                    this.pageRouterManager.setPage(pageId, {
+                    // setPage 现在会自动生成 urlPath，并返回完整的 pageConfig
+                    const pageConfig = await this.pageRouterManager.setPage(pageId, {
                         name,
                         title,
                         dir,
-                        urlPath: `pages/${pageId}`
+                        urlPath: '' // 占位符，会被自动覆盖
                     });
 
                     return {
                         success: true,
-                        message: `静态页面 '${pageId}' 已添加/更新，访问地址: /${urlPath}`,
-                        page: { pageId, name, title, dir, urlPath }
+                        message: `静态页面 '${pageId}' 已添加/更新，访问地址: ${pageConfig.urlPath}`,
+                        page: { pageId, ...pageConfig }
                     };
                 }
             ),
@@ -88,7 +89,7 @@ export class StaticPageManagerLibrary implements IToolsLibrary {
                         throw new Error("页面ID(pageId)不能为空");
                     }
 
-                    const page = this.pageRouterManager.getPage(pageId);
+                    const page = await this.pageRouterManager.getPage(pageId);
                     if (!page) {
                         return {
                             success: false,
@@ -96,7 +97,7 @@ export class StaticPageManagerLibrary implements IToolsLibrary {
                         };
                     }
 
-                    this.pageRouterManager.removePage(pageId);
+                    await this.pageRouterManager.removePage(pageId);
 
                     return {
                         success: true,

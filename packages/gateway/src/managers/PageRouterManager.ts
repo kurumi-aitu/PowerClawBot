@@ -124,14 +124,14 @@ export class PageRouterManager implements IPageRouterManager {
     /**
      * 根据页面 ID 获取页面配置
      */
-    getPage(pageId: string): ICustomPageConfig | undefined {
+    async getPage(pageId: string): Promise<ICustomPageConfig | undefined> {
         return this.pages.get(pageId);
     }
 
     /**
      * 添加或更新页面（自动持久化到文件）
      */
-    setPage(pageId: string, config: ICustomPageConfig): void {
+    async setPage(pageId: string, config: ICustomPageConfig): Promise<ICustomPageConfig> {
         // 自动生成 urlPath：/pages/{pageId}
         const pageConfig: ICustomPageConfig = {
             ...config,
@@ -140,12 +140,13 @@ export class PageRouterManager implements IPageRouterManager {
         this.pages.set(pageId, pageConfig);
         this.savePages();
         this.logger?.info(`[PageRouterManager] Page '${pageId}' set: ${pageConfig.urlPath} -> ${pageConfig.dir}`);
+        return pageConfig;
     }
 
     /**
      * 移除页面（自动持久化到文件）
      */
-    removePage(pageId: string): void {
+    async removePage(pageId: string): Promise<void> {
         const removed = this.pages.delete(pageId);
         if (removed) {
             this.savePages();

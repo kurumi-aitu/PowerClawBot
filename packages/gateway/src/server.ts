@@ -59,14 +59,14 @@ export class GatewayServer {
      */
     private setupCustomPages(): void {
         // 统一前缀 /pages/:pageId，运行时动态查找对应目录
-        this.app.use('/pages/:pageId', (req, res, next) => {
+        this.app.use('/pages/:pageId', async (req, res, next) => {
             const pageId = req.params.pageId;
             this.logger?.debug(`[Gateway][CustomPage] ====== Request Start ======`);
             this.logger?.debug(`[Gateway][CustomPage] Request: ${req.method} ${req.originalUrl}`);
             this.logger?.debug(`[Gateway][CustomPage] pageId param: ${pageId}`);
             this.logger?.debug(`[Gateway][CustomPage] req.url (after mount strip): ${req.url}`);
 
-            const pageConfig = this.pageRouterManager.getPage(pageId);
+            const pageConfig = await this.pageRouterManager.getPage(pageId);
 
             if (!pageConfig) {
                 this.logger?.warn(`[Gateway][CustomPage] Page NOT found in manager: ${pageId}`);
@@ -108,9 +108,9 @@ export class GatewayServer {
         });
 
         // SPA fallback：如果静态文件没找到，返回 index.html
-        this.app.use('/pages/:pageId', (req, res, next) => {
+        this.app.use('/pages/:pageId', async (req, res, next) => {
             const pageId = req.params.pageId;
-            const pageConfig = this.pageRouterManager.getPage(pageId);
+            const pageConfig = await this.pageRouterManager.getPage(pageId);
 
             if (!pageConfig?.dir) {
                 return next();
