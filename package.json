@@ -10,6 +10,7 @@
     "build:deploy": "pnpm --filter @xyxandwxx/power-claw-web-ui build && pnpm --filter @xyxandwxx/power-claw-gateway build",
     "pack": "node scripts/pack-for-deploy.js",
     "publish:server": "node scripts/ssh_publish.js",
+    "publish:desktop": "node scripts/publish_desktop.js",
     "pack:simple": "pnpm build:deploy && echo '打包完成！将整个项目目录复制到服务器，然后运行: pnpm install --prod && npm start'",
     "start": "node packages/gateway/dist/index.js",
     "start:prod": "node packages/gateway/dist/index.js",
