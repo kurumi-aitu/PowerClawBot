@@ -113,7 +113,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                 [
                     { name: "command", type: "string", description: "要执行的Shell命令", required: true },
                     { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false },
-                    { name: "timeoutMs", type: "number", description: "超时时间（毫秒），默认30000，超出后强制终止并返回已收集的输出", required: false }
+                    { name: "timeoutMs", type: "number", description: "超时时间（毫秒），默认15000，超出后强制终止并返回已收集的输出, 超时时间不要设置太久，最好不要超时30秒", required: false }
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {

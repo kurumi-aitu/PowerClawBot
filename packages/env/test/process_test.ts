@@ -11,7 +11,7 @@ import { EnvProcess } from "@/EnvProcess"
         true,
         undefined,
         "C:\\Users\\Kurumi\\AppData\\Roaming\\.power-claw-bot\\workflow_contexts\\xieyx1777022790446\\workspace\\industrial-park-monitor",
-        120000
+        5000
     )
     console.log(result)
 })()

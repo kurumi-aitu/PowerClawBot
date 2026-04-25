@@ -1,9 +1,40 @@
-import { spawn } from 'child_process';
+import { spawn, execFileSync } from 'child_process';
 import * as os from "os";
 import iconv from 'iconv-lite';
 import { ShellExecResult } from "@xyxandwxx/common";
 
 export class EnvProcess {
+
+    /**
+     * 跨平台终止进程树
+     * Windows 使用 taskkill /T /F，Unix 使用进程组信号
+     */
+    private static killTree(pid: number, platform: string): void {
+        if (platform === 'win32') {
+            try {
+                execFileSync('taskkill', ['/pid', pid.toString(), '/t', '/f'], {
+                    windowsHide: true,
+                    stdio: 'ignore'
+                });
+            } catch {
+                try {
+                    process.kill(pid, 'SIGKILL');
+                } catch {
+                    // ignore
+                }
+            }
+        } else {
+            try {
+                process.kill(-pid, 'SIGKILL');
+            } catch {
+                try {
+                    process.kill(pid, 'SIGKILL');
+                } catch {
+                    // ignore
+                }
+            }
+        }
+    }
 
     /**
      * 运行Shell命令（支持超时自动终止）
@@ -79,8 +110,8 @@ export class EnvProcess {
 
         if (args && args.length > 0) {
             if (platform === 'win32' && shellExecutable.toLowerCase().includes('powershell')) {
-                // PowerShell: 使用 -Command 执行命令
-                spawnArgs.push('-Command', command, ...args);
+                // PowerShell: 使用 -NoProfile -NonInteractive -Command 执行命令，避免配置加载和交互挂起
+                spawnArgs.push('-NoProfile', '-NonInteractive', '-Command', command, ...args);
                 spawnCommand = shellExecutable;
             } else if (platform === 'win32' && shellExecutable.toLowerCase().includes('cmd')) {
                 // CMD: 使用 /c 执行命令
@@ -95,7 +126,7 @@ export class EnvProcess {
             }
         } else {
             if (platform === 'win32' && shellExecutable.toLowerCase().includes('powershell')) {
-                spawnArgs.push('-Command', command);
+                spawnArgs.push('-NoProfile', '-NonInteractive', '-Command', command);
                 spawnCommand = shellExecutable;
             } else if (platform === 'win32' && shellExecutable.toLowerCase().includes('cmd')) {
                 spawnArgs.push('/c', command);
@@ -109,41 +140,85 @@ export class EnvProcess {
         return new Promise((resolve, reject) => {
             const stdoutChunks: Buffer[] = [];
             const stderrChunks: Buffer[] = [];
+            let isSettled = false;
 
             const child = spawn(spawnCommand, spawnArgs, {
                 env,
                 cwd,
                 windowsHide: true,
                 shell: false,
+                // Unix 上创建新进程组，以便可以一次性 kill 整个进程树
+                detached: platform !== 'win32',
             });
 
             let killedByTimeout = false;
+            let forceSettleTimer: NodeJS.Timeout | null = null;
+
             const timeoutTimer = setTimeout(() => {
                 killedByTimeout = true;
-                // 尝试优雅终止，然后强制 kill
-                child.kill('SIGTERM');
-                setTimeout(() => {
-                    if (!child.killed) {
-                        child.kill('SIGKILL');
-                    }
-                }, 2000);
+                if (child.pid) {
+                    // 先尝试 SIGINT（模拟 Ctrl+C），给进程优雅退出的机会
+                    child.kill('SIGINT');
+                    // 500ms 后如果进程还在，强制杀进程树
+                    const forceKillTimer = setTimeout(() => {
+                        if (!child.killed && child.pid) {
+                            EnvProcess.killTree(child.pid, platform);
+                        }
+                    }, 500);
+                    // 兜底：无论 kill 是否成功，2 秒后强制 settle
+                    forceSettleTimer = setTimeout(() => {
+                        clearTimeout(forceKillTimer);
+                        if (isSettled) return;
+                        settle();
+                        const stdoutBuffer = Buffer.concat(stdoutChunks);
+                        const stderrBuffer = Buffer.concat(stderrChunks);
+                        let stdout = '';
+                        let stderr = '';
+                        if (needsIconvConversion) {
+                            stdout = iconv.decode(stdoutBuffer, iconvEncoding);
+                            stderr = iconv.decode(stderrBuffer, iconvEncoding);
+                        } else {
+                            stdout = stdoutBuffer.toString(encoding);
+                            stderr = stderrBuffer.toString(encoding);
+                        }
+                        resolve({ stdout, stderr, killed: true });
+                    }, 2000);
+                } else {
+                    child.kill('SIGKILL');
+                    // 强制销毁 stdio 流，帮助触发 close 事件
+                    child.stdout?.destroy();
+                    child.stderr?.destroy();
+                    child.stdin?.destroy();
+                    // 兜底：2 秒后强制 settle
+                    forceSettleTimer = setTimeout(() => {
+                        if (isSettled) return;
+                        settle();
+                        const stdoutBuffer = Buffer.concat(stdoutChunks);
+                        const stderrBuffer = Buffer.concat(stderrChunks);
+                        let stdout = '';
+                        let stderr = '';
+                        if (needsIconvConversion) {
+                            stdout = iconv.decode(stdoutBuffer, iconvEncoding);
+                            stderr = iconv.decode(stderrBuffer, iconvEncoding);
+                        } else {
+                            stdout = stdoutBuffer.toString(encoding);
+                            stderr = stderrBuffer.toString(encoding);
+                        }
+                        resolve({ stdout, stderr, killed: true });
+                    }, 2000);
+                }
             }, timeoutMs);
 
-            child.stdout?.on('data', (chunk: Buffer) => {
-                stdoutChunks.push(chunk);
-            });
-
-            child.stderr?.on('data', (chunk: Buffer) => {
-                stderrChunks.push(chunk);
-            });
-
-            child.on('error', (err) => {
+            const settle = () => {
+                if (isSettled) return;
+                isSettled = true;
                 clearTimeout(timeoutTimer);
-                reject(new Error(`Command failed: ${err.message}`));
-            });
+                if (forceSettleTimer) clearTimeout(forceSettleTimer);
+            };
 
-            child.on('close', (code, signal) => {
-                clearTimeout(timeoutTimer);
+            const handleFinish = (code: number | null, signal: NodeJS.Signals | null) => {
+                if (isSettled) return;
+                settle();
 
                 const stdoutBuffer = Buffer.concat(stdoutChunks);
                 const stderrBuffer = Buffer.concat(stderrChunks);
@@ -158,9 +233,6 @@ export class EnvProcess {
                     stdout = stdoutBuffer.toString(encoding);
                     stderr = stderrBuffer.toString(encoding);
                 }
-
-                // 合并输出：stdout + stderr
-                const output = (stdout + (stderr ? '\n' + stderr : '')).trim();
 
                 if (killedByTimeout) {
                     resolve({
@@ -181,6 +253,30 @@ export class EnvProcess {
                     stderr,
                     killed: false
                 });
+            };
+
+            child.stdout?.on('data', (chunk: Buffer) => {
+                stdoutChunks.push(chunk);
+            });
+
+            child.stderr?.on('data', (chunk: Buffer) => {
+                stderrChunks.push(chunk);
+            });
+
+            child.on('error', (err: Error) => {
+                settle();
+                reject(new Error(`Command failed: ${err.message}`));
+            });
+
+            // exit 在进程退出时触发，不等待 stdio 关闭
+            child.on('exit', (code: number | null, signal: NodeJS.Signals | null) => {
+                // 给 close 事件 100ms 缓冲时间，如果 close 不触发，用 exit settle
+                setTimeout(() => handleFinish(code, signal), 100);
+            });
+
+            // close 在 stdio 流关闭后触发（正常情况）
+            child.on('close', (code: number | null, signal: NodeJS.Signals | null) => {
+                handleFinish(code, signal);
             });
         });
     }
