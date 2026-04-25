@@ -395,7 +395,8 @@
     "deleteConfirm": "确定要删除此模型吗？",
     "deleteSuccess": "模型删除成功",
     "deleteFailed": "模型删除失败",
-    "cannotDeleteBuiltin": "内置模型不能删除"
+    "cannotDeleteBuiltin": "内置模型不能删除",
+    "availableModels": "可用模型列表"
   },
   "mcp": {
     "title": "MCP 工具链",

@@ -395,7 +395,8 @@
     "deleteConfirm": "Are you sure you want to delete this model?",
     "deleteSuccess": "Model deleted successfully",
     "deleteFailed": "Failed to delete model",
-    "cannotDeleteBuiltin": "Built-in models cannot be deleted"
+    "cannotDeleteBuiltin": "Built-in models cannot be deleted",
+    "availableModels": "Available Models"
   },
   "mcp": {
     "title": "MCP Toolchain",
