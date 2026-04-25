@@ -96,6 +96,7 @@
     "tokens": "Tokens",
     "session_duration": "会话持续时间",
     "started_at": "开始于",
+    "total": "总计",
     "prompt": "Prompt",
     "completion": "Completion",
     "agent_count": "智能体数量",

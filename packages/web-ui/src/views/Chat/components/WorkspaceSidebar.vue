@@ -61,11 +61,6 @@
       </template>
     </div>
 
-    <!-- 当前目录路径 -->
-    <div v-if="viewMode === 'tree' && workspaceDir" class="dir-path">
-      <el-icon><FolderOpened /></el-icon>
-      <span class="path-text" :title="workspaceDir">{{ workspaceDir }}</span>
-    </div>
 
     <!-- 内容区 -->
     <div class="sidebar-content">
@@ -140,7 +135,6 @@ import { ElMessage } from 'element-plus';
 import MarkdownIt from 'markdown-it';
 import {
   Folder,
-  FolderOpened,
   Refresh,
   Loading,
   InfoFilled,

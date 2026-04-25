@@ -96,6 +96,7 @@
     "tokens": "Tokens",
     "session_duration": "Session Duration",
     "started_at": "Started at",
+    "total": "Total",
     "prompt": "Prompt",
     "completion": "Completion",
     "agent_count": "Agent Count",

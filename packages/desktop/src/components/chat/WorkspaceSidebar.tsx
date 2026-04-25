@@ -427,12 +427,6 @@ export default function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarPr
         )}
       </div>
 
-      {/* 当前目录路径 */}
-      {viewMode === 'tree' && workspaceDir && (
-        <div className="px-4 py-2 text-xs text-zinc-500 dark:text-zinc-400 border-b border-zinc-200 dark:border-zinc-800/30 truncate shrink-0">
-          {workspaceDir}
-        </div>
-      )}
 
       {/* 内容区 */}
       <div className="flex-1 overflow-y-auto custom-scrollbar">

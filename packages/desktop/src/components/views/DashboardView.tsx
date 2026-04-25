@@ -570,19 +570,19 @@ export default function DashboardView() {
                     </div>
                     <div className="space-y-2">
                       <div className="flex justify-between text-xs">
-                        <span className="text-zinc-500 dark:text-zinc-500">Total</span>
+                        <span className="text-zinc-500 dark:text-zinc-500">{t('dashboard.total')}</span>
                         <span className="font-mono text-zinc-800 dark:text-zinc-200">
                           {formatNumber(ctx.tokenUsage.totalTokens)}
                         </span>
                       </div>
                       <div className="flex justify-between text-xs">
-                        <span className="text-zinc-500 dark:text-zinc-500">Prompt</span>
+                        <span className="text-zinc-500 dark:text-zinc-500">{t('dashboard.prompt')}</span>
                         <span className="font-mono text-blue-600 dark:text-blue-400">
                           {formatNumber(ctx.tokenUsage.promptTokens)}
                         </span>
                       </div>
                       <div className="flex justify-between text-xs">
-                        <span className="text-zinc-500 dark:text-zinc-500">Completion</span>
+                        <span className="text-zinc-500 dark:text-zinc-500">{t('dashboard.completion')}</span>
                         <span className="font-mono text-emerald-600 dark:text-emerald-400">
                           {formatNumber(ctx.tokenUsage.completionTokens)}
                         </span>
