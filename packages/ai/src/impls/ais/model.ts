@@ -484,6 +484,7 @@ const date = now.getDate();
 - **当前时间**: ${year}-${month}-${date}
 - [用户工作目录](${agentContext.workflowPromptContext!.workspaceDir}),存放多\`智能体\`共享内容,如有单独指定其他目录,则优先使用其他.
 - 用户默认昵称 : ${agentContext.workflowPromptContext?.username || ''}
+- 当前会话ID : ${agentContext.workflowPromptContext?.session?.sessionId || ''}
 ## 记忆索引
 ${memoryContent || '暂无'}
 `;
