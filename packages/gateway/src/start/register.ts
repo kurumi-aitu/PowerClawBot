@@ -21,7 +21,8 @@ import {
     commandMessageHandleId,
     agentMemorySystemId,
     sessionAgentRuntimeId,
-    messageMiddlewareId
+    messageMiddlewareId,
+    pageRouterManagerId
 } from '@xyxandwxx/common';
 import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
 import { AgentRuntime, MessageOrientedMiddleware, SessionRuntime } from "@xyxandwxx/execute";
@@ -30,6 +31,7 @@ import { EnvManager } from '@xyxandwxx/env';
 import { KnowledgeManager } from "@xyxandwxx/rag";
 import { TextEmbedding } from "@xyxandwxx/embed";
 import { UserManager } from '../managers/UserManager.js';
+import { PageRouterManager } from '../managers/PageRouterManager.js';
 import { ContextAutoCompact } from "@xyxandwxx/auto-compact";
 import { MemorySystem } from "@xyxandwxx/memory";
 import { CliLogger, PowerClawConfig } from "@xyxandwxx/impls";
@@ -55,6 +57,6 @@ standaloneService.register(commandMessageHandleId, new SyncDescriptor(CommandMes
 standaloneService.register(agentMemorySystemId, new SyncDescriptor(MemorySystem, [], true));
 standaloneService.register(sessionAgentRuntimeId, new SyncDescriptor(SessionRuntime, [], false));
 standaloneService.register(messageMiddlewareId, new SyncDescriptor(MessageOrientedMiddleware, [], true));
-
+standaloneService.register(pageRouterManagerId, new SyncDescriptor(PageRouterManager, [], true));
 
 standaloneService.startService();

@@ -49,6 +49,9 @@ import { IPowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
         // 创建并启动 Gateway 服务器
         const server = new GatewayServer();
 
+        // 初始化页面路由
+        await server.initPages();
+
         // 注册路由
         server.registerRoutes(router);
 

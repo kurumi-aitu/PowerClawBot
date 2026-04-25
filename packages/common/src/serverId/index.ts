@@ -19,6 +19,7 @@ import { PythonVersionManager } from "@xyxandwxx/python-manager";
 import { IContextAutoCompact } from "@/interfaces/IContextAutoCompact.js";
 import { IMessageOrientedMiddleware } from "@/interfaces/IMessageOrientedMiddleware";
 import { IAgentMemorySystem } from "@/interfaces/IAgentMemorySystem";
+import { IPageRouterManager } from "@/interfaces/IPageRouterManager";
 
 export const loggerId = createDecorator<ILogger>('logger');
 export const skillManagerId = createDecorator<ISkillManager>('skillManager');
@@ -44,3 +45,4 @@ export const messageMiddlewareId = createDecorator<IMessageOrientedMiddleware>('
 export const sessionRuntimeId = createDecorator<ISessionRuntime>('sessionRuntime');
 export const agentMemorySystemId = createDecorator<IAgentMemorySystem>('agentMemorySystem');
 export const sessionAgentRuntimeId = createDecorator<ISessionRuntime>('sessionAgentRuntime');
+export const pageRouterManagerId = createDecorator<IPageRouterManager>('pageRouterManager');
