@@ -132,9 +132,14 @@ export class PageRouterManager implements IPageRouterManager {
      * 添加或更新页面（自动持久化到文件）
      */
     setPage(pageId: string, config: ICustomPageConfig): void {
-        this.pages.set(pageId, config);
+        // 自动生成 urlPath：/pages/{pageId}
+        const pageConfig: ICustomPageConfig = {
+            ...config,
+            urlPath: `/pages/${pageId}`
+        };
+        this.pages.set(pageId, pageConfig);
         this.savePages();
-        this.logger?.info(`[PageRouterManager] Page '${pageId}' set: ${config.urlPath} -> ${config.dir}`);
+        this.logger?.info(`[PageRouterManager] Page '${pageId}' set: ${pageConfig.urlPath} -> ${pageConfig.dir}`);
     }
 
     /**
