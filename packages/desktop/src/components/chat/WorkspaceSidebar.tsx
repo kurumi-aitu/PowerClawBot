@@ -133,7 +133,8 @@ export default function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarPr
       if (res.success && res.data?.workspaceDir) {
         const dir = res.data.workspaceDir;
         setWorkspaceDir(dir);
-        await loadFiles(dir, '');
+        const children = await loadFiles(dir, '');
+        setTreeData(children);
       } else {
         setWorkspaceDir('');
       }
