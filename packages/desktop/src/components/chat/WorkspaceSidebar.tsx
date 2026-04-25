@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import MarkdownIt from 'markdown-it';
 import { messagesApi } from '@xyxandwxx/api-gateway';
 import { getCurrentWindow } from '@/background/Window';
@@ -96,6 +96,10 @@ function formatTime(timestamp: number): string {
   return new Date(timestamp).toLocaleString();
 }
 
+const MIN_WIDTH = 360;
+const MAX_WIDTH = 900;
+const DEFAULT_WIDTH = 520;
+
 export default function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
   const t = useT();
   const { sessionId } = useChat();
@@ -107,6 +111,36 @@ export default function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarPr
   const [fileContent, setFileContent] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [isBinary, setIsBinary] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_WIDTH);
+  const [isResizing, setIsResizing] = useState(false);
+
+  // 拖拽调整宽度
+  const handleResizeStart = useCallback((e: React.MouseEvent) => {
+    setIsResizing(true);
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    e.preventDefault();
+  }, []);
+
+  useEffect(() => {
+    const handleResize = (e: MouseEvent) => {
+      if (!isResizing) return;
+      const newWidth = window.innerWidth - e.clientX;
+      setSidebarWidth(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, newWidth)));
+    };
+    const handleResizeEnd = () => {
+      if (!isResizing) return;
+      setIsResizing(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+    window.addEventListener('mousemove', handleResize);
+    window.addEventListener('mouseup', handleResizeEnd);
+    return () => {
+      window.removeEventListener('mousemove', handleResize);
+      window.removeEventListener('mouseup', handleResizeEnd);
+    };
+  }, [isResizing]);
 
   // 获取文件扩展名
   const getFileExt = useCallback((fileName: string) => getFileExtension(fileName), []);
@@ -331,10 +365,18 @@ export default function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarPr
 
   return (
     <div
-      className={`absolute top-0 right-0 h-full w-[480px] bg-white dark:bg-zinc-950 border-l border-zinc-300 dark:border-zinc-800/50 shadow-2xl transition-transform duration-300 ease-in-out z-50 flex flex-col ${
+      className={`absolute top-0 right-0 h-full bg-white dark:bg-zinc-950 border-l border-zinc-300 dark:border-zinc-800/50 shadow-2xl z-50 flex flex-col ${
         isOpen ? 'translate-x-0' : 'translate-x-full'
-      }`}
+      } ${isResizing ? '' : 'transition-transform duration-300 ease-in-out'}`}
+      style={{ width: sidebarWidth }}
     >
+      {/* 拖拽调整宽度手柄 */}
+      <div
+        className="absolute left-0 top-0 bottom-0 w-[5px] cursor-col-resize z-[60] hover:bg-indigo-500"
+        style={{ backgroundColor: isResizing ? 'var(--tw-colors-indigo-500, #6366f1)' : undefined }}
+        onMouseDown={handleResizeStart}
+        title="拖拽调整宽度"
+      />
       {/* 头部栏 */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-300 dark:border-zinc-800/50 shrink-0">
         {viewMode === 'tree' ? (

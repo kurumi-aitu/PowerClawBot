@@ -1,5 +1,7 @@
 <template>
-  <div v-if="visible" class="workspace-sidebar" :class="{ open: visible }">
+  <div v-if="visible" class="workspace-sidebar" :class="{ open: visible, resizing: isResizing }" :style="{ width: sidebarWidth + 'px' }">
+    <!-- 拖拽调整宽度手柄 -->
+    <div class="resize-handle" @mousedown="startResize" title="拖拽调整宽度" />
     <!-- 头部栏 -->
     <div class="sidebar-header">
       <!-- 文件树模式 -->
@@ -196,6 +198,41 @@ const loading = ref(false);
 const selectedFile = ref<TreeNode | null>(null);
 const fileContent = ref('');
 const imageUrl = ref('');
+
+// 侧边栏宽度（支持拖拽调整）
+const MIN_WIDTH = 360;
+const MAX_WIDTH = 900;
+const DEFAULT_WIDTH = 520;
+const sidebarWidth = ref(DEFAULT_WIDTH);
+const isResizing = ref(false);
+
+// 开始拖拽调整宽度
+const startResize = (e: MouseEvent) => {
+  isResizing.value = true;
+  document.body.style.cursor = 'col-resize';
+  document.body.style.userSelect = 'none';
+  e.preventDefault();
+};
+
+// 拖拽中
+const onResize = (e: MouseEvent) => {
+  if (!isResizing.value) return;
+  // sidebar 在右侧，宽度 = 视口右边界 - 鼠标位置
+  const newWidth = window.innerWidth - e.clientX;
+  sidebarWidth.value = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, newWidth));
+};
+
+// 结束拖拽
+const stopResize = () => {
+  if (!isResizing.value) return;
+  isResizing.value = false;
+  document.body.style.cursor = '';
+  document.body.style.userSelect = '';
+};
+
+// 全局鼠标事件监听
+window.addEventListener('mousemove', onResize);
+window.addEventListener('mouseup', stopResize);
 
 // 文件类型判断
 const getFileExtension = (fileName: string): string => {
@@ -430,7 +467,6 @@ const handleClose = () => {
   top: 0;
   right: 0;
   height: 100%;
-  width: 400px;
   background: var(--el-bg-color);
   border-left: 1px solid var(--el-border-color);
   box-shadow: -2px 0 8px rgba(0, 0, 0, 0.1);
@@ -443,6 +479,32 @@ const handleClose = () => {
 
 .workspace-sidebar.open {
   transform: translateX(0);
+}
+
+/* 拖拽时禁用 transform transition，避免闪烁 */
+.workspace-sidebar.resizing {
+  transition: none;
+}
+
+/* 拖拽调整宽度手柄 */
+.resize-handle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  cursor: col-resize;
+  background: transparent;
+  z-index: 101;
+  transition: background-color 0.2s;
+}
+
+.resize-handle:hover {
+  background: var(--el-color-primary);
+}
+
+.workspace-sidebar.resizing .resize-handle {
+  background: var(--el-color-primary);
 }
 
 .sidebar-header {
