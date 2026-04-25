@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Users, Search, Plus, Edit2, Trash2, User, Flag, FolderOpen } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Users, Search, Plus, Edit2, Trash2, User, Flag, FolderOpen, Download, Upload, FileArchive } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { agentsApi, agentGroupsApi } from '@/services';
 import type { IAgent, AgentGroup } from '@xyxandwxx/common';
@@ -34,6 +34,13 @@ export default function TeamsView() {
   // Add member dialog
   const [addMemberVisible, setAddMemberVisible] = useState(false);
   const [selectedMember, setSelectedMember] = useState('');
+
+  // Import/Export states
+  const [importDialogVisible, setImportDialogVisible] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [conflicts, setConflicts] = useState<any>(null);
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     loadData();
@@ -205,6 +212,83 @@ export default function TeamsView() {
     setAddMemberVisible(false);
   };
 
+  const exportGroup = async (groupName: string) => {
+    try {
+      const response = await agentGroupsApi.export(groupName);
+
+      // response已经是完整的AxiosResponse对象（因为responseType是blob）
+      // response.data是Blob对象
+      const blob = response.data;
+
+      // 创建下载链接
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `${groupName}.zip`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+
+      toast.success(t('agentGroups.exportSuccess'));
+    } catch (error) {
+      console.error('Failed to export group:', error);
+      toast.error(t('common.error'));
+    }
+  };
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.name.endsWith('.zip')) {
+      toast.warning(t('agentGroups.selectZipFile'));
+      return;
+    }
+
+    try {
+      setImportFile(file);
+
+      // 检查冲突
+      const res = await agentGroupsApi.checkImport(file);
+      if (res.success && res.data) {
+        setConflicts(res.data);
+        setImportDialogVisible(true);
+      }
+    } catch (error) {
+      console.error('Failed to check import:', error);
+      toast.error(t('common.error'));
+    }
+
+    // 清空input以便可以重复选择同一文件
+    e.target.value = '';
+  };
+
+  const confirmImport = async (overwrite: boolean) => {
+    if (!importFile) return;
+
+    setImporting(true);
+    try {
+      const res = await agentGroupsApi.import(importFile, overwrite);
+      if (res.success) {
+        toast.success(t('agentGroups.importSuccess'));
+        setImportDialogVisible(false);
+        setImportFile(null);
+        setConflicts(null);
+        await loadData();
+      }
+    } catch (error: any) {
+      console.error('Failed to import group:', error);
+      toast.error(error?.response?.data?.error || t('common.error'));
+    } finally {
+      setImporting(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-zinc-50 dark:bg-[#050505]">
@@ -234,6 +318,20 @@ export default function TeamsView() {
               className="w-full bg-zinc-200 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-sm text-zinc-800 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-500 focus:outline-none focus:border-indigo-500 transition-colors"
             />
           </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".zip"
+            onChange={handleFileSelect}
+            className="hidden"
+          />
+          <button
+            onClick={handleImportClick}
+            className="flex items-center gap-2 px-4 py-2 bg-zinc-300 dark:bg-zinc-800 hover:bg-zinc-400 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 rounded-lg transition-colors"
+          >
+            <Upload className="w-4 h-4" />
+            {t('agentGroups.import')}
+          </button>
           <button
             onClick={showCreateDialog}
             className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors"
@@ -270,12 +368,21 @@ export default function TeamsView() {
                     <button
                       onClick={() => editGroup(group)}
                       className="p-1.5 hover:bg-zinc-300 dark:hover:bg-zinc-700 rounded text-zinc-600 dark:text-zinc-400 transition-colors"
+                      title={t('agentGroups.edit')}
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button
+                      onClick={() => exportGroup(group.name)}
+                      className="p-1.5 hover:bg-blue-500/10 rounded text-blue-600 dark:text-blue-400 transition-colors"
+                      title={t('agentGroups.export')}
+                    >
+                      <Download className="w-4 h-4" />
+                    </button>
+                    <button
                       onClick={() => deleteGroup(group.name)}
                       className="p-1.5 hover:bg-red-500/10 rounded text-red-600 dark:text-red-400 transition-colors"
+                      title={t('dialog.delete')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -512,6 +619,124 @@ export default function TeamsView() {
               >
                 {t('common.confirm')}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import Dialog */}
+      {importDialogVisible && conflicts && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-4">
+          <div className="bg-white dark:bg-zinc-900 rounded-lg w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <div className="p-6 border-b border-zinc-200 dark:border-zinc-800">
+              <div className="flex items-center gap-3">
+                <FileArchive className="w-6 h-6 text-indigo-400" />
+                <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">{t('agentGroups.importTitle')}</h3>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-4">
+              {/* File Info */}
+              <div className="flex items-center gap-2 p-3 bg-zinc-100 dark:bg-zinc-800 rounded-lg">
+                <FileArchive className="w-5 h-5 text-zinc-500" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200 truncate">{importFile?.name}</p>
+                  <p className="text-xs text-zinc-500">{t('agentGroups.fileSelected')}</p>
+                </div>
+              </div>
+
+              {/* Group Name */}
+              {conflicts.groupName && (
+                <div>
+                  <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+                    {t('agentGroups.name')}: <span className="text-indigo-600 dark:text-indigo-400">{conflicts.groupName}</span>
+                  </p>
+                </div>
+              )}
+
+              {/* Conflicts */}
+              {conflicts.hasConflict ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 bg-amber-500 rounded-full"></div>
+                    <p className="text-sm font-semibold text-amber-600 dark:text-amber-400">{t('agentGroups.importConflicts')}</p>
+                  </div>
+
+                  <div className="space-y-2 text-sm">
+                    {conflicts.groupExists && (
+                      <div className="p-2 bg-amber-50 dark:bg-amber-900/20 rounded border border-amber-200 dark:border-amber-800">
+                        <p className="text-amber-800 dark:text-amber-300">{t('agentGroups.groupExists')}</p>
+                      </div>
+                    )}
+
+                    {conflicts.conflictingAgents.length > 0 && (
+                      <div className="p-3 bg-zinc-100 dark:bg-zinc-800 rounded">
+                        <p className="font-medium text-zinc-700 dark:text-zinc-300 mb-2">{t('agentGroups.conflictingAgents')}:</p>
+                        <div className="flex flex-wrap gap-2">
+                          {conflicts.conflictingAgents.map((name: string) => (
+                            <span key={name} className="px-2 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 rounded text-xs">
+                              {name}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {conflicts.conflictingSkills.length > 0 && (
+                      <div className="p-3 bg-zinc-100 dark:bg-zinc-800 rounded">
+                        <p className="font-medium text-zinc-700 dark:text-zinc-300 mb-2">{t('agentGroups.conflictingSkills')}:</p>
+                        <div className="flex flex-wrap gap-2">
+                          {conflicts.conflictingSkills.map((name: string) => (
+                            <span key={name} className="px-2 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 rounded text-xs">
+                              {name}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded border border-amber-200 dark:border-amber-800">
+                    <p className="text-sm text-amber-800 dark:text-amber-300">{t('agentGroups.overwriteWarning')}</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 p-3 bg-green-50 dark:bg-green-900/20 rounded border border-green-200 dark:border-green-800">
+                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                  <p className="text-sm text-green-700 dark:text-green-400">{t('agentGroups.noConflicts')}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="p-6 border-t border-zinc-200 dark:border-zinc-800 flex justify-end gap-3">
+              <button
+                onClick={() => {
+                  setImportDialogVisible(false);
+                  setImportFile(null);
+                  setConflicts(null);
+                }}
+                disabled={importing}
+                className="px-4 py-2 bg-zinc-200 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 rounded-lg transition-colors disabled:opacity-50"
+              >
+                {t('common.cancel')}
+              </button>
+              {conflicts.hasConflict ? (
+                <button
+                  onClick={() => confirmImport(true)}
+                  disabled={importing}
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:bg-amber-600/50 text-white rounded-lg transition-colors"
+                >
+                  {importing ? t('agentGroups.importing') : t('agentGroups.overwrite')}
+                </button>
+              ) : (
+                <button
+                  onClick={() => confirmImport(false)}
+                  disabled={importing}
+                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-600/50 text-white rounded-lg transition-colors"
+                >
+                  {importing ? t('agentGroups.importing') : t('common.confirm')}
+                </button>
+              )}
             </div>
           </div>
         </div>

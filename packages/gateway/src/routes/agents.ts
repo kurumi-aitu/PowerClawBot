@@ -1,10 +1,23 @@
 import { Router, Request, Response } from 'express';
 import { standaloneService } from '@xyxandwxx/autofac';
 import { IAgentManager, agentManagerId, ILogger, loggerId, IAgent, ISkill, ISkillManager, ITools, IToolsManager } from '@xyxandwxx/common';
+import multer from 'multer';
+import path from 'path';
+import fs from 'fs';
+import { exportGroup } from '../services/groupExportService.js';
+import { checkConflicts, importGroup } from '../services/groupImportService.js';
 
 const router = Router();
 const logger = standaloneService.get<ILogger>(loggerId);
 const agentManager = standaloneService.get<IAgentManager>(agentManagerId);
+
+// 配置文件上传
+const upload = multer({
+    dest: path.join(process.cwd(), '.tmp', 'uploads'),
+    limits: {
+        fileSize: 50 * 1024 * 1024 // 50MB
+    }
+});
 
 /**
  * 获取所有智能体列表
@@ -819,6 +832,177 @@ router.delete('/groups/:name/members/:agentName', async (req: Request, res: Resp
         res.status(500).json({
             success: false,
             error: 'Failed to remove member from group'
+        });
+    }
+});
+
+/**
+ * 导出智能体组
+ * GET /agents/groups/:name/export
+ */
+router.get('/groups/:name/export', async (req: Request, res: Response) => {
+    try {
+        const { name } = req.params;
+
+        // 调用导出服务
+        const zipPath = await exportGroup(name as string);
+
+        // 验证文件是否存在
+        if (!fs.existsSync(zipPath)) {
+            logger?.error(`Export file not found: ${zipPath}`);
+            res.status(500).json({
+                success: false,
+                error: 'Export file not found'
+            });
+            return;
+        }
+
+        // 获取文件大小
+        const stats = fs.statSync(zipPath);
+        logger?.info(`Sending export file: ${zipPath}, size: ${stats.size} bytes`);
+
+        // 设置响应头
+        res.setHeader('Content-Type', 'application/zip');
+        res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(name as string)}.zip"`);
+        res.setHeader('Content-Length', stats.size);
+
+        // 读取文件流并发送
+        const fileStream = fs.createReadStream(zipPath);
+
+        fileStream.on('error', (err) => {
+            logger?.error(`Error reading export file ${zipPath}:`, err);
+            if (!res.headersSent) {
+                res.status(500).json({
+                    success: false,
+                    error: 'Failed to read export file'
+                });
+            }
+        });
+
+        fileStream.pipe(res);
+
+        // 发送完成后删除临时文件
+        res.on('finish', () => {
+            logger?.info(`Export response sent, deleting temp file: ${zipPath}`);
+            fs.unlink(zipPath, (err) => {
+                if (err) {
+                    logger?.error(`Failed to delete temp file ${zipPath}:`, err);
+                } else {
+                    logger?.info(`Temp file deleted: ${zipPath}`);
+                }
+            });
+        });
+    } catch (error: any) {
+        logger?.error('[AgentsRoute] Error exporting group:', error);
+
+        if (error?.message?.includes('不存在')) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        res.status(500).json({
+            success: false,
+            error: 'Failed to export group'
+        });
+    }
+});
+
+/**
+ * 检查导入冲突
+ * POST /agents/groups/import/check
+ */
+router.post('/groups/import/check', upload.single('file'), async (req: Request, res: Response) => {
+    try {
+        if (!req.file) {
+            res.status(400).json({
+                success: false,
+                error: 'No file uploaded'
+            });
+            return;
+        }
+
+        // 检查冲突
+        const conflicts = await checkConflicts(req.file.path);
+
+        // 删除上传的临时文件
+        fs.unlink(req.file.path, (err) => {
+            if (err) {
+                logger?.error(`Failed to delete uploaded file ${req.file!.path}:`, err);
+            }
+        });
+
+        res.json({
+            success: true,
+            data: conflicts
+        });
+    } catch (error: any) {
+        logger?.error('[AgentsRoute] Error checking import conflicts:', error);
+
+        // 清理上传的文件
+        if (req.file) {
+            fs.unlink(req.file.path, () => {});
+        }
+
+        res.status(500).json({
+            success: false,
+            error: error.message || 'Failed to check import conflicts'
+        });
+    }
+});
+
+/**
+ * 导入智能体组
+ * POST /agents/groups/import
+ */
+router.post('/groups/import', upload.single('file'), async (req: Request, res: Response) => {
+    try {
+        if (!req.file) {
+            res.status(400).json({
+                success: false,
+                error: 'No file uploaded'
+            });
+            return;
+        }
+
+        const overwrite = req.body.overwrite === 'true' || req.body.overwrite === true;
+
+        // 执行导入
+        await importGroup(req.file.path, overwrite);
+
+        // 删除上传的临时文件
+        fs.unlink(req.file.path, (err) => {
+            if (err) {
+                logger?.error(`Failed to delete uploaded file ${req.file!.path}:`, err);
+            }
+        });
+
+        res.json({
+            success: true,
+            message: 'Group imported successfully'
+        });
+    } catch (error: any) {
+        logger?.error('[AgentsRoute] Error importing group:', error);
+
+        // 清理上传的文件
+        if (req.file) {
+            fs.unlink(req.file.path, () => {});
+        }
+
+        // 处理冲突错误
+        if (error?.message?.includes('冲突')) {
+            res.status(409).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        res.status(500).json({
+            success: false,
+            error: error.message || 'Failed to import group'
         });
     }
 });

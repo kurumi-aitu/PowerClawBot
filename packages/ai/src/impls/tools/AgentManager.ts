@@ -625,4 +625,34 @@ export class AgentManager implements IAgentManager {
         return [...group.members];
     }
 
+    /**
+     * 从目录添加智能体
+     * @param dir 智能体目录
+     */
+    async addByDir(dir: string): Promise<void> {
+        return this.withLock(async () => {
+            // 读取智能体名称（目录名）
+            const agentName = path.basename(dir);
+
+            // 检查是否存在同名智能体
+            const existingAgent = this.agents.find(a => a.name === agentName);
+            if (existingAgent) {
+                throw new Error(`智能体 ${agentName} 已存在`);
+            }
+
+            // 目标目录
+            const agentsDir = path.join(this.config!.rootDir, 'agents');
+            const targetDir = path.join(agentsDir, agentName);
+
+            // 复制目录
+            await this.copyDirectory(dir, targetDir);
+
+            // 加载智能体到内存
+            const agent = await Agent.loadAgent(targetDir);
+            this.agents.push(agent);
+
+            this.logger?.info(`Agent added from directory: ${agentName}`);
+        });
+    }
+
 }

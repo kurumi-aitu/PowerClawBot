@@ -135,5 +135,11 @@ export interface IAgentManager {
      */
     getGroupMembers(groupName: string): Promise<string[]>;
 
+    /**
+     * 从目录添加智能体
+     * @param dir 智能体目录
+     */
+    addByDir(dir: string): Promise<void>;
+
 }
 

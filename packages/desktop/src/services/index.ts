@@ -31,6 +31,10 @@ api.interceptors.request.use(
 // 响应拦截器
 api.interceptors.response.use(
     (response: AxiosResponse) => {
+        // 对于blob响应，返回完整的response对象
+        if (response.config.responseType === 'blob') {
+            return response;
+        }
         return response.data;
     },
     async (error) => {

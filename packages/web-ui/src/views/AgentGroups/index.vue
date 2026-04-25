@@ -14,6 +14,10 @@
             <el-icon><Search /></el-icon>
           </template>
         </el-input>
+        <el-button @click="handleImportClick">
+          <el-icon><Upload /></el-icon>
+          {{ t('agentGroups.import') }}
+        </el-button>
         <el-button type="primary" @click="showCreateDialog">
           <el-icon><Plus /></el-icon>
           {{ t('agentGroups.create') }}
@@ -40,10 +44,13 @@
               </div>
             </div>
             <div class="card-actions">
-              <el-button size="small" circle @click="editGroup(group)">
+              <el-button size="small" circle @click="editGroup(group)" :title="t('agentGroups.edit')">
                 <el-icon><Edit /></el-icon>
               </el-button>
-              <el-button size="small" circle type="danger" @click="deleteGroup(group.name)">
+              <el-button size="small" circle @click="exportGroup(group.name)" :title="t('agentGroups.export')">
+                <el-icon><Download /></el-icon>
+              </el-button>
+              <el-button size="small" circle type="danger" @click="deleteGroup(group.name)" :title="t('common.delete')">
                 <el-icon><Delete /></el-icon>
               </el-button>
             </div>
@@ -208,6 +215,123 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- 导入对话框 -->
+    <el-dialog
+      v-model="importDialogVisible"
+      :title="t('agentGroups.import_title')"
+      width="600px"
+      :close-on-click-modal="false"
+      @close="closeImportDialog"
+    >
+      <div class="import-content">
+        <!-- 文件上传 -->
+        <el-upload
+          class="upload-area"
+          drag
+          :auto-upload="false"
+          :show-file-list="false"
+          :on-change="handleFileChange"
+          accept=".zip"
+        >
+          <div class="upload-content">
+            <el-icon class="upload-icon"><Upload /></el-icon>
+            <div class="upload-text">
+              <p v-if="!importFile" class="upload-hint">{{ t('agentGroups.select_zip_file') }}</p>
+              <p v-else class="file-name">{{ importFile.name }}</p>
+            </div>
+          </div>
+        </el-upload>
+
+        <!-- 冲突信息 -->
+        <div v-if="conflicts && importFile" class="conflicts-info">
+          <!-- 组名 -->
+          <div v-if="conflicts.groupName" class="group-name">
+            <span>{{ t('agentGroups.name') }}:</span>
+            <el-tag type="primary">{{ conflicts.groupName }}</el-tag>
+          </div>
+
+          <!-- 冲突详情 -->
+          <div v-if="conflicts.hasConflict" class="conflict-details">
+            <el-alert :title="t('agentGroups.import_conflicts')" type="warning" :closable="false" show-icon>
+              <div class="conflict-list">
+                <!-- 组冲突 -->
+                <div v-if="conflicts.groupExists" class="conflict-item">
+                  <p class="conflict-label">{{ t('agentGroups.group_exists') }}</p>
+                </div>
+
+                <!-- 智能体冲突 -->
+                <div v-if="conflicts.conflictingAgents.length > 0" class="conflict-item">
+                  <p class="conflict-label">{{ t('agentGroups.conflicting_agents') }}:</p>
+                  <div class="tags">
+                    <el-tag
+                      v-for="name in conflicts.conflictingAgents"
+                      :key="name"
+                      size="small"
+                      type="warning"
+                    >
+                      {{ name }}
+                    </el-tag>
+                  </div>
+                </div>
+
+                <!-- 技能冲突 -->
+                <div v-if="conflicts.conflictingSkills.length > 0" class="conflict-item">
+                  <p class="conflict-label">{{ t('agentGroups.conflicting_skills') }}:</p>
+                  <div class="tags">
+                    <el-tag
+                      v-for="name in conflicts.conflictingSkills"
+                      :key="name"
+                      size="small"
+                      type="warning"
+                    >
+                      {{ name }}
+                    </el-tag>
+                  </div>
+                </div>
+
+                <!-- 覆盖警告 -->
+                <el-alert
+                  class="overwrite-warning"
+                  :title="t('agentGroups.overwrite_warning')"
+                  type="warning"
+                  :closable="false"
+                />
+              </div>
+            </el-alert>
+          </div>
+
+          <!-- 无冲突 -->
+          <div v-else>
+            <el-alert :title="t('agentGroups.no_conflicts')" type="success" :closable="false" show-icon />
+          </div>
+        </div>
+      </div>
+
+      <template #footer>
+        <el-button @click="closeImportDialog" :disabled="importing">
+          {{ t('common.cancel') }}
+        </el-button>
+        <el-button
+          v-if="conflicts && conflicts.hasConflict"
+          type="warning"
+          @click="confirmImport(true)"
+          :disabled="!importFile || importing"
+          :loading="importing"
+        >
+          {{ t('agentGroups.overwrite') }}
+        </el-button>
+        <el-button
+          v-else
+          type="primary"
+          @click="confirmImport(false)"
+          :disabled="!importFile || importing"
+          :loading="importing"
+        >
+          {{ t('common.confirm') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -215,8 +339,8 @@
 import { ref, onMounted, computed, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import type { FormInstance, FormRules } from 'element-plus';
-import { Plus, Search, Edit, Delete, Collection, User, Flag } from '@element-plus/icons-vue';
+import type { FormInstance, FormRules, UploadFile } from 'element-plus';
+import { Plus, Search, Edit, Delete, Collection, User, Flag, Download, Upload } from '@element-plus/icons-vue';
 import { agentsApi, agentGroupsApi } from '../../api/index.js';
 import type { IAgent, AgentGroup } from '@xyxandwxx/common';
 
@@ -242,6 +366,11 @@ const form = reactive({
 
 const addMemberVisible = ref(false);
 const selectedMember = ref('');
+
+const importDialogVisible = ref(false);
+const importFile = ref<File | null>(null);
+const conflicts = ref<any>(null);
+const importing = ref(false);
 
 const formRules: FormRules = {
   name: [{ required: true, message: t('agentGroups.name_required'), trigger: 'blur' }],
@@ -424,6 +553,86 @@ const confirmAddMember = () => {
   }
   selectedMember.value = '';
   addMemberVisible.value = false;
+};
+
+const exportGroup = async (groupName: string) => {
+  try {
+    const response = await agentGroupsApi.export(groupName);
+
+    // response已经是完整的AxiosResponse对象（因为responseType是blob）
+    // response.data是Blob对象
+    const blob = response.data;
+
+    // 创建下载链接
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `${groupName}.zip`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+
+    ElMessage.success(t('agentGroups.export_success'));
+  } catch (error) {
+    console.error('Failed to export group:', error);
+    ElMessage.error(t('common.error'));
+  }
+};
+
+const handleImportClick = () => {
+  importDialogVisible.value = true;
+};
+
+const handleFileChange = async (file: UploadFile) => {
+  if (!file.raw) return false;
+
+  if (!file.name.endsWith('.zip')) {
+    ElMessage.warning(t('agentGroups.select_zip_file'));
+    return false;
+  }
+
+  try {
+    importFile.value = file.raw;
+
+    // 检查冲突
+    const res = await agentGroupsApi.checkImport(file.raw);
+    if (res.success && res.data) {
+      conflicts.value = res.data;
+    }
+  } catch (error) {
+    console.error('Failed to check import:', error);
+    ElMessage.error(t('common.error'));
+  }
+
+  return false; // 阻止自动上传
+};
+
+const confirmImport = async (overwrite: boolean) => {
+  if (!importFile.value) return;
+
+  importing.value = true;
+  try {
+    const res = await agentGroupsApi.import(importFile.value, overwrite);
+    if (res.success) {
+      ElMessage.success(t('agentGroups.import_success'));
+      importDialogVisible.value = false;
+      importFile.value = null;
+      conflicts.value = null;
+      await loadData();
+    }
+  } catch (error: any) {
+    console.error('Failed to import group:', error);
+    ElMessage.error(error?.response?.data?.error || t('common.error'));
+  } finally {
+    importing.value = false;
+  }
+};
+
+const closeImportDialog = () => {
+  importDialogVisible.value = false;
+  importFile.value = null;
+  conflicts.value = null;
 };
 </script>
 
@@ -608,5 +817,92 @@ const confirmAddMember = () => {
   font-size: 13px;
   background-color: var(--el-fill-color-light);
   border-radius: 4px;
+}
+
+/* 导入对话框样式 */
+.import-content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.upload-area {
+  width: 100%;
+}
+
+.upload-content {
+  padding: 40px;
+  text-align: center;
+}
+
+.upload-icon {
+  font-size: 60px;
+  color: var(--el-color-primary);
+  margin-bottom: 16px;
+}
+
+.upload-text {
+  margin-top: 16px;
+}
+
+.upload-hint {
+  font-size: 14px;
+  color: var(--el-text-color-secondary);
+  margin: 0;
+}
+
+.file-name {
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+  font-weight: 500;
+  margin: 0;
+}
+
+.conflicts-info {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.group-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.conflict-details {
+  margin-top: 8px;
+}
+
+.conflict-list {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.conflict-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.conflict-label {
+  font-size: 13px;
+  font-weight: 500;
+  margin: 0;
+  color: var(--el-text-color-primary);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.overwrite-warning {
+  margin-top: 8px;
 }
 </style>

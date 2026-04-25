@@ -59,5 +59,11 @@ export interface ISkillManager {
      * @param agent 智能体实例
      */
     getSkills(agent : IAgent) : Promise<ISkill[]>;
+
+    /**
+     * 从目录添加技能
+     * @param dir 技能目录
+     */
+    addByDir(dir: string): Promise<void>;
 }
 

@@ -298,4 +298,61 @@ ${skill.prompt}`;
             resolveLock!();
         }
     }
+
+    /**
+     * 从目录添加技能
+     * @param dir 技能目录
+     */
+    async addByDir(dir: string): Promise<void> {
+        return this.withLock(async () => {
+            // 读取技能名称（目录名）
+            const skillName = path.basename(dir);
+
+            // 检查是否存在同名技能
+            const existingSkill = this.skills.find(s => s.name === skillName);
+            if (existingSkill) {
+                throw new Error(`技能 ${skillName} 已存在`);
+            }
+
+            // 目标目录
+            const skillsDir = path.join(this.config!.rootDir, 'skills');
+            const targetDir = path.join(skillsDir, skillName);
+
+            // 复制目录
+            await this.copyDirectory(dir, targetDir);
+
+            // 加载技能到内存
+            const skill = await Skill.create(targetDir);
+            this.skills.push(skill);
+
+            this.logger?.info(`Skill added from directory: ${skillName}`);
+        });
+    }
+
+    /**
+     * 递归复制目录
+     * @param src 源目录
+     * @param dest 目标目录
+     */
+    private async copyDirectory(src: string, dest: string): Promise<void> {
+        // 创建目标目录
+        await fs.mkdir(dest, { recursive: true });
+
+        // 读取源目录内容
+        const entries = await fs.readdir(src, { withFileTypes: true });
+
+        // 复制每个文件/目录
+        for (const entry of entries) {
+            const srcPath = path.join(src, entry.name);
+            const destPath = path.join(dest, entry.name);
+
+            if (entry.isDirectory()) {
+                // 递归复制子目录
+                await this.copyDirectory(srcPath, destPath);
+            } else {
+                // 复制文件
+                await fs.copyFile(srcPath, destPath);
+            }
+        }
+    }
 }

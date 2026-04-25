@@ -78,5 +78,40 @@ export const agentGroupsApi = {
 
     // 从组移除成员
     removeMember: (groupName: string, agentName: string) =>
-        getApiInstance().delete<any, ApiResponse<AgentGroup>>(`/agents/groups/${encodeURIComponent(groupName)}/members/${encodeURIComponent(agentName)}`)
+        getApiInstance().delete<any, ApiResponse<AgentGroup>>(`/agents/groups/${encodeURIComponent(groupName)}/members/${encodeURIComponent(agentName)}`),
+
+    // 导出组
+    export: (groupName: string) =>
+        getApiInstance().get(`/agents/groups/${encodeURIComponent(groupName)}/export`, {
+            responseType: 'blob'
+        }),
+
+    // 检查导入冲突
+    checkImport: (file: File) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        return getApiInstance().post<any, ApiResponse<{
+            hasConflict: boolean;
+            groupName?: string;
+            groupExists?: boolean;
+            conflictingAgents: string[];
+            conflictingSkills: string[];
+        }>>('/agents/groups/import/check', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data'
+            }
+        });
+    },
+
+    // 导入组
+    import: (file: File, overwrite: boolean) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('overwrite', String(overwrite));
+        return getApiInstance().post<any, ApiResponse>('/agents/groups/import', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data'
+            }
+        });
+    }
 };
