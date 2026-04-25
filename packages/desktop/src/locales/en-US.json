@@ -361,6 +361,7 @@
     "baseUrlLabel": "Base URL",
     "supports": "Capabilities",
     "reasoning": "Reasoning Support",
+    "reasoningTip": "Enable to allow chain-of-thought reasoning mode",
     "maxTokens": "Max Tokens",
     "idPlaceholder": "e.g., gpt-4",
     "idRequired": "Please enter model ID",

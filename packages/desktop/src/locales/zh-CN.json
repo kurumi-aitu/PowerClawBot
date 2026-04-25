@@ -361,6 +361,7 @@
     "baseUrlLabel": "Base URL",
     "supports": "支持能力",
     "reasoning": "支持推理",
+    "reasoningTip": "开启后模型将支持思维链推理模式",
     "maxTokens": "最大令牌数",
     "idPlaceholder": "例如: gpt-4",
     "idRequired": "请输入模型ID",
