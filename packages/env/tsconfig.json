@@ -11,6 +11,7 @@
     "emitDecoratorMetadata": true,
     "declaration": true,
     "verbatimModuleSyntax": false,
+    "types": ["node"],
     "baseUrl": ".",
     "paths": {
       "@/*": [
