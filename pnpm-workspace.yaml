@@ -1,5 +1,7 @@
 packages:
   - 'packages/*'
+  - '!packages/desktop/release'
+  - '!packages/desktop/release/**'
 allowBuilds:
   '@parcel/watcher': false
   better-sqlite3: false

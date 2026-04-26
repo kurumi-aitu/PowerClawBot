@@ -256,9 +256,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     const wsPath = `${wsConfig.path}?token=${token}${sessionId ? '&sessionId=' + sessionId : ''}`;
     const url = typeof window !== 'undefined' ? new URL(window.location.href) : { hostname: wsConfig.host };
+    // 生产环境（Electron file:// 协议）下 hostname 为空，回退到配置中的 host
+    const hostname = url.hostname || wsConfig.host;
     const transport = new WebSocketTransport(
       'fromWeb',
-      url.hostname,
+      hostname,
       wsConfig.port,
       wsPath,
       wsConfig.reconnectDelay

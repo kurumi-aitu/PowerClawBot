@@ -1,3 +1,4 @@
+import { app } from 'electron';
 // electron/main.ts
 import { app, BrowserWindow, ipcMain } from 'electron'
 import path from 'path'
@@ -7,11 +8,10 @@ import { windowServices } from './services/windowManagerService';
 import { windowController } from './controllers/windowController';
 import { systemController } from './controllers/systemController';
 
-
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   
   // 注册控制器
 	transport.registerController(systemController);

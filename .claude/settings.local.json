@@ -125,7 +125,9 @@
       "Bash(npx vite:*)",
       "Bash(xargs grep:*)",
       "Bash(find src/components/views -name \"*.tsx\" -type f -exec grep -l \"useToast\\\\|useModal\" {} \\\\;)",
-      "Bash(grep -E \"\\\\.\\(vue|ts|tsx|js|jsx\\)$\")"
+      "Bash(grep -E \"\\\\.\\(vue|ts|tsx|js|jsx\\)$\")",
+      "Bash(tasklist)",
+      "Bash(echo \"exit:$?\")"
     ]
   }
 }

@@ -10,6 +10,8 @@
  *
  * 用法：
  *   node scripts/publish_desktop.js
+ *   node scripts/publish_desktop.js --target=installer  # 仅打 NSIS 安装版
+ *   node scripts/publish_desktop.js --target=portable   # 仅打 Portable 免安装版
  *   node scripts/publish_desktop.js --skip-build      # 跳过 workspace 构建
  *   node scripts/publish_desktop.js --skip-install    # 跳过 gateway 生产依赖安装
  *   node scripts/publish_desktop.js --only-stage      # 只做 staging，不调用 electron-builder
@@ -18,6 +20,7 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { execSync, spawnSync } = require('child_process');
 
@@ -56,10 +59,22 @@ function warn(desc) {
 
 // ---------- 命令行参数 ----------
 const args = process.argv.slice(2);
+
+// --target=installer|portable|all（默认 all，等价于不传）
+function parseTarget(argv) {
+  const arg = argv.find((a) => a.startsWith('--target='));
+  if (!arg) return 'all';
+  const v = arg.split('=')[1];
+  if (v === 'installer' || v === 'portable' || v === 'all') return v;
+  log(`警告: 未知 --target 值 "${v}"，回退为 all`, colors.yellow);
+  return 'all';
+}
+
 const opts = {
   skipBuild: args.includes('--skip-build'),
   skipInstall: args.includes('--skip-install'),
   onlyStage: args.includes('--only-stage'),
+  target: parseTarget(args), // 'all' | 'installer' | 'portable'
 };
 
 // ---------- 路径常量 ----------
@@ -98,7 +113,23 @@ function exec(cmd, options = {}) {
 
 function rmrf(target) {
   if (!fs.existsSync(target)) return;
-  fs.rmSync(target, { recursive: true, force: true });
+  // Windows 上释放文件锁需要时间（Explorer / VS Code / 杀毒扫描 / 上一次 electron-builder 残留），
+  // 用 maxRetries + retryDelay 让 Node 自己重试 EPERM/EBUSY/ENOTEMPTY
+  try {
+    fs.rmSync(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  } catch (err) {
+    if (err && (err.code === 'EPERM' || err.code === 'EBUSY' || err.code === 'ENOTEMPTY')) {
+      throw new Error(
+        `无法删除 ${target}（${err.code}）。\n` +
+        `常见原因（Windows）：\n` +
+        `  1. 文件被其他进程占用（如旧的 Power Claw Bot.exe 仍在运行）\n` +
+        `  2. Windows 资源管理器或编辑器（VS Code 等）打开了该目录\n` +
+        `  3. 杀毒软件正在扫描该目录\n` +
+        `请关闭相关进程后重试，或手动删除该目录。`
+      );
+    }
+    throw err;
+  }
 }
 
 function mkdirp(target) {
@@ -139,6 +170,76 @@ function processDeps(deps) {
     }
   }
   return result;
+}
+
+// 在 .pnpm 目录中查找 7zip-bin 提供的 7za.exe
+function find7za() {
+  if (process.platform !== 'win32') return null;
+  const pnpmDir = path.join(rootDir, 'node_modules', '.pnpm');
+  if (!fs.existsSync(pnpmDir)) return null;
+  for (const entry of fs.readdirSync(pnpmDir)) {
+    if (entry.startsWith('7zip-bin@')) {
+      const p = path.join(pnpmDir, entry, 'node_modules', '7zip-bin', 'win', 'x64', '7za.exe');
+      if (fs.existsSync(p)) return p;
+    }
+  }
+  return null;
+}
+
+/**
+ * 预先准备 electron-builder 的 winCodeSign 缓存
+ *
+ * 原因：winCodeSign-2.6.0.7z 内含 macOS dylib 符号链接，Windows 普通用户没有
+ * SeCreateSymbolicLinkPrivilege（除非管理员或开发者模式），导致 electron-builder
+ * 自带的解压步骤失败。这里手动下载并解压，用 7za 的 -xr! 排除掉 macOS 的符号链接
+ * 文件，避开权限问题。Windows 打包不需要 darwin 下的 dylib。
+ */
+function prepareWinCodeSignCache() {
+  if (process.platform !== 'win32') return;
+
+  const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  const cacheRoot = path.join(localAppData, 'electron-builder', 'Cache', 'winCodeSign');
+  const cacheDir = path.join(cacheRoot, 'winCodeSign-2.6.0');
+  // 实际归档结构：winCodeSign-2.6.0/{rcedit-x64.exe, rcedit-ia32.exe, darwin/, linux/, windows-10/, ...}
+  const sentinel = path.join(cacheDir, 'rcedit-x64.exe');
+
+  if (fs.existsSync(sentinel)) {
+    ok('winCodeSign 缓存已就绪，跳过预解压');
+    return;
+  }
+
+  step('预下载并解压 winCodeSign（绕过 darwin 符号链接权限问题）');
+
+  const seven = find7za();
+  if (!seven) {
+    throw new Error('未找到 7za.exe（7zip-bin），请先 pnpm install');
+  }
+
+  mkdirp(cacheRoot);
+  const tmpFile = path.join(cacheRoot, `winCodeSign-2.6.0-${Date.now()}.7z`);
+  const downloadUrl = 'https://npmmirror.com/mirrors/electron-builder-binaries/winCodeSign-2.6.0/winCodeSign-2.6.0.7z';
+
+  try {
+    // 用 Windows 自带的 curl（Win10+）下载，-L 跟随重定向
+    exec(`curl -fSL -o "${tmpFile}" "${downloadUrl}"`);
+
+    // 清理可能残留的旧目录
+    rmrf(cacheDir);
+    mkdirp(cacheDir);
+
+    // -xr! 递归排除指定文件名（仅排除 .dylib 符号链接，不影响 .dylib 实体文件）
+    // -y 全部回答 yes，-bsp1 输出进度到 stdout
+    exec(
+      `"${seven}" x "${tmpFile}" -o"${cacheDir}" -xr!libcrypto.dylib -xr!libssl.dylib -y -bsp1`
+    );
+
+    if (!fs.existsSync(sentinel)) {
+      throw new Error(`解压完成但未找到 ${sentinel}，缓存预热失败`);
+    }
+    ok('winCodeSign 缓存已生成');
+  } finally {
+    try { fs.unlinkSync(tmpFile); } catch (_) {}
+  }
 }
 
 // ---------- 主流程 ----------
@@ -491,10 +592,16 @@ require('./main.cjs');
       },
     ],
     win: {
-      target: [
-        { target: 'nsis', arch: ['x64'] },
-        { target: 'portable', arch: ['x64'] },
-      ],
+      icon: 'public/power-claw-bot.png',
+      target: (() => {
+        const all = [
+          { target: 'nsis', arch: ['x64'] },
+          { target: 'portable', arch: ['x64'] },
+        ];
+        if (opts.target === 'installer') return [all[0]];
+        if (opts.target === 'portable') return [all[1]];
+        return all;
+      })(),
       artifactName: '${productName}-${version}-${arch}-setup.${ext}',
     },
     nsis: {
@@ -525,11 +632,27 @@ require('./main.cjs');
   // -------------------------------------------------------------
   // 8. 调用 electron-builder 生成安装版与免安装版
   // -------------------------------------------------------------
-  step('调用 electron-builder 打包（NSIS 安装版 + Portable 免安装版）');
+  const targetLabel = opts.target === 'installer'
+    ? 'NSIS 安装版'
+    : opts.target === 'portable'
+      ? 'Portable 免安装版'
+      : 'NSIS 安装版 + Portable 免安装版';
+  step(`调用 electron-builder 打包（${targetLabel}）`);
+
+  // Windows 下预热 winCodeSign 缓存，避开 dylib 符号链接的权限问题
+  prepareWinCodeSignCache();
+
+  // 使用 npmmirror 镜像下载 electron-builder 所需的二进制（winCodeSign / nsis 等），
+  // 避免直连 GitHub 超时；同时关闭证书自动发现，避免无证书时触发签名错误
+  const builderEnv = Object.assign({}, process.env, {
+    ELECTRON_BUILDER_BINARIES_MIRROR: 'https://npmmirror.com/mirrors/electron-builder-binaries/',
+    ELECTRON_MIRROR: process.env.ELECTRON_MIRROR || 'https://npmmirror.com/mirrors/electron/',
+    CSC_IDENTITY_AUTO_DISCOVERY: 'false',
+  });
   // 通过 pnpm exec 调用 desktop 包内的 electron-builder
   exec(
     `pnpm exec electron-builder --win --config "${builderConfigPath}"`,
-    { cwd: desktopDir }
+    { cwd: desktopDir, env: builderEnv }
   );
   ok('electron-builder 打包完成');
 
