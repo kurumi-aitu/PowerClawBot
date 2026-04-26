@@ -48,49 +48,16 @@ export interface IProcessEnvManager {
     installPython(version: string): Promise<string>;
 
     /**
-     * 运行Shell命令并设置Python环境变量
-     * @param command 命令
-     * @param args 命令参数
-     * @param shell 脚本解释器
-     * @param version Python版本
-     * @param cwd 命令行的当前工作目录
-     * @param timeoutMs 超时时间（毫秒），默认30000
-     * @returns 命令执行结果
-     */
-    runShellWithPythonEnv(command: string, args?: string[], shell?: string, version?: string, cwd?: string, timeoutMs?: number): Promise<ShellExecResult>;
-
-    /**
-     * 运行Shell命令并设置Node.js环境变量
-     * @param command 命令
-     * @param args 命令参数
-     * @param shell 脚本解释器
-     * @param version Node.js版本
-     * @param cwd 命令行的当前工作目录
-     * @param timeoutMs 超时时间（毫秒），默认30000
-     * @returns 命令执行结果（stdout、stderr、output 分开）
-     */
-    runShellWithNodeEnv(command: string, args?: string[], shell?: string, version?: string, cwd?: string, timeoutMs?: number): Promise<ShellExecResult>;
-
-    /**
      * 运行其他Shell命令 如 ls -l
      * @param command 要运行的Shell命令
      * @param shell shell的类型 如 windows 下的 powershell.exe 或者 cmd.exe linux 下的bash sh
      * @param cwd 命令行的当前工作目录
      * @param timeoutMs 超时时间（毫秒），默认30000
+     * @param pythonVersion Python版本
+     * @param nodeVersion Node.js版本
      * @returns 脚本执行结果（stdout、stderr、output 分开）
      */
-    runShellCommand(command: string, shell?: string, cwd?: string, timeoutMs?: number): Promise<ShellExecResult>;
-
-    /**
-     * 运行Shell命令并设置 Uv 环境变量
-     * @param command 命令
-     * @param args 命令参数
-     * @param shell 脚本解释器
-     * @param cwd 命令行的当前工作目录
-     * @param timeoutMs 超时时间（毫秒），默认30000
-     * @returns 脚本执行结果（stdout、stderr、output 分开）
-     */
-    runShellWithUvEnv(command: string, args?: string[], shell?: string, cwd?: string, timeoutMs?: number): Promise<ShellExecResult>;
+    runShellCommand(command: string, shell?: string, cwd?: string, timeoutMs?: number, pythonVersion? : string, nodeVersion? : string): Promise<ShellExecResult>;
     
     /**
      * 合并Python环境变量

@@ -30,75 +30,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
      */
     private initializeTools(): SimpleTool[] {
         return [
-            // 1. 运行Python命令工具
-            new SimpleTool(
-                "runPythonCommand",
-                "在具有Python环境变量中运行Shell命令，自动设置Python环境变量,如果python版本不存在则会进行下载安装,如果不指定版本则使用默认安装的版本",
-                [
-                    { name: "command", type: "string", description: "要执行的命令", required: true },
-                    { name: "args", type: "array", description: "命令参数数组（可选）", required: false },
-                    { name: "shell", type: "string", description: "脚本解释器，如bash、powershell等（可选）", required: false },
-                    { name: "version", type: "string", description: "Python版本，如3.9、3.10等（可选）", required: false },
-                    { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false },
-                    { name: "timeoutMs", type: "number", description: "超时时间（毫秒），默认30000，超出后强制终止并返回已收集的输出", required: false }
-                ],
-                this,
-                async (context: ToolCallContext, args: Record<string, any>) => {
-                    const command = args["command"] as string;
-                    const cmdArgs = args["args"] as string[] | undefined;
-                    const shell = args["shell"] as string | undefined;
-                    const version = args["version"] as string | undefined;
-                    const cwd = args["cwd"] as string | undefined;
-                    const timeoutMs = args["timeoutMs"] as number | undefined;
-
-                    const result = await this.envManager.runShellWithPythonEnv(command, cmdArgs, shell, version, cwd, timeoutMs);
-
-                    return {
-                        stdout: result.stdout,
-                        stderr: result.stderr,
-                        killed: result.killed,
-                        message: result.killed
-                            ? `Python命令执行超时（${timeoutMs || 30000}ms），已强制终止: ${command}`
-                            : `Python命令执行成功: ${command}`
-                    };
-                }
-            ),
-
-            // 2. 运行Node.js命令工具
-            new SimpleTool(
-                "runNodeCommand",
-                "在Node.js环境变量中运行Shell命令，自动设置Node.js环境变量,如果node版本不存在会进行下载安装,如果不指定版本则使用默认安装的版本",
-                [
-                    { name: "command", type: "string", description: "要执行的命令", required: true },
-                    { name: "args", type: "array", description: "命令参数数组（可选）", required: false },
-                    { name: "shell", type: "string", description: "脚本解释器，如bash、powershell等（可选）", required: false },
-                    { name: "version", type: "string", description: "Node.js版本，如16、18、20等（可选）", required: false },
-                    { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false },
-                    { name: "timeoutMs", type: "number", description: "超时时间（毫秒），默认30000，超出后强制终止并返回已收集的输出", required: false }
-                ],
-                this,
-                async (context: ToolCallContext, args: Record<string, any>) => {
-                    const command = args["command"] as string;
-                    const cmdArgs = args["args"] as string[] | undefined;
-                    const shell = args["shell"] as string | undefined;
-                    const version = args["version"] as string | undefined;
-                    const cwd = args["cwd"] as string | undefined;
-                    const timeoutMs = args["timeoutMs"] as number | undefined;
-
-                    const result = await this.envManager.runShellWithNodeEnv(command, cmdArgs, shell, version, cwd, timeoutMs);
-
-                    return {
-                        stdout: result.stdout,
-                        stderr: result.stderr,
-                        killed: result.killed,
-                        message: result.killed
-                            ? `Node.js命令执行超时（${timeoutMs || 30000}ms），已强制终止: ${command}`
-                            : `Node.js命令执行成功: ${command}`
-                    };
-                }
-            ),
-
-            // 3. 运行Shell命令工具（根据平台自动选择解释器）
+            // 1. 运行Shell命令工具（根据平台自动选择解释器）
             new SimpleTool(
                 "runBashCommand",
                 (() => {
@@ -113,6 +45,8 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                 [
                     { name: "command", type: "string", description: "要执行的Shell命令", required: true },
                     { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false },
+                    { name: "appendPythonVersionToEnv", type: 'string', description: "在bash环境中添加指定python的环境，默认使用默认python版本", required: false },
+                    { name: "appendNodeVersionToEnv", type: 'string', description: "在bash环境中添加指定node的环境，默认使用默认node版本", required: false },
                     { name: "timeoutMs", type: "number", description: "超时时间（毫秒），默认15000，超出后强制终止并返回已收集的输出, 超时时间不要设置太久，最好不要超时30秒", required: false }
                 ],
                 this,
@@ -120,11 +54,14 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                     const command = args["command"] as string;
                     const cwd = args["cwd"] as string | undefined;
                     const timeoutMs = args["timeoutMs"] as number | undefined;
+                    const appendPythonVersionToEnv = args["appendPythonVersionToEnv"] as string | undefined;
+                    const appendNodeVersionToEnv = args["appendNodeVersionToEnv"] as string | undefined;
+
                     const platform = os.platform();
                     const shell = platform === "win32" ? "powershell" : "bash";
                     const shellName = platform === "win32" ? "PowerShell" : platform === "darwin" ? "Bash" : "Shell";
 
-                    const result = await this.envManager.runShellCommand(command, shell, cwd, timeoutMs);
+                    const result = await this.envManager.runShellCommand(command, shell, cwd, timeoutMs, appendPythonVersionToEnv, appendNodeVersionToEnv);
 
                     return {
                         killed: result.killed,
@@ -137,7 +74,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                 }
             ),
 
-            // 4. 列出已安装的Python版本工具
+            // 2. 列出已安装的Python版本工具
             new SimpleTool(
                 "listInstalledPythonVersions",
                 "列出所有已安装的Python版本",
@@ -155,7 +92,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                 }
             ),
 
-            // 5. 列出已安装的Node.js版本工具
+            // 3. 列出已安装的Node.js版本工具
             new SimpleTool(
                 "listInstalledNodeVersions",
                 "列出所有已安装的Node.js版本",

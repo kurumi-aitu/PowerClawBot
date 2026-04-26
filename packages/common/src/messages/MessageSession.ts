@@ -31,6 +31,23 @@ export interface RunAgentInfo {
     type: RunAgentType;
 }
 
+/**
+ * 消息运行类型
+ */
+export enum MessageRunType {
+
+    /**
+     * 智能体或群智能体
+     */
+    ToAgentOrGroup = "toAgentOrGroup",
+
+    /**
+     * 消息总线
+     */
+    MessageBus = "messageBus",
+}
+
+
 export interface MessageSession {
 
     /**
@@ -49,9 +66,14 @@ export interface MessageSession {
     documents: DocumentInfo[];
 
     /**
-     * 发送者
+     * 发送者 channelType
      */
     from : string;
+
+    /**
+     * 消息运行类型
+     */
+    runMessageAsType?: MessageRunType; 
 
     /**
      * 消息ID
