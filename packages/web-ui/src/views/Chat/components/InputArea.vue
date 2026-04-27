@@ -6,15 +6,19 @@
 
     <!-- Mention Tag -->
     <div v-if="selectedMention" class="mention-tag-wrapper">
-      <el-tag
-        :type="selectedMention.type === 'agent' ? 'primary' : 'success'"
-        closable
-        @close="removeMention"
+      <span
         class="mention-tag"
+        :class="selectedMention.type === 'agent' ? 'mention-tag--agent' : 'mention-tag--group'"
       >
-        <el-icon><Avatar v-if="selectedMention.type === 'agent'" /><UserFilled v-else /></el-icon>
+        <el-icon class="mention-tag__icon">
+          <Avatar v-if="selectedMention.type === 'agent'" />
+          <UserFilled v-else />
+        </el-icon>
         <span>{{ selectedMention.name }}</span>
-      </el-tag>
+        <button class="mention-tag__close" @click="removeMention">
+          <el-icon><CircleClose /></el-icon>
+        </button>
+      </span>
     </div>
 
     <!-- 文件列表 -->
@@ -53,9 +57,12 @@
             <div class="mention-item__name">{{ item.name }}</div>
             <div v-if="item.describe" class="mention-item__desc">{{ item.describe }}</div>
           </div>
-          <el-tag size="small" :type="item.type === 'agent' ? 'primary' : 'success'" class="mention-item__type">
+          <span
+            class="mention-type-badge"
+            :class="item.type === 'agent' ? 'mention-type-badge--agent' : 'mention-type-badge--group'"
+          >
             {{ item.type === 'agent' ? 'Agent' : 'Group' }}
-          </el-tag>
+          </span>
         </div>
       </div>
     </div>
@@ -72,16 +79,6 @@
       :disabled="!isConnected"
     />
     <div class="button-group">
-      <!-- @ 提及按钮 -->
-      <el-button
-        class="mention-btn"
-        @click="handleAtButtonClick"
-        :disabled="!isConnected"
-        title="@ 提及智能体或智能体组"
-      >
-        <span class="at-icon">@</span>
-      </el-button>
-
       <!-- 文件上传按钮 -->
       <el-upload
         ref="uploadRef"
@@ -97,14 +94,6 @@
         </el-button>
       </el-upload>
 
-      <el-button
-        class="new-conversation-btn"
-        @click="handleNewConversation"
-        :disabled="!isConnected"
-      >
-        <el-icon><DocumentAdd /></el-icon>
-        <span>{{ t('chat.new_conversation') }}</span>
-      </el-button>
       <el-button
         v-if="!isLoading"
         type="primary"
@@ -133,7 +122,6 @@
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
-  DocumentAdd,
   Promotion,
   CircleClose,
   Paperclip,
@@ -156,7 +144,6 @@ defineProps<Props>();
 
 const emit = defineEmits<{
   send: [message: string, documents: DocumentInfo[], mention?: { type: 'agent' | 'group'; name: string }];
-  newConversation: [];
   terminate: [];
 }>();
 
@@ -303,29 +290,6 @@ const removeMention = () => {
 };
 
 /**
- * 手动触发 mention 面板
- */
-const handleAtButtonClick = () => {
-  if (selectedMention.value) selectedMention.value = null;
-  const textarea = inputRef.value?.input as HTMLTextAreaElement | undefined;
-  if (!textarea) return;
-
-  const cursorPos = textarea.selectionStart || 0;
-  const newText = inputMessage.value.slice(0, cursorPos) + '@' + inputMessage.value.slice(cursorPos);
-  inputMessage.value = newText;
-  mentionQuery.value = '';
-  mentionStartIndex.value = cursorPos;
-  showMentionPanel.value = true;
-  selectedMentionIndex.value = 0;
-
-  nextTick(() => {
-    const pos = cursorPos + 1;
-    textarea.setSelectionRange(pos, pos);
-    textarea.focus();
-  });
-};
-
-/**
  * 键盘导航 mention 面板
  */
 const handleKeyDown = (e: KeyboardEvent) => {
@@ -440,14 +404,10 @@ const handleSend = async () => {
   // 发送消息
   emit('send', inputMessage.value, documents, selectedMention.value || undefined);
 
-  // 清空输入框和文件列表
+  // 清空输入框和文件列表，保留 mention（和 desktop 一致）
   inputMessage.value = '';
   uploadedFiles.value = [];
-  selectedMention.value = null;
-};
-
-const handleNewConversation = () => {
-  emit('newConversation');
+  // selectedMention.value = null; // 不清除 mention，保持选中状态
 };
 
 const handleTerminate = () => {
@@ -474,16 +434,52 @@ const handleTerminate = () => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  padding: 0 4px;
 }
 
 .mention-tag {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  font-size: 12px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  border: 1px solid;
+  font-weight: 500;
 }
 
-.mention-tag :deep(.el-icon) {
-  margin-right: 2px;
+.mention-tag--agent {
+  background-color: rgba(99, 102, 241, 0.1);
+  color: #6366f1;
+  border-color: rgba(99, 102, 241, 0.2);
+}
+
+.mention-tag--group {
+  background-color: rgba(16, 185, 129, 0.1);
+  color: #10b981;
+  border-color: rgba(16, 185, 129, 0.2);
+}
+
+.mention-tag__icon {
+  font-size: 14px;
+}
+
+.mention-tag__close {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  color: inherit;
+  opacity: 0.7;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  transition: opacity 0.2s;
+}
+
+.mention-tag__close:hover {
+  opacity: 1;
 }
 
 .uploaded-files {
@@ -510,47 +506,45 @@ const handleTerminate = () => {
 
 .mention-panel {
   position: absolute;
-  bottom: 100%;
+  bottom: calc(100% + 8px);
   left: 20px;
-  margin-bottom: 8px;
-  width: 320px;
+  width: 288px;
   max-height: 260px;
   overflow-y: auto;
-  background-color: var(--el-bg-color);
-  border: 1px solid var(--el-border-color);
-  border-radius: 8px;
-  box-shadow: var(--el-box-shadow-dark);
+  background-color: #1a1a2e;
+  border: 1px solid #2d2d44;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
   z-index: 50;
 }
 
 .mention-empty {
-  padding: 12px;
-  color: var(--el-text-color-secondary);
-  font-size: 14px;
-  text-align: center;
+  padding: 12px 16px;
+  color: #6b6b8a;
+  font-size: 13px;
 }
 
 .mention-list {
-  padding: 4px 0;
+  padding: 6px 0;
 }
 
 .mention-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 10px;
+  padding: 8px 14px;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color 0.15s;
 }
 
 .mention-item:hover,
 .mention-item--active {
-  background-color: var(--el-fill-color-light);
+  background-color: rgba(99, 102, 241, 0.15);
 }
 
 .mention-item__icon {
   font-size: 18px;
-  color: var(--el-color-primary);
+  color: #818cf8;
   flex-shrink: 0;
 }
 
@@ -560,24 +554,38 @@ const handleTerminate = () => {
 }
 
 .mention-item__name {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
-  color: var(--el-text-color-primary);
+  color: #e2e2f0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .mention-item__desc {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
+  font-size: 11px;
+  color: #6b6b8a;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.mention-item__type {
+.mention-type-badge {
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 500;
   flex-shrink: 0;
+}
+
+.mention-type-badge--agent {
+  background-color: rgba(99, 102, 241, 0.15);
+  color: #818cf8;
+}
+
+.mention-type-badge--group {
+  background-color: rgba(16, 185, 129, 0.15);
+  color: #34d399;
 }
 
 .chat-input :deep(.el-textarea__inner) {
@@ -621,37 +629,6 @@ const handleTerminate = () => {
   display: flex;
   gap: 12px;
   justify-content: flex-end;
-}
-
-.mention-btn {
-  height: 48px;
-  border-radius: 8px;
-  font-size: 15px;
-  padding: 0 20px;
-  transition: all 0.3s ease;
-}
-
-.mention-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-}
-
-.at-icon {
-  font-weight: 600;
-  font-size: 16px;
-}
-
-.new-conversation-btn {
-  height: 48px;
-  border-radius: 8px;
-  font-size: 15px;
-  padding: 0 24px;
-  transition: all 0.3s ease;
-}
-
-.new-conversation-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 .send-btn {

@@ -38,7 +38,6 @@
       :is-loading="chatStore.isLoading"
       :connection-error="chatStore.connectionError"
       @send="sendMessage"
-      @new-conversation="startNewConversation"
       @terminate="terminateConversation"
     />
 
