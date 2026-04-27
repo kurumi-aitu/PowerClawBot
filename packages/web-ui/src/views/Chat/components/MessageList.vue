@@ -1,5 +1,10 @@
 <template>
   <div class="messages-area" ref="messagesContainer" @scroll="onScroll">
+    <!-- Sticky Header Slot for AgentTabs -->
+    <div class="sticky-header">
+      <slot name="sticky-header" />
+    </div>
+
     <div v-if="displayMessages.length === 0" class="empty-state">
       <el-empty :description="t('chat.empty_message')" />
     </div>
@@ -38,6 +43,7 @@ import { useI18n } from 'vue-i18n';
 import { useChatStore } from '@/stores/index.js';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import type { HistoryMessage, Agent } from '@xyxandwxx/api-gateway';
+import type { AgentGroup } from '@xyxandwxx/common';
 import MessageBubble from './MessageBubble.vue';
 import AgentIcon from '@/components/AgentIcon.vue';
 
@@ -48,6 +54,7 @@ interface Props {
   showToolCallLog: boolean;
   isLoading: boolean;
   entryAgent?: string;
+  groups?: AgentGroup[];
 }
 
 const props = defineProps<Props>();
@@ -146,12 +153,36 @@ const displayMessages = computed(() => {
       return timeA - timeB;
     });
     return uniqueMsgs;
-  } else {
-    // 单个 agent 模式：只显示该 agent 的消息（处理入口智能体映射），并按时间排序
-    const actualAgent = getActualAgentName(props.currentAgent);
-    const agentMessages = props.messages[actualAgent] || [];
-    return [...agentMessages].sort((a, b) => a.timestamp - b.timestamp);
   }
+
+  // 检查组模式：如果 currentAgent 是组名
+  const group = props.groups?.find(g => g.name === props.currentAgent);
+  if (group) {
+    // 组模式：合并组 key + 所有成员的消息
+    const keys = [props.currentAgent, ...group.members];
+    const allMsgs: HistoryMessage[] = [];
+    for (const key of keys) {
+      const agentMessages = props.messages[key] || [];
+      allMsgs.push(...agentMessages.filter(msg =>
+        (msg.role === MessageRole.Assistant || msg.role === MessageRole.User || msg.role === MessageRole.AskAgent || msg.role === MessageRole.AskUser || msg.role === MessageRole.UserAnswer || msg.role === MessageRole.ToolResult || msg.role === MessageRole.Command || msg.role === MessageRole.Option) &&
+        msg.content !== undefined
+      ));
+    }
+    // 去重并排序
+    const seenIds = new Set<string>();
+    const uniqueMsgs = allMsgs.filter(msg => {
+      if (seenIds.has(msg.id)) return false;
+      seenIds.add(msg.id);
+      return true;
+    });
+    uniqueMsgs.sort((a, b) => a.timestamp - b.timestamp);
+    return uniqueMsgs;
+  }
+
+  // 单个 agent 模式：只显示该 agent 的消息（处理入口智能体映射），并按时间排序
+  const actualAgent = getActualAgentName(props.currentAgent);
+  const agentMessages = props.messages[actualAgent] || [];
+  return [...agentMessages].sort((a, b) => a.timestamp - b.timestamp);
 });
 
 /**
@@ -288,8 +319,17 @@ defineExpose({
 .messages-area {
   flex: 1;
   overflow-y: auto;
-  padding: 20px;
+  padding: 0 20px 20px;
   background-color: var(--el-fill-color-lighter);
+}
+
+.sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: var(--el-fill-color-lighter);
+  padding: 12px 20px;
+  margin: 0 -20px;
 }
 
 .empty-state {

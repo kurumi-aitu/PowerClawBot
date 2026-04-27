@@ -1,24 +1,14 @@
 <template>
   <div class="chat-container" ref="chatContainerRef">
-    <!-- 左侧：智能体列表 -->
-    <div class="agent-list-wrapper" :style="{ width: sidebarWidth + 'px' }">
-      <AgentList
-        :agents="chatStore.agents"
-        :current-agent="selectedAgent"
-        :messages="chatStore.messages"
-        :entry-agent-name="entryAgent"
-        :current-session-id="chatStore.sessionId"
-        @select-agent="handleSelectAgent"
-        @invite-agent="handleInviteAgent"
-        @switch-session="handleSwitchSession"
-      />
-    </div>
+    <!-- 顶部：会话标签页 -->
+    <SessionTabs
+      :current-session-id="chatStore.sessionId"
+      @select-session="handleSwitchSession"
+      @create-session="startNewConversation"
+    />
 
-    <!-- 可拖动分隔条 -->
-    <div class="resize-handle" @mousedown="startResize" />
-
-    <!-- 右侧：消息区域和输入区域 -->
-    <div class="chat-main">
+    <!-- 中部：消息区域 -->
+    <div class="chat-content">
       <MessageList
         ref="messageListRef"
         :messages="chatStore.messages"
@@ -27,43 +17,101 @@
         :show-tool-call-log="chatStore.showToolCallLog"
         :is-loading="chatStore.isLoading"
         :entry-agent="entryAgent"
-      />
-
-      <InputArea
-        :is-connected="chatStore.isConnected"
-        :is-loading="chatStore.isLoading"
-        :connection-error="chatStore.connectionError"
-        @send="sendMessage"
-        @new-conversation="startNewConversation"
-        @terminate="terminateConversation"
-      />
-
-      <!-- 工作目录侧边栏切换按钮 -->
-      <button class="workspace-toggle-btn" @click="isWorkspaceSidebarOpen = !isWorkspaceSidebarOpen">
-        <el-icon><Folder /></el-icon>
-      </button>
+        :groups="groups"
+      >
+        <template #sticky-header>
+          <AgentTabs
+            :agents="chatStore.agents"
+            :groups="groups"
+            :current-agent="selectedAgent"
+            :entry-agent-name="entryAgent"
+            @select-agent="handleSelectAgent"
+            @invite-agent="handleInviteAgent"
+          />
+        </template>
+      </MessageList>
     </div>
+
+    <!-- 底部：输入区域 -->
+    <InputArea
+      :is-connected="chatStore.isConnected"
+      :is-loading="chatStore.isLoading"
+      :connection-error="chatStore.connectionError"
+      @send="sendMessage"
+      @new-conversation="startNewConversation"
+      @terminate="terminateConversation"
+    />
+
+    <!-- 工作目录侧边栏切换按钮 -->
+    <button class="workspace-toggle-btn" @click="isWorkspaceSidebarOpen = !isWorkspaceSidebarOpen">
+      <el-icon><Folder /></el-icon>
+    </button>
 
     <!-- 工作目录侧边栏 -->
     <WorkspaceSidebar
       v-model:visible="isWorkspaceSidebarOpen"
       :session-id="chatStore.sessionId"
     />
+
+    <!-- 邀请智能体对话框 -->
+    <el-dialog v-model="inviteDialogVisible" :title="t('chat.invite_agent')" width="500px">
+      <el-form>
+        <el-form-item :label="t('chat.select_agent_to_invite')">
+          <el-select
+            v-model="selectedInviteAgent"
+            :placeholder="t('chat.select_agent_to_invite')"
+            style="width: 100%"
+            filterable
+          >
+            <el-option
+              v-for="agent in availableAgentsToInvite"
+              :key="agent.name"
+              :label="agent.name"
+              :value="agent.name"
+            >
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <AgentAvatar
+                  :agent-name="agent.name"
+                  size="small"
+                />
+                <span>{{ agent.name }}</span>
+              </div>
+            </el-option>
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="inviteDialogVisible = false">{{ t('common.cancel') }}</el-button>
+          <el-button type="primary" @click="confirmInviteAgent" :disabled="!selectedInviteAgent">
+            {{ t('chat.confirm_invite') }}
+          </el-button>
+        </span>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useChatStore } from '@/stores/index.js';
 import { useUserStore } from '@/stores/index.js';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import AgentList from './components/AgentList.vue';
 import MessageList from './components/MessageList.vue';
 import InputArea from './components/InputArea.vue';
+import AgentTabs from './components/AgentTabs.vue';
+import AgentAvatar from './components/AgentAvatar.vue';
+import SessionTabs from './components/SessionTabs.vue';
 import WorkspaceSidebar from './components/WorkspaceSidebar.vue';
 import { Folder } from '@element-plus/icons-vue';
+import { agentsApi } from '@/api/index.js';
+import { agentGroupsApi } from '@/api/index.js';
+import type { DocumentInfo, RunAgentInfo } from '@xyxandwxx/common';
+import type { IAgent } from '@xyxandwxx/common';
+import { RunAgentType } from '@xyxandwxx/common';
+import type { AgentGroup } from '@xyxandwxx/common';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -78,69 +126,40 @@ const selectedAgent = ref<string>('group-chat');
 // 工作目录侧边栏状态
 const isWorkspaceSidebarOpen = ref(false);
 
-// 左侧智能体列表宽度
-const sidebarWidth = ref(200);
-const isResizing = ref(false);
-const MIN_SIDEBAR_WIDTH = 200;
-const MAX_SIDEBAR_WIDTH = 500;
+// 智能体组列表
+const groups = ref<AgentGroup[]>([]);
 
-/**
- * 开始拖动调整宽度
- */
-const startResize = () => {
-  isResizing.value = true;
-  document.body.style.cursor = 'col-resize';
-  document.body.style.userSelect = 'none';
-};
-
-/**
- * 拖动中调整宽度
- */
-const onResizeMove = (e: MouseEvent) => {
-  if (!isResizing.value || !chatContainerRef.value) return;
-  const containerRect = chatContainerRef.value.getBoundingClientRect();
-  let newWidth = e.clientX - containerRect.left;
-  if (newWidth < MIN_SIDEBAR_WIDTH) newWidth = MIN_SIDEBAR_WIDTH;
-  if (newWidth > MAX_SIDEBAR_WIDTH) newWidth = MAX_SIDEBAR_WIDTH;
-  sidebarWidth.value = newWidth;
-};
-
-/**
- * 停止拖动
- */
-const stopResize = () => {
-  if (!isResizing.value) return;
-  isResizing.value = false;
-  document.body.style.cursor = '';
-  document.body.style.userSelect = '';
-};
+// 邀请智能体对话框状态
+const inviteDialogVisible = ref(false);
+const selectedInviteAgent = ref<string>('');
+const allAvailableAgents = ref<IAgent[]>([]);
 
 // 是否为群聊模式（入口智能体也视为单聊模式，非群聊）
 const isGroupChat = computed(() => selectedAgent.value === 'group-chat');
 
 // 入口智能体（用户绑定的智能体）
 const entryAgent = computed(() => {
-    return userStore.user?.agent;
+  return userStore.user?.agent;
 });
 
 // 是否已绑定智能体
 const hasAgentBinding = computed(() => {
-    return !!userStore.user?.agent;
+  return !!userStore.user?.agent;
+});
+
+// 可邀请的智能体列表
+const availableAgentsToInvite = computed(() => {
+  const currentAgentNames = new Set(chatStore.agents.map(a => a.name));
+  return allAvailableAgents.value.filter(agent => !currentAgentNames.has(agent.name));
 });
 
 /**
  * 监听认证错误码，自动跳转到登录页
  */
-import { watch } from 'vue';
-import type { DocumentInfo, RunAgentInfo } from '@xyxandwxx/common';
-import { RunAgentType } from '@xyxandwxx/common';
-
 watch(() => chatStore.authErrorCode, (code) => {
   if (code === 'TOKEN_EXPIRED' || code === 'TOKEN_INVALID' || code === 'TOKEN_MISSING') {
     ElMessage.error(t('chat.session_expired'));
-    // 清除用户状态
     userStore.logout();
-    // 跳转到登录页
     setTimeout(() => {
       router.push({ name: 'Login' });
     }, 1500);
@@ -149,16 +168,17 @@ watch(() => chatStore.authErrorCode, (code) => {
 
 onMounted(async () => {
   // 连接由 App.vue 统一管理
-  // 滚动到底部
   messageListRef.value?.scrollToBottom();
 
-  window.addEventListener('mousemove', onResizeMove);
-  window.addEventListener('mouseup', stopResize);
-});
-
-onUnmounted(() => {
-  window.removeEventListener('mousemove', onResizeMove);
-  window.removeEventListener('mouseup', stopResize);
+  // 加载智能体组列表
+  try {
+    const groupsRes = await agentGroupsApi.getAll();
+    if (groupsRes.success && groupsRes.data) {
+      groups.value = groupsRes.data;
+    }
+  } catch (error) {
+    console.error('[Chat] Failed to load agent groups:', error);
+  }
 });
 
 /**
@@ -166,7 +186,6 @@ onUnmounted(() => {
  */
 const handleSelectAgent = (agent: string) => {
   selectedAgent.value = agent;
-  // 滚动到底部
   setTimeout(() => {
     messageListRef.value?.scrollToBottom();
   }, 100);
@@ -175,12 +194,40 @@ const handleSelectAgent = (agent: string) => {
 /**
  * 邀请智能体加入聊天
  */
-const handleInviteAgent = (agentName: string) => {
-  // 将智能体添加到 agents 列表
+const handleInviteAgent = () => {
+  inviteDialogVisible.value = true;
+  selectedInviteAgent.value = '';
+  loadAllAgents();
+};
+
+/**
+ * 加载所有可用的智能体列表
+ */
+const loadAllAgents = async () => {
+  try {
+    const response = await agentsApi.getAll();
+    if (response.success && response.data) {
+      allAvailableAgents.value = response.data;
+    }
+  } catch (error) {
+    console.error('[Chat] Failed to load agents:', error);
+  }
+};
+
+/**
+ * 确认邀请智能体
+ */
+const confirmInviteAgent = () => {
+  if (!selectedInviteAgent.value) {
+    ElMessage.warning(t('chat.select_agent_to_invite'));
+    return;
+  }
+  const agentName = selectedInviteAgent.value;
   chatStore.addAgent({ name: agentName, description: '' });
-  // 切换到该智能体
   selectedAgent.value = agentName;
-  // 滚动到底部
+  inviteDialogVisible.value = false;
+  selectedInviteAgent.value = '';
+  ElMessage.success(t('chat.agent_invited', { name: agentName }));
   setTimeout(() => {
     messageListRef.value?.scrollToBottom();
   }, 100);
@@ -192,20 +239,32 @@ const handleInviteAgent = (agentName: string) => {
  * 前端只需要重新加载历史消息即可
  */
 const handleSwitchSession = async (targetSessionId: string) => {
+  if (targetSessionId === chatStore.sessionId) {
+    return;
+  }
+
+  const transport = chatStore.getTransport();
+  if (!transport) {
+    ElMessage.error('Transport not available');
+    return;
+  }
+
   try {
-    // 重新加载历史消息（后端已经切换到新的 sessionId）
-    await chatStore.reloadHistory();
-
-    // 切换到群聊视图
-    selectedAgent.value = 'group-chat';
-
-    // 滚动到底部
-    setTimeout(() => {
-      messageListRef.value?.scrollToBottom();
-    }, 100);
+    const response = await transport.request<{ success: boolean; message?: string; sessionId?: string }>('messageChannel/switchToHistory', [targetSessionId]);
+    if (response.success) {
+      chatStore.sessionId = targetSessionId;
+      await chatStore.reloadHistory();
+      selectedAgent.value = 'group-chat';
+      ElMessage.success(t('chat.switch_session_success'));
+      setTimeout(() => {
+        messageListRef.value?.scrollToBottom();
+      }, 100);
+    } else {
+      ElMessage.warning(t('chat.switch_session_failed') + ': ' + (response.message || ''));
+    }
   } catch (error) {
     console.error('[Chat] Failed to switch session:', error);
-    ElMessage.error('切换会话后加载数据失败');
+    ElMessage.error(t('chat.switch_session_failed'));
   }
 };
 
@@ -221,33 +280,26 @@ const sendMessage = (content: string, documents: DocumentInfo[] = [], mention?: 
     return;
   }
 
-  // 检查是否已绑定智能体
   if (!hasAgentBinding.value) {
     ElMessage.warning('请先绑定智能体后再进行聊天');
     return;
   }
 
-  // 确定目标智能体
   let targetAgent: string | RunAgentInfo;
 
   if (mention) {
-    // @ 提及优先
     targetAgent = {
       name: mention.name,
       type: mention.type === 'group' ? RunAgentType.Group : RunAgentType.Agent
     };
   } else if (isGroupChat.value) {
-    // 群聊模式：使用用户绑定的智能体
     targetAgent = entryAgent.value || 'main';
   } else if (selectedAgent.value === 'entry-agent') {
-    // 入口智能体模式：使用用户绑定的智能体
     targetAgent = entryAgent.value || 'main';
   } else {
-    // 单智能体模式：使用选中的智能体
     targetAgent = selectedAgent.value;
   }
 
-  // 传入目标智能体作为消息路由参数
   chatStore.sendMessage(content, documents, targetAgent);
 };
 
@@ -273,7 +325,6 @@ const terminateConversation = async () => {
  * 开始新的会话对话
  */
 const startNewConversation = async () => {
-  // 检查是否有消息
   const hasMessages = Object.values(chatStore.messages).some(msgs => msgs.length > 0);
   if (!hasMessages) {
     ElMessage.info(t('chat.already_empty'));
@@ -291,7 +342,6 @@ const startNewConversation = async () => {
       }
     );
 
-    // 显示加载提示
     const loadingMessage = ElMessage({
       message: t('chat.creating_new_session'),
       type: 'info',
@@ -300,20 +350,12 @@ const startNewConversation = async () => {
     });
 
     try {
-      // 调用 store 的方法开始新会话
       await chatStore.startNewSession();
-
-      // 重置为群聊模式
       selectedAgent.value = 'group-chat';
-
-      // 关闭加载提示
       loadingMessage.close();
       ElMessage.success(t('chat.new_session_created'));
-
-      // 滚动到顶部（因为是新会话）
       messageListRef.value?.scrollToBottom();
     } catch (error) {
-      // 关闭加载提示
       loadingMessage.close();
       const errorMessage = error instanceof Error ? error.message : t('chat.new_session_failed');
       ElMessage.error(errorMessage);
@@ -329,54 +371,17 @@ const startNewConversation = async () => {
 .chat-container {
   height: 100%;
   display: flex;
+  flex-direction: column;
   background-color: var(--el-fill-color-lighter);
+  position: relative;
 }
 
-.agent-list-wrapper {
-  flex-shrink: 0;
-  height: 100%;
-  overflow: hidden;
-}
-
-.resize-handle {
-  width: 6px;
-  height: 100%;
-  cursor: col-resize;
-  background-color: var(--el-fill-color-darker);
-  border-left: 1px solid var(--el-border-color);
-  border-right: 1px solid var(--el-border-color);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: background-color 0.2s;
-}
-
-.resize-handle::before {
-  content: '';
-  width: 2px;
-  height: 24px;
-  border-radius: 1px;
-  background-color: var(--el-text-color-secondary);
-  opacity: 0.6;
-}
-
-.resize-handle:hover,
-.resize-handle:active {
-  background-color: var(--el-color-primary-light-7);
-}
-
-.resize-handle:hover::before,
-.resize-handle:active::before {
-  background-color: var(--el-color-primary);
-}
-
-.chat-main {
+.chat-content {
   flex: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  position: relative;
+  min-height: 0;
 }
 
 .workspace-toggle-btn {
@@ -403,5 +408,11 @@ const startNewConversation = async () => {
   background-color: var(--el-color-primary);
   color: #fff;
   transform: translateY(-50%) scale(1.1);
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
 }
 </style>

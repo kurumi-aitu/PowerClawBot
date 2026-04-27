@@ -91,7 +91,15 @@ export default {
         switch_to_session: 'Switch to session',
         switch_session_failed: 'Failed to switch session',
         switch_session_success: 'Session switched successfully',
-        session_time: 'Session time'
+        session_time: 'Session time',
+        invite_agent: 'Invite Agent',
+        select_agent_to_invite: 'Select an agent to invite',
+        confirm_invite: 'Confirm Invite',
+        agent_invited: 'Agent invited: {name}',
+        new_session: 'New Session',
+        no_sessions: 'No history sessions',
+        close_tab: 'Close Tab',
+        days_ago: ' days ago'
     },
     agents: {
         title: 'Agent Management',

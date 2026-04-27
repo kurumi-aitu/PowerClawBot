@@ -91,7 +91,15 @@ export default {
         switch_to_session: '切换到会话',
         switch_session_failed: '切换会话失败',
         switch_session_success: '切换会话成功',
-        session_time: '会话时间'
+        session_time: '会话时间',
+        invite_agent: '邀请智能体',
+        select_agent_to_invite: '请选择要邀请的智能体',
+        confirm_invite: '确认邀请',
+        agent_invited: '已邀请智能体：{name}',
+        new_session: '新建会话',
+        no_sessions: '暂无历史会话',
+        close_tab: '关闭标签',
+        days_ago: '天前'
     },
     agents: {
         title: '智能体管理',
