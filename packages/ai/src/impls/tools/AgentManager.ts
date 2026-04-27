@@ -25,16 +25,6 @@ export class AgentManager implements IAgentManager {
     @autoWired(powerClawConfigId)
     private config : IPowerClawConfig | undefined;
     /**
-     * 技能管理器
-     */
-    @autoWired(skillManagerId)
-    private skillManager: ISkillManager | undefined;
-    /**
-     * 工具管理器
-     */
-    @autoWired(toolsManagerId)
-    private toolsManager: IToolsManager | undefined;
-    /**
      * 日志记录器
      */
     @autoWired(loggerId)

@@ -2,6 +2,7 @@ export default {
     common: {
         confirm: '确认',
         cancel: '取消',
+        close: '关闭',
         save: '保存',
         delete: '删除',
         edit: '编辑',
@@ -245,6 +246,7 @@ export default {
         base_url: 'Base URL',
         supports: '支持能力',
         reasoning: '支持推理',
+        reasoning_tip: '开启后，模型将支持推理能力（如思维链等）',
         max_tokens: '最大令牌数',
         id_placeholder: '例如: gpt-4',
         id_required: '请输入模型ID',
