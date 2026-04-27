@@ -26,7 +26,6 @@
             :current-agent="selectedAgent"
             :entry-agent-name="entryAgent"
             @select-agent="handleSelectAgent"
-            @invite-agent="handleInviteAgent"
           />
         </template>
       </MessageList>
@@ -51,43 +50,6 @@
       v-model:visible="isWorkspaceSidebarOpen"
       :session-id="chatStore.sessionId"
     />
-
-    <!-- 邀请智能体对话框 -->
-    <el-dialog v-model="inviteDialogVisible" :title="t('chat.invite_agent')" width="500px">
-      <el-form>
-        <el-form-item :label="t('chat.select_agent_to_invite')">
-          <el-select
-            v-model="selectedInviteAgent"
-            :placeholder="t('chat.select_agent_to_invite')"
-            style="width: 100%"
-            filterable
-          >
-            <el-option
-              v-for="agent in availableAgentsToInvite"
-              :key="agent.name"
-              :label="agent.name"
-              :value="agent.name"
-            >
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <AgentAvatar
-                  :agent-name="agent.name"
-                  size="small"
-                />
-                <span>{{ agent.name }}</span>
-              </div>
-            </el-option>
-          </el-select>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="inviteDialogVisible = false">{{ t('common.cancel') }}</el-button>
-          <el-button type="primary" @click="confirmInviteAgent" :disabled="!selectedInviteAgent">
-            {{ t('chat.confirm_invite') }}
-          </el-button>
-        </span>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
@@ -101,14 +63,11 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import MessageList from './components/MessageList.vue';
 import InputArea from './components/InputArea.vue';
 import AgentTabs from './components/AgentTabs.vue';
-import AgentAvatar from './components/AgentAvatar.vue';
 import SessionTabs from './components/SessionTabs.vue';
 import WorkspaceSidebar from './components/WorkspaceSidebar.vue';
 import { Folder } from '@element-plus/icons-vue';
-import { agentsApi } from '@/api/index.js';
 import { agentGroupsApi } from '@/api/index.js';
 import type { DocumentInfo, RunAgentInfo } from '@xyxandwxx/common';
-import type { IAgent } from '@xyxandwxx/common';
 import { RunAgentType } from '@xyxandwxx/common';
 import type { AgentGroup } from '@xyxandwxx/common';
 
@@ -128,11 +87,6 @@ const isWorkspaceSidebarOpen = ref(false);
 // 智能体组列表
 const groups = ref<AgentGroup[]>([]);
 
-// 邀请智能体对话框状态
-const inviteDialogVisible = ref(false);
-const selectedInviteAgent = ref<string>('');
-const allAvailableAgents = ref<IAgent[]>([]);
-
 // 是否为群聊模式（入口智能体也视为单聊模式，非群聊）
 const isGroupChat = computed(() => selectedAgent.value === 'group-chat');
 
@@ -144,12 +98,6 @@ const entryAgent = computed(() => {
 // 是否已绑定智能体
 const hasAgentBinding = computed(() => {
   return !!userStore.user?.agent;
-});
-
-// 可邀请的智能体列表
-const availableAgentsToInvite = computed(() => {
-  const currentAgentNames = new Set(chatStore.agents.map(a => a.name));
-  return allAvailableAgents.value.filter(agent => !currentAgentNames.has(agent.name));
 });
 
 /**
@@ -185,48 +133,6 @@ onMounted(async () => {
  */
 const handleSelectAgent = (agent: string) => {
   selectedAgent.value = agent;
-  setTimeout(() => {
-    messageListRef.value?.scrollToBottom();
-  }, 100);
-};
-
-/**
- * 邀请智能体加入聊天
- */
-const handleInviteAgent = () => {
-  inviteDialogVisible.value = true;
-  selectedInviteAgent.value = '';
-  loadAllAgents();
-};
-
-/**
- * 加载所有可用的智能体列表
- */
-const loadAllAgents = async () => {
-  try {
-    const response = await agentsApi.getAll();
-    if (response.success && response.data) {
-      allAvailableAgents.value = response.data;
-    }
-  } catch (error) {
-    console.error('[Chat] Failed to load agents:', error);
-  }
-};
-
-/**
- * 确认邀请智能体
- */
-const confirmInviteAgent = () => {
-  if (!selectedInviteAgent.value) {
-    ElMessage.warning(t('chat.select_agent_to_invite'));
-    return;
-  }
-  const agentName = selectedInviteAgent.value;
-  chatStore.addAgent({ name: agentName, description: '' });
-  selectedAgent.value = agentName;
-  inviteDialogVisible.value = false;
-  selectedInviteAgent.value = '';
-  ElMessage.success(t('chat.agent_invited', { name: agentName }));
   setTimeout(() => {
     messageListRef.value?.scrollToBottom();
   }, 100);
@@ -407,11 +313,5 @@ const startNewConversation = async () => {
   background-color: var(--el-color-primary);
   color: #fff;
   transform: translateY(-50%) scale(1.1);
-}
-
-.dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
 }
 </style>

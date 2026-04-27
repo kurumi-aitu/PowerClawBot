@@ -81,23 +81,13 @@
       </template>
     </div>
 
-    <!-- 邀请按钮 -->
-    <button
-      class="tab-btn invite-btn"
-      @click="$emit('invite-agent')"
-      :title="t('chat.invite_agent')"
-    >
-      <div class="tab-avatar invite-avatar">
-        <el-icon><Plus /></el-icon>
-      </div>
-    </button>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { UserFilled, Plus } from '@element-plus/icons-vue';
+import { UserFilled } from '@element-plus/icons-vue';
 import type { AgentGroup } from '@xyxandwxx/common';
 import AgentAvatar from './AgentAvatar.vue';
 import type { Agent } from '@xyxandwxx/api-gateway';
@@ -112,7 +102,6 @@ interface Props {
 const props = defineProps<Props>();
 const emit = defineEmits<{
   (e: 'select-agent', agentName: string): void;
-  (e: 'invite-agent'): void;
 }>();
 
 const { t } = useI18n();
@@ -263,26 +252,5 @@ const handleGroupClick = (group: AgentGroup) => {
 /* 成员按钮 */
 .member-btn {
   margin-left: 2px;
-}
-
-/* 邀请按钮 */
-.invite-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background-color: var(--el-fill-color);
-  color: var(--el-text-color-secondary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  border: 2px dashed var(--el-border-color);
-  transition: all 0.2s ease;
-}
-
-.invite-btn:hover .invite-avatar {
-  border-color: var(--el-color-primary);
-  color: var(--el-color-primary);
-  background-color: var(--el-color-primary-light-9);
 }
 </style>

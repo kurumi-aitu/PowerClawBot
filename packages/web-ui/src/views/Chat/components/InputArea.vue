@@ -199,7 +199,7 @@ const handleClickOutside = (e: MouseEvent) => {
   if (
     mentionPanelRef.value &&
     !mentionPanelRef.value.contains(e.target as Node) &&
-    inputRef.value?.input !== e.target
+    inputRef.value?.textarea !== e.target
   ) {
     showMentionPanel.value = false;
   }
@@ -232,7 +232,7 @@ const filteredItems = computed(() => {
  */
 const handleInput = () => {
   nextTick(() => {
-    const textarea = inputRef.value?.input as HTMLTextAreaElement | undefined;
+    const textarea = inputRef.value?.textarea as HTMLTextAreaElement | undefined;
     if (!textarea) return;
 
     const cursorPos = textarea.selectionStart || 0;
@@ -273,7 +273,7 @@ const selectMention = (item: { type: 'agent' | 'group'; name: string }) => {
   mentionStartIndex.value = -1;
 
   nextTick(() => {
-    const textarea = inputRef.value?.input as HTMLTextAreaElement | undefined;
+    const textarea = inputRef.value?.textarea as HTMLTextAreaElement | undefined;
     if (textarea) {
       const newCursorPos = before.length;
       textarea.setSelectionRange(newCursorPos, newCursorPos);
