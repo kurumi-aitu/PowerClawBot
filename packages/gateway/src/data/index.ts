@@ -32,6 +32,7 @@ export interface SessionOverview {
             promptTokens: number;
             completionTokens: number;
             totalTokens: number;
+            cacheTokens: number;
         };
     }>;
     workspaceDir?: string;
@@ -45,6 +46,7 @@ export interface SessionOverview {
             promptTokens: number;
             completionTokens: number;
             totalTokens: number;
+            cacheTokens: number;
         };
         startTime?: number;
         endTime?: number;

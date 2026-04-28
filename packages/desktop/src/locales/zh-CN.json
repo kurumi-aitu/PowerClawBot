@@ -408,7 +408,14 @@
     "deleteSuccess": "模型删除成功",
     "deleteFailed": "模型删除失败",
     "cannotDeleteBuiltin": "内置模型不能删除",
-    "availableModels": "可用模型列表"
+    "availableModels": "可用模型列表",
+    "contextWindow": "当前上下文长度窗口",
+    "unknownAgent": "未知智能体",
+    "currentContextLength": "当前上下文长度",
+    "messagesCount": "消息数量",
+    "promptTokens": "提示词令牌",
+    "completionTokens": "完成令牌",
+    "cacheTokens": "缓存令牌"
   },
   "mcp": {
     "title": "MCP 工具链",

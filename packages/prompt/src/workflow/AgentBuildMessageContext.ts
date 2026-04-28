@@ -149,11 +149,13 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
                     promptTokens: 0,
                     completionTokens: 0,
                     totalTokens: 0,
+                    cacheTokens: 0,
                 };
             }
             this.tokensUsage.promptTokens += usage.promptTokens || 0;
             this.tokensUsage.completionTokens += usage.completionTokens || 0;
             this.tokensUsage.totalTokens += usage.totalTokens || 0;
+            this.tokensUsage.cacheTokens += usage.cacheTokens || 0;
         });
     }
 

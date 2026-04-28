@@ -408,7 +408,14 @@
     "deleteSuccess": "Model deleted successfully",
     "deleteFailed": "Failed to delete model",
     "cannotDeleteBuiltin": "Built-in models cannot be deleted",
-    "availableModels": "Available Models"
+    "availableModels": "Available Models",
+    "contextWindow": "Current Context Window",
+    "unknownAgent": "Unknown Agent",
+    "currentContextLength": "Current Context Length",
+    "messagesCount": "Messages Count",
+    "promptTokens": "Prompt Tokens",
+    "completionTokens": "Completion Tokens",
+    "cacheTokens": "Cache Tokens"
   },
   "mcp": {
     "title": "MCP Toolchain",

@@ -226,11 +226,12 @@ export class PowerClawConfig implements IPowerClawConfig {
         const model = this.useModelContext.find(m => m.id === modelId);
         if(model) {
             if(!model.tokenUsage) {
-                model.tokenUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+                model.tokenUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, cacheTokens: 0 };
             }
             model.tokenUsage.promptTokens += tokenUsage.promptTokens;
             model.tokenUsage.completionTokens += tokenUsage.completionTokens;
             model.tokenUsage.totalTokens += tokenUsage.totalTokens;
+            model.tokenUsage.cacheTokens += tokenUsage.cacheTokens || 0;
         }
         this.saveCustomModels();
     }

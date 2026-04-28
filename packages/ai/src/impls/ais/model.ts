@@ -426,10 +426,15 @@ export class ModelAI implements IModel {
                 }
                 // 获取 usage 信息（在流式响应的最后一个 chunk 中）
                 if (chunk.usage) {
+                    // 检查是否有 prompt_tokens_details 字段（OpenAI 提供缓存信息）
+                    const promptTokensDetails = (chunk.usage as any).prompt_tokens_details;
+                    const cachedTokens = promptTokensDetails?.cached_tokens || 0;
+
                     assistant.usage = {
                         promptTokens: chunk.usage.prompt_tokens || 0,
                         completionTokens: chunk.usage.completion_tokens || 0,
-                        totalTokens: chunk.usage.total_tokens || 0
+                        totalTokens: chunk.usage.total_tokens || 0,
+                        cacheTokens: cachedTokens
                     };
                 }
             }

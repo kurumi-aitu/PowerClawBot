@@ -372,6 +372,14 @@ export default function ModelsView() {
                       {formatNumber(agentCtx.tokensUsage?.completionTokens || 0)}
                     </span>
                   </div>
+                  <div className="flex justify-between text-xs">
+                    <span className="text-zinc-500 dark:text-zinc-500">
+                      {t('models.cacheTokens') || 'Cache Tokens'}
+                    </span>
+                    <span className="font-mono text-orange-600 dark:text-orange-400">
+                      {formatNumber(agentCtx.tokensUsage?.cacheTokens || 0)}
+                    </span>
+                  </div>
                 </div>
               </div>
             ))}

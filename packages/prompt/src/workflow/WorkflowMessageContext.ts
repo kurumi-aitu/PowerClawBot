@@ -151,12 +151,14 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
                 promptTokens: 0,
                 completionTokens: 0,
                 totalTokens: 0,
+                cacheTokens: 0,
             };
             this.usedModels.set(modelId, usageTokens);
         }
         usageTokens.promptTokens += usage.promptTokens || 0;
         usageTokens.completionTokens += usage.completionTokens || 0;
         usageTokens.totalTokens += usage.totalTokens || 0;
+        usageTokens.cacheTokens += usage.cacheTokens || 0;
     }
 
     /**
