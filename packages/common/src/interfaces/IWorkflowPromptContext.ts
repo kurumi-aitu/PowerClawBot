@@ -1,5 +1,5 @@
 import { BaseMessage, TokensUsage, ToolResultMessage } from "@/messages/message.js";
-import { MessageSession } from "@/messages/MessageSession.js";
+import { MessageRunType, MessageSession, RunAgentType } from "@/messages/MessageSession.js";
 import { IAgent } from "./IAgent.js";
 import { ISkill } from "./ISkill.js";
 import { IMessageChannel } from "./IMessageChannel.js";
@@ -176,6 +176,10 @@ export interface IAgentBuildMessageContext {
  * 工作流提示上下文接口
  */
 export interface IWorkflowPromptContext {
+    /**
+     * 运行的消息类型
+     */
+    runMessageAsType : MessageRunType;
 
     /**
      * 令牌数

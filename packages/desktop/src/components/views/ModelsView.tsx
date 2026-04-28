@@ -44,6 +44,7 @@ export default function ModelsView() {
     temperature: 0.7,
     reasoning: false,
     supports: ['text'] as ('text' | 'image' | 'document')[],
+    modelName: '',
   });
   const [newKeyForm, setNewKeyForm] = useState({ apiKey: '' });
   const [createForm, setCreateForm] = useState({
@@ -105,6 +106,7 @@ export default function ModelsView() {
       temperature: existingConfig?.temperature || 0.7,
       reasoning: model.reasoning || false,
       supports: model.supports || ['text'],
+      modelName: model.modelName || '',
     });
     setDialogVisible(true);
   };
@@ -172,10 +174,11 @@ export default function ModelsView() {
         return;
       }
 
-      // 再更新模型信息（reasoning、supports 等字段）
+      // 再更新模型信息（reasoning、supports、modelName 等字段）
       const modelRes = await modelsApi.update(selectedModel.id, {
         reasoning: configForm.reasoning,
         supports: configForm.supports,
+        modelName: configForm.modelName,
       });
       if (!modelRes.success) {
         toast.error(t('common.error'));
@@ -489,6 +492,20 @@ export default function ModelsView() {
                   className="w-full"
                 />
                 <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-2">{t('models.temperatureTip')}</p>
+              </div>
+
+              {/* Model Name */}
+              <div>
+                <label className="block text-sm font-medium text-zinc-800 dark:text-zinc-200 mb-3">
+                  {t('models.modelName')}
+                </label>
+                <input
+                  type="text"
+                  value={configForm.modelName}
+                  onChange={e => setConfigForm(prev => ({ ...prev, modelName: e.target.value }))}
+                  placeholder={t('models.modelName')}
+                  className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500"
+                />
               </div>
 
               {/* Supports */}
