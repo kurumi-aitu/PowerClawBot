@@ -341,7 +341,11 @@
     "global": "全局",
     "enableSuccess": "启用成功",
     "disableSuccess": "禁用成功",
-    "prompt": "技能提示词"
+    "prompt": "技能提示词",
+    "import": "导入",
+    "importSuccess": "技能导入成功",
+    "importFailed": "技能导入失败",
+    "invalidFileType": "仅支持 .zip 格式的技能压缩包"
   },
   "tools": {
     "title": "MCP 工具",

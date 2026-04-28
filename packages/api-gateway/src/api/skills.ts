@@ -23,12 +23,10 @@ export const skillsApi = {
     disable: (name: string, disabled: boolean) =>
         getApiInstance().post<any, ApiResponse>(`/skills/${name}/disable`, { disabled }),
 
-    // 上传文件
+    // 导入技能（上传 zip 压缩包）
     upload: (file: File) => {
         const formData = new FormData();
         formData.append('file', file);
-        return getApiInstance().post<any, ApiResponse>('/skills/upload', formData, {
-            headers: { 'Content-Type': 'multipart/form-data' }
-        });
+        return getApiInstance().post<any, ApiResponse>('/skills/upload', formData);
     }
 };

@@ -12,3 +12,6 @@ publish.zip
 publish.7z
 .claude/
 .ssh_env/
+# 技能上传临时目录
+packages/gateway/uploads/
+.tmp/

@@ -341,7 +341,11 @@
     "global": "Global",
     "enableSuccess": "Enabled successfully",
     "disableSuccess": "Disabled successfully",
-    "prompt": "Skill Prompt"
+    "prompt": "Skill Prompt",
+    "import": "Import",
+    "importSuccess": "Skill imported successfully",
+    "importFailed": "Failed to import skill",
+    "invalidFileType": "Only .zip skill packages are supported"
   },
   "tools": {
     "title": "MCP Tools",

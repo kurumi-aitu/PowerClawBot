@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Wrench, Search, Sparkles, X, Eye, Pencil, Save, Loader2 } from 'lucide-react';
+import { Wrench, Search, Sparkles, X, Eye, Pencil, Save, Loader2, Upload } from 'lucide-react';
 import MarkdownIt from 'markdown-it';
 import { useT } from '@/context/LanguageContext';
 import { skillsApi } from '@/services';
@@ -32,6 +32,10 @@ export default function SkillsView() {
     describe: '',
     prompt: '',
   });
+
+  // 导入状态
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     loadSkills();
@@ -132,6 +136,39 @@ export default function SkillsView() {
     return md.render(prompt);
   }, [viewingSkill, editForm.prompt, editMode]);
 
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // 检查文件扩展名
+    if (!file.name.toLowerCase().endsWith('.zip')) {
+      toast.error(t('skills.invalidFileType') || 'Only .zip files are supported');
+      e.target.value = '';
+      return;
+    }
+
+    setImporting(true);
+    try {
+      const res = await skillsApi.upload(file);
+      if (res.success) {
+        toast.success(t('skills.importSuccess') || 'Skill imported successfully');
+        await loadSkills();
+      } else {
+        toast.error(res.error || t('skills.importFailed') || 'Failed to import skill');
+      }
+    } catch (error: any) {
+      console.error('Failed to import skill:', error);
+      toast.error(error?.response?.data?.error || t('skills.importFailed') || 'Failed to import skill');
+    } finally {
+      setImporting(false);
+      e.target.value = '';
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-zinc-50 dark:bg-[#050505]">
@@ -147,18 +184,39 @@ export default function SkillsView() {
         <h2 className="text-2xl font-semibold text-zinc-800 dark:text-zinc-100 flex items-center gap-3">
           <Wrench className="w-6 h-6 text-indigo-400" /> {t('skills.title')}
         </h2>
-        <div className="relative w-80">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleImportClick}
+            disabled={importing}
+            className="flex items-center gap-2 px-4 py-2 bg-zinc-200 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 rounded-lg text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {importing ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Upload className="w-4 h-4" />
+            )}
+            {t('skills.import') || '导入'}
+          </button>
           <input
-            type="text"
-            placeholder={t('skills.searchPlaceholder')}
-            value={searchQuery}
-            onChange={e => {
-              setSearchQuery(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="w-full bg-zinc-200 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-sm text-zinc-800 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-500 focus:outline-none focus:border-indigo-500 transition-colors"
+            ref={fileInputRef}
+            type="file"
+            accept=".zip"
+            onChange={handleFileChange}
+            className="hidden"
           />
+          <div className="relative w-80">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+            <input
+              type="text"
+              placeholder={t('skills.searchPlaceholder')}
+              value={searchQuery}
+              onChange={e => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full bg-zinc-200 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-sm text-zinc-800 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-500 focus:outline-none focus:border-indigo-500 transition-colors"
+            />
+          </div>
         </div>
       </div>
 
