@@ -198,7 +198,8 @@
     "loadFailed": "加载工作目录失败",
     "loadFilesFailed": "加载文件列表失败",
     "readFailed": "读取文件失败",
-    "loadImageFailed": "加载图片失败"
+    "loadImageFailed": "加载图片失败",
+    "openInExplorer": "在资源管理器中打开"
   },
   "jobs": {
     "title": "任务详情",

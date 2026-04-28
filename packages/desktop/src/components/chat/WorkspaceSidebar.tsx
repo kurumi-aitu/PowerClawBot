@@ -306,6 +306,16 @@ export default function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarPr
     loadWorkspaceDir();
   };
 
+  const handleOpenInExplorer = async () => {
+    if (!workspaceDir) return;
+    try {
+      const win = await getCurrentWindow();
+      await win.request<boolean>('system/openDirectory', [workspaceDir]);
+    } catch (error) {
+      console.error('Failed to open directory:', error);
+    }
+  };
+
   const handleBackToTree = () => {
     setViewMode('tree');
     setFileContent('');
@@ -387,13 +397,22 @@ export default function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarPr
             </div>
             <div className="flex items-center gap-2">
               {workspaceDir && (
-                <button
-                  onClick={handleRefresh}
-                  className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
-                  title={t('common.refresh')}
-                >
-                  <RefreshCw className="w-4 h-4" />
-                </button>
+                <>
+                  <button
+                    onClick={handleOpenInExplorer}
+                    className="p-1.5 rounded-lg text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
+                    title={t('workspace.openInExplorer')}
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={handleRefresh}
+                    className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
+                    title={t('common.refresh')}
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                  </button>
+                </>
               )}
               <button
                 onClick={handleClose}

@@ -198,7 +198,8 @@
     "loadFailed": "Failed to load workspace directory",
     "loadFilesFailed": "Failed to load file list",
     "readFailed": "Failed to read file",
-    "loadImageFailed": "Failed to load image"
+    "loadImageFailed": "Failed to load image",
+    "openInExplorer": "Open in Explorer"
   },
   "jobs": {
     "title": "Task Details",
