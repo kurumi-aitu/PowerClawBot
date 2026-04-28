@@ -546,15 +546,42 @@ ${currentLoadedSkill.prompt}
             content: await this.buildSystemPrompt(context)
         })
 
-        for (const message of context.messages) {
+        // 获取图片处理策略配置
+        const imageStrategy = this.config?.chatSettings?.imageStrategy || 'latest-only';
+        const imageRecentCount = this.config?.chatSettings?.imageRecentCount || 3;
+
+        // 找到所有用户消息的索引
+        const userMessageIndices = context.messages
+            .map((m, i) => m.role === MessageRole.User ? i : -1)
+            .filter(i => i !== -1);
+        const lastUserMessageIndex = userMessageIndices[userMessageIndices.length - 1] ?? -1;
+
+        for (let i = 0; i < context.messages.length; i++) {
+            const message = context.messages[i];
+
             if(message.role === MessageRole.User || message.role === MessageRole.AskAgent) {
                 let content: string | Array<{ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }> = message.content;
 
                 if (message.role === MessageRole.User) {
                     const userMsg = message as UserMessage;
+
+                    // 判断是否应该包含图片
+                    let shouldIncludeImages = false;
+                    if (imageStrategy === 'all') {
+                        shouldIncludeImages = true;
+                    } else if (imageStrategy === 'latest-only') {
+                        shouldIncludeImages = i === lastUserMessageIndex;
+                    } else if (imageStrategy === 'recent-n') {
+                        // 找到当前消息在用户消息列表中的位置
+                        const userMsgPosition = userMessageIndices.indexOf(i);
+                        const isInRecentN = userMsgPosition >= userMessageIndices.length - imageRecentCount;
+                        shouldIncludeImages = isInRecentN;
+                    }
+
                     if (userMsg.documents && userMsg.documents.length > 0) {
                         const imageParts: Array<{ type: 'image_url'; image_url: { url: string } }> = [];
                         const docRefs: string[] = [];
+                        let imageCount = 0;
 
                         for (const doc of userMsg.documents) {
                             try {
@@ -569,13 +596,21 @@ ${currentLoadedSkill.prompt}
                                     '.svg': 'image/svg+xml',
                                 };
                                 const mimeType = mimeMap[ext];
+
                                 if (mimeType) {
-                                    const buffer = await fs.readFile(docPath);
-                                    const base64 = buffer.toString('base64');
-                                    imageParts.push({
-                                        type: 'image_url',
-                                        image_url: { url: `data:${mimeType};base64,${base64}` }
-                                    });
+                                    if (shouldIncludeImages) {
+                                        // 包含完整图片
+                                        const buffer = await fs.readFile(docPath);
+                                        const base64 = buffer.toString('base64');
+                                        imageParts.push({
+                                            type: 'image_url',
+                                            image_url: { url: `data:${mimeType};base64,${base64}` }
+                                        });
+                                        this.logger?.debug(`[ModelAI] 包含图片: ${doc.fileName} (${(base64.length / 1024).toFixed(2)} KB)`);
+                                    } else {
+                                        // 历史消息中的图片用文字描述代替，节省 token
+                                        imageCount++;
+                                    }
                                 } else {
                                     // 对于非图片文件，使用 localPath
                                     docRefs.push(`[${doc.fileName}](${doc.localPath})`);
@@ -590,6 +625,11 @@ ${currentLoadedSkill.prompt}
                         if (docRefs.length > 0) {
                             textParts.push(docRefs.join('\n'));
                         }
+                        // 如果图片被省略，添加提示
+                        if (!shouldIncludeImages && imageCount > 0) {
+                            textParts.push(`[历史消息包含 ${imageCount} 张图片，已省略以节省token]`);
+                            this.logger?.debug(`[ModelAI] 省略 ${imageCount} 张历史图片 (策略: ${imageStrategy})`);
+                        }
                         if (message.content) {
                             textParts.push(message.content);
                         }
@@ -603,7 +643,6 @@ ${currentLoadedSkill.prompt}
                         if (parts.length > 0) {
                             content = parts;
                         }
-                        this.logger?.info
                     }
                 }
 

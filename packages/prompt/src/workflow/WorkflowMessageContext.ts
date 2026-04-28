@@ -6,7 +6,8 @@ import { IWorkflowPromptContext, IAgentBuildMessageContext, MessageSession, IAge
     WorkflowState,
     WorkflowAction,
     WorkflowActionMessageDataType,
-    IWorkflowStack, 
+    IWorkflowStack,
+    MessageRunType, 
     // agentBuildMessageContextId
  } from '@xyxandwxx/common';
 import path from 'path';
@@ -17,6 +18,11 @@ import fs from 'fs';
  * 工作流消息上下文
  */
 export class WorkflowMessageContext implements IWorkflowPromptContext {
+
+    /**
+     * 运行的消息类型
+     */
+    public runMessageAsType?: MessageRunType;
     
     /**
      * 是否成功

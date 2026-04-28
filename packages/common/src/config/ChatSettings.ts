@@ -27,6 +27,21 @@ export interface ChatSettings {
      * @default 50
      */
     defaultMessageLimit?: number;
+
+    /**
+     * 图片处理策略
+     * - 'latest-only': 只在最新一条用户消息中包含图片，历史消息移除图片（节省 token）
+     * - 'all': 所有消息都包含图片（完整上下文，但消耗更多 token）
+     * - 'recent-n': 只保留最近 N 条消息的图片（平衡上下文和 token）
+     * @default 'latest-only'
+     */
+    imageStrategy?: 'latest-only' | 'all' | 'recent-n';
+
+    /**
+     * 当 imageStrategy 为 'recent-n' 时，保留最近几条消息的图片
+     * @default 3
+     */
+    imageRecentCount?: number;
 }
 
 /**
@@ -36,5 +51,7 @@ export const defaultChatSettings: ChatSettings = {
     showThinking: true,
     showToolCallLog: true,
     toolCallEventMaxChars:200,
-    defaultMessageLimit: 50
+    defaultMessageLimit: 50,
+    imageStrategy: 'latest-only',
+    imageRecentCount: 3
 };

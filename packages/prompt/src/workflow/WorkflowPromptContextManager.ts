@@ -71,6 +71,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             // 从 sessionId 中提取用户名
             buildContext.username = session.user.username;
         }
+        buildContext.runMessageAsType = session.runMessageAsType;
         return buildContext;
     }
 

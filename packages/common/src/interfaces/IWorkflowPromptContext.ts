@@ -179,7 +179,7 @@ export interface IWorkflowPromptContext {
     /**
      * 运行的消息类型
      */
-    runMessageAsType : MessageRunType;
+    runMessageAsType? : MessageRunType;
 
     /**
      * 令牌数
