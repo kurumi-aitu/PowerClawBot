@@ -5,7 +5,7 @@ import { useUser } from '@/context/UserContext';
 import { useT } from '@/context/LanguageContext';
 import { PanelRightClose } from 'lucide-react';
 import { MessageRole } from '@xyxandwxx/common/enums';
-import { RunAgentType } from '@xyxandwxx/common';
+import { RunAgentType, RunAgentInfo } from '@xyxandwxx/common';
 import type { HistoryMessage } from '@/services';
 import TopStatusBar from './TopStatusBar';
 import SideNavigation from './SideNavigation';
@@ -76,12 +76,12 @@ export default function MainLayout() {
     return uniqueMsgs;
   }, [chatMessages]);
 
-  // 自动滚动到底部
+  // 自动滚动到底部（仅当侧边栏打开时才滚动）
   useEffect(() => {
-    if (messagesEndRef.current) {
+    if (isChatDrawerOpen && messagesEndRef.current) {
       messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [groupChatMessages]);
+  }, [groupChatMessages, isChatDrawerOpen]);
 
   // 判断消息位置
   const getMessagePosition = (msg: HistoryMessage): 'left' | 'right' => {
@@ -130,7 +130,17 @@ export default function MainLayout() {
     documents?: any[]
   ) => {
     if (!message.trim() || !isConnected) return;
-    await sendMessage(message.trim(), documents);
+
+    // 将 mention 转换为 RunAgentInfo
+    let targetAgent: string | RunAgentInfo | undefined;
+    if (mention) {
+      targetAgent = {
+        name: mention.name,
+        type: mention.type === 'group' ? RunAgentType.Group : RunAgentType.Agent
+      };
+    }
+
+    await sendMessage(message.trim(), documents, targetAgent);
   };
 
   const renderView = () => {
@@ -177,7 +187,7 @@ export default function MainLayout() {
         {/* Chat Drawer - 仅在非聊天页面显示 */}
         {currentView !== 'chat' && (
           <div
-            className={`absolute top-0 right-0 h-full w-[740px] bg-zinc-100/95 dark:bg-zinc-950/95 backdrop-blur-3xl border-l border-zinc-300 dark:border-zinc-800/50 shadow-2xl transition-transform duration-300 ease-in-out z-50 flex flex-col ${
+            className={`fixed top-12 right-0 h-[calc(100vh-3rem)] w-[740px] bg-zinc-100/95 dark:bg-zinc-950/95 backdrop-blur-3xl border-l border-zinc-300 dark:border-zinc-800/50 shadow-2xl transition-transform duration-300 ease-in-out z-50 flex flex-col ${
               isChatDrawerOpen ? 'translate-x-0' : 'translate-x-full'
             }`}
           >
