@@ -1,8 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import MarkdownIt from 'markdown-it';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import type { HistoryMessage } from '@/services';
-import { CheckCircle, XCircle, Loader2, HelpCircle, CheckCheck, File, Image, Video, Headphones, FolderArchive, AlertTriangle } from 'lucide-react';
+import { CheckCircle, XCircle, Loader2, HelpCircle, CheckCheck, File, Image, Video, Headphones, FolderArchive, AlertTriangle, Trash2 } from 'lucide-react';
+import { useChat } from '@/context/ChatContext';
 
 const md = new MarkdownIt({
   html: true,
@@ -18,8 +19,34 @@ interface MessageBubbleProps {
 }
 
 export default function MessageBubble({ message, senderName, showToolCalls = true, position }: MessageBubbleProps) {
+  const { deleteMessage } = useChat();
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
   // 判断是否是 agent-to-agent 消息
   const isAgentToAgent = message.role === MessageRole.AskAgent && message.fromAgent && message.agent;
+
+  // 处理删除消息
+  const handleDeleteClick = () => {
+    setShowDeleteConfirm(true);
+  };
+
+  const confirmDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteMessage(message.id);
+      setShowDeleteConfirm(false);
+    } catch (error) {
+      console.error('删除消息失败:', error);
+      alert('删除消息失败，请重试');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const cancelDelete = () => {
+    setShowDeleteConfirm(false);
+  };
 
   // 渲染 Markdown 内容
   const renderedContent = useMemo(() => {
@@ -284,38 +311,93 @@ export default function MessageBubble({ message, senderName, showToolCalls = tru
   };
 
   return (
-    <div className={`max-w-[70%] p-3.5 ${getBubbleClasses()}`}>
-      {/* 消息头部 */}
-      {renderHeader()}
+    <>
+      <div className="relative max-w-[70%]">
+        <div className={`p-3.5 ${getBubbleClasses()}`}>
+          {/* 消息头部 */}
+          {renderHeader()}
 
-      {/* 消息内容 */}
-      {(message.content || message.isStreaming) && (
-        <div
-          className={`prose prose-sm max-w-none ${
-            message.role === MessageRole.User || message.role === MessageRole.UserAnswer
-              ? 'prose-invert [&_code]:bg-white/20 [&_pre]:bg-black/20 [&_pre_code]:bg-transparent'
-              : message.role === MessageRole.AskUser
-              ? 'prose-amber [&_code]:bg-amber-200/50 dark:[&_code]:bg-amber-900/30 [&_pre]:bg-amber-200/50 dark:[&_pre]:bg-amber-900/30 [&_pre_code]:bg-transparent dark:prose-invert'
-              : 'dark:prose-invert [&_code]:bg-black/10 dark:[&_code]:bg-white/10 [&_pre]:bg-zinc-200 [&_pre_code]:bg-transparent [&_pre_code]:text-zinc-900 dark:[&_pre]:bg-zinc-900 dark:[&_pre_code]:bg-transparent dark:[&_pre_code]:text-zinc-100'
+          {/* 消息内容 */}
+          {(message.content || message.isStreaming) && (
+            <div
+              className={`prose prose-sm max-w-none ${
+                message.role === MessageRole.User || message.role === MessageRole.UserAnswer
+                  ? 'prose-invert [&_code]:bg-white/20 [&_pre]:bg-black/20 [&_pre_code]:bg-transparent'
+                  : message.role === MessageRole.AskUser
+                  ? 'prose-amber [&_code]:bg-amber-200/50 dark:[&_code]:bg-amber-900/30 [&_pre]:bg-amber-200/50 dark:[&_pre]:bg-amber-900/30 [&_pre_code]:bg-transparent dark:prose-invert'
+                  : 'dark:prose-invert [&_code]:bg-black/10 dark:[&_code]:bg-white/10 [&_pre]:bg-zinc-200 [&_pre_code]:bg-transparent [&_pre_code]:text-zinc-900 dark:[&_pre]:bg-zinc-900 dark:[&_pre_code]:bg-transparent dark:[&_pre_code]:text-zinc-100'
+              }`}
+              dangerouslySetInnerHTML={{ __html: renderedContent }}
+            />
+          )}
+
+          {/* 流式消息指示器 */}
+          {message.isStreaming && (
+            <div className="flex gap-1 mt-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" style={{ animationDelay: '0ms' }} />
+              <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" style={{ animationDelay: '150ms' }} />
+              <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" style={{ animationDelay: '300ms' }} />
+            </div>
+          )}
+
+          {/* 文件附件 */}
+          {renderDocuments()}
+
+          {/* 工具调用 */}
+          {renderToolCalls()}
+        </div>
+
+        {/* 删除按钮 - 在气泡框底部外部显示，悬停整个消息行时显示 */}
+        <button
+          onClick={handleDeleteClick}
+          className={`absolute -bottom-6 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-md hover:bg-zinc-200 dark:hover:bg-zinc-700 ${
+            position === 'right' ? 'right-0' : 'left-0'
           }`}
-          dangerouslySetInnerHTML={{ __html: renderedContent }}
-        />
-      )}
+          title="删除消息"
+        >
+          <Trash2 className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 hover:text-red-600 dark:hover:text-red-400 transition-colors" />
+        </button>
+      </div>
 
-      {/* 流式消息指示器 */}
-      {message.isStreaming && (
-        <div className="flex gap-1 mt-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" style={{ animationDelay: '0ms' }} />
-          <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" style={{ animationDelay: '150ms' }} />
-          <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" style={{ animationDelay: '300ms' }} />
+      {/* 删除确认对话框 */}
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 bg-black/50 dark:bg-black/70 flex items-center justify-center z-50 backdrop-blur-sm">
+          <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-2xl p-6 max-w-sm mx-4 border border-zinc-200 dark:border-zinc-700">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center">
+                <Trash2 className="w-5 h-5 text-red-600 dark:text-red-400" />
+              </div>
+              <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">删除消息</h3>
+            </div>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-6">
+              确定要删除这条消息吗？此操作无法撤销。
+            </p>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={cancelDelete}
+                disabled={isDeleting}
+                className="px-4 py-2 text-sm rounded-lg bg-zinc-200 dark:bg-zinc-700 hover:bg-zinc-300 dark:hover:bg-zinc-600 text-zinc-700 dark:text-zinc-300 transition-colors disabled:opacity-50"
+              >
+                取消
+              </button>
+              <button
+                onClick={confirmDelete}
+                disabled={isDeleting}
+                className="px-4 py-2 text-sm rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors disabled:opacity-50 flex items-center gap-2"
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    删除中...
+                  </>
+                ) : (
+                  '确认删除'
+                )}
+              </button>
+            </div>
+          </div>
         </div>
       )}
-
-      {/* 文件附件 */}
-      {renderDocuments()}
-
-      {/* 工具调用 */}
-      {renderToolCalls()}
-    </div>
+    </>
   );
 }

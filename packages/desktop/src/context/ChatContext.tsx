@@ -73,6 +73,7 @@ interface ChatContextType {
   setSessionTitle: (title: string) => void;
   setCurrentMention: (mention: { type: 'agent' | 'group'; name: string } | null) => void;
   setSessionAgentGroups: (groups: string[]) => void;
+  deleteMessage: (messageId: string) => Promise<void>;
 }
 
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
@@ -1031,6 +1032,38 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     return transportRef.current;
   };
 
+  // ------------------ 删除消息 ------------------
+
+  const deleteMessage = async (messageId: string) => {
+    if (!sessionId) {
+      console.error('[Chat] 无法删除消息: 会话ID为空');
+      throw new Error('会话ID为空');
+    }
+
+    try {
+      console.log('[Chat] 正在删除消息:', messageId);
+      const response = await messagesApi.deleteMessage(sessionId, messageId);
+
+      if (response.success) {
+        // 从本地状态中删除消息
+        setMessages(prev => {
+          const updated = { ...prev };
+          for (const agentName in updated) {
+            updated[agentName] = updated[agentName].filter(msg => msg.id !== messageId);
+          }
+          return updated;
+        });
+        console.log('[Chat] 消息删除成功:', messageId);
+      } else {
+        console.error('[Chat] 删除消息失败:', response.message);
+        throw new Error(response.message || '删除消息失败');
+      }
+    } catch (error) {
+      console.error('[Chat] 删除消息失败，错误:', error);
+      throw error;
+    }
+  };
+
   // ------------------ 清理 ------------------
 
   useEffect(() => {
@@ -1086,7 +1119,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     setShowToolCallLog,
     setSessionTitle,
     setCurrentMention,
-    setSessionAgentGroups
+    setSessionAgentGroups,
+    deleteMessage
   };
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;

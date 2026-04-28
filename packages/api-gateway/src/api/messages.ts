@@ -48,5 +48,14 @@ export const messagesApi = {
      * @returns 会话历史列表
      */
     getHistorySessions: () =>
-        getApiInstance().get<any, ApiResponse<WorkflowContextHistoryHeader[]>>('/messages/history/sessions')
+        getApiInstance().get<any, ApiResponse<WorkflowContextHistoryHeader[]>>('/messages/history/sessions'),
+
+    /**
+     * 删除指定会话中的某条消息
+     * @param sessionId 会话ID
+     * @param messageId 消息ID
+     * @returns 删除结果
+     */
+    deleteMessage: (sessionId: string, messageId: string) =>
+        getApiInstance().delete<any, ApiResponse<{ messageId: string }>>(`/messages/${sessionId}/${messageId}`)
 };

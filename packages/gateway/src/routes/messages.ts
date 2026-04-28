@@ -358,4 +358,75 @@ router.get('/:sessionId/overview', authenticateToken, async (req: Request, res: 
     }
 });
 
+/**
+ * 删除指定会话中的某条消息
+ * DELETE /api/messages/:sessionId/:messageId
+ */
+router.delete('/:sessionId/:messageId', authenticateToken, async (req: Request, res: Response) => {
+    try {
+        const sessionIdParam = req.params.sessionId;
+        const messageIdParam = req.params.messageId;
+        const sessionId = Array.isArray(sessionIdParam) ? sessionIdParam[0] : sessionIdParam;
+        const messageId = Array.isArray(messageIdParam) ? messageIdParam[0] : messageIdParam;
+
+        const contextManager = standaloneService.get<IWorkflowPromptContextManager>(workflowPromptContextManagerId);
+        const logger = standaloneService.get<ILogger>(loggerId);
+
+        if (!contextManager) {
+            res.status(500).json({
+                success: false,
+                error: 'Context manager service not available'
+            });
+            return;
+        }
+
+        const context = await contextManager.getContext(sessionId);
+
+        if (!context) {
+            res.status(404).json({
+                success: false,
+                error: 'Session not found'
+            });
+            return;
+        }
+
+        // 在所有 agent 上下文中查找并删除该消息
+        let messageFound = false;
+        for (const agentContext of context.agentContexts) {
+            const messageIndex = agentContext.messages.findIndex(m => m.id === messageId);
+            if (messageIndex !== -1) {
+                agentContext.messages.splice(messageIndex, 1);
+                messageFound = true;
+                logger?.info(`[MessagesRoute] Deleted message ${messageId} from agent ${agentContext.agent?.name} in session ${sessionId}`);
+                break;
+            }
+        }
+
+        if (!messageFound) {
+            res.status(404).json({
+                success: false,
+                error: 'Message not found'
+            });
+            return;
+        }
+
+        // 保存更新后的上下文
+        await contextManager.saveContext(context);
+
+        res.json({
+            success: true,
+            message: 'Message deleted successfully',
+            data: { messageId }
+        });
+
+    } catch (error) {
+        const logger = standaloneService.get<ILogger>(loggerId);
+        logger?.error('[MessagesRoute] Failed to delete message:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to delete message'
+        });
+    }
+});
+
 export default router;

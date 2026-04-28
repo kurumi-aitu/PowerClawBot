@@ -422,7 +422,7 @@ export default function ChatView() {
               return (
                 <div
                   key={msg.id}
-                  className={`flex gap-3 ${
+                  className={`flex gap-3 group ${
                     centered
                       ? 'justify-center'
                       : position === 'right'
@@ -449,6 +449,15 @@ export default function ChatView() {
                     showToolCalls={showToolCallLog}
                     position={position}
                   />
+
+                  {/* 右边：用户头像 */}
+                  {position === 'right' && !centered && (
+                    <div className="flex-shrink-0 mt-1">
+                      <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white font-semibold text-sm">
+                        {(user?.username || '用户').slice(0, 2).toUpperCase()}
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}

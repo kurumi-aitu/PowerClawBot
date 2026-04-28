@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Cpu, RefreshCw, Plus, Trash2, X, TrendingUp, Activity } from 'lucide-react';
+import { Cpu, RefreshCw, Plus, Trash2, X, MessageSquareText } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
-import { modelsApi, configApi } from '@/services';
+import { modelsApi, configApi, sessionApi } from '@/services';
 import type { ModelInfo, UseModelContext, PowerClawConfig } from '@xyxandwxx/common';
+import type { SessionOverview } from '@/services';
 import { useToast } from '@/components/common/Toast/useToast';
 import { useModal } from '@/components/common/Modal/useModal';
 
@@ -29,6 +30,7 @@ export default function ModelsView() {
   const modal = useModal();
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [config, setConfig] = useState<PowerClawConfig | null>(null);
+  const [sessionOverview, setSessionOverview] = useState<SessionOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -66,7 +68,11 @@ export default function ModelsView() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [modelsRes, configRes] = await Promise.all([modelsApi.getAll(), configApi.get()]);
+      const [modelsRes, configRes, sessionRes] = await Promise.all([
+        modelsApi.getAll(),
+        configApi.get(),
+        sessionApi.getSessionOverview().catch(() => ({ success: false, data: null } as any)),
+      ]);
 
       if (modelsRes.success && modelsRes.data) {
         setModels(modelsRes.data);
@@ -74,6 +80,10 @@ export default function ModelsView() {
 
       if (configRes.success && configRes.data) {
         setConfig(configRes.data);
+      }
+
+      if (sessionRes.success && sessionRes.data) {
+        setSessionOverview(sessionRes.data);
       }
     } catch (error) {
       console.error('Failed to load data:', error);
@@ -264,14 +274,6 @@ export default function ModelsView() {
 
   const modelConfig = selectedModel ? getModelConfig(selectedModel.id) : null;
 
-  // 获取有使用记录的模型（tokenUsage存在且totalTokens > 0）
-  const modelsWithUsage = useMemo(() => {
-    if (!config?.useModelContext) return [];
-    return config.useModelContext
-      .filter(ctx => ctx.tokenUsage && ctx.tokenUsage.totalTokens > 0)
-      .sort((a, b) => (b.tokenUsage?.totalTokens || 0) - (a.tokenUsage?.totalTokens || 0));
-  }, [config]);
-
   if (loading) {
     return (
       <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-zinc-50 dark:bg-[#050505]">
@@ -309,47 +311,65 @@ export default function ModelsView() {
         </div>
       </div>
 
-      {/* Model Usage Statistics */}
-      {modelsWithUsage.length > 0 && (
+      {/* 当前上下文长度窗口 */}
+      {sessionOverview?.agentContexts && sessionOverview.agentContexts.length > 0 && (
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-4">
-            <Activity className="w-5 h-5 text-indigo-400" />
+            <MessageSquareText className="w-5 h-5 text-indigo-400" />
             <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">
-              {t('dashboard.model_config_usage')}
+              {t('models.contextWindow') || '当前上下文长度窗口'}
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {modelsWithUsage.map(modelCtx => (
+            {sessionOverview.agentContexts.map((agentCtx, index) => (
               <div
-                key={modelCtx.id}
+                key={index}
                 className="bg-zinc-200/60 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg p-4 hover:border-indigo-500/50 transition-all"
               >
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex-1 min-w-0">
                     <h4 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100 truncate">
-                      {modelCtx.id}
+                      {agentCtx.agent?.name || t('models.unknownAgent') || '未知Agent'}
                     </h4>
+                    {agentCtx.agent?.describe && (
+                      <p className="text-xs text-zinc-500 dark:text-zinc-500 line-clamp-1 mt-0.5">
+                        {agentCtx.agent.describe}
+                      </p>
+                    )}
                   </div>
-                  <TrendingUp className="w-4 h-4 text-green-500 flex-shrink-0 ml-2" />
                 </div>
 
                 <div className="space-y-2">
                   <div className="flex justify-between text-xs">
-                    <span className="text-zinc-500 dark:text-zinc-500">{t('dashboard.total')}</span>
+                    <span className="text-zinc-500 dark:text-zinc-500">
+                      {t('models.currentContextLength') || '当前上下文长度'}
+                    </span>
                     <span className="font-mono text-zinc-800 dark:text-zinc-200 font-semibold">
-                      {formatNumber(modelCtx.tokenUsage?.totalTokens || 0)}
+                      {formatNumber(agentCtx.tokens || 0)}
                     </span>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <span className="text-zinc-500 dark:text-zinc-500">{t('dashboard.prompt')}</span>
+                    <span className="text-zinc-500 dark:text-zinc-500">
+                      {t('models.messagesCount') || '消息数量'}
+                    </span>
                     <span className="font-mono text-blue-600 dark:text-blue-400">
-                      {formatNumber(modelCtx.tokenUsage?.promptTokens || 0)}
+                      {formatNumber(agentCtx.messagesCount || 0)}
                     </span>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <span className="text-zinc-500 dark:text-zinc-500">{t('dashboard.completion')}</span>
+                    <span className="text-zinc-500 dark:text-zinc-500">
+                      {t('models.promptTokens') || 'Prompt Tokens'}
+                    </span>
                     <span className="font-mono text-emerald-600 dark:text-emerald-400">
-                      {formatNumber(modelCtx.tokenUsage?.completionTokens || 0)}
+                      {formatNumber(agentCtx.tokensUsage?.promptTokens || 0)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-xs">
+                    <span className="text-zinc-500 dark:text-zinc-500">
+                      {t('models.completionTokens') || 'Completion Tokens'}
+                    </span>
+                    <span className="font-mono text-purple-600 dark:text-purple-400">
+                      {formatNumber(agentCtx.tokensUsage?.completionTokens || 0)}
                     </span>
                   </div>
                 </div>
