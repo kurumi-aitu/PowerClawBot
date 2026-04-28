@@ -127,13 +127,12 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
     }
 
     /**
-     * 追加错误消息,到列表
+     * 追加错误消息到列表
      */
     async appendErrorMessage(message: string): Promise<void> {
-        await this.withLock(() => {
-            this.messages.push(new ErrorMessage(message));
-        });
+        await this.appendMessage(new ErrorMessage(message));
     }
+
     /**
      * 追加令牌使用情况
      * @param usage 令牌使用情况
@@ -154,12 +153,10 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
     }
 
     /**
-     * 追加选项消息,到列表
+     * 追加选项消息到列表
      */
     async appendOptionMessage(message: string): Promise<void> {
-        await this.withLock(() => {
-            this.messages.push(new OptionMessage(message));
-        });
+        await this.appendMessage(new OptionMessage(message));
     }
 
     /**

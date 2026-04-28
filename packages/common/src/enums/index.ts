@@ -45,10 +45,6 @@ export enum MessageRole {
      */
     AskAgent = "AskAgent",
 
-    /**
-     * 定时器消息
-     */
-    Timer = "timer",
 }
 
 
