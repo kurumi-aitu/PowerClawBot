@@ -1,6 +1,23 @@
 import { MessageRole } from "@/enums/index.js";
 import { v4 as uuidv4 } from 'uuid';
 
+/**
+ * 格式化日期
+ * @param date 日期对象
+ * @returns 格式化后的日期字符串
+ */
+function formatDate(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const seconds = String(date.getSeconds()).padStart(2, '0');
+    
+    return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+}
+
+
 export class BaseMessage {
     /**
      * 消息ID
@@ -33,6 +50,17 @@ export class BaseMessage {
         this.role = role;
         this.content = content;
         this.reasonContent = reasonContent || "";
+    }
+}
+
+/**
+ * 时间戳
+ */
+export class TimerMessage extends BaseMessage {
+    
+    constructor() {
+        // todo 转换到 yyyy-MM-dd HH:mm:ss
+        super(MessageRole.Timer, `当前最新时间: ${formatDate()}`);
     }
 }
 

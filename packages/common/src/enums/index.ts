@@ -44,6 +44,11 @@ export enum MessageRole {
      * `智能体` 询问 `智能体` 的消息
      */
     AskAgent = "AskAgent",
+
+    /**
+     * 定时器消息
+     */
+    Timer = "timer",
 }
 
 

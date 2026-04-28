@@ -472,19 +472,9 @@ export class ModelAI implements IModel {
         const memoryContent = await agentContext.loadMemoryIndexContext();
         const knowledgeIds = agent.knowledgeIds || [];
 
-
-const now = new Date();
-const year = now.getFullYear();
-const month = now.getMonth() + 1;
-const date = now.getDate();
-const hour = now.getHours();
-const minute = now.getMinutes();
-const second = now.getSeconds();
-
         let prompt = `
 # 关键信息
 - **系统平台**: ${this.config?.systemRuntimeInfo?.platform || 'N/A'}
-- **当前时间**: ${year}-${month}-${date} ${hour}:${minute}:${second}
 - [用户工作目录](${agentContext.workflowPromptContext!.workspaceDir}),存放多\`智能体\`共享内容,如有单独指定其他目录,则优先使用其他.
 - 用户默认昵称 : ${agentContext.workflowPromptContext?.username || ''}
 - 当前会话ID : ${agentContext.workflowPromptContext?.session?.sessionId || ''}
