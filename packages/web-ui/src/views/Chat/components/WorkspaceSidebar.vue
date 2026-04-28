@@ -94,8 +94,21 @@
       <!-- 预览模式 -->
       <template v-else-if="selectedFile">
         <div class="preview-container">
+          <!-- 文件大小超限提示 -->
+          <div v-if="isFileTooLarge" class="file-download">
+            <el-icon class="download-icon warning"><Warning /></el-icon>
+            <h3>{{ selectedFile.name }}</h3>
+            <p class="file-meta warning">
+              文件过大（{{ formatFileSize(selectedFile.size) }}）<br>
+              超过预览限制（10MB）
+            </p>
+            <el-button type="primary" :icon="Download" @click="downloadFile">
+              {{ t('workspace.download') }}
+            </el-button>
+          </div>
+
           <!-- Markdown 预览 -->
-          <div v-if="isMarkdownFile" class="markdown-preview">
+          <div v-else-if="isMarkdownFile && fileContent" class="markdown-preview">
             <div class="file-info-bar">
               <span class="file-size">{{ formatFileSize(selectedFile.size) }}</span>
             </div>
@@ -103,14 +116,23 @@
           </div>
 
           <!-- 图片预览 -->
-          <div v-else-if="isImageFile" class="image-preview">
+          <div v-else-if="isImageFile && imageUrl" class="image-preview">
             <div class="file-info-bar">
               <span class="file-size">{{ formatFileSize(selectedFile.size) }}</span>
             </div>
             <img :src="imageUrl" :alt="selectedFile.name" class="preview-image" />
           </div>
 
-          <!-- 其他文件 -->
+          <!-- 文本文件预览（非 Markdown） -->
+          <div v-else-if="isPreviewableTextFile && fileContent" class="text-preview">
+            <div class="file-info-bar">
+              <span class="file-ext">{{ getFileExtension(selectedFile.name).toUpperCase() }} File</span>
+              <span class="file-size">{{ fileContent.split('\n').length }} lines · {{ formatFileSize(selectedFile.size) }}</span>
+            </div>
+            <pre class="text-content">{{ fileContent }}</pre>
+          </div>
+
+          <!-- 其他不可预览文件 -->
           <div v-else class="file-download">
             <el-icon class="download-icon"><Document /></el-icon>
             <h3>{{ selectedFile.name }}</h3>
@@ -141,7 +163,8 @@ import {
   Document,
   Download,
   Close,
-  ArrowLeft
+  ArrowLeft,
+  Warning
 } from '@element-plus/icons-vue';
 import { workspaceApi, messagesApi } from '../../../api/index.js';
 import FileTreeNode from '../../Workspace/FileTreeNode.vue';
@@ -228,6 +251,37 @@ const stopResize = () => {
 window.addEventListener('mousemove', onResize);
 window.addEventListener('mouseup', stopResize);
 
+// 文件大小限制：10MB
+const MAX_PREVIEW_SIZE = 10 * 1024 * 1024;
+
+// 文本文件扩展名（可预览）
+const TEXT_EXTENSIONS = [
+  'md', 'markdown', 'txt', 'text',
+  'json', 'xml', 'yaml', 'yml', 'toml', 'ini', 'cfg', 'conf', 'config',
+  'js', 'jsx', 'ts', 'tsx', 'vue', 'svelte',
+  'html', 'htm', 'css', 'scss', 'sass', 'less',
+  'java', 'c', 'cpp', 'h', 'hpp', 'cs', 'php', 'py', 'rb', 'go', 'rs', 'swift', 'kt',
+  'sh', 'bash', 'zsh', 'fish', 'bat', 'cmd', 'ps1',
+  'sql', 'graphql', 'proto',
+  'log', 'env', 'gitignore', 'dockerignore', 'editorconfig',
+  'csv', 'tsv'
+];
+
+// Office 文件扩展名（不可预览）
+const OFFICE_EXTENSIONS = [
+  'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
+  'odt', 'ods', 'odp'
+];
+
+// 二进制文件扩展名（不可预览）
+const BINARY_EXTENSIONS = [
+  'exe', 'dll', 'so', 'dylib', 'bin',
+  'zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz',
+  'pdf', 'epub', 'mobi',
+  'mp3', 'mp4', 'avi', 'mov', 'wmv', 'flv', 'mkv', 'webm',
+  'wav', 'flac', 'aac', 'ogg', 'm4a', 'wma'
+];
+
 // 文件类型判断
 const getFileExtension = (fileName: string): string => {
   const lastDotIndex = fileName.lastIndexOf('.');
@@ -240,13 +294,39 @@ const getFileExtension = (fileName: string): string => {
 const isMarkdownFile = computed(() => {
   if (!selectedFile.value) return false;
   const ext = getFileExtension(selectedFile.value.name);
-  return ext === 'md' || ext === 'markdown';
+  return ['md', 'markdown'].includes(ext);
 });
 
 const isImageFile = computed(() => {
   if (!selectedFile.value) return false;
   const ext = getFileExtension(selectedFile.value.name);
   return ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'webp', 'ico'].includes(ext);
+});
+
+// 判断是否为可预览的文本文件
+const isTextFile = (file: TreeNode | null): boolean => {
+  if (!file) return false;
+  const ext = getFileExtension(file.name);
+
+  // 检查文件大小
+  if (file.size > MAX_PREVIEW_SIZE) return false;
+
+  // 排除 Office 文件
+  if (OFFICE_EXTENSIONS.includes(ext)) return false;
+
+  // 排除已知的二进制文件
+  if (BINARY_EXTENSIONS.includes(ext)) return false;
+
+  // 检查是否在文本扩展名列表中
+  return TEXT_EXTENSIONS.includes(ext);
+};
+
+const isPreviewableTextFile = computed(() => {
+  return isTextFile(selectedFile.value);
+});
+
+const isFileTooLarge = computed(() => {
+  return selectedFile.value ? selectedFile.value.size > MAX_PREVIEW_SIZE : false;
 });
 
 // 监听侧边栏打开状态，打开时加载数据
@@ -356,19 +436,9 @@ const handleSelect = async (node: TreeNode) => {
   imageUrl.value = '';
   viewMode.value = 'preview';
 
-  // Markdown 文件
-  if (isMarkdownFile.value) {
-    try {
-      const sid = props.sessionId;
-      if (!sid) return;
-      const res = await workspaceApi.readFile(node.relativePath, sid);
-      if (res.success && res.data) {
-        fileContent.value = res.data;
-      }
-    } catch (error) {
-      console.error('Failed to read markdown:', error);
-      ElMessage.error(t('workspace.readFailed'));
-    }
+  // 检查文件大小
+  if (node.size > MAX_PREVIEW_SIZE) {
+    console.log('File too large for preview:', node.size);
     return;
   }
 
@@ -382,6 +452,22 @@ const handleSelect = async (node: TreeNode) => {
     } catch (error) {
       console.error('Failed to load image:', error);
       ElMessage.error(t('workspace.loadImageFailed'));
+    }
+    return;
+  }
+
+  // 文本文件（包括 Markdown）
+  if (isTextFile(node)) {
+    try {
+      const sid = props.sessionId;
+      if (!sid) return;
+      const res = await workspaceApi.readFile(node.relativePath, sid);
+      if (res.success && res.data) {
+        fileContent.value = res.data;
+      }
+    } catch (error) {
+      console.error('Failed to read file:', error);
+      ElMessage.error(t('workspace.readFailed'));
     }
     return;
   }

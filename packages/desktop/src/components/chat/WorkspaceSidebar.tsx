@@ -145,8 +145,59 @@ export default function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarPr
   // 获取文件扩展名
   const getFileExt = useCallback((fileName: string) => getFileExtension(fileName), []);
 
-  const isMarkdownFile = selectedFile ? getFileExt(selectedFile.name) === 'md' || getFileExt(selectedFile.name) === 'markdown' : false;
+  // 文件大小限制：10MB
+  const MAX_PREVIEW_SIZE = 10 * 1024 * 1024;
+
+  // 文本文件扩展名（可预览）
+  const TEXT_EXTENSIONS = [
+    'md', 'markdown', 'txt', 'text',
+    'json', 'xml', 'yaml', 'yml', 'toml', 'ini', 'cfg', 'conf', 'config',
+    'js', 'jsx', 'ts', 'tsx', 'vue', 'svelte',
+    'html', 'htm', 'css', 'scss', 'sass', 'less',
+    'java', 'c', 'cpp', 'h', 'hpp', 'cs', 'php', 'py', 'rb', 'go', 'rs', 'swift', 'kt',
+    'sh', 'bash', 'zsh', 'fish', 'bat', 'cmd', 'ps1',
+    'sql', 'graphql', 'proto',
+    'log', 'env', 'gitignore', 'dockerignore', 'editorconfig',
+    'csv', 'tsv'
+  ];
+
+  // Office 文件扩展名（不可预览）
+  const OFFICE_EXTENSIONS = [
+    'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
+    'odt', 'ods', 'odp'
+  ];
+
+  // 二进制文件扩展名（不可预览）
+  const BINARY_EXTENSIONS = [
+    'exe', 'dll', 'so', 'dylib', 'bin',
+    'zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz',
+    'pdf', 'epub', 'mobi',
+    'mp3', 'mp4', 'avi', 'mov', 'wmv', 'flv', 'mkv', 'webm',
+    'wav', 'flac', 'aac', 'ogg', 'm4a', 'wma'
+  ];
+
+  const isMarkdownFile = selectedFile ? ['md', 'markdown'].includes(getFileExt(selectedFile.name)) : false;
   const isImageFile = selectedFile ? ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'webp', 'ico'].includes(getFileExt(selectedFile.name)) : false;
+
+  // 判断是否为可预览的文本文件
+  const isTextFile = useCallback((file: FileNode | null) => {
+    if (!file) return false;
+    const ext = getFileExt(file.name);
+
+    // 检查文件大小
+    if (file.size > MAX_PREVIEW_SIZE) return false;
+
+    // 排除 Office 文件
+    if (OFFICE_EXTENSIONS.includes(ext)) return false;
+
+    // 排除已知的二进制文件
+    if (BINARY_EXTENSIONS.includes(ext)) return false;
+
+    // 检查是否在文本扩展名列表中
+    return TEXT_EXTENSIONS.includes(ext);
+  }, []);
+
+  const isPreviewableTextFile = selectedFile ? isTextFile(selectedFile) : false;
 
   // 当侧边栏打开时加载数据
   useEffect(() => {
@@ -258,16 +309,9 @@ export default function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarPr
 
     const ext = getFileExtension(node.name);
 
-    // Markdown 或文本文件
-    if (['md', 'markdown', 'txt', 'json', 'js', 'ts', 'jsx', 'tsx', 'vue', 'css', 'html', 'xml', 'yaml', 'yml'].includes(ext)) {
-      try {
-        const win = await getCurrentWindow();
-        const result = await win.request<{ content: string; isBinary: boolean }>('system/readWorkspaceFile', [`${workspaceDir}/${node.relativePath}`]);
-        setFileContent(result.content);
-        setIsBinary(result.isBinary);
-      } catch (error) {
-        console.error('Failed to read file:', error);
-      }
+    // 检查文件大小
+    if (node.size > MAX_PREVIEW_SIZE) {
+      console.log('File too large for preview:', node.size);
       return;
     }
 
@@ -282,6 +326,19 @@ export default function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarPr
         }
       } catch (error) {
         console.error('Failed to read image:', error);
+      }
+      return;
+    }
+
+    // 文本文件（包括 Markdown）
+    if (isTextFile(node)) {
+      try {
+        const win = await getCurrentWindow();
+        const result = await win.request<{ content: string; isBinary: boolean }>('system/readWorkspaceFile', [`${workspaceDir}/${node.relativePath}`]);
+        setFileContent(result.content);
+        setIsBinary(result.isBinary);
+      } catch (error) {
+        console.error('Failed to read file:', error);
       }
       return;
     }
@@ -501,8 +558,26 @@ export default function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarPr
                   </div>
                 </div>
 
+                {/* 文件大小超限提示 */}
+                {selectedFile.size > MAX_PREVIEW_SIZE && (
+                  <div className="flex flex-col items-center justify-center py-16 bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800/50 rounded-xl gap-4">
+                    <File className="w-16 h-16 text-amber-400 dark:text-amber-500" />
+                    <p className="text-sm text-zinc-700 dark:text-zinc-300 font-medium">{selectedFile.name}</p>
+                    <p className="text-xs text-amber-600 dark:text-amber-400">
+                      文件过大（{formatFileSize(selectedFile.size)}），超过预览限制（10MB）
+                    </p>
+                    <button
+                      onClick={handleOpenWithSystem}
+                      className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-100 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-200 dark:hover:bg-indigo-500/20 transition-colors text-sm font-medium"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                      <span>Open with system default</span>
+                    </button>
+                  </div>
+                )}
+
                 {/* Markdown 预览 */}
-                {isMarkdownFile && (
+                {selectedFile.size <= MAX_PREVIEW_SIZE && isMarkdownFile && fileContent && (
                   <div className="bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800/50 rounded-xl p-6">
                     <div
                       className="prose dark:prose-invert max-w-none prose-zinc dark:prose-zinc"
@@ -512,7 +587,7 @@ export default function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarPr
                 )}
 
                 {/* 图片预览 */}
-                {isImageFile && imageUrl && (
+                {selectedFile.size <= MAX_PREVIEW_SIZE && isImageFile && imageUrl && (
                   <div className="flex justify-center bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800/50 rounded-xl p-6">
                     <img
                       src={imageUrl}
@@ -523,16 +598,24 @@ export default function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarPr
                 )}
 
                 {/* 文本文件预览（非 markdown） */}
-                {!isMarkdownFile && !isImageFile && fileContent && !isBinary && (
+                {selectedFile.size <= MAX_PREVIEW_SIZE && !isMarkdownFile && !isImageFile && isPreviewableTextFile && fileContent && !isBinary && (
                   <div className="bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800/50 rounded-xl">
-                    <pre className="p-4 text-sm font-mono text-zinc-700 dark:text-zinc-300 overflow-x-auto whitespace-pre-wrap break-all">
+                    <div className="flex items-center justify-between px-4 py-2 border-b border-zinc-200 dark:border-zinc-800">
+                      <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                        {getFileExt(selectedFile.name).toUpperCase()} File
+                      </span>
+                      <span className="text-xs text-zinc-400 dark:text-zinc-500">
+                        {fileContent.split('\n').length} lines
+                      </span>
+                    </div>
+                    <pre className="p-4 text-sm font-mono text-zinc-700 dark:text-zinc-300 overflow-x-auto whitespace-pre-wrap break-all max-h-[70vh] overflow-y-auto">
                       {fileContent}
                     </pre>
                   </div>
                 )}
 
-                {/* 二进制/其他文件 */}
-                {!isMarkdownFile && !isImageFile && (!fileContent || isBinary) && (
+                {/* 二进制/Office/其他不可预览文件 */}
+                {selectedFile.size <= MAX_PREVIEW_SIZE && !isMarkdownFile && !isImageFile && !isPreviewableTextFile && (!fileContent || isBinary) && (
                   <div className="flex flex-col items-center justify-center py-16 bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800/50 rounded-xl gap-4">
                     <File className="w-16 h-16 text-zinc-300 dark:text-zinc-700" />
                     <p className="text-sm text-zinc-500 dark:text-zinc-400">{selectedFile.name}</p>
