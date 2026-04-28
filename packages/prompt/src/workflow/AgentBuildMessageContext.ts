@@ -1,6 +1,7 @@
 import { autoWired } from "@xyxandwxx/autofac";
 import { AgentUseModel, BaseMessage, CallUsage, ErrorMessage, IAgent, IAgentBuildMessageContext, ILogger, IMessageChannel, ISkill, IToolsManager, IWorkflowPromptContext, loggerId, MessageRole, MessageSession, OptionMessage, TokensUsage, toolsManagerId, UseModelContext, 
-    IPowerClawConfig, powerClawConfigId, ToolResultMessage } from "@xyxandwxx/common";
+    IPowerClawConfig, powerClawConfigId, ToolResultMessage, 
+    TimerMessage} from "@xyxandwxx/common";
 import path from "path";
 import fs from "fs";
 
@@ -122,6 +123,10 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
      */
     async appendMessage(message: BaseMessage): Promise<void> {
         await this.withLock(() => {
+            // 需要同步插入一条时间消息
+            if(message.role === MessageRole.User) {
+                this.messages.push(new TimerMessage());
+            }
             this.messages.push(message);
         });
     }

@@ -6,7 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
  * @param date 日期对象
  * @returns 格式化后的日期字符串
  */
-export function formatDate(date = new Date()) {
+function formatDate(date = new Date()) {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
@@ -53,6 +53,16 @@ export class BaseMessage {
     }
 }
 
+/**
+ * 时间戳
+ */
+export class TimerMessage extends BaseMessage {
+    
+    constructor() {
+        // todo 转换到 yyyy-MM-dd HH:mm:ss
+        super(MessageRole.Timer, `当前最新时间: ${formatDate()}`);
+    }
+}
 
 export interface CallFunction {
     /**
@@ -83,6 +93,11 @@ export interface TokensUsage {
      * 总 token 数量
      */
     totalTokens: number;
+
+    /**
+     * 缓存命中的 token 数量
+     */
+    cacheTokens: number;
 }
 
 export class AssistantMessage extends BaseMessage {

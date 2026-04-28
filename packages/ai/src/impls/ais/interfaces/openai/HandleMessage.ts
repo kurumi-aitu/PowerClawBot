@@ -1,5 +1,5 @@
-import { AssistantMessage, formatDate, IAgentBuildMessageContext, IAgentManager, IKnowledgeManager, ILogger, IPowerClawConfig, ISkillManager, MessageRole, ToolResultMessage, UserMessage } from "@xyxandwxx/common";
-import { ChatCompletionMessageParam } from "openai/resources.js";
+import { AssistantMessage, IAgentBuildMessageContext, IAgentManager, IKnowledgeManager, ILogger, IParamInfo, IPowerClawConfig, ISkillManager, IToolsManager, MessageRole, ToolResultMessage, UserMessage } from "@xyxandwxx/common";
+import { ChatCompletionMessageParam, ChatCompletionTool } from "openai/resources.js";
 import { OpenAI } from "openai";
 import fs from "fs/promises";
 import path from "path";
@@ -82,6 +82,45 @@ ${currentLoadedSkill.prompt}
 }
 
 
+    
+/**
+ * 构建工具列表
+ *
+ * @param context 智能体构建消息上下文
+ * @returns 工具列表
+ */
+export async function buildTools(context : IAgentBuildMessageContext, toolsManager : IToolsManager) : Promise<Array<ChatCompletionTool>> {
+    if(context.agent!.isFake) {
+        return [];
+    }
+    const tools = await toolsManager.getTools(context.agent!);
+    return tools!.map(tool => ({
+        type: "function" as const,
+        function: {
+            name: tool.name,
+            description: tool.describe,
+            parameters: Array.isArray(tool.params) ? {
+                type: "object",
+                properties: tool.params.reduce((props, param : IParamInfo) => {
+                    props[param.name] = {
+                        type: param.type,
+                        description: param.description
+                    };
+                    if (param.default !== undefined) {
+                        props[param.name].default = param.default;
+                    }
+                    if (param.enum) {
+                        props[param.name].enum = param.enum;
+                    }
+                    return props;
+                }, {} as Record<string, any>),
+                required: tool.params.filter(param => param.required).map(param => param.name)
+            } : tool.params as any
+        }
+    }));
+}
+
+
 /**
  * 构建消息列表
  *
@@ -115,7 +154,7 @@ export async function buildMessages(context : IAgentBuildMessageContext,
     for (let i = 0; i < context.messages.length; i++) {
         const message = context.messages[i];
 
-        if(message.role === MessageRole.User || message.role === MessageRole.AskAgent) {
+        if(message.role === MessageRole.User || message.role === MessageRole.AskAgent || message.role === MessageRole.Timer) {
             let content: string | Array<{ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }> = message.content;
 
             if (message.role === MessageRole.User) {
@@ -235,10 +274,10 @@ export async function buildMessages(context : IAgentBuildMessageContext,
                 content: toolMessage.content,
                 tool_call_id: toolMessage.callId
             })
-        }
+        } 
     }
 
-    
+
 
     return messages;
 }
