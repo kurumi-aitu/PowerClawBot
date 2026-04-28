@@ -175,7 +175,13 @@
     "chatSettingsSubtitle": "配置聊天界面的显示和行为",
     "showToolCallLog": "展示工具调用日志",
     "toolCallEventMaxChars": "工具调用显示字符限制",
-    "defaultMessageLimit": "默认加载消息数量"
+    "defaultMessageLimit": "默认加载消息数量",
+    "imageStrategy": "图片处理策略",
+    "imageStrategyTip": "控制历史消息中图片的保留方式，影响 Token 消耗",
+    "imageStrategyLatestOnly": "仅最新消息",
+    "imageStrategyAll": "保留所有",
+    "imageStrategyRecentN": "保留最近 N 条",
+    "imageRecentCount": "保留最近图片消息数"
   },
   "workspace": {
     "title": "当前会话工作目录",

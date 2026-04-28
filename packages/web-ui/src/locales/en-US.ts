@@ -369,7 +369,13 @@ export default {
         chat_settings_title: 'Chat Settings',
         chat_settings_subtitle: 'Configure chat interface display and behavior',
         show_tool_call_log: 'Show Tool Call Logs',
-        show_tool_call_log_tip: 'When enabled, tool call details (tool name, arguments, results) from agents will be displayed in the chat interface in a collapsible format. Double-click to expand and view details.'
+        show_tool_call_log_tip: 'When enabled, tool call details (tool name, arguments, results) from agents will be displayed in the chat interface in a collapsible format. Double-click to expand and view details.',
+        image_strategy: 'Image Handling Strategy',
+        image_strategy_tip: 'Controls how images in historical messages are retained, affecting token consumption',
+        image_strategy_latest_only: 'Latest Only',
+        image_strategy_all: 'Keep All',
+        image_strategy_recent_n: 'Keep Recent N',
+        image_recent_count: 'Recent Image Message Count'
     },
     knowledge: {
         title: 'Knowledge Management',

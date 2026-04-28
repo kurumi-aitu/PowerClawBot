@@ -175,7 +175,13 @@
     "chatSettingsSubtitle": "Configure chat interface display and behavior",
     "showToolCallLog": "Show Tool Call Log",
     "toolCallEventMaxChars": "Tool Call Display Limit (chars)",
-    "defaultMessageLimit": "Default Message Load Limit"
+    "defaultMessageLimit": "Default Message Load Limit",
+    "imageStrategy": "Image Handling Strategy",
+    "imageStrategyTip": "Controls how images in historical messages are retained, affecting token consumption",
+    "imageStrategyLatestOnly": "Latest Only",
+    "imageStrategyAll": "Keep All",
+    "imageStrategyRecentN": "Keep Recent N",
+    "imageRecentCount": "Recent Image Message Count"
   },
   "workspace": {
     "title": "Workspace",

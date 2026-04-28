@@ -288,6 +288,28 @@
               </div>
             </el-form-item>
 
+            <el-form-item :label="t('settings.image_strategy')">
+              <el-select v-model="chatSettingsForm.imageStrategy" style="width: 320px">
+                <el-option :label="t('settings.image_strategy_latest_only')" value="latest-only" />
+                <el-option :label="t('settings.image_strategy_all')" value="all" />
+                <el-option :label="t('settings.image_strategy_recent_n')" value="recent-n" />
+              </el-select>
+              <div class="form-tip">{{ t('settings.image_strategy_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item
+              v-if="chatSettingsForm.imageStrategy === 'recent-n'"
+              :label="t('settings.image_recent_count')"
+            >
+              <el-input-number
+                v-model="chatSettingsForm.imageRecentCount"
+                :min="1"
+                :max="20"
+                :step="1"
+                placeholder="3"
+              />
+            </el-form-item>
+
             <el-form-item>
               <el-button type="primary" @click="saveChatSettings" :loading="savingChat">
                 {{ t('common.save') }}
@@ -363,7 +385,9 @@ const chatSettingsForm = ref<ChatSettings>({
   showToolCallLog: true,
   showThinking: true,
   toolCallEventMaxChars: 500,
-  defaultMessageLimit: 50
+  defaultMessageLimit: 50,
+  imageStrategy: 'latest-only',
+  imageRecentCount: 3
 });
 
 onMounted(() => {
@@ -430,7 +454,9 @@ const loadConfig = async () => {
           showThinking: config.showThinking ?? true,
           showToolCallLog: config.showToolCallLog ?? true,
           toolCallEventMaxChars: config.toolCallEventMaxChars ?? 500,
-          defaultMessageLimit: config.defaultMessageLimit ?? 50
+          defaultMessageLimit: config.defaultMessageLimit ?? 50,
+          imageStrategy: config.imageStrategy ?? 'latest-only',
+          imageRecentCount: config.imageRecentCount ?? 3
         };
       }
     }

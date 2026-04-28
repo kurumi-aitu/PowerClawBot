@@ -369,7 +369,13 @@ export default {
         chat_settings_title: '聊天设置',
         chat_settings_subtitle: '配置聊天界面的显示和行为',
         show_tool_call_log: '展示工具调用日志',
-        show_tool_call_log_tip: '开启后，在聊天界面中展示智能体的工具调用详情（工具名称、参数、结果），以折叠形式展示，可双击展开查看'
+        show_tool_call_log_tip: '开启后，在聊天界面中展示智能体的工具调用详情（工具名称、参数、结果），以折叠形式展示，可双击展开查看',
+        image_strategy: '图片处理策略',
+        image_strategy_tip: '控制历史消息中图片的保留方式，影响 Token 消耗',
+        image_strategy_latest_only: '仅最新消息',
+        image_strategy_all: '保留所有',
+        image_strategy_recent_n: '保留最近 N 条',
+        image_recent_count: '保留最近图片消息数'
     },
     knowledge: {
         title: '知识库管理',

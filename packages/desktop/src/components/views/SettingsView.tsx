@@ -68,6 +68,8 @@ export default function SettingsView() {
     showThinking: true,
     toolCallEventMaxChars: 500,
     defaultMessageLimit: 50,
+    imageStrategy: 'latest-only',
+    imageRecentCount: 3,
   });
 
   useEffect(() => {
@@ -109,7 +111,15 @@ export default function SettingsView() {
 
         // Load chat settings
         if (res.data.chatSettings) {
-          setChatSettingsForm(res.data.chatSettings);
+          const config = res.data.chatSettings;
+          setChatSettingsForm({
+            showThinking: config.showThinking ?? true,
+            showToolCallLog: config.showToolCallLog ?? true,
+            toolCallEventMaxChars: config.toolCallEventMaxChars ?? 500,
+            defaultMessageLimit: config.defaultMessageLimit ?? 50,
+            imageStrategy: config.imageStrategy ?? 'latest-only',
+            imageRecentCount: config.imageRecentCount ?? 3,
+          });
         }
       }
     } catch (error) {
@@ -415,6 +425,38 @@ export default function SettingsView() {
                   <div className="w-11 h-6 bg-zinc-400 dark:bg-zinc-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
                 </label>
               </div>
+
+              <div>
+                <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">
+                  {t('settings.imageStrategy')}
+                </label>
+                <select
+                  value={chatSettingsForm.imageStrategy}
+                  onChange={e => setChatSettingsForm({ ...chatSettingsForm, imageStrategy: e.target.value as any })}
+                  className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500"
+                >
+                  <option value="latest-only">{t('settings.imageStrategyLatestOnly')}</option>
+                  <option value="all">{t('settings.imageStrategyAll')}</option>
+                  <option value="recent-n">{t('settings.imageStrategyRecentN')}</option>
+                </select>
+                <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">{t('settings.imageStrategyTip')}</p>
+              </div>
+
+              {chatSettingsForm.imageStrategy === 'recent-n' && (
+                <div>
+                  <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">
+                    {t('settings.imageRecentCount')}
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="20"
+                    value={chatSettingsForm.imageRecentCount}
+                    onChange={e => setChatSettingsForm({ ...chatSettingsForm, imageRecentCount: parseInt(e.target.value) || 3 })}
+                    className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              )}
             </div>
           </section>
 

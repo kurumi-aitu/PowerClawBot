@@ -36,15 +36,14 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                 (() => {
                     const platform = os.platform();
                     const platformDesc = platform === "win32"
-                        ? "Windows (使用PowerShell)"
+                        ? "Windows (使用 PowerShell 语法)"
                         : platform === "darwin"
                             ? "macOS (使用Bash/Zsh)"
                             : "Linux (使用Bash/Shell)";
-                    return `在系统默认Shell中运行命令。当前平台: ${platformDesc}，支持标准Shell语法和管道操作`;
-                })(),
+                    return `在系统默认Shell中运行命令。当前平台: ${platformDesc}，支持标准Shell语法和管道操作, 需要进入某个目录操作需要设置\`cwd\'参数`;                })(),
                 [
                     { name: "command", type: "string", description: "要执行的Shell命令", required: true },
-                    { name: "cwd", type: "string", description: "命令行的当前工作目录（可选）", required: false },
+                    { name: "cwd", type: "string", description: "设置运行目录", required: false },
                     { name: "appendPythonVersionToEnv", type: 'string', description: "在bash环境中添加指定python的环境，默认使用默认python版本", required: false },
                     { name: "appendNodeVersionToEnv", type: 'string', description: "在bash环境中添加指定node的环境，默认使用默认node版本", required: false },
                     { name: "timeoutMs", type: "number", description: "超时时间（毫秒），默认15000，超出后强制终止并返回已收集的输出, 超时时间不要设置太久，最好不要超时30秒", required: false }
