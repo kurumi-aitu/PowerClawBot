@@ -53,20 +53,20 @@ class SystemController extends BaseController {
         return true;
     }
 
-     /**
+    /**
      * 选择文件
      */
     @RequestAttribute(SystemController.controllerName, 'selectFile')
-    public selectFile(): string | null {
+    public selectFile(): string[] {
         const filePaths = dialog.showOpenDialogSync({
-            properties: ['openFile']
+            properties: ['openFile', 'multiSelections']
         });
 
         if (!filePaths) {
-            return null
+            return [];
         }
 
-        return filePaths[0];
+        return filePaths;
     }
 
     /**

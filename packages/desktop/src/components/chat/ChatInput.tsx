@@ -280,15 +280,18 @@ export default function ChatInput({
   const handleAttachFile = async () => {
     try {
       const win = await getCurrentWindow();
-      const filePath = await win.request<string | null>('system/selectFile', []);
-      if (filePath) {
-        const name = getFileName(filePath);
-        const ext = getFileExt(filePath);
-        setAttachments((prev) => [...prev, {
-          fileName: name,
-          localPath: filePath,
-          ext
-        }]);
+      const filePaths = await win.request<string[]>('system/selectFile', []);
+      if (filePaths && filePaths.length > 0) {
+        const newAttachments = filePaths.map((filePath) => {
+          const name = getFileName(filePath);
+          const ext = getFileExt(filePath);
+          return {
+            fileName: name,
+            localPath: filePath,
+            ext
+          };
+        });
+        setAttachments((prev) => [...prev, ...newAttachments]);
       }
     } catch (error) {
       console.error('Failed to select file:', error);
