@@ -12,7 +12,7 @@
         @keydown.space.prevent="toggleSidebar"
       >
         <div class="logo-content">
-          <span class="logo-icon" aria-hidden="true">🐱</span>
+          <img src="/logo.jpg" alt="PowerClawBot Logo" class="logo-icon" />
           <transition name="fade">
             <h2 v-show="!isCollapsed" class="logo-text">PowerClawBot</h2>
           </transition>
@@ -257,8 +257,10 @@ const handleUserCommand = async (command: string) => {
 }
 
 .logo-icon {
-  font-size: 28px;
-  line-height: 1;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .logo-text {

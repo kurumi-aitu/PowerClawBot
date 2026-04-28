@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import MarkdownIt from 'markdown-it';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import type { HistoryMessage } from '@/services';
-import { CheckCircle, XCircle, Loader2, HelpCircle, CheckCheck, File, Image, Video, Headphones, FolderArchive } from 'lucide-react';
+import { CheckCircle, XCircle, Loader2, HelpCircle, CheckCheck, File, Image, Video, Headphones, FolderArchive, AlertTriangle } from 'lucide-react';
 
 const md = new MarkdownIt({
   html: true,
@@ -81,12 +81,15 @@ export default function MessageBubble({ message, senderName, showToolCalls = tru
             <CheckCheck className="w-3.5 h-3.5" />
             <span>用户回答 → {message.agent}</span>
           </div>
+        ) : message.role === MessageRole.Error ? (
+          <div className="flex items-center gap-1.5 font-semibold text-red-700 dark:text-red-300">
+            <AlertTriangle className="w-3.5 h-3.5" />
+            <span>错误</span>
+          </div>
         ) : (
           <span className={`font-semibold ${
             message.role === MessageRole.User
               ? 'text-white/95'
-              : message.role === MessageRole.Error
-              ? 'text-red-700 dark:text-red-300'
               : 'text-indigo-600 dark:text-indigo-400'
           }`}>
             {senderName}

@@ -87,7 +87,8 @@ export default function ChatView() {
                 msg.role === MessageRole.UserAnswer ||
                 msg.role === MessageRole.ToolResult ||
                 msg.role === MessageRole.Command ||
-                msg.role === MessageRole.Option
+                msg.role === MessageRole.Option ||
+                msg.role === MessageRole.Error
             )
           );
         }
@@ -104,7 +105,8 @@ export default function ChatView() {
               msg.role === MessageRole.UserAnswer ||
               msg.role === MessageRole.ToolResult ||
               msg.role === MessageRole.Command ||
-              msg.role === MessageRole.Option
+              msg.role === MessageRole.Option ||
+              msg.role === MessageRole.Error
           )
         );
       }
@@ -123,7 +125,8 @@ export default function ChatView() {
               msg.role === MessageRole.UserAnswer ||
               msg.role === MessageRole.ToolResult ||
               msg.role === MessageRole.Command ||
-              msg.role === MessageRole.Option
+              msg.role === MessageRole.Option ||
+              msg.role === MessageRole.Error
           )
         );
       }
