@@ -40,7 +40,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
                         : platform === "darwin"
                             ? "macOS (使用Bash/Zsh)"
                             : "Linux (使用Bash/Shell)";
-                    return `在系统默认Shell中运行命令。当前平台: ${platformDesc}，支持标准Shell语法和管道操作, 需要进入某个目录操作需要设置\`cwd\'参数`;                })(),
+                    return `在系统默认Shell中运行命令。当前平台: ${platformDesc}，支持标准Shell语法和管道操作, 需要进入某个目录操作需要设置\`cwd\'参数, pip需要改成 uv pip 安装`;                })(),
                 [
                     { name: "command", type: "string", description: "要执行的Shell命令", required: true },
                     { name: "cwd", type: "string", description: "设置运行目录", required: false },

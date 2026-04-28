@@ -58,7 +58,9 @@ router.get('/', async (req: Request, res: Response) => {
             systemRuntimeInfo: config?.systemRuntimeInfo,
             useModelContext: config?.useModelContext || [],
             version: config?.version,
-            contextCompactStrategyConfig: config?.contextCompactStrategyConfig
+            contextCompactStrategyConfig: config?.contextCompactStrategyConfig,
+            toolCallConfig: config?.toolCallConfig,
+            chatSettings: config?.chatSettings,
         };
 
         // 对 API Key 进行脱敏处理
@@ -110,6 +112,22 @@ router.put('/', async (req: Request, res: Response) => {
             };
         }
 
+        // 更新工具调用配置
+        if (updates.toolCallConfig && config) {
+            config.toolCallConfig = {
+                ...config.toolCallConfig,
+                ...updates.toolCallConfig
+            };
+        }
+
+        // 更新聊天设置配置
+        if (updates.chatSettings && config) {
+            config.chatSettings = {
+                ...config.chatSettings,
+                ...updates.chatSettings
+            };
+        }
+
         // 保存配置
         await config?.saveConfig();
 
@@ -122,7 +140,9 @@ router.put('/', async (req: Request, res: Response) => {
                 systemRuntimeInfo: config?.systemRuntimeInfo,
                 useModelContext: config?.useModelContext || [],
                 version: config?.version,
-                contextCompactStrategyConfig: config?.contextCompactStrategyConfig
+                contextCompactStrategyConfig: config?.contextCompactStrategyConfig,
+                toolCallConfig: config?.toolCallConfig,
+                chatSettings: config?.chatSettings,
             }
         });
     } catch (error) {
