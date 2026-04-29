@@ -1,4 +1,4 @@
-import { agentManagerId, envManagerId, IAgent, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId, knowledgeManagerId, IKnowledgeManager, ToolCallContext, pageRouterManagerId, IPageRouterManager } from "@xyxandwxx/common";
+import { agentManagerId, envManagerId, IAgent, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId, knowledgeManagerId, IKnowledgeManager, ToolCallContext, pageRouterManagerId, IPageRouterManager, IAgentMemorySystem, agentMemorySystemId } from "@xyxandwxx/common";
 import { McpManager } from '@xyxandwxx/mcps';
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -118,6 +118,12 @@ export class ToolsManager implements IToolsManager {
      */
     @autoWired(pageRouterManagerId)
     private pageRouterManager: IPageRouterManager | undefined;
+    
+    /**
+     * 智能体记忆系统
+     */
+    @autoWired(agentMemorySystemId)
+    private agentMemorySystem: IAgentMemorySystem | undefined;
 
     /**
      * 操作锁
@@ -146,7 +152,11 @@ export class ToolsManager implements IToolsManager {
             this.addToolLibrary(new EnvManagerToolLibrary(this.envManager!));
 
             // 赋值特殊工具到字段中，不放入 tools 数组
-            this.agentAndSkillsLib = new AgentAndSkillsManagerLibrary(this.skillManager!, this.agentManager!, this.knowledgeManager!, this, this.logger!);
+            this.agentAndSkillsLib = new AgentAndSkillsManagerLibrary(this.skillManager!, 
+                this.agentManager!, 
+                this.knowledgeManager!, 
+                this, this.logger!, 
+                this.agentMemorySystem!);
             this.tools.push(...this.agentAndSkillsLib.tools);
 
             // 加载静态页面管理工具库
@@ -391,6 +401,8 @@ export class ToolsManager implements IToolsManager {
         if(agent.knowledgeIds && agent.knowledgeIds.length > 0) {
             targetTools.push(this.agentAndSkillsLib!.loadAgentKnowledge);
         }
+
+        targetTools.push(this.agentAndSkillsLib!.saveToMemory);
 
         return targetTools;
     }

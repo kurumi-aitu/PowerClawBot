@@ -1,5 +1,3 @@
-import { describe } from 'vitest';
-import { agentMemorySystemId } from './../../../../common/src/serverId/index';
 import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext,
     ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager,
     IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger, ToolCallContext,
@@ -77,6 +75,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
         this.loadSkillResource = specialTools.loadSkillResource;
         this.loadSkillScript = specialTools.loadSkillScript;
         this.loadAgentKnowledge = specialTools.loadAgentKnowledge;
+        this.saveToMemory = specialTools.saveToMemory;
         this.unloadSkill = specialTools.unloadSkill;
         this.tools = this.initializeTools();
     }
@@ -213,10 +212,62 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
+                    // 验证 content 参数
+                    const content = args["content"];
+                    if (!content || typeof content !== "string" || content.trim().length === 0) {
+                        throw new Error("记忆内容(content)不能为空");
+                    }
+
+                    // 验证和规范化 memoryType 参数
+                    const validMemoryTypes = ["personal", "workMemory", "otherMemory"];
+                    let memoryType = args["memoryType"];
+
+                    // 如果 memoryType 不是有效值，使用默认值 otherMemory
+                    if (!memoryType || typeof memoryType !== "string" || !validMemoryTypes.includes(memoryType)) {
+                        this.logger.warn(`无效的记忆类型: ${memoryType}, 使用默认值 otherMemory`);
+                        throw new Error("记忆类型(memoryType)无效");
+                    }
+
+                    // 验证 tags 参数
+                    let tags = args["tags"];
+                    if (!tags) {
+                        throw new Error("记忆标签(tags)不能为空");
+                    }
+
+                    // 如果 tags 不是数组，尝试转换
+                    if (!Array.isArray(tags)) {
+                        if (typeof tags === "string") {
+                            // 如果是字符串，尝试按逗号分割
+                            tags = tags.split(",").map((t: string) => t.trim()).filter(Boolean);
+                        } else {
+                            // 如果既不是数组也不是字符串，使用空数组
+                            this.logger.warn("tags 参数格式无效，使用空数组");
+                            tags = [];
+                        }
+                    }
+
+                    // 过滤掉空字符串的标签
+                    tags = tags.filter((tag: any) => tag && typeof tag === "string" && tag.trim().length > 0);
+
+                    // 如果 tags 为空，记录警告但不抛出错误
+                    if (tags.length === 0) {
+                        this.logger.warn("记忆保存时没有提供标签，可能影响后续检索");
+                    }
+
                     // 调用智能体的 saveMemory 方法
-                    
-                    await this.agentMemorySystem.saveToMemory(context.context, args["content"], args["memoryType"], args["tags"]);
-                    return { success: true, message: "记忆保存成功" };
+                    await this.agentMemorySystem.saveToMemory(
+                        context.context,
+                        memoryType as MemoryType,
+                        content.trim(),
+                        tags
+                    );
+
+                    return {
+                        success: true,
+                        message: "记忆保存成功",
+                        savedMemoryType: memoryType,
+                        savedTags: tags
+                    };
                 }
             ),
             // 加载智能体知识库工具

@@ -6,6 +6,7 @@ import {
     messageMiddlewareId,
     ITextEmbedding,
     textEmbeddingId,
+    MemoryType,
 } from '@xyxandwxx/common';
 import { autoWired } from '@xyxandwxx/autofac';
 import {
@@ -904,5 +905,21 @@ export class MemorySystem implements IAgentMemorySystem {
         } catch (error) {
             this.logger?.error(`[MemorySystem] 归档上下文失败: ${error}`);
         }
+    }
+
+    /**
+     * 保存记忆
+     * @param context 上下文
+     * @param memoryType 记忆类型
+     * @param content 记忆内容
+     * @param tags 记忆标签
+     */
+    public async saveToMemory(
+        context: IAgentBuildMessageContext,
+        memoryType: MemoryType,
+        content: string,
+        tags: string[]
+    ): Promise<void> {
+        
     }
 }
