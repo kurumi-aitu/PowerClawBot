@@ -3,6 +3,26 @@ import { IAgent } from "./IAgent.js";
 import { BaseMessage } from "@/messages/message.js";
 
 /**
+ * 记忆类型
+ */
+export enum MemoryType {
+    /**
+     * 个人记忆,用户的个人信息
+     */
+    personal = "personal",
+
+    /**
+     * 用户的工作相关的记忆
+     */
+    workMemory = "workmemory",
+
+    /**
+     * 其他记忆,用户其他信息
+     */
+    otherMemory = "othermemory",
+}
+
+/**
  * 长期记忆条目
  */
 export interface LongTermMemory {
@@ -130,4 +150,13 @@ export interface IAgentMemorySystem {
      * @param context 智能体上下文
      */
     archiveMemory(context : IAgentBuildMessageContext): Promise<void>;
+
+    /**
+     * 自主触发的记忆机制
+     * @param context 智能体上下文
+     * @param memoryType 记忆类型
+     * @param memory 记忆内容
+     * @param tags 标签列表
+     */
+    saveToMemory(context : IAgentBuildMessageContext, memoryType: MemoryType, memory: string, tags: string[]): Promise<void>;
 }

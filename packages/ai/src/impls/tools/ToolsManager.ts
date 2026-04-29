@@ -392,11 +392,6 @@ export class ToolsManager implements IToolsManager {
             targetTools.push(this.agentAndSkillsLib!.loadAgentKnowledge);
         }
 
-        // 如果有记忆文件，添加加载记忆文件的工具
-        targetTools.push(this.agentAndSkillsLib!.loadAgentMemory);
-        targetTools.push(this.agentAndSkillsLib!.saveToMemory);
-        // targetTools.push(this.agentAndSkillsLib!.loadMemoryIndex);
-        
         return targetTools;
     }
 }

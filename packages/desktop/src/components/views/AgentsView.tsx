@@ -331,8 +331,6 @@ export default function AgentsView() {
   };
 
   const deleteAgent = async (agent: IAgent) => {
-    if (agent.name === 'main') return;
-
     const confirmed = await modal.confirm({
       title: t('dialog.deleteTitle'),
       message: t('agents.deleteConfirm', { name: agent.name }),
@@ -1123,30 +1121,23 @@ export default function AgentsView() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <h4
-                        className={`text-base font-semibold text-zinc-800 dark:text-zinc-100 truncate flex items-center gap-2 ${
+                        className={`text-base font-semibold text-zinc-800 dark:text-zinc-100 truncate ${
                           agent.isEnabled === false ? 'line-through' : ''
                         }`}
                       >
                         {agent.name}
-                        {agent.name === 'main' && (
-                          <span className="text-xs px-2 py-0.5 rounded bg-green-500/20 text-green-700 dark:text-green-400 border border-green-500/30 font-normal">
-                            DEFAULT
-                          </span>
-                        )}
                       </h4>
                     </div>
                   </div>
-                  {agent.name !== 'main' && (
-                    <label className="relative inline-flex items-center cursor-pointer flex-shrink-0 ml-3">
-                      <input
-                        type="checkbox"
-                        checked={agent.isEnabled !== false}
-                        onChange={e => toggleAgentEnabled(agent.name, e.target.checked)}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-zinc-400 dark:bg-zinc-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-500"></div>
-                    </label>
-                  )}
+                  <label className="relative inline-flex items-center cursor-pointer flex-shrink-0 ml-3">
+                    <input
+                      type="checkbox"
+                      checked={agent.isEnabled !== false}
+                      onChange={e => toggleAgentEnabled(agent.name, e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-zinc-400 dark:bg-zinc-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-500"></div>
+                  </label>
                 </div>
                 <p className="text-sm text-zinc-600 dark:text-zinc-400 line-clamp-2 mb-3">{agent.describe}</p>
 
@@ -1178,15 +1169,13 @@ export default function AgentsView() {
                     <Edit2 className="w-3.5 h-3.5" />
                     {t('common.edit')}
                   </button>
-                  {agent.name !== 'main' && (
-                    <button
-                      onClick={() => deleteAgent(agent)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 rounded transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      {t('common.delete')}
-                    </button>
-                  )}
+                  <button
+                    onClick={() => deleteAgent(agent)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 rounded transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    {t('common.delete')}
+                  </button>
                 </div>
               </div>
             ))}

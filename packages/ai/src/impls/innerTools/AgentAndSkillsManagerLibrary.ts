@@ -1,7 +1,11 @@
+import { describe } from 'vitest';
+import { agentMemorySystemId } from './../../../../common/src/serverId/index';
 import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext,
     ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager,
     IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger, ToolCallContext,
-    fakeAgentToAsk, WorkflowAction } from "@xyxandwxx/common";
+    fakeAgentToAsk, WorkflowAction, 
+    IAgentMemorySystem,
+    MemoryType} from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { regenerateQueries } from "../utils/index.js";
@@ -46,10 +50,6 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
      */
     public loadSkillScript: ITools;
 
-    /**
-     * 特殊工具：加载智能体记忆缓存索引文件
-     */
-    public loadAgentMemory: ITools;
 
     /**
      * 特殊工具：加载智能体知识库
@@ -57,31 +57,26 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
     public loadAgentKnowledge: ITools;
 
     /**
-     * 特殊工具：保存智能体记忆缓存
+     * 自主触发的记忆机制
      */
-    public saveToMemory: ITools;
+    public saveToMemory : ITools;
 
-    /**
-     * 特殊工具：加载智能体记忆缓存索引
-     */
-    public loadMemoryIndex : ITools;
+
 
     constructor(
         private skillManager: ISkillManager,
         private agentManager: IAgentManager,
         private knowledgeManager: IKnowledgeManager,
         private toolsManager: IToolsManager,
-        private logger : ILogger
+        private logger : ILogger,
+        private agentMemorySystem : IAgentMemorySystem
     ) {
         const specialTools = this.initializeSpecialTools();
         this.runAgent = specialTools.runAgent;
         this.loadSkill = specialTools.loadSkill;
         this.loadSkillResource = specialTools.loadSkillResource;
         this.loadSkillScript = specialTools.loadSkillScript;
-        this.loadAgentMemory = specialTools.loadAgentMemory;
         this.loadAgentKnowledge = specialTools.loadAgentKnowledge;
-        this.saveToMemory = specialTools.saveToMemory;
-        this.loadMemoryIndex = specialTools.loadMemoryIndex;
         this.unloadSkill = specialTools.unloadSkill;
         this.tools = this.initializeTools();
     }
@@ -196,18 +191,34 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 }
             ),
 
-            // 加载智能体记忆缓存工具
-            loadAgentMemory: new SimpleTool(
-                "loadAgentMemory",
-                "加载当前智能体的记忆缓存内容",
-                [],
+            saveToMemory: new SimpleTool(
+                "saveToMemory",
+                "使用当前工具记忆用户希望智能体记住的内容。",
+                [
+                    { name: "content", type: "string", description: "要记忆的内容", required: true },
+                    { name: "memoryType", type: "string", description: "记忆类型", enum: [`
+                        describe: Memory个人记忆,用户的个人信息\n\n
+                        value: personal
+                    `
+                    ,`
+                        describe: 用户的工作相关的记忆\n\n
+                        value: workMemory
+                    `
+                    ,`
+                        describe: 其他记忆,用户其他信息\n\n
+                        value: otherMemory
+                    `
+                ], required: true },
+                    { name: "tags", type: "array", description: "记忆的标签列表，用于后续检索", required: true }
+                ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
-                    const memoryIndex = await context.context.loadMemoryIndexContext();
-                    return { success: true, memoryIndex };
+                    // 调用智能体的 saveMemory 方法
+                    
+                    await this.agentMemorySystem.saveToMemory(context.context, args["content"], args["memoryType"], args["tags"]);
+                    return { success: true, message: "记忆保存成功" };
                 }
             ),
-
             // 加载智能体知识库工具
             loadAgentKnowledge: new SimpleTool(
                 "loadAgentKnowledge",
@@ -296,49 +307,7 @@ ${slicesForAnalysis}
                     };
                 }
             ),
-
-            // 保存智能体记忆缓存工具
-            saveToMemory: new SimpleTool(
-                "saveToMemory",
-                "将需要记忆的内容保存到本地记忆文件中，正文会单独存储，记忆文件作为索引目录,记忆数量不能超过1000条索引，超出的需要覆盖原先的，所以index参数不要大于1000",
-                [
-                    { name: "index", type: "number", description: "索引序号", required: true },
-                    { name: "title", type: "string", description: "摘要标题", required: true },
-                    { name: "content", type: "string", description: "需要记忆的正文内容", required: true }
-                ],
-                this,
-                async (context: ToolCallContext, args: Record<string, any>) => {
-                    const index = args["index"];
-                    const title = args["title"];
-                    const content = args["content"];
-                    await context.context.saveToMemory(index, title, content);
-                    return {
-                        success: true,
-                        message: `记忆索引 ${index} 已保存`,
-                    };
-                }
-            ),
-
-            // 加载智能体记忆缓存索引工具
-            loadMemoryIndex: new SimpleTool(
-                "loadMemoryIndex",
-                "读取指定索引的记忆内容",
-                [
-                    { name: "indexes", type: "array", description: "要读取的记忆索引序号列表,是数组格式,每个元素是一个索引序号", required: true }
-                ],
-                this,
-                async (context: ToolCallContext, args: Record<string, any>) => {
-                    let indexes = args["indexes"];
-                    if(typeof indexes === "string") {
-                        indexes = indexes.split(",");
-                    }
-                    const memoryIndex = await context.context.loadMemoryContent(indexes);
-                    return {
-                        success: true,
-                        memoryIndex,
-                    };
-                }
-            ),
+   
         };
     }
 
