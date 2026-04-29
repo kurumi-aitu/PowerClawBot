@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, User, Lock, Eye, EyeOff } from 'lucide-react';
+import { Sparkles, User, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useUser } from '@/context';
 import { useT } from '@/context/LanguageContext';
+import { healthApi } from '@/services';
 
 export default function LoginView() {
-  const { login, register, isLoading: userLoading, getLastUsername, getRememberMe } = useUser();
+  const { login, register, isLoading: userLoading, getLastUsername, getRememberMe, initFromStorage } = useUser();
   const t = useT();
   const [isRegister, setIsRegister] = useState(false);
   const [username, setUsername] = useState('');
@@ -15,18 +16,64 @@ export default function LoginView() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [isWaitingBackend, setIsWaitingBackend] = useState(true);
+  const [backendCheckRetries, setBackendCheckRetries] = useState(0);
 
-  // 初始化：加载上次登录的用户名和记住状态
+  // 检查后端服务是否启动
   useEffect(() => {
-    const lastUsername = getLastUsername();
-    const rememberMeValue = getRememberMe();
-    console.log('[LoginView] 初始化登录视图，上次登录用户名:', lastUsername, '记住状态:', rememberMeValue);
+    let pollInterval: NodeJS.Timeout | null = null;
+    let isMounted = true;
 
-    if (lastUsername) {
-      setUsername(lastUsername);
-    }
-    setRememberMe(rememberMeValue);
-  }, [getLastUsername, getRememberMe]);
+    const checkBackendHealth = async () => {
+      console.log('[LoginView] 检查后端服务健康状态...');
+      const result = await healthApi.check();
+
+      if (!isMounted) return;
+
+      if (result.success) {
+        console.log('[LoginView] 后端服务已启动，时间:', result.timestamp);
+        setIsWaitingBackend(false);
+
+        // 后端启动成功，尝试使用现有token自动登录
+        try {
+          await initFromStorage();
+        } catch (error) {
+          console.error('[LoginView] 自动登录失败:', error);
+        }
+
+        // 加载上次登录的用户名和记住状态
+        const lastUsername = getLastUsername();
+        const rememberMeValue = getRememberMe();
+        console.log('[LoginView] 初始化登录视图，上次登录用户名:', lastUsername, '记住状态:', rememberMeValue);
+
+        if (lastUsername) {
+          setUsername(lastUsername);
+        }
+        setRememberMe(rememberMeValue);
+
+        // 清除轮询
+        if (pollInterval) {
+          clearInterval(pollInterval);
+        }
+      } else {
+        console.log('[LoginView] 后端服务未响应，等待启动...');
+        setBackendCheckRetries(prev => prev + 1);
+      }
+    };
+
+    // 首次检查
+    checkBackendHealth();
+
+    // 设置轮询（每2秒检查一次）
+    pollInterval = setInterval(checkBackendHealth, 2000);
+
+    return () => {
+      isMounted = false;
+      if (pollInterval) {
+        clearInterval(pollInterval);
+      }
+    };
+  }, [getLastUsername, getRememberMe, initFromStorage]);
 
   const resetForm = () => {
     setError('');
@@ -76,6 +123,45 @@ export default function LoginView() {
   };
 
   const canSubmit = username && password && (!isRegister || confirmPassword);
+
+  // 等待后端启动的加载界面
+  if (isWaitingBackend) {
+    return (
+      <div
+        className="flex h-screen w-full items-center justify-center bg-[#09090b] text-zinc-300 font-sans selection:bg-indigo-500/30"
+        style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
+      >
+        <div
+          className="w-full max-w-sm p-10 bg-zinc-900/40 backdrop-blur-xl border border-zinc-800/80 rounded-[2rem] shadow-2xl"
+          style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+        >
+          <div className="flex flex-col items-center justify-center space-y-6">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+              <Sparkles className="w-7 h-7 text-white" />
+            </div>
+
+            <div className="flex items-center space-x-3">
+              <Loader2 className="w-5 h-5 text-indigo-400 animate-spin" />
+              <span className="text-zinc-300 text-base font-medium">等待后端服务启动...</span>
+            </div>
+
+            <div className="text-center space-y-2">
+              <p className="text-sm text-zinc-500">
+                正在连接后端服务，请稍候
+              </p>
+              <p className="text-xs text-zinc-600">
+                重试次数: {backendCheckRetries}
+              </p>
+            </div>
+
+            <div className="w-full h-1 bg-zinc-800 rounded-full overflow-hidden">
+              <div className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 animate-pulse" style={{ width: '100%' }}></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

@@ -95,6 +95,32 @@ setApiInstance(api);
 
 export default api;
 
+// 健康检查 API
+export const healthApi = {
+    /**
+     * 检查后端服务是否正常运行
+     */
+    check: async (): Promise<{ success: boolean; timestamp?: string }> => {
+        try {
+            const response = await api.get('/health', {
+                timeout: 3000, // 3秒超时
+                // 不需要认证
+                headers: {
+                    Authorization: undefined
+                }
+            });
+            return {
+                success: true,
+                timestamp: response.timestamp
+            };
+        } catch (error) {
+            return {
+                success: false
+            };
+        }
+    }
+};
+
 // 从 api-gateway 重新导出所有 API 模块和类型
 export {
     type ApiResponse,
