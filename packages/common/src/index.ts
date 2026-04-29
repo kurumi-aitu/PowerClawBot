@@ -40,7 +40,6 @@ export * from './config/KnowledgeRagConfig.js';
 export * from './config/ContextCompactStrategyConfig.js';
 export * from './config/ToolCallConfig.js';
 export * from './config/ChatSettings.js';
-export * from './interfaces/IContextAutoCompact.js';
 export * from './interfaces/IPageRouterManager.js';
 export * from './messages/WorkflowMessage.js';
 export * from './utils/index.js';

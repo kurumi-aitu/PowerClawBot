@@ -174,7 +174,6 @@ const localPackages = [
   'memory',
   'prompt',
   'rag',
-  'auto-compact',
   'node-manager',
   'python-manager',
 ];

@@ -1,5 +1,6 @@
 import { IAgentBuildMessageContext } from "./IWorkflowPromptContext.js";
 import { IAgent } from "./IAgent.js";
+import { BaseMessage } from "@/messages/message.js";
 
 /**
  * 长期记忆条目
@@ -46,6 +47,41 @@ export interface LongTermMemory {
     importance?: number;
 }
 
+
+/**
+ * 上下文压缩结果
+ */
+export interface CompactResult {
+    /**
+     * 是否成功压缩
+     */
+    compacted: boolean;
+    /**
+     * 压缩前的 token 数
+     */
+    beforeTokens: number;
+    /**
+     * 压缩后的 token 数
+     */
+    afterTokens: number;
+    /**
+     * 使用的策略
+     */
+    strategy?: string;
+    /**
+     * 未压缩的原因（如果未压缩）
+     */
+    reason?: string;
+    /**
+     * 压缩生成的摘要内容（如果压缩成功）
+     */
+    summary?: string;
+    /**
+     * 被压缩的原始消息（如果压缩成功）
+     */
+    compactedMessages?: BaseMessage[];
+}
+
 /**
  * 智能体记忆系统接口
  * 提供单会话上下文压缩和跨会话长期记忆管理
@@ -77,7 +113,11 @@ export interface IAgentMemorySystem {
      * 这函数其中还需要涉及记忆整理，如果触发了对话压缩条件，则进行记忆整理，该进入短期记忆的就进行短期记忆，改进入长期记忆的就进入长期记忆
      * @param context 可选的上下文，若传入且开启记忆精炼，则使用 LLM 对记忆进行筛选
      */
-    rememory(username: string, agent: IAgent, userMessage: string, context?: IAgentBuildMessageContext): Promise<string | undefined>;
+    rememory(userMessage: string, context?: IAgentBuildMessageContext): Promise<string | undefined>;
 
-    
+    /**
+     * 归档上下文为记忆
+     * @param context 智能体上下文
+     */
+    archiveMemory(context : IAgentBuildMessageContext): Promise<void>;
 }

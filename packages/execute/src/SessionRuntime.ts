@@ -287,8 +287,8 @@ export class SessionRuntime implements ISessionRuntime {
                 this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(this.sessionId!, ChannelMessageType.OnceDone, {
                     agentName: agentContext.agent!.name,
                 })
-                // 自动整理智能体单次会话中的消息后记忆上下文
-                await this.agentMemorySystem!.autoAgentMemoryAfterMessage(agentContext);
+                // 归档上下文为记忆（包含压缩判断、中短期记忆保存、长期记忆归档）
+                await this.agentMemorySystem!.archiveMemory(agentContext);
                 // 如果没有工具调用，结束对话循环 // 如果有询问用户数据，则需要保留当前堆栈进行回退
                 if (!hasToolCalls) {
                     break;

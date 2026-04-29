@@ -1,41 +1,24 @@
-import { autoWired, standaloneService } from "@xyxandwxx/autofac";
+import { standaloneService } from "@xyxandwxx/autofac";
 import {
-    IContextAutoCompact,
     IAgentBuildMessageContext,
     ContextCompactStrategyConfig,
-    ContextCompactStrategy,
     BaseMessage,
-    MessageRole,
     AssistantMessage,
     getStaticModelInfo,
     IPowerClawConfig,
-    powerClawConfigId,
     CompactResult,
     IModel,
     modelId,
     UserMessage,
-    loggerId,
     ILogger,
     IAgent
 } from "@xyxandwxx/common";
+import { estimateTokensForMessages, estimateTokens } from "./utils/tokenUtils.js";
 
 /**
  * 上下文自动压缩实现类
  */
-export class ContextAutoCompact implements IContextAutoCompact {
-
-    /**
-     * 配置
-     */
-    @autoWired(powerClawConfigId)
-    private config: IPowerClawConfig | undefined;
-
-    /**
-     * 日志记录器
-     */
-    @autoWired(loggerId)    
-    private logger: ILogger | undefined;
-
+export class ContextAutoCompact {
 
     /**
      * 用于上下文压缩的专用 Agent
@@ -43,7 +26,7 @@ export class ContextAutoCompact implements IContextAutoCompact {
     private compactAgent: IAgent = {
         name: 'ContextCompactAgent',
         describe: '专门用于压缩和摘要对话上下文的智能体',
-        systemPrompt: 
+        systemPrompt:
 `你是一个专业的对话上下文压缩助手。你的任务是分析对话历史并生成简洁准确的摘要。
 请遵循以下原则：
 1. 保留关键信息：用户的主要需求、重要决策、关键数据
@@ -53,28 +36,24 @@ export class ContextAutoCompact implements IContextAutoCompact {
 
 输出格式要求：
 - 使用简洁的描述输出摘要
-- 突出关键节点和状态
-- 保持客观，不添加未出现的信息`,
+`,
         isEnabled: true,
         temperature: 1
 };
 
-    /**
-     * 默认摘要提示词
-     */
-    private readonly defaultSummaryPrompt = `请对以下对话历史进行摘要总结，保留关键信息和上下文：
-{messages}
-请生成一个简洁的摘要，包含：
-1. 对话的主要主题和目的
-2. 已完成的关键步骤和决策
-3. 当前的状态和待处理事项
-4. 任何重要的上下文信息`;
 
     /**
      * 获取压缩策略配置
      */
     private get compactConfig(): ContextCompactStrategyConfig | undefined {
         return this.config?.contextCompactStrategyConfig;
+    }
+
+    constructor(
+        private config: IPowerClawConfig,
+        private logger: ILogger
+    ) {
+
     }
 
     /**
@@ -125,7 +104,7 @@ export class ContextAutoCompact implements IContextAutoCompact {
         }
 
         // 执行摘要压缩策略
-        const { success: compacted, summary } = await this.summarizeCompact(context);
+        const { success: compacted, summary, compactedMessages } = await this.summarizeCompact(context);
 
         const afterTokens = this.estimateTokens(context.messages);
 
@@ -139,7 +118,8 @@ export class ContextAutoCompact implements IContextAutoCompact {
             beforeTokens: currentTokens,
             afterTokens,
             reason: compacted ? undefined : '压缩条件不满足（消息数不足或其他原因）',
-            summary: compacted ? summary : undefined
+            summary: compacted ? summary : undefined,
+            compactedMessages: compacted ? compactedMessages : undefined
         };
     }
 
@@ -210,25 +190,10 @@ export class ContextAutoCompact implements IContextAutoCompact {
     }
 
     /**
-     * 估计消息的 token 数量
-     * 使用简化计算：中文每个字符约1个token，英文每4个字符约1个token
-     * @param messages 消息列表
-     * @returns 估计的 token 数量
+     * 估计消息的 token 数量（复用工具函数）
      */
     estimateTokens(messages: BaseMessage[]): number {
-        let totalTokens = 0;
-        for (const message of messages) {
-            const content = message.content || '';
-            // 中文字符
-            const chineseChars = (content.match(/[\u4e00-\u9fa5]/g) || []).length;
-            // 非中文字符
-            const nonChineseChars = content.length - chineseChars;
-            // 估算：中文字符 1:1，非中文字符 4:1
-            totalTokens += chineseChars + Math.ceil(nonChineseChars / 4);
-            // 添加消息格式开销
-            totalTokens += 4;
-        }
-        return totalTokens;
+        return estimateTokensForMessages(messages);
     }
 
     /**
@@ -267,7 +232,7 @@ export class ContextAutoCompact implements IContextAutoCompact {
      * @param context 智能体构建消息上下文
      * @returns 是否成功压缩及生成的摘要
      */
-    private async summarizeCompact(context: IAgentBuildMessageContext): Promise<{ success: boolean; summary: string }> {
+    private async summarizeCompact(context: IAgentBuildMessageContext): Promise<{ success: boolean; summary: string; compactedMessages: BaseMessage[] }> {
         const messages = context.getModelContextMessages();
         const compactConfig = this.compactConfig;
         const reserveCount = compactConfig?.reserveRecentMessages || 4;
@@ -281,14 +246,14 @@ export class ContextAutoCompact implements IContextAutoCompact {
 
         // 检查是否有足够的消息进行压缩
         if (reserveStartIndex - startIndex < minMessages) {
-            return { success: false, summary: '' };
+            return { success: false, summary: '', compactedMessages: [] };
         }
 
-        // 获取需要压缩的消息
-        const messagesToCompact = messages.slice(startIndex, reserveStartIndex);
+        // 获取需要压缩的消息（复制一份，因为后面会修改原数组）
+        const compactedMessages = messages.slice(startIndex, reserveStartIndex);
 
         // 生成摘要
-        const summary = await this.generateSummary(context, messagesToCompact);
+        const summary = await this.generateSummary(context, compactedMessages);
 
         // 创建摘要消息
         const summaryMessage = new AssistantMessage(`[历史对话摘要]\n${summary}`);
@@ -305,7 +270,7 @@ export class ContextAutoCompact implements IContextAutoCompact {
         context.messages.length = 0;
         context.messages.push(...newMessages);
 
-        return { success: true, summary };
+        return { success: true, summary, compactedMessages };
     }
 
     /**

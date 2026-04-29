@@ -55,6 +55,13 @@ export interface ChatSettings {
      * @default false
      */
     memoryRefineEnabled?: boolean;
+
+    /**
+     * 中短期记忆自动归档阈值
+     * 重要性 = 召回次数 / 创建天数，超过此阈值则归档到长期记忆
+     * @default 1.0
+     */
+    memoryArchiveThreshold?: number;
 }
 
 /**

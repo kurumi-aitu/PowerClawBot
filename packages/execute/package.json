@@ -24,7 +24,6 @@
     "@xyxandwxx/common": "workspace:*",
     "@xyxandwxx/node-manager": "workspace:*",
     "@xyxandwxx/python-manager": "workspace:*",
-    "@xyxandwxx/auto-compact": "workspace:*",
     "reflect-metadata": "^0.2.2"
   },
   "type": "module"

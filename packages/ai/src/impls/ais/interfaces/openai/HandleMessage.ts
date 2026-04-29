@@ -267,18 +267,37 @@ export async function buildMessages(context : IAgentBuildMessageContext,
             })
         } 
     }
-
-    const currentLoadedSkill = context.skill;
+    
     // 如果存在技能并且 最后一条消息是用户消息，才添加技能提示消息
-    if(currentLoadedSkill && messages.length >= 2 &&
+    if(messages.length >= 2 &&
         messages[messages.length - 1].role === MessageRole.User
     ) {
-        const skillMessage : ChatCompletionMessageParam = {
-            role: 'user',
-            content: currentLoadedSkill.prompt
-        };
-        const lastUserMsgIndex = messages.length - 2;
-        messages.splice(lastUserMsgIndex, 0, skillMessage);
+        const insertUserMessage : ChatCompletionMessageParam[] = [];
+        // 尝试添加 记忆消息
+        const userMessageContent : string = messages[messages.length - 1].content as string;
+        const memoryMessage = await agentMemorySystem?.rememory(userMessageContent, context);
+        // 追加记忆消息
+        if(memoryMessage) {
+            insertUserMessage.push({
+                role: 'user',
+                content: memoryMessage
+            });
+        }
+
+        // 尝试添加技能消息
+        const currentLoadedSkill = context.skill;
+        if(currentLoadedSkill) {
+            insertUserMessage.push({
+                role: 'user',
+                content: currentLoadedSkill.prompt
+            });
+        }
+
+        // 追加消息
+        if(insertUserMessage.length > 0) {
+            const lastUserMsgIndex = messages.length - 2;
+            messages.splice(lastUserMsgIndex, 0, ...insertUserMessage);
+        }
     }
 
     return messages;

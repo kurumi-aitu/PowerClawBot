@@ -127,7 +127,8 @@
       "Bash(find src/components/views -name \"*.tsx\" -type f -exec grep -l \"useToast\\\\|useModal\" {} \\\\;)",
       "Bash(grep -E \"\\\\.\\(vue|ts|tsx|js|jsx\\)$\")",
       "Bash(tasklist)",
-      "Bash(echo \"exit:$?\")"
+      "Bash(echo \"exit:$?\")",
+      "Bash(grep -l \"ContextAutoCompact\" packages/memory/dist/*.d.ts)"
     ]
   }
 }

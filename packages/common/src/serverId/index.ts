@@ -16,7 +16,6 @@ import { IWorkflowPromptContextManager } from "@/interfaces/IWorkflowPromptConte
 import { createDecorator } from "@xyxandwxx/autofac";
 import { NodeManager } from "@xyxandwxx/node-manager";
 import { PythonVersionManager } from "@xyxandwxx/python-manager";
-import { IContextAutoCompact } from "@/interfaces/IContextAutoCompact.js";
 import { IMessageOrientedMiddleware } from "@/interfaces/IMessageOrientedMiddleware";
 import { IAgentMemorySystem } from "@/interfaces/IAgentMemorySystem";
 import { IPageRouterManager } from "@/interfaces/IPageRouterManager";
@@ -40,7 +39,6 @@ export const workflowPromptContextId = createDecorator<IWorkflowPromptContext>('
 export const textEmbeddingId = createDecorator<ITextEmbedding>('embed');
 export const knowledgeManagerId = createDecorator<IKnowledgeManager>('knowledgeManager');
 export const userManagerId = createDecorator<IUserManager>('userManager');
-export const contextAutoCompactId = createDecorator<IContextAutoCompact>('contextAutoCompact');
 export const messageMiddlewareId = createDecorator<IMessageOrientedMiddleware>('messageOrientedMiddleware');
 export const sessionRuntimeId = createDecorator<ISessionRuntime>('sessionRuntime');
 export const agentMemorySystemId = createDecorator<IAgentMemorySystem>('agentMemorySystem');
