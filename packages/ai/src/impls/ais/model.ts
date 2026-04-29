@@ -144,7 +144,8 @@ export class ModelAI implements IModel {
         this.ensureErrorHandler();
         const result = await this.callAPIStream(context);
         this.logger?.debug(`[ModelAI] API 调用完成，助手响应长度: ${result.content?.length || 0}, 工具调用数: ${result.toolCalls?.length || 0}`);
-
+        // 整理记忆
+        await this.agentMemorySystem?.archiveMemory(context);
         // 统计 tokens 并累加到 context
         if (result.usage) {
             context.appendTokensUsage(result.usage);
