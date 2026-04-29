@@ -75,6 +75,61 @@ const ProgressBar = ({
   </div>
 );
 
+const ContextWindowBar = ({
+  currentTokens,
+  maxTokens = 1024 * 1024, // 1M
+}: {
+  currentTokens: number;
+  maxTokens?: number;
+}) => {
+  const percent = Math.min((currentTokens / maxTokens) * 100, 100);
+  const warn1 = 128 * 1024; // 128K
+  const warn2 = 256 * 1024; // 256K
+
+  // 根据当前 tokens 数量计算颜色
+  let bgColor = 'bg-emerald-500';
+  if (currentTokens >= warn2) {
+    bgColor = 'bg-red-500';
+  } else if (currentTokens >= warn1) {
+    bgColor = 'bg-amber-500';
+  }
+
+  const formatTokens = (tokens: number) => {
+    if (tokens >= 1024 * 1024) return `${(tokens / (1024 * 1024)).toFixed(2)}M`;
+    if (tokens >= 1024) return `${(tokens / 1024).toFixed(1)}K`;
+    return tokens.toString();
+  };
+
+  return (
+    <div className="mt-2">
+      <div className="flex justify-between items-center text-xs mb-1">
+        <span className="text-zinc-500 dark:text-zinc-500">Context Window</span>
+        <span className="font-mono text-zinc-600 dark:text-zinc-400">
+          {formatTokens(currentTokens)} / {formatTokens(maxTokens)}
+        </span>
+      </div>
+      <div className="relative h-1.5 w-full bg-zinc-300/60 dark:bg-zinc-800/60 rounded-full overflow-hidden">
+        {/* 进度条 */}
+        <div
+          className={`h-full ${bgColor} rounded-full transition-all duration-300`}
+          style={{ width: `${percent}%` }}
+        />
+        {/* 警戒线标记 */}
+        <div
+          className="absolute top-0 bottom-0 w-0.5 bg-amber-400/50"
+          style={{ left: `${(warn1 / maxTokens) * 100}%` }}
+          title="128K warning"
+        />
+        <div
+          className="absolute top-0 bottom-0 w-0.5 bg-red-400/50"
+          style={{ left: `${(warn2 / maxTokens) * 100}%` }}
+          title="256K warning"
+        />
+      </div>
+    </div>
+  );
+};
+
 const SectionHeader = ({
   icon: Icon,
   title,
@@ -481,6 +536,8 @@ export default function DashboardView() {
                           {t('dashboard.completion_short')}
                         </span>
                       </div>
+                      {/* 上下文窗口进度条 */}
+                      <ContextWindowBar currentTokens={agentCtx.tokensUsage?.totalTokens || 0} />
                     </div>
                   </div>
                 ))}

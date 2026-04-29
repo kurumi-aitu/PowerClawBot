@@ -165,20 +165,28 @@ export class ModelAI implements IModel {
      * @param context 智能体消息上下文
      */
     private getUseModelInfos(context : IAgentBuildMessageContext) : UseModelContext[] {
+        let useModels : UseModelContext[] = [];
+
         if(!context.agent?.models || context.agent.models.length === 0) {
-            return this.config?.useModelContext || [];
-        }
-
-        // 模型信息
-        const useModels : UseModelContext[] = []
-
-        for(const info of context.agent!.models) {
-            const item = this.config?.useModelContext?.find(m => m.id === info);
-            if(item) {
-                useModels.push(item);
+            useModels = this.config?.useModelContext || [];
+        } else {
+            // 模型信息
+            for(const info of context.agent!.models) {
+                const item = this.config?.useModelContext?.find(m => m.id === info);
+                if(item) {
+                    useModels.push(item);
+                }
             }
         }
-        return useModels;
+
+        // 过滤掉被禁用的模型（isEnable 为 false 的模型）
+        const enabledModels = useModels.filter(model => model.isEnable !== false);
+
+        if(enabledModels.length === 0 && useModels.length > 0) {
+            this.logger?.warn(`[ModelAI] 所有配置的模型都已被禁用，请至少启用一个模型`);
+        }
+
+        return enabledModels;
     }
 
     /**

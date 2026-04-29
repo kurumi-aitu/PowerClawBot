@@ -96,6 +96,13 @@ export default function ModelsView() {
     );
   };
 
+  const isEnabled = (modelId: string): boolean => {
+    const modelConfig = getModelConfig(modelId);
+    if (!modelConfig) return false;
+    // 默认为 true（如果字段不存在）
+    return modelConfig.isEnable !== false;
+  };
+
   const getModelConfig = (modelId: string): UseModelContext | undefined => {
     if (!config?.useModelContext) return undefined;
     const normalizedModelId = modelId.trim().toLowerCase();
@@ -153,6 +160,32 @@ export default function ModelsView() {
     if (modelConfig) {
       modelConfig.apiKeys.splice(index, 1);
       setConfig({ ...config });
+    }
+  };
+
+  const toggleModelEnabled = async (modelId: string, currentEnabled: boolean) => {
+    if (!config) return;
+
+    const modelConfig = config.useModelContext?.find((ctx: UseModelContext) => ctx.id === modelId);
+    if (!modelConfig) {
+      toast.warning(t('models.addKeyFirst'));
+      return;
+    }
+
+    // 切换启用状态
+    modelConfig.isEnable = !currentEnabled;
+
+    try {
+      const configRes = await configApi.update(config);
+      if (configRes.success) {
+        toast.success(currentEnabled ? t('models.disableSuccess') : t('models.enableSuccess'));
+        await loadData();
+      } else {
+        toast.error(t('common.error'));
+      }
+    } catch (error) {
+      console.error('Failed to toggle model enabled state:', error);
+      toast.error(t('common.error'));
     }
   };
 
@@ -311,55 +344,77 @@ export default function ModelsView() {
         </h3>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {models.map(model => (
-          <div
-            key={model.id}
-            onClick={() => selectModel(model)}
-            className={`bg-zinc-200/60 dark:bg-zinc-900/50 border-2 rounded-lg p-5 cursor-pointer transition-all hover:shadow-lg hover:-translate-y-1 ${
-              isConfigured(model.id)
-                ? 'border-green-500/50 bg-green-500/5'
-                : 'border-zinc-300 dark:border-zinc-800 hover:border-indigo-500/50'
-            }`}
-          >
-            {/* Header */}
-            <div className="flex items-start justify-between mb-3 gap-3">
-              <div className="flex-1 min-w-0">
-                <h3 className="text-base font-semibold text-zinc-800 dark:text-zinc-100 truncate">{model.id}</h3>
-                <span className="inline-block mt-1 px-2 py-0.5 text-xs bg-zinc-300 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300 rounded">
-                  {model.companyName}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <span
-                  className={`text-xs px-2 py-1 rounded ${
-                    isConfigured(model.id)
-                      ? 'bg-green-500/20 text-green-700 dark:text-green-400 border border-green-500/30'
-                      : 'bg-zinc-300 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-400'
-                  }`}
-                >
-                  {isConfigured(model.id) ? t('models.configured') : t('models.notConfigured')}
-                </span>
-                {!isBuiltinModel(model.id) && (
-                  <button
-                    onClick={e => {
-                      e.stopPropagation();
-                      handleDelete(model.id);
-                    }}
-                    className="p-1 hover:bg-red-500/10 rounded text-red-600 dark:text-red-400 transition-colors"
+        {models.map(model => {
+          const modelEnabled = isEnabled(model.id);
+          const modelConfigured = isConfigured(model.id);
+
+          return (
+            <div
+              key={model.id}
+              onClick={() => selectModel(model)}
+              className={`bg-zinc-200/60 dark:bg-zinc-900/50 border-2 rounded-lg p-5 cursor-pointer transition-all hover:shadow-lg hover:-translate-y-1 ${
+                modelConfigured
+                  ? modelEnabled
+                    ? 'border-green-500/50 bg-green-500/5'
+                    : 'border-zinc-500/50 bg-zinc-500/5 opacity-60'
+                  : 'border-zinc-300 dark:border-zinc-800 hover:border-indigo-500/50'
+              }`}
+            >
+              {/* Header */}
+              <div className="flex items-start justify-between mb-3 gap-3">
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-base font-semibold text-zinc-800 dark:text-zinc-100 truncate">{model.id}</h3>
+                  <span className="inline-block mt-1 px-2 py-0.5 text-xs bg-zinc-300 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300 rounded">
+                    {model.companyName}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <span
+                    className={`text-xs px-2 py-1 rounded ${
+                      modelConfigured
+                        ? 'bg-green-500/20 text-green-700 dark:text-green-400 border border-green-500/30'
+                        : 'bg-zinc-300 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-400'
+                    }`}
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
+                    {modelConfigured ? t('models.configured') : t('models.notConfigured')}
+                  </span>
+                  {modelConfigured && (
+                    <button
+                      onClick={e => {
+                        e.stopPropagation();
+                        toggleModelEnabled(model.id, modelEnabled);
+                      }}
+                      className={`text-xs px-3 py-1.5 rounded-md font-medium transition-all ${
+                        modelEnabled
+                          ? 'bg-blue-500/20 text-blue-700 dark:text-blue-400 border border-blue-500/40 hover:bg-blue-500/30 hover:border-blue-500/60 shadow-sm'
+                          : 'bg-zinc-400/20 text-zinc-700 dark:text-zinc-400 border border-zinc-400/40 hover:bg-zinc-400/30 hover:border-zinc-400/60 shadow-sm'
+                      }`}
+                      title={modelEnabled ? t('models.clickToDisable') : t('models.clickToEnable')}
+                    >
+                      {modelEnabled ? '✓ ' + t('models.enabled') : '✕ ' + t('models.disabled')}
+                    </button>
+                  )}
+                  {!isBuiltinModel(model.id) && (
+                    <button
+                      onClick={e => {
+                        e.stopPropagation();
+                        handleDelete(model.id);
+                      }}
+                      className="p-1 hover:bg-red-500/10 rounded text-red-600 dark:text-red-400 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
 
-            {/* Description */}
-            <p className="text-sm text-zinc-600 dark:text-zinc-400 line-clamp-2 min-h-[40px] mb-4">
-              {model.description || t('models.noDescription')}
-            </p>
+              {/* Description */}
+              <p className="text-sm text-zinc-600 dark:text-zinc-400 line-clamp-2 min-h-[40px] mb-4">
+                {model.description || t('models.noDescription')}
+              </p>
 
-            {/* Config Info */}
-            {isConfigured(model.id) && (
+              {/* Config Info */}
+              {modelConfigured && (
               <div className="pt-3 border-t border-zinc-300 dark:border-zinc-700 space-y-2 text-sm">
                 <div className="flex justify-between">
                   <span className="text-zinc-600 dark:text-zinc-400">{t('models.apiKeys')}:</span>
@@ -374,9 +429,10 @@ export default function ModelsView() {
                   </span>
                 </div>
               </div>
-            )}
-          </div>
-        ))}
+              )}
+            </div>
+          );
+        })}
       </div>
 
       {/* Config Dialog */}

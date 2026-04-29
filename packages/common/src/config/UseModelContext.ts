@@ -21,5 +21,12 @@ export interface UseModelContext {
      * 模型的总用量
      */
     tokenUsage : TokensUsage;
+
+    /**
+     * 是否启用该模型
+     * @default true
+     */
+    isEnable?: boolean;
+
 }
 
