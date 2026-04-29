@@ -125,7 +125,7 @@ export class ContextAutoCompact implements IContextAutoCompact {
         }
 
         // 执行摘要压缩策略
-        const compacted = await this.summarizeCompact(context);
+        const { success: compacted, summary } = await this.summarizeCompact(context);
 
         const afterTokens = this.estimateTokens(context.messages);
 
@@ -138,7 +138,8 @@ export class ContextAutoCompact implements IContextAutoCompact {
             compacted,
             beforeTokens: currentTokens,
             afterTokens,
-            reason: compacted ? undefined : '压缩条件不满足（消息数不足或其他原因）'
+            reason: compacted ? undefined : '压缩条件不满足（消息数不足或其他原因）',
+            summary: compacted ? summary : undefined
         };
     }
 
@@ -264,9 +265,9 @@ export class ContextAutoCompact implements IContextAutoCompact {
      * 摘要压缩策略
      * 将旧消息生成摘要，替换原始消息
      * @param context 智能体构建消息上下文
-     * @returns 是否成功压缩
+     * @returns 是否成功压缩及生成的摘要
      */
-    private async summarizeCompact(context: IAgentBuildMessageContext): Promise<boolean> {
+    private async summarizeCompact(context: IAgentBuildMessageContext): Promise<{ success: boolean; summary: string }> {
         const messages = context.getModelContextMessages();
         const compactConfig = this.compactConfig;
         const reserveCount = compactConfig?.reserveRecentMessages || 4;
@@ -280,7 +281,7 @@ export class ContextAutoCompact implements IContextAutoCompact {
 
         // 检查是否有足够的消息进行压缩
         if (reserveStartIndex - startIndex < minMessages) {
-            return false;
+            return { success: false, summary: '' };
         }
 
         // 获取需要压缩的消息
@@ -304,7 +305,7 @@ export class ContextAutoCompact implements IContextAutoCompact {
         context.messages.length = 0;
         context.messages.push(...newMessages);
 
-        return true;
+        return { success: true, summary };
     }
 
     /**

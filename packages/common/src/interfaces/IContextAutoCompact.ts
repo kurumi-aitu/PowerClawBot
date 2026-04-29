@@ -24,6 +24,10 @@ export interface CompactResult {
      * 未压缩的原因（如果未压缩）
      */
     reason?: string;
+    /**
+     * 压缩生成的摘要内容（如果压缩成功）
+     */
+    summary?: string;
 }
 
 /**

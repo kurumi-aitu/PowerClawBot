@@ -1,4 +1,4 @@
-import { AssistantMessage, IAgentBuildMessageContext, IAgentManager, IKnowledgeManager, ILogger, IParamInfo, IPowerClawConfig, ISkillManager, IToolsManager, MessageRole, ToolResultMessage, UserMessage } from "@xyxandwxx/common";
+import { AssistantMessage, IAgentBuildMessageContext, IAgentManager, IAgentMemorySystem, IKnowledgeManager, ILogger, IParamInfo, IPowerClawConfig, ISkillManager, IToolsManager, MessageRole, ToolResultMessage, UserMessage } from "@xyxandwxx/common";
 import { ChatCompletionMessageParam, ChatCompletionTool } from "openai/resources.js";
 import { OpenAI } from "openai";
 import fs from "fs/promises";
@@ -11,9 +11,9 @@ import path from "path";
  * @param context 工作流提示上下文
  * @returns 系统提示
  */
-export async function buildSystemPrompt(agentContext : IAgentBuildMessageContext, 
-    agentManager : IAgentManager, 
-    skillManager : ISkillManager, 
+export async function buildSystemPrompt(agentContext : IAgentBuildMessageContext,
+    agentManager : IAgentManager,
+    skillManager : ISkillManager,
     config : IPowerClawConfig,
     knowledgeManager : IKnowledgeManager
 ) : Promise<string> {
@@ -21,21 +21,18 @@ export async function buildSystemPrompt(agentContext : IAgentBuildMessageContext
         return agentContext.agent?.systemPrompt || '';
     }
 
-
     const agent = agentContext.agent!;
     const agents = await agentManager.getSubAgents(agent);
     const skills = await skillManager.getSkills(agent);
-    const memoryContent = await agentContext.loadMemoryIndexContext();
     const knowledgeIds = agent.knowledgeIds || [];
+
 
     let prompt = `
 # 关键信息
-- **系统平台**: ${config.systemRuntimeInfo?.platform || 'N/A'}
-- [用户工作目录](${agentContext.workflowPromptContext!.workspaceDir}),存放多\`智能体\`共享内容,如有单独指定其他目录,则优先使用其他.
-- 用户默认昵称 : ${agentContext.workflowPromptContext?.username || ''}
-- 当前会话ID : ${agentContext.workflowPromptContext?.session?.sessionId || ''}
-## 记忆索引
-${memoryContent || '暂无'}
+- **系统平台**:${config.systemRuntimeInfo?.platform || 'N/A'}
+- **默认用户工作目录**:${agentContext.workflowPromptContext!.workspaceDir}
+- **用户默认昵称**:${agentContext.workflowPromptContext?.username || ''}
+- **当前会话ID**:${agentContext.workflowPromptContext?.session?.sessionId || ''}
 `;
 
     if (agents && agents.length > 0) {
@@ -71,13 +68,6 @@ ${knowledgeInfos.map(info => `| ${info.id || ''} | ${info.name || ''} | ${info.t
 ${agent.systemPrompt}
 `;
 
-    const currentLoadedSkill = agentContext.skill;
-    if(currentLoadedSkill) {
-        prompt += `
-## 当前技能
-${currentLoadedSkill.prompt}
-`;
-    }
     return prompt;
 }
 
@@ -127,12 +117,13 @@ export async function buildTools(context : IAgentBuildMessageContext, toolsManag
  * @param context 智能体构建消息上下文
  * @returns 消息列表
  */
-export async function buildMessages(context : IAgentBuildMessageContext, 
-    agentManager : IAgentManager, 
-    skillManager : ISkillManager, 
+export async function buildMessages(context : IAgentBuildMessageContext,
+    agentManager : IAgentManager,
+    skillManager : ISkillManager,
     config : IPowerClawConfig,
     knowledgeManager : IKnowledgeManager,
-    logger : ILogger
+    logger : ILogger,
+    agentMemorySystem? : IAgentMemorySystem
 )  : Promise<Array<ChatCompletionMessageParam>> {
     const messages : ChatCompletionMessageParam[] = []
 
@@ -154,7 +145,7 @@ export async function buildMessages(context : IAgentBuildMessageContext,
     for (let i = 0; i < context.messages.length; i++) {
         const message = context.messages[i];
 
-        if(message.role === MessageRole.User || message.role === MessageRole.AskAgent || message.role === MessageRole.Timer) {
+        if(message.role === MessageRole.User || message.role === MessageRole.Timer || message.role === MessageRole.AskAgent) {
             let content: string | Array<{ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }> = message.content;
 
             if (message.role === MessageRole.User) {
@@ -277,7 +268,18 @@ export async function buildMessages(context : IAgentBuildMessageContext,
         } 
     }
 
-
+    const currentLoadedSkill = context.skill;
+    // 如果存在技能并且 最后一条消息是用户消息，才添加技能提示消息
+    if(currentLoadedSkill && messages.length >= 2 &&
+        messages[messages.length - 1].role === MessageRole.User
+    ) {
+        const skillMessage : ChatCompletionMessageParam = {
+            role: 'user',
+            content: currentLoadedSkill.prompt
+        };
+        const lastUserMsgIndex = messages.length - 2;
+        messages.splice(lastUserMsgIndex, 0, skillMessage);
+    }
 
     return messages;
 }

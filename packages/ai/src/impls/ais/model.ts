@@ -1,4 +1,4 @@
-import { agentManagerId, ChannelMessageDataType, ChannelMessageType, IAgentManager, IKnowledgeManager, IMessageOrientedMiddleware, IParamInfo, ISkillManager, IToolsManager, IWorkflowPromptContext, knowledgeManagerId, messageMiddlewareId, IPowerClawConfig, powerClawConfigId, skillManagerId, ToolResultMessage } from "@xyxandwxx/common";
+import { agentManagerId, ChannelMessageType, IAgentManager, IAgentMemorySystem, agentMemorySystemId, IKnowledgeManager, IMessageOrientedMiddleware, IParamInfo, ISkillManager, IToolsManager, IWorkflowPromptContext, knowledgeManagerId, messageMiddlewareId, IPowerClawConfig, powerClawConfigId, skillManagerId, ToolResultMessage } from "@xyxandwxx/common";
 import { autoWired, paramInject } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@xyxandwxx/common";
 import { IModel } from "@xyxandwxx/common";
@@ -88,6 +88,11 @@ export class ModelAI implements IModel {
      */
     @autoWired(knowledgeManagerId)
     private knowledgeManager: IKnowledgeManager | null = null;
+    /**
+     * 智能体记忆系统
+     */
+    @autoWired(agentMemorySystemId)
+    private agentMemorySystem: IAgentMemorySystem | null = null;
     /**
      * 消息中间件
      */
@@ -358,7 +363,7 @@ export class ModelAI implements IModel {
         }
 
         // 构建消息
-        const messages = await buildMessages(context, this.agentManager!, this.skillManager!, this.config!, this.knowledgeManager!, this.logger!);
+        const messages = await buildMessages(context, this.agentManager!, this.skillManager!, this.config!, this.knowledgeManager!, this.logger!, this.agentMemorySystem || undefined);
         // this.logger?.debug(`[ModelAI, ${context.agent?.name}] : ${JSON.stringify(messages, null, 2)}`);
         // 构建工具列表
         const tools = await buildTools(context, this.toolsManager!);

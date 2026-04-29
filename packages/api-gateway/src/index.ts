@@ -15,6 +15,10 @@ export type {
 } from './types/gateway.js';
 
 export type {
+    LongTermMemory
+} from '@xyxandwxx/common';
+
+export type {
     User,
     LoginRequest,
     LoginResponse,
@@ -48,7 +52,8 @@ export {
     sessionApi,
     messagesApi,
     uploadApi,
-    workspaceApi
+    workspaceApi,
+    memoryApi
 } from './api/index.js';
 
 export type {

@@ -42,6 +42,19 @@ export interface ChatSettings {
      * @default 3
      */
     imageRecentCount?: number;
+
+    /**
+     * rememory 时提取的相关记忆片段数量
+     * @default 5
+     */
+    memoryExtractCount?: number;
+
+    /**
+     * 是否开启记忆精炼
+     * 开启后，rememory 查询到的记忆会通过 LLM 筛选，只保留对用户当前问题最有用的信息
+     * @default false
+     */
+    memoryRefineEnabled?: boolean;
 }
 
 /**
