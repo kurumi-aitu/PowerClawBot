@@ -45,6 +45,16 @@ export interface LongTermMemory {
      * 重要性评分（0-10，越高越重要）
      */
     importance?: number;
+
+    /**
+     * 被召回次数
+     */
+    recallCount?: number;
+
+    /**
+     * 最后一次被召回的时间戳
+     */
+    lastRecalledAt?: number;
 }
 
 

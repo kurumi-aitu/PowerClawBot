@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { agentMemorySystemId, IAgentMemorySystem, ILogger, loggerId } from '@xyxandwxx/common';
+import { agentMemorySystemId, IAgentBuildMessageContext, IAgentMemorySystem, ILogger, loggerId } from '@xyxandwxx/common';
 import { authenticateToken } from '../middlewares/authMiddleware.js';
 
 const router = Router();
@@ -89,7 +89,12 @@ router.post('/rememory', authenticateToken, async (req: Request, res: Response) 
             return;
         }
 
-        const memoryPrompt = await agentMemorySystem.rememory(username, agent, userMessage);
+        const context = {
+            workflowPromptContext: { username } as any,
+            agent,
+        } as IAgentBuildMessageContext;
+
+        const memoryPrompt = await agentMemorySystem.rememory(userMessage, context);
         res.json({ success: true, data: memoryPrompt });
     } catch (error) {
         const logger = standaloneService.get<ILogger>(loggerId);

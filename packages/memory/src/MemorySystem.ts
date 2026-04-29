@@ -467,6 +467,8 @@ export class MemorySystem implements IAgentMemorySystem {
                     updatedAt: now,
                     tags: ['auto-promoted', 'short-term'],
                     importance: Math.min(10, Math.round((item.recallCount / Math.max(1, (now - item.createdAt) / (1000 * 60 * 60 * 24))) * 10)),
+                    recallCount: item.recallCount,
+                    lastRecalledAt: item.lastRecalledAt,
                 });
 
                 // 删除中短期记忆
@@ -532,6 +534,64 @@ export class MemorySystem implements IAgentMemorySystem {
         return '';
     }
 
+/**
+     * 解析最终记忆文本中被实际保留的记忆标记
+     */
+    private parseRecalledIds(memoryText: string): { long: Set<string>; short: Set<string> } {
+        const long = new Set<string>();
+        const short = new Set<string>();
+        const regex = /\[MEM_(long|short)_(.+?)\]/g;
+        let match: RegExpExecArray | null;
+        while ((match = regex.exec(memoryText)) !== null) {
+            const type = match[1];
+            const id = match[2];
+            if (type === 'long') long.add(id);
+            else short.add(id);
+        }
+        return { long, short };
+    }
+
+    /**
+     * 遗忘低召回率的长期记忆
+     */
+    private async forgetLowRecallLongTermMemories(username: string, agentName: string): Promise<void> {
+        const threshold = this.config?.chatSettings?.memoryForgetThreshold ?? 0.1;
+        const minDays = 7;
+        const memories = await this.readAgentIndex(username, agentName);
+        const now = Date.now();
+        const toKeep: LongTermMemory[] = [];
+        let forgotten = 0;
+
+        for (const mem of memories) {
+            const recallCount = mem.recallCount ?? 0;
+            const daysSinceCreated = Math.max(1, (now - mem.createdAt) / (1000 * 60 * 60 * 24));
+            const importance = recallCount / daysSinceCreated;
+
+            // 存在超过 minDays 且重要性低于阈值，或从未被召回且超过30天
+            const shouldForget =
+                (daysSinceCreated > minDays && importance < threshold) ||
+                (recallCount === 0 && daysSinceCreated > 30);
+
+            if (shouldForget) {
+                await this.deleteMemoryContent(username, agentName, mem.id);
+                // 同时删除向量
+                const vectors = await this.readAgentVectors(username, agentName);
+                if (vectors[mem.id]) {
+                    delete vectors[mem.id];
+                    await this.writeAgentVectors(username, agentName, vectors);
+                }
+                forgotten++;
+            } else {
+                toKeep.push(mem);
+            }
+        }
+
+        if (forgotten > 0) {
+            await this.writeAgentIndex(username, agentName, toKeep);
+            this.logger?.debug(`[MemorySystem] 已遗忘 ${forgotten} 条低召回率长期记忆 (agent: ${agentName})`);
+        }
+    }
+
     /**
      * 根据用户当前的输入消息，回忆相关的内容
      */
@@ -556,47 +616,38 @@ export class MemorySystem implements IAgentMemorySystem {
             limit: extractCount,
         });
 
-        // 查询中短期记忆（同时更新召回统计）
+        // 查询中短期记忆
         const shortTermMemories = await this.queryShortTermMemories(username, agentName, userMessage);
-        if (shortTermMemories.length > 0) {
-            const index = await this.readShortTermIndex(username, agentName);
-            let updated = false;
-            for (const item of index) {
-                const recalled = shortTermMemories.some(s => s.id === item.id);
-                if (recalled) {
-                    item.recallCount++;
-                    item.lastRecalledAt = Date.now();
-                    updated = true;
-                }
-            }
-            if (updated) {
-                await this.writeShortTermIndex(username, agentName, index);
-            }
-        }
 
-        const allMemories = [
-            ...longTermMemories.map(m => ({ type: 'long' as const, title: m.title, content: m.content })),
+        // 组装候选记忆，每条打上标记 [MEM_long_id] / [MEM_short_id]
+        const candidateMemories: Array<{
+            type: 'long' | 'short';
+            id: string;
+            title: string;
+            content: string;
+        }> = [
+            ...longTermMemories.map(m => ({ type: 'long' as const, id: m.id, title: m.title, content: m.content })),
             ...shortTermMemories.slice(0, Math.max(0, extractCount - longTermMemories.length))
-                .map(m => ({ type: 'short' as const, title: m.title, content: m.content })),
+                .map(m => ({ type: 'short' as const, id: m.id, title: m.title, content: m.content })),
         ];
 
-        if (allMemories.length === 0) {
+        if (candidateMemories.length === 0) {
             return undefined;
         }
 
-        // 组装记忆文本
+        // 组装带标记的记忆文本
         const lines: string[] = ['# 历史记忆'];
-        for (const memory of allMemories) {
-            lines.push(`\n## ${memory.title}\n${memory.content}`);
+        for (const mem of candidateMemories) {
+            lines.push(`\n[MEM_${mem.type}_${mem.id}]\n## ${mem.title}\n${mem.content}`);
         }
         let memoryText = lines.join('\n');
 
-        // 记忆精炼
+        // 记忆精炼（LLM 筛选后保留标记）
         const refineEnabled = this.config?.chatSettings?.memoryRefineEnabled ?? false;
         if (refineEnabled && context) {
             try {
-                const refinePrompt = `你是记忆筛选助手，只保留对用户问题直接相关的重要信息，去除冗余内容。用简洁的语言输出，不要添加任何解释。`;
-                const refineQuestion = `用户问题：${userMessage}\n\n检索到的记忆：\n${memoryText}\n\n请筛选并精炼对用户问题最有用的信息，直接输出结果：`;
+                const refinePrompt = `你是记忆筛选助手。只保留对用户问题直接相关的重要信息，去除冗余内容。\n\n**重要规则**：每条记忆开头有一个标记如 [MEM_long_xxx] 或 [MEM_short_xxx]，你只能保留对你筛选出的相关记忆的标记，不要修改或删除这些标记。直接输出筛选后的结果。`;
+                const refineQuestion = `用户问题：${userMessage}\n\n检索到的记忆：\n${memoryText}\n\n请筛选并精炼对用户问题最有用的信息，保留相关记忆的 [MEM_X] 标记，直接输出结果：`;
                 memoryText = await fakeAgentToAsk(refinePrompt, refineQuestion, context, 'memory-refiner', '记忆筛选器');
                 this.logger?.debug(`[MemorySystem] 记忆精炼完成`);
             } catch (err) {
@@ -615,7 +666,46 @@ export class MemorySystem implements IAgentMemorySystem {
             memoryText = truncated + '\n\n[记忆内容过长，已截断]';
         }
 
-        this.logger?.debug(`[MemorySystem] rememory 提取 ${allMemories.length} 条相关记忆`);
+        // === 最终筛选完成后，更新实际被召回的记忆的召回率 ===
+        const recalled = this.parseRecalledIds(memoryText);
+        const now = Date.now();
+
+        // 更新长期记忆召回率
+        if (recalled.long.size > 0) {
+            const longIndex = await this.readAgentIndex(username, agentName);
+            let updated = false;
+            for (const mem of longIndex) {
+                if (recalled.long.has(mem.id)) {
+                    mem.recallCount = (mem.recallCount ?? 0) + 1;
+                    mem.lastRecalledAt = now;
+                    updated = true;
+                }
+            }
+            if (updated) {
+                await this.writeAgentIndex(username, agentName, longIndex);
+            }
+        }
+
+        // 更新中短期记忆召回率
+        if (recalled.short.size > 0) {
+            const shortIndex = await this.readShortTermIndex(username, agentName);
+            let updated = false;
+            for (const item of shortIndex) {
+                if (recalled.short.has(item.id)) {
+                    item.recallCount++;
+                    item.lastRecalledAt = now;
+                    updated = true;
+                }
+            }
+            if (updated) {
+                await this.writeShortTermIndex(username, agentName, shortIndex);
+            }
+        }
+
+        // 检查并遗忘低召回率的长期记忆
+        await this.forgetLowRecallLongTermMemories(username, agentName);
+
+        this.logger?.debug(`[MemorySystem] rememory 最终召回 ${recalled.long.size + recalled.short.size} 条记忆 (长期:${recalled.long.size} 短期:${recalled.short.size})`);
         return memoryText;
     }
 

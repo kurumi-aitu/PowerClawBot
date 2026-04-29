@@ -59,9 +59,16 @@ export interface ChatSettings {
     /**
      * 中短期记忆自动归档阈值
      * 重要性 = 召回次数 / 创建天数，超过此阈值则归档到长期记忆
-     * @default 1.0
+     * @default 3.0
      */
     memoryArchiveThreshold?: number;
+
+    /**
+     * 长期记忆遗忘阈值
+     * 重要性 = 召回次数 / 创建天数，低于此阈值且存在超过7天的长期记忆将被自动遗忘
+     * @default 0.1
+     */
+    memoryForgetThreshold?: number;
 }
 
 /**
@@ -73,5 +80,9 @@ export const defaultChatSettings: ChatSettings = {
     toolCallEventMaxChars:200,
     defaultMessageLimit: 50,
     imageStrategy: 'latest-only',
-    imageRecentCount: 3
+    imageRecentCount: 3,
+    memoryExtractCount: 5,
+    memoryRefineEnabled: true,
+    memoryArchiveThreshold: 3.0,
+    memoryForgetThreshold: 0.1,
 };

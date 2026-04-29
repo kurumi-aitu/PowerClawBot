@@ -310,6 +310,56 @@
               />
             </el-form-item>
 
+            <el-divider content-position="left">记忆系统设置</el-divider>
+
+            <el-form-item label="记忆提取数量">
+              <el-input-number
+                v-model="chatSettingsForm.memoryExtractCount"
+                :min="1"
+                :max="20"
+                :step="1"
+                placeholder="5"
+              />
+              <div class="form-tip">
+                rememory 时提取的相关记忆片段数量（默认5）
+              </div>
+            </el-form-item>
+
+            <el-form-item label="记忆精炼">
+              <el-switch v-model="chatSettingsForm.memoryRefineEnabled" />
+              <div class="form-tip">
+                开启后，通过 LLM 筛选查询到的记忆，只保留对用户当前问题最有用的信息
+              </div>
+            </el-form-item>
+
+            <el-form-item label="记忆归档阈值">
+              <el-input-number
+                v-model="chatSettingsForm.memoryArchiveThreshold"
+                :min="0.1"
+                :max="10"
+                :step="0.1"
+                :precision="1"
+                placeholder="3.0"
+              />
+              <div class="form-tip">
+                重要性 = 召回次数 / 创建天数，超过此阈值则归档到长期记忆（默认3.0）
+              </div>
+            </el-form-item>
+
+            <el-form-item label="记忆遗忘阈值">
+              <el-input-number
+                v-model="chatSettingsForm.memoryForgetThreshold"
+                :min="0.01"
+                :max="1"
+                :step="0.01"
+                :precision="2"
+                placeholder="0.1"
+              />
+              <div class="form-tip">
+                低于此阈值且存在超过7天的长期记忆将被自动遗忘（默认0.1）
+              </div>
+            </el-form-item>
+
             <el-form-item>
               <el-button type="primary" @click="saveChatSettings" :loading="savingChat">
                 {{ t('common.save') }}
@@ -387,7 +437,11 @@ const chatSettingsForm = ref<ChatSettings>({
   toolCallEventMaxChars: 500,
   defaultMessageLimit: 50,
   imageStrategy: 'latest-only',
-  imageRecentCount: 3
+  imageRecentCount: 3,
+  memoryExtractCount: 5,
+  memoryRefineEnabled: false,
+  memoryArchiveThreshold: 3.0,
+  memoryForgetThreshold: 0.1
 });
 
 onMounted(() => {
@@ -456,7 +510,11 @@ const loadConfig = async () => {
           toolCallEventMaxChars: config.toolCallEventMaxChars ?? 500,
           defaultMessageLimit: config.defaultMessageLimit ?? 50,
           imageStrategy: config.imageStrategy ?? 'latest-only',
-          imageRecentCount: config.imageRecentCount ?? 3
+          imageRecentCount: config.imageRecentCount ?? 3,
+          memoryExtractCount: config.memoryExtractCount ?? 5,
+          memoryRefineEnabled: config.memoryRefineEnabled ?? false,
+          memoryArchiveThreshold: config.memoryArchiveThreshold ?? 3.0,
+          memoryForgetThreshold: config.memoryForgetThreshold ?? 0.1
         };
       }
     }
