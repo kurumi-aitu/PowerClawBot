@@ -232,21 +232,6 @@ export default function DashboardView() {
     return `${seconds}s`;
   }, [sessionData]);
 
-  const allModels = useMemo(() => {
-    if (!sessionData?.usedModels) return [];
-    return sessionData.usedModels.map((model) => ({
-      id: model.modelId,
-      tokens: model.tokensUsage.totalTokens,
-      promptTokens: model.tokensUsage.promptTokens,
-      completionTokens: model.tokensUsage.completionTokens,
-    }));
-  }, [sessionData]);
-
-  const getModelUsagePercent = (tokens?: number) => {
-    if (!tokens || totalTokens === 0) return 0;
-    return Math.min((tokens / totalTokens) * 100, 100);
-  };
-
   // 模型配置使用量
   const modelConfigUsages = useMemo(() => {
     if (!config?.useModelContext) return [];
@@ -448,98 +433,63 @@ export default function DashboardView() {
             />
           </div>
 
-          {/* 模型使用情况 + Agent 消耗详情 + 模型配置使用量 */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            {/* 模型使用情况 */}
-            <div className="bg-zinc-200/60 dark:bg-zinc-900/40 border border-zinc-300 dark:border-zinc-800/50 rounded-2xl p-6">
-              <SectionHeader
-                icon={Cpu}
-                title={t('dashboard.models_used')}
-                extra={
-                  allModels.length > 0 && (
-                    <span className="px-3 py-1 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-full text-xs font-medium">
-                      {allModels.length} {t('dashboard.models')}
-                    </span>
-                  )
-                }
-              />
-              {allModels.length > 0 ? (
-                <div className="space-y-5">
-                  {allModels.map((model, index) => (
-                    <ProgressBar
-                      key={model.id}
-                      label={model.id}
-                      value={`${formatNumber(model.tokens)} tokens`}
-                      percent={getModelUsagePercent(model.tokens)}
-                      color={getModelColor(index)}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="text-sm text-zinc-500 dark:text-zinc-500 text-center py-8">
-                  {t('dashboard.no_session')}
-                </div>
-              )}
-            </div>
-
-            {/* Agent 消耗详情 */}
-            <div className="bg-zinc-200/60 dark:bg-zinc-900/40 border border-zinc-300 dark:border-zinc-800/50 rounded-2xl p-6">
-              <SectionHeader icon={Activity} title={t('dashboard.agent_consumption')} />
-              {sessionData.agentContexts && sessionData.agentContexts.length > 0 ? (
-                <div className="flex flex-col gap-4 max-h-[420px] overflow-y-auto custom-scrollbar pr-1">
-                  {sessionData.agentContexts.map((agentCtx, index) => (
+          {/* Agent 消耗详情 */}
+          <div className="bg-zinc-200/60 dark:bg-zinc-900/40 border border-zinc-300 dark:border-zinc-800/50 rounded-2xl p-6">
+            <SectionHeader icon={Activity} title={t('dashboard.agent_consumption')} />
+            {sessionData.agentContexts && sessionData.agentContexts.length > 0 ? (
+              <div className="flex flex-col gap-4 max-h-[420px] overflow-y-auto custom-scrollbar pr-1">
+                {sessionData.agentContexts.map((agentCtx, index) => (
+                  <div
+                    key={index}
+                    className="flex gap-4 p-4 bg-white/50 dark:bg-white/[0.03] border border-zinc-300 dark:border-zinc-800/50 rounded-xl hover:shadow-sm transition-shadow"
+                  >
+                    {/* 头像 */}
                     <div
-                      key={index}
-                      className="flex gap-4 p-4 bg-white/50 dark:bg-white/[0.03] border border-zinc-300 dark:border-zinc-800/50 rounded-xl hover:shadow-sm transition-shadow"
+                      className="w-12 h-12 rounded-xl flex items-center justify-center text-sm font-bold text-white flex-shrink-0"
+                      style={{ background: getAgentColor(index) }}
                     >
-                      {/* 头像 */}
-                      <div
-                        className="w-12 h-12 rounded-xl flex items-center justify-center text-sm font-bold text-white flex-shrink-0"
-                        style={{ background: getAgentColor(index) }}
-                      >
-                        {getAgentInitials(agentCtx.agent?.name)}
+                      {getAgentInitials(agentCtx.agent?.name)}
+                    </div>
+                    {/* 内容 */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-3 mb-1.5 flex-wrap">
+                        <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                          {agentCtx.agent?.name || t('dashboard.unknown_agent')}
+                        </span>
+                        <span className="px-2 py-0.5 bg-zinc-300/50 dark:bg-zinc-700/50 text-zinc-600 dark:text-zinc-400 rounded text-xs font-mono">
+                          {formatNumber(agentCtx.tokensUsage?.totalTokens || 0)} tokens
+                        </span>
                       </div>
-                      {/* 内容 */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-3 mb-1.5 flex-wrap">
-                          <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                            {agentCtx.agent?.name || t('dashboard.unknown_agent')}
-                          </span>
-                          <span className="px-2 py-0.5 bg-zinc-300/50 dark:bg-zinc-700/50 text-zinc-600 dark:text-zinc-400 rounded text-xs font-mono">
-                            {formatNumber(agentCtx.tokensUsage?.totalTokens || 0)} tokens
-                          </span>
-                        </div>
-                        {agentCtx.agent?.describe && (
-                          <p className="text-xs text-zinc-500 dark:text-zinc-500 mb-2 line-clamp-1">
-                            {agentCtx.agent.describe}
-                          </p>
-                        )}
-                        <div className="flex flex-wrap gap-4 text-xs text-zinc-500 dark:text-zinc-500">
-                          <span className="flex items-center gap-1">
-                            <MessageSquareText className="w-3.5 h-3.5" />
-                            {agentCtx.messagesCount} {t('dashboard.messages')}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <ArrowUp className="w-3.5 h-3.5" />
-                            {formatNumber(agentCtx.tokensUsage?.promptTokens || 0)}{' '}
-                            {t('dashboard.prompt_short')}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <ArrowDown className="w-3.5 h-3.5" />
-                            {formatNumber(agentCtx.tokensUsage?.completionTokens || 0)}{' '}
-                            {t('dashboard.completion_short')}
-                          </span>
-                        </div>
+                      {agentCtx.agent?.describe && (
+                        <p className="text-xs text-zinc-500 dark:text-zinc-500 mb-2 line-clamp-1">
+                          {agentCtx.agent.describe}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-4 text-xs text-zinc-500 dark:text-zinc-500">
+                        <span className="flex items-center gap-1">
+                          <MessageSquareText className="w-3.5 h-3.5" />
+                          {agentCtx.messagesCount} {t('dashboard.messages')}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <ArrowUp className="w-3.5 h-3.5" />
+                          {formatNumber(agentCtx.tokensUsage?.promptTokens || 0)}{' '}
+                          {t('dashboard.prompt_short')}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <ArrowDown className="w-3.5 h-3.5" />
+                          {formatNumber(agentCtx.tokensUsage?.completionTokens || 0)}{' '}
+                          {t('dashboard.completion_short')}
+                        </span>
                       </div>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-sm text-zinc-500 dark:text-zinc-500 text-center py-8">
-                  {t('dashboard.no_session')}
-                </div>
-              )}
-            </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-sm text-zinc-500 dark:text-zinc-500 text-center py-8">
+                {t('dashboard.no_session')}
+              </div>
+            )}
           </div>
 
           {/* 模型配置使用量（常驻展示） */}
