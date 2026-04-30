@@ -220,7 +220,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
         }
 
         // 构建要保存的主上下文数据
-        const agentNames = context.agentContexts.map(ac => ac.agent!.name);
+        const agentNames = context.agentContexts.filter(ac => ac.agent).map(ac => ac.agent!.name);
         const contextData = {
             agentNames: agentNames,
             workspaceDir: context.workspaceDir,

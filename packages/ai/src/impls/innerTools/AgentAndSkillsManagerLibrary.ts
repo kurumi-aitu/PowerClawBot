@@ -3,7 +3,7 @@ import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageCon
     IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger, ToolCallContext,
     fakeAgentToAsk, WorkflowAction, 
     IAgentMemorySystem,
-    MemoryType} from "@xyxandwxx/common";
+    } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { regenerateQueries } from "../utils/index.js";
@@ -55,10 +55,28 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
     public loadAgentKnowledge: ITools;
 
     /**
-     * 自主触发的记忆机制
+     * 保存用户偏好记忆
      */
-    public saveToMemory : ITools;
+    public saveUserPreferenceMemory : ITools;
 
+    /**
+     * 保存到笔记
+     */
+    public saveNoteBook : ITools;
+
+    /**
+     * 读取笔记
+     */
+    public readNoteBook : ITools;
+
+    /**
+     * 读取当前智能体临时笔记索引内容
+     */
+    public readNodeBookIndexContent : ITools;
+    /**
+     * 读取用户长期记忆
+     */
+    public readFactMemory : ITools;
 
 
     constructor(
@@ -75,8 +93,12 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
         this.loadSkillResource = specialTools.loadSkillResource;
         this.loadSkillScript = specialTools.loadSkillScript;
         this.loadAgentKnowledge = specialTools.loadAgentKnowledge;
-        this.saveToMemory = specialTools.saveToMemory;
+        this.saveUserPreferenceMemory = specialTools.saveUserPreferenceMemory;
+        this.saveNoteBook = specialTools.saveNoteBook;
+        this.readNoteBook = specialTools.readNoteBook;
+        this.readNodeBookIndexContent = specialTools.readNodeBookIndexContent;
         this.unloadSkill = specialTools.unloadSkill;
+        this.readFactMemory = specialTools.readFactMemory;
         this.tools = this.initializeTools();
     }
 
@@ -189,26 +211,12 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     return { success: true, content };
                 }
             ),
-
-            saveToMemory: new SimpleTool(
-                "saveToMemory",
-                "使用当前工具记忆用户希望智能体记住的内容。",
+            // 保存用户偏好工具
+            saveUserPreferenceMemory: new SimpleTool(
+                "saveUserPreferenceMemory",
+                "保存用户偏好相关内容",
                 [
                     { name: "content", type: "string", description: "要记忆的内容", required: true },
-                    { name: "memoryType", type: "string", description: "记忆类型", enum: [`
-                        describe: Memory个人记忆,用户的个人信息\n\n
-                        value: personal
-                    `
-                    ,`
-                        describe: 用户的工作相关的记忆\n\n
-                        value: workMemory
-                    `
-                    ,`
-                        describe: 其他记忆,用户其他信息\n\n
-                        value: otherMemory
-                    `
-                ], required: true },
-                    { name: "tags", type: "array", description: "记忆的标签列表，用于后续检索", required: true }
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
@@ -217,59 +225,89 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     if (!content || typeof content !== "string" || content.trim().length === 0) {
                         throw new Error("记忆内容(content)不能为空");
                     }
-
-                    // 验证和规范化 memoryType 参数
-                    const validMemoryTypes = ["personal", "workMemory", "otherMemory"];
-                    let memoryType = args["memoryType"];
-
-                    // 如果 memoryType 不是有效值，使用默认值 otherMemory
-                    if (!memoryType || typeof memoryType !== "string" || !validMemoryTypes.includes(memoryType)) {
-                        this.logger.warn(`无效的记忆类型: ${memoryType}, 使用默认值 otherMemory`);
-                        throw new Error("记忆类型(memoryType)无效");
-                    }
-
-                    // 验证 tags 参数
-                    let tags = args["tags"];
-                    if (!tags) {
-                        throw new Error("记忆标签(tags)不能为空");
-                    }
-
-                    // 如果 tags 不是数组，尝试转换
-                    if (!Array.isArray(tags)) {
-                        if (typeof tags === "string") {
-                            // 如果是字符串，尝试按逗号分割
-                            tags = tags.split(",").map((t: string) => t.trim()).filter(Boolean);
-                        } else {
-                            // 如果既不是数组也不是字符串，使用空数组
-                            this.logger.warn("tags 参数格式无效，使用空数组");
-                            tags = [];
-                        }
-                    }
-
-                    // 过滤掉空字符串的标签
-                    tags = tags.filter((tag: any) => tag && typeof tag === "string" && tag.trim().length > 0);
-
-                    // 如果 tags 为空，记录警告但不抛出错误
-                    if (tags.length === 0) {
-                        this.logger.warn("记忆保存时没有提供标签，可能影响后续检索");
-                    }
-
-                    // 调用智能体的 saveMemory 方法
-                    await this.agentMemorySystem.saveToMemory(
-                        context.context,
-                        memoryType as MemoryType,
-                        content.trim(),
-                        tags
-                    );
+                    // 保存用户偏好问题
+                    this.agentMemorySystem.saveUserPreference(
+                        context.context.workflowPromptContext!.username!,
+                         content);
 
                     return {
                         success: true,
-                        message: "记忆保存成功",
-                        savedMemoryType: memoryType,
-                        savedTags: tags
+                        message: "用户偏好记忆保存成功",
                     };
                 }
             ),
+            // 保存到临时笔记工具
+            saveNoteBook: new SimpleTool(
+                "saveNoteBook",
+                "保存符合当前智能体人设的需要记忆的内容到临时笔记",
+                [
+                    { name: "content", type: "string", description: "要记忆的内容", required: true },
+                ],
+                this,
+                async (context : ToolCallContext, args: Record<string, any>) =>{
+                    const index = args["index"];
+                    const title = args["title"];
+                    const content = args["content"];
+                    await context.context.saveToMemory(index, title, content);
+                    return {
+                        success: true,
+                        message: `记忆索引 ${index} 已保存`,
+                    };
+                }
+            ),
+            // 读取临时笔记内容
+            readNoteBook: new SimpleTool(
+                "readNoteBook",
+                "读取临时笔记内容",
+                [
+                    { name: "noteBookId", type: "array", description: "要读取的笔记序号列表", required: true },
+                ],
+                this,
+                async (context : ToolCallContext, args: Record<string, any>) =>{
+                    let indexes = args["indexes"];
+                    if(typeof indexes === "string") {
+                        indexes = indexes.split(",");
+                    }
+                    const memoryIndex = await context.context.loadMemoryContent(indexes);
+                    return {
+                        success: true,
+                        memoryIndex,
+                    };
+                }
+            ),
+
+            readNodeBookIndexContent: new SimpleTool(
+                "readNodeBookIndexContent",
+                "读取当前智能体临时笔记索引内容",
+                [],
+                this,
+                async (context : ToolCallContext, args: Record<string, any>) =>{
+                    const memoryIndex = await context.context.loadMemoryIndexContext();
+                    return {
+                        success: true,
+                        memoryIndex,
+                    };
+                }
+            ),
+            
+            // 读取用户长期记忆工具
+            readFactMemory: new SimpleTool(
+                "readFactMemory",
+                "查询用户长期记忆",
+                [
+                    { name: "query", type: "string", description: "查询用户长期记忆的相关内容,查询的问题", required: true },
+                ],
+                this,
+                async (context : ToolCallContext, args: Record<string, any>) =>{
+                    const query = args["query"];
+                    const memory = await this.agentMemorySystem.rememory(query, context.context);
+                    return {
+                        success: true,
+                        memory,
+                    };
+                }
+            ),
+
             // 加载智能体知识库工具
             loadAgentKnowledge: new SimpleTool(
                 "loadAgentKnowledge",

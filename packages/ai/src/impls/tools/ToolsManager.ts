@@ -401,8 +401,12 @@ export class ToolsManager implements IToolsManager {
         if(agent.knowledgeIds && agent.knowledgeIds.length > 0) {
             targetTools.push(this.agentAndSkillsLib!.loadAgentKnowledge);
         }
-
-        targetTools.push(this.agentAndSkillsLib!.saveToMemory);
+        // 工具
+        targetTools.push(this.agentAndSkillsLib!.saveNoteBook);
+        targetTools.push(this.agentAndSkillsLib!.readNoteBook);
+        targetTools.push(this.agentAndSkillsLib!.readNodeBookIndexContent);
+        targetTools.push(this.agentAndSkillsLib!.saveUserPreferenceMemory);
+        targetTools.push(this.agentAndSkillsLib!.readFactMemory);
 
         return targetTools;
     }

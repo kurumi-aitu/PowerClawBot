@@ -15,7 +15,8 @@ export async function buildSystemPrompt(agentContext : IAgentBuildMessageContext
     agentManager : IAgentManager,
     skillManager : ISkillManager,
     config : IPowerClawConfig,
-    knowledgeManager : IKnowledgeManager
+    knowledgeManager : IKnowledgeManager,
+    agentMemorySystem : IAgentMemorySystem
 ) : Promise<string> {
     if(agentContext.agent!.isFake) {
         return agentContext.agent?.systemPrompt || '';
@@ -33,6 +34,17 @@ export async function buildSystemPrompt(agentContext : IAgentBuildMessageContext
 - **默认用户工作目录**:${agentContext.workflowPromptContext!.workspaceDir}
 - **用户默认昵称**:${agentContext.workflowPromptContext?.username || ''}
 - **当前会话ID**:${agentContext.workflowPromptContext?.session?.sessionId || ''}
+
+# 用户基础信息
+${agentMemorySystem.getUserPreference(agentContext.workflowPromptContext?.username || '') || '暂无'}
+
+# 笔记工具
+- 根据角色定义随时记录适当的内容到笔记中使用工具 -\`saveNoteBook\`.
+- 可以使用工具 \`readNodeBookIndexContent\` 来读取当前智能体临时笔记索引内容.
+- 可以使用工具 \`readNoteBook\` 来读取笔记内容.
+
+# 记忆工具
+- 遇到关于用户的一些实事性问题必须根据 \`readFactMemory\` 来查询用户长期记忆.
 `;
 
     if (agents && agents.length > 0) {
@@ -129,7 +141,9 @@ export async function buildMessages(context : IAgentBuildMessageContext,
 
     messages.push({
         role: 'system',
-        content: await buildSystemPrompt(context, agentManager, skillManager, config, knowledgeManager)
+        content: await buildSystemPrompt(context, agentManager, skillManager, config, knowledgeManager
+            , agentMemorySystem!
+        )
     })
 
     // 获取图片处理策略配置

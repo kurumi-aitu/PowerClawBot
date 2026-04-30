@@ -153,5 +153,9 @@ export class Agent implements IAgent {
 
         return agent;
     }
+
+    public saveNoteBook(content : string) {
+        
+    }
 }
 
