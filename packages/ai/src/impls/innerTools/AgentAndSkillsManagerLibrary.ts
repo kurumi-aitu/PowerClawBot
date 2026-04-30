@@ -77,6 +77,10 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
      * 读取用户长期记忆
      */
     public readFactMemory : ITools;
+    /**
+     * 保存用户长期记忆
+     */
+    public saveFactMemory : ITools;
 
 
     constructor(
@@ -99,6 +103,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
         this.readNodeBookIndexContent = specialTools.readNodeBookIndexContent;
         this.unloadSkill = specialTools.unloadSkill;
         this.readFactMemory = specialTools.readFactMemory;
+        this.saveFactMemory = specialTools.saveFactMemory;
         this.tools = this.initializeTools();
     }
 
@@ -263,6 +268,8 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 "saveNoteBook",
                 "保存符合当前智能体人设的需要记忆的内容到临时笔记",
                 [
+                    { name: "index", type: "number", description: "记忆索引", required: true },
+                    { name: "title", type: "string", description: "记忆标题", required: true },
                     { name: "content", type: "string", description: "要记忆的内容", required: true },
                 ],
                 this,
@@ -270,6 +277,9 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     const index = args["index"];
                     const title = args["title"];
                     const content = args["content"];
+                    if(!index || !title || !content) {
+                        throw new Error("记忆索引、标题、内容不能为空");
+                    }
                     await context.context.saveToMemory(index, title, content);
                     return {
                         success: true,
@@ -282,7 +292,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                 "readNoteBook",
                 "读取临时笔记内容",
                 [
-                    { name: "noteBookId", type: "array", description: "要读取的笔记序号列表", required: true },
+                    { name: "indexes", type: "array", description: "要读取的笔记序号列表", required: true },
                 ],
                 this,
                 async (context : ToolCallContext, args: Record<string, any>) =>{
@@ -290,6 +300,9 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     if(typeof indexes === "string") {
                         indexes = indexes.split(",");
                     }
+                    if(!indexes || indexes.length === 0) {
+                        throw new Error("要读取的笔记序号列表不能为空");
+                    }   
                     const memoryIndex = await context.context.loadMemoryContent(indexes);
                     return {
                         success: true,
@@ -315,7 +328,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
             // 读取用户长期记忆工具
             readFactMemory: new SimpleTool(
                 "readFactMemory",
-                "查询用户长期记忆",
+                "查询用户长期实事记忆",
                 [
                     { name: "query", type: "string", description: "查询用户长期记忆的相关内容,查询的问题", required: true },
                 ],
@@ -326,6 +339,30 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     return {
                         success: true,
                         memory,
+                    };
+                }
+            ),
+
+            saveFactMemory: new SimpleTool(
+                "saveFactMemory",
+                "保存用户长期实事记忆",
+                [
+                    { name: "name", type: "string", description: "记忆名称", required: true },
+                    { name: "describe", type: "string", description: "记忆描述", required: true },
+                    { name: "fact", type: "string", description: "记忆内容", required: true },
+                ],
+                this,
+                async (context : ToolCallContext, args: Record<string, any>) =>{
+                    const name = args["name"];
+                    const describe = args["describe"];
+                    const fact = args["fact"];
+                    if(!name || !describe || !fact) {
+                        throw new Error("记忆名称、描述、内容不能为空");
+                    }
+                    await this.agentMemorySystem.saveFactMemory(name, describe, fact, context.context);
+                    return {
+                        success: true,
+                        message: "用户长期记忆保存成功",
                     };
                 }
             ),

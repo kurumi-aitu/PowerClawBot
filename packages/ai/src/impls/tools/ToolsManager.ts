@@ -407,6 +407,7 @@ export class ToolsManager implements IToolsManager {
         targetTools.push(this.agentAndSkillsLib!.readNodeBookIndexContent);
         targetTools.push(this.agentAndSkillsLib!.saveUserPreferenceMemory);
         targetTools.push(this.agentAndSkillsLib!.readFactMemory);
+        targetTools.push(this.agentAndSkillsLib!.saveFactMemory);
 
         return targetTools;
     }

@@ -42,6 +42,7 @@ export async function buildSystemPrompt(agentContext : IAgentBuildMessageContext
 
 # 记忆工具
 - 遇到关于用户的一些实事性问题必须根据 \`readFactMemory\` 来查询用户长期记忆.
+- 可以使用工具 \`saveFactMemory\` 来保存用户长期事实记忆.
 `;
 
     if (agents && agents.length > 0) {
