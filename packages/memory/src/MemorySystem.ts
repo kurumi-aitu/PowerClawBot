@@ -31,7 +31,35 @@ import { ContextAutoCompact } from './ContextAutoCompact.js';
  */
 export class MemorySystem implements IAgentMemorySystem {
 
-    
+    /**
+     * 配置
+     */
+    @autoWired(powerClawConfigId)
+    private config? : IPowerClawConfig;  
+
+    /**
+     * 日志记录器
+     */
+    @autoWired(loggerId)
+    private logger? : ILogger;
+
+    /**
+     * 上下文自动压缩器
+     */
+    private _contextAutoCompact?: ContextAutoCompact;
+    /**
+     * 上下文压缩
+     */
+    private get contextAutoCompact(): ContextAutoCompact{
+        if (!this._contextAutoCompact) {
+            this._contextAutoCompact = new ContextAutoCompact(
+                this.config!, this.logger!
+            );
+        }
+        return this._contextAutoCompact;
+    }
+
+
     rememory(userMessage: string, context?: IAgentBuildMessageContext): Promise<string | undefined> {
 
     }
