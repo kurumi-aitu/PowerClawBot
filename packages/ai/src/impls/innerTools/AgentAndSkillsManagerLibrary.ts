@@ -342,7 +342,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     };
                 }
             ),
-
+            // 保存用户长期事实记忆工具
             saveFactMemory: new SimpleTool(
                 "saveFactMemory",
                 "保存用户长期实事记忆",

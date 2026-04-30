@@ -1,7 +1,7 @@
 import { StreamableHTTPClientTransport, type StreamableHTTPClientTransportOptions } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { MCPClientConfig } from './types.js';
 import { BaseMCPClient } from './BaseMCPClient.js';
+import { MCPClientConfig } from '@xyxandwxx/common';
 
 export class HTTPMCPClient extends BaseMCPClient {
     constructor(config: MCPClientConfig) {

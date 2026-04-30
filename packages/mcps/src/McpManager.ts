@@ -1,6 +1,6 @@
 import { autoWired } from '@xyxandwxx/autofac';
-import { ILogger, IProcessEnvManager, IToolsLibrary, loggerId, IPowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
-import { MCPClient, MCPClientConfig, MCPClientFactory } from "./mcps/index.js";
+import { ILogger, IProcessEnvManager, IToolsLibrary, loggerId, IPowerClawConfig, powerClawConfigId, MCPClientConfig } from "@xyxandwxx/common";
+import { MCPClient, MCPClientFactory } from "./mcps/index.js";
 import path from "path";
 import fs from "fs";
 
