@@ -214,21 +214,43 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
             // 保存用户偏好工具
             saveUserPreferenceMemory: new SimpleTool(
                 "saveUserPreferenceMemory",
-                "保存用户偏好相关内容",
+                `
+保存用户偏好相关内容如:
+{
+    "islike": true,
+    "contents": ["苹果", "梨"],
+    "reason": "喜欢甜的水果"
+}
+                `,
                 [
-                    { name: "content", type: "string", description: "要记忆的内容", required: true },
+                    { name: "content", type: "array", description: "要记忆的内容", required: true },
+                    { name: "islike", type: "boolean", description: "是否喜欢", required: true },
+                    { name: "reason", type: "string", description: "记忆原因", required: true },
                 ],
                 this,
                 async (context: ToolCallContext, args: Record<string, any>) => {
                     // 验证 content 参数
                     const content = args["content"];
-                    if (!content || typeof content !== "string" || content.trim().length === 0) {
+                    if (!content || content.length === 0) {
                         throw new Error("记忆内容(content)不能为空");
                     }
+                    // 验证 islike 参数
+                    if (!args["islike"]) {
+                        throw new Error("是否喜欢(islike)不能为空");
+                    }
+                    // 验证 reason 参数
+                    if (!args["reason"]) {
+                        throw new Error("记忆原因(reason)不能为空");
+                    }
+
                     // 保存用户偏好问题
                     this.agentMemorySystem.saveUserPreference(
                         context.context.workflowPromptContext!.username!,
-                         content);
+                        {
+                            islike: args["islike"],
+                            contents: content,
+                            reason: args["reason"]
+                        });
 
                     return {
                         success: true,
@@ -289,7 +311,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     };
                 }
             ),
-            
+
             // 读取用户长期记忆工具
             readFactMemory: new SimpleTool(
                 "readFactMemory",

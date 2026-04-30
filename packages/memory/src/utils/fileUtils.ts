@@ -5,12 +5,12 @@ export async function ensureDir(dir: string): Promise<void> {
     await fs.mkdir(dir, { recursive: true });
 }
 
-export async function readJsonFile<T>(filePath: string, defaultValue: T): Promise<T> {
+export async function readJsonFile<T>(filePath: string): Promise<T | undefined> {
     try {
         const content = await fs.readFile(filePath, 'utf-8');
         return JSON.parse(content) as T;
     } catch {
-        return defaultValue;
+        return undefined;
     }
 }
 

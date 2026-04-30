@@ -9,4 +9,3 @@ export { sessionApi } from './session.js';
 export { messagesApi } from './messages.js';
 export { uploadApi, type UploadFileResult } from './upload.js';
 export { workspaceApi, type FileItem } from './workspace.js';
-export { memoryApi } from './memory.js';

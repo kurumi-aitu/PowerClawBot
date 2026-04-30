@@ -75,7 +75,7 @@ export class ContextAutoCompact {
             };
         }
 
-        const messages = context.messages;
+        const messages = context.getModelContextMessages();
         if (!messages || messages.length === 0) {
             return {
                 compacted: false,

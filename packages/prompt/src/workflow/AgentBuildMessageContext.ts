@@ -321,7 +321,8 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
      */
     public getModelContextMessages(): BaseMessage[] {
         return this.messages.filter(m => m.role !== MessageRole.Command
-            && m.role !== MessageRole.Option && m.role !== MessageRole.Error && m.role !== MessageRole.System
+            && m.role !== MessageRole.Option && m.role !== MessageRole.Error && m.role !== MessageRole.System && m.role !== MessageRole.AskUser
+            && m.role !== MessageRole.UserAnswer
         );
     }
 

@@ -36,6 +36,12 @@ export interface CompactResult {
     compactedMessages?: BaseMessage[];
 }
 
+export interface UserPreference {
+    islike: boolean;
+    contents: string[];
+    reason: string;
+}
+
 /**
  * 智能体记忆系统接口
  * 提供单会话上下文压缩和跨会话长期记忆管理
@@ -61,11 +67,21 @@ export interface IAgentMemorySystem {
     archiveMemory(context : IAgentBuildMessageContext): Promise<void>;
 
     /**
+     * 保存长期记忆
+     * @param name 记忆名称
+     * @param describe 记忆描述
+     * @param fact 记忆内容
+     * @param context 可选的上下文，用于超过限制时的 LLM 整合
+     */
+    saveFactMemory(name: string, describe: string, fact: string, context?: IAgentBuildMessageContext): Promise<void>;
+
+    /**
      * 保存用户偏好
      * @param username 用户名
      * @param preference 用户偏好
+     * @param context 可选的上下文，用于超过限制时的 LLM 整合
      */
-    saveUserPreference(username: string, preference: string): Promise<void>;
+    saveUserPreference(username: string, preference: UserPreference, context?: IAgentBuildMessageContext): Promise<void>;
 
     /**
      * 获取用户偏好

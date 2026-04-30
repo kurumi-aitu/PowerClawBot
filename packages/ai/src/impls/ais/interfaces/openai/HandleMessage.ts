@@ -35,9 +35,6 @@ export async function buildSystemPrompt(agentContext : IAgentBuildMessageContext
 - **用户默认昵称**:${agentContext.workflowPromptContext?.username || ''}
 - **当前会话ID**:${agentContext.workflowPromptContext?.session?.sessionId || ''}
 
-# 用户基础信息
-${agentMemorySystem.getUserPreference(agentContext.workflowPromptContext?.username || '') || '暂无'}
-
 # 笔记工具
 - 根据角色定义随时记录适当的内容到笔记中使用工具 -\`saveNoteBook\`.
 - 可以使用工具 \`readNodeBookIndexContent\` 来读取当前智能体临时笔记索引内容.
@@ -287,17 +284,6 @@ export async function buildMessages(context : IAgentBuildMessageContext,
         messages[messages.length - 1].role === MessageRole.User
     ) {
         const insertUserMessage : ChatCompletionMessageParam[] = [];
-        // 尝试添加 记忆消息
-        const userMessageContent : string = messages[messages.length - 1].content as string;
-        const memoryMessage = await agentMemorySystem?.rememory(userMessageContent, context);
-        // 追加记忆消息
-        if(memoryMessage) {
-            insertUserMessage.push({
-                role: 'user',
-                content: memoryMessage
-            });
-        }
-
         // 尝试添加技能消息
         const currentLoadedSkill = context.skill;
         if(currentLoadedSkill) {
