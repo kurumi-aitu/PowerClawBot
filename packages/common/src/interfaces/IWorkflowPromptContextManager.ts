@@ -1,6 +1,5 @@
 import { MessageSession } from "@/messages/MessageSession.js";
 import { IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
-import { IMessageChannel } from "./IMessageChannel.js";
 import { WorkflowContextHistoryHeader } from "@/datastructs/index.js";
 
 /**

@@ -761,6 +761,34 @@ importers:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@25.5.2)(lightningcss@1.32.0)(sass-embedded@1.99.0)(sass@1.99.0)
 
+  packages/tasks:
+    dependencies:
+      '@xyxandwxx/autofac':
+        specifier: ^0.0.2
+        version: 0.0.2
+      '@xyxandwxx/common':
+        specifier: workspace:*
+        version: link:../common
+      uuid:
+        specifier: ^9.0.0
+        version: 9.0.1
+    devDependencies:
+      '@types/uuid':
+        specifier: ^9.0.0
+        version: 9.0.8
+      '@vitest/coverage-v8':
+        specifier: ^2.1.8
+        version: 2.1.9(vitest@2.1.9(@types/node@25.5.2)(lightningcss@1.32.0)(sass-embedded@1.99.0)(sass@1.99.0))
+      ts-node:
+        specifier: ^10.9.2
+        version: 10.9.2(@swc/core@1.15.30(@swc/helpers@0.5.21))(@types/node@25.5.2)(typescript@5.9.3)
+      tsc-alias:
+        specifier: ^1.8.15
+        version: 1.8.16
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/web-ui:
     dependencies:
       '@element-plus/icons-vue':

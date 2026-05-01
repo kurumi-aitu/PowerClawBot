@@ -1,3 +1,4 @@
+import { RunAgentInfo } from "@/messages/MessageSession.js";
 
 
 export enum TaskType {
@@ -19,22 +20,22 @@ export interface ITask {
      * 任务ID
      */
     id: string;
+
     /**
      * 任务名称
      */
     name: string;
+
     /**
      * 任务描述
      */
     describe: string;
+
     /**
      * 任务类型
      */
     type: TaskType;
-    /**
-     * 任务参数
-     */
-    params: Record<string, any>;
+
     /**
      * 任务正文描述
      */
@@ -44,6 +45,21 @@ export interface ITask {
      * 是否启用
      */
     isEnabled: boolean;
+
+    /**
+     * 用户名称
+     */
+    username : string;
+
+    /**
+     * 运行智能体信息
+     */
+    runAgentInfo : RunAgentInfo
+
+    /**
+     * 定时任务表达式
+     */
+    cron : string;
 }
 
 

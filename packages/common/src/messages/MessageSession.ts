@@ -32,9 +32,9 @@ export interface RunAgentInfo {
 }
 
 /**
- * 消息运行类型
+ * 消息运行管道类型
  */
-export enum MessageRunType {
+export enum MessageRunChannelType {
 
     /**
      * 智能体或群智能体
@@ -45,6 +45,24 @@ export enum MessageRunType {
      * 消息总线
      */
     MessageBus = "messageBus",
+}
+
+/**
+ * 消息来源管道类型
+ */
+export enum MessageFromChannelType {
+    /**
+     * 网页聊天
+     */
+    Web = "web",    
+    /**
+     * 桌面版本
+     */
+    Desktop = "desktop",
+    /**
+     * 任务触发
+     */
+    Tasks = "tasks",
 }
 
 
@@ -68,12 +86,12 @@ export interface MessageSession {
     /**
      * 发送者 channelType
      */
-    from : string;
+    from : MessageFromChannelType;
 
     /**
      * 消息运行类型
      */
-    runMessageAsType?: MessageRunType; 
+    runMessageAsType?: MessageRunChannelType; 
 
     /**
      * 消息ID
@@ -81,9 +99,10 @@ export interface MessageSession {
     messageId : string;
 
     /**
-     * 智能体名称
+     * 智能体信息
      */
     runAgent? : RunAgentInfo;
+
     /**
      * 用户信息
      */

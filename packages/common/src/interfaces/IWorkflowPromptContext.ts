@@ -1,5 +1,5 @@
 import { BaseMessage, TokensUsage, ToolResultMessage } from "@/messages/message.js";
-import { MessageRunType, MessageSession, RunAgentType } from "@/messages/MessageSession.js";
+import { MessageRunChannelType, MessageSession, RunAgentType } from "@/messages/MessageSession.js";
 import { IAgent } from "./IAgent.js";
 import { ISkill } from "./ISkill.js";
 import { IMessageChannel } from "./IMessageChannel.js";
@@ -179,7 +179,7 @@ export interface IWorkflowPromptContext {
     /**
      * 运行的消息类型
      */
-    runMessageAsType? : MessageRunType;
+    runMessageAsType? : MessageRunChannelType;
 
     /**
      * 令牌数
