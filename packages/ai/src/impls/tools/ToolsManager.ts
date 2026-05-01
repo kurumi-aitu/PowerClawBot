@@ -420,7 +420,46 @@ export class ToolsManager implements IToolsManager {
     getMcpToolsLibrarys(): IMcpToolsLibrary[] {
         return this.mcpManager!.getToolLibrarys();
     }
+
+    /**
+     * 添加 MCP 客户端
+     */
     public appendMcpClient(client: MCPClientConfig): Promise<IMcpToolsLibrary | undefined> {
         return this.mcpManager!.addService(client);
+    }
+
+    /**
+     * 更新 MCP 服务配置
+     */
+    public updateMcpClient(name: string, config: MCPClientConfig): Promise<{ success: boolean; error?: string }> {
+        return this.mcpManager!.updateService(name, config);
+    }
+
+    /**
+     * 删除 MCP 服务
+     */
+    public removeMcpClient(name: string): Promise<void> {
+        return this.mcpManager!.removeService(name);
+    }
+
+    /**
+     * 获取 MCP 服务状态
+     */
+    public getMcpClientStatus(name: string): { connected: boolean; error?: string } {
+        return this.mcpManager!.getServiceStatus(name);
+    }
+
+    /**
+     * 获取所有 MCP 服务状态
+     */
+    public getAllMcpClientStatus(): Record<string, { connected: boolean; error?: string }> {
+        return this.mcpManager!.getAllServiceStatus();
+    }
+
+    /**
+     * 获取所有 MCP 服务（包含配置和状态）
+     */
+    public getAllMcpServices(): Promise<Array<{ name: string; config: MCPClientConfig; status: { connected: boolean; error?: string } }>> {
+        return this.mcpManager!.getAllServices();
     }
 }

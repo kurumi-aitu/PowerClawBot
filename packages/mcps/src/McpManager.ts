@@ -42,57 +42,92 @@ export class McpManager {
     }
 
     /**
-     * 加载所有的 MCP 客户端
+     * 获取配置文件路径
      */
-    public async loadServices() : Promise<void> {
+    private getConfigPath(): string {
         const mcpDir = path.join(this.config!.rootDir, 'mcps');
-        const configPath = path.join(mcpDir, 'mcp.json');
+        return path.join(mcpDir, 'mcp.json');
+    }
+
+    /**
+     * 读取配置文件
+     */
+    private async readConfig(): Promise<{ mcpServers: Record<string, MCPClientConfig> }> {
+        const configPath = this.getConfigPath();
 
         if (!fs.existsSync(configPath)) {
-            this.logger?.warn(`MCP 配置文件不存在: ${configPath}`);
-            return;
+            return { mcpServers: {} };
         }
 
         try {
             const configContent = fs.readFileSync(configPath, 'utf-8');
-            const mcpConfig = JSON.parse(configContent);
-
-            if (!mcpConfig.mcpServers || typeof mcpConfig.mcpServers !== 'object') {
-                this.logger?.error('MCP 配置文件格式错误: 缺少 mcpServers 字段');
-                return;
-            }
-
-            const servers = mcpConfig.mcpServers;
-            
-            const promises: Promise<void>[] = [];
-            
-            for (const [serverName, serverConfig] of Object.entries(servers)) {
-                const config = serverConfig as MCPClientConfig;
-                
-                const promise = (async () => {
-                    try {
-                        this.logger?.debug(`[McpManager] Loading MCP client: ${serverName}`);
-                        const client = MCPClientFactory.createClient(mcpDir, config, this.envManager);
-                        await client.connect();
-                        this.clients.set(serverName, client);
-                        this.clientStatus.set(serverName, { connected: true });
-                        this.logger?.info(`MCP 客户端已加载: ${serverName}`);
-                    } catch (error) {
-                        this.logger?.error(`加载 MCP 客户端失败 ${serverName}:`, error);
-                        this.clientStatus.set(serverName, {
-                            connected: false,
-                            error: error instanceof Error ? error.message : String(error)
-                        });
-                    }
-                })();
-                
-                promises.push(promise);
-            }
-            
-            await Promise.all(promises);
+            const config = JSON.parse(configContent);
+            return config.mcpServers ? config : { mcpServers: {} };
         } catch (error) {
-            this.logger?.error('解析 MCP 配置文件失败:', error);
+            this.logger?.error('读取 MCP 配置文件失败:', error);
+            return { mcpServers: {} };
         }
+    }
+
+    /**
+     * 保存配置文件
+     */
+    private async saveConfig(config: { mcpServers: Record<string, MCPClientConfig> }): Promise<void> {
+        const configPath = this.getConfigPath();
+        const mcpDir = path.dirname(configPath);
+
+        // 确保目录存在
+        if (!fs.existsSync(mcpDir)) {
+            fs.mkdirSync(mcpDir, { recursive: true });
+        }
+
+        try {
+            fs.writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf-8');
+        } catch (error) {
+            this.logger?.error('保存 MCP 配置文件失败:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * 加载所有的 MCP 客户端
+     */
+    public async loadServices() : Promise<void> {
+        const mcpConfig = await this.readConfig();
+        const mcpDir = path.join(this.config!.rootDir, 'mcps');
+
+        if (!mcpConfig.mcpServers || Object.keys(mcpConfig.mcpServers).length === 0) {
+            this.logger?.info('没有配置的 MCP 服务');
+            return;
+        }
+
+        const servers = mcpConfig.mcpServers;
+        const promises: Promise<void>[] = [];
+
+        for (const [serverName, serverConfig] of Object.entries(servers)) {
+            const config = serverConfig as MCPClientConfig;
+
+            const promise = (async () => {
+                try {
+                    this.logger?.debug(`[McpManager] Loading MCP client: ${serverName}`);
+                    const client = MCPClientFactory.createClient(mcpDir, config, this.envManager);
+                    await client.connect();
+                    this.clients.set(serverName, client);
+                    this.clientStatus.set(serverName, { connected: true });
+                    this.logger?.info(`MCP 客户端已加载: ${serverName}`);
+                } catch (error) {
+                    this.logger?.error(`加载 MCP 客户端失败 ${serverName}:`, error);
+                    this.clientStatus.set(serverName, {
+                        connected: false,
+                        error: error instanceof Error ? error.message : String(error)
+                    });
+                }
+            })();
+
+            promises.push(promise);
+        }
+
+        await Promise.all(promises);
     }
 
     /**
@@ -166,22 +201,44 @@ export class McpManager {
     public addService(config: MCPClientConfig): Promise<IMcpToolsLibrary | undefined> {
         return this.withLock(async () => {
             const name = config.name;
+
+            // 读取当前配置
+            const mcpConfig = await this.readConfig();
+
             // 检查服务是否已存在
-            if (this.clients.has(name)) {
+            if (mcpConfig.mcpServers[name]) {
                 throw new Error(`服务 ${name} 已存在`);
             }
 
-            const mcpDir = path.join(this.config.rootDir, 'mcps');
+            try {
+                const mcpDir = path.join(this.config.rootDir, 'mcps', name);
 
-            // 尝试创建并连接客户端
-            const client = MCPClientFactory.createClient(mcpDir, config, this.envManager);
-            await client.connect();
+                // 尝试创建并连接客户端
+                const client = MCPClientFactory.createClient(mcpDir, config, this.envManager);
+                await client.connect();
 
-            // 连接成功，添加到管理器
-            this.clients.set(name, client);
-            this.clientStatus.set(name, { connected: true });
-            this.logger?.info(`MCP 服务已添加: ${name}`);
-            return client;
+                // 连接成功，添加到管理器
+                this.clients.set(name, client);
+                this.clientStatus.set(name, { connected: true });
+
+                // 保存到配置文件
+                mcpConfig.mcpServers[name] = config;
+                await this.saveConfig(mcpConfig);
+
+                this.logger?.info(`MCP 服务已添加: ${name}`);
+
+                return client;
+            } catch (error) {
+                const errorMsg = error instanceof Error ? error.message : String(error);
+                this.logger?.error(`添加 MCP 服务失败 ${name}:`, error);
+
+                // 记录失败状态，但仍保存配置
+                this.clientStatus.set(name, { connected: false, error: errorMsg });
+                mcpConfig.mcpServers[name] = config;
+                await this.saveConfig(mcpConfig);
+
+                throw error;
+            }
         });
     }
 
@@ -193,6 +250,14 @@ export class McpManager {
      */
     public async updateService(name: string, config: MCPClientConfig): Promise<{ success: boolean; error?: string }> {
         return this.withLock(async () => {
+            // 读取当前配置
+            const mcpConfig = await this.readConfig();
+
+            // 检查服务是否存在
+            if (!mcpConfig.mcpServers[name]) {
+                return { success: false, error: `服务 ${name} 不存在` };
+            }
+
             try {
                 // 先断开旧连接
                 const oldClient = this.clients.get(name);
@@ -210,6 +275,11 @@ export class McpManager {
                 // 连接成功，更新管理器
                 this.clients.set(name, client);
                 this.clientStatus.set(name, { connected: true });
+
+                // 更新配置文件
+                mcpConfig.mcpServers[name] = config;
+                await this.saveConfig(mcpConfig);
+
                 this.logger?.info(`MCP 服务已更新: ${name}`);
 
                 return { success: true };
@@ -217,8 +287,10 @@ export class McpManager {
                 const errorMsg = error instanceof Error ? error.message : String(error);
                 this.logger?.error(`更新 MCP 服务失败 ${name}:`, error);
 
-                // 记录失败状态
+                // 记录失败状态，但仍保存配置
                 this.clientStatus.set(name, { connected: false, error: errorMsg });
+                mcpConfig.mcpServers[name] = config;
+                await this.saveConfig(mcpConfig);
 
                 return { success: false, error: errorMsg };
             }
@@ -231,6 +303,10 @@ export class McpManager {
      */
     public async removeService(name: string): Promise<void> {
         return this.withLock(async () => {
+            // 读取当前配置
+            const mcpConfig = await this.readConfig();
+
+            // 断开客户端连接
             const client = this.clients.get(name);
             if (client) {
                 await client.disconnect().catch(error => {
@@ -238,7 +314,16 @@ export class McpManager {
                 });
                 this.clients.delete(name);
             }
+
+            // 从状态中删除
             this.clientStatus.delete(name);
+
+            // 从配置文件中删除
+            if (mcpConfig.mcpServers[name]) {
+                delete mcpConfig.mcpServers[name];
+                await this.saveConfig(mcpConfig);
+            }
+
             this.logger?.info(`MCP 服务已删除: ${name}`);
         });
     }
@@ -282,6 +367,21 @@ export class McpManager {
             status[name] = state;
         }
         return status;
+    }
+
+    /**
+     * 获取所有服务（包含配置和状态）
+     * @returns 服务列表
+     */
+    public async getAllServices(): Promise<Array<{ name: string; config: MCPClientConfig; status: { connected: boolean; error?: string } }>> {
+        const mcpConfig = await this.readConfig();
+        const allStatus = this.getAllServiceStatus();
+
+        return Object.entries(mcpConfig.mcpServers).map(([name, config]) => ({
+            name,
+            config,
+            status: allStatus[name] || { connected: false, error: '未加载' }
+        }));
     }
 
     /**

@@ -84,7 +84,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { mcpsApi, type McpService } from '../../../api/index.js';
 import AddMCPDialog from './AddMCPDialog.vue';

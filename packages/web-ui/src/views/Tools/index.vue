@@ -45,11 +45,11 @@
                   <h4 class="card-title">{{ tool.name }}</h4>
                   <el-tag
                     v-if="tool.toolLibrary"
-                    :type="getLibraryTagType(tool.toolLibrary)"
+                    :type="getLibraryTagType(tool.toolLibrary.name)"
                     size="small"
                     class="library-tag"
                   >
-                    {{ tool.toolLibrary }}
+                    {{ tool.toolLibrary.name }}
                   </el-tag>
                 </div>
                 <p class="card-description">{{ tool.describe }}</p>

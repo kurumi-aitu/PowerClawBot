@@ -35,6 +35,10 @@ export type {
     UploadFileResult
 } from './api/upload.js';
 
+export type {
+    McpService
+} from './api/mcps.js';
+
 // API Modules
 export {
     usersApi,
@@ -49,6 +53,7 @@ export {
     messagesApi,
     uploadApi,
     workspaceApi,
+    mcpsApi,
 } from './api/index.js';
 
 export type {

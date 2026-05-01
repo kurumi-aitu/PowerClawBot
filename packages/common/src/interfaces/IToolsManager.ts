@@ -147,5 +147,34 @@ export interface IToolsManager {
      * 添加 MCP 客户端，并且尝试连接
      */
     appendMcpClient(client: MCPClientConfig): Promise<IMcpToolsLibrary | undefined>;
+
+    /**
+     * 更新 MCP 服务配置
+     * @param name 服务名称
+     * @param config 新的配置
+     */
+    updateMcpClient(name: string, config: MCPClientConfig): Promise<{ success: boolean; error?: string }>;
+
+    /**
+     * 删除 MCP 服务
+     * @param name 服务名称
+     */
+    removeMcpClient(name: string): Promise<void>;
+
+    /**
+     * 获取 MCP 服务状态
+     * @param name 服务名称
+     */
+    getMcpClientStatus(name: string): { connected: boolean; error?: string };
+
+    /**
+     * 获取所有 MCP 服务状态
+     */
+    getAllMcpClientStatus(): Record<string, { connected: boolean; error?: string }>;
+
+    /**
+     * 获取所有 MCP 服务（包含配置和状态）
+     */
+    getAllMcpServices(): Promise<Array<{ name: string; config: MCPClientConfig; status: { connected: boolean; error?: string } }>>;
 }
 
