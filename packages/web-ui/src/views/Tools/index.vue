@@ -37,21 +37,15 @@
         >
           <div class="card-header">
             <div class="card-info">
-              <div class="card-icon">
+              <div
+                class="card-icon"
+                :class="getToolIconClass(tool.toolLibrary)"
+                :title="tool.toolLibrary ? getLibraryTooltip(tool.toolLibrary) : ''"
+              >
                 <el-icon><Tools /></el-icon>
               </div>
               <div class="card-text">
-                <div class="title-row">
-                  <h4 class="card-title">{{ tool.name }}</h4>
-                  <el-tag
-                    v-if="tool.toolLibrary"
-                    :type="getLibraryTagType(tool.toolLibrary.name)"
-                    size="small"
-                    class="library-tag"
-                  >
-                    {{ tool.toolLibrary.name }}
-                  </el-tag>
-                </div>
+                <h4 class="card-title">{{ tool.name }}</h4>
                 <p class="card-description">{{ tool.describe }}</p>
               </div>
             </div>
@@ -176,13 +170,26 @@ const testTool = (tool: ITools) => {
   testDialogVisible.value = true;
 };
 
-const getLibraryTagType = (libraryName: string) => {
-  // 内置工具库显示绿色，MCP工具库显示蓝色/橙色
-  const builtinLibraries = ['FileOperator', 'EnvManager', 'AgentAndSkills', 'StaticPageManager'];
-  if (builtinLibraries.includes(libraryName)) {
-    return 'success';
+const getToolIconClass = (library: any) => {
+  // 根据工具库类型返回图标样式类
+  if (!library) {
+    return 'icon-default';
   }
-  return 'warning'; // MCP工具库
+  if (library.toolsLibraryType === 'system') {
+    return 'icon-system'; // 系统工具 - 绿色
+  }
+  return 'icon-mcp'; // MCP工具 - 橙色
+};
+
+const getLibraryTooltip = (library: any) => {
+  // 返回工具库的提示信息
+  if (!library) {
+    return '';
+  }
+  if (library.toolsLibraryType === 'system') {
+    return `系统工具库: ${library.name}`;
+  }
+  return `MCP工具库: ${library.name || '未知'}`;
 };
 
 const handleMCPSuccess = async () => {
@@ -263,8 +270,20 @@ const handleMCPSuccess = async () => {
 
 .card-icon {
   font-size: 24px;
-  color: var(--el-color-success);
   flex-shrink: 0;
+  cursor: help;
+}
+
+.card-icon.icon-system {
+  color: var(--el-color-success);
+}
+
+.card-icon.icon-mcp {
+  color: var(--el-color-warning);
+}
+
+.card-icon.icon-default {
+  color: var(--el-text-color-secondary);
 }
 
 .card-text {
@@ -272,26 +291,14 @@ const handleMCPSuccess = async () => {
   min-width: 0;
 }
 
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
 .card-title {
-  margin: 0;
+  margin: 0 0 4px 0;
   font-size: 16px;
   font-weight: 600;
   color: var(--el-text-color-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  flex: 1;
-}
-
-.library-tag {
-  flex-shrink: 0;
 }
 
 .card-description {

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { PlugZap, Search, Wrench, Plus, Settings } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { toolsApi } from '@/services';
-import type { ITools } from '@xyxandwxx/common';
+import type { ITools, IToolsLibrary } from '@xyxandwxx/common';
 import AddMCPDialog from '../modals/AddMCPDialog';
 import ManageMCPDialog from '../modals/ManageMCPDialog';
 
@@ -62,12 +62,28 @@ export default function MCPToolsView() {
     }
   };
 
-  const getLibraryTagColor = (libraryName: string) => {
-    const builtinLibraries = ['FileOperator', 'EnvManager', 'AgentAndSkills', 'StaticPageManager'];
-    if (builtinLibraries.includes(libraryName)) {
-      return 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400';
+  const getToolIconColor = (library: IToolsLibrary) => {
+    // 根据工具库类型返回图标颜色
+    if (library.toolsLibraryType === 'system') {
+      // 系统工具 - 绿色
+      return {
+        bg: 'bg-green-500/10',
+        icon: 'text-green-400'
+      };
     }
-    return 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400';
+    // MCP工具 - 橙色
+    return {
+      bg: 'bg-orange-500/10',
+      icon: 'text-orange-400'
+    };
+  };
+
+  const getLibraryTooltip = (library: IToolsLibrary) => {
+    // 返回工具库的提示信息
+    if (library.toolsLibraryType === 'system') {
+      return `系统工具库: ${library.name}`;
+    }
+    return `MCP工具库: ${library.name || '未知'}`;
   };
 
   const handleMCPSuccess = async () => {
@@ -133,24 +149,27 @@ export default function MCPToolsView() {
               >
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className="flex-shrink-0 w-10 h-10 bg-green-500/10 rounded-lg flex items-center justify-center">
-                      <Wrench className="w-5 h-5 text-green-400" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <h4
-                          className={`text-base font-semibold text-zinc-800 dark:text-zinc-100 truncate ${
-                            tool.isEnabled === false ? 'line-through' : ''
-                          }`}
-                        >
-                          {tool.name}
-                        </h4>
-                        {tool.toolLibrary && (
-                          <span className={`text-xs px-2 py-0.5 rounded-full flex-shrink-0 ${getLibraryTagColor(tool.toolLibrary)}`}>
-                            {tool.toolLibrary}
-                          </span>
-                        )}
+                    {tool.toolLibrary && (
+                      <div
+                        className={`flex-shrink-0 w-10 h-10 ${getToolIconColor(tool.toolLibrary).bg} rounded-lg flex items-center justify-center`}
+                        title={getLibraryTooltip(tool.toolLibrary)}
+                      >
+                        <Wrench className={`w-5 h-5 ${getToolIconColor(tool.toolLibrary).icon}`} />
                       </div>
+                    )}
+                    {!tool.toolLibrary && (
+                      <div className="flex-shrink-0 w-10 h-10 bg-gray-500/10 rounded-lg flex items-center justify-center">
+                        <Wrench className="w-5 h-5 text-gray-400" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <h4
+                        className={`text-base font-semibold text-zinc-800 dark:text-zinc-100 truncate ${
+                          tool.isEnabled === false ? 'line-through' : ''
+                        }`}
+                      >
+                        {tool.name}
+                      </h4>
                     </div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer flex-shrink-0 ml-3">

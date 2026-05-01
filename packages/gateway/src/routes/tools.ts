@@ -18,7 +18,10 @@ router.get('/', async (req: Request, res: Response) => {
                 name: tool.name,
                 describe: tool.describe,
                 params: tool.params,
-                toolLibrary: tool.toolLibrary?.name || 'unknown'
+                toolLibrary: {
+                    name: tool.toolLibrary?.name || 'unknown',
+                    toolsLibraryType: tool.toolLibrary?.toolsLibraryType || 'unknown',
+                }
             }))
         });
     } catch (error) {
