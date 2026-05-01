@@ -60,6 +60,11 @@ export interface ITask {
      * 定时任务表达式
      */
     cron : string;
+
+    /**
+     * 是否仅执行一次
+     */
+    once: boolean;
 }
 
 
@@ -109,19 +114,19 @@ export interface ITaskManager {
      * 创建新任务
      * @param task 任务
      */
-    createTask(task: ITask): ITask;
+    createTask(task: ITask): Promise<ITask>;
 
     /**
      * 更新任务
      * @param task 任务
      */
-    updateTask(task: ITask): ITask;
+    updateTask(task: ITask): Promise<ITask>;
 
     /**
      * 删除任务
      * @param taskId 任务ID
      */
-    deleteTask(taskId: string): void;
+    deleteTask(taskId: string): Promise<void>;
 }
 
 

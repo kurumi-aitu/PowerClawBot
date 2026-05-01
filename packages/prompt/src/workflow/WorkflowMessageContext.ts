@@ -7,7 +7,7 @@ import { IWorkflowPromptContext, IAgentBuildMessageContext, MessageSession, IAge
     WorkflowAction,
     WorkflowActionMessageDataType,
     IWorkflowStack,
-    MessageRunType, 
+    MessageRunChannelType,
     // agentBuildMessageContextId
  } from '@xyxandwxx/common';
 import path from 'path';
@@ -22,7 +22,7 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
     /**
      * 运行的消息类型
      */
-    public runMessageAsType?: MessageRunType;
+    public runMessageAsType?: MessageRunChannelType;
     
     /**
      * 是否成功

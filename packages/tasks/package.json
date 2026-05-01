@@ -23,9 +23,12 @@
   "dependencies": {
     "@xyxandwxx/autofac": "^0.0.2",
     "@xyxandwxx/common": "workspace:*",
+    "cron-parser": "^5.5.0",
+    "node-cron": "^4.2.1",
     "uuid": "^9.0.0"
   },
   "devDependencies": {
+    "@types/node-cron": "^3.0.11",
     "@types/uuid": "^9.0.0",
     "@vitest/coverage-v8": "^2.1.8",
     "ts-node": "^10.9.2",
