@@ -67,6 +67,7 @@
             >
               <el-option label="STDIO" value="stdio" />
               <el-option label="HTTP" value="http" />
+              <el-option label="Streamable HTTP" value="streamable_http" />
               <el-option label="SSE" value="sse" />
               <el-option label="WebSocket" value="websocket" />
             </el-select>
@@ -280,7 +281,7 @@ const parseJsonConfig = () => {
 
     // 映射 type 到 transportType
     const typeMapping: Record<string, string> = {
-      'streamable_http': 'http',
+      'streamable_http': 'streamable_http',
       'http': 'http',
       'sse': 'sse',
       'websocket': 'websocket',

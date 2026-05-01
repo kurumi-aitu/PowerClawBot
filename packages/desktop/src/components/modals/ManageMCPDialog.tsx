@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Edit2, Trash2, RefreshCw } from 'lucide-react';
 import { mcpsApi, type McpService } from '@/services';
 import AddMCPDialog from './AddMCPDialog';
+import { useToast } from '@/components/common/Toast/useToast';
 
 interface ManageMCPDialogProps {
   isOpen: boolean;
@@ -10,6 +11,7 @@ interface ManageMCPDialogProps {
 }
 
 export default function ManageMCPDialog({ isOpen, onClose, onSuccess }: ManageMCPDialogProps) {
+  const toast = useToast();
   const [loading, setLoading] = useState(false);
   const [services, setServices] = useState<McpService[]>([]);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -49,35 +51,35 @@ export default function ManageMCPDialog({ isOpen, onClose, onSuccess }: ManageMC
     try {
       const res = await mcpsApi.reload(service.name);
       if (res.success) {
-        alert('重新连接成功');
+        toast.success('重新连接成功');
         await loadServices();
         onSuccess();
       } else {
-        alert(res.error || '重新连接失败');
+        toast.error(res.error || '重新连接失败');
       }
     } catch (error) {
-      alert('重新连接失败');
+      toast.error('重新连接失败');
     } finally {
       setReloadingMap({ ...reloadingMap, [service.name]: false });
     }
   };
 
   const handleDelete = async (service: McpService) => {
-    if (!confirm(`确定要删除MCP服务"${service.name}"吗？此操作不可恢复。`)) {
+    if (!window.confirm(`确定要删除MCP服务"${service.name}"吗？此操作不可恢复。`)) {
       return;
     }
 
     try {
       const res = await mcpsApi.delete(service.name);
       if (res.success) {
-        alert('删除成功');
+        toast.success('删除成功');
         await loadServices();
         onSuccess();
       } else {
-        alert(res.error || '删除失败');
+        toast.error(res.error || '删除失败');
       }
     } catch (error) {
-      alert('删除失败');
+      toast.error('删除失败');
     }
   };
 

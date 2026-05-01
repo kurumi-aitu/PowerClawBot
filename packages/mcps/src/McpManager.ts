@@ -227,6 +227,8 @@ export class McpManager {
 
                 this.logger?.info(`MCP 服务已添加: ${name}`);
 
+                
+
                 return client;
             } catch (error) {
                 const errorMsg = error instanceof Error ? error.message : String(error);
@@ -301,7 +303,7 @@ export class McpManager {
      * 删除MCP服务
      * @param name 服务名称
      */
-    public async removeService(name: string): Promise<void> {
+    public async removeService(name: string): Promise<IMcpToolsLibrary | undefined> {
         return this.withLock(async () => {
             // 读取当前配置
             const mcpConfig = await this.readConfig();
@@ -325,6 +327,7 @@ export class McpManager {
             }
 
             this.logger?.info(`MCP 服务已删除: ${name}`);
+            return client;
         });
     }
 

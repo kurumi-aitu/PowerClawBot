@@ -159,7 +159,7 @@ export interface IToolsManager {
      * 删除 MCP 服务
      * @param name 服务名称
      */
-    removeMcpClient(name: string): Promise<void>;
+    removeMcpClient(name: string): Promise<IMcpToolsLibrary | undefined>;
 
     /**
      * 获取 MCP 服务状态

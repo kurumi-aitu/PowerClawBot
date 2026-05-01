@@ -147,6 +147,15 @@ export class ToolsManager implements IToolsManager {
         this.tools.push(...toolLibrary.tools);
     }
 
+    /**
+     * 删除工具库
+     * @param toolLibrary 工具库
+     */
+    private removeToolLibrary(toolLibrary: IToolsLibrary) {
+        this.toolLibrarys = this.toolLibrarys.filter(t => t !== toolLibrary);
+        this.tools = this.tools.filter(t => !toolLibrary.tools.includes(t));
+    }
+
     async loadToolsToMemory(): Promise<void> {
         try {
             // 加载内置工具库
@@ -424,8 +433,12 @@ export class ToolsManager implements IToolsManager {
     /**
      * 添加 MCP 客户端
      */
-    public appendMcpClient(client: MCPClientConfig): Promise<IMcpToolsLibrary | undefined> {
-        return this.mcpManager!.addService(client);
+    public async appendMcpClient(client: MCPClientConfig): Promise<IMcpToolsLibrary | undefined> {
+        const res = await this.mcpManager!.addService(client);
+        if(res) {
+            this.addToolLibrary(res);
+        }
+        return res;
     }
 
     /**
@@ -438,8 +451,12 @@ export class ToolsManager implements IToolsManager {
     /**
      * 删除 MCP 服务
      */
-    public removeMcpClient(name: string): Promise<void> {
-        return this.mcpManager!.removeService(name);
+    public async removeMcpClient(name: string): Promise<IMcpToolsLibrary | undefined> {
+        const res = await this.mcpManager!.removeService(name);
+        if(res) {
+            this.removeToolLibrary(res);
+        }
+        return res;
     }
 
     /**

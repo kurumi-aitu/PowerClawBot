@@ -6,6 +6,7 @@ import Editor from 'react-simple-code-editor';
 import { highlight, languages } from 'prismjs';
 import 'prismjs/components/prism-json';
 import 'prismjs/themes/prism-tomorrow.css';
+import { useToast } from '@/components/common/Toast/useToast';
 
 interface AddMCPDialogProps {
   isOpen: boolean;
@@ -47,6 +48,7 @@ function JsonEditor({ value, onChange, placeholder, rows = 3 }: {
 
 export default function AddMCPDialog({ isOpen, onClose, onSuccess, editService }: AddMCPDialogProps) {
   const isEditMode = !!editService;
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<'simple' | 'detailed'>('detailed');
   const [jsonInput, setJsonInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -110,13 +112,13 @@ export default function AddMCPDialog({ isOpen, onClose, onSuccess, editService }
       const parsed = JSON.parse(jsonInput);
       const firstKey = Object.keys(parsed)[0];
       if (!firstKey) {
-        alert('JSON配置为空');
+        toast.warning('JSON配置为空');
         return;
       }
 
       const config = parsed[firstKey];
       const typeMapping: Record<string, string> = {
-        'streamable_http': 'http',
+        'streamable_http': 'streamable_http',
         'http': 'http',
         'sse': 'sse',
         'websocket': 'websocket',
@@ -141,25 +143,25 @@ export default function AddMCPDialog({ isOpen, onClose, onSuccess, editService }
       if (config.env) setEnvInput(JSON.stringify(config.env, null, 2));
 
       setActiveTab('detailed');
-      alert('JSON配置解析成功');
+      toast.success('JSON配置解析成功');
     } catch (error) {
-      alert('JSON格式错误，请检查');
+      toast.error('JSON格式错误，请检查');
     }
   };
 
   const handleSubmit = async () => {
     if (!formData.name || !formData.transportType) {
-      alert('请填写必填字段：服务名称、传输类型');
+      toast.warning('请填写必填字段：服务名称、传输类型');
       return;
     }
 
     if (formData.transportType === 'stdio' && !formData.command) {
-      alert('STDIO类型需要填写命令');
+      toast.warning('STDIO类型需要填写命令');
       return;
     }
 
-    if (['http', 'sse', 'websocket'].includes(formData.transportType) && !formData.url) {
-      alert('HTTP/SSE/WebSocket类型需要填写URL');
+    if (['http', 'streamable_http', 'sse', 'websocket'].includes(formData.transportType) && !formData.url) {
+      toast.warning('HTTP/Streamable HTTP/SSE/WebSocket类型需要填写URL');
       return;
     }
 
@@ -213,24 +215,32 @@ export default function AddMCPDialog({ isOpen, onClose, onSuccess, editService }
       if (isEditMode) {
         const res = await mcpsApi.update(formData.name, config);
         if (res.success) {
-          alert(res.warning || '更新成功');
+          if (res.warning) {
+            toast.warning(res.warning);
+          } else {
+            toast.success('更新成功');
+          }
           onSuccess();
           onClose();
         } else {
-          alert(res.error || '更新失败');
+          toast.error(res.error || '更新失败');
         }
       } else {
         const res = await mcpsApi.create(formData.name, config);
         if (res.success) {
-          alert(res.warning || res.message || '添加成功');
+          if (res.warning) {
+            toast.warning(res.warning);
+          } else {
+            toast.success(res.message || '添加成功');
+          }
           onSuccess();
           onClose();
         } else {
-          alert(res.error || '添加失败');
+          toast.error(res.error || '添加失败');
         }
       }
     } catch (error: any) {
-      alert(error.message || '操作失败');
+      toast.error(error.message || '操作失败');
     } finally {
       setSubmitting(false);
     }
@@ -343,6 +353,7 @@ export default function AddMCPDialog({ isOpen, onClose, onSuccess, editService }
                 >
                   <option value="stdio">STDIO</option>
                   <option value="http">HTTP</option>
+                  <option value="streamable_http">Streamable HTTP</option>
                   <option value="sse">SSE</option>
                   <option value="websocket">WebSocket</option>
                 </select>

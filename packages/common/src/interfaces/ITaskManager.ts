@@ -1,0 +1,113 @@
+
+
+export enum TaskType {
+    /**
+     * 普通任务
+     */
+    Normal = 'normal',
+    /**
+     * 定时任务
+     */
+    Cron = 'cron',
+}
+
+/**
+ * 任务
+ */
+export interface ITask {
+    /**
+     * 任务ID
+     */
+    id: string;
+    /**
+     * 任务名称
+     */
+    name: string;
+    /**
+     * 任务描述
+     */
+    describe: string;
+    /**
+     * 任务类型
+     */
+    type: TaskType;
+    /**
+     * 任务参数
+     */
+    params: Record<string, any>;
+    /**
+     * 任务正文描述
+     */
+    content: string;
+
+    /**
+     * 是否启用
+     */
+    isEnabled: boolean;
+}
+
+
+/**
+ * 任务执行结果
+ */
+export interface ITaskResult {
+    /**
+     * 任务ID
+     */
+    id: string;
+    /**
+     * 任务名称
+     */
+    name: string;
+    /**
+     * 任务类型
+     */
+    type: TaskType;
+    /**
+     * 任务参数
+     */
+    params: Record<string, any>;
+    /**
+     * 任务是否成功
+     */
+    success: boolean;
+}
+
+
+/**
+ * 任务管理器
+ */
+export interface ITaskManager {
+    /**
+     * 获取任务列表
+     */
+    getTasks(): ITask[];
+
+    /**
+     * 获取单个任务详情
+     * @param taskId 任务ID
+     */
+    getTask(taskId: string): ITask | undefined;
+
+    /**
+     * 创建新任务
+     * @param task 任务
+     */
+    createTask(task: ITask): ITask;
+
+    /**
+     * 更新任务
+     * @param task 任务
+     */
+    updateTask(task: ITask): ITask;
+
+    /**
+     * 删除任务
+     * @param taskId 任务ID
+     */
+    deleteTask(taskId: string): void;
+}
+
+
+
+
