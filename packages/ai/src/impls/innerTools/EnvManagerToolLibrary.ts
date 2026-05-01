@@ -1,4 +1,4 @@
-import { IAgentBuildMessageContext, IProcessEnvManager, IToolsLibrary, ToolCallContext } from "@xyxandwxx/common";
+import { IAgentBuildMessageContext, IProcessEnvManager, IToolsLibrary, ToolCallContext, ToolsLibraryType } from "@xyxandwxx/common";
 import * as os from "os";
 import { SimpleTool } from './datastructs/index.js';
 
@@ -24,6 +24,7 @@ export class EnvManagerToolLibrary implements IToolsLibrary {
     constructor(private envManager: IProcessEnvManager) {
         this.tools = this.initializeTools();
     }
+    toolsLibraryType: ToolsLibraryType = ToolsLibraryType.system;
 
     /**
      * 初始化工具列表

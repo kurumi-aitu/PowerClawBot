@@ -1,4 +1,4 @@
-import { agentManagerId, envManagerId, IAgent, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId, knowledgeManagerId, IKnowledgeManager, ToolCallContext, pageRouterManagerId, IPageRouterManager, IAgentMemorySystem, agentMemorySystemId } from "@xyxandwxx/common";
+import { agentManagerId, envManagerId, IAgent, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId, knowledgeManagerId, IKnowledgeManager, ToolCallContext, pageRouterManagerId, IPageRouterManager, IAgentMemorySystem, agentMemorySystemId, ToolsLibraryType, IMcpToolsLibrary, MCPClientConfig } from "@xyxandwxx/common";
 import { McpManager } from '@xyxandwxx/mcps';
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -38,6 +38,9 @@ class ToolsLibrary implements IToolsLibrary {
         this.name = name;
         this.describe = describe;
     }
+    
+    public toolsLibraryType: ToolsLibraryType = ToolsLibraryType.system;
+    
 
     /**
      * 调用工具
@@ -56,7 +59,6 @@ class ToolsLibrary implements IToolsLibrary {
 }
 
 export class ToolsManager implements IToolsManager {
-
 
     /**
      * 工具列表
@@ -383,7 +385,7 @@ export class ToolsManager implements IToolsManager {
                 }
             }))
         }
-        
+
         // 如果有技能列表，添加加载和卸载技能的工具
         if(agent.skills && agent.skills.length > 0) {
             targetTools.push(this.agentAndSkillsLib!.loadSkill);
@@ -410,5 +412,15 @@ export class ToolsManager implements IToolsManager {
         targetTools.push(this.agentAndSkillsLib!.saveFactMemory);
 
         return targetTools;
+    }
+
+    /**
+     * 获取所有MCP工具库
+     */
+    getMcpToolsLibrarys(): IMcpToolsLibrary[] {
+        return this.mcpManager!.getToolLibrarys();
+    }
+    public appendMcpClient(client: MCPClientConfig): Promise<IMcpToolsLibrary | undefined> {
+        return this.mcpManager!.addService(client);
     }
 }

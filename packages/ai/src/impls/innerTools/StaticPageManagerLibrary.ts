@@ -1,4 +1,4 @@
-import { IToolsLibrary, IPageRouterManager, ToolCallContext } from "@xyxandwxx/common";
+import { IToolsLibrary, IPageRouterManager, ToolCallContext, ToolsLibraryType } from "@xyxandwxx/common";
 import { SimpleTool } from './datastructs/index.js';
 
 /**
@@ -24,6 +24,7 @@ export class StaticPageManagerLibrary implements IToolsLibrary {
     constructor(private pageRouterManager: IPageRouterManager) {
         this.tools = this.initializeTools();
     }
+    toolsLibraryType: ToolsLibraryType = ToolsLibraryType.system;
 
     /**
      * 初始化工具列表

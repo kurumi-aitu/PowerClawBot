@@ -2,18 +2,28 @@
   <div class="tools-container">
     <div class="tools-header">
       <h3>{{ t('tools.list') }}</h3>
-      <!-- 搜索框 -->
-      <el-input
-        v-model="searchQuery"
-        placeholder="搜索工具（名称、描述）"
-        clearable
-        class="search-input"
-        style="width: 300px"
-      >
-        <template #prefix>
-          <el-icon><Search /></el-icon>
-        </template>
-      </el-input>
+      <div class="header-actions">
+        <el-button type="primary" @click="addMCPDialogVisible = true">
+          <el-icon><Plus /></el-icon>
+          添加MCP服务
+        </el-button>
+        <el-button @click="manageMCPDialogVisible = true">
+          <el-icon><Setting /></el-icon>
+          管理MCP服务
+        </el-button>
+        <!-- 搜索框 -->
+        <el-input
+          v-model="searchQuery"
+          placeholder="搜索工具（名称、描述）"
+          clearable
+          class="search-input"
+          style="width: 300px"
+        >
+          <template #prefix>
+            <el-icon><Search /></el-icon>
+          </template>
+        </el-input>
+      </div>
     </div>
 
     <el-scrollbar class="tools-content">
@@ -31,7 +41,17 @@
                 <el-icon><Tools /></el-icon>
               </div>
               <div class="card-text">
-                <h4 class="card-title">{{ tool.name }}</h4>
+                <div class="title-row">
+                  <h4 class="card-title">{{ tool.name }}</h4>
+                  <el-tag
+                    v-if="tool.toolLibrary"
+                    :type="getLibraryTagType(tool.toolLibrary)"
+                    size="small"
+                    class="library-tag"
+                  >
+                    {{ tool.toolLibrary }}
+                  </el-tag>
+                </div>
                 <p class="card-description">{{ tool.describe }}</p>
               </div>
             </div>
@@ -69,6 +89,18 @@
       v-model="testDialogVisible"
       :tool="selectedTool"
     />
+
+    <!-- 添加MCP服务对话框 -->
+    <AddMCPDialog
+      v-model="addMCPDialogVisible"
+      @success="handleMCPSuccess"
+    />
+
+    <!-- 管理MCP服务对话框 -->
+    <ManageMCPDialog
+      v-model="manageMCPDialogVisible"
+      @success="handleMCPSuccess"
+    />
   </div>
 </template>
 
@@ -76,10 +108,12 @@
 import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
-import { Tools, VideoPlay } from '@element-plus/icons-vue';
+import { Tools, VideoPlay, Plus, Setting } from '@element-plus/icons-vue';
 import { toolsApi } from '../../api/index.js';
 import type { ITools } from '@xyxandwxx/common';
 import TestToolDialog from './components/TestToolDialog.vue';
+import AddMCPDialog from './components/AddMCPDialog.vue';
+import ManageMCPDialog from './components/ManageMCPDialog.vue';
 
 const { t } = useI18n();
 const tools = ref<ITools[]>([]);
@@ -88,6 +122,8 @@ const selectedTool = ref<ITools | undefined>();
 const searchQuery = ref('');
 const currentPage = ref(1);
 const pageSize = ref(12);
+const addMCPDialogVisible = ref(false);
+const manageMCPDialogVisible = ref(false);
 
 onMounted(async () => {
   await loadTools();
@@ -139,6 +175,20 @@ const testTool = (tool: ITools) => {
   selectedTool.value = tool;
   testDialogVisible.value = true;
 };
+
+const getLibraryTagType = (libraryName: string) => {
+  // 内置工具库显示绿色，MCP工具库显示蓝色/橙色
+  const builtinLibraries = ['FileOperator', 'EnvManager', 'AgentAndSkills', 'StaticPageManager'];
+  if (builtinLibraries.includes(libraryName)) {
+    return 'success';
+  }
+  return 'warning'; // MCP工具库
+};
+
+const handleMCPSuccess = async () => {
+  // MCP服务添加/编辑/删除成功后，重新加载工具列表
+  await loadTools();
+};
 </script>
 
 <style scoped>
@@ -160,6 +210,12 @@ const testTool = (tool: ITools) => {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
+}
+
+.header-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
 }
 
 .tools-content {
@@ -216,14 +272,26 @@ const testTool = (tool: ITools) => {
   min-width: 0;
 }
 
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
 .card-title {
-  margin: 0 0 4px 0;
+  margin: 0;
   font-size: 16px;
   font-weight: 600;
   color: var(--el-text-color-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  flex: 1;
+}
+
+.library-tag {
+  flex-shrink: 0;
 }
 
 .card-description {

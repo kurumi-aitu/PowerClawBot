@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { PlugZap, Search, Wrench } from 'lucide-react';
+import { PlugZap, Search, Wrench, Plus, Settings } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { toolsApi } from '@/services';
 import type { ITools } from '@xyxandwxx/common';
+import AddMCPDialog from '../modals/AddMCPDialog';
+import ManageMCPDialog from '../modals/ManageMCPDialog';
 
 export default function MCPToolsView() {
   const t = useT();
@@ -10,6 +12,8 @@ export default function MCPToolsView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
+  const [addMCPDialogOpen, setAddMCPDialogOpen] = useState(false);
+  const [manageMCPDialogOpen, setManageMCPDialogOpen] = useState(false);
   const pageSize = 12;
 
   useEffect(() => {
@@ -58,6 +62,18 @@ export default function MCPToolsView() {
     }
   };
 
+  const getLibraryTagColor = (libraryName: string) => {
+    const builtinLibraries = ['FileOperator', 'EnvManager', 'AgentAndSkills', 'StaticPageManager'];
+    if (builtinLibraries.includes(libraryName)) {
+      return 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400';
+    }
+    return 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400';
+  };
+
+  const handleMCPSuccess = async () => {
+    await loadTools();
+  };
+
   if (loading) {
     return (
       <div className="flex-1 p-8 overflow-y-auto custom-scrollbar bg-zinc-50 dark:bg-[#050505]">
@@ -73,18 +89,34 @@ export default function MCPToolsView() {
         <h2 className="text-2xl font-semibold text-zinc-800 dark:text-zinc-100 flex items-center gap-3">
           <PlugZap className="w-6 h-6 text-indigo-400" /> {t('tools.title')}
         </h2>
-        <div className="relative w-80">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-          <input
-            type="text"
-            placeholder={t('tools.searchPlaceholder')}
-            value={searchQuery}
-            onChange={e => {
-              setSearchQuery(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="w-full bg-zinc-200 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-sm text-zinc-800 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-500 focus:outline-none focus:border-indigo-500 transition-colors"
-          />
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setAddMCPDialogOpen(true)}
+            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm rounded-lg flex items-center gap-2 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            添加MCP服务
+          </button>
+          <button
+            onClick={() => setManageMCPDialogOpen(true)}
+            className="px-4 py-2 bg-zinc-200 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-100 text-sm rounded-lg flex items-center gap-2 transition-colors"
+          >
+            <Settings className="w-4 h-4" />
+            管理MCP服务
+          </button>
+          <div className="relative w-80">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+            <input
+              type="text"
+              placeholder={t('tools.searchPlaceholder')}
+              value={searchQuery}
+              onChange={e => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full bg-zinc-200 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-sm text-zinc-800 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-500 focus:outline-none focus:border-indigo-500 transition-colors"
+            />
+          </div>
         </div>
       </div>
 
@@ -105,13 +137,20 @@ export default function MCPToolsView() {
                       <Wrench className="w-5 h-5 text-green-400" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <h4
-                        className={`text-base font-semibold text-zinc-800 dark:text-zinc-100 truncate ${
-                          tool.isEnabled === false ? 'line-through' : ''
-                        }`}
-                      >
-                        {tool.name}
-                      </h4>
+                      <div className="flex items-center gap-2 mb-1">
+                        <h4
+                          className={`text-base font-semibold text-zinc-800 dark:text-zinc-100 truncate ${
+                            tool.isEnabled === false ? 'line-through' : ''
+                          }`}
+                        >
+                          {tool.name}
+                        </h4>
+                        {tool.toolLibrary && (
+                          <span className={`text-xs px-2 py-0.5 rounded-full flex-shrink-0 ${getLibraryTagColor(tool.toolLibrary)}`}>
+                            {tool.toolLibrary}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer flex-shrink-0 ml-3">
@@ -170,6 +209,18 @@ export default function MCPToolsView() {
           <div className="text-zinc-500 dark:text-zinc-500 text-lg">{t('tools.noData')}</div>
         </div>
       )}
+
+      {/* Dialogs */}
+      <AddMCPDialog
+        isOpen={addMCPDialogOpen}
+        onClose={() => setAddMCPDialogOpen(false)}
+        onSuccess={handleMCPSuccess}
+      />
+      <ManageMCPDialog
+        isOpen={manageMCPDialogOpen}
+        onClose={() => setManageMCPDialogOpen(false)}
+        onSuccess={handleMCPSuccess}
+      />
     </div>
   );
 }

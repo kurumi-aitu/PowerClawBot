@@ -133,7 +133,9 @@ export {
     skillsApi,
     toolsApi,
     sessionApi,
-    messagesApi
+    messagesApi,
+    mcpsApi,
+    type McpService
 } from '@xyxandwxx/api-gateway';
 
 // 重新导出数据类型

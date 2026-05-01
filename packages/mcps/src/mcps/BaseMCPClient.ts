@@ -1,12 +1,20 @@
 import { Client, type ClientOptions } from '@modelcontextprotocol/sdk/client/index.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { MCPClient, MCPTool, MCPResource, MCPResourceContent } from './types.js';
-import { IAgentBuildMessageContext, ITools, IToolsLibrary, IWorkflowPromptContext, MCPClientConfig, ToolCallContext } from '@xyxandwxx/common';
+import { IAgentBuildMessageContext, ITools, IToolsLibrary, IWorkflowPromptContext, MCPClientConfig, MCPTransportType, ToolCallContext, ToolsLibraryType } from '@xyxandwxx/common';
 
 export abstract class BaseMCPClient implements MCPClient {
-    protected config: MCPClientConfig;
+    public config: MCPClientConfig;
     protected client: Client;
     protected eventHandlers: Map<string, Set<(...args: any[]) => void>> = new Map();
+    /**
+     * MCP工具库类型
+     */
+    toolsLibraryType: ToolsLibraryType.mcp = ToolsLibraryType.mcp;
+    /**
+     * MCP传输类型
+     */
+    transportType: MCPTransportType = MCPTransportType.STDIO;
 
     constructor(config: MCPClientConfig) {
         this.config = config;
@@ -24,7 +32,9 @@ export abstract class BaseMCPClient implements MCPClient {
         );
 
         this.setupEventHandlers();
+        this.transportType = config.transportType;
     }
+    
     /**
      * 客户端名称
      */

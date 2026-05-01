@@ -1,4 +1,4 @@
-import { IAgentBuildMessageContext, InputScheme, IParamInfo, ITools, IToolsLibrary, IWorkflowPromptContext, MCPClientConfig, ToolCallContext } from "@xyxandwxx/common";
+import { IAgentBuildMessageContext, IMcpToolsLibrary, InputScheme, IParamInfo, ITools, IToolsLibrary, IWorkflowPromptContext, MCPClientConfig, ToolCallContext } from "@xyxandwxx/common";
 import { BaseMCPClient } from "./BaseMCPClient.js";
 
 /**
@@ -123,7 +123,7 @@ export interface MCPServiceConfigFile {
 /**
  * MCP 客户端
  */
-export interface MCPClient extends IToolsLibrary {
+export interface MCPClient extends IMcpToolsLibrary {
     /**
      * 连接
      */

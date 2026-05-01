@@ -3,6 +3,7 @@ import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageCon
     IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger, ToolCallContext,
     fakeAgentToAsk, WorkflowAction, 
     IAgentMemorySystem,
+    ToolsLibraryType,
     } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -106,6 +107,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
         this.saveFactMemory = specialTools.saveFactMemory;
         this.tools = this.initializeTools();
     }
+    toolsLibraryType: ToolsLibraryType = ToolsLibraryType.system;
 
     /**
      * 初始化特殊工具

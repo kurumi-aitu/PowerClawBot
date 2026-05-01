@@ -1,7 +1,7 @@
 import { ToolCallContext } from "@/datastructs/index.js";
 import { IAgent } from "./IAgent.js";
 import { ITools } from "./ITools.js";
-import { IToolsLibrary } from "./IToolsLibrary.js";
+import { IMcpToolsLibrary, IToolsLibrary } from "./IToolsLibrary.js";
 import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
 
 export enum MCPTransportType {
@@ -20,7 +20,11 @@ export enum MCPTransportType {
     /**
      * WebSocket 传输
      */
-    WEBSOCKET = 'websocket'
+    WEBSOCKET = 'websocket',
+    /**
+     * 可流 HTTP 传输
+     */
+    STREAMABLE_HTTP = 'streamable_http',
 }
 
 export interface MCPClientConfig {
@@ -133,5 +137,15 @@ export interface IToolsManager {
      * @param agent 智能体实例
      */
     getTools(agent : IAgent) : Promise<ITools[]>;
+
+    /**
+     * 获取 MCP 工具库
+     */
+    getMcpToolsLibrarys() : IMcpToolsLibrary[];
+
+    /**
+     * 添加 MCP 客户端，并且尝试连接
+     */
+    appendMcpClient(client: MCPClientConfig): Promise<IMcpToolsLibrary | undefined>;
 }
 

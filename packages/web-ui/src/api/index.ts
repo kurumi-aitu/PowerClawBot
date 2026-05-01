@@ -109,7 +109,9 @@ export {
     sessionApi,
     messagesApi,
     uploadApi,
-    workspaceApi
+    workspaceApi,
+    mcpsApi,
+    type McpService
 } from '@xyxandwxx/api-gateway';
 
 // 重新导出数据类型

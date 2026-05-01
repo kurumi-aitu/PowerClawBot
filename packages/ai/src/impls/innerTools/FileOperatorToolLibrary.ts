@@ -1,4 +1,4 @@
-import { IToolsLibrary, IParamInfo, ToolCallContext } from "@xyxandwxx/common";
+import { IToolsLibrary, IParamInfo, ToolCallContext, ToolsLibraryType } from "@xyxandwxx/common";
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { SimpleTool } from './datastructs/index.js';
@@ -50,6 +50,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
     constructor() {
         this.tools = this.initializeTools();
     }
+    toolsLibraryType: ToolsLibraryType = ToolsLibraryType.system;
 
     /**
      * 初始化工具列表
