@@ -2,6 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { X, Plus } from 'lucide-react';
 import { mcpsApi } from '@/services';
 import type { MCPClientConfig } from '@xyxandwxx/common';
+import Editor from 'react-simple-code-editor';
+import { highlight, languages } from 'prismjs';
+import 'prismjs/components/prism-json';
+import 'prismjs/themes/prism-tomorrow.css';
 
 interface AddMCPDialogProps {
   isOpen: boolean;
@@ -11,6 +15,34 @@ interface AddMCPDialogProps {
     name: string;
     config: MCPClientConfig;
   };
+}
+
+// JSON 编辑器组件
+function JsonEditor({ value, onChange, placeholder, rows = 3 }: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  rows?: number;
+}) {
+  return (
+    <div className="border border-zinc-300 dark:border-zinc-700 rounded-lg overflow-hidden bg-[#2d2d2d]">
+      <Editor
+        value={value}
+        onValueChange={onChange}
+        highlight={(code) => highlight(code, languages.json, 'json')}
+        padding={12}
+        placeholder={placeholder}
+        style={{
+          fontFamily: '"Fira Code", "Fira Mono", Consolas, Menlo, Monaco, "Courier New", monospace',
+          fontSize: 13,
+          minHeight: `${rows * 24}px`,
+          backgroundColor: '#2d2d2d',
+          color: '#ccc',
+        }}
+        textareaClassName="focus:outline-none"
+      />
+    </div>
+  );
 }
 
 export default function AddMCPDialog({ isOpen, onClose, onSuccess, editService }: AddMCPDialogProps) {
@@ -255,12 +287,11 @@ export default function AddMCPDialog({ isOpen, onClose, onSuccess, editService }
               <div className="mb-4 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg text-sm text-blue-800 dark:text-blue-200">
                 粘贴JSON配置，支持格式如: {`{"服务名": {"type": "http", "url": "..."}}`}
               </div>
-              <textarea
+              <JsonEditor
                 value={jsonInput}
-                onChange={(e) => setJsonInput(e.target.value)}
-                rows={12}
+                onChange={setJsonInput}
                 placeholder='{"Tongyi-Wanzhixiang": {"type": "streamable_http", "url": "https://..."}}'
-                className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-700 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                rows={12}
               />
               <button
                 onClick={parseJsonConfig}
@@ -369,12 +400,11 @@ export default function AddMCPDialog({ isOpen, onClose, onSuccess, editService }
                     <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                       命令参数
                     </label>
-                    <textarea
+                    <JsonEditor
                       value={argsInput}
-                      onChange={(e) => setArgsInput(e.target.value)}
+                      onChange={setArgsInput}
+                      placeholder='["arg1", "arg2"]'
                       rows={3}
-                      placeholder='每行一个参数，或JSON数组格式: ["arg1", "arg2"]'
-                      className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-700 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
 
@@ -426,12 +456,11 @@ export default function AddMCPDialog({ isOpen, onClose, onSuccess, editService }
                     <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                       请求头
                     </label>
-                    <textarea
+                    <JsonEditor
                       value={headersInput}
-                      onChange={(e) => setHeadersInput(e.target.value)}
+                      onChange={setHeadersInput}
+                      placeholder='{"Content-Type": "application/json"}'
                       rows={3}
-                      placeholder='JSON格式: {"Content-Type": "application/json"}'
-                      className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-700 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
                 </>
@@ -442,12 +471,11 @@ export default function AddMCPDialog({ isOpen, onClose, onSuccess, editService }
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                   环境变量
                 </label>
-                <textarea
+                <JsonEditor
                   value={envInput}
-                  onChange={(e) => setEnvInput(e.target.value)}
+                  onChange={setEnvInput}
+                  placeholder='{"KEY": "value"}'
                   rows={3}
-                  placeholder='JSON格式: {"KEY": "value"}'
-                  className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-700 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
