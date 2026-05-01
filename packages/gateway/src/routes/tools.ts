@@ -18,10 +18,12 @@ router.get('/', async (req: Request, res: Response) => {
                 name: tool.name,
                 describe: tool.describe,
                 params: tool.params,
-                toolLibrary: {
-                    name: tool.toolLibrary?.name || 'unknown',
-                    toolsLibraryType: tool.toolLibrary?.toolsLibraryType || 'unknown',
-                }
+                isEnabled: tool.isEnabled,
+                toolLibrary: tool.toolLibrary ? {
+                    name: tool.toolLibrary.name,
+                    describe: tool.toolLibrary.describe,
+                    toolsLibraryType: tool.toolLibrary.toolsLibraryType
+                } : null
             }))
         });
     } catch (error) {
@@ -55,7 +57,12 @@ router.get('/:name', async (req: Request, res: Response) => {
                 name: tool.name,
                 describe: tool.describe,
                 params: tool.params,
-                toolLibrary: tool.toolLibrary?.name || 'unknown'
+                isEnabled: tool.isEnabled,
+                toolLibrary: tool.toolLibrary ? {
+                    name: tool.toolLibrary.name,
+                    describe: tool.toolLibrary.describe,
+                    toolsLibraryType: tool.toolLibrary.toolsLibraryType
+                } : null
             }
         });
     } catch (error) {

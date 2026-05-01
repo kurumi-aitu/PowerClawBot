@@ -35,6 +35,17 @@
           :class="{ 'is-disabled': tool.isEnabled === false }"
           shadow="hover"
         >
+          <!-- 右上角类型标签 -->
+          <el-tag
+            v-if="tool.toolLibrary"
+            class="type-tag"
+            :type="tool.toolLibrary.toolsLibraryType === 'system' ? 'success' : 'warning'"
+            size="small"
+            :title="getLibraryTooltip(tool.toolLibrary)"
+          >
+            {{ tool.toolLibrary.toolsLibraryType === 'system' ? 'SYSTEM' : 'MCP' }}
+          </el-tag>
+
           <div class="card-header">
             <div class="card-info">
               <div
@@ -237,8 +248,17 @@ const handleMCPSuccess = async () => {
 }
 
 .tool-card {
+  position: relative;
   transition: all 0.3s ease;
   border: 2px solid transparent;
+}
+
+.type-tag {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  font-weight: 600;
 }
 
 .tool-card:hover {

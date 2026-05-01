@@ -143,11 +143,27 @@ export default function MCPToolsView() {
             {paginatedTools.map(tool => (
               <div
                 key={tool.name}
-                className={`bg-zinc-200/60 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg p-5 hover:border-green-500/50 transition-all ${
+                className={`bg-zinc-200/60 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg p-5 hover:border-green-500/50 transition-all relative ${
                   tool.isEnabled === false ? 'opacity-50' : ''
                 }`}
               >
-                <div className="flex items-start justify-between mb-3">
+                {/* 右上角类型标签 */}
+                {tool.toolLibrary && (
+                  <div className="absolute top-3 right-3">
+                    <span
+                      className={`text-xs px-2 py-1 rounded ${
+                        tool.toolLibrary.toolsLibraryType === 'system'
+                          ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
+                          : 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400'
+                      }`}
+                      title={getLibraryTooltip(tool.toolLibrary)}
+                    >
+                      {tool.toolLibrary.toolsLibraryType === 'system' ? 'SYSTEM' : 'MCP'}
+                    </span>
+                  </div>
+                )}
+
+                <div className="flex items-start justify-between mb-3 pr-16">
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     {tool.toolLibrary && (
                       <div
