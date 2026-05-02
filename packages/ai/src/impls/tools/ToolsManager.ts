@@ -1,4 +1,4 @@
-import { agentManagerId, envManagerId, IAgent, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId, knowledgeManagerId, IKnowledgeManager, ToolCallContext, pageRouterManagerId, IPageRouterManager, IAgentMemorySystem, agentMemorySystemId, ToolsLibraryType, IMcpToolsLibrary, MCPClientConfig } from "@xyxandwxx/common";
+import { agentManagerId, envManagerId, IAgent, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId, knowledgeManagerId, IKnowledgeManager, ToolCallContext, pageRouterManagerId, IPageRouterManager, IAgentMemorySystem, agentMemorySystemId, ToolsLibraryType, IMcpToolsLibrary, MCPClientConfig, ITaskManager, tasksManagerId } from "@xyxandwxx/common";
 import { McpManager } from '@xyxandwxx/mcps';
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -9,6 +9,7 @@ import { FileOperatorToolLibrary } from "../innerTools/FileOperatorToolLibrary.j
 import { AgentAndSkillsManagerLibrary } from "../innerTools/AgentAndSkillsManagerLibrary.js";
 import { EnvManagerToolLibrary } from "../innerTools/EnvManagerToolLibrary.js";
 import { StaticPageManagerLibrary } from "../innerTools/StaticPageManagerLibrary.js";
+import { CronTaskToolLibrary } from "../innerTools/CronTaskToolLibrary.js";
 
 /**
  * 工具库实现
@@ -128,6 +129,12 @@ export class ToolsManager implements IToolsManager {
     private agentMemorySystem: IAgentMemorySystem | undefined;
 
     /**
+     * 任务管理器
+     */
+    @autoWired(tasksManagerId)
+    private taskManager: ITaskManager | undefined;
+
+    /**
      * 操作锁
      */
     private operationLock: Promise<void> | undefined = Promise.resolve();
@@ -172,6 +179,7 @@ export class ToolsManager implements IToolsManager {
 
             // 加载静态页面管理工具库
             this.addToolLibrary(new StaticPageManagerLibrary(this.pageRouterManager!));
+            this.addToolLibrary(new CronTaskToolLibrary(this.taskManager!));
 
             // 加载其他工具库
             const toolsDir = path.join(this.config!.rootDir, 'tools');

@@ -167,6 +167,25 @@ const task = taskManager.getTask(dailyReportTask.id);
 if (task) {
     console.log(`任务：${task.name}，下次执行时间由 cron 表达式决定：${task.cron}`);
 }
+
+// 根据任务名称模糊搜索
+const reportTasks = taskManager.findTasksByName('admin', '报告');
+console.log(`找到 ${reportTasks.length} 个包含"报告"的任务`);
+reportTasks.forEach(task => {
+    console.log(`- ${task.name}: ${task.describe}`);
+});
+
+// 精确匹配任务名称
+const exactMatch = taskManager.findTasksByName('admin', '每日数据报告', true);
+if (exactMatch.length > 0) {
+    console.log(`找到精确匹配的任务: ${exactMatch[0].name}`);
+} else {
+    console.log('没有找到精确匹配的任务');
+}
+
+// 根据描述中的关键词搜索
+const salesTasks = taskManager.findTasksByName('admin', '销售');
+console.log(`找到 ${salesTasks.length} 个与销售相关的任务`);
 ```
 
 ### 6. 更新任务

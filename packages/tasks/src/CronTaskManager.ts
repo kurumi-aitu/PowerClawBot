@@ -307,7 +307,7 @@ export class CronTaskManager implements ITaskManager {
             // 如果是单次任务，执行完成后自动删除
             if (task.once) {
                 console.log(`[CronTaskManager] Task ${task.id} is a one-time task, deleting after execution...`);
-                await this.deleteTask(task.id);
+                await this.deleteTask(task.username, task.id);
                 console.log(`[CronTaskManager] One-time task ${task.id} has been deleted`);
             }
         } catch (error) {
@@ -317,7 +317,7 @@ export class CronTaskManager implements ITaskManager {
             if (task.once) {
                 console.log(`[CronTaskManager] One-time task ${task.id} failed but will be deleted`);
                 try {
-                    await this.deleteTask(task.id);
+                    await this.deleteTask(task.username, task.id);
                 } catch (deleteError) {
                     console.error(`[CronTaskManager] Error deleting one-time task ${task.id}:`, deleteError);
                 }
@@ -458,17 +458,62 @@ export class CronTaskManager implements ITaskManager {
 
     /**
      * 获取任务列表
+     * @param username 用户名，如果不提供则返回所有任务
      */
-    getTasks(): ITask[] {
-        return Array.from(this.tasks.values());
+    getTasks(username?: string): ITask[] {
+        const allTasks = Array.from(this.tasks.values());
+
+        if (username) {
+            return allTasks.filter(task => task.username === username);
+        }
+
+        return allTasks;
     }
 
     /**
      * 获取单个任务详情
+     * @param username 用户名
      * @param taskId 任务ID
      */
-    getTask(taskId: string): ITask | undefined {
-        return this.tasks.get(taskId);
+    getTask(username: string, taskId: string): ITask | undefined {
+        const task = this.tasks.get(taskId);
+
+        // 验证任务所有权
+        if (task && task.username === username) {
+            return task;
+        }
+
+        return undefined;
+    }
+
+    /**
+     * 根据任务名称查找任务
+     * @param username 用户名
+     * @param taskName 任务名称
+     * @param exact 是否精确匹配，true 为精确匹配，false 为模糊匹配，默认 false
+     * @returns 匹配的任务列表
+     */
+    findTasksByName(username: string, taskName: string, exact: boolean = false): ITask[] {
+        // 获取所有任务
+        const allTasks = Array.from(this.tasks.values());
+
+        // 先筛选出该用户的任务
+        const userTasks = allTasks.filter(task => task.username === username);
+
+        // 根据匹配模式筛选任务
+        if (exact) {
+            // 精确匹配：任务名称完全相同（不区分大小写）
+            return userTasks.filter(task =>
+                task.name.toLowerCase() === taskName.toLowerCase()
+            );
+        } else {
+            // 模糊匹配：任务名称包含搜索关键词（不区分大小写）
+            const searchKeyword = taskName.toLowerCase();
+            return userTasks.filter(task =>
+                task.name.toLowerCase().includes(searchKeyword) ||
+                task.describe.toLowerCase().includes(searchKeyword)
+            );
+        }
     }
 
     /**
@@ -522,14 +567,23 @@ export class CronTaskManager implements ITaskManager {
 
     /**
      * 更新任务
+     * @param username 用户名
      * @param task 任务
      */
-    async updateTask(task: ITask): Promise<ITask> {
+    async updateTask(username: string, task: ITask): Promise<ITask> {
         await this.acquireOperationLock();
         try {
             // 检查任务是否存在
             if (!this.tasks.has(task.id)) {
                 throw new Error(`Task with id ${task.id} does not exist`);
+            }
+
+            // 获取旧任务
+            const oldTask = this.tasks.get(task.id)!;
+
+            // 验证任务所有权
+            if (oldTask.username !== username) {
+                throw new Error(`User ${username} does not have permission to update task ${task.id}`);
             }
 
             // 验证 cron 表达式（如果是 cron 任务）
@@ -539,8 +593,6 @@ export class CronTaskManager implements ITaskManager {
                 }
             }
 
-            // 获取旧任务的用户名（可能会改变）
-            const oldTask = this.tasks.get(task.id)!;
             const oldUsername = oldTask.username;
 
             // 更新任务
@@ -566,10 +618,11 @@ export class CronTaskManager implements ITaskManager {
     }
 
     /**
-     * 删除任务
+     * 删除任务（根据任务ID）
+     * @param username 用户名
      * @param taskId 任务ID
      */
-    async deleteTask(taskId: string): Promise<void> {
+    async deleteTask(username: string, taskId: string): Promise<void> {
         await this.acquireOperationLock();
         try {
             // 检查任务是否存在
@@ -578,7 +631,10 @@ export class CronTaskManager implements ITaskManager {
                 throw new Error(`Task with id ${taskId} does not exist`);
             }
 
-            const username = task.username;
+            // 验证任务所有权
+            if (task.username !== username) {
+                throw new Error(`User ${username} does not have permission to delete task ${taskId}`);
+            }
 
             // 取消调度
             this.unscheduleTask(taskId);
@@ -587,10 +643,50 @@ export class CronTaskManager implements ITaskManager {
             this.tasks.delete(taskId);
             this.taskLocks.delete(taskId);
 
-            console.log(`[CronTaskManager] Task deleted: ${taskId}`);
+            console.log(`[CronTaskManager] Task deleted: ${taskId} by user ${username}`);
 
             // 保存到文件
             await this.saveUserTasks(username);
+        } finally {
+            this.releaseOperationLock();
+        }
+    }
+
+    /**
+     * 删除任务（根据任务名称）
+     * @param username 用户名
+     * @param taskName 任务名称
+     * @param exact 是否精确匹配，true 为精确匹配，false 为模糊匹配，默认 true
+     * @returns 删除的任务数量
+     */
+    async deleteTaskByName(username: string, taskName: string, exact: boolean = true): Promise<number> {
+        await this.acquireOperationLock();
+        try {
+            // 查找匹配的任务
+            const matchedTasks = this.findTasksByName(username, taskName, exact);
+
+            if (matchedTasks.length === 0) {
+                console.log(`[CronTaskManager] No tasks found to delete with name: ${taskName} for user ${username}`);
+                return 0;
+            }
+
+            // 删除所有匹配的任务
+            for (const task of matchedTasks) {
+                // 取消调度
+                this.unscheduleTask(task.id);
+
+                // 删除任务
+                this.tasks.delete(task.id);
+                this.taskLocks.delete(task.id);
+
+                console.log(`[CronTaskManager] Task deleted by name: ${task.name} (${task.id}) by user ${username}`);
+            }
+
+            // 保存到文件
+            await this.saveUserTasks(username);
+
+            console.log(`[CronTaskManager] Deleted ${matchedTasks.length} task(s) with name: ${taskName} for user ${username}`);
+            return matchedTasks.length;
         } finally {
             this.releaseOperationLock();
         }

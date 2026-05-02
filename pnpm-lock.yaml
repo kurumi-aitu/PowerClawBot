@@ -458,6 +458,9 @@ importers:
       '@xyxandwxx/rag':
         specifier: workspace:*
         version: link:../rag
+      '@xyxandwxx/tasks':
+        specifier: workspace:*
+        version: link:../tasks
       '@xyxandwxx/transport':
         specifier: ^0.1.3
         version: 0.1.4

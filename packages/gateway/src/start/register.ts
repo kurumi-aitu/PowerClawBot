@@ -21,7 +21,8 @@ import {
     agentMemorySystemId,
     sessionAgentRuntimeId,
     messageMiddlewareId,
-    pageRouterManagerId
+    pageRouterManagerId,
+    tasksManagerId
 } from '@xyxandwxx/common';
 import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
 import { AgentRuntime, MessageOrientedMiddleware, SessionRuntime } from "@xyxandwxx/execute";
@@ -33,6 +34,7 @@ import { UserManager } from '../managers/UserManager.js';
 import { PageRouterManager } from '../managers/PageRouterManager.js';
 import { MemorySystem } from "@xyxandwxx/memory";
 import { CliLogger, PowerClawConfig } from "@xyxandwxx/impls";
+import { CronTaskManager } from "@xyxandwxx/tasks";
 
 // 注册基础 Logger
 standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true));
@@ -55,5 +57,6 @@ standaloneService.register(agentMemorySystemId, new SyncDescriptor(MemorySystem,
 standaloneService.register(sessionAgentRuntimeId, new SyncDescriptor(SessionRuntime, [], false));
 standaloneService.register(messageMiddlewareId, new SyncDescriptor(MessageOrientedMiddleware, [], true));
 standaloneService.register(pageRouterManagerId, new SyncDescriptor(PageRouterManager, [], true));
+standaloneService.register(tasksManagerId, new SyncDescriptor(CronTaskManager, [], true));
 
 standaloneService.startService();

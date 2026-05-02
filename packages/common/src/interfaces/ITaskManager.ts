@@ -101,14 +101,16 @@ export interface ITaskResult {
 export interface ITaskManager {
     /**
      * 获取任务列表
+     * @param username 用户名，如果不提供则返回所有任务
      */
-    getTasks(): ITask[];
+    getTasks(username?: string): ITask[];
 
     /**
      * 获取单个任务详情
+     * @param username 用户名
      * @param taskId 任务ID
      */
-    getTask(taskId: string): ITask | undefined;
+    getTask(username: string, taskId: string): ITask | undefined;
 
     /**
      * 创建新任务
@@ -118,15 +120,35 @@ export interface ITaskManager {
 
     /**
      * 更新任务
+     * @param username 用户名
      * @param task 任务
      */
-    updateTask(task: ITask): Promise<ITask>;
+    updateTask(username: string, task: ITask): Promise<ITask>;
 
     /**
-     * 删除任务
+     * 删除任务（根据任务ID）
+     * @param username 用户名
      * @param taskId 任务ID
      */
-    deleteTask(taskId: string): Promise<void>;
+    deleteTask(username: string, taskId: string): Promise<void>;
+
+    /**
+     * 删除任务（根据任务名称）
+     * @param username 用户名
+     * @param taskName 任务名称
+     * @param exact 是否精确匹配，true 为精确匹配，false 为模糊匹配，默认 true
+     * @returns 删除的任务数量
+     */
+    deleteTaskByName(username: string, taskName: string, exact?: boolean): Promise<number>;
+
+    /**
+     * 根据任务名称查找任务
+     * @param username 用户名
+     * @param taskName 任务名称
+     * @param exact 是否精确匹配，true 为精确匹配，false 为模糊匹配，默认 false
+     * @returns 匹配的任务列表
+     */
+    findTasksByName(username: string, taskName: string, exact?: boolean): ITask[];
 }
 
 

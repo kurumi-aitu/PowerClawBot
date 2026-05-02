@@ -2,7 +2,7 @@
 import 'reflect-metadata';
 import { standaloneService } from "@xyxandwxx/autofac";
 import '@/start/register.js';
-import { agentManagerId, envManagerId, ILogger, knowledgeManagerId, loggerId, skillManagerId, textEmbeddingId, toolsManagerId, userManagerId } from '@xyxandwxx/common';
+import { agentManagerId, envManagerId, ILogger, knowledgeManagerId, loggerId, skillManagerId, tasksManagerId, textEmbeddingId, toolsManagerId, userManagerId } from '@xyxandwxx/common';
 import router from './routes/index.js';
 import { GatewayServer } from './server.js';
 import { AgentManager, SkillManager, ToolsManager } from '@xyxandwxx/ai';
@@ -16,6 +16,7 @@ import { UserManager } from './managers/UserManager.js';
 import { initDefaultAdmin } from './start/initDefaultAdmin.js';
 import { tokenBlacklist } from './services/TokenBlacklist.js';
 import { IPowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
+import { CronTaskManager } from '@xyxandwxx/tasks';
 
 export async function startGateway() {
     const logger = standaloneService.get<ILogger>(loggerId);
@@ -36,6 +37,8 @@ export async function startGateway() {
         logger?.info('[Gateway] Loading users...');
         await (standaloneService.get(userManagerId) as UserManager).loadUsersToMemory();
         await initDefaultAdmin();
+        logger?.info('[Gateway] Start tasks...');
+        await (standaloneService.get(tasksManagerId) as CronTaskManager).initialize();
         logger?.info('[Gateway] All resources loaded successfully');
 
         // 初始化 token 黑名单持久化

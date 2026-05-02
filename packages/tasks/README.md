@@ -78,6 +78,61 @@ const overdueTask: ITask = {
 await taskManager.createTask(overdueTask);
 ```
 
+## API 文档
+
+### 初始化
+
+```typescript
+await taskManager.initialize();
+```
+
+### getTasks()
+获取所有任务列表。
+
+```typescript
+const allTasks = taskManager.getTasks();
+```
+
+### getTask(taskId: string)
+根据任务 ID 获取单个任务。
+
+```typescript
+const task = taskManager.getTask('task-id');
+```
+
+### findTasksByName(username: string, taskName: string, exact?: boolean)
+根据任务名称查找任务。
+
+**参数：**
+- `username`: 用户名
+- `taskName`: 任务名称（或关键词）
+- `exact`: 是否精确匹配（默认 false，模糊匹配）
+
+**返回：** 匹配的任务数组
+
+```typescript
+// 模糊匹配：搜索包含"报告"的任务
+const tasks1 = taskManager.findTasksByName('admin', '报告');
+// 返回：["每日报告", "周报告", "月度报告生成"] 等
+
+// 精确匹配：搜索名称完全为"每日报告"的任务
+const tasks2 = taskManager.findTasksByName('admin', '每日报告', true);
+// 返回：["每日报告"]
+
+// 模糊匹配也会搜索任务描述
+const tasks3 = taskManager.findTasksByName('admin', '销售数据');
+// 返回：任务名称或描述中包含"销售数据"的所有任务
+```
+
+### createTask(task: ITask)
+创建新任务。
+
+### updateTask(task: ITask)
+更新任务。
+
+### deleteTask(taskId: string)
+删除任务。
+
 ## 使用示例
 
 ```typescript

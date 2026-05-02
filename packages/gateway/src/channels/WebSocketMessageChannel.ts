@@ -1,6 +1,7 @@
 import { IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, 
     workflowPromptContextManagerId, IAgentRuntime, messageMiddlewareId, userManagerId, IUserManager, IUser, 
-    UserMessage, powerClawConfigId, IPowerClawConfig, RunAgentInfo, RunAgentType, DocumentInfo } from "@xyxandwxx/common";
+    UserMessage, powerClawConfigId, IPowerClawConfig, RunAgentInfo, RunAgentType, DocumentInfo, 
+    MessageFromChannelType} from "@xyxandwxx/common";
 import { WebSocket } from 'ws';
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import { verifyToken } from '../utils/auth.js';
@@ -163,7 +164,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
             sessionId: this.sessionId!,
             newMessage: message,
             documents: resolvedDocuments,
-            from: 'websocketChannel',
+            from: MessageFromChannelType.Web,
             messageId: `${this.sessionId}-${Date.now()}`,
             runAgent: runAgent,
             user : this.user
@@ -214,7 +215,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
                 sessionId: this.sessionId!,
                 newMessage: '',
                 documents: [],
-                from: 'websocketChannel',
+                from: MessageFromChannelType.Web,
                 messageId: `${this.sessionId}-${Date.now()}`,
                 runAgent: {
                     name: this.user!.agent || 'main',
@@ -319,7 +320,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
                 sessionId: this.sessionId,
                 newMessage: '',
                 documents: [],
-                from: 'websocketChannel',
+                from: MessageFromChannelType.Web,
                 messageId: `${this.sessionId}-${Date.now()}`,
                 runAgent: {
                     name: this.user!.agent || 'main',
