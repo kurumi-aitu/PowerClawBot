@@ -1,7 +1,9 @@
+import { WorkflowAction } from "@/enums/index.js";
 import { IAgent } from "@/interfaces/IAgent.js";
-import { IAgentRuntime } from "@/interfaces/IAgentRuntime.js";
+import { ISessionRuntime } from "@/interfaces/IAgentRuntime.js";
 import { IAgentBuildMessageContext } from "@/interfaces/IWorkflowPromptContext.js";
-import { agentRuntimeId } from "@/serverId/index.js";
+import { IWorkflowStack } from "@/messages/WorkflowMessage.js";
+import { agentRuntimeId, sessionRuntimeId } from "@/serverId/index.js";
 import { standaloneService } from "@xyxandwxx/autofac";
 
 
@@ -30,9 +32,20 @@ export async function fakeAgentToAsk(prompt : string, question : string, context
     filterContext.agent = fakeAgent;
 
     // 使用agentRuntime运行整理任务
-    const agentRuntime = standaloneService.get<IAgentRuntime>(agentRuntimeId);
+    const agentRuntime = standaloneService.get<ISessionRuntime>(sessionRuntimeId);
     
-    return await agentRuntime.runTempAgent(filterContext, question, context.agent!);
+    const fakeStack : IWorkflowStack[] = [{
+        index: 0,
+        action: WorkflowAction.runUser,
+        message: {
+            agent: fakeAgent.name,
+            fromStackIndex: 0,
+            message: question,
+        },
+        isStart: false
+    }];
+
+    return await agentRuntime.runAgent(fakeStack, filterContext);
 }
 
 

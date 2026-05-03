@@ -1,4 +1,4 @@
 import 'reflect-metadata';
-export * from './AgentRuntime.js';
-export * from './SessionRuntime.js';
+export * from './runner/AgentRuntime.js';
+export * from './runner/SessionRuntime.js';
 export * from './messages/MessageOrientedMiddleware.js'

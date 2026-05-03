@@ -11,7 +11,7 @@ import {
     IMessageChannel,
     IAgentRuntime,
     IModel,
-    IWorkflowPromptContext,
+    IUserWorkflowSessionContext,
     IWorkflowPromptContextManager,
     loggerId,
     MessageSession,

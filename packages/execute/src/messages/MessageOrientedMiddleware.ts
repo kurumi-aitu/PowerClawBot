@@ -157,11 +157,7 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
                 // 如果有消息且有通道，分发给所有通道
                 if (event) {
                     const channels = Array.from(pool.channels.values());
-                    const dispatchPromises = channels.map((channel) =>
-                        this.dispatchEvent(channel, event!).catch((error) => {
-                            console.error(`Failed to dispatch message to channel:`, error);
-                        })
-                    );
+                    const dispatchPromises = channels.map((channel) => channel.onEvent(event!));
                     await Promise.all(dispatchPromises);
                 }
             } catch (error) {
@@ -216,15 +212,18 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
      * @param messageEvent 消息事件对象
      */
     async sendMessageEvent<T extends ChannelMessageType>(
-        sessionId: string,
+        sessionId: string | undefined,
         type: T,
         messageEvent: ChannelMessageDataType[T]
     ): Promise<void> {
+        if(!sessionId) 
+            return;
         // 获取或创建消息池（会自动启动消费线程）
         const pool = this.getOrCreatePool(sessionId);
 
         const event: ChannelMessageEvent = {
-            type,
+            sessionId,
+            type: type,
             timestamp: Date.now(),
             data: messageEvent as ChannelMessageEvent["data"],
         };
@@ -239,74 +238,6 @@ export class MessageOrientedMiddleware implements IMessageOrientedMiddleware {
         });
     }
 
-    /**
-     * 将消息事件分派到消息通道
-     * @param channel 消息通道
-     * @param event 消息事件
-     */
-    private async dispatchEvent(channel: IMessageChannel, event: ChannelMessageEvent): Promise<void> {
-        switch (event.type) {
-            case ChannelMessageType.ChannelStart:
-                await channel.startChannel();
-                break;
-            case ChannelMessageType.OnceDone:
-                await channel.onceDone((event.data as ChannelMessageDataType[ChannelMessageType.OnceDone]).agentName);
-                break;
-            case ChannelMessageType.UserMessage: {
-                const data = event.data as ChannelMessageDataType[ChannelMessageType.UserMessage];
-                await channel.userMessage(data);
-                break;
-            }
-            case ChannelMessageType.AssistantMessage: {
-                const data = event.data as ChannelMessageDataType[ChannelMessageType.AssistantMessage];
-                await channel.assistantMessage(data.message, data.agentName);
-                break;
-            }
-            case ChannelMessageType.AskAgentMessage: {
-                const data = event.data as ChannelMessageDataType[ChannelMessageType.AskAgentMessage];
-                const msg = data.message;
-                await channel.askAgentMessage(msg.content, msg.fromAgent, msg.toAgent);
-                break;
-            }
-            case ChannelMessageType.AskUserMessage: {
-                const data = event.data as ChannelMessageDataType[ChannelMessageType.AskUserMessage];
-                await channel.askUserMessage(
-`
-${data.askMessage}\n\n
-${data.items?.join("\n\n") || ""}
-`, data.agent);
-                break;
-            }
-            case ChannelMessageType.Error: {
-                const data = event.data as ChannelMessageDataType[ChannelMessageType.Error];
-                await channel.error(data.error);
-                break;
-            }
-            case ChannelMessageType.Done:
-                await channel.done();
-                break;
-            case ChannelMessageType.ToolCallBefore: {
-                const data = event.data as ChannelMessageDataType[ChannelMessageType.ToolCallBefore];
-                await channel.toolCallBefore(data.agentName, data.toolName, data.args);
-                break;
-            }
-            case ChannelMessageType.ToolCallSuccess: {
-                const data = event.data as ChannelMessageDataType[ChannelMessageType.ToolCallSuccess];
-                await channel.toolCallSuccess(data.agentName, data.toolName, data.result);
-                break;
-            }
-            case ChannelMessageType.ToolCallFailed: {
-                const data = event.data as ChannelMessageDataType[ChannelMessageType.ToolCallFailed];
-                await channel.toolCallFailed(data.agentName, data.toolName, data.error);
-                break;
-            }
-            case ChannelMessageType.UserAnswer: {
-                const data = event.data as ChannelMessageDataType[ChannelMessageType.UserAnswer];
-                await channel.userAnswer(data.agentName, data.userAnswer);
-                break;
-            }
-        }
-    }
 
     /**
      * 清理指定会话的消息池（优雅关闭）

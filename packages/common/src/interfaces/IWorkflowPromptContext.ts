@@ -1,5 +1,5 @@
 import { BaseMessage, TokensUsage, ToolResultMessage } from "@/messages/message.js";
-import { MessageRunChannelType, MessageSession, RunAgentType } from "@/messages/MessageSession.js";
+import { AgentOrGroupSessionMessage, IIssueBoardSessionMessage, MessageRunChannelType, MessageSession, RunAgentType } from "@/messages/MessageSession.js";
 import { IAgent } from "./IAgent.js";
 import { ISkill } from "./ISkill.js";
 import { IMessageChannel } from "./IMessageChannel.js";
@@ -7,6 +7,7 @@ import { ITools } from "./ITools.js";
 import { AgentUseModel, CallUsage } from "@/datastructs/index.js";
 import { WorkflowAction, WorkflowState } from "@/enums/index.js";
 import { IWorkflowStack, WorkflowActionMessageDataType } from "@/messages/WorkflowMessage.js";
+import { IIssueBoard } from "./IMessageBus.js";
 
 /**
  * 询问用户结构
@@ -93,7 +94,7 @@ export interface IAgentBuildMessageContext {
     /**
      * 工作流提示上下文
      */
-    workflowPromptContext?: IWorkflowPromptContext;
+    userSessionContext?: IUserWorkflowSessionContext;
 
     /**
      * 追加消息
@@ -173,13 +174,13 @@ export interface IAgentBuildMessageContext {
 
 
 /**
- * 工作流提示上下文接口
+ * 用户工作流会话上下文接口
  */
-export interface IWorkflowPromptContext {
+export interface IUserWorkflowSessionContext {
     /**
-     * 运行的消息类型
+     * 会话id
      */
-    runMessageAsType? : MessageRunChannelType;
+    sessionId: string;
 
     /**
      * 令牌数
@@ -202,16 +203,6 @@ export interface IWorkflowPromptContext {
     startTime: number;
 
     /**
-     * 结束时间
-     */
-    endTime: number;
-
-    /**
-     * 会话
-     */
-    session?: MessageSession;
-
-    /**
      * 模型的使用情况
      */
     usedModels : Map<string, TokensUsage>;
@@ -220,11 +211,6 @@ export interface IWorkflowPromptContext {
      * 工作空间目录
      */
     workspaceDir?: string;
-
-    /**
-     * 消息通道
-     */
-    messageChannel?: IMessageChannel;
 
     /**
      * 智能体组列表
@@ -237,24 +223,29 @@ export interface IWorkflowPromptContext {
     agentContexts: IAgentBuildMessageContext[];
 
     /**
-     * 当前工作流堆栈
+     * 当前会话的问题看板列表
      */
-    stack: IWorkflowStack[];
+    issureBoards: IIssueBoard[];
 
     /**
-     * 获取当前可以使用的智能体列表
+     * 任务看板消息队列
      */
-    getAgents(): IAgent[];
+    issureBoardMessageQueue: Record<string, IIssueBoardSessionMessage[]>;
 
     /**
-     * 获取当前可以使用的技能列表
+     * 任务看板执行堆栈
      */
-    getSkills(): ISkill[];
+    issureBoardExecuteStack: Record<string, IWorkflowStack[]>;
 
     /**
-     * 获取当前可以使用的工具列表
+     * 运行智能体或群智能体消息队列
      */
-    getTools(): ITools[];
+    runAgentOrGroupMessageQueue: AgentOrGroupSessionMessage[];
+
+    /**
+     * 运行智能体或群智能体执行堆栈
+     */
+    runAgentOrGroupMessageStack: IWorkflowStack[];
 
     /**
      * 加载智能体上下文
@@ -270,23 +261,6 @@ export interface IWorkflowPromptContext {
      */
     appendModelUsage(modelId: string, usage: TokensUsage): void;
 
-    /**
-     * 推入一个智能体动作
-     * @param action  动作类型
-     * @param message  动作参数
-     */
-    pushAgentActionStack<T extends WorkflowAction>(action : T, message : WorkflowActionMessageDataType[T]): boolean;
-
-    /**
-     * 获取当前堆栈顶部智能体执行堆栈
-     */
-    peekAgentStack(): IWorkflowStack | undefined;
-
-    /**
-     * 弹出当前堆栈顶部智能体执行堆栈
-     */
-    popAgentStack(): IWorkflowStack | undefined;
-    
     /**
      * 追加智能体组
      * @param agentGroupName 智能体组名称

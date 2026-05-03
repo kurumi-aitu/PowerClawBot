@@ -3,9 +3,10 @@ import { agentMemorySystemId, AskAgentMessage, AskUserMessage, AssistantMessage,
     BaseMessage, CallFunction, ChannelMessageType, commandMessageHandleId, 
     ErrorMessage, IAgentBuildMessageContext, IAgentMemorySystem, IAgentManager, 
     agentManagerId, IHandleCommandMessage, ILogger, IMessageOrientedMiddleware, IModel, 
-    ISessionRuntime, IWorkflowPromptContext, IWorkflowPromptContextManager, IWorkflowStack, loggerId, messageMiddlewareId, modelId, 
+    ISessionRuntime, IUserWorkflowSessionContext, IWorkflowPromptContextManager, IWorkflowStack, loggerId, messageMiddlewareId, modelId, 
     IPowerClawConfig, powerClawConfigId, ToolResultMessage, truncateText, truncateValue, UserAnswer, UserMessage, WorkflowAction, WorkflowActionRunAgentMessage, WorkflowActionRunAskUserMessage, WorkflowActionRunUserMessage, workflowPromptContextManagerId, WorkflowState, RunAgentType, 
-    fakeAgentToAsk} from "@xyxandwxx/common";
+    fakeAgentToAsk,
+    MessageSession} from "@xyxandwxx/common";
 
 /**
  * 会话运行时
@@ -20,7 +21,7 @@ export class SessionRuntime implements ISessionRuntime {
     /**
      * 工作流上下文
      */
-    public context?: IWorkflowPromptContext;
+    public context?: IUserWorkflowSessionContext;
     /**
      * 配置
      */
@@ -112,13 +113,12 @@ export class SessionRuntime implements ISessionRuntime {
     }
 
 
-    public async run() : Promise<void> {
+    public async run(session: MessageSession) : Promise<void> {
         try{
-            const session = this.context!.session!;
             this.logger?.debug(`[MessageEngineContext] 开始运行消息引擎，sessionId: ${session.sessionId}, from: ${session.from}`);
 
             // 获取工作流上下文管理器
-            const workflowContext : IWorkflowPromptContext = await this.workflowContextManager!.createContext(session);
+            const workflowContext : IUserWorkflowSessionContext = await this.workflowContextManager!.createContext(session);
             this.state = WorkflowState.Running;
             
             // 检查是否指定了智能体
@@ -228,7 +228,7 @@ export class SessionRuntime implements ISessionRuntime {
      * @param context 工作流上下文 
      * @param resultMessage 当前智能体执行结果消息
      */
-    private async handleStackForFunctionCall(stack : IWorkflowStack, context : IWorkflowPromptContext, resultMessage : string) {
+    private async handleStackForFunctionCall(stack : IWorkflowStack, context : IUserWorkflowSessionContext, resultMessage : string) {
         const optionAgent = stack.action === WorkflowAction.runAgent ? (stack.message as WorkflowActionRunAgentMessage).fromAgent : (stack.message as WorkflowActionRunAskUserMessage).agent;
         const functionCallId = (stack.message as any).functionCallId;
         const fromAgentContext = await context.loadAgentContext(optionAgent!);
@@ -252,7 +252,8 @@ export class SessionRuntime implements ISessionRuntime {
      * @param agentContext 智能体上下文
      * @param userMessage 用户消息
      */
-    public async runAgent(stack : IWorkflowStack, agentContext : IAgentBuildMessageContext) : Promise<string> {
+    public async runAgent(stacks : IWorkflowStack[], agentContext : IAgentBuildMessageContext) : Promise<string> {
+        const stack = stacks[stacks.length - 1];
         let agentAnswerMessage : string = '';
         try {
             agentContext.currentRunStackIndex = stack.index;
@@ -294,7 +295,7 @@ export class SessionRuntime implements ISessionRuntime {
                     break;
                 }
                 // 如果出现不是当前堆栈的动作，则先退出当前的执行堆栈
-                const current = this.context!.peekAgentStack();
+                const current = stacks[stacks.length - 1];
                 if(current && current.index !== stack.index) {
                     break;
                 }
@@ -319,12 +320,12 @@ export class SessionRuntime implements ISessionRuntime {
      
 
         // 重新查看当前的执行堆栈
-        const current = this.context!.peekAgentStack();
+        const current = stacks[stacks.length - 1];
         // 如果当前是完整执行了, 没有产生新的执行堆栈, 并且不能是临时智能体
         if(current && current.index === stack.index && !agentContext.agent!.isFake) {
             // 处理结果消息
             await this.handleStackForFunctionCall(current, this.context!, agentAnswerMessage);
-            this.context!.popAgentStack();
+            stacks.pop();
         }
     
         return agentAnswerMessage;

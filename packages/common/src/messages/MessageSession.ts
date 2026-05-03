@@ -1,3 +1,4 @@
+import { UserAnswer } from './message';
 import { IUser } from '@/interfaces/IUser.js';
 import type { DocumentInfo } from '@/messages/message.js';
 
@@ -39,12 +40,17 @@ export enum MessageRunChannelType {
     /**
      * 智能体或群智能体
      */
-    ToAgentOrGroup = "toAgentOrGroup",
+    runAgentOrGroup = "runAgentOrGroup",
+    
+    /**
+     * 发布问题看板消息
+     */
+    publishIssureBoardMessage = "publishIssureBoardMessage",
 
     /**
-     * 消息总线
+     *  用户回答消息
      */
-    MessageBus = "messageBus",
+    userAnswerMessage = "userAnswerMessage"
 }
 
 /**
@@ -63,6 +69,11 @@ export enum MessageFromChannelType {
      * 任务触发
      */
     Tasks = "tasks",
+
+    /**
+     * 消息板子
+     */
+    MessageBoard = "messageBoard",
 }
 
 
@@ -99,13 +110,50 @@ export interface MessageSession {
     messageId : string;
 
     /**
-     * 智能体信息
-     */
-    runAgent? : RunAgentInfo;
-
-    /**
      * 用户信息
      */
     user: IUser;
+
+    /**
+     * 创建时间
+     */
+    createTime: number;
+
 }
 
+
+export interface AgentOrGroupSessionMessage extends MessageSession {
+    /**
+     * 运行的智能体信息
+     */
+    runAgentInfo : RunAgentInfo;
+}
+
+
+export interface IIssueBoardSessionMessage extends MessageSession {
+    /**
+     * 运行时间
+     */
+    runTime: number;
+
+    /**
+     * 是否处理完成
+     */
+    isHandled?: boolean;
+
+    /**
+     * 问题看板ID
+     */
+    issueBoardId: string;
+}
+
+/**
+ * 用户回答消息会话
+ * @param userAnswer 用户的回答
+ * */
+export interface UserAnswerSessionMessage extends MessageSession {
+    /**
+     * 用户具体回复的智能体名称
+     */
+    toAgent: string;
+}

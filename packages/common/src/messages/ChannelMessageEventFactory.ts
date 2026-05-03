@@ -151,6 +151,21 @@ export interface UserAnswerEventData {
 }
 
 /**
+ * 问题看板回答事件数据
+ */
+export interface IssueBoardRelpyMessageEventData {
+    /**
+     * 问题看板ID
+     */
+    issueBoardId: string;
+
+    /**
+     * 消息内容
+     */
+    message: string;
+}
+
+/**
  * 通道消息事件数据类型映射
  * 键为消息类型，值为对应事件数据类型
  */
@@ -167,6 +182,7 @@ export interface ChannelMessageDataType {
     [ChannelMessageType.AskUserMessage]: WorkflowActionRunAskUserMessage;
     [ChannelMessageType.AskAgentMessage]: AskAgentMessageEventData;
     [ChannelMessageType.UserAnswer]: UserAnswerEventData;
+    [ChannelMessageType.IssueBoardReplyMessage]: IssueBoardRelpyMessageEventData;
 }
 
 /**
@@ -174,13 +190,20 @@ export interface ChannelMessageDataType {
  */
 export interface ChannelMessageEvent {
     /**
+     * 消息的session id
+     */
+    sessionId: string;
+
+    /**
      * 消息事件类型
      */
     type: ChannelMessageType;
+
     /**
      * 消息时间戳
      */
     timestamp: number;
+
     /**
      * 事件数据（根据 type 不同而不同）
      */
@@ -195,7 +218,9 @@ export interface ChannelMessageEvent {
         | ToolCallFailedEventData
         | WorkflowActionRunAskUserMessage
         | AskAgentMessageEventData
-        | UserAnswerEventData;
+        | UserAnswerEventData
+        | IssueBoardRelpyMessageEventData
+        ;
 }
 
 

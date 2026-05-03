@@ -166,6 +166,10 @@ export enum ChannelMessageType {
      * `用户` 回答 `智能体` 的消息
      */
     UserAnswer = "user_answer",
+    /**
+     * 问题看板回答消息
+     */
+    IssueBoardReplyMessage = "issue_board_reply_message",
 }
 
 

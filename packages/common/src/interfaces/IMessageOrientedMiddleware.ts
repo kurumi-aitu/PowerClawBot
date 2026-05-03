@@ -30,7 +30,7 @@ export interface IMessageOrientedMiddleware {
      * @param messageEvent 消息事件对象
      * @returns 消息事件是否成功发送
      */
-    sendMessageEvent<T extends ChannelMessageType>(sessionId: string, type: T, messageEvent: ChannelMessageDataType[T]): Promise<void>;
+    sendMessageEvent<T extends ChannelMessageType>(sessionId: string | undefined, type: T, messageEvent: ChannelMessageDataType[T]): Promise<void>;
 
     /**
      * 启动或恢复会话消息池

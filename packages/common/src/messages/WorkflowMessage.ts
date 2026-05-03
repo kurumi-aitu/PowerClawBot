@@ -1,4 +1,4 @@
-import { ChannelMessageDataType } from './../datastructs/ChannelMessageEventFactory';
+import { ChannelMessageDataType } from './ChannelMessageEventFactory';
 import { WorkflowAction } from "@/enums";
 
 

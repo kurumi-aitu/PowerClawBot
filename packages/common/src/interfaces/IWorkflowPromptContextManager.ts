@@ -1,5 +1,5 @@
 import { MessageSession } from "@/messages/MessageSession.js";
-import { IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
+import { IUserWorkflowSessionContext } from "./IWorkflowPromptContext.js";
 import { WorkflowContextHistoryHeader } from "@/datastructs/index.js";
 
 /**
@@ -9,18 +9,18 @@ export interface IWorkflowPromptContextManager {
     /**
      * 创建一个上下文
      */
-    createContext(session : MessageSession): Promise<IWorkflowPromptContext>;
+    createContext(username: string): Promise<IUserWorkflowSessionContext>;
 
     /**
      * 获取上下文
-     * @param sessionId 会话 ID
+     * @param username 用户名
      */
-    getContext(sessionId : string): Promise<IWorkflowPromptContext | undefined>;
+    getContext(username : string): Promise<IUserWorkflowSessionContext | undefined>;
 
     /**
      * 保存上下文
      */
-    saveContext(context: IWorkflowPromptContext): Promise<void>;
+    saveContext(context: IUserWorkflowSessionContext): Promise<void>;
 
     /**
      * 获取用户的最新会话 ID

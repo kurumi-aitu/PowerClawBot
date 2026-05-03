@@ -1,6 +1,5 @@
 import { ToolCallContext } from "@/datastructs/index.js";
 import { ITools } from "./ITools.js";
-import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
 import { MCPClientConfig, MCPTransportType } from "./IToolsManager.js";
 
 /**

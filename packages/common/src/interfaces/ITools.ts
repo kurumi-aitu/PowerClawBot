@@ -1,7 +1,6 @@
 import { IParamInfo, ToolCallContext } from "@/datastructs/index.js";
 import { InputScheme } from "./InputScheme.js";
 import { IToolsLibrary } from "./IToolsLibrary.js";
-import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
 
 /**
  * 工具接口

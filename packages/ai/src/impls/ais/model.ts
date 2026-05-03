@@ -135,9 +135,6 @@ export class ModelAI implements IModel {
      * @returns 助手消息
      */
     async chat(context: IAgentBuildMessageContext): Promise<AssistantMessage> {
-        if(context.agent!.isFake) {
-            this.messageMiddleware = undefined; // 临时智能体不使用消息中间件
-        }
         // 重置终止标志
         this.aborted = false;
         this.currentAbortController = null;
@@ -151,7 +148,7 @@ export class ModelAI implements IModel {
             context.appendTokensUsage(result.usage);
             // 记录使用的模型ID
             if(result.useModelId) {
-                context.workflowPromptContext?.appendModelUsage(result.useModelId, result.usage);
+                context.userSessionContext?.appendModelUsage(result.useModelId, result.usage);
                 this.config?.appendModelTokenUsage(result.useModelId, result.usage);
             }
             this.logger?.debug(`[ModelAI] Tokens 统计 - 提示: ${result.usage?.promptTokens || 0}, 完成: ${result.usage?.completionTokens || 0}, 总计: ${result.usage?.totalTokens || 0}`);
@@ -284,7 +281,7 @@ export class ModelAI implements IModel {
             if (!reasoningState.started) {
                 reasoningState.started = true;
                 await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(
-                    context.workflowPromptContext!.session!.sessionId,
+                    context.userSessionContext?.sessionId,
                     ChannelMessageType.AssistantMessage,
                     {
                         message: '\n\n<details>\n<summary>💭 推理过程</summary>\n\n',
@@ -294,7 +291,7 @@ export class ModelAI implements IModel {
             }
             assistant.reasonContent += reasoningContent;
             await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(
-                context.workflowPromptContext!.session!.sessionId,
+                context.userSessionContext?.sessionId,
                 ChannelMessageType.AssistantMessage,
                 {
                     message: reasoningContent,
@@ -305,7 +302,7 @@ export class ModelAI implements IModel {
             // 如果推理已经开始但本次 chunk 没有推理内容，说明推理结束了
             reasoningState.ended = true;
             await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(
-                context.workflowPromptContext!.session!.sessionId,
+                context.userSessionContext?.sessionId,
                 ChannelMessageType.AssistantMessage,
                 {
                     message: '\n</details>\n\n',
@@ -318,7 +315,7 @@ export class ModelAI implements IModel {
         if (delta.content) {
             assistant.content += delta.content;
             await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(
-                context.workflowPromptContext!.session!.sessionId,
+                context.userSessionContext?.sessionId,
                 ChannelMessageType.AssistantMessage,
                 {
                     message: delta.content,

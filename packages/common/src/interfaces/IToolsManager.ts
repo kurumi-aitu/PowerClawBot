@@ -2,7 +2,6 @@ import { ToolCallContext } from "@/datastructs/index.js";
 import { IAgent } from "./IAgent.js";
 import { ITools } from "./ITools.js";
 import { IMcpToolsLibrary, IToolsLibrary } from "./IToolsLibrary.js";
-import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
 
 export enum MCPTransportType {
     /**

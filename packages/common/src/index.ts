@@ -19,6 +19,8 @@ export * from './interfaces/IAgentMemorySystem.js';
 export * from './interfaces/IAgentSystemEventHooker.js';
 export * from './interfaces/IMessageOrientedMiddleware.js';
 export * from './interfaces/ITaskManager.js';
+export * from './interfaces/IMessageRunner.js';
+
 
 export * from './mate/IKnowledgeMate.js';
 export * from './interfaces/IKnowledge.js';

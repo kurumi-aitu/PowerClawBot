@@ -42,33 +42,14 @@ export interface ChatSettings {
      * @default 3
      */
     imageRecentCount?: number;
-
     /**
-     * rememory 时提取的相关记忆片段数量
-     * @default 5
+     * 是否使用 LLM 生成的标题作为消息标题
+      * 默认为 false，使用默认标题 "消息标题"
+       * 如果设置为 true，将使用 LLM 生成的标题，可能更具描述性但也可能不稳定
+       * 需要注意的是，启用此选项可能会增加一些延迟，因为需要额外的 LLM 调用来生成标题
+      * @default false
      */
-    memoryExtractCount?: number;
-
-    /**
-     * 是否开启记忆精炼
-     * 开启后，rememory 查询到的记忆会通过 LLM 筛选，只保留对用户当前问题最有用的信息
-     * @default false
-     */
-    memoryRefineEnabled?: boolean;
-
-    /**
-     * 中短期记忆自动归档阈值
-     * 重要性 = 召回次数 / 创建天数，超过此阈值则归档到长期记忆
-     * @default 3.0
-     */
-    memoryArchiveThreshold?: number;
-
-    /**
-     * 长期记忆遗忘阈值
-     * 重要性 = 召回次数 / 创建天数，低于此阈值且存在超过7天的长期记忆将被自动遗忘
-     * @default 0.1
-     */
-    memoryForgetThreshold?: number;
+    llmTtitle : boolean;
 }
 
 /**
@@ -81,8 +62,5 @@ export const defaultChatSettings: ChatSettings = {
     defaultMessageLimit: 50,
     imageStrategy: 'latest-only',
     imageRecentCount: 3,
-    memoryExtractCount: 5,
-    memoryRefineEnabled: true,
-    memoryArchiveThreshold: 3.0,
-    memoryForgetThreshold: 0.1,
+    llmTtitle: false
 };

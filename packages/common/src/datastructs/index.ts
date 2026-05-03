@@ -1,7 +1,7 @@
 import { IAgentBuildMessageContext } from '@/interfaces/IWorkflowPromptContext.js';
 
 export * from '@/datastructs/tables/index.js';
-export * from '@/datastructs/ChannelMessageEventFactory.js';
+export * from '@/messages/ChannelMessageEventFactory.js';
 
 /**
  * 工具参数信息
