@@ -16,7 +16,6 @@ import { UserManager } from './managers/UserManager.js';
 import { initDefaultAdmin } from './start/initDefaultAdmin.js';
 import { tokenBlacklist } from './services/TokenBlacklist.js';
 import { IPowerClawConfig, powerClawConfigId } from '@xyxandwxx/common';
-import { CronTaskManager } from '@xyxandwxx/tasks';
 
 export async function startGateway() {
     const logger = standaloneService.get<ILogger>(loggerId);
@@ -38,8 +37,6 @@ export async function startGateway() {
         await (standaloneService.get(userManagerId) as UserManager).loadUsersToMemory();
         await initDefaultAdmin();
         logger?.info('[Gateway] Start tasks...');
-        await (standaloneService.get(tasksManagerId) as CronTaskManager).initialize();
-        logger?.info('[Gateway] All resources loaded successfully');
 
         // 初始化 token 黑名单持久化
         const config = standaloneService.get<IPowerClawConfig>(powerClawConfigId);
