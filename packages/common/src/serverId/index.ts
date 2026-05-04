@@ -4,7 +4,7 @@ import { IKnowledgeManager } from "@/interfaces/IKnowledge.js";
 import { ILogger } from "@/interfaces/ILogger.js";
 import { IUserManager } from "@/interfaces/IUser.js";
 import { IMessageChannel } from "@/interfaces/IMessageChannel.js";
-import { IAgentRuntime, ISessionRuntime } from "@/interfaces/IAgentRuntime.js";
+import { ISessionRuntime } from "@/interfaces/IAgentRuntime.js";
 import { IHandleCommandMessage } from "@/interfaces/IHandleCommandMessage.js";
 import { IModel } from "@/interfaces/IModel.js";
 import { IProcessEnvManager } from "@/interfaces/IProcessEnvManager.js";
@@ -16,10 +16,11 @@ import { IWorkflowPromptContextManager } from "@/interfaces/IWorkflowPromptConte
 import { createDecorator } from "@xyxandwxx/autofac";
 import { NodeManager } from "@xyxandwxx/node-manager";
 import { PythonVersionManager } from "@xyxandwxx/python-manager";
-import { IMessageOrientedMiddleware } from "@/interfaces/IMessageOrientedMiddleware";
-import { IAgentMemorySystem } from "@/interfaces/IAgentMemorySystem";
-import { IPageRouterManager } from "@/interfaces/IPageRouterManager";
+import { IMessageOrientedMiddleware } from "@/interfaces/IMessageOrientedMiddleware.js";
+import { IAgentMemorySystem } from "@/interfaces/IAgentMemorySystem.js";
+import { IPageRouterManager } from "@/interfaces/IPageRouterManager.js";
 import { ITaskManager } from "@/interfaces/ITaskManager.js";
+import { IMessageRunner } from "@/interfaces/IMessageRunner.js";
 
 export const loggerId = createDecorator<ILogger>('logger');
 export const skillManagerId = createDecorator<ISkillManager>('skillManager');
@@ -30,7 +31,6 @@ export const powerClawConfigId = createDecorator<IPowerClawConfig>('powerClawCon
 export const pythonManagerId = createDecorator<PythonVersionManager>('pythonVersionManager');
 
 export const workflowPromptContextManagerId = createDecorator<IWorkflowPromptContextManager>('workflowPromptContextManager');
-export const agentRuntimeId = createDecorator<IAgentRuntime>('agentRuntime');
 export const messageChannelId = createDecorator<IMessageChannel>('messageChannel');
 export const modelId = createDecorator<IModel>('model');
 export const commandMessageHandleId = createDecorator<IHandleCommandMessage>('commandMessageHandle');
@@ -46,3 +46,4 @@ export const agentMemorySystemId = createDecorator<IAgentMemorySystem>('agentMem
 export const sessionAgentRuntimeId = createDecorator<ISessionRuntime>('sessionAgentRuntime');
 export const pageRouterManagerId = createDecorator<IPageRouterManager>('pageRouterManager');
 export const tasksManagerId = createDecorator<ITaskManager>('tasksManager');
+export const messageRunnerId = createDecorator<IMessageRunner>('messageRunner');

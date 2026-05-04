@@ -3,7 +3,7 @@ import { IAgent } from "@/interfaces/IAgent.js";
 import { ISessionRuntime } from "@/interfaces/IAgentRuntime.js";
 import { IAgentBuildMessageContext } from "@/interfaces/IWorkflowPromptContext.js";
 import { IWorkflowStack } from "@/messages/WorkflowMessage.js";
-import { agentRuntimeId, sessionRuntimeId } from "@/serverId/index.js";
+import { sessionRuntimeId } from "@/serverId/index.js";
 import { standaloneService } from "@xyxandwxx/autofac";
 
 
