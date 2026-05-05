@@ -39,9 +39,10 @@ export interface ISessionRuntime {
     /**
      * 运行智能体
      * @param stacks 工作流栈数组
+     * @param stack 当前执行的堆栈
      * @param agentContext 智能体上下文
      */
-    runAgent(stacks : IWorkflowStack[], agentContext : IAgentBuildMessageContext) : Promise<string>;
+    runAgent(stacks : IWorkflowStack[], stack : IWorkflowStack, agentContext : IAgentBuildMessageContext) : Promise<string>;
 
     /**
      * 终止消息引擎

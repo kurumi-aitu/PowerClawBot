@@ -1,12 +1,13 @@
 import { fakeAgentToAsk, IAgentBuildMessageContext, IPowerClawConfig, MessageSession, truncateText } from "@xyxandwxx/common";
 import { SessionRuntime } from "../SessionRuntime.js";
+import { Runner } from "../Runner.js";
 
 
 /**
  * 创建标题
  * @param userMessage 用户消息
  */
-async function createTitleByLLM(sessionRuntime: SessionRuntime,userMessage : string, agentContext : IAgentBuildMessageContext) : Promise<string> {
+async function createTitleByLLM(sessionRuntime: Runner,userMessage : string, agentContext : IAgentBuildMessageContext) : Promise<string> {
     try {
         sessionRuntime.logger.debug(`[SessionRuntime] 开始创建标题，用户消息: ${truncateText(userMessage, 50)}`);
         const title = await fakeAgentToAsk(
@@ -33,7 +34,7 @@ async function createTitleByLLM(sessionRuntime: SessionRuntime,userMessage : str
  * @returns 标题
  * 消息会话
  */
-export async function createTitleHandle(sessionRuntime: SessionRuntime, message: MessageSession, agentContext : IAgentBuildMessageContext): Promise<string> {
+export async function createTitleHandle(sessionRuntime: Runner, message: MessageSession, agentContext : IAgentBuildMessageContext): Promise<string> {
     const config : IPowerClawConfig = sessionRuntime.config;
     if(config.chatSettings.llmTtitle) {
         return await createTitleByLLM(sessionRuntime, message.newMessage, agentContext);

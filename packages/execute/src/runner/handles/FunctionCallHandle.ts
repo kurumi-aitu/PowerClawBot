@@ -1,5 +1,6 @@
 import { AssistantMessage, CallFunction, ChannelMessageType, IAgentBuildMessageContext, ToolResultMessage, truncateValue } from "@xyxandwxx/common";
 import { SessionRuntime } from "../SessionRuntime.js";
+import { Runner } from "../Runner.js";
 
 
 /**
@@ -9,7 +10,7 @@ import { SessionRuntime } from "../SessionRuntime.js";
  * @param toolCall 工具调用
  */
 async function callFunction(
-    sessionRuntime : SessionRuntime,
+    sessionRuntime : Runner,
     agentContext: IAgentBuildMessageContext,
     toolCall: CallFunction
 ) {
@@ -19,7 +20,7 @@ async function callFunction(
 
         // 推送"调用前"事件
         await sessionRuntime.messageMiddleware?.sendMessageEvent<ChannelMessageType.ToolCallBefore>(
-            sessionRuntime.sessionId!,
+            sessionRuntime.context.sessionId!,
             ChannelMessageType.ToolCallBefore,
             {
                 toolName: toolCall.name,
@@ -36,7 +37,7 @@ async function callFunction(
 
         // 推送"成功"事件
         await sessionRuntime.messageMiddleware?.sendMessageEvent<ChannelMessageType.ToolCallSuccess>(
-            sessionRuntime.sessionId!,
+            sessionRuntime.context.sessionId!,
             ChannelMessageType.ToolCallSuccess,
             {
                 toolName: toolCall.name,
@@ -55,7 +56,7 @@ async function callFunction(
 
         // 推送"失败"事件
         await sessionRuntime.messageMiddleware?.sendMessageEvent<ChannelMessageType.ToolCallFailed>(
-            sessionRuntime.sessionId!,
+            sessionRuntime.context.sessionId!,
             ChannelMessageType.ToolCallFailed,
             {
                 toolName: toolCall.name,
@@ -82,7 +83,7 @@ async function callFunction(
  * @returns 是否有工具调用
  */
 export async function callFunctions(
-    sessionRuntime : SessionRuntime,
+    sessionRuntime : Runner,
     agentContext: IAgentBuildMessageContext,
     assistant: AssistantMessage
 ): Promise<boolean> {

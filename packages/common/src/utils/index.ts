@@ -45,7 +45,7 @@ export async function fakeAgentToAsk(prompt : string, question : string, context
         isStart: false
     }];
 
-    return await agentRuntime.runAgent(fakeStack, filterContext);
+    return await agentRuntime.runAgent(fakeStack, fakeStack[0], filterContext);
 }
 
 

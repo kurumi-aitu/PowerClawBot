@@ -1,5 +1,5 @@
 import { MessageSession } from "@/messages/MessageSession.js";
-import { IUserWorkflowSessionContext } from "./IWorkflowPromptContext.js";
+import { IAgentBuildMessageContext, IUserWorkflowSessionContext } from "./IWorkflowPromptContext.js";
 import { WorkflowContextHistoryHeader } from "@/datastructs/index.js";
 
 /**
@@ -21,6 +21,12 @@ export interface IWorkflowPromptContextManager {
      * 保存上下文
      */
     saveContext(context: IUserWorkflowSessionContext): Promise<void>;
+
+    /**
+     * 保存智能体上下文
+     * @param agentContext 智能体上下文 ，包含智能体名称、类型、堆栈等信息
+     */
+    saveAgentContext(agentContext: IAgentBuildMessageContext): Promise<void>;
 
     /**
      * 获取用户的最新会话 ID

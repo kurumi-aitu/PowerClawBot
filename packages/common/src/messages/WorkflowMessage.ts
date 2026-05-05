@@ -67,6 +67,8 @@ export interface WorkflowActionMessageDataType {
 }
 
 
+
+
 /**
  * 当前工作流堆栈,记录在这个执行堆栈中，是哪个智能体正在哪个消息中执行哪个工具函数
  */
@@ -93,4 +95,33 @@ export interface IWorkflowStack {
      */
     isStart: boolean;
 }
+
+/**
+ * 创建工作流堆栈消息
+ * @param index 堆栈序号
+ * @param action 动作
+ * @param message 消息
+ * @returns 
+ */
+export function createWorkflowStackMessage<T extends WorkflowAction>(index : number, action: T, message: WorkflowActionMessageDataType[T]) {
+    return {
+        index,
+        action,
+        message,
+        isStart: false
+    }
+}
+
+/**
+ * 添加工作流堆栈消息
+ * @param stacks 工作流堆栈数组
+ * @param action 动作
+ * @param message 消息
+ */
+export function pushToWorkflowStackMessage<T extends WorkflowAction>(stacks : IWorkflowStack[], 
+    action: T, message: WorkflowActionMessageDataType[T]) {
+    stacks.push(createWorkflowStackMessage(stacks.length, action, message));
+}   
+
+
 

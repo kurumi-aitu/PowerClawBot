@@ -1,5 +1,5 @@
 import { BaseMessage, TokensUsage, ToolResultMessage } from "@/messages/message.js";
-import { AgentOrGroupSessionMessage, IIssueBoardSessionMessage, MessageRunChannelType, MessageSession, RunAgentType } from "@/messages/MessageSession.js";
+import { AgentOrGroupSessionMessage, IIssueBoardSessionMessage, IssureBoardStack, MessageRunChannelType, MessageSession, RunAgentInfo, RunAgentType } from "@/messages/MessageSession.js";
 import { IAgent } from "./IAgent.js";
 import { ISkill } from "./ISkill.js";
 import { IMessageChannel } from "./IMessageChannel.js";
@@ -234,8 +234,10 @@ export interface IUserWorkflowSessionContext {
 
     /**
      * 任务看板执行堆栈
+     * <string, X> string 表示任务看板ID
+     * X : Record<string, IssureBoardStack[]> 其中 string 表示智能体订阅的名称，IssureBoardStack[] 表示这个智能体或组在这个看板中执行的堆栈
      */
-    issureBoardExecuteStack: Record<string, IWorkflowStack[]>;
+    issureBoardExecuteStack: Record<string, IssureBoardStack[]>;
 
     /**
      * 运行智能体或群智能体消息队列
