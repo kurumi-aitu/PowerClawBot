@@ -76,6 +76,15 @@ export interface IMessageBusManager {
      * @param agentInfo 智能体信息
      */
     subscribeToIssueBoard(issueBoardId: string, agentInfo: RunAgentInfo): Promise<void>;
+
+    /**
+     * 启动消息管线
+     */
+    startMessageBus(): Promise<void>;
+    /**
+     * 停止消息管线
+     */
+    stopMessageBus(): Promise<void>;
 }
 
 
