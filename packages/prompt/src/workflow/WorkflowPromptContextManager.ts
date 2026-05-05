@@ -14,6 +14,9 @@ import { ContextCache } from './ContextCache.js';
 
 
 export class WorkflowPromptContextManager implements IWorkflowPromptContextManager {
+    saveAgentContext(agentContext: IAgentBuildMessageContext): Promise<void> {
+        throw new Error('Method not implemented.');
+    }
 
     /**
      * 配置
@@ -220,16 +223,22 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             agentNames: agentNames,
             workspaceDir: context.workspaceDir,
             startTime: context.startTime,
-            endTime: context.endTime,
             tokens: context.tokens || 0,
             title: context.title, // 保存标题
             username: context.username, // 保存用户名
-            // 保存执行堆栈
-            stack: context.stack || [],
-            agentGroups: context.agentGroups || []
+            agentGroups: context.agentGroups || [],
+            // 保存问题看板相关数据
+            issureBoardExecuteStack: context.issureBoardExecuteStack || {},
+            issureBoardMessageQueue: context.issureBoardMessageQueue || {},
+            issureBoards: context.issureBoards || [],
+            // 保存运行智能体或群智能体相关数据
+            runAgentOrGroupMessageQueue: context.runAgentOrGroupMessageQueue || {},
+            runAgentOrGroupMessageStack: context.runAgentOrGroupMessageStack || [],
+            // 保存模型使用情况
+            usedModels: context.usedModels ? Object.fromEntries(context.usedModels) : {},
         };
 
-        this.logger?.debug(`[WorkflowPromptContextManager] 保存主上下文数据，智能体数量: ${agentNames.length}, 堆栈深度: ${contextData.stack.length}`);
+        this.logger?.debug(`[WorkflowPromptContextManager] 保存主上下文数据，智能体数量: ${agentNames.length}`);
         // 保存主上下文
         fs.writeFileSync(contextFile, JSON.stringify(contextData, null, 2), 'utf8');
 
@@ -263,7 +272,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
         }
 
         // 更新缓存
-        const sessionId = context.session?.sessionId || '';
+        const sessionId = context.sessionId;
         const username = this.extractUsernameFromSessionId(sessionId);
         this.contextCache.set(sessionId, context, username);
         this.logger?.debug(`[WorkflowPromptContextManager] 缓存已更新`);
