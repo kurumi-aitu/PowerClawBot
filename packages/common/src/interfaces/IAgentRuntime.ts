@@ -16,6 +16,10 @@ export interface ISessionRuntime {
      * 会话 ID
      */
     sessionId?: string;
+    /**
+     * 用户名称
+     */
+    username?: string;
 
     /**
      * 工作流上下文
@@ -44,7 +48,20 @@ export interface ISessionRuntime {
      */
     terminate() : Promise<void>;
 
+    /**
+     * 运行会话服务
+     */
+    runSession() : Promise<void>;
+    /**
+     * 终止会话服务
+     */
+    stopSession() : Promise<void>;
 
+    /**
+     * 追加消息到会话
+     * @param message 要追加的消息
+     */
+    run(message : MessageSession) : Promise<void>;
 }
 
 

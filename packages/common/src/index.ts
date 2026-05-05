@@ -20,6 +20,7 @@ export * from './interfaces/IAgentSystemEventHooker.js';
 export * from './interfaces/IMessageOrientedMiddleware.js';
 export * from './interfaces/ITaskManager.js';
 export * from './interfaces/IMessageRunner.js';
+export * from './interfaces/IMessageBus.js';
 
 
 export * from './mate/IKnowledgeMate.js';

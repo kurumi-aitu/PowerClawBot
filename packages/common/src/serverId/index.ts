@@ -21,6 +21,7 @@ import { IAgentMemorySystem } from "@/interfaces/IAgentMemorySystem.js";
 import { IPageRouterManager } from "@/interfaces/IPageRouterManager.js";
 import { ITaskManager } from "@/interfaces/ITaskManager.js";
 import { IMessageRunner } from "@/interfaces/IMessageRunner.js";
+import { IMessageBusManager } from "@/interfaces/IMessageBus.js";
 
 export const loggerId = createDecorator<ILogger>('logger');
 export const skillManagerId = createDecorator<ISkillManager>('skillManager');
@@ -47,3 +48,4 @@ export const sessionAgentRuntimeId = createDecorator<ISessionRuntime>('sessionAg
 export const pageRouterManagerId = createDecorator<IPageRouterManager>('pageRouterManager');
 export const tasksManagerId = createDecorator<ITaskManager>('tasksManager');
 export const messageRunnerId = createDecorator<IMessageRunner>('messageRunner');
+export const messageBusId = createDecorator<IMessageBusManager>('messageBusManager');
