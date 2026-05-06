@@ -1,12 +1,12 @@
+import { IUserWorkflowSessionContext } from '@xyxandwxx/common';
 import { LRUCache } from 'lru-cache';
-import { IWorkflowPromptContext } from '@xyxandwxx/common';
 
 /**
  * 缓存的上下文数据结构
  */
 interface CachedContext {
     /** 工作流上下文对象 */
-    context: IWorkflowPromptContext;
+    context: IUserWorkflowSessionContext;
     /** 所属用户名 */
     username: string;
     /** 最后访问时间 */
@@ -47,7 +47,7 @@ export class ContextCache {
      * @param sessionId 会话 ID
      * @returns 上下文对象，如果不存在则返回 undefined
      */
-    get(sessionId: string): IWorkflowPromptContext | undefined {
+    get(sessionId: string): IUserWorkflowSessionContext | undefined {
         const cached = this.cache.get(sessionId);
         if (cached) {
             cached.lastAccessTime = Date.now();
@@ -62,7 +62,7 @@ export class ContextCache {
      * @param context 上下文对象
      * @param username 用户名
      */
-    set(sessionId: string, context: IWorkflowPromptContext, username: string): void {
+    set(sessionId: string, context: IUserWorkflowSessionContext, username: string): void {
         const cached: CachedContext = {
             context,
             username,

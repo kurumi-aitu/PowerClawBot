@@ -21,7 +21,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
         }
 
         const agentName = agentContext.agent.name;
-        const sessionId = agentContext.userSessionContext?.sessionId || agentContext.session?.sessionId;
+        const sessionId = agentContext.userSessionContext?.sessionId;
         if (!sessionId) {
             this.logger?.warn(`[WorkflowPromptContextManager] 保存智能体上下文失败：sessionId 为空，智能体: ${agentName}`);
             return;
@@ -38,7 +38,6 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             messages: agentContext.messages,
             tokens: agentContext.tokens || 0,
             startTime: agentContext.startTime,
-            endTime: agentContext.endTime,
             workspaceDir: agentContext.workspaceDir,
             skillName: agentContext.skill ? agentContext.skill.name : null,
             tokensUsage: agentContext.tokensUsage || null,
@@ -185,7 +184,6 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
                     agentContext.messages = agentData.messages || [];
                     agentContext.tokens = agentData.tokens;
                     agentContext.startTime = agentData.startTime;
-                    agentContext.endTime = agentData.endTime;
                     agentContext.workspaceDir = agentData.workspaceDir;
                     agentContext.tokensUsage = agentData.tokensUsage || undefined;
 
@@ -291,7 +289,6 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
                 messages: agentContext.messages,
                 tokens: agentContext.tokens || 0,
                 startTime: agentContext.startTime,
-                endTime: agentContext.endTime,
                 workspaceDir: agentContext.workspaceDir,
                 skillName: agentContext.skill ? agentContext.skill.name : null,
                 tokensUsage: agentContext.tokensUsage || null,

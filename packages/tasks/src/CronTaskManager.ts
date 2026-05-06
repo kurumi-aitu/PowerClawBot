@@ -1,6 +1,6 @@
 
 import { autoWired } from "@xyxandwxx/autofac";
-import { agentRuntimeId, IAgentRuntime, IPowerClawConfig, ITask, ITaskManager, IWorkflowPromptContextManager, MessageFromChannelType, MessageRunChannelType, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
+import { AgentOrGroupSessionMessage, IMessageRunner, IPowerClawConfig, ITask, ITaskManager, IWorkflowPromptContextManager, MessageFromChannelType, MessageRunChannelType, messageRunnerId, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
 import cron, { ScheduledTask } from "node-cron";
 import { v4 as uuidv4 } from 'uuid';
 import * as fs from 'fs';
@@ -14,11 +14,6 @@ import { CronExpressionParser } from 'cron-parser';
  */
 export class CronTaskManager implements ITaskManager {
     /**
-     * 智能体运行时
-     */
-    @autoWired(agentRuntimeId)
-    private agentRuntime?: IAgentRuntime;
-    /**
      * 全局配置
      */
     @autoWired(powerClawConfigId)
@@ -29,6 +24,11 @@ export class CronTaskManager implements ITaskManager {
      */
     @autoWired(workflowPromptContextManagerId)
     private workContextManager? : IWorkflowPromptContextManager;
+    /**
+     * 消息运行器
+     */
+    @autoWired(messageRunnerId)
+    private messageRunner?: IMessageRunner;
 
     /**
      * 任务存储 Map (taskId -> ITask)
@@ -260,8 +260,8 @@ export class CronTaskManager implements ITaskManager {
         try {
             console.log(`[CronTaskManager] Executing task: ${task.name} (${task.id})${task.once ? ' [ONCE]' : ''}`);
 
-            if (!this.agentRuntime) {
-                throw new Error("Agent runtime is not initialized");
+            if (!this.messageRunner) {
+                throw new Error("Message runner is not initialized");
             }
 
             if (!this.workContextManager) {
@@ -280,14 +280,15 @@ export class CronTaskManager implements ITaskManager {
             }
 
             // 构造消息会话
-            const messageSession = {
+            const messageSession : AgentOrGroupSessionMessage = {
                 sessionId: sessionId,
                 newMessage: task.content,
                 documents: [],
                 from: MessageFromChannelType.Tasks,
-                runMessageAsType: MessageRunChannelType.ToAgentOrGroup,
+                runMessageAsType: MessageRunChannelType.runAgentOrGroup,
                 messageId: uuidv4(),
-                runAgent: task.runAgentInfo,
+                runAgentInfo: task.runAgentInfo,
+                createTime: Date.now(),
                 user: {
                     id: uuidv4(),
                     username: task.username,
@@ -299,8 +300,8 @@ export class CronTaskManager implements ITaskManager {
                 }
             };
 
-            // 使用智能体运行时执行任务
-            await this.agentRuntime.run(messageSession);
+            // 使用消息运行器执行任务
+            await this.messageRunner.runSessionMessage(messageSession);
 
             console.log(`[CronTaskManager] Task ${task.id} executed successfully`);
 
