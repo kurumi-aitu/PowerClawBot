@@ -17,7 +17,7 @@ function resolvePath(context: ToolCallContext, inputPath: string): string {
     }
 
     // 获取工作空间目录
-    const workspaceDir = context.context?.workflowPromptContext?.workspaceDir;
+    const workspaceDir = context.context?.userSessionContext?.workspaceDir;
 
     // 如果存在工作空间目录，则拼接；否则使用当前工作目录
     if (workspaceDir) {

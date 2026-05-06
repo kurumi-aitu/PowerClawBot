@@ -67,7 +67,7 @@ export class CronTaskToolLibrary implements IToolsLibrary {
                     const cronExpression = args["cron"];
 
                     // 获取用户名
-                    const username = context.context?.workflowPromptContext?.session?.user.username;
+                    const username = context.context?.userSessionContext?.username;
                     if (!username) {
                         return { success: false, message: "无法获取用户信息" };
                     }
@@ -81,7 +81,7 @@ export class CronTaskToolLibrary implements IToolsLibrary {
                     }
 
                     // 获取智能体信息
-                    const agentName = context.context!.workflowPromptContext!.session!.runAgent!.name;
+                    const agentName = context.stacks[0].message.agent;
 
                     // 构造任务对象
                     const task: ITask = {
@@ -128,13 +128,13 @@ export class CronTaskToolLibrary implements IToolsLibrary {
                     }
 
                     // 获取用户名
-                    const username = context.context?.workflowPromptContext?.session?.user.username;
+                    const username = context.context?.userSessionContext?.username;
                     if (!username) {
                         return { success: false, message: "无法获取用户信息" };
                     }
 
                     // 获取所有任务
-                    const userTasks = this.taskManager.getTasks(context.context.workflowPromptContext?.username!);
+                    const userTasks = this.taskManager.getTasks(username);
 
                     return {
                         success: true,
@@ -166,7 +166,7 @@ export class CronTaskToolLibrary implements IToolsLibrary {
                 async (context: ToolCallContext, args: Record<string, any>) => {
                     const taskName = args["taskName"];
 
-                    const task = this.taskManager.findTasksByName(context.context.workflowPromptContext?.username!, taskName, true)[0];
+                    const task = this.taskManager.findTasksByName(context.context.userSessionContext?.username!, taskName, true)[0];
 
                     if (!task) {
                         return {
@@ -215,7 +215,7 @@ export class CronTaskToolLibrary implements IToolsLibrary {
                     const queryTaskName = args["queryTaskName"];
 
                     // 获取现有任务
-                    const existingTask = this.taskManager.findTasksByName(context.context.workflowPromptContext?.username!, queryTaskName, true)[0];
+                    const existingTask = this.taskManager.findTasksByName(context.context.userSessionContext?.username!, queryTaskName, true)[0];
 
                     if (!existingTask) {
                         return {
@@ -225,7 +225,7 @@ export class CronTaskToolLibrary implements IToolsLibrary {
                     }
 
                     // 验证任务所有权
-                    const username = context.context?.workflowPromptContext?.session?.user.username;
+                    const username = context.context?.userSessionContext?.username;
                     if (existingTask.username !== username) {
                         return {
                             success: false,
@@ -243,7 +243,7 @@ export class CronTaskToolLibrary implements IToolsLibrary {
                     };
 
                     // 更新任务
-                    await this.taskManager.updateTask(context.context.workflowPromptContext?.username!, updatedTask);
+                    await this.taskManager.updateTask(username!, updatedTask);
 
                     return {
                         success: true,
@@ -271,7 +271,7 @@ export class CronTaskToolLibrary implements IToolsLibrary {
                     const queryTaskName = args["queryTaskName"];
 
                     // 获取任务
-                    const task = this.taskManager.findTasksByName(context.context.workflowPromptContext?.username!, queryTaskName, true)[0];
+                    const task = this.taskManager.findTasksByName(context.context.userSessionContext?.username!, queryTaskName, true)[0];
 
                     if (!task) {
                         return {
@@ -281,7 +281,7 @@ export class CronTaskToolLibrary implements IToolsLibrary {
                     }
 
                     // 验证任务所有权
-                    const username = context.context?.workflowPromptContext?.session?.user.username;
+                    const username = context.context?.userSessionContext?.username;
                     if (task.username !== username) {
                         return {
                             success: false,
@@ -290,7 +290,7 @@ export class CronTaskToolLibrary implements IToolsLibrary {
                     }
 
                     // 删除任务
-                    await this.taskManager.deleteTask(context.context.workflowPromptContext?.username!, task.id);
+                    await this.taskManager.deleteTask(username!, task.id);
 
                     return {
                         success: true,
@@ -315,7 +315,7 @@ export class CronTaskToolLibrary implements IToolsLibrary {
                     const enabled = args["enabled"];
 
                     // 获取现有任务
-                    const existingTask = this.taskManager.findTasksByName(context.context.workflowPromptContext?.username!, queryTaskName, true)[0];
+                    const existingTask = this.taskManager.findTasksByName(context.context.userSessionContext?.username!, queryTaskName, true)[0];
 
                     if (!existingTask) {
                         return {
@@ -325,7 +325,7 @@ export class CronTaskToolLibrary implements IToolsLibrary {
                     }
 
                     // 验证任务所有权
-                    const username = context.context?.workflowPromptContext?.session?.user.username;
+                    const username = context.context?.userSessionContext?.username;
                     if (existingTask.username !== username) {
                         return {
                             success: false,
@@ -339,7 +339,7 @@ export class CronTaskToolLibrary implements IToolsLibrary {
                         isEnabled: enabled
                     };
 
-                    await this.taskManager.updateTask(context.context.workflowPromptContext?.username!, updatedTask);
+                    await this.taskManager.updateTask(username!, updatedTask);
 
                     return {
                         success: true,
@@ -366,7 +366,7 @@ export class CronTaskToolLibrary implements IToolsLibrary {
                     }
 
                     // 获取用户名
-                    const username = context.context?.workflowPromptContext?.username!;
+                    const username = context.context?.userSessionContext?.username!;
                     if (!username) {
                         return { success: false, message: "无法获取用户信息" };
                     }
@@ -375,7 +375,7 @@ export class CronTaskToolLibrary implements IToolsLibrary {
                     const exact = args["exact"] || false;
 
                     // 搜索任务
-                    const tasks = this.taskManager.findTasksByName(context.context.workflowPromptContext?.username!, keyword, exact);
+                    const tasks = this.taskManager.findTasksByName(username!, keyword, exact);
 
                     return {
                         success: true,

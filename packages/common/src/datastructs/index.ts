@@ -1,4 +1,5 @@
 import { IAgentBuildMessageContext } from '@/interfaces/IWorkflowPromptContext.js';
+import { IWorkflowStack } from '@/messages/WorkflowMessage';
 
 export * from '@/datastructs/tables/index.js';
 export * from '@/messages/ChannelMessageEventFactory.js';
@@ -102,6 +103,10 @@ export interface ToolCallContext {
      * 调用工具的执行上下文
      */
     context : IAgentBuildMessageContext;
+    /**
+     * 执行堆栈
+     */
+    stacks: IWorkflowStack[];
 }
 
 

@@ -417,12 +417,12 @@ ${memories}
     }
 
     async rememory(userMessage: string, context?: IAgentBuildMessageContext): Promise<string | undefined> {
-        if (!context?.workflowPromptContext?.username) {
+        if (!context?.userSessionContext?.username) {
             this.logger?.warn('无法获取用户名，跳过记忆检索');
             return undefined;
         }
 
-        const username = context.workflowPromptContext.username;
+        const username = context.userSessionContext.username;
         const memories: string[] = [];
 
         // 1. 读取用户偏好记忆
@@ -472,12 +472,12 @@ ${memories}
     }
 
     async archiveMemory(context: IAgentBuildMessageContext): Promise<void> {
-        if (!context?.workflowPromptContext?.username) {
+        if (!context?.userSessionContext?.username) {
             this.logger?.warn('无法获取用户名，跳过记忆归档');
             return;
         }
 
-        const username = context.workflowPromptContext.username;
+        const username = context.userSessionContext.username;
 
         try {
             // 尝试触发上下文压缩
@@ -721,12 +721,12 @@ ${JSON.stringify(storage, null, 2)}
 
     async saveFactMemory(name: string, describe: string, fact: string, context?: IAgentBuildMessageContext): Promise<void> {
         // 从 context 获取用户名
-        if (!context?.workflowPromptContext?.username) {
+        if (!context?.userSessionContext?.username) {
             this.logger?.warn('无法获取用户名，跳过事实记忆保存');
             return;
         }
 
-        const username = context.workflowPromptContext.username;
+        const username = context.userSessionContext.username;
 
         try {
             // 检查是否存在相似的记忆（去重）

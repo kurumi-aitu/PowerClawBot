@@ -31,9 +31,9 @@ export async function buildSystemPrompt(agentContext : IAgentBuildMessageContext
     let prompt = `
 # 关键信息
 - **系统平台**:${config.systemRuntimeInfo?.platform || 'N/A'}
-- **默认用户工作目录**:${agentContext.workflowPromptContext!.workspaceDir}
-- **用户默认昵称**:${agentContext.workflowPromptContext?.username || ''}
-- **当前会话ID**:${agentContext.workflowPromptContext?.session?.sessionId || ''}
+- **默认用户工作目录**:${agentContext.userSessionContext!.workspaceDir}
+- **用户默认昵称**:${agentContext.userSessionContext?.username || ''}
+- **当前会话ID**:${agentContext.userSessionContext?.sessionId || ''}
 
 # 笔记工具
 - 根据角色定义随时记录适当的内容到笔记中使用工具 -\`saveNoteBook\`.

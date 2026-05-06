@@ -1,7 +1,12 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { AgentUseModel, BaseMessage, CallUsage, ErrorMessage, IAgent, IAgentBuildMessageContext, ILogger, IMessageChannel, ISkill, IToolsManager, IWorkflowPromptContext, loggerId, MessageRole, MessageSession, OptionMessage, TokensUsage, toolsManagerId, UseModelContext, 
+import { AgentUseModel, BaseMessage, CallUsage, ErrorMessage, IAgent, IAgentBuildMessageContext, ILogger, IMessageChannel, ISkill, IToolsManager, 
+    loggerId, MessageRole, MessageSession, OptionMessage, TokensUsage, toolsManagerId, UseModelContext, 
     IPowerClawConfig, powerClawConfigId, ToolResultMessage, 
-    TimerMessage} from "@xyxandwxx/common";
+    TimerMessage,
+    IUserWorkflowSessionContext,
+    IAgentManager,
+    agentManagerId,
+    IWorkflowStack} from "@xyxandwxx/common";
 import path from "path";
 import fs from "fs";
 
@@ -75,9 +80,9 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
     public skill?: ISkill;
 
     /**
-     * 工作流提示上下文
+     * 用户会话上下文
      */
-    public workflowPromptContext?: IWorkflowPromptContext;
+    public userSessionContext?: IUserWorkflowSessionContext;
 
     /**
      * 工具调用统计
@@ -106,6 +111,11 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
      */
     @autoWired(powerClawConfigId)
     private config: IPowerClawConfig | undefined;
+    /**
+     * 智能体管理器
+     */
+    @autoWired(agentManagerId)
+    private agentManager?: IAgentManager;
 
     /**
      * 最大记忆数量
@@ -174,21 +184,21 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
      * @param args 参数
      * @returns 工具执行结果
      */
-    async callTool(toolName: string, toolCallId: string, args: Record<string, any>): Promise<string> {
+    async callTool(stacks: IWorkflowStack[], toolName: string, toolCallId: string, args: Record<string, any>): Promise<string> {
         const tools = await this.toolsManager!.getTools(this.agent!);
         if(!tools) {
             throw new Error(`未找到工具 : ${toolName}`);
         }
         // 首先在 agent 的工具中查找
         let agentTool = tools.find(tool => tool.name === toolName);
-        // 如果 agent 中没有，尝试从 workflowPromptContext 获取
-        if (!agentTool && this.workflowPromptContext) {
-            const workflowTools = this.workflowPromptContext.getTools();
-            agentTool = workflowTools.find(t => t.name === toolName);
-        }
 
         if(agentTool) {
-            const res = await agentTool.execute({toolName: toolName, toolCallId: toolCallId, context: this}, args);
+            const res = await agentTool.execute({
+                toolName: toolName, 
+                toolCallId: toolCallId, 
+                context: this,
+                stacks: stacks,
+            }, args);
             // 将结果转换为字符串
             let resultText: string;
             if(res === undefined || res == null) {
@@ -294,7 +304,7 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
         newContext.workspaceDir = this.workspaceDir;
         newContext.messageChannel = this.messageChannel;
         newContext.skill = this.skill;
-        newContext.workflowPromptContext = this.workflowPromptContext;
+        newContext.userSessionContext = this.userSessionContext;
         newContext.toolUsage = this.toolUsage;
         newContext.skillUsage = this.skillUsage;
 
@@ -310,7 +320,7 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
         newContext.session = this.session;
         newContext.useModels = this.useModels;
         newContext.workspaceDir = this.workspaceDir;
-        newContext.workflowPromptContext = this.workflowPromptContext;
+        newContext.userSessionContext = this.userSessionContext;
         newContext.toolUsage = this.toolUsage;
         newContext.skillUsage = this.skillUsage;
         return newContext;

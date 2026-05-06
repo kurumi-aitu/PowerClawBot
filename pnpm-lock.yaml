@@ -658,7 +658,13 @@ importers:
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
+      uuid:
+        specifier: ^9.0.1
+        version: 9.0.1
     devDependencies:
+      '@types/uuid':
+        specifier: ^9.0.0
+        version: 9.0.8
       tsc-alias:
         specifier: ^1.8.15
         version: 1.8.16

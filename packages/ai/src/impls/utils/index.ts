@@ -1,4 +1,4 @@
-import { agentRuntimeId, fakeAgentToAsk, IAgent, IAgentBuildMessageContext, IAgentRuntime, ILogger } from "@xyxandwxx/common";
+import { fakeAgentToAsk, IAgent, IAgentBuildMessageContext, ILogger } from "@xyxandwxx/common";
 
 /**
  * 使用大模型重新生成查询语句

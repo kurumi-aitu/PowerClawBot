@@ -1,7 +1,7 @@
 import { Client, type ClientOptions } from '@modelcontextprotocol/sdk/client/index.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { MCPClient, MCPTool, MCPResource, MCPResourceContent } from './types.js';
-import { IAgentBuildMessageContext, ITools, IToolsLibrary, IWorkflowPromptContext, MCPClientConfig, MCPTransportType, ToolCallContext, ToolsLibraryType } from '@xyxandwxx/common';
+import { ITools, MCPClientConfig, MCPTransportType, ToolCallContext, ToolsLibraryType } from '@xyxandwxx/common';
 
 export abstract class BaseMCPClient implements MCPClient {
     public config: MCPClientConfig;

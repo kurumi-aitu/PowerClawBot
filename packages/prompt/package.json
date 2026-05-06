@@ -12,14 +12,16 @@
   "license": "ISC",
   "packageManager": "pnpm@10.31.0",
   "devDependencies": {
+    "@types/uuid": "^9.0.0",
     "tsc-alias": "^1.8.15",
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@xyxandwxx/common": "workspace:*",
     "@xyxandwxx/autofac": "latest",
+    "@xyxandwxx/common": "workspace:*",
+    "lru-cache": "^10.0.0",
     "reflect-metadata": "^0.2.2",
-    "lru-cache": "^10.0.0"
+    "uuid": "^9.0.1"
   },
   "type": "module"
 }

@@ -2,7 +2,6 @@ import { BaseMessage, TokensUsage, ToolResultMessage } from "@/messages/message.
 import { AgentOrGroupSessionMessage, IIssueBoardSessionMessage, IssureBoardStack, MessageRunChannelType, MessageSession, RunAgentInfo, RunAgentType } from "@/messages/MessageSession.js";
 import { IAgent } from "./IAgent.js";
 import { ISkill } from "./ISkill.js";
-import { IMessageChannel } from "./IMessageChannel.js";
 import { ITools } from "./ITools.js";
 import { AgentUseModel, CallUsage } from "@/datastructs/index.js";
 import { WorkflowAction, WorkflowState } from "@/enums/index.js";
@@ -67,16 +66,6 @@ export interface IAgentBuildMessageContext {
     startTime?: number;
 
     /**
-     * 结束时间
-     */
-    endTime?: number;
-
-    /**
-     * 会话
-     */
-    session?: MessageSession;
-
-    /**
      * 工作空间目录
      */
     workspaceDir?: string;
@@ -113,12 +102,13 @@ export interface IAgentBuildMessageContext {
 
     /**
      * 调用工具
+     * @param stacks 执行栈
      * @param toolName 工具名称
      * @param toolCallId 工具调用ID
      * @param args 参数
      * @returns 工具执行结果
      */
-    callTool(toolName: string, toolCallId: string, args: Record<string, any>): Promise<string>;
+    callTool(stacks: IWorkflowStack[], toolName: string, toolCallId: string, args: Record<string, any>): Promise<string>;
 
     /**
      * 创建一个上下文，继承当前所有的状态

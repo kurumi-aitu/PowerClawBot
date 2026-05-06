@@ -1,4 +1,5 @@
-import { agentManagerId, ChannelMessageType, IAgentManager, IAgentMemorySystem, agentMemorySystemId, IKnowledgeManager, IMessageOrientedMiddleware, IParamInfo, ISkillManager, IToolsManager, IWorkflowPromptContext, knowledgeManagerId, messageMiddlewareId, IPowerClawConfig, powerClawConfigId, skillManagerId, ToolResultMessage } from "@xyxandwxx/common";
+import { agentManagerId, ChannelMessageType, IAgentManager, IAgentMemorySystem, agentMemorySystemId, IKnowledgeManager, IMessageOrientedMiddleware, IParamInfo, ISkillManager, IToolsManager, 
+    knowledgeManagerId, messageMiddlewareId, IPowerClawConfig, powerClawConfigId, skillManagerId, ToolResultMessage } from "@xyxandwxx/common";
 import { autoWired, paramInject } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@xyxandwxx/common";
 import { IModel } from "@xyxandwxx/common";

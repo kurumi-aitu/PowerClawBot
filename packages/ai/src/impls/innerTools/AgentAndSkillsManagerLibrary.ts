@@ -1,9 +1,10 @@
 import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext,
-    ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager,
+    ISkillManager, IAgentManager, IKnowledgeManager,
     IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger, ToolCallContext,
     fakeAgentToAsk, WorkflowAction, 
     IAgentMemorySystem,
     ToolsLibraryType,
+    pushToWorkflowStackMessage,
     } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -131,13 +132,14 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     if (!agent) {
                         throw new Error(`智能体 ${agentName} 不存在`);
                     }
-                    await context.context.workflowPromptContext?.pushAgentActionStack(WorkflowAction.runAgent, {
+                    // await context.stacks.push(create);
+                    pushToWorkflowStackMessage(context.stacks, WorkflowAction.runAgent, {
                         agent: agentName,
                         functionCallId: context.toolCallId,
                         fromAgent: context.context.agent!.name,
                         message,
                         fromStackIndex: context.context.currentRunStackIndex
-                    });
+                    })
                     return true;
                 }
             ),
@@ -252,7 +254,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
 
                     // 保存用户偏好问题
                     this.agentMemorySystem.saveUserPreference(
-                        context.context.workflowPromptContext!.username!,
+                        context.context.userSessionContext!.username!,
                         {
                             islike: args["islike"],
                             contents: content,
@@ -477,13 +479,13 @@ ${slicesForAnalysis}
                 async (context: ToolCallContext, args: Record<string, any>) => {
                     const question = args["question"];
                     const items = args["items"];
-                    context.context.workflowPromptContext!.pushAgentActionStack(WorkflowAction.runAskUser, {
+                    pushToWorkflowStackMessage(context.stacks, WorkflowAction.runAskUser, {
                         askMessage: question,
                         items,
                         agent: context.context.agent!.name,
                         functionCallId: context.toolCallId,
                         fromStackIndex: context.context.currentRunStackIndex
-                    });
+                    })
                     return true;
                 }
             ),
