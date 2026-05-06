@@ -70,10 +70,7 @@ export default function SettingsView() {
     defaultMessageLimit: 50,
     imageStrategy: 'latest-only',
     imageRecentCount: 3,
-    memoryExtractCount: 5,
-    memoryRefineEnabled: false,
-    memoryArchiveThreshold: 3.0,
-    memoryForgetThreshold: 0.1,
+    llmTtitle: false,
   });
 
   useEffect(() => {
@@ -123,10 +120,7 @@ export default function SettingsView() {
             defaultMessageLimit: config.defaultMessageLimit ?? 50,
             imageStrategy: config.imageStrategy ?? 'latest-only',
             imageRecentCount: config.imageRecentCount ?? 3,
-            memoryExtractCount: config.memoryExtractCount ?? 5,
-            memoryRefineEnabled: config.memoryRefineEnabled ?? false,
-            memoryArchiveThreshold: config.memoryArchiveThreshold ?? 3.0,
-            memoryForgetThreshold: config.memoryForgetThreshold ?? 0.1,
+            llmTtitle: config.llmTtitle ?? false,
           });
         }
       }
@@ -466,76 +460,6 @@ export default function SettingsView() {
                 </div>
               )}
 
-              <div className="pt-4 border-t border-zinc-300 dark:border-zinc-700">
-                <h4 className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-3">记忆系统设置</h4>
-
-                <div className="space-y-4">
-                  <div>
-                    <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">
-                      记忆提取数量
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="20"
-                      value={chatSettingsForm.memoryExtractCount}
-                      onChange={e => setChatSettingsForm({ ...chatSettingsForm, memoryExtractCount: parseInt(e.target.value) || 5 })}
-                      className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500"
-                    />
-                    <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">rememory 时提取的相关记忆片段数量（默认 5）</p>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="text-sm font-medium text-zinc-800 dark:text-zinc-200">记忆精炼</div>
-                      <div className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">
-                        通过 LLM 筛选查询到的记忆，只保留最有用的信息
-                      </div>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={chatSettingsForm.memoryRefineEnabled}
-                        onChange={e => setChatSettingsForm({ ...chatSettingsForm, memoryRefineEnabled: e.target.checked })}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-zinc-400 dark:bg-zinc-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
-                    </label>
-                  </div>
-
-                  <div>
-                    <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">
-                      记忆归档阈值
-                    </label>
-                    <input
-                      type="number"
-                      min="0.1"
-                      max="10"
-                      step="0.1"
-                      value={chatSettingsForm.memoryArchiveThreshold}
-                      onChange={e => setChatSettingsForm({ ...chatSettingsForm, memoryArchiveThreshold: parseFloat(e.target.value) || 3.0 })}
-                      className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500"
-                    />
-                    <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">重要性 = 召回次数 / 创建天数，超过此阈值则归档到长期记忆（默认 3.0）</p>
-                  </div>
-
-                  <div>
-                    <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">
-                      记忆遗忘阈值
-                    </label>
-                    <input
-                      type="number"
-                      min="0.01"
-                      max="1"
-                      step="0.01"
-                      value={chatSettingsForm.memoryForgetThreshold}
-                      onChange={e => setChatSettingsForm({ ...chatSettingsForm, memoryForgetThreshold: parseFloat(e.target.value) || 0.1 })}
-                      className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500"
-                    />
-                    <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">低于此阈值且存在超过7天的长期记忆将被自动遗忘（默认 0.1）</p>
-                  </div>
-                </div>
-              </div>
             </div>
           </section>
 
