@@ -100,15 +100,17 @@ export class SessionRuntime implements ISessionRuntime {
         this.agentManager = agentManager;
         this.messageBus = messageBus;
     }
+    terminateAgentOrGroup(): Promise<void> {
+        throw new Error("Method not implemented.");
+    }
     
     public runAgent(stacks: IWorkflowStack[], stack: IWorkflowStack, agentContext: IAgentBuildMessageContext): Promise<string> {
         const runner = new Runner(this.context!);
         return runner.runAgent(stacks, stack, agentContext);
     }
 
-    terminate(): Promise<void> {
-        throw new Error("Method not implemented.");
-    }
+    
+    
     stopSession(): Promise<void> {
         throw new Error("Method not implemented.");
     }
@@ -150,6 +152,12 @@ export class SessionRuntime implements ISessionRuntime {
     }
 
 
-
+    terminate(): Promise<void> {
+        throw new Error("Method not implemented.");
+    }
+    
+    terminateIssueBoard(issureBoardId: string): Promise<void> {
+        throw new Error("Method not implemented.");
+    }
     
 }

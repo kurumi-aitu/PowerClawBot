@@ -1,7 +1,12 @@
-import { IMessageChannel, ILogger, agentRuntimeId, loggerId, MessageSession, IWorkflowPromptContextManager, 
-    workflowPromptContextManagerId, IAgentRuntime, messageMiddlewareId, userManagerId, IUserManager, IUser, 
+import { IMessageChannel, ILogger, loggerId, MessageSession, IWorkflowPromptContextManager, 
+    workflowPromptContextManagerId, messageMiddlewareId, userManagerId, IUserManager, IUser, 
     UserMessage, powerClawConfigId, IPowerClawConfig, RunAgentInfo, RunAgentType, DocumentInfo, 
-    MessageFromChannelType} from "@xyxandwxx/common";
+    MessageFromChannelType,
+    ChannelMessageEvent,
+    ChannelMessageType,
+    IMessageRunner,
+    messageRunnerId,
+    AgentOrGroupSessionMessage} from "@xyxandwxx/common";
 import { WebSocket } from 'ws';
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import { verifyToken } from '../utils/auth.js';
@@ -39,7 +44,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
     /**
      * 消息引擎上下文
      */
-    private agentRuntime: IAgentRuntime;
+    private messageRunner: IMessageRunner;
 
     /**
      * 消息引擎中间件
@@ -70,7 +75,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
     constructor(ws: WebSocket, token: string, sessionId?: string) {
         this.id = uuidv4();
         this.logger = standaloneService.get<ILogger>(loggerId);
-        this.agentRuntime = standaloneService.get<IAgentRuntime>(agentRuntimeId);
+        this.messageRunner = standaloneService.get<IMessageRunner>(messageRunnerId);
         this.messageMiddleware = standaloneService.get<MessageOrientedMiddleware>(messageMiddlewareId);
         this.contextManager = standaloneService.get<IWorkflowPromptContextManager>(workflowPromptContextManagerId);
         this.userManager = standaloneService.get<IUserManager>(userManagerId);
@@ -160,21 +165,22 @@ export class WebSocketMessageChannel implements IMessageChannel {
         await this.sendNotification('onWeb/userMessage', 'user', message, agentName);
 
         // 创建会话对象
-        const session: MessageSession = {
+        const session: AgentOrGroupSessionMessage = {
             sessionId: this.sessionId!,
             newMessage: message,
             documents: resolvedDocuments,
             from: MessageFromChannelType.Web,
             messageId: `${this.sessionId}-${Date.now()}`,
-            runAgent: runAgent,
-            user : this.user
+            runAgentInfo: runAgent,
+            user: this.user,
+            createTime: Date.now()
         };
 
         // 通过消息引擎处理（不等待完成，让处理在后台进行）
         // 前端会通过 done() 回调判断对话是否结束
-        this.agentRuntime?.run(session).catch((error) => {
+        this.messageRunner?.runSessionMessage(session).catch((error) => {
             this.logger?.error('[WebSocketChannel] Message processing error:', error);
-            this.error(`Message processing failed: ${error instanceof Error ? error.message : String(error)}`).catch(err => {
+            this.sendNotification('onWeb/error', 'error', `Message processing failed: ${error instanceof Error ? error.message : String(error)}`).catch(err => {
                 this.logger?.error('[WebSocketChannel] Failed to send error message:', err);
             });
         });
@@ -199,36 +205,16 @@ export class WebSocketMessageChannel implements IMessageChannel {
         }
 
         try {
-            // 生成新的 sessionId
-            const newSessionId = this.generateSessionId();
             const oldSessionId = this.sessionId || '';
+            this.logger?.info(`[WebSocketChannel] Starting new session for user: ${this.user.username}, old session: ${oldSessionId}, new session: ${this.sessionId}`);
 
-            this.logger?.info(`[WebSocketChannel] Starting new session for user: ${this.user.username}, old session: ${oldSessionId}, new session: ${newSessionId}`);
-
-            // 更新当前 sessionId
-            this.sessionId = newSessionId;
-            // 注销旧会话
-            await this.messageMiddleware.unregisterMessageChannel(oldSessionId);
-
-            // 创建新的上下文
-            const session: MessageSession = {
-                sessionId: this.sessionId!,
-                newMessage: '',
-                documents: [],
-                from: MessageFromChannelType.Web,
-                messageId: `${this.sessionId}-${Date.now()}`,
-                runAgent: {
-                    name: this.user!.agent || 'main',
-                    type: RunAgentType.Agent
-                },
-                user : this.user!
-            };
-
-            const context = await this.contextManager!.createContext(session);
+            const context = await this.contextManager!.createContext(this.user!.username);
             await this.contextManager!.saveContext(context);
-            
-            await this.messageMiddleware.registerMessageChannel(this.sessionId, this);
+            this.sessionId = context.sessionId;
+            await this.messageMiddleware.registerMessageChannel(this.sessionId!, this);
             this.logger?.info(`[WebSocketChannel] Created and saved new context for session: ${this.sessionId}, register session middleware`);
+            // 注销老的消息通道
+            this.messageMiddleware.unregisterMessageChannel(oldSessionId, this);
 
             return {
                 success: true,
@@ -315,20 +301,9 @@ export class WebSocketMessageChannel implements IMessageChannel {
         }
         // 如果还是没有sessionId, 则创建新会话
         if(!this.sessionId) {
-            this.sessionId = this.generateSessionId();
-            const context = await this.contextManager!.createContext({
-                sessionId: this.sessionId,
-                newMessage: '',
-                documents: [],
-                from: MessageFromChannelType.Web,
-                messageId: `${this.sessionId}-${Date.now()}`,
-                runAgent: {
-                    name: this.user!.agent || 'main',
-                    type: RunAgentType.Agent
-                },
-                user : this.user!
-            });
+            const context = await this.contextManager!.createContext(this.user!.username);
             await this.contextManager!.saveContext(context);
+            this.sessionId = context.sessionId;
         }
     }
 
@@ -342,103 +317,45 @@ export class WebSocketMessageChannel implements IMessageChannel {
         this.logger?.info(`[WebSocketChannel] ${this.id} 启动消息通道, sessionId: ${this.sessionId}`);
     }
 
-    /**
-     * AI 一次回答结束
-     * @param agentName 智能体名称
-     */
-    public async onceDone(agentName: string): Promise<void> {
-        await this.sendNotification('onWeb/agentDone', agentName);
-    }
-
-    /**
-     * 发送用户消息到前端
-     * @param userMessage 消息内容
-     */
-    public async userMessage(userMessage : UserMessage): Promise<void> {
-        await this.sendNotification('onWeb/userMessage', userMessage);
-    }
-
-    /**
-     * 发送智能体间消息到前端
-     * @param message 消息内容
-     * @param fromAgent 来源智能体名称
-     * @param toAgent 目标智能体名称
-     * @param agent 当前处理智能体
-     */
-    public async askAgentMessage(message: string, fromAgent: string, toAgent: string): Promise<void> {
-        await this.sendNotification('onWeb/askAgentMessage', message, fromAgent, toAgent);
-    }
-
-    /**
-     * 发送智能体询问用户消息到前端
-     * @param message 消息内容
-     * @param agentName 智能体名称
-     */
-    public async askUserMessage(message: string, agentName: string): Promise<void> {
-        await this.sendNotification('onWeb/askUserMessage', message, agentName);
-    }
-
-    /**
-     * 发送用户回答智能体消息到前端
-     * @param agentName 智能体名称
-     * @param userAnswer 用户回答内容
-     */
-    public async userAnswer(agentName: string, userAnswer: string): Promise<void> {
-        await this.sendNotification('onWeb/userAnswer', agentName, userAnswer);
-    }
-
-    /**
-     * 发送助手消息到前端
-     * @param message 消息内容
-     * @param agentName 智能体名称
-     */
-    public async assistantMessage(message: String, agentName: string): Promise<void> {
-        await this.sendNotification('onWeb/assistantMessage', message.toString(), agentName);
-    }
-
-    /**
-     * 发送错误消息到前端
-     * @param error 错误内容
-     */
-    public async error(error: String): Promise<void> {
-        await this.sendNotification('onWeb/errorMessage', error.toString());
-    }
-
-    /**
-     * 发送完成消息到前端
-     */
-    public async done(): Promise<void> {
-        await this.sendNotification('onWeb/done');
-    }
-
-    /**
-     * 工具调用前事件
-     * @param agentName 智能体名称
-     * @param toolName 工具名称
-     * @param args 工具参数（已截断）
-     */
-    public async toolCallBefore(agentName: string, toolName: string, args: string): Promise<void> {
-        await this.sendNotification('onWeb/toolCallBefore', agentName, toolName, args);
-    }
-
-    /**
-     * 工具调用成功事件
-     * @param agentName 智能体名称
-     * @param toolName 工具名称
-     * @param result 工具执行结果（已截断）
-     */
-    public async toolCallSuccess(agentName: string, toolName: string, result: string): Promise<void> {
-        await this.sendNotification('onWeb/toolCallSuccess', agentName, toolName, result);
-    }
-
-    /**
-     * 工具调用失败事件
-     * @param agentName 智能体名称
-     * @param toolName 工具名称
-     * @param error 错误信息（已截断）
-     */
-    public async toolCallFailed(agentName: string, toolName: string, error: string): Promise<void> {
-        await this.sendNotification('onWeb/toolCallFailed', agentName, toolName, error);
+    public async onEvent(event: ChannelMessageEvent): Promise<void> {
+        switch(event.type) {
+            case ChannelMessageType.UserMessage:
+                await this.sendNotification('onWeb/userMessage', event.data);
+                break;
+            case ChannelMessageType.AskAgentMessage:
+                await this.sendNotification('onWeb/askAgentMessage', event.data);
+                break;
+            case ChannelMessageType.AskUserMessage:
+                await this.sendNotification('onWeb/askUserMessage', event.data);
+                break;
+            case ChannelMessageType.UserAnswer:
+                await this.sendNotification('onWeb/userAnswer', event.data);
+                break;
+            case ChannelMessageType.AssistantMessage:
+                await this.sendNotification('onWeb/assistantMessage', event.data);
+                break;
+            case ChannelMessageType.Done:
+                await this.sendNotification('onWeb/done', event.data);
+                break;
+            case ChannelMessageType.Error:
+                await this.sendNotification('onWeb/error', event.data);
+                break;
+            case ChannelMessageType.IssueBoardReplyMessage:
+                await this.sendNotification('onWeb/issueBoardReplyMessage', event.data);
+                break;
+            case ChannelMessageType.OnceDone:
+                await this.sendNotification('onWeb/agentDone', event.data);
+                break;
+            case ChannelMessageType.ToolCallBefore:
+                await this.sendNotification('onWeb/toolCallBefore', event.data);
+                break;
+            case ChannelMessageType.ToolCallFailed:
+                await this.sendNotification('onWeb/toolCallFailed', event.data);
+                break;
+            case ChannelMessageType.ToolCallSuccess:
+                await this.sendNotification('onWeb/toolCallSuccess', event.data);
+                break;
+        }
     }
 
     // ==================== 私有辅助方法 ====================
@@ -458,17 +375,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
             this.logger?.debug(`[WebSocketChannel] Failed to send notification to ${method}:`, err);
         }
     }
-
  
-
-    /**
-     * 生成 sessionId
-     * 格式：<username><timestamp>
-     * @returns sessionId
-     */
-    private generateSessionId(): string {
-        return `${this.user!.username}${Date.now()}`;
-    }
 
     /**
      * 解析文档信息

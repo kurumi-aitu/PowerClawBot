@@ -19,7 +19,7 @@ export interface IMessageChannel {
      * 注册消息事件回调
      * @param event 消息事件
      */
-    onEvent(event: ChannelMessageEvent) : void;
+    onEvent(event: ChannelMessageEvent) : Promise<void>;
 
 }
 

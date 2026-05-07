@@ -45,11 +45,6 @@ export interface ISessionRuntime {
     runAgent(stacks : IWorkflowStack[], stack : IWorkflowStack, agentContext : IAgentBuildMessageContext) : Promise<string>;
 
     /**
-     * 终止消息引擎
-     */
-    terminate() : Promise<void>;
-
-    /**
      * 运行会话服务
      */
     runSession() : Promise<void>;
@@ -63,6 +58,17 @@ export interface ISessionRuntime {
      * @param message 要追加的消息
      */
     run(message : MessageSession) : Promise<void>;
+    
+    /**
+     * 终止智能体或智能体组 的直接运行
+     */
+    terminateAgentOrGroup() : Promise<void>;
+
+    /**
+     * 终止问题面板的运行
+     * @param issureBoardId 问题面板 ID
+     */
+    terminateIssueBoard(issureBoardId : string) : Promise<void>;
 }
 
 
