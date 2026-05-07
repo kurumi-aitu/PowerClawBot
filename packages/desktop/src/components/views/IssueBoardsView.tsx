@@ -1,15 +1,17 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { ClipboardList, ChevronDown, ChevronRight, MessageSquare, Users, Loader2, RefreshCw } from 'lucide-react';
+import { ClipboardList, ChevronDown, ChevronRight, MessageSquare, Users, Loader2, RefreshCw, Plus, X } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { useChat } from '@/context/ChatContext';
 import { issuesApi, type IssueBoardSummary, type IssueBoardDetail } from '@/services';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import type { RunAgentInfo } from '@xyxandwxx/common';
+import { useToast } from '@/components/common/Toast/useToast';
 import MessageBubble from '../chat/MessageBubble';
 import AgentAvatar from '../chat/AgentAvatar';
 
 export default function IssueBoardsView() {
   const t = useT();
+  const toast = useToast();
   const { sessionId, getTransport } = useChat();
 
   const [boards, setBoards] = useState<IssueBoardSummary[]>([]);
@@ -19,6 +21,12 @@ export default function IssueBoardsView() {
   const [boardDetail, setBoardDetail] = useState<IssueBoardDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // 创建看板弹窗状态
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [createTitle, setCreateTitle] = useState('');
+  const [createDescribe, setCreateDescribe] = useState('');
+  const [creating, setCreating] = useState(false);
 
   // 加载看板列表
   const loadBoards = useCallback(async () => {
@@ -108,6 +116,27 @@ export default function IssueBoardsView() {
     loadBoardDetail(boardId);
   };
 
+  // 创建看板
+  const handleCreateBoard = async () => {
+    if (!sessionId || !createTitle.trim()) return;
+    setCreating(true);
+    try {
+      const res = await issuesApi.createBoard(sessionId, createTitle.trim(), createDescribe.trim());
+      if (res.success) {
+        toast.success(t('issueBoards.createSuccess'));
+        setShowCreateDialog(false);
+        setCreateTitle('');
+        setCreateDescribe('');
+        loadBoards();
+      }
+    } catch (error) {
+      console.error('[IssueBoards] Failed to create board:', error);
+      toast.error(t('issueBoards.createFailed'));
+    } finally {
+      setCreating(false);
+    }
+  };
+
   // 自动滚动到底部
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -120,13 +149,22 @@ export default function IssueBoardsView() {
           <ClipboardList className="w-6 h-6 text-indigo-400" />
           {t('issueBoards.title')}
         </h2>
-        <button
-          onClick={loadBoards}
-          disabled={loading}
-          className="p-2 rounded-lg text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowCreateDialog(true)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-white bg-indigo-500 hover:bg-indigo-600 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            {t('issueBoards.create')}
+          </button>
+          <button
+            onClick={loadBoards}
+            disabled={loading}
+            className="p-2 rounded-lg text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
       </div>
 
       {loading && boards.length === 0 ? (
@@ -253,6 +291,86 @@ export default function IssueBoardsView() {
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {/* 创建看板弹窗 */}
+      {showCreateDialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-xl w-[480px] max-h-[80vh] overflow-hidden flex flex-col border border-zinc-200 dark:border-zinc-800">
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-200 dark:border-zinc-800">
+              <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">
+                {t('issueBoards.createTitle')}
+              </h3>
+              <button
+                onClick={() => {
+                  setShowCreateDialog(false);
+                  setCreateTitle('');
+                  setCreateDescribe('');
+                }}
+                className="p-1 rounded-lg text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  {t('issueBoards.boardTitle')} <span className="text-red-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={createTitle}
+                  onChange={e => setCreateTitle(e.target.value)}
+                  placeholder={t('issueBoards.boardTitlePlaceholder')}
+                  className="w-full px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-100 text-sm placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-colors"
+                  autoFocus
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && createTitle.trim()) {
+                      handleCreateBoard();
+                    }
+                  }}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  {t('issueBoards.boardDescribe')}
+                </label>
+                <textarea
+                  value={createDescribe}
+                  onChange={e => setCreateDescribe(e.target.value)}
+                  placeholder={t('issueBoards.boardDescribePlaceholder')}
+                  rows={3}
+                  className="w-full px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-100 text-sm placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-colors resize-none"
+                />
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-zinc-200 dark:border-zinc-800">
+              <button
+                onClick={() => {
+                  setShowCreateDialog(false);
+                  setCreateTitle('');
+                  setCreateDescribe('');
+                }}
+                className="px-4 py-2 rounded-lg text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                onClick={handleCreateBoard}
+                disabled={!createTitle.trim() || creating}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium text-white bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                {creating && <Loader2 className="w-4 h-4 animate-spin" />}
+                {t('common.create')}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
