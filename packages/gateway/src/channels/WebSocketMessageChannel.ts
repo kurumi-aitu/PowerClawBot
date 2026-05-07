@@ -90,6 +90,8 @@ export class WebSocketMessageChannel implements IMessageChannel {
         this.transport.registerHandleMethodWithThis('messageChannel/startNewSession', this.startNewSession, this);
         this.transport.registerHandleMethodWithThis('messageChannel/startChannel', this.startChannel, this);
         this.transport.registerHandleMethodWithThis('onWeb/terminateSession', this.terminateSession, this);
+        this.transport.registerHandleMethodWithThis('onWeb/terminateIssueBoard', this.terminateIssueBoard, this);
+        this.transport.registerHandleMethodWithThis('onWeb/terminateAgentOrGroup', this.terminateAgentOrGroup, this);
         this.transport.registerHandleMethodWithThis('messageChannel/switchToHistory', this.switchToHistory, this);
         this.transport.showLog = false;
 
@@ -418,7 +420,24 @@ export class WebSocketMessageChannel implements IMessageChannel {
         this.logger?.info(`[WebSocketChannel] Terminating session: ${this.sessionId}`);
         // 尝试终止运行
         if (this.sessionId) {
-            await this.agentRuntime.terminate(this.sessionId);
+            // (await this.messageRunner.getSessionRuntime(this.user!.username, this.sessionId))?.terminateAgentOrGroup();
+            this.messageRunner.stopSessionService(this.user!.username, this.sessionId!);
+        }
+    }
+
+    public async terminateIssueBoard(issureBoardId: string): Promise<void> {
+        this.logger?.info(`[WebSocketChannel] Terminating issue board: ${issureBoardId}`);
+        // 尝试终止运行
+        if (issureBoardId) {
+            (await this.messageRunner.getSessionRuntime(this.user!.username, this.sessionId!))?.terminateIssueBoard(issureBoardId);
+        }
+    }
+
+    public async terminateAgentOrGroup(): Promise<void> {
+        this.logger?.info(`[WebSocketChannel] Terminating agent or group: ${this.sessionId}`);
+        // 尝试终止运行
+        if (this.sessionId) {
+            (await this.messageRunner.getSessionRuntime(this.user!.username, this.sessionId))?.terminateAgentOrGroup();
         }
     }
 
