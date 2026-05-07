@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  ClipboardList, ChevronDown, ChevronRight, MessageSquare, Users, Loader2,
-  RefreshCw, Plus, X, UserPlus, Send, PanelRightOpen, PanelRightClose
+  ClipboardList, MessageSquare, Users, Loader2,
+  RefreshCw, Plus, X, UserPlus, Send, PanelRightOpen, PanelRightClose,
+  ChevronsLeft, ChevronsRight
 } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { useChat } from '@/context/ChatContext';
@@ -21,27 +22,33 @@ export default function IssueBoardsView() {
 
   const [boards, setBoards] = useState<IssueBoardSummary[]>([]);
   const [loading, setLoading] = useState(false);
-  const [expandedBoardId, setExpandedBoardId] = useState<string | null>(null);
-  const [selectedSubscriber, setSelectedSubscriber] = useState<string | null>(null);
-  const [boardDetail, setBoardDetail] = useState<IssueBoardDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // 订阅者侧边面板：当前打开的看板 ID
+  // 每个看板的消息详情
+  const [boardDetails, setBoardDetails] = useState<Record<string, IssueBoardDetail>>({});
+  // 每个看板的加载状态
+  const [boardLoadingStates, setBoardLoadingStates] = useState<Record<string, boolean>>({});
+  // 每个看板选中的订阅者过滤
+  const [selectedSubscribers, setSelectedSubscribers] = useState<Record<string, string | null>>({});
+
+  // 极简模式
+  const [minimizedBoards, setMinimizedBoards] = useState<Set<string>>(new Set());
+  // 订阅者侧边面板
   const [subscriberPanelBoardId, setSubscriberPanelBoardId] = useState<string | null>(null);
 
-  // 创建看板弹窗状态
+  // 创建看板弹窗
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [createTitle, setCreateTitle] = useState('');
   const [createDescribe, setCreateDescribe] = useState('');
   const [creating, setCreating] = useState(false);
 
-  // 发送消息弹窗状态
+  // 发送消息弹窗
   const [sendMessageBoardId, setSendMessageBoardId] = useState<string | null>(null);
   const [sendMessageBoardTitle, setSendMessageBoardTitle] = useState('');
 
-  // 添加订阅者弹窗状态
+  // 添加订阅者弹窗
   const [addSubscriberBoardId, setAddSubscriberBoardId] = useState<string | null>(null);
+
+  const messagesEndRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   // 加载看板列表
   const loadBoards = useCallback(async () => {
@@ -51,6 +58,8 @@ export default function IssueBoardsView() {
       const res = await issuesApi.getBoards(sessionId);
       if (res.success && res.data) {
         setBoards(res.data);
+        // 为每个看板加载消息
+        res.data.forEach(board => loadBoardDetail(board.issueBoardId));
       }
     } catch (error) {
       console.error('[IssueBoards] Failed to load boards:', error);
@@ -69,9 +78,7 @@ export default function IssueBoardsView() {
     if (!transport) return;
 
     const handler = (data: { issueBoardId: string; message: string }) => {
-      if (expandedBoardId === data.issueBoardId) {
-        loadBoardDetail(data.issueBoardId, selectedSubscriber || undefined);
-      }
+      loadBoardDetail(data.issueBoardId);
       setBoards(prev =>
         prev.map(b =>
           b.issueBoardId === data.issueBoardId
@@ -85,36 +92,40 @@ export default function IssueBoardsView() {
     return () => {
       transport.unregisterHandleMethod?.('onWeb/issueBoardReplyMessage', handler);
     };
-  }, [getTransport, expandedBoardId, selectedSubscriber]);
+  }, [getTransport]);
 
-  // 加载看板详情
+  // 加载单个看板的详情
   const loadBoardDetail = useCallback(async (boardId: string, subscriber?: string) => {
     if (!sessionId) return;
-    setDetailLoading(true);
+    const sub = subscriber ?? selectedSubscribers[boardId] ?? null;
+    setBoardLoadingStates(prev => ({ ...prev, [boardId]: true }));
     try {
-      const res = await issuesApi.getBoardMessages(sessionId, boardId, subscriber);
+      const res = await issuesApi.getBoardMessages(sessionId, boardId, sub || undefined);
       if (res.success && res.data) {
-        setBoardDetail(res.data);
+        setBoardDetails(prev => ({ ...prev, [boardId]: res.data }));
       }
     } catch (error) {
       console.error('[IssueBoards] Failed to load board detail:', error);
     } finally {
-      setDetailLoading(false);
+      setBoardLoadingStates(prev => ({ ...prev, [boardId]: false }));
     }
-  }, [sessionId]);
+  }, [sessionId, selectedSubscribers]);
 
-  // 展开/折叠看板
-  const toggleBoard = (boardId: string) => {
-    if (expandedBoardId === boardId) {
-      setExpandedBoardId(null);
-      setSelectedSubscriber(null);
-      setBoardDetail(null);
-    } else {
-      setExpandedBoardId(boardId);
-      setSelectedSubscriber(null);
-      setBoardDetail(null);
-      loadBoardDetail(boardId);
-    }
+  // 切换极简模式
+  const toggleMinimize = (e: React.MouseEvent, boardId: string) => {
+    e.stopPropagation();
+    setMinimizedBoards(prev => {
+      const next = new Set(prev);
+      if (next.has(boardId)) {
+        next.delete(boardId);
+      } else {
+        next.add(boardId);
+        if (subscriberPanelBoardId === boardId) {
+          setSubscriberPanelBoardId(null);
+        }
+      }
+      return next;
+    });
   };
 
   // 切换订阅者侧边面板
@@ -124,14 +135,14 @@ export default function IssueBoardsView() {
 
   // 选择订阅者过滤消息
   const handleSelectSubscriber = (boardId: string, subscriberName: string) => {
-    setSelectedSubscriber(subscriberName);
+    setSelectedSubscribers(prev => ({ ...prev, [boardId]: subscriberName }));
     loadBoardDetail(boardId, subscriberName);
   };
 
   // 查看全部消息
   const handleViewAll = (boardId: string) => {
-    setSelectedSubscriber(null);
-    loadBoardDetail(boardId);
+    setSelectedSubscribers(prev => ({ ...prev, [boardId]: null }));
+    loadBoardDetail(boardId, undefined);
   };
 
   // 创建看板
@@ -163,9 +174,6 @@ export default function IssueBoardsView() {
       if (res.success) {
         toast.success(t('issueBoards.subscribeSuccess'));
         loadBoards();
-        if (expandedBoardId === boardId) {
-          loadBoardDetail(boardId, selectedSubscriber || undefined);
-        }
       }
     } catch (error) {
       console.error('[IssueBoards] Failed to add subscriber:', error);
@@ -181,9 +189,6 @@ export default function IssueBoardsView() {
       if (res.success) {
         toast.success(t('issueBoards.unsubscribeSuccess'));
         loadBoards();
-        if (expandedBoardId === boardId) {
-          loadBoardDetail(boardId, selectedSubscriber || undefined);
-        }
       }
     } catch (error) {
       console.error('[IssueBoards] Failed to remove subscriber:', error);
@@ -200,9 +205,7 @@ export default function IssueBoardsView() {
     try {
       await transport.request('messageChannel/fromIssueBoardMessage', [message, sendMessageBoardId, documents]);
       toast.success(t('issueBoards.sendSuccess'));
-      if (expandedBoardId === sendMessageBoardId) {
-        loadBoardDetail(sendMessageBoardId, selectedSubscriber || undefined);
-      }
+      loadBoardDetail(sendMessageBoardId);
     } catch (error) {
       console.error('[IssueBoards] Failed to send message:', error);
       toast.error(t('issueBoards.sendFailed'));
@@ -210,23 +213,16 @@ export default function IssueBoardsView() {
     }
   };
 
-  // 打开发送消息弹窗
   const handleOpenSendMessage = (boardId: string, boardTitle: string) => {
     setSendMessageBoardId(boardId);
     setSendMessageBoardTitle(boardTitle);
   };
 
-  // 打开添加订阅者弹窗
   const handleOpenAddSubscriber = (boardId: string) => {
     setAddSubscriberBoardId(boardId);
   };
 
   const getBoardById = (boardId: string) => boards.find(b => b.issueBoardId === boardId);
-
-  // 自动滚动到底部
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [boardDetail?.messages]);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-zinc-50 dark:bg-[#050505]">
@@ -265,241 +261,274 @@ export default function IssueBoardsView() {
             {t('issueBoards.noBoards')}
           </div>
         ) : (
-          <div className="h-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 auto-rows-fr">
-            {boards.map(board => {
-              const isExpanded = expandedBoardId === board.issueBoardId;
-              const isSubscriberPanelOpen = subscriberPanelBoardId === board.issueBoardId;
-              const subscribers = board.subscribes || [];
-
-              return (
-                <div
-                  key={board.issueBoardId}
-                  className={`bg-zinc-200/60 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-xl overflow-hidden transition-all relative flex flex-col ${isExpanded ? 'ring-1 ring-indigo-500/30' : ''}`}
-                >
-                  {/* 看板头部 */}
-                  <div className="flex items-center flex-shrink-0">
-                    <button
-                      onClick={() => toggleBoard(board.issueBoardId)}
-                      className="flex-1 px-5 py-4 flex items-center gap-4 hover:bg-zinc-200/80 dark:hover:bg-zinc-900/70 transition-colors text-left"
-                    >
-                      {isExpanded ? (
-                        <ChevronDown className="w-4 h-4 text-zinc-400 flex-shrink-0" />
-                      ) : (
-                        <ChevronRight className="w-4 h-4 text-zinc-400 flex-shrink-0" />
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100 truncate">
+          <div className="h-full flex gap-3">
+            {/* 左侧：极简模式的看板条 */}
+            {boards.some(b => minimizedBoards.has(b.issueBoardId)) && (
+              <div className="flex flex-col gap-2 flex-shrink-0">
+                {boards.filter(b => minimizedBoards.has(b.issueBoardId)).map(board => (
+                  <div
+                    key={board.issueBoardId}
+                    className="flex-shrink-0 w-12 bg-zinc-200/60 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-xl overflow-hidden transition-all hover:bg-zinc-200/80 dark:hover:bg-zinc-900/70 cursor-pointer group"
+                    title={board.title}
+                  >
+                    <div className="flex flex-col items-center py-3 gap-2 h-full min-h-[120px]">
+                      <button
+                        onClick={(e) => toggleMinimize(e, board.issueBoardId)}
+                        className="p-1 rounded text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
+                        title={t('issueBoards.expand')}
+                      >
+                        <ChevronsRight className="w-3.5 h-3.5" />
+                      </button>
+                      <div className="flex-1 flex items-center justify-center overflow-hidden">
+                        <span
+                          className="text-xs font-medium text-zinc-700 dark:text-zinc-300 whitespace-nowrap"
+                          style={{ writingMode: 'vertical-rl', textOrientation: 'mixed', maxHeight: '100px' }}
+                        >
                           {board.title}
-                        </h3>
-                        {board.describe && (
-                          <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
-                            {board.describe}
-                          </p>
-                        )}
+                        </span>
                       </div>
-                      <div className="flex items-center gap-3 flex-shrink-0">
-                        <span className="flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400">
-                          <Users className="w-3.5 h-3.5" />
+                      <div className="flex flex-col items-center gap-1">
+                        <span className="flex items-center gap-0.5 text-[10px] text-zinc-500 dark:text-zinc-400">
+                          <Users className="w-3 h-3" />
                           {board.subscribes.length}
                         </span>
-                        <span className="flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400">
-                          <MessageSquare className="w-3.5 h-3.5" />
+                        <span className="flex items-center gap-0.5 text-[10px] text-zinc-500 dark:text-zinc-400">
+                          <MessageSquare className="w-3 h-3" />
                           {board.messageCount}
                         </span>
                       </div>
-                    </button>
-
-                    {/* 头部右侧操作按钮 */}
-                    <div className="flex items-center gap-0.5 pr-3">
-                      <button
-                        onClick={() => toggleSubscriberPanel(board.issueBoardId)}
-                        className={`p-1.5 rounded transition-colors ${
-                          isSubscriberPanelOpen
-                            ? 'text-indigo-500 bg-indigo-500/10'
-                            : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800'
-                        }`}
-                        title={t('issueBoards.subscribers')}
-                      >
-                        {isSubscriberPanelOpen ? (
-                          <PanelRightClose className="w-4 h-4" />
-                        ) : (
-                          <PanelRightOpen className="w-4 h-4" />
-                        )}
-                      </button>
                     </div>
                   </div>
+                ))}
+              </div>
+            )}
 
-                  {/* 展开区域 */}
-                  {isExpanded && (
-                    <div className="border-t border-zinc-300 dark:border-zinc-800 flex flex-col flex-1 min-h-0">
-                      {/* 操作栏 */}
-                      <div className="px-5 py-2.5 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800/50 flex-shrink-0">
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => handleViewAll(board.issueBoardId)}
-                            className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
-                              selectedSubscriber === null
-                                ? 'bg-indigo-500/20 text-indigo-400 border border-indigo-500/30'
-                                : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-transparent'
-                            }`}
-                          >
-                            {t('issueBoards.allMessages')}
-                          </button>
-                          {selectedSubscriber && (
-                            <span className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
-                              <AgentAvatar agentName={selectedSubscriber} size="tiny" />
-                              {selectedSubscriber}
-                              <button
-                                onClick={() => handleViewAll(board.issueBoardId)}
-                                className="ml-0.5 p-0.5 rounded hover:bg-indigo-500/20 transition-colors"
-                              >
-                                <X className="w-3 h-3" />
-                              </button>
-                            </span>
+            {/* 右侧：正常模式的看板卡片 */}
+            <div className="flex-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 auto-rows-fr">
+              {boards.filter(b => !minimizedBoards.has(b.issueBoardId)).map(board => {
+                const isSubscriberPanelOpen = subscriberPanelBoardId === board.issueBoardId;
+                const subscribers = board.subscribes || [];
+                const detail = boardDetails[board.issueBoardId];
+                const isBoardLoading = boardLoadingStates[board.issueBoardId];
+                const currentSub = selectedSubscribers[board.issueBoardId] || null;
+
+                return (
+                  <div
+                    key={board.issueBoardId}
+                    className="bg-zinc-200/60 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-xl overflow-hidden relative flex flex-col"
+                  >
+                    {/* 看板头部 */}
+                    <div className="flex items-center flex-shrink-0">
+                      <div className="flex-1 px-5 py-4 flex items-center gap-4">
+                        <div className="flex-1 min-w-0">
+                          <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100 truncate">
+                            {board.title}
+                          </h3>
+                          {board.describe && (
+                            <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+                              {board.describe}
+                            </p>
                           )}
                         </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => handleOpenSendMessage(board.issueBoardId, board.title)}
-                            className="flex items-center gap-1 px-2.5 py-1 rounded text-xs text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors"
-                          >
-                            <Send className="w-3.5 h-3.5" />
-                            {t('issueBoards.sendMessage')}
-                          </button>
-                          <button
-                            onClick={() => handleOpenAddSubscriber(board.issueBoardId)}
-                            className="flex items-center gap-1 px-2.5 py-1 rounded text-xs text-indigo-500 hover:bg-indigo-500/10 transition-colors"
-                          >
-                            <UserPlus className="w-3.5 h-3.5" />
-                            {t('issueBoards.addSubscribe')}
-                          </button>
+                        <div className="flex items-center gap-3 flex-shrink-0">
+                          <span className="flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400">
+                            <Users className="w-3.5 h-3.5" />
+                            {board.subscribes.length}
+                          </span>
+                          <span className="flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400">
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            {board.messageCount}
+                          </span>
                         </div>
                       </div>
 
-                      {/* 消息列表 */}
-                      <div className="flex-1 overflow-y-auto custom-scrollbar p-4 min-h-0">
-                        {detailLoading ? (
-                          <div className="flex items-center justify-center py-8">
-                            <Loader2 className="w-5 h-5 text-indigo-400 animate-spin" />
-                          </div>
-                        ) : boardDetail && boardDetail.messages.length > 0 ? (
-                          <div className="space-y-3">
-                            {boardDetail.messages.map((msg: any, idx: number) => {
-                              const isUser = msg.role === MessageRole.User || msg.role === MessageRole.UserAnswer;
-                              return (
-                                <div
-                                  key={msg.id || idx}
-                                  className={`flex gap-2 ${isUser ? 'justify-end' : 'justify-start'}`}
-                                >
-                                  {!isUser && (
-                                    <div className="flex-shrink-0 mt-1">
-                                      <AgentAvatar agentName={msg.agent || ''} size="small" />
-                                    </div>
-                                  )}
-                                  <div className="max-w-[85%]">
-                                    <MessageBubble
-                                      message={msg}
-                                      senderName={msg.agent || (isUser ? 'User' : 'Agent')}
-                                      showToolCalls={false}
-                                      position={isUser ? 'right' : 'left'}
-                                    />
-                                  </div>
-                                </div>
-                              );
-                            })}
-                            <div ref={messagesEndRef} />
-                          </div>
-                        ) : (
-                          <div className="text-zinc-500 dark:text-zinc-500 text-center py-8 text-sm">
-                            {t('issueBoards.noMessages')}
-                          </div>
-                        )}
+                      {/* 右侧操作按钮 */}
+                      <div className="flex items-center gap-0.5 pr-3">
+                        <button
+                          onClick={() => toggleSubscriberPanel(board.issueBoardId)}
+                          className={`p-1.5 rounded transition-colors ${
+                            isSubscriberPanelOpen
+                              ? 'text-indigo-500 bg-indigo-500/10'
+                              : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800'
+                          }`}
+                          title={t('issueBoards.subscribers')}
+                        >
+                          {isSubscriberPanelOpen ? (
+                            <PanelRightClose className="w-4 h-4" />
+                          ) : (
+                            <PanelRightOpen className="w-4 h-4" />
+                          )}
+                        </button>
+                        <button
+                          onClick={(e) => toggleMinimize(e, board.issueBoardId)}
+                          className="p-1.5 rounded text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors"
+                          title={t('issueBoards.minimize')}
+                        >
+                          <ChevronsLeft className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
-                  )}
 
-                  {/* 订阅者侧边面板 */}
-                  {isSubscriberPanelOpen && (
-                    <div className="absolute top-0 right-0 h-full w-64 bg-white dark:bg-zinc-900 border-l border-zinc-300 dark:border-zinc-700 shadow-lg z-10 flex flex-col rounded-r-xl overflow-hidden">
-                      <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 flex-shrink-0">
-                        <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                          {t('issueBoards.subscribers')}
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => handleOpenAddSubscriber(board.issueBoardId)}
-                            className="p-1 rounded text-indigo-500 hover:bg-indigo-500/10 transition-colors"
-                            title={t('issueBoards.addSubscribe')}
-                          >
-                            <UserPlus className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => setSubscriberPanelBoardId(null)}
-                            className="p-1 rounded text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="flex-1 overflow-y-auto custom-scrollbar py-2">
-                        {subscribers.length === 0 ? (
-                          <div className="text-center py-6 text-xs text-zinc-500 dark:text-zinc-400">
-                            {t('issueBoards.noSubscribers')}
-                          </div>
-                        ) : (
-                          <div className="space-y-0.5">
+                    {/* 操作栏 */}
+                    <div className="px-5 py-2.5 flex items-center justify-between border-t border-b border-zinc-200 dark:border-zinc-800/50 flex-shrink-0">
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => handleViewAll(board.issueBoardId)}
+                          className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+                            currentSub === null
+                              ? 'bg-indigo-500/20 text-indigo-400 border border-indigo-500/30'
+                              : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-transparent'
+                          }`}
+                        >
+                          {t('issueBoards.allMessages')}
+                        </button>
+                        {currentSub && (
+                          <span className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
+                            <AgentAvatar agentName={currentSub} size="tiny" />
+                            {currentSub}
                             <button
-                              onClick={() => {
-                                handleViewAll(board.issueBoardId);
-                                if (!isExpanded) toggleBoard(board.issueBoardId);
-                              }}
-                              className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-colors ${
-                                selectedSubscriber === null && isExpanded
-                                  ? 'bg-indigo-500/10 text-indigo-500'
-                                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                              }`}
+                              onClick={() => handleViewAll(board.issueBoardId)}
+                              className="ml-0.5 p-0.5 rounded hover:bg-indigo-500/20 transition-colors"
                             >
-                              <MessageSquare className="w-4 h-4 flex-shrink-0" />
-                              <span className="flex-1 text-left truncate">{t('issueBoards.allMessages')}</span>
+                              <X className="w-3 h-3" />
                             </button>
-
-                            {subscribers.map((sub: RunAgentInfo) => (
-                              <div key={`${sub.type}-${sub.name}`} className="flex items-center group/sub">
-                                <button
-                                  onClick={() => {
-                                    if (!isExpanded) toggleBoard(board.issueBoardId);
-                                    setTimeout(() => handleSelectSubscriber(board.issueBoardId, sub.name), 50);
-                                  }}
-                                  className={`flex-1 flex items-center gap-3 px-4 py-2.5 text-sm transition-colors ${
-                                    selectedSubscriber === sub.name && isExpanded
-                                      ? 'bg-indigo-500/10 text-indigo-500'
-                                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                                  }`}
-                                >
-                                  <AgentAvatar agentName={sub.name} size="small" />
-                                  <span className="flex-1 text-left truncate">{sub.name}</span>
-                                  <span className="text-[10px] text-zinc-400 dark:text-zinc-500 flex-shrink-0">
-                                    {sub.type === 'group' ? t('issueBoards.group') : t('issueBoards.agent')}
-                                  </span>
-                                </button>
-                                <button
-                                  onClick={() => handleRemoveSubscribe(board.issueBoardId, sub.name, sub.type as 'agent' | 'group')}
-                                  className="p-1 mr-1 rounded text-zinc-300 hover:text-red-400 hover:bg-red-500/10 opacity-0 group-hover/sub:opacity-100 transition-all"
-                                  title={t('issueBoards.removeSubscribe')}
-                                >
-                                  <X className="w-3 h-3" />
-                                </button>
-                              </div>
-                            ))}
-                          </div>
+                          </span>
                         )}
                       </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => handleOpenSendMessage(board.issueBoardId, board.title)}
+                          className="flex items-center gap-1 px-2.5 py-1 rounded text-xs text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          {t('issueBoards.sendMessage')}
+                        </button>
+                        <button
+                          onClick={() => handleOpenAddSubscriber(board.issueBoardId)}
+                          className="flex items-center gap-1 px-2.5 py-1 rounded text-xs text-indigo-500 hover:bg-indigo-500/10 transition-colors"
+                        >
+                          <UserPlus className="w-3.5 h-3.5" />
+                          {t('issueBoards.addSubscribe')}
+                        </button>
+                      </div>
                     </div>
-                  )}
-                </div>
-              );
-            })}
+
+                    {/* 消息列表（始终显示） */}
+                    <div className="flex-1 overflow-y-auto custom-scrollbar p-4 min-h-0">
+                      {isBoardLoading ? (
+                        <div className="flex items-center justify-center py-8">
+                          <Loader2 className="w-5 h-5 text-indigo-400 animate-spin" />
+                        </div>
+                      ) : detail && detail.messages.length > 0 ? (
+                        <div className="space-y-3">
+                          {detail.messages.map((msg: any, idx: number) => {
+                            const isUser = msg.role === MessageRole.User || msg.role === MessageRole.UserAnswer;
+                            return (
+                              <div
+                                key={msg.id || idx}
+                                className={`flex gap-2 ${isUser ? 'justify-end' : 'justify-start'}`}
+                              >
+                                {!isUser && (
+                                  <div className="flex-shrink-0 mt-1">
+                                    <AgentAvatar agentName={msg.agent || ''} size="small" />
+                                  </div>
+                                )}
+                                <div className="max-w-[85%]">
+                                  <MessageBubble
+                                    message={msg}
+                                    senderName={msg.agent || (isUser ? 'User' : 'Agent')}
+                                    showToolCalls={false}
+                                    position={isUser ? 'right' : 'left'}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="text-zinc-500 dark:text-zinc-500 text-center py-8 text-sm">
+                          {t('issueBoards.noMessages')}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 订阅者侧边面板 */}
+                    {isSubscriberPanelOpen && (
+                      <div className="absolute top-0 right-0 h-full w-64 bg-white dark:bg-zinc-900 border-l border-zinc-300 dark:border-zinc-700 shadow-lg z-10 flex flex-col rounded-r-xl overflow-hidden">
+                        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 flex-shrink-0">
+                          <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                            {t('issueBoards.subscribers')}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => handleOpenAddSubscriber(board.issueBoardId)}
+                              className="p-1 rounded text-indigo-500 hover:bg-indigo-500/10 transition-colors"
+                              title={t('issueBoards.addSubscribe')}
+                            >
+                              <UserPlus className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => setSubscriberPanelBoardId(null)}
+                              className="p-1 rounded text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto custom-scrollbar py-2">
+                          {subscribers.length === 0 ? (
+                            <div className="text-center py-6 text-xs text-zinc-500 dark:text-zinc-400">
+                              {t('issueBoards.noSubscribers')}
+                            </div>
+                          ) : (
+                            <div className="space-y-0.5">
+                              <button
+                                onClick={() => handleViewAll(board.issueBoardId)}
+                                className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-colors ${
+                                  currentSub === null
+                                    ? 'bg-indigo-500/10 text-indigo-500'
+                                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                                }`}
+                              >
+                                <MessageSquare className="w-4 h-4 flex-shrink-0" />
+                                <span className="flex-1 text-left truncate">{t('issueBoards.allMessages')}</span>
+                              </button>
+
+                              {subscribers.map((sub: RunAgentInfo) => (
+                                <div key={`${sub.type}-${sub.name}`} className="flex items-center group/sub">
+                                  <button
+                                    onClick={() => handleSelectSubscriber(board.issueBoardId, sub.name)}
+                                    className={`flex-1 flex items-center gap-3 px-4 py-2.5 text-sm transition-colors ${
+                                      currentSub === sub.name
+                                        ? 'bg-indigo-500/10 text-indigo-500'
+                                        : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                                    }`}
+                                  >
+                                    <AgentAvatar agentName={sub.name} size="small" />
+                                    <span className="flex-1 text-left truncate">{sub.name}</span>
+                                    <span className="text-[10px] text-zinc-400 dark:text-zinc-500 flex-shrink-0">
+                                      {sub.type === 'group' ? t('issueBoards.group') : t('issueBoards.agent')}
+                                    </span>
+                                  </button>
+                                  <button
+                                    onClick={() => handleRemoveSubscribe(board.issueBoardId, sub.name, sub.type as 'agent' | 'group')}
+                                    className="p-1 mr-1 rounded text-zinc-300 hover:text-red-400 hover:bg-red-500/10 opacity-0 group-hover/sub:opacity-100 transition-all"
+                                    title={t('issueBoards.removeSubscribe')}
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
