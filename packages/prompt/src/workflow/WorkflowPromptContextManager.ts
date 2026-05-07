@@ -274,6 +274,7 @@ export class WorkflowPromptContextManager implements IWorkflowPromptContextManag
             runAgentOrGroupMessageStack: context.runAgentOrGroupMessageStack || [],
             // 保存模型使用情况
             usedModels: context.usedModels ? Object.fromEntries(context.usedModels) : {},
+            sessionId: context.sessionId,
         };
 
         this.logger?.debug(`[WorkflowPromptContextManager] 保存主上下文数据，智能体数量: ${agentNames.length}`);
