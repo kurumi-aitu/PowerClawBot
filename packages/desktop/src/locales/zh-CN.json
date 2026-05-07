@@ -243,7 +243,12 @@
     "agents": "智能体",
     "groups": "智能体组",
     "inputPlaceholder": "输入消息发送到此看板...",
-    "sendFailed": "发送消息失败"
+    "sendMessage": "发送消息",
+    "sendMessageTo": "发送消息到",
+    "attachFile": "添加附件",
+    "sendSuccess": "消息发送成功",
+    "sendFailed": "发送消息失败",
+    "searchSubscribers": "搜索智能体或智能体组..."
   },
   "logs": {
     "title": "系统运行日志",

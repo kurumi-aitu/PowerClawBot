@@ -1,20 +1,18 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   ClipboardList, ChevronDown, ChevronRight, MessageSquare, Users, Loader2,
-  RefreshCw, Plus, X, UserPlus, Trash2, Send, Bot, UsersRound
+  RefreshCw, Plus, X, UserPlus, Send
 } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { useChat } from '@/context/ChatContext';
-import {
-  issuesApi, agentsApi, agentGroupsApi,
-  type IssueBoardSummary, type IssueBoardDetail
-} from '@/services';
+import { issuesApi, type IssueBoardSummary, type IssueBoardDetail } from '@/services';
 import { MessageRole } from '@xyxandwxx/common/enums';
-import type { RunAgentInfo, IAgent, DocumentInfo } from '@xyxandwxx/common';
-import type { AgentGroup } from '@xyxandwxx/common';
+import type { RunAgentInfo, DocumentInfo } from '@xyxandwxx/common';
 import { useToast } from '@/components/common/Toast/useToast';
 import MessageBubble from '../chat/MessageBubble';
 import AgentAvatar from '../chat/AgentAvatar';
+import SendMessageDialog from '../modals/SendMessageDialog';
+import AddSubscriberDialog from '../modals/AddSubscriberDialog';
 
 export default function IssueBoardsView() {
   const t = useT();
@@ -35,16 +33,12 @@ export default function IssueBoardsView() {
   const [createDescribe, setCreateDescribe] = useState('');
   const [creating, setCreating] = useState(false);
 
-  // 订阅管理状态
-  const [showSubscribePanel, setShowSubscribePanel] = useState<string | null>(null);
-  const [agents, setAgents] = useState<IAgent[]>([]);
-  const [groups, setGroups] = useState<AgentGroup[]>([]);
-  const [subscribing, setSubscribing] = useState(false);
+  // 发送消息弹窗状态
+  const [sendMessageBoardId, setSendMessageBoardId] = useState<string | null>(null);
+  const [sendMessageBoardTitle, setSendMessageBoardTitle] = useState('');
 
-  // 输入区域状态
-  const [inputText, setInputText] = useState('');
-  const [sending, setSending] = useState(false);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  // 添加订阅者弹窗状态
+  const [addSubscriberBoardId, setAddSubscriberBoardId] = useState<string | null>(null);
 
   // 加载看板列表
   const loadBoards = useCallback(async () => {
@@ -65,24 +59,6 @@ export default function IssueBoardsView() {
   useEffect(() => {
     loadBoards();
   }, [loadBoards]);
-
-  // 加载智能体和智能体列表（用于订阅选择）
-  const loadAgentsAndGroups = useCallback(async () => {
-    try {
-      const [agentsRes, groupsRes] = await Promise.all([
-        agentsApi.getAll(),
-        agentGroupsApi.getAll()
-      ]);
-      if (agentsRes.success && agentsRes.data) setAgents(agentsRes.data);
-      if (groupsRes.success && groupsRes.data) setGroups(groupsRes.data);
-    } catch (error) {
-      console.error('[IssueBoards] Failed to load agents/groups:', error);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadAgentsAndGroups();
-  }, [loadAgentsAndGroups]);
 
   // 监听 WebSocket 实时消息
   useEffect(() => {
@@ -174,7 +150,6 @@ export default function IssueBoardsView() {
   // 添加订阅者
   const handleAddSubscribe = async (boardId: string, name: string, type: 'agent' | 'group') => {
     if (!sessionId) return;
-    setSubscribing(true);
     try {
       const res = await issuesApi.addSubscribe(sessionId, boardId, name, type);
       if (res.success) {
@@ -187,8 +162,6 @@ export default function IssueBoardsView() {
     } catch (error) {
       console.error('[IssueBoards] Failed to add subscriber:', error);
       toast.error(t('issueBoards.subscribeFailed'));
-    } finally {
-      setSubscribing(false);
     }
   };
 
@@ -211,49 +184,43 @@ export default function IssueBoardsView() {
   };
 
   // 发送消息到看板
-  const handleSendMessage = async () => {
-    if (!inputText.trim() || !expandedBoardId) return;
+  const handleSendMessage = async (message: string, documents: DocumentInfo[]) => {
+    if (!sendMessageBoardId) return;
     const transport = getTransport();
     if (!transport) return;
 
-    setSending(true);
     try {
-      await transport.request('messageChannel/fromIssueBoardMessage', [inputText.trim(), expandedBoardId, []]);
-      setInputText('');
+      await transport.request('messageChannel/fromIssueBoardMessage', [message, sendMessageBoardId, documents]);
+      toast.success(t('issueBoards.sendSuccess'));
       // 刷新消息列表
-      loadBoardDetail(expandedBoardId, selectedSubscriber || undefined);
+      if (expandedBoardId === sendMessageBoardId) {
+        loadBoardDetail(sendMessageBoardId, selectedSubscriber || undefined);
+      }
     } catch (error) {
       console.error('[IssueBoards] Failed to send message:', error);
       toast.error(t('issueBoards.sendFailed'));
-    } finally {
-      setSending(false);
+      throw error;
     }
   };
+
+  // 打开发送消息弹窗
+  const handleOpenSendMessage = (boardId: string, boardTitle: string) => {
+    setSendMessageBoardId(boardId);
+    setSendMessageBoardTitle(boardTitle);
+  };
+
+  // 打开添加订阅者弹窗
+  const handleOpenAddSubscriber = (boardId: string) => {
+    setAddSubscriberBoardId(boardId);
+  };
+
+  // 获取当前操作的看板信息
+  const getBoardById = (boardId: string) => boards.find(b => b.issueBoardId === boardId);
 
   // 自动滚动到底部
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [boardDetail?.messages]);
-
-  // 输入框自动高度
-  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setInputText(e.target.value);
-    const el = e.target;
-    el.style.height = 'auto';
-    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
-  };
-
-  // 获取当前看板的可添加订阅者（排除已订阅的）
-  const getAvailableSubscribers = (board: IssueBoardSummary) => {
-    const subscribedNames = new Set(board.subscribes.map(s => `${s.type}:${s.name}`));
-    const availableAgents = agents
-      .filter(a => !a.isFake && !subscribedNames.has(`agent:${a.name}`))
-      .map(a => ({ name: a.name, type: 'agent' as const, describe: a.describe }));
-    const availableGroups = groups
-      .filter(g => !subscribedNames.has(`group:${g.name}`))
-      .map(g => ({ name: g.name, type: 'group' as const, describe: g.describe }));
-    return { agents: availableAgents, groups: availableGroups };
-  };
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-zinc-50 dark:bg-[#050505]">
@@ -333,21 +300,28 @@ export default function IssueBoardsView() {
                 {/* 展开区域 */}
                 {expandedBoardId === board.issueBoardId && (
                   <div className="border-t border-zinc-300 dark:border-zinc-800">
-                    {/* 订阅管理区域 */}
+                    {/* 操作栏 + 订阅者列表 */}
                     <div className="px-5 py-3 border-b border-zinc-200 dark:border-zinc-800/50">
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                           {t('issueBoards.subscribers')}
                         </span>
-                        <button
-                          onClick={() => setShowSubscribePanel(
-                            showSubscribePanel === board.issueBoardId ? null : board.issueBoardId
-                          )}
-                          className="flex items-center gap-1 px-2 py-1 rounded text-xs text-indigo-500 hover:bg-indigo-500/10 transition-colors"
-                        >
-                          <UserPlus className="w-3.5 h-3.5" />
-                          {t('issueBoards.addSubscribe')}
-                        </button>
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => handleOpenSendMessage(board.issueBoardId, board.title)}
+                            className="flex items-center gap-1 px-2 py-1 rounded text-xs text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                            {t('issueBoards.sendMessage')}
+                          </button>
+                          <button
+                            onClick={() => handleOpenAddSubscriber(board.issueBoardId)}
+                            className="flex items-center gap-1 px-2 py-1 rounded text-xs text-indigo-500 hover:bg-indigo-500/10 transition-colors"
+                          >
+                            <UserPlus className="w-3.5 h-3.5" />
+                            {t('issueBoards.addSubscribe')}
+                          </button>
+                        </div>
                       </div>
 
                       {/* 已订阅列表 */}
@@ -385,74 +359,6 @@ export default function IssueBoardsView() {
                           </div>
                         ))}
                       </div>
-
-                      {/* 添加订阅者面板 */}
-                      {showSubscribePanel === board.issueBoardId && (
-                        <div className="mt-3 p-3 rounded-lg bg-zinc-100 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700">
-                          {(() => {
-                            const available = getAvailableSubscribers(board);
-                            const hasAgents = available.agents.length > 0;
-                            const hasGroups = available.groups.length > 0;
-
-                            if (!hasAgents && !hasGroups) {
-                              return (
-                                <p className="text-xs text-zinc-500 dark:text-zinc-400 text-center py-2">
-                                  {t('issueBoards.noAvailableSubscribers')}
-                                </p>
-                              );
-                            }
-
-                            return (
-                              <div className="space-y-2 max-h-40 overflow-y-auto custom-scrollbar">
-                                {hasAgents && (
-                                  <div>
-                                    <div className="flex items-center gap-1.5 mb-1.5">
-                                      <Bot className="w-3.5 h-3.5 text-zinc-400" />
-                                      <span className="text-xs text-zinc-500 dark:text-zinc-400">{t('issueBoards.agents')}</span>
-                                    </div>
-                                    <div className="flex flex-wrap gap-1.5">
-                                      {available.agents.map(a => (
-                                        <button
-                                          key={`agent-${a.name}`}
-                                          onClick={() => handleAddSubscribe(board.issueBoardId, a.name, 'agent')}
-                                          disabled={subscribing}
-                                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors disabled:opacity-50"
-                                        >
-                                          <AgentAvatar agentName={a.name} size="tiny" />
-                                          {a.name}
-                                          <Plus className="w-3 h-3" />
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-                                )}
-                                {hasGroups && (
-                                  <div>
-                                    <div className="flex items-center gap-1.5 mb-1.5">
-                                      <UsersRound className="w-3.5 h-3.5 text-zinc-400" />
-                                      <span className="text-xs text-zinc-500 dark:text-zinc-400">{t('issueBoards.groups')}</span>
-                                    </div>
-                                    <div className="flex flex-wrap gap-1.5">
-                                      {available.groups.map(g => (
-                                        <button
-                                          key={`group-${g.name}`}
-                                          onClick={() => handleAddSubscribe(board.issueBoardId, g.name, 'group')}
-                                          disabled={subscribing}
-                                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors disabled:opacity-50"
-                                        >
-                                          <UsersRound className="w-3 h-3" />
-                                          {g.name}
-                                          <Plus className="w-3 h-3" />
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })()}
-                        </div>
-                      )}
                     </div>
 
                     {/* 消息列表 */}
@@ -504,40 +410,6 @@ export default function IssueBoardsView() {
           </div>
         )}
       </div>
-
-      {/* 固定底部输入区域 */}
-      {expandedBoardId && (
-        <div className="flex-shrink-0 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-6 py-4">
-          <div className="flex items-end gap-3 max-w-4xl mx-auto">
-            <textarea
-              ref={inputRef}
-              value={inputText}
-              onChange={handleInputChange}
-              onKeyDown={e => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSendMessage();
-                }
-              }}
-              placeholder={t('issueBoards.inputPlaceholder')}
-              rows={1}
-              className="flex-1 px-4 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-100 text-sm placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-colors resize-none overflow-hidden"
-              style={{ minHeight: '40px', maxHeight: '120px' }}
-            />
-            <button
-              onClick={handleSendMessage}
-              disabled={!inputText.trim() || sending}
-              className="flex items-center justify-center w-10 h-10 rounded-xl bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-white transition-colors flex-shrink-0"
-            >
-              {sending ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Send className="w-4 h-4" />
-              )}
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* 创建看板弹窗 */}
       {showCreateDialog && (
@@ -618,6 +490,30 @@ export default function IssueBoardsView() {
           </div>
         </div>
       )}
+
+      {/* 发送消息弹窗 */}
+      <SendMessageDialog
+        isOpen={sendMessageBoardId !== null}
+        onClose={() => setSendMessageBoardId(null)}
+        onSend={handleSendMessage}
+        boardTitle={sendMessageBoardTitle}
+      />
+
+      {/* 添加订阅者弹窗 */}
+      <AddSubscriberDialog
+        isOpen={addSubscriberBoardId !== null}
+        onClose={() => setAddSubscriberBoardId(null)}
+        onAdd={async (name, type) => {
+          if (addSubscriberBoardId) {
+            await handleAddSubscribe(addSubscriberBoardId, name, type);
+          }
+        }}
+        existingSubscribers={
+          addSubscriberBoardId
+            ? getBoardById(addSubscriberBoardId)?.subscribes || []
+            : []
+        }
+      />
     </div>
   );
 }

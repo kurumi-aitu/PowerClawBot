@@ -243,7 +243,12 @@
     "agents": "Agents",
     "groups": "Agent Groups",
     "inputPlaceholder": "Send a message to this board...",
-    "sendFailed": "Failed to send message"
+    "sendMessage": "Send Message",
+    "sendMessageTo": "Send message to",
+    "attachFile": "Attach File",
+    "sendSuccess": "Message sent",
+    "sendFailed": "Failed to send message",
+    "searchSubscribers": "Search agents or groups..."
   },
   "logs": {
     "title": "System Runtime Logs",
