@@ -135,7 +135,11 @@ export {
     sessionApi,
     messagesApi,
     mcpsApi,
-    type McpService
+    type McpService,
+    issuesApi,
+    type IssueBoardSummary,
+    type IssueBoardDetail,
+    tasksApi
 } from '@xyxandwxx/api-gateway';
 
 // 重新导出数据类型

@@ -61,6 +61,7 @@
     "resourceManagement": "Resource Management",
     "systemMonitoring": "System Monitoring",
     "chatHub": "Chat Hub",
+    "issueBoards": "Issue Boards",
     "taskTimeline": "Task Timeline",
     "teams": "Teams",
     "agents": "Agents",
@@ -211,7 +212,19 @@
     "failed": "Failed",
     "step": "Step",
     "terminalView": "Terminal View",
-    "analyze": "Analyze"
+    "analyze": "Analyze",
+    "typeCron": "Cron",
+    "typeNormal": "Normal",
+    "once": "Run once",
+    "enabled": "Enabled",
+    "disabled": "Disabled"
+  },
+  "issueBoards": {
+    "title": "Issue Boards",
+    "noBoards": "No issue boards yet",
+    "noMessages": "No messages",
+    "allMessages": "All Messages",
+    "subscribers": "Subscribers"
   },
   "logs": {
     "title": "System Runtime Logs",

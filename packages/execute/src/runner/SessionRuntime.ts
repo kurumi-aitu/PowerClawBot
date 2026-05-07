@@ -14,9 +14,6 @@ import { agentMemorySystemId, AskAgentMessage, AskUserMessage, AssistantMessage,
     IIssueBoardSessionMessage,
     RunAgentInfo,
     getRunAgent} from "@xyxandwxx/common";
-import { handleCommandMessage } from "./handles/HandleCommandHandle.js";
-import { createTitleHandle } from "./handles/CreateTitleHandle.js";
-import { callFunctions } from "./handles/FunctionCallHandle.js";
 import { Runner } from "./Runner.js";
 
 /**

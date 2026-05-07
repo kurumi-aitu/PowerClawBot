@@ -115,4 +115,4 @@ export interface AppConfig {
 
 // 视图类型
 export type ViewType = 'chat' | 'jobs' | 'dashboard' | 'logs' | 'settings' |
-                       'teams' | 'agents' | 'skills' | 'mcp' | 'models' | 'workspace';
+                       'teams' | 'agents' | 'skills' | 'mcp' | 'models' | 'workspace' | 'issueBoards';

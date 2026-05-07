@@ -2,7 +2,6 @@
 import { standaloneService, SyncDescriptor } from "@xyxandwxx/autofac";
 import {
     agentManagerId,
-    agentRuntimeId,
     modelId,
     IPowerClawConfig,
     powerClawConfigId,
@@ -12,7 +11,6 @@ import {
     loggerId,
     LogLevel,
     envManagerId,
-    workflowPromptContextId,
     agentBuildMessageContextId,
     knowledgeManagerId,
     textEmbeddingId,
@@ -22,11 +20,12 @@ import {
     sessionAgentRuntimeId,
     messageMiddlewareId,
     pageRouterManagerId,
-    tasksManagerId
+    tasksManagerId,
+    userWorkflowSessionContextId
 } from '@xyxandwxx/common';
 import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
-import { AgentRuntime, MessageOrientedMiddleware, SessionRuntime } from "@xyxandwxx/execute";
-import { AgentBuildMessageContext, CommandMessageHandle, WorkflowMessageContext, WorkflowPromptContextManager } from "@xyxandwxx/prompt";
+import { MessageOrientedMiddleware, SessionRuntime } from "@xyxandwxx/execute";
+import { AgentBuildMessageContext, CommandMessageHandle, UserSessionMessageContext, WorkflowPromptContextManager } from "@xyxandwxx/prompt";
 import { EnvManager } from '@xyxandwxx/env';
 import { KnowledgeManager } from "@xyxandwxx/rag";
 import { TextEmbedding } from "@xyxandwxx/embed";
@@ -42,13 +41,12 @@ standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Deb
 standaloneService.register(agentManagerId, new SyncDescriptor(AgentManager, [], true));
 standaloneService.register(skillManagerId, new SyncDescriptor(SkillManager, [], true));
 standaloneService.register(toolsManagerId, new SyncDescriptor(ToolsManager, [], true));
-standaloneService.register(agentRuntimeId, new SyncDescriptor(AgentRuntime, [], true));
 standaloneService.register(workflowPromptContextManagerId, new SyncDescriptor(WorkflowPromptContextManager, [], true));
 standaloneService.register(powerClawConfigId, new SyncDescriptor(PowerClawConfig, [], true));
 standaloneService.register(envManagerId, new SyncDescriptor(EnvManager, [], true));
 standaloneService.register(modelId, new SyncDescriptor(ModelAI, [], false));
 standaloneService.register(agentBuildMessageContextId, new SyncDescriptor(AgentBuildMessageContext, [], false));
-standaloneService.register(workflowPromptContextId, new SyncDescriptor(WorkflowMessageContext, [], false));
+standaloneService.register(userWorkflowSessionContextId, new SyncDescriptor(UserSessionMessageContext, [], false));
 standaloneService.register(knowledgeManagerId, new SyncDescriptor(KnowledgeManager, [], true));
 standaloneService.register(textEmbeddingId, new SyncDescriptor(TextEmbedding, [], true));
 standaloneService.register(userManagerId, new SyncDescriptor(UserManager, [], true));

@@ -7,7 +7,7 @@ import {
     truncateText,
     IPowerClawConfig,
     powerClawConfigId,
-    IWorkflowPromptContext
+    IUserWorkflowSessionContext,
 } from '@xyxandwxx/common';
 import { authenticateToken } from '../middlewares/authMiddleware.js';
 import { HistoryMessage } from '@/data/index.js';
@@ -115,7 +115,7 @@ router.get('/:sessionId', authenticateToken, [
             return;
         }
 
-        const context : IWorkflowPromptContext | undefined = await contextManager.getContext(sessionId);
+        const context : IUserWorkflowSessionContext | undefined = await contextManager.getContext(sessionId);
         const config = standaloneService.get<IPowerClawConfig>(powerClawConfigId);
         if (!context) {
             res.json({
@@ -316,7 +316,6 @@ router.get('/:sessionId/overview', authenticateToken, async (req: Request, res: 
         const overview = {
             tokens: context.tokens,
             startTime: context.startTime,
-            endTime: context.endTime,
             usedModels: Array.from(context.usedModels.entries()).map(([modelId, usage]) => ({
                 modelId,
                 tokensUsage: usage
@@ -330,7 +329,6 @@ router.get('/:sessionId/overview', authenticateToken, async (req: Request, res: 
                 tokens: agentCtx.tokens,
                 tokensUsage: agentCtx.tokensUsage,
                 startTime: agentCtx.startTime,
-                endTime: agentCtx.endTime,
                 messagesCount: agentCtx.messages?.length || 0,
                 toolUsage: agentCtx.toolUsage ? {
                     totals: agentCtx.toolUsage.totals,

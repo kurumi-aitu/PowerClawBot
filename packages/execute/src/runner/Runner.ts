@@ -1,8 +1,8 @@
 import { standaloneService } from "@xyxandwxx/autofac";
 import { agentMemorySystemId, AskAgentMessage, AskUserMessage, ChannelMessageType, commandMessageHandleId, IAgentBuildMessageContext, IAgentMemorySystem, IHandleCommandMessage, ILogger, IMessageOrientedMiddleware, IModel, IPowerClawConfig, IUserWorkflowSessionContext, IWorkflowPromptContextManager, IWorkflowStack, loggerId, messageMiddlewareId, MessageSession, modelId, powerClawConfigId, pushToWorkflowStackMessage, UserAnswer, UserMessage, WorkflowAction, WorkflowActionRunAgentMessage, WorkflowActionRunAskUserMessage, workflowPromptContextManagerId, WorkflowState } from "@xyxandwxx/common";
-import { handleCommandMessage } from "./handles/HandleCommandHandle";
-import { createTitleHandle } from "./handles/CreateTitleHandle";
-import { callFunctions } from "./handles/FunctionCallHandle";
+import { handleCommandMessage } from "./handles/HandleCommandHandle.js";
+import { createTitleHandle } from "./handles/CreateTitleHandle.js";
+import { callFunctions } from "./handles/FunctionCallHandle.js";
 
 
 
@@ -201,7 +201,7 @@ export class Runner {
                 const assistant = await this.model.chat(agentContext);
                 agentContext.appendMessage(assistant);
                 // 判断是否还有工具调用
-                const hasToolCalls = await callFunctions(this, agentContext, assistant);
+                const hasToolCalls = await callFunctions(stacks, this, agentContext, assistant);
                 // 发送工具调用完成消息到消息通道
                 this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(this.context.sessionId!, ChannelMessageType.OnceDone, {
                     agentName: agentContext.agent!.name,

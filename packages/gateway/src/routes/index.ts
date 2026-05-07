@@ -12,6 +12,8 @@ import messagesRouter from './messages.js';
 import uploadRouter from './upload.js';
 import workspaceRouter from './workspace.js';
 import mcpsRouter from './mcps.js';
+import issuesRouter from './issues.js';
+import tasksRouter from './tasks.js';
 
 const router = Router();
 
@@ -29,6 +31,8 @@ router.use('/messages', messagesRouter);
 router.use('/upload', uploadRouter);
 router.use('/workspace', workspaceRouter);
 router.use('/mcps', mcpsRouter);
+router.use('/issues', issuesRouter);
+router.use('/tasks', tasksRouter);
 
 // 健康检查端点
 router.get('/health', (req, res) => {

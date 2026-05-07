@@ -20,6 +20,7 @@ import SkillsView from '../views/SkillsView';
 import MCPToolsView from '../views/MCPToolsView';
 import ModelsView from '../views/ModelsView';
 import WorkspaceView from '../views/WorkspaceView';
+import IssueBoardsView from '../views/IssueBoardsView';
 import ChatInput from '../chat/ChatInput';
 import MessageBubble from '../chat/MessageBubble';
 import AgentAvatar from '../chat/AgentAvatar';
@@ -149,6 +150,8 @@ export default function MainLayout() {
         return <ChatView />;
       case 'dashboard':
         return <DashboardView />;
+      case 'issueBoards':
+        return <IssueBoardsView />;
       case 'jobs':
         return <JobTimelineView />;
       case 'settings':

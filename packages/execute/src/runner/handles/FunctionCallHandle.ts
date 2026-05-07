@@ -1,5 +1,4 @@
-import { AssistantMessage, CallFunction, ChannelMessageType, IAgentBuildMessageContext, ToolResultMessage, truncateValue } from "@xyxandwxx/common";
-import { SessionRuntime } from "../SessionRuntime.js";
+import { AssistantMessage, CallFunction, ChannelMessageType, IAgentBuildMessageContext, IWorkflowStack, ToolResultMessage, truncateValue } from "@xyxandwxx/common";
 import { Runner } from "../Runner.js";
 
 
@@ -10,6 +9,7 @@ import { Runner } from "../Runner.js";
  * @param toolCall 工具调用
  */
 async function callFunction(
+    stacks: IWorkflowStack[],
     sessionRuntime : Runner,
     agentContext: IAgentBuildMessageContext,
     toolCall: CallFunction
@@ -31,7 +31,7 @@ async function callFunction(
 
         // 调用工具
         sessionRuntime.logger?.debug(`[MessageEngineContext] 开始调用工具: ${toolCall.name}`);
-        const toolResult = await agentContext.callTool(toolCall.name, toolCall.id, args);
+        const toolResult = await agentContext.callTool(stacks, toolCall.name, toolCall.id, args);
         agentContext.toolUsage?.addSuccess(toolCall.name);
         sessionRuntime.logger?.debug(`[MessageEngineContext] 工具调用成功，结果: `, toolResult.substring(0, Math.min(toolResult.length, 100)));
 
@@ -83,6 +83,7 @@ async function callFunction(
  * @returns 是否有工具调用
  */
 export async function callFunctions(
+    stacks: IWorkflowStack[],
     sessionRuntime : Runner,
     agentContext: IAgentBuildMessageContext,
     assistant: AssistantMessage
@@ -91,7 +92,7 @@ export async function callFunctions(
         sessionRuntime.logger?.debug(`[MessageEngineContext] 开始执行工具调用，工具数量: ${assistant.toolCalls.length}`);
         // 并行调用工具函数
         for (const toolCall of assistant.toolCalls) {
-            await callFunction(sessionRuntime, agentContext, toolCall);
+            await callFunction(stacks, sessionRuntime, agentContext, toolCall);
         }
         return true;
     }

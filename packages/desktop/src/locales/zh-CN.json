@@ -61,6 +61,7 @@
     "resourceManagement": "资源管理",
     "systemMonitoring": "系统监控",
     "chatHub": "主控枢纽",
+    "issueBoards": "问题看板",
     "taskTimeline": "任务详情",
     "teams": "团队编排",
     "agents": "智能体库",
@@ -211,7 +212,19 @@
     "failed": "失败",
     "step": "步骤",
     "terminalView": "终端视图",
-    "analyze": "分析"
+    "analyze": "分析",
+    "typeCron": "定时任务",
+    "typeNormal": "普通任务",
+    "once": "仅执行一次",
+    "enabled": "已启用",
+    "disabled": "已禁用"
+  },
+  "issueBoards": {
+    "title": "问题看板",
+    "noBoards": "暂无问题看板",
+    "noMessages": "暂无消息",
+    "allMessages": "全部消息",
+    "subscribers": "订阅者"
   },
   "logs": {
     "title": "系统运行日志",

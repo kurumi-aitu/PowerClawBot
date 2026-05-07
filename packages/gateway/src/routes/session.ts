@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { IAgentRuntime, agentRuntimeId, ILogger, loggerId, workflowPromptContextManagerId, IWorkflowPromptContextManager, 
-    IWorkflowPromptContext } from '@xyxandwxx/common';
+import { ILogger, loggerId, workflowPromptContextManagerId, IWorkflowPromptContextManager, 
+    IUserWorkflowSessionContext } from '@xyxandwxx/common';
 
 const router = Router();
 const logger = standaloneService.get<ILogger>(loggerId);
@@ -30,7 +30,6 @@ router.get('/current', async (req: Request, res: Response) => {
             data: {
                 tokens: context.tokens,
                 startTime: context.startTime,
-                endTime: context.endTime,
                 usedModels: Array.from(context.usedModels.entries()).map(([modelId, usage]) => ({
                     modelId,
                     tokensUsage: usage
@@ -44,7 +43,6 @@ router.get('/current', async (req: Request, res: Response) => {
                     tokens: agentCtx.tokens,
                     tokensUsage: agentCtx.tokensUsage,
                     startTime: agentCtx.startTime,
-                    endTime: agentCtx.endTime,
                     messagesCount: agentCtx.messages?.length || 0
                 })) || []
             }

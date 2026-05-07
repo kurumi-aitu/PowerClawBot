@@ -12,6 +12,7 @@ import {
   Settings,
   LogOut,
   FolderOpen,
+  ClipboardList,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useUser } from '@/context';
@@ -34,6 +35,7 @@ const navGroups: NavGroup[] = [
     titleKey: 'nav.workflow',
     items: [
       { id: 'chat', icon: MessageSquare, labelKey: 'nav.chatHub' },
+      { id: 'issueBoards', icon: ClipboardList, labelKey: 'nav.issueBoards' },
       { id: 'jobs', icon: Layers, labelKey: 'nav.taskTimeline' },
     ],
   },
