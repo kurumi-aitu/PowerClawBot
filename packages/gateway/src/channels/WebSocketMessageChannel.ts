@@ -1,12 +1,13 @@
-import { IMessageChannel, ILogger, loggerId, MessageSession, IWorkflowPromptContextManager, 
-    workflowPromptContextManagerId, messageMiddlewareId, userManagerId, IUserManager, IUser, 
-    UserMessage, powerClawConfigId, IPowerClawConfig, RunAgentInfo, RunAgentType, DocumentInfo, 
+import { IMessageChannel, ILogger, loggerId, MessageSession, IWorkflowPromptContextManager,
+    workflowPromptContextManagerId, messageMiddlewareId, userManagerId, IUserManager, IUser,
+    UserMessage, powerClawConfigId, IPowerClawConfig, RunAgentInfo, RunAgentType, DocumentInfo,
     MessageFromChannelType,
     ChannelMessageEvent,
     ChannelMessageType,
     IMessageRunner,
     messageRunnerId,
-    AgentOrGroupSessionMessage} from "@xyxandwxx/common";
+    AgentOrGroupSessionMessage,
+    IIssueBoardSessionMessage} from "@xyxandwxx/common";
 import { WebSocket } from 'ws';
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
 import { verifyToken } from '../utils/auth.js';
@@ -115,7 +116,58 @@ export class WebSocketMessageChannel implements IMessageChannel {
      */
     public async fromIssueBoardMessage(message: string, issueBoardId: string, documents: DocumentInfo[] = []) {
         this.logger?.debug(`[WebSocketChannel] 接受问题看板消息: ${message}, 问题看板ID: ${issueBoardId}, 附件数: ${documents.length}`);
-        
+
+        if (!this.user) {
+            this.logger?.warn('[WebSocketChannel] 接受问题看板消息前未认证');
+            throw new Error('未认证');
+        }
+
+        if (!this.sessionId) {
+            this.logger?.warn('[WebSocketChannel] 接受问题看板消息前未指定会话ID');
+            throw new Error('未指定会话ID');
+        }
+
+        if (!issueBoardId || typeof issueBoardId !== 'string' || !issueBoardId.trim()) {
+            this.logger?.warn('[WebSocketChannel] 问题看板ID无效');
+            throw new Error('问题看板ID无效');
+        }
+
+        // 验证问题看板是否存在
+        const sessionRuntime = await this.messageRunner.getSessionRuntime(this.user.username, this.sessionId);
+        if (!sessionRuntime?.context) {
+            this.logger?.warn('[WebSocketChannel] 会话运行时或上下文不存在');
+            throw new Error('会话未初始化');
+        }
+        const boardExists = sessionRuntime.context.issureBoards.some(b => b.issueBoardId === issueBoardId);
+        if (!boardExists) {
+            this.logger?.warn(`[WebSocketChannel] 问题看板不存在: ${issueBoardId}`);
+            throw new Error(`问题看板不存在: ${issueBoardId}`);
+        }
+
+        // 验证并解析文档
+        let resolvedDocuments: DocumentInfo[] = [];
+        try {
+            resolvedDocuments = this.resolveDocuments(documents);
+        } catch (error) {
+            this.logger?.error('[WebSocketChannel] 文件路径解析失败:', error);
+            throw error;
+        }
+
+        const session: IIssueBoardSessionMessage = {
+            sessionId: this.sessionId,
+            newMessage: message,
+            documents: resolvedDocuments,
+            from: MessageFromChannelType.MessageBoard,
+            messageId: `${this.sessionId}-${Date.now()}`,
+            issueBoardId,
+            user: this.user,
+            createTime: Date.now(),
+            runTime: Date.now()
+        };
+
+        this.messageRunner?.runSessionMessage(session).catch((error) => {
+            this.logger?.error('[WebSocketChannel] Issue board message processing error:', error);
+        });
     }
 
     /**
