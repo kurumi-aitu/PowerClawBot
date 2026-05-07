@@ -8,6 +8,12 @@ export class IssueMessageBus implements IMessageBusManager {
      * 用户 session 工作流上下文
      */
     public userContext? : IUserWorkflowSessionContext;
+
+    /**
+     * Runner 注册回调，用于将 IssueMessageBus 创建的 Runner 注册到 SessionRuntime
+     * 以便统一管理和终止
+     */
+    public onRunnerCreated?: (issueBoardId: string, runner: Runner) => void;
     
     /**
      * 日志
@@ -333,6 +339,7 @@ export class IssueMessageBus implements IMessageBusManager {
                 boardInfo.stack = []
             }
             const runner = new Runner(this.userContext!);
+            this.onRunnerCreated?.(board.issueBoardId, runner);
             await runner.run(boardInfo.stack, message, targetAgentName);
         }));
         

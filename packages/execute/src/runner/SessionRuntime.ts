@@ -79,6 +79,17 @@ export class SessionRuntime implements ISessionRuntime {
      */
     private state: WorkflowState = WorkflowState.Running;
 
+    /**
+     * 当前主 Runner 实例（用于智能体/群智能体运行）
+     */
+    private mainRunner?: Runner;
+
+    /**
+     * 问题看板 Runner 映射表
+     * Key: issueBoardId, Value: 该看板关联的 Runner 实例列表
+     */
+    private issueBoardRunners: Map<string, Runner[]> = new Map();
+
 
 
     constructor(
@@ -100,8 +111,12 @@ export class SessionRuntime implements ISessionRuntime {
         this.agentManager = agentManager;
         this.messageBus = messageBus;
     }
-    terminateAgentOrGroup(): Promise<void> {
-        throw new Error("Method not implemented.");
+    async terminateAgentOrGroup(): Promise<void> {
+        this.logger?.debug(`[SessionRuntime] 终止智能体或群智能体运行, sessionId: ${this.sessionId}`);
+        if (this.mainRunner) {
+            await this.mainRunner.terminate();
+            this.mainRunner = undefined;
+        }
     }
     
     public runAgent(stacks: IWorkflowStack[], stack: IWorkflowStack, agentContext: IAgentBuildMessageContext): Promise<string> {
@@ -120,13 +135,20 @@ export class SessionRuntime implements ISessionRuntime {
         if(message.from === MessageFromChannelType.MessageBoard) {
             this.messageBus.publish(message as IIssueBoardSessionMessage);
             return;
-        } 
+        }
         const targetAgentName = getRunAgent(message, this.agentManager);
         if(!targetAgentName) {
             throw new Error(`无法获取运行的智能体名称，消息来源: ${message.from}, 消息内容: ${truncateText(message.newMessage, 50)}`);
         }
         const runner = new Runner(this.context!);
-        await runner.run(this.context!.runAgentOrGroupMessageStack, message, targetAgentName);
+        this.mainRunner = runner;
+        try {
+            await runner.run(this.context!.runAgentOrGroupMessageStack, message, targetAgentName);
+        } finally {
+            if (this.mainRunner === runner) {
+                this.mainRunner = undefined;
+            }
+        }
     }
 
     /**
@@ -142,12 +164,19 @@ export class SessionRuntime implements ISessionRuntime {
      */
     public async runSession(): Promise<void> {
         this.logger?.debug(`[MessageEngineContext] 开始运行消息引擎，sessionId: ${this.sessionId}`);
-        
+
         // 获取工作流上下文管理器
         if(!this.context) {
-        this.context = await this.workflowContextManager!.createContext(this.sessionId!);
+            this.context = await this.workflowContextManager!.createContext(this.sessionId!);
         }
-        
+
+        // 设置 IssueMessageBus 的 Runner 注册回调
+        if (this.messageBus && 'onRunnerCreated' in this.messageBus) {
+            (this.messageBus as any).onRunnerCreated = (issueBoardId: string, runner: Runner) => {
+                this.registerIssueBoardRunner(issueBoardId, runner);
+            };
+        }
+
         this.state = WorkflowState.Running;
     }
 
@@ -156,8 +185,23 @@ export class SessionRuntime implements ISessionRuntime {
         throw new Error("Method not implemented.");
     }
     
-    terminateIssueBoard(issureBoardId: string): Promise<void> {
-        throw new Error("Method not implemented.");
+    /**
+     * 注册问题看板的 Runner 实例，用于后续终止管理
+     */
+    private registerIssueBoardRunner(issueBoardId: string, runner: Runner): void {
+        const runners = this.issueBoardRunners.get(issueBoardId) || [];
+        runners.push(runner);
+        this.issueBoardRunners.set(issueBoardId, runners);
+        this.logger?.debug(`[SessionRuntime] 注册问题看板 Runner, issueBoardId: ${issueBoardId}, 当前数量: ${runners.length}`);
+    }
+
+    async terminateIssueBoard(issureBoardId: string): Promise<void> {
+        this.logger?.debug(`[SessionRuntime] 终止问题看板运行, issueBoardId: ${issureBoardId}, sessionId: ${this.sessionId}`);
+        const runners = this.issueBoardRunners.get(issureBoardId);
+        if (runners) {
+            await Promise.all(runners.map(r => r.terminate()));
+            this.issueBoardRunners.delete(issureBoardId);
+        }
     }
     
 }
