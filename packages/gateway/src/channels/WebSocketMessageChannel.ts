@@ -281,6 +281,14 @@ export class WebSocketMessageChannel implements IMessageChannel {
             // 注销老的消息通道
             this.messageMiddleware.unregisterMessageChannel(oldSessionId, this);
 
+            // 停止旧会话服务，启动新会话服务
+            if (oldSessionId) {
+                this.messageRunner.stopSessionService(this.user.username, oldSessionId).catch(err => {
+                    this.logger?.error(`[WebSocketChannel] 停止旧会话服务失败:`, err);
+                });
+            }
+            await this.messageRunner.startSessionService(this.user.username, this.sessionId);
+
             return {
                 success: true,
                 sessionId: this.sessionId,
@@ -315,7 +323,10 @@ export class WebSocketMessageChannel implements IMessageChannel {
 
             // 获取或者创建工作流会话
             await this.getOrCreateWorkflowSession();
-            
+
+            // 启动会话服务
+            await this.messageRunner.startSessionService(this.user!.username, this.sessionId!);
+
             this.logger?.info(`[WebSocketChannel] User authenticated: ${this.user?.username}, sessionId: ${this.sessionId}, register session middleware, id: ${this.id}`);
 
             return {
@@ -557,6 +568,14 @@ export class WebSocketMessageChannel implements IMessageChannel {
             // 注册新会话的消息通道
             await this.messageMiddleware.registerMessageChannel(this.sessionId, this);
             this.logger?.info(`[WebSocketChannel] 注册新会话的消息通道: ${this.sessionId}`);
+
+            // 停止旧会话服务，启动新会话服务
+            if (oldSessionId) {
+                this.messageRunner.stopSessionService(this.user.username, oldSessionId).catch(err => {
+                    this.logger?.error(`[WebSocketChannel] 停止旧会话服务失败:`, err);
+                });
+            }
+            await this.messageRunner.startSessionService(this.user.username, this.sessionId);
 
             return {
                 success: true,

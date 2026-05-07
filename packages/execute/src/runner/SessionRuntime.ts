@@ -124,8 +124,11 @@ export class SessionRuntime implements ISessionRuntime {
 
     
     
-    stopSession(): Promise<void> {
-        throw new Error("Method not implemented.");
+    async stopSession(): Promise<void> {
+        this.state = WorkflowState.Finished;
+        await this.terminateAgentOrGroup();
+        // todo 停止所有的 问题看板执行
+        this.issueBoardRunners.forEach(runners => runners.forEach(runner => runner.terminate()));
     }
 
 
@@ -136,7 +139,7 @@ export class SessionRuntime implements ISessionRuntime {
         }
         const targetAgentName = getRunAgent(message, this.agentManager);
         if(!targetAgentName) {
-            throw new Error(`无法获取运行的智能体名称，消息来源: ${message.from}, 消息内容: ${truncateText(message.newMessage, 50)}`);
+            throw new Error(`无法获取运行的智能体名称，消息来源: ${message.from}, 消息内容: ${truncateText(message.newMessage, 50)}, 消息内容 ：${JSON.stringify(message)}`);
         }
         await this.mainRunner.run(this.context!.runAgentOrGroupMessageStack, message, targetAgentName);
     }

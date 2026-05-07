@@ -77,8 +77,12 @@ export class MessageRunner implements IMessageRunner {
             sessionRuntime.sessionId = sessionId;
             sessionRuntime.username = username;
 
-            // 获取或创建工作流上下文
-            const workflowContext: IUserWorkflowSessionContext = await this.workflowPromptContextManager!.createContext(username);
+            // 优先加载已存在的上下文，不存在则创建新的
+            let workflowContext = await this.workflowPromptContextManager!.getContext(sessionId);
+            if (!workflowContext) {
+                this.logger?.debug(`[MessageRunner] 上下文不存在，创建新上下文: ${key}`);
+                workflowContext = await this.workflowPromptContextManager!.createContext(username);
+            }
             sessionRuntime.context = workflowContext;
 
             // 保存到映射表

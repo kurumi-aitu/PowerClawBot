@@ -191,9 +191,9 @@ export function getRunAgent(message: MessageSession, agentManager: IAgentManager
             targetAgentName = runAgentInfo.name;
         } else {
             const group = agentManager.getGroups().find(g => g.name === runAgentInfo.name); 
-            return group?.entryAgent;
+            targetAgentName = group?.entryAgent;
         }
-        return undefined;
+        return targetAgentName;
     }
 
     return (message as any).toAgent || undefined;
