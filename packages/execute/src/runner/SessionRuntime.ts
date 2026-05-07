@@ -82,7 +82,7 @@ export class SessionRuntime implements ISessionRuntime {
     /**
      * 当前主 Runner 实例（用于智能体/群智能体运行）
      */
-    private mainRunner?: Runner;
+    private mainRunner: Runner;
 
     /**
      * 问题看板 Runner 映射表
@@ -110,12 +110,13 @@ export class SessionRuntime implements ISessionRuntime {
         this.agentMemorySystem = agentMemorySystem;
         this.agentManager = agentManager;
         this.messageBus = messageBus;
+
+        this.mainRunner = new Runner(this.context!);
     }
     async terminateAgentOrGroup(): Promise<void> {
         this.logger?.debug(`[SessionRuntime] 终止智能体或群智能体运行, sessionId: ${this.sessionId}`);
         if (this.mainRunner) {
             await this.mainRunner.terminate();
-            this.mainRunner = undefined;
         }
     }
     
@@ -140,15 +141,7 @@ export class SessionRuntime implements ISessionRuntime {
         if(!targetAgentName) {
             throw new Error(`无法获取运行的智能体名称，消息来源: ${message.from}, 消息内容: ${truncateText(message.newMessage, 50)}`);
         }
-        const runner = new Runner(this.context!);
-        this.mainRunner = runner;
-        try {
-            await runner.run(this.context!.runAgentOrGroupMessageStack, message, targetAgentName);
-        } finally {
-            if (this.mainRunner === runner) {
-                this.mainRunner = undefined;
-            }
-        }
+        await this.mainRunner.run(this.context!.runAgentOrGroupMessageStack, message, targetAgentName);
     }
 
     /**

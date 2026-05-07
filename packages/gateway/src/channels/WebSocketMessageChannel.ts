@@ -86,6 +86,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
         this.transport = new WebTransportServer('WebSocketChannel', ws as any);
         this.transport.registerHandleMethodWithThis('messageChannel/handleAuth', this.handleAuth, this);
         this.transport.registerHandleMethodWithThis('messageChannel/fromWebUserMessage', this.fromWebUserMessage, this);
+        this.transport.registerHandleMethodWithThis('messageChannel/fromIssueBoardMessage', this.fromIssueBoardMessage, this);
         this.transport.registerHandleMethodWithThis('messageChannel/onPong', this.onPong, this);
         this.transport.registerHandleMethodWithThis('messageChannel/startNewSession', this.startNewSession, this);
         this.transport.registerHandleMethodWithThis('messageChannel/startChannel', this.startChannel, this);
@@ -106,6 +107,16 @@ export class WebSocketMessageChannel implements IMessageChannel {
     }
 
     // ==================== Transport 方法注册 ====================
+    /**
+     * 从问题看板接收消息
+     * @param message 问题看板消息
+     * @param issueBoardId 问题看板 ID
+     * @param documents 附件 DocumentInfo 列表
+     */
+    public async fromIssueBoardMessage(message: string, issueBoardId: string, documents: DocumentInfo[] = []) {
+        this.logger?.debug(`[WebSocketChannel] 接受问题看板消息: ${message}, 问题看板ID: ${issueBoardId}, 附件数: ${documents.length}`);
+        
+    }
 
     /**
      * 从 WebSocket 接收用户消息
