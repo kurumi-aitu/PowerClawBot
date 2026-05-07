@@ -5,7 +5,13 @@ import { getWebSocketConfig } from '@xyxandwxx/api-gateway/config/websocket';
 import { messagesApi } from '@/services';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import type { HistoryMessage, Agent, SessionOverview } from '@/services';
-import { DocumentInfo, UserMessage, RunAgentInfo, RunAgentType } from '@xyxandwxx/common';
+import { DocumentInfo, UserMessage, RunAgentInfo, RunAgentType,
+  AssistantMessageEventData, ErrorEventData, OnceDoneEventData,
+  UserAnswerEventData, AskAgentMessageEventData,
+  ToolCallBeforeEventData, ToolCallSuccessEventData, ToolCallFailedEventData,
+  WorkflowActionRunAskUserMessage
+} from '@xyxandwxx/common';
+import type { AskAgentMessage } from '@xyxandwxx/common';
 
 // ==================== 类型定义 ====================
 
@@ -309,14 +315,15 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     });
 
     // 处理智能体间消息
-    transport.registerHandleMethod('onWeb/askAgentMessage', (message: string, fromAgent: string, toAgent: string) => {
-      // console.log('[Chat] AskAgentMessage:', fromAgent, '->', toAgent, message);
+    transport.registerHandleMethod('onWeb/askAgentMessage', (data: AskAgentMessageEventData) => {
+      const { content, fromAgent, toAgent } = data.message;
+      // console.log('[Chat] AskAgentMessage:', fromAgent, '->', toAgent, content);
       const askAgentMessage: HistoryMessage = {
         id: `${sessionId}-${Date.now()}-ask-agent`,
         role: MessageRole.AskAgent,
-        content: message,
+        content,
         agent: toAgent,
-        fromAgent: fromAgent,
+        fromAgent,
         timestamp: Date.now()
       };
       addMessage(askAgentMessage);
@@ -325,35 +332,36 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     });
 
     // 处理智能体询问用户
-    transport.registerHandleMethod('onWeb/askUserMessage', (message: string, agentName: string) => {
-      // console.log('[Chat] AskUserMessage from', agentName, message);
+    transport.registerHandleMethod('onWeb/askUserMessage', (data: WorkflowActionRunAskUserMessage) => {
+      // console.log('[Chat] AskUserMessage from', data.agent, data.askMessage);
       const askUserMessage: HistoryMessage = {
         id: `${sessionId}-${Date.now()}-ask-user`,
         role: MessageRole.AskUser,
-        content: message,
-        agent: agentName,
+        content: data.askMessage,
+        agent: data.agent,
         timestamp: Date.now()
       };
       addMessage(askUserMessage);
-      addAgent({ name: agentName, description: '' });
+      addAgent({ name: data.agent, description: '' });
     });
 
     // 处理用户回答
-    transport.registerHandleMethod('onWeb/userAnswer', (agentName: string, userAnswer: string) => {
-      // console.log('[Chat] UserAnswer to', agentName, userAnswer);
+    transport.registerHandleMethod('onWeb/userAnswer', (data: UserAnswerEventData) => {
+      // console.log('[Chat] UserAnswer to', data.agentName, data.userAnswer);
       const userAnswerMessage: HistoryMessage = {
         id: `${sessionId}-${Date.now()}-user-answer`,
         role: MessageRole.UserAnswer,
-        content: userAnswer,
-        agent: agentName,
+        content: data.userAnswer,
+        agent: data.agentName,
         timestamp: Date.now()
       };
       addMessage(userAnswerMessage);
-      addAgent({ name: agentName, description: '' });
+      addAgent({ name: data.agentName, description: '' });
     });
 
     // 处理助手消息（流式）
-    transport.registerHandleMethod('onWeb/assistantMessage', (message: string, agentName: string) => {
+    transport.registerHandleMethod('onWeb/assistantMessage', (data: AssistantMessageEventData) => {
+      const { message, agentName } = data;
       const agent = agentName || currentAgent;
       // console.log('[Chat] Received assistant message chunk:', { agent, length: message.length, chunk: message.substring(0, 50) });
 
@@ -396,7 +404,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     });
 
     // 处理错误消息
-    transport.registerHandleMethod('onWeb/errorMessage', (error: string, agentName?: string) => {
+    transport.registerHandleMethod('onWeb/error', (data: ErrorEventData) => {
+      const { error, agentName } = data;
       console.error('[Chat] Error message:', error);
       const agent = agentName || currentAgent;
 
@@ -454,7 +463,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     });
 
     // 处理特定智能体完成
-    transport.registerHandleMethod('onWeb/agentDone', (agentName: string, agentDescription?: string) => {
+    transport.registerHandleMethod('onWeb/agentDone', (data: OnceDoneEventData) => {
+      const { agentName } = data;
       console.log(`[Chat] Agent ${agentName} completed`);
 
       // 先刷新批处理，再标记流式结束
@@ -494,11 +504,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       }
       currentAssistantMessageStateRef.current[agentName] = null;
 
-      addAgent({ name: agentName, description: agentDescription || '' });
+      addAgent({ name: agentName, description: '' });
     });
 
     // 工具调用处理器
-    transport.registerHandleMethod('onWeb/toolCallBefore', (agentName: string, toolName: string, args: string) => {
+    transport.registerHandleMethod('onWeb/toolCallBefore', (data: ToolCallBeforeEventData) => {
+      const { agentName, toolName, args } = data;
       setMessages(prev => {
         const agentMessages = [...(prev[agentName] || [])];
         let lastAssistantMsg: HistoryMessage | null = null;
@@ -548,7 +559,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       addAgent({ name: agentName, description: '' });
     });
 
-    transport.registerHandleMethod('onWeb/toolCallSuccess', (agentName: string, toolName: string, result: string) => {
+    transport.registerHandleMethod('onWeb/toolCallSuccess', (data: ToolCallSuccessEventData) => {
+      const { agentName, toolName, result } = data;
       setMessages(prev => {
         const agentMessages = [...(prev[agentName] || [])];
         for (let i = agentMessages.length - 1; i >= 0; i--) {
@@ -571,7 +583,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       });
     });
 
-    transport.registerHandleMethod('onWeb/toolCallFailed', (agentName: string, toolName: string, error: string) => {
+    transport.registerHandleMethod('onWeb/toolCallFailed', (data: ToolCallFailedEventData) => {
+      const { agentName, toolName, error } = data;
       setMessages(prev => {
         const agentMessages = [...(prev[agentName] || [])];
         for (let i = agentMessages.length - 1; i >= 0; i--) {

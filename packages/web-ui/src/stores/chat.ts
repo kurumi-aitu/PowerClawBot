@@ -7,6 +7,12 @@ import { getWebSocketConfig, type Agent, type HistoryMessage, type SessionOvervi
 import { messagesApi } from '@/api/index.js';
 import type { DocumentInfo, UserMessage, RunAgentInfo } from '@xyxandwxx/common';
 import { RunAgentType } from '@xyxandwxx/common';
+import type {
+    AssistantMessageEventData, ErrorEventData, OnceDoneEventData,
+    UserAnswerEventData, AskAgentMessageEventData,
+    ToolCallBeforeEventData, ToolCallSuccessEventData, ToolCallFailedEventData,
+    WorkflowActionRunAskUserMessage
+} from '@xyxandwxx/common';
 
 // ==================== 类型定义 ====================
 
@@ -186,14 +192,15 @@ export const useChatStore = defineStore('chat', () => {
         });
 
         // 处理智能体间消息
-        transport.registerHandleMethod('onWeb/askAgentMessage', (message: string, fromAgent: string, toAgent: string) => {
-            console.log('[Chat] AskAgentMessage:', fromAgent, '->', toAgent, message);
+        transport.registerHandleMethod('onWeb/askAgentMessage', (data: AskAgentMessageEventData) => {
+            const { content, fromAgent, toAgent } = data.message;
+            console.log('[Chat] AskAgentMessage:', fromAgent, '->', toAgent, content);
             const askAgentMessage: HistoryMessage = {
                 id: `${sessionId.value}-${Date.now()}-ask-agent`,
                 role: MessageRole.AskAgent,
-                content: message,
+                content,
                 agent: toAgent,
-                fromAgent: fromAgent,
+                fromAgent,
                 timestamp: Date.now()
             };
             addMessage(askAgentMessage);
@@ -202,35 +209,36 @@ export const useChatStore = defineStore('chat', () => {
         });
 
         // 处理智能体询问用户消息
-        transport.registerHandleMethod('onWeb/askUserMessage', (message: string, agentName: string) => {
-            console.log('[Chat] AskUserMessage from', agentName, message);
+        transport.registerHandleMethod('onWeb/askUserMessage', (data: WorkflowActionRunAskUserMessage) => {
+            console.log('[Chat] AskUserMessage from', data.agent, data.askMessage);
             const askUserMessage: HistoryMessage = {
                 id: `${sessionId.value}-${Date.now()}-ask-user`,
                 role: MessageRole.AskUser,
-                content: message,
-                agent: agentName,
+                content: data.askMessage,
+                agent: data.agent,
                 timestamp: Date.now()
             };
             addMessage(askUserMessage);
-            addAgent({ name: agentName, description: '' });
+            addAgent({ name: data.agent, description: '' });
         });
 
         // 处理用户回答智能体消息
-        transport.registerHandleMethod('onWeb/userAnswer', (agentName: string, userAnswer: string) => {
-            console.log('[Chat] UserAnswer to', agentName, userAnswer);
+        transport.registerHandleMethod('onWeb/userAnswer', (data: UserAnswerEventData) => {
+            console.log('[Chat] UserAnswer to', data.agentName, data.userAnswer);
             const userAnswerMessage: HistoryMessage = {
                 id: `${sessionId.value}-${Date.now()}-user-answer`,
                 role: MessageRole.UserAnswer,
-                content: userAnswer,
-                agent: agentName,
+                content: data.userAnswer,
+                agent: data.agentName,
                 timestamp: Date.now()
             };
             addMessage(userAnswerMessage);
-            addAgent({ name: agentName, description: '' });
+            addAgent({ name: data.agentName, description: '' });
         });
 
         // 处理助手消息（流式接收）
-        transport.registerHandleMethod('onWeb/assistantMessage', (message: string, agentName: string) => {
+        transport.registerHandleMethod('onWeb/assistantMessage', (data: AssistantMessageEventData) => {
+            const { message, agentName } = data;
             console.log(`[Chat] Assistant message chunk: ${message} agent : ${agentName}`);
             const agent = agentName || currentAgent.value;
 
@@ -277,7 +285,8 @@ export const useChatStore = defineStore('chat', () => {
         });
 
         // 处理错误消息
-        transport.registerHandleMethod('onWeb/errorMessage', (error: string, agentName?: string) => {
+        transport.registerHandleMethod('onWeb/error', (data: ErrorEventData) => {
+            const { error, agentName } = data;
             console.error('[Chat] Error message:', error);
             const agent = agentName || currentAgent.value;
 
@@ -327,7 +336,8 @@ export const useChatStore = defineStore('chat', () => {
         });
 
         // 处理特定智能体回答完成
-        transport.registerHandleMethod('onWeb/agentDone', (agentName: string, agentDescription?: string) => {
+        transport.registerHandleMethod('onWeb/agentDone', (data: OnceDoneEventData) => {
+            const { agentName } = data;
             console.log(`[Chat] Agent ${agentName} completed`);
 
             // 刷新该 agent 的批处理消息
@@ -341,11 +351,12 @@ export const useChatStore = defineStore('chat', () => {
             currentAssistantMessageState[agentName] = null;
 
             // 如果是一个新的 agent，添加到列表
-            addAgent({ name: agentName, description: agentDescription || '' });
+            addAgent({ name: agentName, description: '' });
         });
 
         // 工具调用前事件
-        transport.registerHandleMethod('onWeb/toolCallBefore', (agentName: string, toolName: string, args: string) => {
+        transport.registerHandleMethod('onWeb/toolCallBefore', (data: ToolCallBeforeEventData) => {
+            const { agentName, toolName, args } = data;
             // console.log(`[Chat] Tool call before: ${toolName} from ${agentName}`);
 
             if (!messages.value[agentName]) {
@@ -396,7 +407,8 @@ export const useChatStore = defineStore('chat', () => {
         });
 
         // 工具调用成功事件
-        transport.registerHandleMethod('onWeb/toolCallSuccess', (agentName: string, toolName: string, result: string) => {
+        transport.registerHandleMethod('onWeb/toolCallSuccess', (data: ToolCallSuccessEventData) => {
+            const { agentName, toolName, result } = data;
             // console.log(`[Chat] Tool call success: ${toolName} from ${agentName}`);
 
             // 查找对应的 pending 工具调用并更新
@@ -417,7 +429,8 @@ export const useChatStore = defineStore('chat', () => {
         });
 
         // 工具调用失败事件
-        transport.registerHandleMethod('onWeb/toolCallFailed', (agentName: string, toolName: string, error: string) => {
+        transport.registerHandleMethod('onWeb/toolCallFailed', (data: ToolCallFailedEventData) => {
+            const { agentName, toolName, error } = data;
             // console.log(`[Chat] Tool call failed: ${toolName} from ${agentName}`, error);
 
             // 查找对应的 pending 工具调用并更新
