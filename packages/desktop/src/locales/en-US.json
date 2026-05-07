@@ -232,7 +232,18 @@
     "noBoards": "No issue boards yet",
     "noMessages": "No messages",
     "allMessages": "All Messages",
-    "subscribers": "Subscribers"
+    "subscribers": "Subscribers",
+    "addSubscribe": "Add Subscriber",
+    "removeSubscribe": "Remove",
+    "subscribeSuccess": "Subscriber added",
+    "subscribeFailed": "Failed to add subscriber",
+    "unsubscribeSuccess": "Subscriber removed",
+    "unsubscribeFailed": "Failed to remove subscriber",
+    "noAvailableSubscribers": "No available subscribers",
+    "agents": "Agents",
+    "groups": "Agent Groups",
+    "inputPlaceholder": "Send a message to this board...",
+    "sendFailed": "Failed to send message"
   },
   "logs": {
     "title": "System Runtime Logs",

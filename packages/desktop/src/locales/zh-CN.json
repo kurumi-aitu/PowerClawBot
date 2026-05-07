@@ -232,7 +232,18 @@
     "noBoards": "暂无问题看板",
     "noMessages": "暂无消息",
     "allMessages": "全部消息",
-    "subscribers": "订阅者"
+    "subscribers": "订阅者",
+    "addSubscribe": "添加订阅",
+    "removeSubscribe": "移除订阅",
+    "subscribeSuccess": "订阅添加成功",
+    "subscribeFailed": "添加订阅失败",
+    "unsubscribeSuccess": "订阅已移除",
+    "unsubscribeFailed": "移除订阅失败",
+    "noAvailableSubscribers": "没有可添加的订阅者",
+    "agents": "智能体",
+    "groups": "智能体组",
+    "inputPlaceholder": "输入消息发送到此看板...",
+    "sendFailed": "发送消息失败"
   },
   "logs": {
     "title": "系统运行日志",
