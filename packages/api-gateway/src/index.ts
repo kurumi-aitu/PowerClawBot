@@ -39,6 +39,11 @@ export type {
     McpService
 } from './api/mcps.js';
 
+export type {
+    IssueBoardSummary,
+    IssueBoardDetail
+} from './api/issues.js';
+
 // API Modules
 export {
     usersApi,
@@ -54,6 +59,8 @@ export {
     uploadApi,
     workspaceApi,
     mcpsApi,
+    issuesApi,
+    tasksApi,
 } from './api/index.js';
 
 export type {

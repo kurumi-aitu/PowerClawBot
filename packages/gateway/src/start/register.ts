@@ -21,10 +21,12 @@ import {
     messageMiddlewareId,
     pageRouterManagerId,
     tasksManagerId,
-    userWorkflowSessionContextId
+    userWorkflowSessionContextId,
+    messageBusId,
+    messageRunnerId
 } from '@xyxandwxx/common';
 import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
-import { MessageOrientedMiddleware, SessionRuntime } from "@xyxandwxx/execute";
+import { IssueMessageBus, MessageOrientedMiddleware, MessageRunner, SessionRuntime } from "@xyxandwxx/execute";
 import { AgentBuildMessageContext, CommandMessageHandle, UserSessionMessageContext, WorkflowPromptContextManager } from "@xyxandwxx/prompt";
 import { EnvManager } from '@xyxandwxx/env';
 import { KnowledgeManager } from "@xyxandwxx/rag";
@@ -56,5 +58,7 @@ standaloneService.register(sessionAgentRuntimeId, new SyncDescriptor(SessionRunt
 standaloneService.register(messageMiddlewareId, new SyncDescriptor(MessageOrientedMiddleware, [], true));
 standaloneService.register(pageRouterManagerId, new SyncDescriptor(PageRouterManager, [], true));
 standaloneService.register(tasksManagerId, new SyncDescriptor(CronTaskManager, [], true));
+standaloneService.register(messageBusId, new SyncDescriptor(IssueMessageBus, [], false));
+standaloneService.register(messageRunnerId, new SyncDescriptor(MessageRunner, [], true));
 
 standaloneService.startService();
