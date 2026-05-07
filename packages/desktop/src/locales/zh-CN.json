@@ -248,7 +248,12 @@
     "attachFile": "添加附件",
     "sendSuccess": "消息发送成功",
     "sendFailed": "发送消息失败",
-    "searchSubscribers": "搜索智能体或智能体组..."
+    "searchSubscribers": "搜索智能体或智能体组...",
+    "minimize": "极简模式",
+    "expand": "展开看板",
+    "noSubscribers": "暂无订阅者",
+    "agent": "智能体",
+    "group": "智能体组"
   },
   "logs": {
     "title": "系统运行日志",

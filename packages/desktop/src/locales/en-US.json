@@ -248,7 +248,12 @@
     "attachFile": "Attach File",
     "sendSuccess": "Message sent",
     "sendFailed": "Failed to send message",
-    "searchSubscribers": "Search agents or groups..."
+    "searchSubscribers": "Search agents or groups...",
+    "minimize": "Minimize",
+    "expand": "Expand board",
+    "noSubscribers": "No subscribers",
+    "agent": "Agent",
+    "group": "Group"
   },
   "logs": {
     "title": "System Runtime Logs",
