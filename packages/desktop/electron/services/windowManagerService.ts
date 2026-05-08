@@ -101,7 +101,7 @@ class WindowService {
         if (process.env.VITE_DEV_SERVER_URL) {
             win.loadURL(indexHtml)
             // 开发环境打开开发者工具
-            win.webContents.openDevTools()
+            // win.webContents.openDevTools()
         } else {
             win.loadFile(indexHtml); // path.resolve(__dirname, '../dist/index.html'))
         }

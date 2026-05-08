@@ -54,6 +54,10 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    // 保存模型原始尺寸
+    let originalWidth = 0;
+    let originalHeight = 0;
+
     const init = async () => {
       try {
         // 创建 PIXI 应用
@@ -89,17 +93,26 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         model.x = app.screen.width / 2;
         model.y = app.screen.height / 2;
 
-        // 保存模型原始尺寸（在缩放之前）
-        const originalWidth = model.width;
-        const originalHeight = model.height;
-
-        // 自动缩放以适应窗口（填充 99%）
-        const scale = originalWidth && originalHeight
-          ? Math.min(app.screen.width / originalWidth, app.screen.height / originalHeight) * 0.99
-          : 1.0;
-        model.scale.set(scale);
-
+        // 先添加到舞台（让模型开始渲染）
         app.stage.addChild(model);
+
+        // 在下一帧计算并设置缩放（确保模型尺寸已正确计算）
+        requestAnimationFrame(() => {
+          if (!mounted || !model) return;
+
+          // 获取模型的原始尺寸
+          originalWidth = model.width;
+          originalHeight = model.height;
+
+          // 计算缩放以适应窗口（填充 99%）
+          if (originalWidth && originalHeight) {
+            const scale = Math.min(
+              app.screen.width / originalWidth,
+              app.screen.height / originalHeight
+            ) * 0.99;
+            model.scale.set(scale);
+          }
+        });
 
         // 获取当前窗口对象
         let currentWindow: any = null;
