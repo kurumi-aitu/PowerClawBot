@@ -114,10 +114,16 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           }
         });
 
-        // 获取当前窗口对象
+        // 获取当前窗口对象并确保置顶
         let currentWindow: any = null;
-        getCurrentWindow().then(win => {
+        getCurrentWindow().then(async win => {
           currentWindow = win;
+          // 确保窗口始终置顶
+          try {
+            await window.backgroundApi.request('window/setAlwaysOnTop', [win.getId(), true]);
+          } catch (err) {
+            console.error('[Live2D] 设置窗口置顶失败:', err);
+          }
         });
 
         // 鼠标移动时检测是否在模型上，控制窗口穿透

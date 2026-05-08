@@ -251,6 +251,19 @@ class WindowController extends BaseController {
             win.setIgnoreMouseEvents(ignore, { forward: true });
         }
     }
+
+    /**
+     * 设置窗口是否置顶
+     * @param winId 窗口id
+     * @param alwaysOnTop 是否置顶
+     */
+    @RequestAttribute(WindowController.controllerName, 'setAlwaysOnTop')
+    public setAlwaysOnTop(winId: number, alwaysOnTop: boolean) {
+        const win = windowServices.getWindow(winId);
+        if (win) {
+            win.setAlwaysOnTop(alwaysOnTop);
+        }
+    }
 }
 
 
