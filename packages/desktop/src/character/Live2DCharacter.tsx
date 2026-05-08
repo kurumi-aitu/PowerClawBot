@@ -22,16 +22,36 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
   const appRef = useRef<PIXI.Application | null>(null);
   const modelRef = useRef<any>(null);
 
+  // 如果 modelPath 为空，显示错误信息
+  if (!modelPath) {
+    console.error('[Live2D] modelPath 为空，无法加载模型');
+    return (
+      <div style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: 'white',
+        fontSize: '20px'
+      }}>
+        错误：模型路径为空
+      </div>
+    );
+  }
+
   useEffect(() => {
     let mounted = true;
     const canvas = canvasRef.current;
-    if (!canvas) return;
+
+    if (!canvas) {
+      console.error('[Live2D] Canvas ref 为 null，组件无法初始化');
+      return;
+    }
 
     const init = async () => {
       try {
         if (!mounted) return;
-
-        console.log('[Live2D] 加载模型:', modelPath);
 
         // 创建 PIXI 应用
         const app = new PIXI.Application({
@@ -70,12 +90,18 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         model.y = app.screen.height / 2;
 
         // 自动缩放以适应窗口
-        const scale = Math.min(
-          app.screen.width / model.width,
-          app.screen.height / model.height
-        ) * 0.8;
-        model.scale.set(scale);
+        let scale: number;
+        if (model.width === 0 || model.height === 0) {
+          console.warn('[Live2D] 模型尺寸为 0，使用默认缩放 1.0');
+          scale = 1.0;
+        } else {
+          // 计算缩放比例，让模型填充窗口的 80%
+          const scaleX = app.screen.width / model.width;
+          const scaleY = app.screen.height / model.height;
+          scale = Math.min(scaleX, scaleY) * 0.8;
+        }
 
+        model.scale.set(scale);
         app.stage.addChild(model);
 
         // 窗口大小变化时重新调整

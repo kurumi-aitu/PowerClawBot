@@ -36,20 +36,23 @@ if (_AbstractBatchRenderer?.prototype) {
   };
 }
 
-// 从 URL 参数获取模型路径，默认使用本地模型
+// 从 URL 参数获取模型路径
 const params = new URLSearchParams(window.location.search);
 const modelPath = params.get('model') || '';
 
 function App() {
   return (
-    <div style={{ width: '100vw', height: '100vh', background: 'transparent' }}>
+    <div style={{
+      width: '100vw',
+      height: '100vh',
+      background: 'transparent',
+      position: 'relative'
+    }}>
       <Live2DCharacter modelPath={modelPath} />
     </div>
   );
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
+  <App />
 );
