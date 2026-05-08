@@ -18,43 +18,8 @@ class Live2dController extends BaseController {
     }
 
     /**
-     * 获取模型文件的本地文件系统路径
-     * @param modelPath 模型相对路径，如 '/character/mao_pro.model3.json'
-     * @returns 使用自定义 app-local:// 协议的模型文件路径
-     */
-    @RequestAttribute(Live2dController.controllerName, 'getModelPath')
-    public getModelPath(modelPath: string): string {
-        // 去掉开头的 '/'
-        const relativePath = modelPath.startsWith('/') ? modelPath.slice(1) : modelPath;
-
-        // 控制器代码被打包到 dist-electron/main.cjs，__dirname 为 dist-electron/
-        // 开发模式：public 目录在 packages/desktop/public/
-        // 生产模式：public 目录被复制到 packages/desktop/dist/
-        let absolutePath: string;
-        if (process.env.VITE_DEV_SERVER_URL) {
-            absolutePath = path.resolve(__dirname, '../public', relativePath);
-        } else {
-            absolutePath = path.resolve(__dirname, '../dist', relativePath);
-        }
-
-        if (!fs.existsSync(absolutePath)) {
-            console.error(`[Live2D] 模型文件不存在: ${absolutePath}`);
-            throw new Error(`模型文件不存在: ${absolutePath}`);
-        }
-
-        // 转换为自定义协议的 URL
-        // 不进行 URL 编码，保持路径结构以便相对路径解析
-        // Windows 路径需要特殊处理：将反斜杠转换为正斜杠
-        const normalizedPath = absolutePath.replace(/\\/g, '/');
-        const appLocalUrl = `app-local://${normalizedPath}`;
-
-        console.log(`[Live2D] 模型路径: ${absolutePath} -> ${appLocalUrl}`);
-        return appLocalUrl;
-    }
-
-    /**
      * 获取角色列表
-     * @returns 可用角色列表
+     * @returns 可用角色列表，modelFile 格式为 character://model_name/file.json
      */
     @RequestAttribute(Live2dController.controllerName, 'getCharacterList')
     public getCharacterList(): { id: string; name: string; modelFile: string }[] {
@@ -80,7 +45,8 @@ class Live2dController extends BaseController {
             return {
                 id: folder,
                 name: folder,
-                modelFile: modelFile ? `/character/${folder}/${modelFile}` : '',
+                // 使用 character:// 协议格式
+                modelFile: modelFile ? `character://${folder}/${modelFile}` : '',
             };
         }).filter(c => c.modelFile);
     }

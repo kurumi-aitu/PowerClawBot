@@ -9,13 +9,13 @@ if (typeof window !== 'undefined') {
 }
 
 interface Live2DCharacterProps {
-  /** 模型相对路径，如 '/character/mao_pro.model3.json' */
+  /** 模型路径，使用 character:// 协议，如 'character://mao/mao_pro.model3.json' */
   modelPath: string;
 }
 
 /**
  * Live2D 角色组件
- * 通过 IPC 获取模型本地文件系统路径并加载，填满整个窗口
+ * 使用 character:// 协议加载模型，填满整个窗口
  */
 const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -29,15 +29,9 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
 
     const init = async () => {
       try {
-        // 通过 IPC 获取模型本地文件系统路径
-        const localModelPath: string = await window.backgroundApi.request(
-          'live2d/getModelPath',
-          [modelPath]
-        );
-
         if (!mounted) return;
 
-        console.log('[Live2D] 加载模型:', localModelPath);
+        console.log('[Live2D] 加载模型:', modelPath);
 
         // 创建 PIXI 应用
         const app = new PIXI.Application({
@@ -57,8 +51,8 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
 
         appRef.current = app;
 
-        // 从本地路径加载模型
-        const model = await Live2DModel.from(localModelPath, {});
+        // 使用 character:// 协议加载模型
+        const model = await Live2DModel.from(modelPath);
 
         if (!mounted) {
           model.destroy();

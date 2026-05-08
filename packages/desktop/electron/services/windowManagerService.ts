@@ -14,10 +14,10 @@ function setupCSP() {
             responseHeaders: {
                 ...details.responseHeaders,
                 'Content-Security-Policy': [
-                    "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: app-local:; " +
-                    "connect-src 'self' http://localhost:* ws://localhost:* https: app-local: data: blob:; " +
-                    "img-src 'self' data: blob: app-local: https:; " +
-                    "media-src 'self' data: blob: app-local:; " +
+                    "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: character:; " +
+                    "connect-src 'self' http://localhost:* ws://localhost:* https: character: data: blob:; " +
+                    "img-src 'self' data: blob: character: https:; " +
+                    "media-src 'self' data: blob: character:; " +
                     "style-src 'self' 'unsafe-inline' https:; " +
                     "script-src 'self' 'unsafe-inline' 'unsafe-eval';"
                 ]

@@ -15,7 +15,7 @@ const __dirname = path.dirname(__filename)
 // 在 app ready 之前，需要将自定义协议注册为特权协议
 protocol.registerSchemesAsPrivileged([
   {
-    scheme: 'app-local',
+    scheme: 'character',
     privileges: {
       standard: true,
       secure: true,
@@ -30,36 +30,44 @@ app.whenReady().then(async () => {
   // 首先初始化 CSP 设置（必须在创建任何窗口之前）
   windowServices.initCSP();
 
-  // 注册自定义协议来加载本地文件
-  protocol.handle('app-local', (request) => {
+  // 注册 character:// 协议来加载角色模型文件
+  protocol.handle('character', (request) => {
     try {
-      // 从 URL 中提取文件路径
-      // URL 格式：app-local://C:/path/to/file 或 app-local:///C:/path/to/file
-      let urlPath = request.url.replace('app-local://', '');
+      // 从 URL 中提取相对路径
+      // URL 格式：character://model_name/path/to/file.json
+      // 例如：character://mao/mao_pro.model3.json
+      let relativePath = request.url.replace('character://', '');
 
-      console.log('[Protocol] 原始路径:', urlPath);
       // 解码 URL 编码的字符（如空格等）
-      let filePath: string;
       try {
-        filePath = decodeURIComponent(urlPath);
+        relativePath = decodeURIComponent(relativePath);
       } catch (e) {
-        // 如果解码失败，使用原始路径
         console.warn('[Protocol] URL 解码失败，使用原始路径');
-        filePath = urlPath;
       }
 
-      // 移除开头多余的斜杠（如果有的话）
-      // app-local:///C:/... -> C:/...
-      if (filePath.startsWith('/') && filePath.charAt(2) === ':') {
-        filePath = filePath.substring(1);
+      // 确定角色资源的基础目录
+      // 开发模式：packages/desktop/public/character/
+      // 生产模式：packages/desktop/dist/character/
+      let characterBaseDir: string;
+      if (process.env.VITE_DEV_SERVER_URL) {
+        characterBaseDir = path.resolve(__dirname, '../public/character');
+      } else {
+        characterBaseDir = path.resolve(__dirname, '../dist/character');
       }
 
-      console.log('[Protocol] 请求加载文件:', request.url);
-      console.log('[Protocol] 解析后路径:', filePath);
+      // 拼接完整的文件路径
+      const absolutePath = path.join(characterBaseDir, relativePath);
+
+      // 标准化路径（将反斜杠转换为正斜杠）
+      const normalizedPath = absolutePath.replace(/\\/g, '/');
+
+      console.log('[Protocol] character:// 请求:', request.url);
+      console.log('[Protocol] 相对路径:', relativePath);
+      console.log('[Protocol] 绝对路径:', normalizedPath);
 
       // 使用 net.fetch 加载本地文件
       // Windows 路径需要格式：file:///C:/path/to/file
-      const fileUrl = `file:///${filePath.replace(/\\/g, '/')}`;
+      const fileUrl = `file:///${normalizedPath}`;
 
       console.log('[Protocol] 转换为文件 URL:', fileUrl);
 
