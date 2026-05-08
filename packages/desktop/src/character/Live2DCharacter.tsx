@@ -3,7 +3,7 @@ import * as PIXI from 'pixi.js';
 // @ts-ignore
 import { Live2DModel } from 'pixi-live2d-display/cubism4';
 
-// 确保 pixi-live2d-display 内部可以访问 PIXI
+// 确保 pixi-live2d-display 可以访问 PIXI
 if (typeof window !== 'undefined') {
   (window as any).PIXI = PIXI;
 }
@@ -15,16 +15,14 @@ interface Live2DCharacterProps {
 
 /**
  * Live2D 角色组件
- * 使用 character:// 协议加载模型，填满整个窗口
+ * 使用 character:// 自定义协议加载模型，自动适应窗口大小
  */
 const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const appRef = useRef<PIXI.Application | null>(null);
   const modelRef = useRef<any>(null);
 
-  // 如果 modelPath 为空，显示错误信息
   if (!modelPath) {
-    console.error('[Live2D] modelPath 为空，无法加载模型');
     return (
       <div style={{
         width: '100%',
@@ -32,8 +30,8 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        color: 'white',
-        fontSize: '20px'
+        color: 'red',
+        fontSize: '16px'
       }}>
         错误：模型路径为空
       </div>
@@ -43,16 +41,10 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
   useEffect(() => {
     let mounted = true;
     const canvas = canvasRef.current;
-
-    if (!canvas) {
-      console.error('[Live2D] Canvas ref 为 null，组件无法初始化');
-      return;
-    }
+    if (!canvas) return;
 
     const init = async () => {
       try {
-        if (!mounted) return;
-
         // 创建 PIXI 应用
         const app = new PIXI.Application({
           view: canvas,
@@ -68,17 +60,14 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           app.destroy();
           return;
         }
-
         appRef.current = app;
 
-        // 使用 character:// 协议加载模型
+        // 加载 Live2D 模型
         const model = await Live2DModel.from(modelPath);
-
         if (!mounted) {
           model.destroy();
           return;
         }
-
         modelRef.current = model;
 
         // 禁用自动交互
@@ -89,22 +78,15 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         model.x = app.screen.width / 2;
         model.y = app.screen.height / 2;
 
-        // 自动缩放以适应窗口
-        let scale: number;
-        if (model.width === 0 || model.height === 0) {
-          console.warn('[Live2D] 模型尺寸为 0，使用默认缩放 1.0');
-          scale = 1.0;
-        } else {
-          // 计算缩放比例，让模型填充窗口的 80%
-          const scaleX = app.screen.width / model.width;
-          const scaleY = app.screen.height / model.height;
-          scale = Math.min(scaleX, scaleY) * 0.8;
-        }
-
+        // 自动缩放以适应窗口（填充 80%）
+        const scale = model.width && model.height
+          ? Math.min(app.screen.width / model.width, app.screen.height / model.height) * 0.8
+          : 1.0;
         model.scale.set(scale);
+
         app.stage.addChild(model);
 
-        // 窗口大小变化时重新调整
+        // 窗口大小变化时重新调整位置
         const onResize = () => {
           if (model && app) {
             model.x = app.screen.width / 2;
@@ -121,7 +103,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
             if (groupNames.length > 0) {
               const randomGroup = groupNames[Math.floor(Math.random() * groupNames.length)];
               const motions = groups[randomGroup];
-              if (motions && motions.length > 0) {
+              if (motions?.length > 0) {
                 const randomIndex = Math.floor(Math.random() * motions.length);
                 model.motion(randomGroup, randomIndex);
               }
@@ -132,8 +114,6 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         // 启用交互
         model.eventMode = 'static';
         model.cursor = 'pointer';
-
-        console.log('[Live2D] 模型加载成功');
       } catch (err) {
         console.error('[Live2D] 加载失败:', err);
       }
@@ -141,16 +121,13 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
 
     init();
 
+    // 清理
     return () => {
       mounted = false;
-      if (modelRef.current) {
-        modelRef.current.destroy();
-        modelRef.current = null;
-      }
-      if (appRef.current) {
-        appRef.current.destroy(true, { children: true });
-        appRef.current = null;
-      }
+      modelRef.current?.destroy();
+      modelRef.current = null;
+      appRef.current?.destroy(true, { children: true });
+      appRef.current = null;
     };
   }, [modelPath]);
 

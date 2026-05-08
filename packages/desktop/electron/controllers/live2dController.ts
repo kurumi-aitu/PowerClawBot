@@ -8,7 +8,7 @@ const __dirname = path.dirname(__filename);
 
 /**
  * Live2D 控制器
- * 处理 Live2D 子窗口的所有请求
+ * 处理 Live2D 角色相关请求
  */
 class Live2dController extends BaseController {
     static controllerName: string = 'live2d';
@@ -18,37 +18,32 @@ class Live2dController extends BaseController {
     }
 
     /**
-     * 获取角色列表
-     * @returns 可用角色列表，modelFile 格式为 character://model_name/file.json
+     * 获取可用角色列表
+     * @returns 角色列表，modelFile 格式为 character://model_name/file.json
      */
     @RequestAttribute(Live2dController.controllerName, 'getCharacterList')
     public getCharacterList(): { id: string; name: string; modelFile: string }[] {
-        let charactersDir: string;
-        if (process.env.VITE_DEV_SERVER_URL) {
-            charactersDir = path.resolve(__dirname, '../public/character');
-        } else {
-            charactersDir = path.resolve(__dirname, '../dist/character');
-        }
+        const charactersDir = process.env.VITE_DEV_SERVER_URL
+            ? path.resolve(__dirname, '../public/character')
+            : path.resolve(__dirname, '../dist/character');
 
         if (!fs.existsSync(charactersDir)) {
             return [];
         }
 
-        const folders = fs.readdirSync(charactersDir).filter(file => {
-            return fs.statSync(path.join(charactersDir, file)).isDirectory();
-        });
+        const folders = fs.readdirSync(charactersDir)
+            .filter(file => fs.statSync(path.join(charactersDir, file)).isDirectory());
 
-        return folders.map(folder => {
-            const folderPath = path.join(charactersDir, folder);
-            // 查找 model3.json 文件
-            const modelFile = this.findModel3File(folderPath);
-            return {
-                id: folder,
-                name: folder,
-                // 使用 character:// 协议格式
-                modelFile: modelFile ? `character://${folder}/${modelFile}` : '',
-            };
-        }).filter(c => c.modelFile);
+        return folders
+            .map(folder => {
+                const modelFile = this.findModel3File(path.join(charactersDir, folder));
+                return {
+                    id: folder,
+                    name: folder,
+                    modelFile: modelFile ? `character://${folder}/${modelFile}` : '',
+                };
+            })
+            .filter(c => c.modelFile);
     }
 
     /**
@@ -58,8 +53,7 @@ class Live2dController extends BaseController {
         const files = fs.readdirSync(dir);
         for (const file of files) {
             const filePath = path.join(dir, file);
-            const stat = fs.statSync(filePath);
-            if (stat.isDirectory()) {
+            if (fs.statSync(filePath).isDirectory()) {
                 const result = this.findModel3File(filePath);
                 if (result) return result;
             } else if (file.includes('model3.json')) {

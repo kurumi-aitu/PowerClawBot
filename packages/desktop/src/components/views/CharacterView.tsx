@@ -29,16 +29,13 @@ export const CharacterView: React.FC = () => {
     const loadCharacters = async () => {
       try {
         setLoading(true);
-        // 调用后端 live2d/getCharacterList 接口
         const characterList = await window.backgroundApi.request<CharacterInfo[]>(
           'live2d/getCharacterList',
           []
         );
-        console.log('[CharacterView] 获取到角色列表:', characterList);
         setCharacters(characterList);
       } catch (error) {
         console.error('[CharacterView] 获取角色列表失败:', error);
-        // 如果获取失败，使用空数组
         setCharacters([]);
       } finally {
         setLoading(false);
@@ -51,7 +48,7 @@ export const CharacterView: React.FC = () => {
   const openCharacterWindow = useCallback(async (character: CharacterInfo) => {
     const windowTitle = `Live2D - ${character.name}`;
 
-    // 检查是否已经打开了该角色窗口
+    // 检查窗口是否已存在
     try {
       const currentWin = await getCurrentWindow();
       const existingWin = await currentWin.getWindowByTitle(windowTitle);
@@ -69,17 +66,11 @@ export const CharacterView: React.FC = () => {
       const currentWin = await getCurrentWindow();
 
       // 构建窗口 URL
-      // character.modelFile 已经是 character:// 协议格式，如：character://mao/mao_pro.model3.json
-      let html: string;
-      if (import.meta.env.DEV) {
-        // 开发模式：加载开发服务器 URL
-        html = `${window.location.origin}/character.html?model=${encodeURIComponent(character.modelFile)}`;
-      } else {
-        // 生产模式：加载打包后的文件
-        html = `character.html?model=${encodeURIComponent(character.modelFile)}`;
-      }
+      const html = import.meta.env.DEV
+        ? `${window.location.origin}/character.html?model=${encodeURIComponent(character.modelFile)}`
+        : `character.html?model=${encodeURIComponent(character.modelFile)}`;
 
-      // 创建新窗口：透明背景、无边框、可调整大小
+      // 创建新窗口
       await currentWin.newWindow(html, windowTitle, 500, 700, {
         transparent: true,
         frame: false,
@@ -90,7 +81,7 @@ export const CharacterView: React.FC = () => {
 
       openedTitles.add(windowTitle);
     } catch (err) {
-      console.error('打开角色窗口失败:', err);
+      console.error('[CharacterView] 打开窗口失败:', err);
     } finally {
       setOpeningId(null);
     }

@@ -56,7 +56,6 @@ class WindowService {
         if (!this.cspInitialized) {
             setupCSP();
             this.cspInitialized = true;
-            console.log('[WindowService] CSP 已初始化');
         }
     }
 
@@ -115,11 +114,9 @@ class WindowService {
             this.windows.delete(win.id);
         });
         win.on('ready-to-show', () => {
-            win.webContents.executeJavaScript(`
-                window.windowId = ${win.id};
-            `);
+            win.webContents.executeJavaScript(`window.windowId = ${win.id};`);
         });
-        console.log(`[window create] : create window ${title} is id : ${win.id}, webContentsId : ${win.webContents.id} title : ${win.title} input_title : ${title}`);
+
         return win;
     }
 
