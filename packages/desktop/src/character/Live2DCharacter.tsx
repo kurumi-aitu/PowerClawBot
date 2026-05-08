@@ -103,11 +103,17 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           currentWindow = win;
         });
 
-        // 窗口大小变化时重新调整位置
+        // 窗口大小变化时重新调整位置和缩放
         const onResize = () => {
           if (model && app) {
             model.x = app.screen.width / 2;
             model.y = app.screen.height / 2;
+
+            // 重新计算缩放以适应新窗口大小（保持99%占据比例）
+            const scale = model.width && model.height
+              ? Math.min(app.screen.width / model.width, app.screen.height / model.height) * 0.99
+              : 1.0;
+            model.scale.set(scale);
           }
         };
         window.addEventListener('resize', onResize);
