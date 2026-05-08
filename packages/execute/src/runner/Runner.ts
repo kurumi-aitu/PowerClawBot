@@ -51,6 +51,8 @@ export class Runner {
         this.config = standaloneService.get<IPowerClawConfig>(powerClawConfigId);
         this.workflowContextManager = standaloneService.get<IWorkflowPromptContextManager>(workflowPromptContextManagerId);
         this.agentMemorySystem = standaloneService.get<IAgentMemorySystem>(agentMemorySystemId);
+
+        this.logger?.debug(`[Runner] ${this.context === undefined ? "无" : "有"} 初始化`);
     }
 
     /**

@@ -1,6 +1,6 @@
 
 import { autoWired } from "@xyxandwxx/autofac";
-import { AgentOrGroupSessionMessage, IMessageRunner, IPowerClawConfig, ITask, ITaskManager, IWorkflowPromptContextManager, MessageFromChannelType, MessageRunChannelType, messageRunnerId, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
+import { AgentOrGroupSessionMessage, ILogger, IMessageRunner, IPowerClawConfig, ITask, ITaskManager, IWorkflowPromptContextManager, loggerId, MessageFromChannelType, MessageRunChannelType, messageRunnerId, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
 import cron, { ScheduledTask } from "node-cron";
 import { v4 as uuidv4 } from 'uuid';
 import * as fs from 'fs';
@@ -29,6 +29,12 @@ export class CronTaskManager implements ITaskManager {
      */
     @autoWired(messageRunnerId)
     private messageRunner?: IMessageRunner;
+
+    /**
+     * 日志记录器
+     */
+    @autoWired(loggerId)
+    private logger?: ILogger;
 
     /**
      * 任务存储 Map (taskId -> ITask)
@@ -136,7 +142,7 @@ export class CronTaskManager implements ITaskManager {
         const tasksDir = path.join(this.config.rootDir, 'tasks');
         if (!fs.existsSync(tasksDir)) {
             fs.mkdirSync(tasksDir, { recursive: true });
-            console.log(`[CronTaskManager] Created tasks directory: ${tasksDir}`);
+            this.logger?.debug(`[CronTaskManager] Created tasks directory: ${tasksDir}`);
         }
     }
 
@@ -159,10 +165,10 @@ export class CronTaskManager implements ITaskManager {
             }
 
             const tasks: ITask[] = JSON.parse(content);
-            console.log(`[CronTaskManager] Loaded ${tasks.length} tasks for user: ${username}`);
+            this.logger?.debug(`[CronTaskManager] Loaded ${tasks.length} tasks for user: ${username}`);
             return tasks;
         } catch (error) {
-            console.error(`[CronTaskManager] Error loading tasks for user ${username}:`, error);
+            this.logger?.error(`[CronTaskManager] Error loading tasks for user ${username}:`, error);
             return [];
         } finally {
             this.releaseFileLock(username);
@@ -186,9 +192,9 @@ export class CronTaskManager implements ITaskManager {
             const content = JSON.stringify(userTasks, null, 2);
 
             fs.writeFileSync(filePath, content, 'utf-8');
-            console.log(`[CronTaskManager] Saved ${userTasks.length} tasks for user: ${username}`);
+            this.logger?.debug(`[CronTaskManager] Saved ${userTasks.length} tasks for user: ${username}`);
         } catch (error) {
-            console.error(`[CronTaskManager] Error saving tasks for user ${username}:`, error);
+            this.logger?.error(`[CronTaskManager] Error saving tasks for user ${username}:`, error);
             throw error;
         } finally {
             this.releaseFileLock(username);
@@ -234,7 +240,7 @@ export class CronTaskManager implements ITaskManager {
             // 如果下次执行时间早于当前时间，说明任务已经逾期
             return nextExecution < now;
         } catch (error) {
-            console.error(`[CronTaskManager] Error checking if task ${task.id} is overdue:`, error);
+            this.logger?.error(`[CronTaskManager] Error checking if task ${task.id} is overdue:`, error);
             return false;
         }
     }
@@ -246,19 +252,19 @@ export class CronTaskManager implements ITaskManager {
     private async executeTask(task: ITask): Promise<void> {
         // 检查任务是否启用
         if (!task.isEnabled) {
-            console.log(`[CronTaskManager] Task ${task.id} is disabled, skipping execution`);
+            this.logger?.debug(`[CronTaskManager] Task ${task.id} is disabled, skipping execution`);
             return;
         }
 
         // 尝试获取任务执行锁
         const lockAcquired = await this.acquireTaskLock(task.id);
         if (!lockAcquired) {
-            console.log(`[CronTaskManager] Task ${task.id} is already running, skipping this execution`);
+            this.logger?.debug(`[CronTaskManager] Task ${task.id} is already running, skipping this execution`);
             return;
         }
 
         try {
-            console.log(`[CronTaskManager] Executing task: ${task.name} (${task.id})${task.once ? ' [ONCE]' : ''}`);
+            this.logger?.debug(`[CronTaskManager] Executing task: ${task.name} (${task.id})${task.once ? ' [ONCE]' : ''}`);
 
             if (!this.messageRunner) {
                 throw new Error("Message runner is not initialized");
@@ -274,9 +280,9 @@ export class CronTaskManager implements ITaskManager {
             // 如果用户没有现有会话，创建新的 sessionId
             if (!sessionId) {
                 sessionId = uuidv4();
-                console.log(`[CronTaskManager] User ${task.username} has no existing session, created new sessionId: ${sessionId}`);
+                this.logger?.debug(`[CronTaskManager] User ${task.username} has no existing session, created new sessionId: ${sessionId}`);
             } else {
-                console.log(`[CronTaskManager] Using existing sessionId for user ${task.username}: ${sessionId}`);
+                this.logger?.debug(`[CronTaskManager] Using existing sessionId for user ${task.username}: ${sessionId}`);
             }
 
             // 构造消息会话
@@ -303,20 +309,20 @@ export class CronTaskManager implements ITaskManager {
             // 使用消息运行器执行任务
             await this.messageRunner.runSessionMessage(messageSession);
 
-            console.log(`[CronTaskManager] Task ${task.id} executed successfully`);
+            this.logger?.debug(`[CronTaskManager] Task ${task.id} executed successfully`);
 
             // 如果是单次任务，执行完成后自动删除
             if (task.once) {
-                console.log(`[CronTaskManager] Task ${task.id} is a one-time task, deleting after execution...`);
+                this.logger?.debug(`[CronTaskManager] Task ${task.id} is a one-time task, deleting after execution...`);
                 await this.deleteTask(task.username, task.id);
-                console.log(`[CronTaskManager] One-time task ${task.id} has been deleted`);
+                this.logger?.debug(`[CronTaskManager] One-time task ${task.id} has been deleted`);
             }
         } catch (error) {
             console.error(`[CronTaskManager] Error executing task ${task.id}:`, error);
 
             // 即使执行失败，单次任务也应该被删除
             if (task.once) {
-                console.log(`[CronTaskManager] One-time task ${task.id} failed but will be deleted`);
+                this.logger?.debug(`[CronTaskManager] One-time task ${task.id} failed but will be deleted`);
                 try {
                     await this.deleteTask(task.username, task.id);
                 } catch (deleteError) {
@@ -365,7 +371,7 @@ export class CronTaskManager implements ITaskManager {
                 scheduledTask.stop();
             }
 
-            console.log(`[CronTaskManager] Task ${task.id} scheduled with cron: ${task.cron}, enabled: ${task.isEnabled}${task.once ? ', one-time task' : ''}`);
+            this.logger?.debug(`[CronTaskManager] Task ${task.id} scheduled with cron: ${task.cron}, enabled: ${task.isEnabled}${task.once ? ', one-time task' : ''}`);
         } catch (error) {
             console.error(`[CronTaskManager] Error scheduling task ${task.id}:`, error);
             throw new Error(`Invalid cron expression: ${task.cron}`);
@@ -381,7 +387,7 @@ export class CronTaskManager implements ITaskManager {
         if (scheduledTask) {
             scheduledTask.stop();
             this.scheduledTasks.delete(taskId);
-            console.log(`[CronTaskManager] Task ${taskId} unscheduled`);
+            this.logger?.debug(`[CronTaskManager] Task ${taskId} unscheduled`);
         }
     }
 
@@ -391,14 +397,14 @@ export class CronTaskManager implements ITaskManager {
      */
     async initialize(): Promise<void> {
         if (this.initialized) {
-            console.log('[CronTaskManager] Already initialized, skipping...');
+            this.logger?.debug('[CronTaskManager] Already initialized, skipping...');
             return;
         }
 
         await this.acquireOperationLock();
         try {
-            console.log('[CronTaskManager] Initializing task manager...');
-
+            this.logger?.debug('[CronTaskManager] Initializing task manager...');
+            
             if (!this.config?.rootDir) {
                 throw new Error("Config rootDir is not initialized");
             }
@@ -407,7 +413,7 @@ export class CronTaskManager implements ITaskManager {
 
             // 获取所有用户的任务文件
             const taskFiles = this.getAllUserTaskFiles();
-            console.log(`[CronTaskManager] Found ${taskFiles.length} user task files`);
+            this.logger?.debug(`[CronTaskManager] Found ${taskFiles.length} user task files`);
 
             let totalTasks = 0;
             const overdueTasks: ITask[] = [];
@@ -425,7 +431,7 @@ export class CronTaskManager implements ITaskManager {
 
                         // 检查单次任务是否逾期
                         if (task.once && this.isTaskOverdue(task)) {
-                            console.log(`[CronTaskManager] Found overdue one-time task: ${task.name} (${task.id})`);
+                            this.logger?.info(`[CronTaskManager] Found overdue one-time task: ${task.name} (${task.id})`);
                             overdueTasks.push(task);
                         } else if (task.type === 'cron' && task.cron) {
                             // 如果是 cron 任务且未逾期，启动调度
@@ -435,16 +441,16 @@ export class CronTaskManager implements ITaskManager {
                         totalTasks++;
                     }
                 } catch (error) {
-                    console.error(`[CronTaskManager] Error loading tasks from ${filePath}:`, error);
+                    this.logger?.error(`[CronTaskManager] Error loading tasks from ${filePath}:`, error);
                 }
             }
 
             this.initialized = true;
-            console.log(`[CronTaskManager] Initialization complete. Loaded ${totalTasks} tasks from ${taskFiles.length} users`);
+            this.logger?.debug(`[CronTaskManager] Initialization complete. Loaded ${totalTasks} tasks from ${taskFiles.length} users`);
 
             // 立即执行所有逾期的单次任务
             if (overdueTasks.length > 0) {
-                console.log(`[CronTaskManager] Executing ${overdueTasks.length} overdue one-time tasks immediately...`);
+                this.logger?.info(`[CronTaskManager] Executing ${overdueTasks.length} overdue one-time tasks immediately...`);
                 for (const task of overdueTasks) {
                     // 在后台执行，不阻塞初始化流程
                     this.executeTask(task).catch(error => {
@@ -542,7 +548,7 @@ export class CronTaskManager implements ITaskManager {
 
             // 检查单次任务是否逾期
             if (task.once && this.isTaskOverdue(task)) {
-                console.log(`[CronTaskManager] Task created: ${task.name} (${task.id}) - Overdue, executing immediately`);
+                this.logger?.info(`[CronTaskManager] Task created: ${task.name} (${task.id}) - Overdue, executing immediately`);
 
                 // 保存到文件
                 await this.saveUserTasks(task.username);
@@ -554,7 +560,7 @@ export class CronTaskManager implements ITaskManager {
             } else {
                 // 调度任务
                 this.scheduleTask(task);
-                console.log(`[CronTaskManager] Task created: ${task.name} (${task.id})${task.once ? ' [ONCE]' : ''}`);
+                this.logger?.info(`[CronTaskManager] Task created: ${task.name} (${task.id})${task.once ? ' [ONCE]' : ''}`);
 
                 // 保存到文件
                 await this.saveUserTasks(task.username);
@@ -602,7 +608,7 @@ export class CronTaskManager implements ITaskManager {
             // 重新调度任务
             this.scheduleTask(task);
 
-            console.log(`[CronTaskManager] Task updated: ${task.name} (${task.id})`);
+            this.logger?.info(`[CronTaskManager] Task updated: ${task.name} (${task.id})`);
 
             // 如果用户名改变，需要同时更新两个用户的文件
             if (oldUsername !== task.username) {
@@ -644,7 +650,7 @@ export class CronTaskManager implements ITaskManager {
             this.tasks.delete(taskId);
             this.taskLocks.delete(taskId);
 
-            console.log(`[CronTaskManager] Task deleted: ${taskId} by user ${username}`);
+            this.logger?.info(`[CronTaskManager] Task deleted: ${taskId} by user ${username}`);
 
             // 保存到文件
             await this.saveUserTasks(username);
@@ -667,7 +673,7 @@ export class CronTaskManager implements ITaskManager {
             const matchedTasks = this.findTasksByName(username, taskName, exact);
 
             if (matchedTasks.length === 0) {
-                console.log(`[CronTaskManager] No tasks found to delete with name: ${taskName} for user ${username}`);
+                this.logger?.info(`[CronTaskManager] No tasks found to delete with name: ${taskName} for user ${username}`);
                 return 0;
             }
 
@@ -680,13 +686,13 @@ export class CronTaskManager implements ITaskManager {
                 this.tasks.delete(task.id);
                 this.taskLocks.delete(task.id);
 
-                console.log(`[CronTaskManager] Task deleted by name: ${task.name} (${task.id}) by user ${username}`);
+                this.logger?.info(`[CronTaskManager] Task deleted by name: ${task.name} (${task.id}) by user ${username}`);
             }
 
             // 保存到文件
             await this.saveUserTasks(username);
 
-            console.log(`[CronTaskManager] Deleted ${matchedTasks.length} task(s) with name: ${taskName} for user ${username}`);
+            this.logger?.info(`[CronTaskManager] Deleted ${matchedTasks.length} task(s) with name: ${taskName} for user ${username}`);
             return matchedTasks.length;
         } finally {
             this.releaseOperationLock();
@@ -700,12 +706,12 @@ export class CronTaskManager implements ITaskManager {
     async destroy(): Promise<void> {
         await this.acquireOperationLock();
         try {
-            console.log('[CronTaskManager] Destroying task manager...');
+            this.logger?.info('[CronTaskManager] Destroying task manager...');
 
             // 停止所有调度任务
             for (const [taskId, scheduledTask] of this.scheduledTasks.entries()) {
                 scheduledTask.stop();
-                console.log(`[CronTaskManager] Stopped task: ${taskId}`);
+                this.logger?.info(`[CronTaskManager] Stopped task: ${taskId}`);
             }
 
             // 清空所有存储
@@ -715,7 +721,7 @@ export class CronTaskManager implements ITaskManager {
             this.fileLocks.clear();
             this.initialized = false;
 
-            console.log('[CronTaskManager] Task manager destroyed');
+            this.logger?.info('[CronTaskManager] Task manager destroyed');
         } finally {
             this.releaseOperationLock();
         }

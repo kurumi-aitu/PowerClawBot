@@ -375,6 +375,7 @@ export class WebSocketMessageChannel implements IMessageChannel {
         if(!this.sessionId) {
             this.sessionId = await this.contextManager!.getUserLatestSession(this.user!.username);
         }
+        this.logger?.debug(`[WebSocketChannel] ${this.id} 获取会话ID: ${this.sessionId}`);
         // 如果还是没有sessionId, 则创建新会话
         if(!this.sessionId) {
             const context = await this.contextManager!.createContext(this.user!.username);
