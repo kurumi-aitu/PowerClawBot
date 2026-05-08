@@ -14,7 +14,7 @@ function setupCSP() {
             responseHeaders: {
                 ...details.responseHeaders,
                 'Content-Security-Policy': [
-                    "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: character:; " +
+                    "default-src * 'self' 'unsafe-inline' 'unsafe-eval' data: blob: character:; " +
                     "connect-src 'self' http://localhost:* ws://localhost:* https: character: data: blob:; " +
                     "img-src 'self' data: blob: character: https:; " +
                     "media-src 'self' data: blob: character:; " +
@@ -102,7 +102,7 @@ class WindowService {
         if (process.env.VITE_DEV_SERVER_URL) {
             win.loadURL(indexHtml)
             // 开发环境打开开发者工具
-            win.webContents.openDevTools()
+            // win.webContents.openDevTools()
         } else {
             win.loadFile(indexHtml); // path.resolve(__dirname, '../dist/index.html'))
         }

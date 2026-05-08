@@ -105,10 +105,11 @@ export interface IMainWindow extends IWindow {
      * @param width     宽度
      * @param height    高度
      * @param args      其他参数
+     * @param webPreferencesArgs webPreferences 参数（可选）
      */
-    newWindow(html: string, title: string, width: number, height: number, args: {
+    newWindow(html: string, title: string, width: number, height: number, args?: {
         [key: string]: any;
-    }, webPreferencesArgs: {
+    }, webPreferencesArgs?: {
         [key: string]: any;
     }): Promise<IWindow>;
 }
