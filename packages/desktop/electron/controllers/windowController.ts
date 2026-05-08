@@ -238,6 +238,19 @@ class WindowController extends BaseController {
     public closeAllWindows() {
         windowServices.closeAllWindows();
     }
+
+    /**
+     * 设置窗口鼠标事件穿透
+     * @param winId 窗口id
+     * @param ignore 是否忽略鼠标事件
+     */
+    @RequestAttribute(WindowController.controllerName, 'setIgnoreMouseEvents')
+    public setIgnoreMouseEvents(winId: number, ignore: boolean) {
+        const win = windowServices.getWindow(winId);
+        if (win) {
+            win.setIgnoreMouseEvents(ignore, { forward: true });
+        }
+    }
 }
 
 

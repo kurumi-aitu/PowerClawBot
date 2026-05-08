@@ -103,6 +103,30 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           currentWindow = win;
         });
 
+        // 鼠标移动时检测是否在模型上，控制窗口穿透
+        const onMouseMoveForHitTest = (e: MouseEvent) => {
+          if (!model || !currentWindow) return;
+
+          // 获取鼠标在 canvas 上的位置
+          const rect = canvas.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+
+          // 转换为 PIXI 坐标
+          const point = new PIXI.Point(x, y);
+
+          // 检测鼠标是否在模型上
+          const isOnModel = model.containsPoint(point);
+
+          // 设置窗口穿透状态（在模型上时不穿透，不在模型上时穿透）
+          window.backgroundApi.request('window/setIgnoreMouseEvents', [
+            currentWindow.getId(),
+            !isOnModel
+          ]);
+        };
+
+        window.addEventListener('mousemove', onMouseMoveForHitTest);
+
         // 窗口大小变化时重新调整位置和缩放
         const onResize = () => {
           if (model && app) {
@@ -252,14 +276,6 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
     // 清理
     return () => {
       mounted = false;
-
-      // 移除原生事件监听器
-      if (canvas) {
-        const onMouseDown = (canvas as any)._onMouseDown;
-        if (onMouseDown) {
-          canvas.removeEventListener('mousedown', onMouseDown);
-        }
-      }
 
       modelRef.current?.destroy();
       modelRef.current = null;
