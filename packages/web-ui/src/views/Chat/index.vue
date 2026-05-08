@@ -1,16 +1,14 @@
 <template>
-  <div class="chat-container">
-    <!-- 左侧：智能体列表 -->
-    <AgentList
-      :agents="chatStore.agents"
-      :current-agent="selectedAgent"
-      :messages="chatStore.messages"
-      :entry-agent-name="entryAgent"
-      @select-agent="handleSelectAgent"
+  <div class="chat-container" ref="chatContainerRef">
+    <!-- 顶部：会话标签页 -->
+    <SessionTabs
+      :current-session-id="chatStore.sessionId"
+      @select-session="handleSwitchSession"
+      @create-session="startNewConversation"
     />
 
-    <!-- 右侧：消息区域和输入区域 -->
-    <div class="chat-main">
+    <!-- 中部：消息区域 -->
+    <div class="chat-content">
       <MessageList
         ref="messageListRef"
         :messages="chatStore.messages"
@@ -19,59 +17,96 @@
         :show-tool-call-log="chatStore.showToolCallLog"
         :is-loading="chatStore.isLoading"
         :entry-agent="entryAgent"
-      />
-
-      <InputArea
-        :is-connected="chatStore.isConnected"
-        :is-loading="chatStore.isLoading"
-        :connection-error="chatStore.connectionError"
-        @send="sendMessage"
-        @new-conversation="startNewConversation"
-        @terminate="terminateConversation"
-      />
+        :groups="groups"
+      >
+        <template #sticky-header>
+          <AgentTabs
+            :agents="chatStore.agents"
+            :groups="groups"
+            :current-agent="selectedAgent"
+            :entry-agent-name="entryAgent"
+            @select-agent="handleSelectAgent"
+          />
+        </template>
+      </MessageList>
     </div>
+
+    <!-- 底部：输入区域 -->
+    <InputArea
+      :is-connected="chatStore.isConnected"
+      :is-loading="chatStore.isLoading"
+      :connection-error="chatStore.connectionError"
+      @send="sendMessage"
+      @terminate="terminateConversation"
+    />
+
+    <!-- 工作目录侧边栏切换按钮 -->
+    <button class="workspace-toggle-btn" @click="isWorkspaceSidebarOpen = !isWorkspaceSidebarOpen">
+      <el-icon><Folder /></el-icon>
+    </button>
+
+    <!-- 工作目录侧边栏 -->
+    <WorkspaceSidebar
+      v-model:visible="isWorkspaceSidebarOpen"
+      :session-id="chatStore.sessionId"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { useChatStore } from '../../stores/chat.js';
-import { useUserStore } from '../../stores/user.js';
+import { useChatStore } from '@/stores/index.js';
+import { useUserStore } from '@/stores/index.js';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import AgentList from './components/AgentList.vue';
 import MessageList from './components/MessageList.vue';
 import InputArea from './components/InputArea.vue';
+import AgentTabs from './components/AgentTabs.vue';
+import SessionTabs from './components/SessionTabs.vue';
+import WorkspaceSidebar from './components/WorkspaceSidebar.vue';
+import { Folder } from '@element-plus/icons-vue';
+import { agentGroupsApi } from '@/api/index.js';
+import type { DocumentInfo, RunAgentInfo } from '@xyxandwxx/common';
+import { RunAgentType } from '@xyxandwxx/common';
+import type { AgentGroup } from '@xyxandwxx/common';
 
 const { t } = useI18n();
 const router = useRouter();
 const chatStore = useChatStore();
 const userStore = useUserStore();
 const messageListRef = ref<InstanceType<typeof MessageList> | null>(null);
+const chatContainerRef = ref<HTMLElement | null>(null);
 
 // 当前选择的智能体（可以是 'group-chat' 或具体的 agent 名称）
 const selectedAgent = ref<string>('group-chat');
 
+// 工作目录侧边栏状态
+const isWorkspaceSidebarOpen = ref(false);
+
+// 智能体组列表
+const groups = ref<AgentGroup[]>([]);
+
 // 是否为群聊模式（入口智能体也视为单聊模式，非群聊）
 const isGroupChat = computed(() => selectedAgent.value === 'group-chat');
 
-// 入口智能体（用户绑定的智能体，如果没有绑定则使用 'main'）
+// 入口智能体（用户绑定的智能体）
 const entryAgent = computed(() => {
-    return userStore.user?.agent || 'main';
+  return userStore.user?.agent;
+});
+
+// 是否已绑定智能体
+const hasAgentBinding = computed(() => {
+  return !!userStore.user?.agent;
 });
 
 /**
  * 监听认证错误码，自动跳转到登录页
  */
-import { watch } from 'vue';
-
 watch(() => chatStore.authErrorCode, (code) => {
   if (code === 'TOKEN_EXPIRED' || code === 'TOKEN_INVALID' || code === 'TOKEN_MISSING') {
     ElMessage.error(t('chat.session_expired'));
-    // 清除用户状态
     userStore.logout();
-    // 跳转到登录页
     setTimeout(() => {
       router.push({ name: 'Login' });
     }, 1500);
@@ -80,8 +115,17 @@ watch(() => chatStore.authErrorCode, (code) => {
 
 onMounted(async () => {
   // 连接由 App.vue 统一管理
-  // 滚动到底部
   messageListRef.value?.scrollToBottom();
+
+  // 加载智能体组列表
+  try {
+    const groupsRes = await agentGroupsApi.getAll();
+    if (groupsRes.success && groupsRes.data) {
+      groups.value = groupsRes.data;
+    }
+  } catch (error) {
+    console.error('[Chat] Failed to load agent groups:', error);
+  }
 });
 
 /**
@@ -89,26 +133,79 @@ onMounted(async () => {
  */
 const handleSelectAgent = (agent: string) => {
   selectedAgent.value = agent;
-  // 滚动到底部
   setTimeout(() => {
     messageListRef.value?.scrollToBottom();
   }, 100);
 };
 
 /**
+ * 切换到历史会话
+ * 切换成功后，后端会自动切换 sessionId 并重新注册消息通道
+ * 前端只需要重新加载历史消息即可
+ */
+const handleSwitchSession = async (targetSessionId: string) => {
+  if (targetSessionId === chatStore.sessionId) {
+    return;
+  }
+
+  const transport = chatStore.getTransport();
+  if (!transport) {
+    ElMessage.error('Transport not available');
+    return;
+  }
+
+  try {
+    const response = await transport.request<{ success: boolean; message?: string; sessionId?: string }>('messageChannel/switchToHistory', [targetSessionId]);
+    if (response.success) {
+      chatStore.sessionId = targetSessionId;
+      await chatStore.reloadHistory();
+      selectedAgent.value = 'group-chat';
+      ElMessage.success(t('chat.switch_session_success'));
+      setTimeout(() => {
+        messageListRef.value?.scrollToBottom();
+      }, 100);
+    } else {
+      ElMessage.warning(t('chat.switch_session_failed') + ': ' + (response.message || ''));
+    }
+  } catch (error) {
+    console.error('[Chat] Failed to switch session:', error);
+    ElMessage.error(t('chat.switch_session_failed'));
+  }
+};
+
+/**
  * 发送消息
- * 群聊模式发送到 main agent
+ * 群聊模式发送到用户绑定的 agent
  * 单 agent 模式发送到当前选中的 agent
  * 入口智能体模式发送到绑定的智能体
  */
-const sendMessage = (content: string) => {
+const sendMessage = (content: string, documents: DocumentInfo[] = [], mention?: { type: 'agent' | 'group'; name: string }) => {
   if (!chatStore.isConnected) {
     ElMessage.warning(t('chat.not_connected'));
     return;
   }
 
-  // 传入入口智能体（用户绑定的智能体）作为消息路由参数
-  chatStore.sendMessage(content);
+  if (!hasAgentBinding.value) {
+    ElMessage.warning('请先绑定智能体后再进行聊天');
+    return;
+  }
+
+  let targetAgent: string | RunAgentInfo;
+
+  if (mention) {
+    targetAgent = {
+      name: mention.name,
+      type: mention.type === 'group' ? RunAgentType.Group : RunAgentType.Agent
+    };
+  } else if (isGroupChat.value) {
+    targetAgent = entryAgent.value || 'main';
+  } else if (selectedAgent.value === 'entry-agent') {
+    targetAgent = entryAgent.value || 'main';
+  } else {
+    targetAgent = selectedAgent.value;
+  }
+
+  chatStore.sendMessage(content, documents, targetAgent);
 };
 
 /**
@@ -133,7 +230,6 @@ const terminateConversation = async () => {
  * 开始新的会话对话
  */
 const startNewConversation = async () => {
-  // 检查是否有消息
   const hasMessages = Object.values(chatStore.messages).some(msgs => msgs.length > 0);
   if (!hasMessages) {
     ElMessage.info(t('chat.already_empty'));
@@ -151,7 +247,6 @@ const startNewConversation = async () => {
       }
     );
 
-    // 显示加载提示
     const loadingMessage = ElMessage({
       message: t('chat.creating_new_session'),
       type: 'info',
@@ -160,20 +255,12 @@ const startNewConversation = async () => {
     });
 
     try {
-      // 调用 store 的方法开始新会话
       await chatStore.startNewSession();
-
-      // 重置为群聊模式
       selectedAgent.value = 'group-chat';
-
-      // 关闭加载提示
       loadingMessage.close();
       ElMessage.success(t('chat.new_session_created'));
-
-      // 滚动到顶部（因为是新会话）
       messageListRef.value?.scrollToBottom();
     } catch (error) {
-      // 关闭加载提示
       loadingMessage.close();
       const errorMessage = error instanceof Error ? error.message : t('chat.new_session_failed');
       ElMessage.error(errorMessage);
@@ -189,13 +276,42 @@ const startNewConversation = async () => {
 .chat-container {
   height: 100%;
   display: flex;
+  flex-direction: column;
   background-color: var(--el-fill-color-lighter);
+  position: relative;
 }
 
-.chat-main {
+.chat-content {
   flex: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  min-height: 0;
+}
+
+.workspace-toggle-btn {
+  position: fixed;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 99;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--el-border-color);
+  background-color: var(--el-bg-color);
+  color: var(--el-color-primary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+}
+
+.workspace-toggle-btn:hover {
+  background-color: var(--el-color-primary);
+  color: #fff;
+  transform: translateY(-50%) scale(1.1);
 }
 </style>

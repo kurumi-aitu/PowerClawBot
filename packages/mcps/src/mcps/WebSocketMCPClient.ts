@@ -1,7 +1,7 @@
 import { WebSocketClientTransport } from '@modelcontextprotocol/sdk/client/websocket.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { MCPClientConfig } from './types.js';
 import { BaseMCPClient } from './BaseMCPClient.js';
+import { MCPClientConfig } from '@xyxandwxx/common';
 
 export class WebSocketMCPClient extends BaseMCPClient {
     constructor(config: MCPClientConfig) {

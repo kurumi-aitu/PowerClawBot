@@ -1,6 +1,28 @@
 import { MessageRole } from "@/enums/index.js";
+import { v4 as uuidv4 } from 'uuid';
+
+/**
+ * 格式化日期
+ * @param date 日期对象
+ * @returns 格式化后的日期字符串
+ */
+function formatDate(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const seconds = String(date.getSeconds()).padStart(2, '0');
+    
+    return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+}
+
 
 export class BaseMessage {
+    /**
+     * 消息ID
+     */
+    public id: string = uuidv4();
     /**
      * 消息角色
      */
@@ -31,6 +53,17 @@ export class BaseMessage {
     }
 }
 
+/**
+ * 时间戳
+ */
+export class TimerMessage extends BaseMessage {
+    
+    constructor() {
+        // todo 转换到 yyyy-MM-dd HH:mm:ss
+        super(MessageRole.Timer, `当前最新时间: ${formatDate()}`);
+    }
+}
+
 export interface CallFunction {
     /**
      * 函数ID
@@ -44,6 +77,7 @@ export interface CallFunction {
      * 函数参数
      */
     arguments: string;
+
 }
 
 export interface TokensUsage {
@@ -59,6 +93,11 @@ export interface TokensUsage {
      * 总 token 数量
      */
     totalTokens: number;
+
+    /**
+     * 缓存命中的 token 数量
+     */
+    cacheTokens: number;
 }
 
 export class AssistantMessage extends BaseMessage {
@@ -88,28 +127,74 @@ export class AssistantMessage extends BaseMessage {
     }
 }
 
-export class UserMessage extends BaseMessage {
+/**
+ * 文件附件信息
+ */
+export interface DocumentInfo {
     /**
-     * 消息来源
+     * 文件名称
      */
-    public from : 'user' | 'agent';
+    fileName : string;
 
     /**
-     * 如果 from 为 'agent'，表示消息来源智能体的名称
+     * 本地路径
      */
-    public fromAgent?: string;
+    localPath : string;
+
+    /**
+     * 网络请求地址
+     */
+    url: string;
+}
+
+/**
+ * 用户输入的消息
+ */
+export class UserMessage extends BaseMessage {
+
+    /**
+     * 智能体名称
+     */
+    public agent: string;
+    /**
+     * 文档列表
+     */
+    public documents?: DocumentInfo[];
 
     /**
      * 构造函数
      * @param content 消息内容
-     * @param reasonContent 推理的消息内容
-     * @param from 消息来源
-     * @param fromAgent 来源智能体名称
+     * @param agent 智能体名称
+     * @param documents 文档列表
      */
-    constructor(content: string, reasonContent?: string, from?: 'user' | 'agent', fromAgent?: string) {
-        super(MessageRole.User, content, reasonContent);
-        this.from = from || 'user';
+    constructor(content: string, agent: string, documents?: DocumentInfo[]) {
+        super(MessageRole.User, content);
+        this.agent = agent;
+        this.documents = documents;
+    }
+}
+/**
+ * 记录 `fromAgent` 询问 `toAgent` 的消息
+ */
+export class AskAgentMessage extends BaseMessage {
+    /**
+     * 来源智能体名称
+     */
+    public fromAgent: string;
+    /**
+     * 目标智能体名称
+     */
+    public toAgent: string;
+    /**
+     * 构造函数
+     * @param content 消息内容
+     * @param fromAgent 来源智能体名称
+     * @param toAgent 目标智能体名称
+     */
+    constructor(content: string, fromAgent : string, toAgent : string) {
+        super(MessageRole.AskAgent, content);
         this.fromAgent = fromAgent;
+        this.toAgent = toAgent;
     }
 }
 
@@ -118,15 +203,53 @@ export class ToolResultMessage extends BaseMessage {
      * 工具消息函数调用ID
      */
     public callId: string;
+
+    /**
+     * 是否成功
+     */
+    public success: boolean;
     /**
      * 构造函数
      * @param callId 工具消息函数调用ID
      * @param content 消息内容
+     * @param success 是否成功
+     */
+    constructor(callId: string, content: string, success : boolean) {
+        super(MessageRole.ToolResult, content);
+        this.callId = callId;
+        this.success = success;
+    }
+}
+
+/**
+ * AI 询问用户的消息结构
+ */
+export class AskUserMessage extends BaseMessage {
+    /**
+     * 智能体名称
+     */
+    agent: string;
+    /**
+     * 构造函数
+     * @param content 消息内容
      * @param reasonContent 推理的消息内容
      */
-    constructor(callId: string, content: string, reasonContent?: string) {
-        super(MessageRole.ToolResult, content, reasonContent);
-        this.callId = callId;
+    constructor(content: string, agent: string) {
+        super(MessageRole.AskUser, content);
+        this.agent = agent;
+    }
+}
+/**
+ * 用户回答的消息结构
+ */
+export class UserAnswer extends BaseMessage {
+    /**
+     * 构造函数
+     * @param content 消息内容
+     * @param reasonContent 推理的消息内容
+     */
+    constructor(content: string) {
+        super(MessageRole.UserAnswer, content);
     }
 }
 

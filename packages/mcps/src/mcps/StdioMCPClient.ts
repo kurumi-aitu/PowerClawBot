@@ -1,8 +1,7 @@
 import { StdioClientTransport, type StdioServerParameters } from '@modelcontextprotocol/sdk/client/stdio.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { MCPClientConfig } from './types.js';
 import { BaseMCPClient } from './BaseMCPClient.js';
-import { IProcessEnvManager } from '@xyxandwxx/common';
+import { IProcessEnvManager, MCPClientConfig } from '@xyxandwxx/common';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -88,7 +87,7 @@ export class StdioMCPClient extends BaseMCPClient {
         const projectTomlPath = path.join(this.baseDir, 'project.toml');
         if (fs.existsSync(projectTomlPath)) {
             // 使用 uv 初始化项目
-            await this.envManager.runShellWithUvEnv('uv', ['sync'], 'powershell', this.baseDir);
+            await this.envManager.runShellCommand('uv sync', 'powershell', this.baseDir);
             return;
         }
         
@@ -103,11 +102,11 @@ export class StdioMCPClient extends BaseMCPClient {
                     args.push('--python', version);
                 }
                 // 创建虚拟环境
-                await this.envManager.runShellWithUvEnv('uv', args, 'powershell', this.baseDir);
+                await this.envManager.runShellCommand(`uv ${args.join(' ')}`, 'powershell', this.baseDir);
             }
             
             // 安装依赖
-            await this.envManager.runShellWithUvEnv('uv', ['pip', 'install', '-r', 'requirements.txt', '-i', 'https://pypi.tuna.tsinghua.edu.cn/simple'], 'powershell', this.baseDir);  
+            await this.envManager.runShellCommand('uv pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple', 'powershell', this.baseDir);  
         }
     }
 

@@ -1,4 +1,8 @@
-export * from './tables/index.js';
+import { IAgentBuildMessageContext } from '@/interfaces/IWorkflowPromptContext.js';
+
+export * from '@/datastructs/tables/index.js';
+export * from '@/datastructs/ChannelMessageEventFactory.js';
+
 /**
  * 工具参数信息
  */
@@ -82,4 +86,47 @@ export class CallUsage {
     }
 }
 
+/**
+ * 工具调用上下文
+ */
+export interface ToolCallContext {
+    /**
+     * 工具名称
+     */
+    toolName: string;
+    /**
+     * 工具调用ID
+     */
+    toolCallId : string;
+    /**
+     * 调用工具的执行上下文
+     */
+    context : IAgentBuildMessageContext;
+}
 
+
+/**
+ * 工作流上下文历史记录头
+ * 用于存储工作流上下文的历史记录，包括会话ID、用户名、调用工具的次数等。
+ */
+export interface WorkflowContextHistoryHeader {
+    /**
+     * 会话ID
+     */
+    sessionId: string;
+
+    /**
+     * 用户名
+     */
+    username: string;
+
+    /**
+     * 创建时间
+     */
+    timestamp: number;
+
+    /**
+     * 会话标题
+     */
+    title?: string;
+}

@@ -4,11 +4,9 @@ import {
     AssistantMessage,
     BaseMessage,
     CommandMessage,
-    contextAutoCompactId,
     IAgent,
     IAgentBuildMessageContext,
     IAgentManager,
-    IContextAutoCompact,
     ILogger,
     IMessageChannel,
     IAgentRuntime,
@@ -18,24 +16,23 @@ import {
     loggerId,
     MessageSession,
     modelId,
-    PowerClawConfig,
+    IPowerClawConfig,
     powerClawConfigId,
     ToolResultMessage,
     UserMessage,
     workflowPromptContextManagerId,
     IHandleCommandMessage,
-    commandMessageHandleId
+    commandMessageHandleId,
+    ISessionRuntime,
+    sessionAgentRuntimeId,
+    WorkflowState,
+    WorkflowAction,
+    IWorkflowStack
 } from "@xyxandwxx/common";
 import { autoWired, standaloneService } from "@xyxandwxx/autofac";
-import path from "node:path";
-import { truncateText, truncateValue } from './utils/textUtils.js';
 
 export class AgentRuntime implements IAgentRuntime {
-    /**
-     * 配置
-     */
-    @autoWired(powerClawConfigId)
-    private config : PowerClawConfig | undefined;
+
     /**
      * 工作流上下文管理器
      */
@@ -49,253 +46,176 @@ export class AgentRuntime implements IAgentRuntime {
     private logger : ILogger | undefined;
 
     /**
-     * 上下文自动压缩器
+     * 会话运行时映射表
+     * Key: sessionId, Value: SessionRuntime
      */
-    @autoWired(contextAutoCompactId)
-    private contextAutoCompact: IContextAutoCompact | undefined;
-
+    private sessionRuntimes: Map<string, ISessionRuntime> = new Map();
     /**
-     * 命令消息处理函数
+     * 会话操作锁映射表
+     * Key: sessionId, Value: Promise<void>
      */
-    @autoWired(commandMessageHandleId)
-    private commandMessageHandle : IHandleCommandMessage | undefined;
+    private sessionOperationLocks: Map<string, Promise<any>> = new Map();
+
 
     /**
      * 运行消息引擎
      * @param session 会话上下文
-     * @param messageChannel 消息通道
      * @returns 消息引擎运行结果
      */
-    async run(session : MessageSession, messageChannel : IMessageChannel) : Promise<void> {
-        this.logger?.debug(`[MessageEngineContext] 开始运行消息引擎，sessionId: ${session.sessionId}, from: ${session.from}`);
+    async run(session : MessageSession) : Promise<void> {
+        this.logger?.debug(`[AgentRuntime] 开始运行消息引擎，sessionId: ${session.sessionId}, from: ${session.from}`);
+        // 获取或创建会话运行时（线程安全）
+        const sessionRuntime = await this.createSessionRuntime(session);
+        try {
+            // 运行会话
+            await sessionRuntime.run();
+            // 保存上下文
+            this.logger?.debug(`[AgentRuntime] 开始保存工作流上下文`);
+            await this.workflowContextManager?.saveContext(sessionRuntime.context!);
+            this.logger?.debug(`[AgentRuntime] 工作流上下文保存完成，消息引擎运行结束`);
+        } catch (error) {
+            this.logger?.error(`[AgentRuntime] 会话 ${session.sessionId} 运行出错:`, error);
+            throw error;
+        } finally {
+            this.cleanupSession(session.sessionId);
+        }
+    }
 
-        // 获取工作流上下文管理器
-        const workflowContext : IWorkflowPromptContext = await this.workflowContextManager!.createContext(session, messageChannel);
-        workflowContext.terminated = false;
-        // 注册终止回调 - 设置 workflowContext 的终止标志
-        messageChannel.registerOnTerminateSession(() => {
-            this.logger?.info(`[MessageEngineContext] 收到终止会话信号`);
-            workflowContext.terminated = true;
+    /**
+     * 创建会话运行时（内部方法）
+     * @param session 会话上下文
+     * @returns 会话运行时
+     */
+    private async createSessionRuntime(session: MessageSession): Promise<ISessionRuntime> {
+        return this.executeWithLock(session.sessionId, async () => {
+            const tryGetSessionRuntime = this.getSessionRuntime(session.sessionId);
+            if (tryGetSessionRuntime) {
+                throw new Error(`会话 ${session.sessionId} 已存在 SessionRuntime`);
+            }
+
+            this.logger?.debug(`[AgentRuntime] 为会话 ${session.sessionId} 创建新的 SessionRuntime`);
+
+            // 创建新的会话运行时实例
+            const sessionRuntime = standaloneService.get<ISessionRuntime>(sessionAgentRuntimeId);
+            sessionRuntime.sessionId = session.sessionId;
+
+            // 获取工作流上下文
+            const workflowContext: IWorkflowPromptContext = await this.workflowContextManager!.createContext(session);
+            sessionRuntime.context = workflowContext;
+
+            // 保存到映射表
+            this.sessionRuntimes.set(session.sessionId, sessionRuntime);
+            // 返回会话运行时
+            return sessionRuntime;
         });
-
-        const agentContext = await workflowContext.loadAgentContext(session.agentName);
-
-        this.logger?.debug(`[MessageEngineContext, ${agentContext.agent?.name}] channel -> ${agentContext.messageChannel === undefined}`);
-        // 处理命令消息
-        if(!await this.handleCommandMessage(session.newMessage, agentContext)){
-            // 执行智能体循环
-            await this.runAgent(agentContext, session.newMessage);
-        }
-
-        // 如果会话被终止，发送终止通知
-        if (workflowContext.terminated) {
-            await messageChannel.assistantMessage('\n\n> ⚠️ **对话已被用户终止**', agentContext.agent!);
-        }
-
-        // 保存上下文
-        this.logger?.debug(`[MessageEngineContext] 开始保存工作流上下文`);
-        await this.workflowContextManager?.saveContext(workflowContext);
-        this.logger?.debug(`[MessageEngineContext] 工作流上下文保存完成，消息引擎运行结束`);
-        // 发送完成消息
-        await messageChannel.done();
     }
 
     /**
-     * 处理用户消息
-     * @param userMessage 用户消息
-     * @param agentContext 智能体上下文
-     * @returns 是否处理成功
+     * 清理会话（内部方法）
+     * @param sessionId 会话ID
      */
-    private async handleCommandMessage(userMessage: string, agentContext: IAgentBuildMessageContext) : Promise<boolean> {
-        try {
-            // 调用消息处理函数
-            const isHandleMessage = await this.commandMessageHandle?.onInputCommandMessage(userMessage, agentContext);
-            return isHandleMessage || false;
-        } catch (error) {
-            this.logger?.error(`[MessageEngineContext] 处理用户命令消息时出错: ${error}`);
-            // 发送错误消息到消息通道
-            await agentContext.messageChannel?.assistantMessage(`处理用户命令消息时出错: ${JSON.stringify(error)}`, agentContext.agent!);
-            return true;
+    private cleanupSession(sessionId: string): void {
+        this.executeWithLock(sessionId, async () => {
+            this.sessionRuntimes.delete(sessionId);
+            this.logger?.debug(`[AgentRuntime] 会话 ${sessionId} 已清理`);
+        });
+    }
+
+    /**
+     * 获取会话操作锁（内部方法）
+     * 保证对同一个 session 的操作串行执行
+     * @param sessionId 会话ID
+     * @returns 操作锁 Promise
+     */
+    private async acquireOperationLock(sessionId: string): Promise<void> {
+        // 等待之前的操作完成
+        const existingLock = this.sessionOperationLocks.get(sessionId);
+        if (existingLock) {
+            await existingLock.catch(() => {
+                // 忽略之前操作的错误，继续执行当前操作
+            });
         }
     }
 
     /**
-     * 检查并压缩上下文
-     * 委托给 contextAutoCompact 处理所有逻辑，包括判断是否压缩和执行压缩
-     * @param agentContext 智能体上下文
+     * 执行带锁的操作（内部方法）
+     * @param sessionId 会话ID
+     * @param operation 要执行的操作
+     * @returns 操作结果
      */
-    private async checkAndCompactContext(agentContext: IAgentBuildMessageContext): Promise<void> {
-        if (!this.contextAutoCompact) {
-            return;
-        }
+    private async executeWithLock<T>(
+        sessionId: string,
+        operation: () => Promise<T>
+    ): Promise<T> {
+        // 等待之前的操作完成
+        await this.acquireOperationLock(sessionId);
 
-        try {
-            // 调用自动压缩，内部自行判断是否压缩以及执行压缩
-            const result = await this.contextAutoCompact.autoCompact(agentContext);
+        // 创建新的操作 Promise
+        const operationPromise = operation();
+        this.sessionOperationLocks.set(sessionId, operationPromise.then(() => {}, () => {}));
 
-            if (result.compacted) {
-                this.logger?.debug(`[MessageEngineContext] 上下文压缩完成，压缩前: ${result.beforeTokens} tokens, 压缩后: ${result.afterTokens} tokens`);
-
-                // 发送提示消息到消息通道
-                await agentContext.messageChannel?.assistantMessage(
-                    `\n\n> 📝 **上下文已自动压缩**\n> 原消息: ${result.beforeTokens} tokens → 压缩后: ${result.afterTokens} tokens\n> 策略: ${result.strategy || 'summarize'}\n`,
-                    agentContext.agent!
-                );
-            } else {
-                this.logger?.debug(`[MessageEngineContext] 上下文未压缩，原因: ${result.reason}`);
-            }
-        } catch (error) {
-            this.logger?.error(`[MessageEngineContext] 上下文压缩失败: ${error}`);
-            // 压缩失败不阻断主流程
-        }
+        return operationPromise;
     }
 
-    public async runAgent(
-        agentContext: IAgentBuildMessageContext,
-        userMessage: string,
-        fromAgent? : IAgent
-    ): Promise<BaseMessage> {
-        const from = fromAgent ? 'agent' : 'user';
-        try {
-            // 获取模型
-            const model : IModel = standaloneService.get(modelId);
-            this.logger?.debug(`[MessageEngineContext] 添加用户消息: ${userMessage}`);
-            agentContext.appendMessage(new UserMessage(userMessage, undefined, from, fromAgent?.name));
 
-            // 发送用户消息到消息通道
-            await agentContext.messageChannel?.userMessage(from, userMessage, agentContext.agent!, fromAgent);
+    /**
+     * 终止消息引擎
+     * @param sessionId 会话ID
+     */
+    public async terminate(sessionId: string): Promise<void> {
+        this.logger?.debug(`[AgentRuntime] 终止会话 ${sessionId}`);
 
-            let loopCount = 0;
-            while (true) {
-                // 检查是否被终止（从 workflowContext 获取标志）
-                if (agentContext.workflowPromptContext?.terminated) {
-                    this.logger?.info(`[MessageEngineContext] 对话循环被用户终止`);
-                    break;
-                }
-
-                loopCount++;
-                this.logger?.debug(`[MessageEngineContext] 开始第 ${loopCount} 次对话循环`);
-
-                // 在执行模型预测前检查并压缩上下文
-                await this.checkAndCompactContext(agentContext);
-
-                // 调用模型进行单次对话
-                const assistant = await model.chat(agentContext);
-                agentContext.appendMessage(assistant);
-
-                // 处理工具调用
-                // this.logger?.debug(`[MessageEngineContext] 检查是否有工具调用，工具数量: ${assistant.toolCalls?.length || 0}`);
-                const hasToolCalls = await this.callFunctions(agentContext, assistant);
-                agentContext.messageChannel?.onceDone(agentContext.agent!);
-                if (!hasToolCalls) {
-                    break;
-                }
+        await this.executeWithLock(sessionId, async () => {
+            const sessionRuntime = this.sessionRuntimes.get(sessionId);
+            if (!sessionRuntime) {
+                throw new Error(`会话 ${sessionId} 不存在或未运行`);
             }
-
-            return agentContext.messages[agentContext.messages.length - 1];
-        } catch (error) {
-            this.logger?.error(`[runAgent] 处理用户消息时出错: `, error);
-            const errorMessage = error instanceof Error ? error.message : JSON.stringify(error);
-            // 收集错误信息
-            agentContext.appendErrorMessage(`处理用户消息时出错: ${errorMessage}`);
-            // 发送错误消息到消息通道
-            await agentContext.messageChannel?.assistantMessage(`处理用户消息时出错: ${JSON.stringify(error)}`, agentContext.agent!);
-            
-            // 如果来自智能体调用，则表明是工具调用需要抛出异常
-            if(from === 'agent') {
-                throw error;
-            }
-            return new AssistantMessage(`处理用户消息时出错: ${JSON.stringify(error)}`);
-        }
+            // 终止会话运行时
+            await sessionRuntime.terminate();
+        });
     }
 
     /**
-     * 调用函数 执行工具调用
-     * @param agentContext 智能体上下文
-     * @param assistant 助手消息
-     * @returns 是否有工具调用
+     * 获取指定会话的运行时
+     * @param sessionId 会话ID
+     * @returns 会话运行时实例，如果不存在则返回 undefined
      */
-    private async callFunctions(
-        agentContext: IAgentBuildMessageContext,
-        assistant: AssistantMessage
-    ): Promise<boolean> {
-        if(assistant.toolCalls && assistant.toolCalls.length > 0) {
-            // 获取配置的字符截断阈值
-            const maxChars = this.config?.chatSettings?.toolCallEventMaxChars ?? 500;
-
-            this.logger?.debug(`[MessageEngineContext] 开始执行工具调用，工具数量: ${assistant.toolCalls.length}`);
-
-            for (let i = 0; i < assistant.toolCalls.length; i++) {
-                const toolCall = assistant.toolCalls[i];
-                try {
-                    // 解析工具参数
-                    const args = JSON.parse(toolCall.arguments);
-                    const argsMap = new Map<string, any>();
-                    for (const [key, value] of Object.entries(args)) {
-                        argsMap.set(key, value);
-                    }
-
-                    // 推送"调用前"事件
-                    try {
-                        const argsText = truncateValue(args, maxChars);
-                        await agentContext.messageChannel?.toolCallBefore(
-                            agentContext.agent!,
-                            toolCall.name,
-                            argsText
-                        );
-                    } catch (error) {
-                        this.logger?.debug(`[MessageEngineContext] Failed to send toolCallBefore event: ${error}`);
-                    }
-
-                    // 调用工具
-                    this.logger?.debug(`[MessageEngineContext] 开始调用工具: ${toolCall.name}`);
-                    const toolResult = await agentContext.callTool(toolCall.name, argsMap);
-                    agentContext.toolUsage?.addSuccess(toolCall.name);
-                    this.logger?.debug(`[MessageEngineContext] 工具调用成功，结果: `, toolResult.substring(0, Math.min(toolResult.length, 100)));
-
-                    // 推送"成功"事件
-                    try {
-                        const resultText = truncateText(toolResult, maxChars);
-                        await agentContext.messageChannel?.toolCallSuccess(
-                            agentContext.agent!,
-                            toolCall.name,
-                            resultText
-                        );
-                    } catch (error) {
-                        this.logger?.debug(`[MessageEngineContext] Failed to send toolCallSuccess event: ${error}`);
-                    }
-
-                    // 创建工具结果消息
-                    const toolMessage = new ToolResultMessage(toolCall.id, toolResult);
-                    agentContext.appendMessage(toolMessage);
-                } catch (error : any) {
-                    agentContext.toolUsage?.addFail(toolCall.name);
-                    const errorMessage = error instanceof Error ? error.message : JSON.stringify(error);
-                    this.logger?.error(`[MessageEngineContext] 工具 ${toolCall.name} 执行失败: ${errorMessage}`);
-
-                    // 推送"失败"事件
-                    try {
-                        const errorText = truncateText(errorMessage, maxChars);
-                        await agentContext.messageChannel?.toolCallFailed(
-                            agentContext.agent!,
-                            toolCall.name,
-                            errorText
-                        );
-                    } catch (err) {
-                        this.logger?.debug(`[MessageEngineContext] Failed to send toolCallFailed event: ${err}`);
-                    }
-
-                    // 创建错误消息
-                    const toolMessage = new ToolResultMessage(toolCall.id, "Error: " + errorMessage);
-                    agentContext.appendMessage(toolMessage);
-
-                    // 收集错误信息
-                    agentContext.appendErrorMessage(`工具 ${toolCall.name} 执行失败: ${errorMessage}`);
-                }
-            }
-            return true;
-        }
-        return false;
+    public getSessionRuntime(sessionId: string): ISessionRuntime | undefined {
+        return this.sessionRuntimes.get(sessionId);
     }
 
+    /**
+     * 获取所有活跃的会话ID列表
+     * @returns 会话ID数组
+     */
+    public getActiveSessions(): string[] {
+        return Array.from(this.sessionRuntimes.keys());
+    }
+
+
+    /**
+     * 运行临时智能体
+     * @param context 智能体上下文
+     * @param newMessage 新消息
+     * @param fromAgent 发送消息的智能体
+     */
+    public async runTempAgent(context : IAgentBuildMessageContext, newMessage: string, fromAgent : IAgent) : Promise<string> {
+        const sessionRuntime = standaloneService.get<ISessionRuntime>(sessionAgentRuntimeId);
+        sessionRuntime.context = context.workflowPromptContext;
+        sessionRuntime.sessionId = context.workflowPromptContext?.session?.sessionId;
+        const stack: IWorkflowStack = {
+            index: 0,
+            action: WorkflowAction.runAgent,
+            message: {
+                agent: context.agent!.name,
+                message: newMessage,
+                fromAgent: fromAgent.name,
+                functionCallId: '',
+                fromStackIndex: 0,
+            },
+            isStart: false,
+        };
+        sessionRuntime.messageMiddleware = undefined; // 临时智能体不使用消息中间件
+        return await sessionRuntime.runAgent(stack, context);
+    }
 }

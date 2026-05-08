@@ -1,11 +1,10 @@
-import { PowerClawConfig } from "@/config/PowerClawConfig.js";
+import { IPowerClawConfig } from "@/interfaces/IPowerClawConfig.js";    
 import { IAgentManager } from "@/interfaces/IAgentManager.js";
-import { IAI } from "@/interfaces/IAI.js";
 import { IKnowledgeManager } from "@/interfaces/IKnowledge.js";
 import { ILogger } from "@/interfaces/ILogger.js";
 import { IUserManager } from "@/interfaces/IUser.js";
 import { IMessageChannel } from "@/interfaces/IMessageChannel.js";
-import { IAgentRuntime } from "@/interfaces/IAgentRuntime.js";
+import { IAgentRuntime, ISessionRuntime } from "@/interfaces/IAgentRuntime.js";
 import { IHandleCommandMessage } from "@/interfaces/IHandleCommandMessage.js";
 import { IModel } from "@/interfaces/IModel.js";
 import { IProcessEnvManager } from "@/interfaces/IProcessEnvManager.js";
@@ -17,15 +16,17 @@ import { IWorkflowPromptContextManager } from "@/interfaces/IWorkflowPromptConte
 import { createDecorator } from "@xyxandwxx/autofac";
 import { NodeManager } from "@xyxandwxx/node-manager";
 import { PythonVersionManager } from "@xyxandwxx/python-manager";
-import { IContextAutoCompact } from "@/interfaces/IContextAutoCompact.js";
+import { IMessageOrientedMiddleware } from "@/interfaces/IMessageOrientedMiddleware";
+import { IAgentMemorySystem } from "@/interfaces/IAgentMemorySystem";
+import { IPageRouterManager } from "@/interfaces/IPageRouterManager";
+import { ITaskManager } from "@/interfaces/ITaskManager.js";
 
 export const loggerId = createDecorator<ILogger>('logger');
-export const aiId = createDecorator<IAI>('ai');
 export const skillManagerId = createDecorator<ISkillManager>('skillManager');
 export const agentManagerId = createDecorator<IAgentManager>('agentManager');
 export const toolsManagerId = createDecorator<IToolsManager>('toolsManager');
 export const nodeManagerId = createDecorator<NodeManager>('nodeManager');
-export const powerClawConfigId = createDecorator<PowerClawConfig>('powerClawConfig');
+export const powerClawConfigId = createDecorator<IPowerClawConfig>('powerClawConfig');
 export const pythonManagerId = createDecorator<PythonVersionManager>('pythonVersionManager');
 
 export const workflowPromptContextManagerId = createDecorator<IWorkflowPromptContextManager>('workflowPromptContextManager');
@@ -39,4 +40,9 @@ export const workflowPromptContextId = createDecorator<IWorkflowPromptContext>('
 export const textEmbeddingId = createDecorator<ITextEmbedding>('embed');
 export const knowledgeManagerId = createDecorator<IKnowledgeManager>('knowledgeManager');
 export const userManagerId = createDecorator<IUserManager>('userManager');
-export const contextAutoCompactId = createDecorator<IContextAutoCompact>('contextAutoCompact');
+export const messageMiddlewareId = createDecorator<IMessageOrientedMiddleware>('messageOrientedMiddleware');
+export const sessionRuntimeId = createDecorator<ISessionRuntime>('sessionRuntime');
+export const agentMemorySystemId = createDecorator<IAgentMemorySystem>('agentMemorySystem');
+export const sessionAgentRuntimeId = createDecorator<ISessionRuntime>('sessionAgentRuntime');
+export const pageRouterManagerId = createDecorator<IPageRouterManager>('pageRouterManager');
+export const tasksManagerId = createDecorator<ITaskManager>('tasksManager');

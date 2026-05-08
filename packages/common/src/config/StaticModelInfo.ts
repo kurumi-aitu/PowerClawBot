@@ -10,7 +10,7 @@ const builtinModelInfos: ModelInfo[] = [
         modelName: 'deepseek-chat',
         description: 'DeepSeek-V3 通用对话模型，擅长通用对话、文本生成、翻译、推理等任务',
         baseUrl: 'https://api.deepseek.com',
-        supports: ['text'],
+        supports: ['text', 'image'],
         reasoning: false,
         maxContextTokenLength: 128000
     },
@@ -21,9 +21,20 @@ const builtinModelInfos: ModelInfo[] = [
         modelName: 'deepseek-reasoner',
         description: 'DeepSeek-R1 推理模型，在数学、代码、逻辑推理等任务上表现优异',
         baseUrl: 'https://api.deepseek.com',
-        supports: ['text'],
+        supports: ['text', 'image'],
         reasoning: true,
         maxContextTokenLength: 128000
+    },
+    {
+        id: 'deepseek-v4-pro',
+        companyName: 'DeepSeek',
+        vendor: 'deepseek',
+        modelName: 'deepseek-v4-pro',
+        description: 'DeepSeek-V4 Pro 模型，更加强大和专业的模型，在数学、代码、逻辑推理等任务上表现优异',
+        baseUrl: 'https://api.deepseek.com',
+        supports: ['text', 'image'],
+        reasoning: true,
+        maxContextTokenLength: 1280000
     },
     // 千问模型
     {
@@ -134,6 +145,18 @@ export function removeCustomModel(modelId: string): boolean {
     const index = staticModelInfos.findIndex(m => m.id === modelId);
     if (index !== -1) {
         staticModelInfos.splice(index, 1);
+        return true;
+    }
+    return false;
+}
+
+/**
+ * 更新模型信息（内置模型和自定义模型都允许更新部分字段）
+ */
+export function updateModelInfo(modelId: string, updates: Partial<ModelInfo>): boolean {
+    const index = staticModelInfos.findIndex(m => m.id === modelId);
+    if (index !== -1) {
+        staticModelInfos[index] = { ...staticModelInfos[index], ...updates };
         return true;
     }
     return false;

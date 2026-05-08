@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyToken } from '../utils/auth.js';
+import { tokenBlacklist } from '../services/TokenBlacklist.js';
 
 // 扩展 Express Request 类型，添加 user 属性
 declare global {
@@ -33,6 +34,16 @@ export function authenticateToken(req: Request, res: Response, next: NextFunctio
 
     try {
         const payload = verifyToken(token);
+
+        // 检查 token 是否在黑名单中（单点登录验证）
+        if (payload.tokenId && !tokenBlacklist.isTokenValid(payload.userId, payload.tokenId)) {
+            res.status(401).json({
+                success: false,
+                error: 'Token has been invalidated. Please login again.'
+            });
+            return;
+        }
+
         req.user = {
             userId: payload.userId,
             username: payload.username,

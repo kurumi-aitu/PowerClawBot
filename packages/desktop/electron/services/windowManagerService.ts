@@ -1,0 +1,163 @@
+import { BrowserWindow } from 'electron';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// ESM 模式下需要手动定义 __dirname
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+
+/**
+ * 窗口服务
+ */
+class WindowService {
+    /**
+     * 窗口列表
+     */
+    private windows : Map<number, {
+        title : string,
+        window : BrowserWindow
+    }> = new Map(); 
+    /**
+     * 主窗口
+     */
+    public mainWindow : BrowserWindow | null = null;
+
+    /**
+     * 新建窗口
+     * @param indexHtml 主页
+     * @param title 标题
+     * @param width 宽度
+     * @param height 高度
+     */
+    public newWindow(indexHtml : string, title : string, width : number, height : number, args : {[key : string] : any} = {}) : BrowserWindow {
+        const win = new BrowserWindow({
+            width, height,
+            title : title,
+            autoHideMenuBar: true,  // 自动隐藏菜单栏（按 Alt 可显示）
+            webPreferences: {
+                contextIsolation: true,
+                nodeIntegration: false,
+                webSecurity: true,
+                sandbox: false,  // 需要禁用 sandbox 以支持 preload 中的 node 模块
+                preload : path.join(__dirname, 'preload', 'preload.js'),
+            },
+            ...args,
+        });
+        this.windows.set(win.id, {
+            title,
+            window : win
+        });
+        // 服务地址
+        // if(isDev()) {
+        //     const loadUri = `http://localhost:9090${indexHtml}`
+        //     win.loadURL(loadUri);    
+        // } else {
+        //     const { mainServer } = getConfig();
+        //     // const loadUri = path.resolve(__dirname, indexHtml)
+        //     const loadUri = mainServer.protocol + path.join(getBaseDir(), mainServer.indexPath) + indexHtml;
+        //     win.loadURL(loadUri)
+        // }
+
+        // 加载本地开发服务器或打包后的 dist 文件
+        if (process.env.VITE_DEV_SERVER_URL) {
+            win.loadURL(indexHtml)
+            // 开发环境打开开发者工具
+            win.webContents.openDevTools()
+        } else {
+            win.loadFile(indexHtml); // path.resolve(__dirname, '../dist/index.html'))
+        }
+
+        // 完全移除菜单栏
+        win.setMenuBarVisibility(false);
+
+        // 窗口关闭
+        win.on('closed', () => {
+            this.windows.delete(win.id);
+        });
+        win.on('ready-to-show', () => {
+            win.webContents.executeJavaScript(`
+                window.windowId = ${win.id};
+            `);
+        });
+        console.log(`[window create] : create window ${title} is id : ${win.id}, webContentsId : ${win.webContents.id} title : ${win.title} input_title : ${title}`);
+        return win;
+    }
+
+    /**
+     * 获取窗口
+     * @param id id
+     */
+    public getWindow(id : number) : BrowserWindow | undefined {
+        if(this.windows.has(id)) {
+            return this.windows.get(id)!.window;
+        }
+        if(this.mainWindow && this.mainWindow.id === id) {
+            return this.mainWindow;
+        }
+        return undefined;
+    }
+
+    /**
+     * 获取窗口列表
+     * @returns 窗口列表
+     */
+    public getWindowList() : BrowserWindow[] {
+        return Array.from(this.windows.values()).map(w => w.window);
+    }
+
+    /**
+     * 关闭窗口
+     * @param id 窗口id
+     */
+    public closeWindow(id : number) {
+        const win = this.getWindow(id);
+        if(win) {
+            win.close();
+            this.windows.delete(id);
+        }
+    }
+    /**
+     * 关闭所有窗口
+     */
+    public closeAllWindows() {
+        this.windows.forEach((win, id) => {
+            win.window.close();
+        });
+        this.windows.clear();
+    }
+
+    /**
+     * 查询窗口根据内容
+     * @param contents 窗口内容
+     */
+    public findWindowByWebContent(contents : Electron.WebContents) {
+        for(const item of this.windows) {
+            if(item[1].window.webContents.id === contents.id) return item[1].window;
+        }
+        if(this.mainWindow && this.mainWindow.webContents.id === contents.id) {
+            return this.mainWindow;
+        }
+        return undefined;
+    }
+
+    /**
+     * 查询窗口根据标题
+     * @param title 标题
+     */
+    public findWindowByTitle(title : string) {
+        for(const item of this.windows) {
+            const id = item[0];
+            const winInfo = item[1]
+            if(winInfo.title === title || winInfo.window.title === title) {
+                return winInfo.window;
+            }
+        }
+        if(this.mainWindow && this.mainWindow.title === title) {
+            return this.mainWindow;
+        }
+        return undefined;
+    }
+}
+
+export const windowServices = new WindowService();

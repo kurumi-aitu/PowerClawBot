@@ -178,7 +178,7 @@ import { ref, computed, watch } from 'vue';
 import type { IKnowledgeMate } from '@xyxandwxx/common';
 import type { FormInstance, FormRules } from 'element-plus';
 import { Document, Download } from '@element-plus/icons-vue';
-import { knowledgeApi } from '../../../api/knowledge.js';
+import { knowledgeApi } from '../../../api/index.js';
 
 const props = withDefaults(defineProps<{
     modelValue: boolean;

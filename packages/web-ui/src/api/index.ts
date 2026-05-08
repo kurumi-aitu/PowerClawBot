@@ -1,4 +1,5 @@
 import axios, { type AxiosInstance, type AxiosRequestConfig, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
+import { setApiInstance } from '@xyxandwxx/api-gateway';
 
 // Token存储键
 const ACCESS_TOKEN_KEY = 'power_claw_access_token';
@@ -30,6 +31,10 @@ api.interceptors.request.use(
 // 响应拦截器
 api.interceptors.response.use(
     (response: AxiosResponse) => {
+        // 对于blob响应，返回完整的response对象
+        if (response.config.responseType === 'blob') {
+            return response;
+        }
         return response.data;
     },
     async (error) => {
@@ -85,22 +90,46 @@ api.interceptors.response.use(
     }
 );
 
+// 将 axios 实例注入 api-gateway
+setApiInstance(api);
+
 export default api;
 
-// 响应类型定义
-export interface ApiResponse<T = any> {
-    success: boolean;
-    data?: T;
-    message?: string;
-    error?: string;
-}
+// 从 api-gateway 重新导出所有 API 模块和类型
+export {
+    type ApiResponse,
+    usersApi,
+    agentsApi,
+    agentGroupsApi,
+    configApi,
+    knowledgeApi,
+    modelsApi,
+    skillsApi,
+    toolsApi,
+    sessionApi,
+    messagesApi,
+    uploadApi,
+    workspaceApi,
+    mcpsApi,
+    type McpService
+} from '@xyxandwxx/api-gateway';
 
-// 导出所有 API 模块
-export { agentsApi } from './agents.js';
-export { toolsApi } from './tools.js';
-export { skillsApi } from './skills.js';
-export { modelsApi } from './models.js';
-export { configApi } from './config.js';
-export { sessionApi } from './session.js';
-export { knowledgeApi } from './knowledge.js';
-export { usersApi } from './users.js';
+// 重新导出数据类型
+export type {
+    Agent,
+    CallUsageData,
+    SessionOverview,
+    HistoryMessage,
+    User,
+    LoginRequest,
+    LoginResponse,
+    RegisterRequest,
+    RegisterResponse,
+    RefreshTokenRequest,
+    RefreshTokenResponse,
+    TenantLoginRequest,
+    UserListItem,
+    UpdateUserAgentRequest,
+    MessagesResponse,
+    UploadFileResult
+} from '@xyxandwxx/api-gateway';

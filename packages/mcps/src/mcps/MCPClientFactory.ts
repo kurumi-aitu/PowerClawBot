@@ -1,9 +1,11 @@
-import { MCPClient, MCPClientConfig, MCPTransportType } from './types.js';
+import { MCPClientConfig, MCPTransportType } from '@xyxandwxx/common';
 import { StdioMCPClient } from './StdioMCPClient.js';
 import { HTTPMCPClient } from './HTTPMCPClient.js';
 import { SSEMCPClient } from './SSEMCPClient.js';
 import { WebSocketMCPClient } from './WebSocketMCPClient.js';
 import { IProcessEnvManager } from '@xyxandwxx/common';
+import { MCPClient } from './types.js';
+import { StreamableHTTPClient } from './StreamableHTTPClient.js';
 
 export class MCPClientFactory {
 
@@ -26,45 +28,11 @@ export class MCPClientFactory {
             
             case MCPTransportType.WEBSOCKET:
                 return new WebSocketMCPClient(config);
-            
+            case MCPTransportType.STREAMABLE_HTTP:
+                return new StreamableHTTPClient(config);
             default:
                 throw new Error(`Unsupported transport type: ${config.transportType}`);
         }
     }
 
-    // static createStdioClient(baseDir: string, command: string, args?: string[], timeout?: number): MCPClient {
-    //     return this.createClient(baseDir, {
-    //         transportType: MCPTransportType.STDIO,
-    //         command,
-    //         args,
-    //         timeout
-    //     });
-    // }
-
-    // static createHTTPClient(baseDir: string, url: string, headers?: Record<string, string>, timeout?: number): MCPClient {
-    //     return this.createClient(baseDir, {
-    //         transportType: MCPTransportType.HTTP,
-    //         url,
-    //         headers,
-    //         timeout
-    //     });
-    // }
-
-    // static createSSEClient(baseDir: string, url: string, headers?: Record<string, string>, timeout?: number): MCPClient {
-    //     return this.createClient(baseDir, {
-    //         transportType: MCPTransportType.SSE,
-    //         url,
-    //         headers,
-    //         timeout
-    //     });
-    // }
-
-    // static createWebSocketClient(baseDir: string, url: string, headers?: Record<string, string>, timeout?: number): MCPClient {
-    //     return this.createClient(baseDir, {
-    //         transportType: MCPTransportType.WEBSOCKET,
-    //         url,
-    //         headers,
-    //         timeout
-    //     });
-    // }
 }

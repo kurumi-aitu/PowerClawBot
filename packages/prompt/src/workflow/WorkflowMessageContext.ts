@@ -1,16 +1,28 @@
 import 'reflect-metadata';
 import { IWorkflowPromptContext, IAgentBuildMessageContext, MessageSession, IAgent, IMessageChannel, 
     ISkill, UseModelContext, ITools, IAgentManager, ISkillManager, IToolsManager, skillManagerId, agentManagerId, toolsManagerId, agentBuildMessageContextId,
-    TokensUsage, 
+    TokensUsage,
+    AskUserData,
+    WorkflowState,
+    WorkflowAction,
+    WorkflowActionMessageDataType,
+    IWorkflowStack,
+    MessageRunChannelType,
     // agentBuildMessageContextId
  } from '@xyxandwxx/common';
 import path from 'path';
 import { paramInject, standaloneService } from '@xyxandwxx/autofac';
+import fs from 'fs';
 
 /**
  * 工作流消息上下文
  */
 export class WorkflowMessageContext implements IWorkflowPromptContext {
+
+    /**
+     * 运行的消息类型
+     */
+    public runMessageAsType?: MessageRunChannelType;
     
     /**
      * 是否成功
@@ -21,6 +33,16 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
      * 令牌数
      */
     public tokens?: number;
+
+    /**
+     * 标题
+     */
+    public title? : string;
+
+    /**
+     * 用户名
+     */
+    public username?: string;
 
     /**
      * 开始时间
@@ -56,11 +78,16 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
      * 参与本次工作流的所有 agent 上下文
      */
     public agentContexts: IAgentBuildMessageContext[] = [];
+    
+    /**
+     * 工作流栈
+     */
+    public stack: IWorkflowStack[] = [];
 
     /**
-     * 是否终止当前会话（运行时标志，不持久化）
+     * 工作流状态
      */
-    public terminated?: boolean = false;
+    public state: WorkflowState = WorkflowState.Terminated;
 
     constructor(
         @paramInject(skillManagerId) private skillManager: ISkillManager,
@@ -68,6 +95,48 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
         @paramInject(agentManagerId) private agentManager: IAgentManager
     ) {
 
+    }
+
+    /**
+     * 智能体组列表
+     */
+    public agentGroups: string[] = [];
+
+
+    /**
+     * 追加智能体组
+     * @param agentGroupName 智能体组名称
+     */
+    appendAgentGroup(agentGroupName: string): void {
+        if(this.agentGroups.includes(agentGroupName)) {
+            return;
+        }
+        this.agentGroups.push(agentGroupName);
+    }
+    
+    /**
+     * 推送智能体到工作流栈
+     * @param agent  智能体
+     * @param toolCallId 工具调用ID
+     * @param newMessage 新消息
+     * @param fromAgent 是从哪个agent 调度过来的，如果 undefined 就是用户直接调度的
+     */
+    public pushAgentActionStack<T extends WorkflowAction>(action : T, message : WorkflowActionMessageDataType[T]): boolean {
+        const index = this.stack.length;
+        this.stack.push({
+            action, message, isStart: false, index
+        });
+        return true;
+    }
+    public peekAgentStack(): IWorkflowStack | undefined {
+        return this.stack[this.stack.length - 1];
+    }
+    /**
+     * 弹出工作流栈顶部的智能体
+     * @returns 智能体
+     */
+    public popAgentStack(): IWorkflowStack | undefined {
+        return this.stack.pop();
     }
 
     /**
@@ -82,12 +151,14 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
                 promptTokens: 0,
                 completionTokens: 0,
                 totalTokens: 0,
+                cacheTokens: 0,
             };
             this.usedModels.set(modelId, usageTokens);
         }
         usageTokens.promptTokens += usage.promptTokens || 0;
         usageTokens.completionTokens += usage.completionTokens || 0;
         usageTokens.totalTokens += usage.totalTokens || 0;
+        usageTokens.cacheTokens += usage.cacheTokens || 0;
     }
 
     /**
@@ -138,13 +209,12 @@ export class WorkflowMessageContext implements IWorkflowPromptContext {
         agentContext.agent = agent;
         agentContext.workflowPromptContext = this;
         agentContext.session = this.session;
-        agentContext.messageChannel = this.messageChannel;
         agentContext.startTime = Date.now();
         agentContext.endTime = 0;
 
         // 设置工作空间目录
         agentContext.workspaceDir = path.join(this.workspaceDir!, agent.name);
-
+        fs.mkdirSync(agentContext.workspaceDir, { recursive: true });
         // 添加到上下文列表
         this.agentContexts.push(agentContext);
 

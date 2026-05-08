@@ -1,12 +1,28 @@
 import { IAgent } from "./IAgent.js";
-import { ITools } from "./ITools.js";
 
 /**
  * 智能体组数据结构
  */
 export interface AgentGroup {
+    /**
+     * 组名称
+     */
     name: string;
+
+    /**
+     * 成员智能体名称列表
+     */
     members: string[];
+
+    /**
+     * 入口智能体名称
+     */
+    entryAgent:string;
+
+    /**
+     * 小组能力介绍
+     */
+    describe?:string;
 }
 
 export interface IAgentManager {
@@ -74,8 +90,10 @@ export interface IAgentManager {
     /**
      * 创建智能体组
      * @param name 组名称
+     * @param describe 组描述
+     * @param entryAgent 入口智能体名称
      */
-    createGroup(name: string): Promise<AgentGroup>;
+    createGroup(name: string, describe?: string, entryAgent?: string): Promise<AgentGroup>;
 
     /**
      * 删除智能体组
@@ -89,6 +107,13 @@ export interface IAgentManager {
      * @param newName 新组名称
      */
     renameGroup(oldName: string, newName: string): Promise<AgentGroup>;
+
+    /**
+     * 更新智能体组信息
+     * @param name 组名称
+     * @param updates 更新的字段
+     */
+    updateGroup(name: string, updates: Partial<Pick<AgentGroup, 'name' | 'describe' | 'entryAgent'>>): Promise<AgentGroup>;
 
     /**
      * 添加成员到组
@@ -109,6 +134,12 @@ export interface IAgentManager {
      * @param groupName 组名称
      */
     getGroupMembers(groupName: string): Promise<string[]>;
+
+    /**
+     * 从目录添加智能体
+     * @param dir 智能体目录
+     */
+    addByDir(dir: string): Promise<void>;
 
 }
 

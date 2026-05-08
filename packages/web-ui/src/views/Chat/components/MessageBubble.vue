@@ -10,11 +10,31 @@
         <span class="arrow">→</span>
         <span class="agent-badge to-agent">🤖 {{ message.agent }}</span>
       </span>
+      <!-- 智能体询问用户消息：着重展示 -->
+      <span v-else-if="message.role === MessageRole.AskUser" class="message-sender ask-user-sender">
+        <el-icon class="ask-user-icon"><QuestionFilled /></el-icon>
+        <span>{{ senderName }}</span>
+      </span>
+      <!-- 用户回答消息：特殊样式展示 -->
+      <span v-else-if="message.role === MessageRole.UserAnswer" class="message-sender user-answer-sender">
+        <el-icon class="user-answer-icon"><Check /></el-icon>
+        <span>用户回答 → {{ message.agent }}</span>
+      </span>
       <!-- 普通消息：直接显示名称 -->
       <span v-else class="message-sender">{{ senderName }}</span>
       <span class="message-time">{{ formatTime(message.timestamp) }}</span>
     </div>
     <div v-if="message.content" class="message-content" v-html="renderMarkdown(message.content)"></div>
+
+    <!-- 文件附件显示 -->
+    <div v-if="hasDocuments" class="message-documents">
+      <div v-for="(doc, index) in messageDocuments" :key="index" class="document-item">
+        <el-icon :class="['document-icon', getFileTypeClass(doc)]">
+          <component :is="getFileIcon(doc)" />
+        </el-icon>
+        <span class="document-name">{{ getFileName(doc) }}</span>
+      </div>
+    </div>
 
     <!-- 工具调用日志 -->
     <div v-if="showToolCalls && message.toolCalls && message.toolCalls.length > 0" class="tool-calls-container">
@@ -35,7 +55,7 @@
           </el-icon>
 
           <span>工具调用: {{ toolCall.toolName }}</span>
-          <span class="tool-time">{{ formatTime(toolCall.timestamp) }}</span>
+          <span class="tool-time">{{ toolCall.timestamp ? formatTime(toolCall.timestamp) : '' }}</span>
         </summary>
         <div class="tool-call-content">
           <div class="tool-call-section">
@@ -67,9 +87,10 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Tools, Loading, CircleCheck, CircleClose } from '@element-plus/icons-vue';
+import { Tools, Loading, CircleCheck, CircleClose, QuestionFilled, Check, Document, Picture, VideoCamera, Headset, Folder } from '@element-plus/icons-vue';
 import MarkdownIt from 'markdown-it';
-import type { ChatMessage } from '../../../stores/chat.js';
+import { MessageRole, type DocumentInfo } from '@xyxandwxx/common';
+import type { HistoryMessage } from '@xyxandwxx/api-gateway';
 
 const md = new MarkdownIt({
   html: true,
@@ -78,7 +99,7 @@ const md = new MarkdownIt({
 });
 
 interface Props {
-  message: ChatMessage;
+  message: HistoryMessage;
   showToolCalls: boolean;
   selected?: boolean;
   senderName: string;
@@ -91,18 +112,22 @@ defineEmits<{
 }>();
 
 const bubbleClass = computed(() => {
-  if (props.message.type === 'user' && props.message.from !== 'agent') {
+  if (props.message.role === MessageRole.User) {
     return 'user';
-  } else if (props.message.type === 'assistant' || props.message.from === 'agent') {
+  } else if (props.message.role === MessageRole.Assistant || props.message.role === MessageRole.AskAgent || props.message.role === MessageRole.ToolResult || props.message.role === MessageRole.Command || props.message.role === MessageRole.Option) {
     return 'assistant';
-  } else if (props.message.type === 'error') {
+  } else if (props.message.role === MessageRole.AskUser) {
+    return 'ask-user';
+  } else if (props.message.role === MessageRole.UserAnswer) {
+    return 'user-answer';
+  } else if (props.message.role === MessageRole.Error) {
     return 'error';
   }
   return '';
 });
 
 const isAgentToAgentMessage = computed(() => {
-  return props.message.type === 'user' && props.message.from === 'agent' && props.message.fromAgent;
+  return props.message.role === MessageRole.AskAgent && props.message.fromAgent;
 });
 
 const renderMarkdown = (content: string) => {
@@ -110,7 +135,7 @@ const renderMarkdown = (content: string) => {
   return md.render(content);
 };
 
-const formatTime = (timestamp: string) => {
+const formatTime = (timestamp: number | string) => {
   if (!timestamp) return '';
   const date = new Date(timestamp);
   return date.toLocaleTimeString();
@@ -118,6 +143,109 @@ const formatTime = (timestamp: string) => {
 
 const formatToolArgs = (args: string) => {
   return args; // 直接返回，因为已经是格式化后的字符串
+};
+
+// 文件相关的计算属性和方法
+const hasDocuments = computed(() => {
+  return props.message.role === MessageRole.User &&
+         (props.message as any).documents &&
+         (props.message as any).documents.length > 0;
+});
+
+const messageDocuments = computed(() => {
+  if (!hasDocuments.value) return [];
+  const docs = (props.message as any).documents || [];
+  // 兼容处理：如果是字符串数组，转换为 DocumentInfo 对象
+  return docs.map((doc: any) => {
+    if (typeof doc === 'string') {
+      // 如果是字符串，假定为文件路径，提取文件名
+      const fileName = doc.split('/').pop() || doc.split('\\').pop() || doc;
+      return { fileName, localPath: doc, url: '' } as DocumentInfo;
+    }
+    return doc as DocumentInfo;
+  });
+});
+
+/**
+ * 获取文件名
+ */
+const getFileName = (doc: DocumentInfo): string => {
+  return doc.fileName || '';
+};
+
+/**
+ * 获取文件扩展名
+ */
+const getFileExtension = (fileName: string): string => {
+  const lastDotIndex = fileName.lastIndexOf('.');
+  if (lastDotIndex === -1 || lastDotIndex === fileName.length - 1) {
+    return '';
+  }
+  return fileName.substring(lastDotIndex + 1).toLowerCase();
+};
+
+/**
+ * 根据文件扩展名获取图标
+ */
+const getFileIcon = (doc: DocumentInfo) => {
+  const fileName = doc.fileName;
+  const ext = getFileExtension(fileName);
+
+  // 图片文件
+  if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'webp', 'ico'].includes(ext)) {
+    return Picture;
+  }
+  // 视频文件
+  if (['mp4', 'avi', 'mov', 'wmv', 'flv', 'mkv', 'webm'].includes(ext)) {
+    return VideoCamera;
+  }
+  // 音频文件
+  if (['mp3', 'wav', 'flac', 'aac', 'ogg', 'm4a', 'wma'].includes(ext)) {
+    return Headset;
+  }
+  // 压缩文件
+  if (['zip', 'rar', '7z', 'tar', 'gz', 'bz2'].includes(ext)) {
+    return Folder;
+  }
+  // 默认文档图标
+  return Document;
+};
+
+/**
+ * 根据文件类型获取样式类名
+ */
+const getFileTypeClass = (doc: DocumentInfo): string => {
+  const fileName = doc.fileName;
+  const ext = getFileExtension(fileName);
+
+  if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'webp', 'ico'].includes(ext)) {
+    return 'file-image';
+  }
+  if (['mp4', 'avi', 'mov', 'wmv', 'flv', 'mkv', 'webm'].includes(ext)) {
+    return 'file-video';
+  }
+  if (['mp3', 'wav', 'flac', 'aac', 'ogg', 'm4a', 'wma'].includes(ext)) {
+    return 'file-audio';
+  }
+  if (['zip', 'rar', '7z', 'tar', 'gz', 'bz2'].includes(ext)) {
+    return 'file-archive';
+  }
+  if (['pdf'].includes(ext)) {
+    return 'file-pdf';
+  }
+  if (['doc', 'docx'].includes(ext)) {
+    return 'file-word';
+  }
+  if (['xls', 'xlsx'].includes(ext)) {
+    return 'file-excel';
+  }
+  if (['ppt', 'pptx'].includes(ext)) {
+    return 'file-ppt';
+  }
+  if (['txt', 'md'].includes(ext)) {
+    return 'file-text';
+  }
+  return 'file-document';
 };
 </script>
 
@@ -170,6 +298,28 @@ const formatToolArgs = (args: string) => {
   align-self: flex-start;
 }
 
+/* Ask User Message */
+.message-bubble.ask-user {
+  background: linear-gradient(135deg, var(--el-color-warning-light-8) 0%, var(--el-color-warning-light-9) 100%);
+  color: var(--el-color-warning-dark-2);
+  border: 2px solid var(--el-color-warning);
+  border-bottom-left-radius: 2px;
+  border-bottom-right-radius: 2px;
+  align-self: center;
+  max-width: 85%;
+}
+
+/* User Answer Message */
+.message-bubble.user-answer {
+  background: linear-gradient(135deg, var(--el-color-success-light-8) 0%, var(--el-color-success-light-9) 100%);
+  color: var(--el-color-success-dark-2);
+  border: 2px solid var(--el-color-success);
+  border-bottom-left-radius: 2px;
+  border-bottom-right-radius: 2px;
+  align-self: center;
+  max-width: 85%;
+}
+
 /* Message Header */
 .message-header {
   display: flex;
@@ -218,6 +368,33 @@ const formatToolArgs = (args: string) => {
   background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
   color: #ffffff;
   box-shadow: 0 2px 4px rgba(245, 87, 108, 0.3);
+}
+
+/* 智能体询问用户消息发送者 */
+.message-sender.ask-user-sender {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.ask-user-icon {
+  font-size: 16px;
+  color: var(--el-color-warning);
+}
+
+/* 用户回答消息发送者 */
+.message-sender.user-answer-sender {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.user-answer-icon {
+  font-size: 16px;
+  color: var(--el-color-success);
 }
 
 /* 箭头 */
@@ -478,5 +655,107 @@ const formatToolArgs = (args: string) => {
   40% {
     transform: scale(1);
   }
+}
+
+/* 文件附件样式 */
+.message-documents {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.message-bubble.assistant .message-documents {
+  border-top-color: var(--el-border-color-lighter);
+}
+
+.document-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background-color: rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  font-size: 13px;
+  transition: background-color 0.2s ease;
+}
+
+.message-bubble.user .document-item {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.message-bubble.assistant .document-item {
+  background-color: var(--el-fill-color-light);
+}
+
+.document-item:hover {
+  background-color: rgba(255, 255, 255, 0.25);
+}
+
+.message-bubble.assistant .document-item:hover {
+  background-color: var(--el-fill-color);
+}
+
+.document-icon {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+/* 文件类型颜色 */
+.document-icon.file-image {
+  color: #67c23a;
+}
+
+.document-icon.file-video {
+  color: #e6a23c;
+}
+
+.document-icon.file-audio {
+  color: #409eff;
+}
+
+.document-icon.file-archive {
+  color: #909399;
+}
+
+.document-icon.file-pdf {
+  color: #f56c6c;
+}
+
+.document-icon.file-word {
+  color: #2b579a;
+}
+
+.document-icon.file-excel {
+  color: #217346;
+}
+
+.document-icon.file-ppt {
+  color: #d24726;
+}
+
+.document-icon.file-text {
+  color: #606266;
+}
+
+.document-icon.file-document {
+  color: #909399;
+}
+
+.document-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.message-bubble.user .document-name {
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.message-bubble.assistant .document-name {
+  color: var(--el-text-color-primary);
 }
 </style>

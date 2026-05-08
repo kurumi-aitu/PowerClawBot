@@ -1,13 +1,15 @@
-import { agentManagerId, envManagerId, IAgent, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId, knowledgeManagerId, IKnowledgeManager } from "@xyxandwxx/common";
+import { agentManagerId, envManagerId, IAgent, IAgentBuildMessageContext, IAgentManager, IProcessEnvManager, ISkillManager, IToolsManager, IWorkflowPromptContext, skillManagerId, knowledgeManagerId, IKnowledgeManager, ToolCallContext, pageRouterManagerId, IPageRouterManager, IAgentMemorySystem, agentMemorySystemId, ToolsLibraryType, IMcpToolsLibrary, MCPClientConfig, ITaskManager, tasksManagerId } from "@xyxandwxx/common";
 import { McpManager } from '@xyxandwxx/mcps';
 import fs from "node:fs/promises";
 import path from "node:path";
-import { ILogger, loggerId, PowerClawConfig, powerClawConfigId, IToolsLibrary, ITools } from "@xyxandwxx/common";
+import { ILogger, loggerId, IPowerClawConfig, powerClawConfigId, IToolsLibrary, ITools } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 import { Tool } from "./Tool.js";
-import { FileOperatorToolLibrary } from "../innerTools/FileOperatorToolLibrary";
-import { AgentAndSkillsManagerLibrary } from "../innerTools/AgentAndSkillsManagerLibrary";
-import { EnvManagerToolLibrary } from "../innerTools/EnvManagerToolLibrary";
+import { FileOperatorToolLibrary } from "../innerTools/FileOperatorToolLibrary.js";
+import { AgentAndSkillsManagerLibrary } from "../innerTools/AgentAndSkillsManagerLibrary.js";
+import { EnvManagerToolLibrary } from "../innerTools/EnvManagerToolLibrary.js";
+import { StaticPageManagerLibrary } from "../innerTools/StaticPageManagerLibrary.js";
+import { CronTaskToolLibrary } from "../innerTools/CronTaskToolLibrary.js";
 
 /**
  * 工具库实现
@@ -37,6 +39,9 @@ class ToolsLibrary implements IToolsLibrary {
         this.name = name;
         this.describe = describe;
     }
+    
+    public toolsLibraryType: ToolsLibraryType = ToolsLibraryType.system;
+    
 
     /**
      * 调用工具
@@ -45,17 +50,16 @@ class ToolsLibrary implements IToolsLibrary {
      * @param args 工具参数
      * @returns 工具执行结果
      */
-    async call(context: IAgentBuildMessageContext, toolName: string, args: Map<string, any>): Promise<any> {
-        const tool = this.tools.find(t => t.name === toolName);
+    async call(context: ToolCallContext, args: Map<string, any>): Promise<any> {
+        const tool = this.tools.find(t => t.name === context.toolName);
         if (!tool) {
-            throw new Error(`在库 ${this.name} 中未找到工具: ${toolName}`);
+            throw new Error(`在库 ${this.name} 中未找到工具: ${context.toolName}`);
         }
         return tool.execute(context, args);
     }
 }
 
 export class ToolsManager implements IToolsManager {
-
 
     /**
      * 工具列表
@@ -92,7 +96,7 @@ export class ToolsManager implements IToolsManager {
      * 配置文件
      */
     @autoWired(powerClawConfigId)
-    private config: PowerClawConfig | undefined;
+    private config: IPowerClawConfig | undefined;
 
     /**
      * 技能管理器
@@ -111,6 +115,24 @@ export class ToolsManager implements IToolsManager {
      */
     @autoWired(knowledgeManagerId)
     private knowledgeManager: IKnowledgeManager | undefined;
+
+    /**
+     * 页面路由管理器
+     */
+    @autoWired(pageRouterManagerId)
+    private pageRouterManager: IPageRouterManager | undefined;
+    
+    /**
+     * 智能体记忆系统
+     */
+    @autoWired(agentMemorySystemId)
+    private agentMemorySystem: IAgentMemorySystem | undefined;
+
+    /**
+     * 任务管理器
+     */
+    @autoWired(tasksManagerId)
+    private taskManager: ITaskManager | undefined;
 
     /**
      * 操作锁
@@ -132,6 +154,15 @@ export class ToolsManager implements IToolsManager {
         this.tools.push(...toolLibrary.tools);
     }
 
+    /**
+     * 删除工具库
+     * @param toolLibrary 工具库
+     */
+    private removeToolLibrary(toolLibrary: IToolsLibrary) {
+        this.toolLibrarys = this.toolLibrarys.filter(t => t !== toolLibrary);
+        this.tools = this.tools.filter(t => !toolLibrary.tools.includes(t));
+    }
+
     async loadToolsToMemory(): Promise<void> {
         try {
             // 加载内置工具库
@@ -139,8 +170,17 @@ export class ToolsManager implements IToolsManager {
             this.addToolLibrary(new EnvManagerToolLibrary(this.envManager!));
 
             // 赋值特殊工具到字段中，不放入 tools 数组
-            this.agentAndSkillsLib = new AgentAndSkillsManagerLibrary(this.skillManager!, this.agentManager!, this.knowledgeManager!, this, this.logger!);
+            this.agentAndSkillsLib = new AgentAndSkillsManagerLibrary(this.skillManager!, 
+                this.agentManager!, 
+                this.knowledgeManager!, 
+                this, this.logger!, 
+                this.agentMemorySystem!);
             this.tools.push(...this.agentAndSkillsLib.tools);
+
+            // 加载静态页面管理工具库
+            this.addToolLibrary(new StaticPageManagerLibrary(this.pageRouterManager!));
+            this.addToolLibrary(new CronTaskToolLibrary(this.taskManager!));
+
             // 加载其他工具库
             const toolsDir = path.join(this.config!.rootDir, 'tools');
             const dirExists = await fs.access(toolsDir).then(() => true).catch(() => false);
@@ -280,10 +320,10 @@ export class ToolsManager implements IToolsManager {
      * @param args 工具参数
      * @returns 工具执行结果
      */
-    public async executeTool(context: IAgentBuildMessageContext, toolName: string, args: Map<string, any>): Promise<string> {
-        const tool = await this.getTool(toolName);
+    public async executeTool(context: ToolCallContext, args: Map<string, any>): Promise<string> {
+        const tool = await this.getTool(context.toolName);
         if (!tool) {
-            throw new Error(`未找到工具: ${toolName}`);
+            throw new Error(`未找到工具: ${context.toolName}`);
         }
         return tool.execute(context, args);
     }
@@ -362,7 +402,7 @@ export class ToolsManager implements IToolsManager {
                 }
             }))
         }
-        
+
         // 如果有技能列表，添加加载和卸载技能的工具
         if(agent.skills && agent.skills.length > 0) {
             targetTools.push(this.agentAndSkillsLib!.loadSkill);
@@ -380,12 +420,71 @@ export class ToolsManager implements IToolsManager {
         if(agent.knowledgeIds && agent.knowledgeIds.length > 0) {
             targetTools.push(this.agentAndSkillsLib!.loadAgentKnowledge);
         }
+        // 工具
+        targetTools.push(this.agentAndSkillsLib!.saveNoteBook);
+        targetTools.push(this.agentAndSkillsLib!.readNoteBook);
+        targetTools.push(this.agentAndSkillsLib!.readNodeBookIndexContent);
+        targetTools.push(this.agentAndSkillsLib!.saveUserPreferenceMemory);
+        targetTools.push(this.agentAndSkillsLib!.readFactMemory);
+        targetTools.push(this.agentAndSkillsLib!.saveFactMemory);
 
-        // 如果有记忆文件，添加加载记忆文件的工具
-        targetTools.push(this.agentAndSkillsLib!.loadAgentMemory);
-        targetTools.push(this.agentAndSkillsLib!.saveToMemory);
-        // targetTools.push(this.agentAndSkillsLib!.loadMemoryIndex);
-        
         return targetTools;
+    }
+
+    /**
+     * 获取所有MCP工具库
+     */
+    getMcpToolsLibrarys(): IMcpToolsLibrary[] {
+        return this.mcpManager!.getToolLibrarys();
+    }
+
+    /**
+     * 添加 MCP 客户端
+     */
+    public async appendMcpClient(client: MCPClientConfig): Promise<IMcpToolsLibrary | undefined> {
+        const res = await this.mcpManager!.addService(client);
+        if(res) {
+            this.addToolLibrary(res);
+        }
+        return res;
+    }
+
+    /**
+     * 更新 MCP 服务配置
+     */
+    public updateMcpClient(name: string, config: MCPClientConfig): Promise<{ success: boolean; error?: string }> {
+        return this.mcpManager!.updateService(name, config);
+    }
+
+    /**
+     * 删除 MCP 服务
+     */
+    public async removeMcpClient(name: string): Promise<IMcpToolsLibrary | undefined> {
+        const res = await this.mcpManager!.removeService(name);
+        if(res) {
+            this.removeToolLibrary(res);
+        }
+        return res;
+    }
+
+    /**
+     * 获取 MCP 服务状态
+     */
+    public getMcpClientStatus(name: string): { connected: boolean; error?: string } {
+        return this.mcpManager!.getServiceStatus(name);
+    }
+
+    /**
+     * 获取所有 MCP 服务状态
+     */
+    public getAllMcpClientStatus(): Record<string, { connected: boolean; error?: string }> {
+        return this.mcpManager!.getAllServiceStatus();
+    }
+
+    /**
+     * 获取所有 MCP 服务（包含配置和状态）
+     */
+    public getAllMcpServices(): Promise<Array<{ name: string; config: MCPClientConfig; status: { connected: boolean; error?: string } }>> {
+        return this.mcpManager!.getAllServices();
     }
 }

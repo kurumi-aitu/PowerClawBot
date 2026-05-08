@@ -1,10 +1,10 @@
 import { Router, Request, Response } from 'express';
 import { standaloneService } from '@xyxandwxx/autofac';
-import { PowerClawConfig, powerClawConfigId, ILogger, loggerId } from '@xyxandwxx/common';
+import { IPowerClawConfig, powerClawConfigId, ILogger, loggerId } from '@xyxandwxx/common';
 
 const router = Router();
 const logger = standaloneService.get<ILogger>(loggerId);
-const config = standaloneService.get<PowerClawConfig>(powerClawConfigId);
+const config = standaloneService.get<IPowerClawConfig>(powerClawConfigId);
 
 /**
  * 对 API Key 进行脱敏处理，保留前4位和后4位，中间用 * 替换
@@ -58,7 +58,9 @@ router.get('/', async (req: Request, res: Response) => {
             systemRuntimeInfo: config?.systemRuntimeInfo,
             useModelContext: config?.useModelContext || [],
             version: config?.version,
-            contextCompactStrategyConfig: config?.contextCompactStrategyConfig
+            contextCompactStrategyConfig: config?.contextCompactStrategyConfig,
+            toolCallConfig: config?.toolCallConfig,
+            chatSettings: config?.chatSettings,
         };
 
         // 对 API Key 进行脱敏处理
@@ -110,6 +112,22 @@ router.put('/', async (req: Request, res: Response) => {
             };
         }
 
+        // 更新工具调用配置
+        if (updates.toolCallConfig && config) {
+            config.toolCallConfig = {
+                ...config.toolCallConfig,
+                ...updates.toolCallConfig
+            };
+        }
+
+        // 更新聊天设置配置
+        if (updates.chatSettings && config) {
+            config.chatSettings = {
+                ...config.chatSettings,
+                ...updates.chatSettings
+            };
+        }
+
         // 保存配置
         await config?.saveConfig();
 
@@ -122,7 +140,9 @@ router.put('/', async (req: Request, res: Response) => {
                 systemRuntimeInfo: config?.systemRuntimeInfo,
                 useModelContext: config?.useModelContext || [],
                 version: config?.version,
-                contextCompactStrategyConfig: config?.contextCompactStrategyConfig
+                contextCompactStrategyConfig: config?.contextCompactStrategyConfig,
+                toolCallConfig: config?.toolCallConfig,
+                chatSettings: config?.chatSettings,
             }
         });
     } catch (error) {

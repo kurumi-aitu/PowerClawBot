@@ -193,7 +193,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useChatStore } from '../../stores/chat.js';
+import { useChatStore } from '../../stores/index.js';
 import { ElMessage } from 'element-plus';
 import {
   Refresh,

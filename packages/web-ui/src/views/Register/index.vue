@@ -72,7 +72,7 @@ import { ref, reactive } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
 import { User, Lock } from '@element-plus/icons-vue';
-import { useUserStore } from '../../stores/user.js';
+import { useUserStore } from '../../stores/index.js';
 
 const router = useRouter();
 const userStore = useUserStore();

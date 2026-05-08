@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { useUserStore } from '../stores/user.js';
+import { useUserStore } from '../stores/index.js';
 
 const routes: RouteRecordRaw[] = [
     {
@@ -37,6 +37,12 @@ const routes: RouteRecordRaw[] = [
         name: 'Agents',
         component: () => import('../views/Agents/index.vue'),
         meta: { title: '智能体管理', icon: 'User', requiresAuth: true }
+    },
+    {
+        path: '/agent-groups',
+        name: 'AgentGroups',
+        component: () => import('../views/AgentGroups/index.vue'),
+        meta: { title: '智能体组编排', icon: 'Collection', requiresAuth: true }
     },
     {
         path: '/skills',
@@ -79,6 +85,13 @@ const routes: RouteRecordRaw[] = [
             requiresAdmin: true  // 仅管理员可访问
         }
     },
+    // Workspace 功能已移至聊天页面的侧边栏
+    // {
+    //     path: '/workspace',
+    //     name: 'Workspace',
+    //     component: () => import('../views/Workspace/index.vue'),
+    //     meta: { title: '当前会话工作目录', icon: 'Folder', requiresAuth: true }
+    // },
     {
         path: '/settings',
         name: 'Settings',

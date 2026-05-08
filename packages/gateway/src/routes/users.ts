@@ -5,6 +5,7 @@ import { userManagerId, IUserManager, ILogger, loggerId } from '@xyxandwxx/commo
 import { generateTokenPair, verifyToken } from '../utils/auth.js';
 import { hashPassword } from '../utils/passwordHash.js';
 import { authenticateToken, requireAdmin } from '../middlewares/authMiddleware.js';
+import { tokenBlacklist } from '../services/TokenBlacklist.js';
 
 const router = Router();
 
@@ -77,13 +78,12 @@ router.post('/register', [
             });
             return;
         }
-
-        logger?.info(`[UserRoute] User registered: ${username}`);
-
+        logger?.info(`[UserRoute] 用户 ${username} 注册成功`);
+        
         // 返回用户信息（不含密码哈希）
         res.status(201).json({
             success: true,
-            message: 'User registered successfully',
+            message: '用户注册成功',        
             data: {
                 id: newUser.id,
                 username: newUser.username,
@@ -95,10 +95,10 @@ router.post('/register', [
 
     } catch (error) {
         const logger = standaloneService.get<ILogger>(loggerId);
-        logger?.error('[UserRoute] Registration error:', error);
+        logger?.error('[UserRoute] 用户注册错误:', error);
         res.status(500).json({
             success: false,
-            error: 'Failed to register user'
+            error: '用户注册失败'
         });
     }
 });
@@ -181,11 +181,14 @@ router.post('/login', [
         // 生成 token
         const tokens = generateTokenPair(user.id, user.username, user.role);
 
-        logger?.info(`[UserRoute] User logged in: ${username}`);
+        // 注册 token（单点登录：自动使旧 token 失效）
+        tokenBlacklist.registerToken(user.id, tokens.tokenId);
+
+        logger?.info(`[UserRoute] 用户 : ${username} 登录成功, token : ${tokens.accessToken}`);
 
         res.json({
             success: true,
-            message: 'Login successful',
+            message: '用户登录成功',
             data: {
                 user: {
                     id: user.id,
@@ -199,10 +202,10 @@ router.post('/login', [
 
     } catch (error) {
         const logger = standaloneService.get<ILogger>(loggerId);
-        logger?.error('[UserRoute] Login error:', error);
+        logger?.error('[UserRoute] 用户登录错误:', error);
         res.status(500).json({
             success: false,
-            error: 'Failed to login'
+            error: '用户登录失败'
         });
     }
 });
@@ -317,7 +320,10 @@ router.post('/tenant-login', [
         // 生成 token
         const tokens = generateTokenPair(tenant.id, tenant.username, tenant.role);
 
-        logger?.info(`[UserRoute] Tenant logged in: ${tenantName}`);
+        // 注册 token（单点登录：自动使旧 token 失效）
+        tokenBlacklist.registerToken(tenant.id, tokens.tokenId);
+
+        logger?.info(`[UserRoute] 租户 ${tenantName} 登录成功, token : ${tokens.accessToken}`);
 
         res.json({
             success: true,
@@ -369,6 +375,9 @@ router.post('/refresh', [
         // 生成新的 token 对
         const tokens = generateTokenPair(payload.userId, payload.username, payload.role);
 
+        // 将新 token 注册到黑名单服务，确保 SSO 一致性
+        tokenBlacklist.registerToken(payload.userId, tokens.tokenId);
+
         res.json({
             success: true,
             message: 'Token refreshed successfully',
@@ -387,15 +396,32 @@ router.post('/refresh', [
  * 退出登录
  * POST /api/users/logout
  * 注意：JWT 是无状态的，客户端只需删除本地 token 即可
- * 此端点主要用于日志记录
+ * 此端点主要用于日志记录，不强制要求有效 token（因为 token 可能已过期）
  */
-router.post('/logout', authenticateToken, async (req: Request, res: Response) => {
+router.post('/logout', async (req: Request, res: Response) => {
     const logger = standaloneService.get<ILogger>(loggerId);
-    logger?.info(`[UserRoute] User logged out: ${req.user?.username}`);
+
+    // 尝试验证 token 用于日志记录，但不阻止 logout
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1];
+    logger?.info(`[UserRoute] 用户退出登录，token : ${token}`);
+    let username = 'unknown';
+    if (token) {
+        try {
+            const { verifyToken } = await import('../utils/auth.js');
+            const payload = verifyToken(token);
+            username = payload.username;
+        } catch (error) {
+            // Token 无效或过期，但仍然允许退出登录
+            logger?.info('[UserRoute] 用户退出登录，token 无效或过期');
+        }
+    }
+
+    logger?.info(`[UserRoute] 用户 ${username} 退出登录`);
 
     res.json({
         success: true,
-        message: 'Logout successful'
+        message: '用户退出登录成功'
     });
 });
 

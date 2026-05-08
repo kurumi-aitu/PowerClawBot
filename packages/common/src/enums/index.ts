@@ -31,6 +31,24 @@ export enum MessageRole {
      * 操作消息
      */
     Option = "option",
+    /**
+     * AI 询问用户的消息
+     */
+    AskUser = "AskUser",
+    /**
+     * 用户回答的消息
+     */
+    UserAnswer = "UserAnswer",
+
+    /**
+     * `智能体` 询问 `智能体` 的消息
+     */
+    AskAgent = "AskAgent",
+
+    /**
+     * 定时器消息
+     */
+    Timer = "timer",
 }
 
 
@@ -73,3 +91,98 @@ export enum PreCallFunctionStatus {
     Deny = 1,
 }
 
+
+/**
+ * 工作流状态
+ */
+export enum WorkflowState {
+    /**
+     * 运行中, 正在处理用户消息
+     */
+    Running = 0,
+    /**
+     * 本次完整对话结束
+     */
+    Terminated = 1,
+
+    /**
+     * 已完成, 无法继续处理
+     */
+    Finished = 3,
+}
+
+
+/**
+ * 消息通道事件类型
+ */
+export enum ChannelMessageType {
+    /**
+     * 通道启动
+     */
+    ChannelStart = "channel_start",
+    /**
+     * AI 回答完成
+     */
+    OnceDone = "once_done",
+    /**
+     * 用户消息
+     */
+    UserMessage = "user_message",
+    /**
+     * 助手消息
+     */
+    AssistantMessage = "assistant_message",
+    /**
+     * 错误消息
+     */
+    Error = "error",
+    /**
+     * 完成消息
+     */
+    Done = "done",
+    /**
+     * 工具调用前事件
+     */
+    ToolCallBefore = "tool_call_before",
+    /**
+     * 工具调用成功事件
+     */
+    ToolCallSuccess = "tool_call_success",
+    /**
+     * 工具调用失败事件
+     */
+    ToolCallFailed = "tool_call_failed",
+    /**
+     * `智能体` 给 `智能体` 发送信息的消息
+     */
+    AskAgentMessage = "ask_agent_message",
+
+    /**
+     * `智能体` 询问 `用户` 的消息
+     */
+    AskUserMessage = "ask_user_message",
+
+    /**
+     * `用户` 回答 `智能体` 的消息
+     */
+    UserAnswer = "user_answer",
+}
+
+
+/**
+ * 工作流堆栈动作类型
+ */
+export enum WorkflowAction {
+    /**
+     * 执行用户消息的动作
+     */
+    runUser = "run_user",
+    /**
+     * 运行智能体动作
+     */
+    runAgent = "run_agent",
+    /**
+     * 运行询问用户动作
+     */
+    runAskUser = "run_ask_user",
+}

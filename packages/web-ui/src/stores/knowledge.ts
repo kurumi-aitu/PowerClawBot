@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { IKnowledgeMate, IKnowledgeMateSlice } from '@xyxandwxx/common';
-import { knowledgeApi } from '../api/knowledge.js';
-import { ElMessage } from 'element-plus';
+import { knowledgeApi } from '@/api/index.js'
+import { notify } from '@xyxandwxx/api-gateway';
 
 export const useKnowledgeStore = defineStore('knowledge', () => {
     // State
@@ -75,7 +75,7 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
                 knowledges.value = response.data;
             }
         } catch (error: any) {
-            ElMessage.error(error.response?.data?.error || '获取知识库列表失败');
+            notify('error', error.response?.data?.error || '获取知识库列表失败');
             throw error;
         } finally {
             loading.value = false;
@@ -95,11 +95,11 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
             const response = await knowledgeApi.create(data);
             if (response.success && response.data) {
                 await fetchKnowledges(); // 刷新列表
-                ElMessage.success('知识创建成功');
+                notify('success', '知识创建成功');
                 return response.data;
             }
         } catch (error: any) {
-            ElMessage.error(error.response?.data?.error || '创建知识失败');
+            notify('error', error.response?.data?.error || '创建知识失败');
             throw error;
         } finally {
             loading.value = false;
@@ -119,11 +119,11 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
             const response = await knowledgeApi.update(id, data);
             if (response.success && response.data) {
                 await fetchKnowledges(); // 刷新列表
-                ElMessage.success('知识更新成功');
+                notify('success', '知识更新成功');
                 return response.data;
             }
         } catch (error: any) {
-            ElMessage.error(error.response?.data?.error || '更新知识失败');
+            notify('error', error.response?.data?.error || '更新知识失败');
             throw error;
         } finally {
             loading.value = false;
@@ -136,10 +136,10 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
             const response = await knowledgeApi.delete(id);
             if (response.success) {
                 await fetchKnowledges(); // 刷新列表
-                ElMessage.success('知识删除成功');
+                notify('success', '知识删除成功');
             }
         } catch (error: any) {
-            ElMessage.error(error.response?.data?.error || '删除知识失败');
+            notify('error', error.response?.data?.error || '删除知识失败');
             throw error;
         } finally {
             loading.value = false;
@@ -164,11 +164,11 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
             });
             if (response.success && response.data) {
                 await fetchKnowledges(); // 刷新列表
-                ElMessage.success('从 URL 导入成功');
+                notify('success', '从 URL 导入成功');
                 return response.data;
             }
         } catch (error: any) {
-            ElMessage.error(error.response?.data?.error || '导入失败');
+            notify('error', error.response?.data?.error || '导入失败');
             throw error;
         } finally {
             loading.value = false;
@@ -186,11 +186,11 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
             if (response.success && response.data) {
                 await fetchKnowledges(); // 刷新列表
                 const count = Array.isArray(response.data) ? response.data.length : 1;
-                ElMessage.success(`成功导入 ${count} 条知识`);
+                notify('success', `成功导入 ${count} 条知识`);
                 return response.data;
             }
         } catch (error: any) {
-            ElMessage.error(error.response?.data?.error || '导入失败');
+            notify('error', error.response?.data?.error || '导入失败');
             throw error;
         } finally {
             loading.value = false;
@@ -208,11 +208,11 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
             if (response.success && response.data) {
                 await fetchKnowledges(); // 刷新列表
                 const count = Array.isArray(response.data) ? response.data.length : 1;
-                ElMessage.success(`成功导入 ${count} 条知识，共 ${files.length} 个文件`);
+                notify('success', `成功导入 ${count} 条知识，共 ${files.length} 个文件`);
                 return response.data;
             }
         } catch (error: any) {
-            ElMessage.error(error.response?.data?.error || '导入失败');
+            notify('error', error.response?.data?.error || '导入失败');
             throw error;
         } finally {
             loading.value = false;
@@ -230,9 +230,9 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
             link.click();
             document.body.removeChild(link);
             window.URL.revokeObjectURL(url);
-            ElMessage.success('导出成功');
+            notify('success', '导出成功');
         } catch (error: any) {
-            ElMessage.error(error.response?.data?.error || '导出失败');
+            notify('error', error.response?.data?.error || '导出失败');
             throw error;
         }
     };
@@ -245,7 +245,7 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
             }
             return [];
         } catch (error: any) {
-            ElMessage.error(error.response?.data?.error || '搜索失败');
+            notify('error', error.response?.data?.error || '搜索失败');
             throw error;
         }
     };

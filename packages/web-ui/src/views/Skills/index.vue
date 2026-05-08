@@ -71,7 +71,7 @@ import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
 import { Plus, MagicStick, Search } from '@element-plus/icons-vue';
-import { skillsApi } from '../../api/skills.js';
+import { skillsApi } from '../../api/index.js';
 import type { ISkill } from '@xyxandwxx/common';
 
 const { t } = useI18n();

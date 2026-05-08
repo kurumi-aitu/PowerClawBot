@@ -1,5 +1,7 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { AgentUseModel, BaseMessage, CallUsage, ErrorMessage, IAgent, IAgentBuildMessageContext, ILogger, IMessageChannel, ISkill, IToolsManager, IWorkflowPromptContext, loggerId, MessageRole, MessageSession, OptionMessage, TokensUsage, toolsManagerId, UseModelContext, PowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
+import { AgentUseModel, BaseMessage, CallUsage, ErrorMessage, IAgent, IAgentBuildMessageContext, ILogger, IMessageChannel, ISkill, IToolsManager, IWorkflowPromptContext, loggerId, MessageRole, MessageSession, OptionMessage, TokensUsage, toolsManagerId, UseModelContext, 
+    IPowerClawConfig, powerClawConfigId, ToolResultMessage, 
+    TimerMessage} from "@xyxandwxx/common";
 import path from "path";
 import fs from "fs";
 
@@ -7,6 +9,10 @@ import fs from "fs";
  * 智能体构建消息上下文实现
  */
 export class AgentBuildMessageContext implements IAgentBuildMessageContext {
+    /**
+     * 当前运行的堆栈序号
+     */
+    public currentRunStackIndex: number = 0;
 
     /**
      * 智能体
@@ -99,7 +105,7 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
      * 配置
      */
     @autoWired(powerClawConfigId)
-    private config: PowerClawConfig | undefined;
+    private config: IPowerClawConfig | undefined;
 
     /**
      * 最大记忆数量
@@ -107,51 +113,68 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
     private readonly MAX_MEMORY_ITEMS = 200;
 
     /**
+     * 互斥锁，用于保护消息追加操作
+     */
+    private messageMutex: Promise<void> = Promise.resolve();
+
+    /**
      * 追加消息
      * @param message 消息
      */
-    appendMessage(message: BaseMessage): void {
-        this.messages.push(message);
+    async appendMessage(message: BaseMessage): Promise<void> {
+        await this.withLock(() => {
+            // 需要同步插入一条时间消息
+            if(message.role === MessageRole.User) {
+                this.messages.push(new TimerMessage());
+            }
+            this.messages.push(message);
+        });
     }
 
     /**
-     * 追加错误消息,到列表
+     * 追加错误消息到列表
      */
-    appendErrorMessage(message: string): void {
-        this.messages.push(new ErrorMessage(message));
+    async appendErrorMessage(message: string): Promise<void> {
+        await this.appendMessage(new ErrorMessage(message));
     }
+
     /**
      * 追加令牌使用情况
      * @param usage 令牌使用情况
      */
-    appendTokensUsage(usage: TokensUsage): void {
-        if(!this.tokensUsage) {
-            this.tokensUsage = {
-                promptTokens: 0,
-                completionTokens: 0,
-                totalTokens: 0,
-            };
-        }
-        this.tokensUsage.promptTokens += usage.promptTokens || 0;
-        this.tokensUsage.completionTokens += usage.completionTokens || 0;
-        this.tokensUsage.totalTokens += usage.totalTokens || 0;
+    async appendTokensUsage(usage: TokensUsage): Promise<void> {
+        await this.withLock(() => {
+            if(!this.tokensUsage) {
+                this.tokensUsage = {
+                    promptTokens: 0,
+                    completionTokens: 0,
+                    totalTokens: 0,
+                    cacheTokens: 0,
+                };
+            }
+            this.tokensUsage.promptTokens += usage.promptTokens || 0;
+            this.tokensUsage.completionTokens += usage.completionTokens || 0;
+            this.tokensUsage.totalTokens += usage.totalTokens || 0;
+            this.tokensUsage.cacheTokens += usage.cacheTokens || 0;
+        });
     }
 
     /**
-     * 追加选项消息,到列表
+     * 追加选项消息到列表
      */
-    appendOptionMessage(message: string): void {
-        this.messages.push(new OptionMessage(message));
+    async appendOptionMessage(message: string): Promise<void> {
+        await this.appendMessage(new OptionMessage(message));
     }
 
     /**
      * 调用工具
      * @param context 智能体构建消息上下文
      * @param toolName 工具名称
+     * @param toolCallId 工具调用ID
      * @param args 参数
      * @returns 工具执行结果
      */
-    async callTool(toolName: string, args: Map<string, any>): Promise<string> {
+    async callTool(toolName: string, toolCallId: string, args: Record<string, any>): Promise<string> {
         const tools = await this.toolsManager!.getTools(this.agent!);
         if(!tools) {
             throw new Error(`未找到工具 : ${toolName}`);
@@ -165,7 +188,7 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
         }
 
         if(agentTool) {
-            const res = await agentTool.execute(this, args);
+            const res = await agentTool.execute({toolName: toolName, toolCallId: toolCallId, context: this}, args);
             // 将结果转换为字符串
             let resultText: string;
             if(res === undefined || res == null) {
@@ -175,12 +198,31 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
             }
 
             // 工具结果持久化判断
-            resultText = await this.persistToolResultIfNeeded(toolName, args, resultText);
-
+            resultText = await this.persistToolResultIfNeeded(toolName, resultText);
             return resultText;
         }
 
         throw new Error(`工具 ${toolName} 不存在`);
+    }
+
+    /**
+     * 互斥锁辅助方法
+     * @param fn 要执行的函数
+     */
+    private async withLock<T>(fn: () => T | Promise<T>): Promise<T> {
+        const previousMutex = this.messageMutex;
+        let releaseMutex: () => void;
+
+        this.messageMutex = new Promise<void>(resolve => {
+            releaseMutex = resolve;
+        });
+
+        try {
+            await previousMutex;
+            return await fn();
+        } finally {
+            releaseMutex!();
+        }
     }
 
     /**
@@ -189,7 +231,7 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
      * @param args 工具参数
      * @param resultText 工具结果文本
      */
-    private async persistToolResultIfNeeded(toolName: string, args: Map<string, any>, resultText: string): Promise<string> {
+    private async persistToolResultIfNeeded(toolName: string, resultText: string): Promise<string> {
         const toolCallConfig = this.config?.toolCallConfig;
         if (!toolCallConfig) {
             return resultText;
@@ -279,7 +321,8 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
      */
     public getModelContextMessages(): BaseMessage[] {
         return this.messages.filter(m => m.role !== MessageRole.Command
-            && m.role !== MessageRole.Option && m.role !== MessageRole.Error && m.role !== MessageRole.System
+            && m.role !== MessageRole.Option && m.role !== MessageRole.Error && m.role !== MessageRole.System && m.role !== MessageRole.AskUser
+            && m.role !== MessageRole.UserAnswer
         );
     }
 
@@ -330,10 +373,10 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
         const existingIndex = indexItems.findIndex(item => item.startsWith(`${index}.`));
         if (existingIndex >= 0) {
             // 更新现有条目
-            indexItems[existingIndex] = `${index}. [${title}](${memoryItemPath})`;
+            indexItems[existingIndex] = `${index}. ${title}`;
         } else {
             // 添加新条目
-            indexItems.push(`${index}. [${title}](${memoryItemPath})`);
+            indexItems.push(`${index}. ${title}`);
         }
 
         // 确保不超过最大记忆数量
@@ -402,5 +445,29 @@ export class AgentBuildMessageContext implements IAgentBuildMessageContext {
         }
 
         return memoryContents.join('\n\n---\n\n');
+    }
+
+    /**
+     * 查找工具调用结果消息
+     * @param toolCallId 工具调用ID
+     * @returns 工具调用结果消息
+     */
+    public async findToolResultMessage(toolCallId: string): Promise<ToolResultMessage | undefined> {
+        // 从消息列表尾部开始遍历
+        for (let i = this.messages.length - 1; i >= 0; i--) {
+            const message = this.messages[i];
+
+            // 如果遇到 AssistantMessage，停止查找
+            if (message.role === MessageRole.Assistant) {
+                break;
+            } 
+
+            // 检查是否是 ToolResultMessage 且 toolCallId 匹配
+            if (message.role === MessageRole.ToolResult && (message as any).callId === toolCallId) {
+                return message as ToolResultMessage;
+            }
+        }
+
+        return undefined;
     }
 }

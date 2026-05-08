@@ -1,52 +1,36 @@
-import { ITools, IToolsLibrary, IParamInfo, IWorkflowPromptContext } from "@xyxandwxx/common";
+import { IToolsLibrary, IParamInfo, ToolCallContext, ToolsLibraryType } from "@xyxandwxx/common";
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { IAgentBuildMessageContext } from '@xyxandwxx/common';
+import { SimpleTool } from './datastructs/index.js';
 
 /**
- * 文件操作工具
+ * 路径处理通用函数
+ * 如果传入的是相对路径，则拼接工作空间目录返回绝对路径
+ * @param context 智能体构建消息上下文
+ * @param inputPath 输入路径
+ * @returns 绝对路径
  */
-class FileOperatorTool implements ITools {
-    /**
-     * 工具名称
-     */
-    public name: string;
-    /**
-     * 工具描述
-     */
-    public describe: string;
-    /**
-     * 工具参数
-     */
-    public params: IParamInfo[];
-    /**
-     * 工具库
-     */
-    public toolLibrary: IToolsLibrary;
-    /**
-     * 工具执行函数
-     */
-    private handler: (context: IAgentBuildMessageContext, args: Map<string, any>) => Promise<any>;
-
-    constructor(
-        name: string,
-        describe: string,
-        params: IParamInfo[],
-        toolLibrary: IToolsLibrary,
-        handler: (context: IAgentBuildMessageContext, args: Map<string, any>) => Promise<any>
-    ) {
-        this.name = name;
-        this.describe = describe;
-        this.params = params;
-        this.toolLibrary = toolLibrary;
-        this.handler = handler;
+function resolvePath(context: ToolCallContext, inputPath: string): string {
+    // 如果已经是绝对路径，直接返回
+    if (path.isAbsolute(inputPath)) {
+        return inputPath;
     }
 
-    async execute(context: IAgentBuildMessageContext, args: Map<string, any>): Promise<any> {
-        return this.handler(context, args);
+    // 获取工作空间目录
+    const workspaceDir = context.context?.workflowPromptContext?.workspaceDir;
+
+    // 如果存在工作空间目录，则拼接；否则使用当前工作目录
+    if (workspaceDir) {
+        return path.join(workspaceDir, inputPath);
     }
+
+    // 如果没有工作空间目录，返回原始路径
+    return inputPath;
 }
 
+/**
+ * 文件操作工具库
+ */
 export class FileOperatorToolLibrary implements IToolsLibrary {
     /**
      * 工具库名称
@@ -61,19 +45,20 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
     /**
      * 工具库中的工具列表
      */
-    public tools: ITools[];
+    public tools: SimpleTool[];
 
     constructor() {
         this.tools = this.initializeTools();
     }
+    toolsLibraryType: ToolsLibraryType = ToolsLibraryType.system;
 
     /**
      * 初始化工具列表
      */
-    private initializeTools(): ITools[] {
+    private initializeTools(): SimpleTool[] {
         return [
             // 1. 创建文件工具
-            new FileOperatorTool(
+            new SimpleTool(
                 "createFile",
                 "创建文件，如果存在则覆盖，可以指定初始内容和编码",
                 [
@@ -82,10 +67,10 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "encoding", type: "string", description: "文件编码", required: false, default: "utf-8", enum: ["utf-8", "ascii", "base64", "latin1"] }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const filePath = args.get("filePath");
-                    const content = args.get("content") || "";
-                    const encoding = args.get("encoding") || "utf-8";
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const filePath = resolvePath(context, args["filePath"]);
+                    const content = args["content"] || "";
+                    const encoding = args["encoding"] || "utf-8";
 
                     try {
                         const dir = path.dirname(filePath);
@@ -99,15 +84,15 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
             ),
 
             // 2. 创建目录工具
-            new FileOperatorTool(
+            new SimpleTool(
                 "createDirectory",
                 "创建目录，支持递归创建父目录",
                 [
                     { name: "dirPath", type: "string", description: "目录路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const dirPath = args.get("dirPath");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const dirPath = resolvePath(context, args["dirPath"]);
 
                     try {
                         await fs.mkdir(dirPath, { recursive: true });
@@ -119,15 +104,15 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
             ),
 
             // 3. 删除文件工具
-            new FileOperatorTool(
+            new SimpleTool(
                 "deleteFile",
                 "删除指定的文件",
                 [
                     { name: "filePath", type: "string", description: "文件路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const filePath = args.get("filePath");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const filePath = resolvePath(context, args["filePath"]);
 
                     try {
                         await fs.unlink(filePath);
@@ -139,15 +124,15 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
             ),
 
             // 4. 删除目录工具
-            new FileOperatorTool(
+            new SimpleTool(
                 "deleteDirectory",
                 "删除指定的目录及其所有内容",
                 [
                     { name: "dirPath", type: "string", description: "目录路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const dirPath = args.get("dirPath");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const dirPath = resolvePath(context, args["dirPath"]);
 
                     try {
                         await fs.rm(dirPath, { recursive: true, force: true });
@@ -159,15 +144,15 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
             ),
 
             // 5. 判断路径是否存在工具
-            new FileOperatorTool(
+            new SimpleTool(
                 "pathExists",
                 "判断指定的文件或目录路径是否存在",
                 [
                     { name: "targetPath", type: "string", description: "目标路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const targetPath = args.get("targetPath");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const targetPath = resolvePath(context, args["targetPath"]);
 
                     try {
                         await fs.access(targetPath);
@@ -179,7 +164,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
             ),
 
             // 6. 写入内容到文件工具
-            new FileOperatorTool(
+            new SimpleTool(
                 "writeFile",
                 "写入内容到文件，可以指定编码",
                 [
@@ -188,10 +173,10 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "encoding", type: "string", description: "文件编码", required: false, default: "utf-8", enum: ["utf-8", "ascii", "base64", "latin1"] }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const filePath = args.get("filePath");
-                    const content = args.get("content");
-                    const encoding = args.get("encoding") || "utf-8";
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const filePath = resolvePath(context, args["filePath"]);
+                    const content = args["content"];
+                    const encoding = args["encoding"] || "utf-8";
 
                     try {
                         await fs.writeFile(filePath, content, { encoding: encoding as BufferEncoding });
@@ -203,7 +188,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
             ),
 
             // 7. 移动文件工具
-            new FileOperatorTool(
+            new SimpleTool(
                 "moveFile",
                 "将文件从路径A移动到路径B",
                 [
@@ -211,9 +196,9 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "targetPath", type: "string", description: "目标文件路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const sourcePath = args.get("sourcePath");
-                    const targetPath = args.get("targetPath");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const sourcePath = resolvePath(context, args["sourcePath"]);
+                    const targetPath = resolvePath(context, args["targetPath"]);
 
                     try {
                         const targetDir = path.dirname(targetPath);
@@ -227,7 +212,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
             ),
 
             // 8. 复制文件工具
-            new FileOperatorTool(
+            new SimpleTool(
                 "copyFile",
                 "将文件从路径A复制到路径B",
                 [
@@ -235,9 +220,9 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "targetPath", type: "string", description: "目标文件路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const sourcePath = args.get("sourcePath");
-                    const targetPath = args.get("targetPath");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const sourcePath = resolvePath(context, args["sourcePath"]);
+                    const targetPath = resolvePath(context, args["targetPath"]);
 
                     try {
                         const targetDir = path.dirname(targetPath);
@@ -250,7 +235,7 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                 }
             ),
 
-            new FileOperatorTool(
+            new SimpleTool(
                 "readFile",
                 "读取文件内容，可以指定编码",
                 [
@@ -258,23 +243,23 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
                     { name: "encoding", type: "string", description: "文件编码", required: false, default: "utf-8", enum: ["utf-8", "ascii", "base64", "latin1"] }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const filePath = args.get("filePath");
-                    const encoding = args.get("encoding") || "utf-8";
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const filePath = resolvePath(context, args["filePath"]);
+                    const encoding = args["encoding"] || "utf-8";
 
                     const content = await fs.readFile(filePath, { encoding: encoding as BufferEncoding });
                     return { success: true, message: `文件读取成功: ${filePath}`, content };
                 }
             ),
-            new FileOperatorTool(
+            new SimpleTool(
                 "lsDir",
                 "列出目录下的所有文件和子目录",
                 [
                     { name: "dirPath", type: "string", description: "目录路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const dirPath = args.get("dirPath");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const dirPath = resolvePath(context, args["dirPath"]);
                     const files = await fs.readdir(dirPath);
                     return { success: true, message: `目录 ${dirPath} 下的文件和子目录: ${files.join(', ')}`, files };
                 }
@@ -284,15 +269,14 @@ export class FileOperatorToolLibrary implements IToolsLibrary {
 
     /**
      * 调用工具
-     * @param toolName 工具名称
+     * @param context 工具调用上下文
      * @param args 工具参数
      */
-    async call(context: IAgentBuildMessageContext, toolName: string, args: Map<string, any>): Promise<any> {
-        const tool = this.tools.find(t => t.name === toolName);
+    async call(context: ToolCallContext, args: Record<string, any>): Promise<any> {
+        const tool = this.tools.find(t => t.name === context.toolName);
         if (!tool) {
-            throw new Error(`工具未找到: ${toolName}`);
+            throw new Error(`工具未找到: ${context.toolName}`);
         }
         return tool.execute(context, args);
     }
 }
-

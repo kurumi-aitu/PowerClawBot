@@ -8,6 +8,10 @@ import logsRouter from './logs.js';
 import sessionRouter from './session.js';
 import knowledgeRouter from './knowledge.js';
 import usersRouter from './users.js';
+import messagesRouter from './messages.js';
+import uploadRouter from './upload.js';
+import workspaceRouter from './workspace.js';
+import mcpsRouter from './mcps.js';
 
 const router = Router();
 
@@ -21,6 +25,10 @@ router.use('/logs', logsRouter);
 router.use('/session', sessionRouter);
 router.use('/knowledge', knowledgeRouter);
 router.use('/users', usersRouter);
+router.use('/messages', messagesRouter);
+router.use('/upload', uploadRouter);
+router.use('/workspace', workspaceRouter);
+router.use('/mcps', mcpsRouter);
 
 // 健康检查端点
 router.get('/health', (req, res) => {

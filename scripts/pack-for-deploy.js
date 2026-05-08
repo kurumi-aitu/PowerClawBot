@@ -169,9 +169,11 @@ const localPackages = [
   'env',
   'execute',
   'mcps',
+  'impls',
+  'api-gateway',
+  'memory',
   'prompt',
   'rag',
-  'auto-compact',
   'node-manager',
   'python-manager',
 ];
@@ -336,6 +338,16 @@ try {
     } else {
       log(`  ⚠ ${pkg} 没有 dist 目录，跳过`, colors.yellow);
       continue;
+    }
+
+    // 对于 ai 包，额外复制 default_agents 目录
+    if (pkg === 'ai') {
+      const defaultAgentsSource = path.join(pkgSource, 'default_agents');
+      if (fs.existsSync(defaultAgentsSource)) {
+        const defaultAgentsDest = path.join(pkgDest, 'default_agents');
+        copyRecursive(defaultAgentsSource, defaultAgentsDest);
+        log(`  ✓ ${pkg}/default_agents`, colors.green);
+      }
     }
 
     // 不复制 src 目录（源码）

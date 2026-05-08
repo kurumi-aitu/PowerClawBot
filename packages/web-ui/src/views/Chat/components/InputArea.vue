@@ -3,33 +3,107 @@
     <div v-if="connectionError" class="error-banner">
       <el-alert :title="connectionError" type="error" :closable="false" show-icon />
     </div>
+
+    <!-- Mention Tag -->
+    <div v-if="selectedMention" class="mention-tag-wrapper">
+      <span
+        class="mention-tag"
+        :class="selectedMention.type === 'agent' ? 'mention-tag--agent' : 'mention-tag--group'"
+      >
+        <el-icon class="mention-tag__icon">
+          <Avatar v-if="selectedMention.type === 'agent'" />
+          <UserFilled v-else />
+        </el-icon>
+        <span>{{ selectedMention.name }}</span>
+        <button class="mention-tag__close" @click="removeMention">
+          <el-icon><CircleClose /></el-icon>
+        </button>
+      </span>
+    </div>
+
+    <!-- 文件列表 -->
+    <div v-if="uploadedFiles.length > 0" class="uploaded-files">
+      <el-tag
+        v-for="(file, index) in uploadedFiles"
+        :key="index"
+        closable
+        @close="removeFile(index)"
+        class="file-tag"
+      >
+        <el-icon><Document /></el-icon>
+        <span>{{ file.name }}</span>
+        <span class="file-size">({{ formatFileSize(file.size) }})</span>
+      </el-tag>
+    </div>
+
+    <!-- Mention 面板 -->
+    <div v-show="showMentionPanel" ref="mentionPanelRef" class="mention-panel">
+      <div v-if="filteredItems.length === 0" class="mention-empty">
+        {{ t('common.search') }}...
+      </div>
+      <div v-else class="mention-list">
+        <div
+          v-for="(item, index) in filteredItems"
+          :key="`${item.type}-${item.name}`"
+          :class="['mention-item', { 'mention-item--active': index === selectedMentionIndex }]"
+          @click="selectMention(item)"
+          @mouseenter="selectedMentionIndex = index"
+        >
+          <el-icon class="mention-item__icon">
+            <Avatar v-if="item.type === 'agent'" />
+            <UserFilled v-else />
+          </el-icon>
+          <div class="mention-item__info">
+            <div class="mention-item__name">{{ item.name }}</div>
+            <div v-if="item.describe" class="mention-item__desc">{{ item.describe }}</div>
+          </div>
+          <span
+            class="mention-type-badge"
+            :class="item.type === 'agent' ? 'mention-type-badge--agent' : 'mention-type-badge--group'"
+          >
+            {{ item.type === 'agent' ? 'Agent' : 'Group' }}
+          </span>
+        </div>
+      </div>
+    </div>
+
     <el-input
+      ref="inputRef"
       v-model="inputMessage"
       type="textarea"
       :rows="3"
       class="chat-input"
       :placeholder="t('chat.input_placeholder')"
-      @keydown.ctrl.enter="handleSend"
+      @input="handleInput"
+      @keydown="handleKeyDown"
       :disabled="!isConnected"
     />
     <div class="button-group">
-      <el-button
-        class="new-conversation-btn"
-        @click="handleNewConversation"
-        :disabled="!isConnected"
+      <!-- 文件上传按钮 -->
+      <el-upload
+        ref="uploadRef"
+        :auto-upload="false"
+        :show-file-list="false"
+        :on-change="handleFileChange"
+        :before-upload="beforeUpload"
+        multiple
       >
-        <el-icon><DocumentAdd /></el-icon>
-        <span>{{ t('chat.new_conversation') }}</span>
-      </el-button>
+        <el-button class="upload-btn" :disabled="!isConnected || uploading">
+          <el-icon><Paperclip /></el-icon>
+          <span>{{ t('chat.attach_file') }}</span>
+        </el-button>
+      </el-upload>
+
       <el-button
         v-if="!isLoading"
         type="primary"
         class="send-btn"
         @click="handleSend"
-        :disabled="!isConnected || !inputMessage.trim()"
+        :disabled="!isConnected || (!inputMessage.trim() && uploadedFiles.length === 0) || uploading"
+        :loading="uploading"
       >
         <el-icon><Promotion /></el-icon>
-        <span>{{ t('chat.send') }}</span>
+        <span>{{ uploading ? t('chat.uploading') : t('chat.send') }}</span>
       </el-button>
       <el-button
         v-else
@@ -45,9 +119,20 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { DocumentAdd, Promotion, CircleClose } from '@element-plus/icons-vue';
+import {
+  Promotion,
+  CircleClose,
+  Paperclip,
+  Document,
+  Avatar,
+  UserFilled,
+} from '@element-plus/icons-vue';
+import { ElMessage, type UploadFile, type InputInstance } from 'element-plus';
+import { uploadApi, agentsApi, agentGroupsApi } from '@/api/index.js';
+import type { DocumentInfo } from '@xyxandwxx/common';
+import type { IAgent, AgentGroup } from '@xyxandwxx/common';
 
 interface Props {
   isConnected: boolean;
@@ -58,22 +143,271 @@ interface Props {
 defineProps<Props>();
 
 const emit = defineEmits<{
-  send: [message: string];
-  newConversation: [];
+  send: [message: string, documents: DocumentInfo[], mention?: { type: 'agent' | 'group'; name: string }];
   terminate: [];
 }>();
 
 const { t } = useI18n();
 const inputMessage = ref('');
+const uploadedFiles = ref<Array<{ name: string; size: number; file: File }>>([]);
+const uploading = ref(false);
+const uploadRef = ref();
+const inputRef = ref<InputInstance>();
 
-const handleSend = () => {
-  if (!inputMessage.value.trim()) return;
-  emit('send', inputMessage.value);
-  inputMessage.value = '';
+// Mention 相关状态
+const agents = ref<IAgent[]>([]);
+const groups = ref<AgentGroup[]>([]);
+const showMentionPanel = ref(false);
+const mentionQuery = ref('');
+const mentionStartIndex = ref(-1);
+const selectedMentionIndex = ref(0);
+const selectedMention = ref<{ type: 'agent' | 'group'; name: string } | null>(null);
+const mentionPanelRef = ref<HTMLElement>();
+
+// 最大文件大小：10MB
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+
+/**
+ * 加载智能体和智能体组
+ */
+onMounted(async () => {
+  try {
+    const [agentsRes, groupsRes] = await Promise.all([
+      agentsApi.getAll(),
+      agentGroupsApi.getAll(),
+    ]);
+    if (agentsRes.success && agentsRes.data) {
+      agents.value = agentsRes.data;
+    }
+    if (groupsRes.success && groupsRes.data) {
+      groups.value = groupsRes.data;
+    }
+  } catch (error) {
+    console.error('[InputArea] Failed to load agents/groups:', error);
+  }
+  document.addEventListener('mousedown', handleClickOutside);
+});
+
+onUnmounted(() => {
+  document.removeEventListener('mousedown', handleClickOutside);
+});
+
+/**
+ * 点击外部关闭 mention 面板
+ */
+const handleClickOutside = (e: MouseEvent) => {
+  if (
+    mentionPanelRef.value &&
+    !mentionPanelRef.value.contains(e.target as Node) &&
+    inputRef.value?.textarea !== e.target
+  ) {
+    showMentionPanel.value = false;
+  }
 };
 
-const handleNewConversation = () => {
-  emit('newConversation');
+/**
+ * 过滤 mention 列表
+ */
+const filteredItems = computed(() => {
+  const query = mentionQuery.value.toLowerCase();
+  const filteredAgents = agents.value
+    .filter(
+      (a) =>
+        a.name.toLowerCase().includes(query) ||
+        (a.describe && a.describe.toLowerCase().includes(query))
+    )
+    .map((a) => ({ type: 'agent' as const, name: a.name, describe: a.describe }));
+  const filteredGroups = groups.value
+    .filter(
+      (g) =>
+        g.name.toLowerCase().includes(query) ||
+        (g.describe && g.describe.toLowerCase().includes(query))
+    )
+    .map((g) => ({ type: 'group' as const, name: g.name, describe: g.describe }));
+  return [...filteredAgents, ...filteredGroups];
+});
+
+/**
+ * 处理输入变化，检测 @ 触发
+ */
+const handleInput = () => {
+  nextTick(() => {
+    const textarea = inputRef.value?.textarea as HTMLTextAreaElement | undefined;
+    if (!textarea) return;
+
+    const cursorPos = textarea.selectionStart || 0;
+    const value = inputMessage.value;
+
+    const textBeforeCursor = value.slice(0, cursorPos);
+    const lastAtIndex = textBeforeCursor.lastIndexOf('@');
+
+    if (lastAtIndex !== -1) {
+      const textAfterAt = textBeforeCursor.slice(lastAtIndex + 1);
+      if (!textAfterAt.includes(' ') && !textAfterAt.includes('\n')) {
+        if (selectedMention.value) selectedMention.value = null;
+        mentionQuery.value = textAfterAt;
+        mentionStartIndex.value = lastAtIndex;
+        showMentionPanel.value = true;
+        selectedMentionIndex.value = 0;
+        return;
+      }
+    }
+
+    showMentionPanel.value = false;
+    mentionQuery.value = '';
+    mentionStartIndex.value = -1;
+  });
+};
+
+/**
+ * 选择 mention
+ */
+const selectMention = (item: { type: 'agent' | 'group'; name: string }) => {
+  if (mentionStartIndex.value === -1) return;
+  const before = inputMessage.value.slice(0, mentionStartIndex.value);
+  const after = inputMessage.value.slice(mentionStartIndex.value + 1 + mentionQuery.value.length);
+  inputMessage.value = before + after;
+  selectedMention.value = { type: item.type, name: item.name };
+  showMentionPanel.value = false;
+  mentionQuery.value = '';
+  mentionStartIndex.value = -1;
+
+  nextTick(() => {
+    const textarea = inputRef.value?.textarea as HTMLTextAreaElement | undefined;
+    if (textarea) {
+      const newCursorPos = before.length;
+      textarea.setSelectionRange(newCursorPos, newCursorPos);
+      textarea.focus();
+    }
+  });
+};
+
+/**
+ * 移除 mention
+ */
+const removeMention = () => {
+  selectedMention.value = null;
+};
+
+/**
+ * 键盘导航 mention 面板
+ */
+const handleKeyDown = (e: KeyboardEvent) => {
+  if (showMentionPanel.value && filteredItems.value.length > 0) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      selectedMentionIndex.value = (selectedMentionIndex.value + 1) % filteredItems.value.length;
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      selectedMentionIndex.value = (selectedMentionIndex.value - 1 + filteredItems.value.length) % filteredItems.value.length;
+      return;
+    }
+    if (e.key === 'Enter' || e.key === 'Tab') {
+      e.preventDefault();
+      selectMention(filteredItems.value[selectedMentionIndex.value]);
+      return;
+    }
+    if (e.key === 'Escape') {
+      showMentionPanel.value = false;
+      return;
+    }
+  }
+
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    handleSend();
+  }
+};
+
+/**
+ * 格式化文件大小
+ */
+const formatFileSize = (bytes: number): string => {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+};
+
+/**
+ * 文件上传前的校验
+ */
+const beforeUpload = (file: File): boolean => {
+  if (file.size > MAX_FILE_SIZE) {
+    ElMessage.error(t('chat.file_size_exceeded', { name: file.name }));
+    return false;
+  }
+  return true;
+};
+
+/**
+ * 处理文件选择
+ */
+const handleFileChange = (file: UploadFile) => {
+  if (!file.raw) return;
+
+  // 检查文件大小
+  if (file.raw.size > MAX_FILE_SIZE) {
+    ElMessage.error(t('chat.file_size_exceeded', { name: file.name }));
+    return;
+  }
+
+  // 添加到上传列表
+  uploadedFiles.value.push({
+    name: file.name,
+    size: file.raw.size,
+    file: file.raw
+  });
+};
+
+/**
+ * 移除文件
+ */
+const removeFile = (index: number) => {
+  uploadedFiles.value.splice(index, 1);
+};
+
+/**
+ * 发送消息
+ */
+const handleSend = async () => {
+  if (!inputMessage.value.trim() && uploadedFiles.value.length === 0) return;
+
+  let documents: DocumentInfo[] = [];
+
+  // 如果有文件，先上传
+  if (uploadedFiles.value.length > 0) {
+    uploading.value = true;
+    try {
+      const files = uploadedFiles.value.map(item => item.file);
+      const result = await uploadApi.uploadFiles(files);
+
+      if (result.success && result.data) {
+        // 直接使用返回的 DocumentInfo 数组
+        documents = result.data;
+      } else {
+        ElMessage.error(t('chat.upload_failed') + ': ' + (result.message || t('common.error')));
+        uploading.value = false;
+        return;
+      }
+    } catch (error) {
+      console.error('[InputArea] 文件上传失败:', error);
+      ElMessage.error(t('chat.upload_failed') + ': ' + (error instanceof Error ? error.message : String(error)));
+      uploading.value = false;
+      return;
+    } finally {
+      uploading.value = false;
+    }
+  }
+
+  // 发送消息
+  emit('send', inputMessage.value, documents, selectedMention.value || undefined);
+
+  // 清空输入框和文件列表，保留 mention（和 desktop 一致）
+  inputMessage.value = '';
+  uploadedFiles.value = [];
+  // selectedMention.value = null; // 不清除 mention，保持选中状态
 };
 
 const handleTerminate = () => {
@@ -89,10 +423,169 @@ const handleTerminate = () => {
   gap: 12px;
   flex-direction: column;
   background-color: var(--el-bg-color);
+  position: relative;
 }
 
 .error-banner {
   margin-bottom: 8px;
+}
+
+.mention-tag-wrapper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.mention-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  border: 1px solid;
+  font-weight: 500;
+}
+
+.mention-tag--agent {
+  background-color: rgba(99, 102, 241, 0.1);
+  color: #6366f1;
+  border-color: rgba(99, 102, 241, 0.2);
+}
+
+.mention-tag--group {
+  background-color: rgba(16, 185, 129, 0.1);
+  color: #10b981;
+  border-color: rgba(16, 185, 129, 0.2);
+}
+
+.mention-tag__icon {
+  font-size: 14px;
+}
+
+.mention-tag__close {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  color: inherit;
+  opacity: 0.7;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  transition: opacity 0.2s;
+}
+
+.mention-tag__close:hover {
+  opacity: 1;
+}
+
+.uploaded-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+  background-color: var(--el-fill-color-lighter);
+  border-radius: 8px;
+}
+
+.file-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.file-size {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  margin-left: 4px;
+}
+
+.mention-panel {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 20px;
+  width: 288px;
+  max-height: 260px;
+  overflow-y: auto;
+  background-color: #1a1a2e;
+  border: 1px solid #2d2d44;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  z-index: 50;
+}
+
+.mention-empty {
+  padding: 12px 16px;
+  color: #6b6b8a;
+  font-size: 13px;
+}
+
+.mention-list {
+  padding: 6px 0;
+}
+
+.mention-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.mention-item:hover,
+.mention-item--active {
+  background-color: rgba(99, 102, 241, 0.15);
+}
+
+.mention-item__icon {
+  font-size: 18px;
+  color: #818cf8;
+  flex-shrink: 0;
+}
+
+.mention-item__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.mention-item__name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #e2e2f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mention-item__desc {
+  font-size: 11px;
+  color: #6b6b8a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mention-type-badge {
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.mention-type-badge--agent {
+  background-color: rgba(99, 102, 241, 0.15);
+  color: #818cf8;
+}
+
+.mention-type-badge--group {
+  background-color: rgba(16, 185, 129, 0.15);
+  color: #34d399;
 }
 
 .chat-input :deep(.el-textarea__inner) {
@@ -138,19 +631,6 @@ const handleTerminate = () => {
   justify-content: flex-end;
 }
 
-.new-conversation-btn {
-  height: 48px;
-  border-radius: 8px;
-  font-size: 15px;
-  padding: 0 24px;
-  transition: all 0.3s ease;
-}
-
-.new-conversation-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-}
-
 .send-btn {
   height: 48px;
   border-radius: 8px;
@@ -167,5 +647,18 @@ const handleTerminate = () => {
 
 .send-btn:active:not(:disabled) {
   transform: translateY(0);
+}
+
+.upload-btn {
+  height: 48px;
+  border-radius: 8px;
+  font-size: 15px;
+  padding: 0 24px;
+  transition: all 0.3s ease;
+}
+
+.upload-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 </style>

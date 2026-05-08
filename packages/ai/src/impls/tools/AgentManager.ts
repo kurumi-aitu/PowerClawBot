@@ -1,7 +1,7 @@
 import { Agent } from "./Agent.js";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { IAgent, IAgentManager, ILogger, ISkillManager, IToolsManager, loggerId, PowerClawConfig, powerClawConfigId, skillManagerId, toolsManagerId, AgentGroup } from "@xyxandwxx/common";
+import { IAgent, IAgentManager, ILogger, ISkillManager, IToolsManager, loggerId, IPowerClawConfig, powerClawConfigId, skillManagerId, toolsManagerId, AgentGroup } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 
 export class AgentManager implements IAgentManager {
@@ -23,17 +23,7 @@ export class AgentManager implements IAgentManager {
      * 配置
      */
     @autoWired(powerClawConfigId)
-    private config : PowerClawConfig | undefined;
-    /**
-     * 技能管理器
-     */
-    @autoWired(skillManagerId)
-    private skillManager: ISkillManager | undefined;
-    /**
-     * 工具管理器
-     */
-    @autoWired(toolsManagerId)
-    private toolsManager: IToolsManager | undefined;
+    private config : IPowerClawConfig | undefined;
     /**
      * 日志记录器
      */
@@ -44,6 +34,75 @@ export class AgentManager implements IAgentManager {
      */
     private operationLock: Promise<void> = Promise.resolve();
 
+
+    /**
+     * 复制默认智能体到目标目录
+     * @param targetDir 目标目录
+     */
+    private async copyDefaultAgents(targetDir: string): Promise<void> {
+        // 默认智能体目录位于 ai 包的 default_agents 目录
+        const defaultAgentsDir = path.join(__dirname, '..', '..', 'default_agents');
+
+        try {
+            // 检查默认智能体目录是否存在
+            const defaultDirExists = await fs.access(defaultAgentsDir).then(() => true).catch(() => false);
+            if (!defaultDirExists) {
+                this.logger?.warn(`默认智能体目录不存在: ${defaultAgentsDir}`);
+                return;
+            }
+
+            this.logger?.info(`开始复制默认智能体从 ${defaultAgentsDir} 到 ${targetDir}`);
+
+            // 读取默认智能体目录
+            const entries = await fs.readdir(defaultAgentsDir, { withFileTypes: true });
+            const defaultAgentDirs = entries.filter(entry => entry.isDirectory());
+
+            // 复制每个默认智能体
+            for (const agentDir of defaultAgentDirs) {
+                const sourcePath = path.join(defaultAgentsDir, agentDir.name);
+                const destPath = path.join(targetDir, agentDir.name);
+
+                try {
+                    // 递归复制目录
+                    await this.copyDirectory(sourcePath, destPath);
+                    this.logger?.info(`已复制默认智能体: ${agentDir.name}`);
+                } catch (error) {
+                    this.logger?.error(`复制默认智能体 ${agentDir.name} 失败: ${error}`);
+                }
+            }
+
+            this.logger?.info(`默认智能体复制完成，共复制 ${defaultAgentDirs.length} 个智能体`);
+        } catch (error) {
+            this.logger?.error(`复制默认智能体时出错: ${error}`);
+        }
+    }
+
+    /**
+     * 递归复制目录
+     * @param src 源目录
+     * @param dest 目标目录
+     */
+    private async copyDirectory(src: string, dest: string): Promise<void> {
+        // 创建目标目录
+        await fs.mkdir(dest, { recursive: true });
+
+        // 读取源目录内容
+        const entries = await fs.readdir(src, { withFileTypes: true });
+
+        // 复制每个文件/目录
+        for (const entry of entries) {
+            const srcPath = path.join(src, entry.name);
+            const destPath = path.join(dest, entry.name);
+
+            if (entry.isDirectory()) {
+                // 递归复制子目录
+                await this.copyDirectory(srcPath, destPath);
+            } else {
+                // 复制文件
+                await fs.copyFile(srcPath, destPath);
+            }
+        }
+    }
 
     async loadAgentsToMemory(): Promise<void> {
         const agentsDir = path.join(this.config!.rootDir, 'agents');
@@ -59,6 +118,14 @@ export class AgentManager implements IAgentManager {
             // 读取代理目录下的所有子目录
             const entries = await fs.readdir(agentsDir, { withFileTypes: true });
             const agentDirs = entries.filter(entry => entry.isDirectory());
+
+            // 如果目录为空，复制默认智能体
+            if (agentDirs.length === 0) {
+                await this.copyDefaultAgents(agentsDir);
+                // 重新读取目录
+                const newEntries = await fs.readdir(agentsDir, { withFileTypes: true });
+                agentDirs.push(...newEntries.filter(entry => entry.isDirectory()));
+            }
 
             // 加载每个代理
             for (const agentDir of agentDirs) {
@@ -373,8 +440,10 @@ export class AgentManager implements IAgentManager {
     /**
      * 创建智能体组
      * @param name 组名称
+     * @param describe 组描述
+     * @param entryAgent 入口智能体名称
      */
-    async createGroup(name: string): Promise<AgentGroup> {
+    async createGroup(name: string, describe?: string, entryAgent?: string): Promise<AgentGroup> {
         return this.withLock(async () => {
             // 检查组是否已存在
             if (this.groups.some(g => g.name === name)) {
@@ -383,7 +452,9 @@ export class AgentManager implements IAgentManager {
 
             const group: AgentGroup = {
                 name,
-                members: []
+                members: [],
+                describe,
+                entryAgent: entryAgent || ''
             };
 
             this.groups.push(group);
@@ -434,6 +505,40 @@ export class AgentManager implements IAgentManager {
             await this.saveGroups();
 
             this.logger?.info(`Group renamed: ${oldName} -> ${newName}`);
+            return group;
+        });
+    }
+
+    /**
+     * 更新智能体组信息
+     * @param name 组名称
+     * @param updates 更新的字段
+     */
+    async updateGroup(name: string, updates: Partial<Pick<AgentGroup, 'name' | 'describe' | 'entryAgent'>>): Promise<AgentGroup> {
+        return this.withLock(async () => {
+            const group = this.groups.find(g => g.name === name);
+            if (!group) {
+                throw new Error(`Group not found: ${name}`);
+            }
+
+            // 检查新名称是否已被使用
+            if (updates.name && updates.name !== name && this.groups.some(g => g.name === updates.name)) {
+                throw new Error(`组 ${updates.name} 已存在`);
+            }
+
+            if (updates.name) {
+                group.name = updates.name;
+            }
+            if (updates.describe !== undefined) {
+                group.describe = updates.describe;
+            }
+            if (updates.entryAgent !== undefined) {
+                group.entryAgent = updates.entryAgent;
+            }
+
+            await this.saveGroups();
+
+            this.logger?.info(`Group updated: ${name}`);
             return group;
         });
     }
@@ -508,6 +613,36 @@ export class AgentManager implements IAgentManager {
         }
 
         return [...group.members];
+    }
+
+    /**
+     * 从目录添加智能体
+     * @param dir 智能体目录
+     */
+    async addByDir(dir: string): Promise<void> {
+        return this.withLock(async () => {
+            // 读取智能体名称（目录名）
+            const agentName = path.basename(dir);
+
+            // 检查是否存在同名智能体
+            const existingAgent = this.agents.find(a => a.name === agentName);
+            if (existingAgent) {
+                throw new Error(`智能体 ${agentName} 已存在`);
+            }
+
+            // 目标目录
+            const agentsDir = path.join(this.config!.rootDir, 'agents');
+            const targetDir = path.join(agentsDir, agentName);
+
+            // 复制目录
+            await this.copyDirectory(dir, targetDir);
+
+            // 加载智能体到内存
+            const agent = await Agent.loadAgent(targetDir);
+            this.agents.push(agent);
+
+            this.logger?.info(`Agent added from directory: ${agentName}`);
+        });
     }
 
 }

@@ -1,18 +1,25 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { agentRuntimeId, IAgent, IAgentRuntime, ILogger, IMessageChannel, IWorkflowPromptContextManager, loggerId, MessageSession, PowerClawConfig, powerClawConfigId, workflowPromptContextManagerId } from "@xyxandwxx/common";
+import { agentRuntimeId, IAgentRuntime, ILogger, IMessageChannel, IWorkflowPromptContextManager, loggerId, messageMiddlewareId, MessageSession, IPowerClawConfig, powerClawConfigId, workflowPromptContextManagerId, UserMessage, RunAgentType } from "@xyxandwxx/common";
 import { staticModelInfos } from "@xyxandwxx/common";
 import * as readline from "readline";
 import chalk from "chalk";
 import { marked } from "marked";
 import { markedTerminal } from "marked-terminal";
+import { MessageOrientedMiddleware } from "@xyxandwxx/execute";
+import { v4 as uuidv4 } from 'uuid';
 
 
 export class ConsoleMessageChannel implements IMessageChannel {
     /**
+     * 消息通道唯一标识
+     */
+    id: string;
+
+    /**
      * 配置文件
      */
     @autoWired(powerClawConfigId)
-    private config : PowerClawConfig | undefined;
+    private config : IPowerClawConfig | undefined;
 
     /**
      * 消息引擎上下文
@@ -25,6 +32,11 @@ export class ConsoleMessageChannel implements IMessageChannel {
      */
     @autoWired(loggerId)
     private logger : ILogger | undefined;
+    /**
+     * 消息引擎中间件
+     */
+    @autoWired(messageMiddlewareId)     
+    private messageOrientedMiddleware : MessageOrientedMiddleware | undefined;
 
     /**
      * markdown 渲染器
@@ -40,6 +52,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
     private agentMessageBuffers: Map<string, string> = new Map();
 
     constructor() {
+        this.id = uuidv4();
         // 配置 marked 使用终端渲染器
         this.markdownRenderer = marked;
         this.markdownRenderer.use(markedTerminal({
@@ -49,13 +62,13 @@ export class ConsoleMessageChannel implements IMessageChannel {
         }) as any);
         this.sessionId = Date.now().toString();
     }
-    toolCallBefore(agent: IAgent, toolName: string, args: string): Promise<void> {
+    toolCallBefore(agentName: string, toolName: string, args: string): Promise<void> {
         throw new Error("Method not implemented.");
     }
-    toolCallSuccess(agent: IAgent, toolName: string, result: string): Promise<void> {
+    toolCallSuccess(agentName: string, toolName: string, result: string): Promise<void> {
         throw new Error("Method not implemented.");
     }
-    toolCallFailed(agent: IAgent, toolName: string, error: string): Promise<void> {
+    toolCallFailed(agentName: string, toolName: string, error: string): Promise<void> {
         throw new Error("Method not implemented.");
     }
     
@@ -109,8 +122,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
     /**
      * ai 一次回答结束
      */
-    public async onceDone(agent : IAgent): Promise<void> {
-        const agentName = agent.name;
+    public async onceDone(agentName : string): Promise<void> {
         const messageBuffer = this.agentMessageBuffers.get(agentName);
 
         if (messageBuffer && messageBuffer.trim()) {
@@ -131,26 +143,59 @@ export class ConsoleMessageChannel implements IMessageChannel {
     /**
      * 发送一条用户消息
      * @param message 用户消息内容
-     * @param agent 智能体
+     * @param agentName 智能体名称
      */
-    public async userMessage(from: 'user' | 'agent', message: string, agent : IAgent, fromAgent? : IAgent): Promise<void> {
+    public async userMessage(message: UserMessage): Promise<void> {
         // 输出用户消息提示符和内容
         process.stdout.write(chalk.blue('\n[用户] '));
-        process.stdout.write(message);
+        process.stdout.write(message.content);
         process.stdout.write('\n\n');
 
         // 输出agent标识，表示agent开始回复
-        process.stdout.write(chalk.magenta(`[${agent.name}] `));
+        process.stdout.write(chalk.magenta(`[${message.agent}] `));
+    }
+
+    /**
+     * 发送一条智能体间消息
+     * @param message 消息内容
+     * @param fromAgent 来源智能体名称
+     * @param toAgent 目标智能体名称
+     * @param agent 当前处理智能体
+     */
+    public async askAgentMessage(message: string, fromAgent: string, toAgent: string): Promise<void> {
+        process.stdout.write(chalk.cyan(`\n[${fromAgent} -> ${toAgent}] `));
+        process.stdout.write(message);
+        process.stdout.write('\n\n');
+    }
+
+    /**
+     * 发送一条智能体询问用户的消息
+     * @param message 消息内容
+     * @param agentName 智能体名称
+     */
+    public async askUserMessage(message: string, agentName: string): Promise<void> {
+        process.stdout.write(chalk.yellow(`\n[${agentName} 询问用户] `));
+        process.stdout.write(message);
+        process.stdout.write('\n\n');
+    }
+
+    /**
+     * 发送一条用户回答智能体的消息
+     * @param agentName 智能体名称
+     * @param userAnswer 用户回答内容
+     */
+    public async userAnswer(agentName: string, userAnswer: string): Promise<void> {
+        process.stdout.write(chalk.green(`\n[用户回答 -> ${agentName}] `));
+        process.stdout.write(userAnswer);
+        process.stdout.write('\n\n');
     }
 
     /**
      * 发送一条助手消息（流式）
      * @param content 消息内容（markdown 格式）
-     * @param agent 智能体
+     * @param agentName 智能体名称
      */
-    public async assistantMessage(content: string, agent : IAgent): Promise<void> {
-        const agentName = agent.name;
-
+    public async assistantMessage(content: string, agentName : string): Promise<void> {
         // 获取或初始化该 agent 的消息缓存
         const currentBuffer = this.agentMessageBuffers.get(agentName) || "";
 
@@ -198,7 +243,10 @@ export class ConsoleMessageChannel implements IMessageChannel {
         const session : MessageSession = {
             sessionId: this.sessionId,
             newMessage: message,
-            agentName: 'main',
+            runAgent: {
+                name: 'main',
+                type: RunAgentType.Agent,
+            },
             documents: [],
             from: "consoleChannel",
             messageId: message,
@@ -206,7 +254,7 @@ export class ConsoleMessageChannel implements IMessageChannel {
 
         this.logger?.debug(`[ConsoleMessageChannel] 创建会话对象成功，准备调用消息引擎`);
         try {
-            await this.agentRuntime?.run(session, this);
+            await this.agentRuntime?.run(session);
             this.logger?.debug(`[ConsoleMessageChannel] 消息处理完成`);
         } catch (error) {
             this.logger?.debug(`[ConsoleMessageChannel] 消息处理出错: ${error}`);

@@ -1,7 +1,7 @@
 import { IAgent, ILogger, ISkillManager, loggerId } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { ISkill, PowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
+import { ISkill, IPowerClawConfig, powerClawConfigId } from "@xyxandwxx/common";
 import { autoWired } from "@xyxandwxx/autofac";
 import { Skill } from "./Skill.js";
 
@@ -21,7 +21,7 @@ export class SkillManager implements ISkillManager {
      * 配置项
      */
     @autoWired(powerClawConfigId)
-    private config: PowerClawConfig | undefined;
+    private config: IPowerClawConfig | undefined;
 
     /**
      * 日志记录器
@@ -124,6 +124,9 @@ export class SkillManager implements ISkillManager {
             const skillContent = this.generateSkillContent(skill);
             const skillMdPath = path.join(skillDir, 'SKILL.md');
             await fs.writeFile(skillMdPath, skillContent, 'utf-8');
+            skill.rootDir = skillDir;
+            // 创建技能
+            skill = await Skill.create(skillDir);
             // 添加到内存
             this.skills.push(skill);
             this.logger?.info(`Skill created: ${skill.name}`);
@@ -213,7 +216,7 @@ ${skill.prompt}`;
      * 修改技能状态
      * @param skillName 技能名称
      * @param isEnabled 是否启用
-     * @returns 
+     * @returns
      */
     private modifyState(skillName : string, isEnabled : boolean) : Promise<void> {
         return this.withLock(async () => {
@@ -223,12 +226,21 @@ ${skill.prompt}`;
                 throw new Error(`Skill not found: ${skillName}`);
             }
 
-            // 设置为禁用状态
+            // 设置技能状态
             skill.isEnabled = isEnabled;
 
-            // 添加到内存缓存的禁用列表（去重）
-            if (!this.disabledSkills.includes(skillName)) {
-                this.disabledSkills.push(skillName);
+            // 更新内存缓存的禁用列表
+            if (isEnabled) {
+                // 启用：从禁用列表中移除
+                const index = this.disabledSkills.indexOf(skillName);
+                if (index > -1) {
+                    this.disabledSkills.splice(index, 1);
+                }
+            } else {
+                // 禁用：添加到禁用列表（去重）
+                if (!this.disabledSkills.includes(skillName)) {
+                    this.disabledSkills.push(skillName);
+                }
             }
 
             // 更新配置文件
@@ -242,7 +254,7 @@ ${skill.prompt}`;
 
             // 写回文件
             await fs.writeFile(skillsJsonPath, JSON.stringify(skillsConfig, null, 2), 'utf8');
-            this.logger?.info(`Skill ${skillName} 已被禁用并更新配置文件`);
+            this.logger?.info(`Skill ${skillName} 已被${isEnabled ? '启用' : '禁用'}并更新配置文件`);
         });
     }
 
@@ -293,6 +305,69 @@ ${skill.prompt}`;
             return await operation();
         } finally {
             resolveLock!();
+        }
+    }
+
+    /**
+     * 从目录添加技能
+     * @param dir 技能目录
+     */
+    async addByDir(dir: string): Promise<void> {
+        return this.withLock(async () => {
+            // 读取技能名称（目录名）
+            const skillName = path.basename(dir);
+            this.logger?.info(`[SkillManager] addByDir called with dir: ${dir}, skillName: ${skillName}`);
+
+            // 检查是否存在同名技能
+            const existingSkill = this.skills.find(s => s.name === skillName);
+            if (existingSkill) {
+                this.logger?.warn(`[SkillManager] Skill already exists: ${skillName}`);
+                throw new Error(`技能 ${skillName} 已存在`);
+            }
+
+            // 目标目录
+            const skillsDir = path.join(this.config!.rootDir, 'skills');
+            const targetDir = path.join(skillsDir, skillName);
+            this.logger?.info(`[SkillManager] Copying from ${dir} to ${targetDir}`);
+
+            // 复制目录
+            await this.copyDirectory(dir, targetDir);
+            this.logger?.info(`[SkillManager] Copy completed to ${targetDir}`);
+
+            // 加载技能到内存
+            const skill = await Skill.create(targetDir);
+            this.logger?.info(`[SkillManager] Skill created from dir, name: ${skill.name}, describe: ${skill.describe}`);
+
+            this.skills.push(skill);
+
+            this.logger?.info(`[SkillManager] Skill added from directory: ${skillName} (actual name: ${skill.name})`);
+        });
+    }
+
+    /**
+     * 递归复制目录
+     * @param src 源目录
+     * @param dest 目标目录
+     */
+    private async copyDirectory(src: string, dest: string): Promise<void> {
+        // 创建目标目录
+        await fs.mkdir(dest, { recursive: true });
+
+        // 读取源目录内容
+        const entries = await fs.readdir(src, { withFileTypes: true });
+
+        // 复制每个文件/目录
+        for (const entry of entries) {
+            const srcPath = path.join(src, entry.name);
+            const destPath = path.join(dest, entry.name);
+
+            if (entry.isDirectory()) {
+                // 递归复制子目录
+                await this.copyDirectory(srcPath, destPath);
+            } else {
+                // 复制文件
+                await fs.copyFile(srcPath, destPath);
+            }
         }
     }
 }

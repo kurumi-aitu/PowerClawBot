@@ -11,12 +11,21 @@ export class WebTransportServer extends ITransport {
     private ws : WebSocket;
 
     /**
+     * 关闭事件
+     * 当param transport 传输通道实例
+     */
+    public onCloseEvent? : (transport: WebTransportServer) => void;
+
+    /**
      * 构造函数
      */
     constructor(name : string, ws : WebSocket) {
         super(name);
         this.ws = ws;
-        this.showLog = true;
+        this.showLog = false;
+        this.ws.onclose = () => {
+            this.onCloseEvent?.(this);
+        };
     }
 
     /**
@@ -43,5 +52,12 @@ export class WebTransportServer extends ITransport {
     protected onDisposed(): Promise<void> {
         this.ws.close();
         return Promise.resolve();
+    }
+
+    /**
+     * 关闭连接
+     */
+    public close(code?: number, reason?: string) {
+        this.ws.close(code, reason);
     }
 }

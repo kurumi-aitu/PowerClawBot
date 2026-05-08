@@ -2,18 +2,28 @@
   <div class="tools-container">
     <div class="tools-header">
       <h3>{{ t('tools.list') }}</h3>
-      <!-- 搜索框 -->
-      <el-input
-        v-model="searchQuery"
-        placeholder="搜索工具（名称、描述）"
-        clearable
-        class="search-input"
-        style="width: 300px"
-      >
-        <template #prefix>
-          <el-icon><Search /></el-icon>
-        </template>
-      </el-input>
+      <div class="header-actions">
+        <el-button type="primary" @click="addMCPDialogVisible = true">
+          <el-icon><Plus /></el-icon>
+          添加MCP服务
+        </el-button>
+        <el-button @click="manageMCPDialogVisible = true">
+          <el-icon><Setting /></el-icon>
+          管理MCP服务
+        </el-button>
+        <!-- 搜索框 -->
+        <el-input
+          v-model="searchQuery"
+          placeholder="搜索工具（名称、描述）"
+          clearable
+          class="search-input"
+          style="width: 300px"
+        >
+          <template #prefix>
+            <el-icon><Search /></el-icon>
+          </template>
+        </el-input>
+      </div>
     </div>
 
     <el-scrollbar class="tools-content">
@@ -25,9 +35,24 @@
           :class="{ 'is-disabled': tool.isEnabled === false }"
           shadow="hover"
         >
+          <!-- 右上角类型标签 -->
+          <el-tag
+            v-if="tool.toolLibrary"
+            class="type-tag"
+            :type="tool.toolLibrary.toolsLibraryType === 'system' ? 'success' : 'warning'"
+            size="small"
+            :title="getLibraryTooltip(tool.toolLibrary)"
+          >
+            {{ tool.toolLibrary.toolsLibraryType === 'system' ? 'SYSTEM' : 'MCP' }}
+          </el-tag>
+
           <div class="card-header">
             <div class="card-info">
-              <div class="card-icon">
+              <div
+                class="card-icon"
+                :class="getToolIconClass(tool.toolLibrary)"
+                :title="tool.toolLibrary ? getLibraryTooltip(tool.toolLibrary) : ''"
+              >
                 <el-icon><Tools /></el-icon>
               </div>
               <div class="card-text">
@@ -69,6 +94,18 @@
       v-model="testDialogVisible"
       :tool="selectedTool"
     />
+
+    <!-- 添加MCP服务对话框 -->
+    <AddMCPDialog
+      v-model="addMCPDialogVisible"
+      @success="handleMCPSuccess"
+    />
+
+    <!-- 管理MCP服务对话框 -->
+    <ManageMCPDialog
+      v-model="manageMCPDialogVisible"
+      @success="handleMCPSuccess"
+    />
   </div>
 </template>
 
@@ -76,10 +113,12 @@
 import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
-import { Tools, VideoPlay } from '@element-plus/icons-vue';
-import { toolsApi } from '../../api/tools.js';
+import { Tools, VideoPlay, Plus, Setting } from '@element-plus/icons-vue';
+import { toolsApi } from '../../api/index.js';
 import type { ITools } from '@xyxandwxx/common';
 import TestToolDialog from './components/TestToolDialog.vue';
+import AddMCPDialog from './components/AddMCPDialog.vue';
+import ManageMCPDialog from './components/ManageMCPDialog.vue';
 
 const { t } = useI18n();
 const tools = ref<ITools[]>([]);
@@ -88,6 +127,8 @@ const selectedTool = ref<ITools | undefined>();
 const searchQuery = ref('');
 const currentPage = ref(1);
 const pageSize = ref(12);
+const addMCPDialogVisible = ref(false);
+const manageMCPDialogVisible = ref(false);
 
 onMounted(async () => {
   await loadTools();
@@ -139,6 +180,33 @@ const testTool = (tool: ITools) => {
   selectedTool.value = tool;
   testDialogVisible.value = true;
 };
+
+const getToolIconClass = (library: any) => {
+  // 根据工具库类型返回图标样式类
+  if (!library) {
+    return 'icon-default';
+  }
+  if (library.toolsLibraryType === 'system') {
+    return 'icon-system'; // 系统工具 - 绿色
+  }
+  return 'icon-mcp'; // MCP工具 - 橙色
+};
+
+const getLibraryTooltip = (library: any) => {
+  // 返回工具库的提示信息
+  if (!library) {
+    return '';
+  }
+  if (library.toolsLibraryType === 'system') {
+    return `系统工具库: ${library.name}`;
+  }
+  return `MCP工具库: ${library.name || '未知'}`;
+};
+
+const handleMCPSuccess = async () => {
+  // MCP服务添加/编辑/删除成功后，重新加载工具列表
+  await loadTools();
+};
 </script>
 
 <style scoped>
@@ -162,6 +230,12 @@ const testTool = (tool: ITools) => {
   font-weight: 600;
 }
 
+.header-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
 .tools-content {
   flex: 1;
   overflow-y: auto;
@@ -174,8 +248,17 @@ const testTool = (tool: ITools) => {
 }
 
 .tool-card {
+  position: relative;
   transition: all 0.3s ease;
   border: 2px solid transparent;
+}
+
+.type-tag {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  font-weight: 600;
 }
 
 .tool-card:hover {
@@ -207,8 +290,20 @@ const testTool = (tool: ITools) => {
 
 .card-icon {
   font-size: 24px;
-  color: var(--el-color-success);
   flex-shrink: 0;
+  cursor: help;
+}
+
+.card-icon.icon-system {
+  color: var(--el-color-success);
+}
+
+.card-icon.icon-mcp {
+  color: var(--el-color-warning);
+}
+
+.card-icon.icon-default {
+  color: var(--el-text-color-secondary);
 }
 
 .card-text {

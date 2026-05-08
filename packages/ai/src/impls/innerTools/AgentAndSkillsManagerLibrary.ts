@@ -1,39 +1,14 @@
-
-import { standaloneService } from "@xyxandwxx/autofac";
-import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext, ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager, IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger } from "@xyxandwxx/common";
+import { ITools, IToolsLibrary, IToolsManager, IParamInfo, IAgentBuildMessageContext,
+    ISkillManager, IAgentManager, agentRuntimeId, IAgentRuntime, IKnowledgeManager,
+    IKnowledgeMate, IAgent, ISkill, UserMessage, ILogger, ToolCallContext,
+    fakeAgentToAsk, WorkflowAction, 
+    IAgentMemorySystem,
+    ToolsLibraryType,
+    } from "@xyxandwxx/common";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { fakeAgentToAsk, regenerateQueries } from "../utils/index.js";
-
-
-/**
- * 代理和技能管理工具
- */
-class AgentAndSkillsTool implements ITools {
-    public name: string;
-    public describe: string;
-    public params: IParamInfo[];
-    public toolLibrary: IToolsLibrary;
-    private handler: (context: IAgentBuildMessageContext, args: Map<string, any>) => Promise<any>;
-
-    constructor(
-        name: string,
-        describe: string,
-        params: IParamInfo[],
-        toolLibrary: IToolsLibrary,
-        handler: (context: IAgentBuildMessageContext, args: Map<string, any>) => Promise<any>
-    ) {
-        this.name = name;
-        this.describe = describe;
-        this.params = params;
-        this.toolLibrary = toolLibrary;
-        this.handler = handler;
-    }
-
-    async execute(context: IAgentBuildMessageContext, args: Map<string, any>): Promise<any> {
-        return this.handler(context, args);
-    }
-}
+import { regenerateQueries } from "../utils/index.js";
+import { SimpleTool } from './datastructs/index.js';
 
 export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
     /**
@@ -74,10 +49,6 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
      */
     public loadSkillScript: ITools;
 
-    /**
-     * 特殊工具：加载智能体记忆缓存索引文件
-     */
-    public loadAgentMemory: ITools;
 
     /**
      * 特殊工具：加载智能体知识库
@@ -85,34 +56,58 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
     public loadAgentKnowledge: ITools;
 
     /**
-     * 特殊工具：保存智能体记忆缓存
+     * 保存用户偏好记忆
      */
-    public saveToMemory: ITools;
+    public saveUserPreferenceMemory : ITools;
 
     /**
-     * 特殊工具：加载智能体记忆缓存索引
+     * 保存到笔记
      */
-    public loadMemoryIndex : ITools;
+    public saveNoteBook : ITools;
+
+    /**
+     * 读取笔记
+     */
+    public readNoteBook : ITools;
+
+    /**
+     * 读取当前智能体临时笔记索引内容
+     */
+    public readNodeBookIndexContent : ITools;
+    /**
+     * 读取用户长期记忆
+     */
+    public readFactMemory : ITools;
+    /**
+     * 保存用户长期记忆
+     */
+    public saveFactMemory : ITools;
+
 
     constructor(
         private skillManager: ISkillManager,
         private agentManager: IAgentManager,
         private knowledgeManager: IKnowledgeManager,
         private toolsManager: IToolsManager,
-        private logger : ILogger
+        private logger : ILogger,
+        private agentMemorySystem : IAgentMemorySystem
     ) {
         const specialTools = this.initializeSpecialTools();
         this.runAgent = specialTools.runAgent;
         this.loadSkill = specialTools.loadSkill;
         this.loadSkillResource = specialTools.loadSkillResource;
         this.loadSkillScript = specialTools.loadSkillScript;
-        this.loadAgentMemory = specialTools.loadAgentMemory;
         this.loadAgentKnowledge = specialTools.loadAgentKnowledge;
-        this.saveToMemory = specialTools.saveToMemory;
-        this.loadMemoryIndex = specialTools.loadMemoryIndex;
+        this.saveUserPreferenceMemory = specialTools.saveUserPreferenceMemory;
+        this.saveNoteBook = specialTools.saveNoteBook;
+        this.readNoteBook = specialTools.readNoteBook;
+        this.readNodeBookIndexContent = specialTools.readNodeBookIndexContent;
         this.unloadSkill = specialTools.unloadSkill;
+        this.readFactMemory = specialTools.readFactMemory;
+        this.saveFactMemory = specialTools.saveFactMemory;
         this.tools = this.initializeTools();
     }
+    toolsLibraryType: ToolsLibraryType = ToolsLibraryType.system;
 
     /**
      * 初始化特殊工具
@@ -120,7 +115,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
     private initializeSpecialTools() {
         return {
             // 运行代理工具
-            runAgent: new AgentAndSkillsTool(
+            runAgent: new SimpleTool(
                 "runAgent",
                 "根据智能体名称运行智能体代理，指定一个智能体代理来完成指定任务，返回智能体的回复",
                 [
@@ -128,111 +123,254 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     { name: "message", type: "string", description: "需要智能体执行的任务描述，要包含任务的所有必要信息", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const agentName = args.get("agentName");
-                    
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const agentName = args["agentName"];
+                    const message = args["message"];
+
                     const agent = await this.agentManager.getAgent(agentName);
                     if (!agent) {
                         throw new Error(`智能体 ${agentName} 不存在`);
                     }
-
-                    const agentContext = await context.workflowPromptContext?.loadAgentContext(agentName);
-                    if (!agentContext) {
-                        throw new Error(`智能体 ${agentName} 上下文不存在`);
-                    }
-                    return (await standaloneService.get<IAgentRuntime>(agentRuntimeId).runAgent(agentContext, args.get("message") as string, context.agent)).content;
+                    await context.context.workflowPromptContext?.pushAgentActionStack(WorkflowAction.runAgent, {
+                        agent: agentName,
+                        functionCallId: context.toolCallId,
+                        fromAgent: context.context.agent!.name,
+                        message,
+                        fromStackIndex: context.context.currentRunStackIndex
+                    });
+                    return true;
                 }
             ),
 
+
+
             // 加载技能工具
-            loadSkill: new AgentAndSkillsTool(
+            loadSkill: new SimpleTool(
                 "loadSkill",
                 "根据技能名称加载技能到当前上下文，使技能可用",
                 [
                     { name: "skillName", type: "string", description: "要加载的技能名称", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const skillName = args.get("skillName");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const skillName = args["skillName"];
                     // 从技能管理器获取技能
                     const skill = await this.skillManager.getSkill(skillName);
                     if (!skill) {
-                        context.skillUsage?.addFail(skillName);
+                        context.context.skillUsage?.addFail(skillName);
                         throw new Error(`技能不存在: ${skillName}`);
                     }
-                    context.skillUsage?.addSuccess(skillName);
+                    context.context.skillUsage?.addSuccess(skillName);
                     // 加载技能到上下文
-                    context.skill = skill;
+                    context.context.skill = skill;
                     return { success: true, message: `技能加载成功: ${skillName}` };
                 }
             ),
-            unloadSkill : new AgentAndSkillsTool(
+            unloadSkill : new SimpleTool(
                 "unloadSkill",
                 "卸载当前上下文中的技能，使技能不可用",
                 [],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    if (!context.skill) {
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    if (!context.context.skill) {
                         return { success: true, message: "当前上下文中没有加载技能" };
                     }
-                    context.skill = undefined;
+                    context.context.skill = undefined;
                     return { success: true, message: "技能卸载成功" };
                 }
             ),
             // 加载技能资源工具
-            loadSkillResource: new AgentAndSkillsTool(
+            loadSkillResource: new SimpleTool(
                 "loadSkillResource",
                 "加载当前技能的资源文件内容",
                 [
                     { name: "resourcePath", type: "string", description: "资源文件的相对路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const resourcePath = args.get("resourcePath");
-                    if (!context.skill) {
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const resourcePath = args["resourcePath"];
+                    if (!context.context.skill) {
                         throw new Error("当前上下文中没有加载技能");
                     }
 
                     // 调用技能的 loadResource 方法
-                    const content = await context.skill.loadResource(resourcePath);
+                    const content = await context.context.skill.loadResource(resourcePath);
                     return { success: true, content };
                 }
             ),
 
             // 加载技能脚本工具
-            loadSkillScript: new AgentAndSkillsTool(
+            loadSkillScript: new SimpleTool(
                 "loadSkillScript",
                 "加载当前技能的脚本文件内容",
                 [
                     { name: "scriptPath", type: "string", description: "脚本文件的相对路径", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const scriptPath = args.get("scriptPath");
-                    if (!context.skill) {
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const scriptPath = args["scriptPath"];
+                    if (!context.context.skill) {
                         throw new Error("当前上下文中没有加载技能");
                     }
 
                     // 调用技能的 loadScript 方法
-                    const content = await context.skill.loadScript(scriptPath);
+                    const content = await context.context.skill.loadScript(scriptPath);
                     return { success: true, content };
                 }
             ),
+            // 保存用户偏好工具
+            saveUserPreferenceMemory: new SimpleTool(
+                "saveUserPreferenceMemory",
+                `
+保存用户偏好相关内容如:
+{
+    "islike": true,
+    "contents": ["苹果", "梨"],
+    "reason": "喜欢甜的水果"
+}
+                `,
+                [
+                    { name: "content", type: "array", description: "要记忆的内容", required: true },
+                    { name: "islike", type: "boolean", description: "是否喜欢", required: true },
+                    { name: "reason", type: "string", description: "记忆原因", required: true },
+                ],
+                this,
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    // 验证 content 参数
+                    const content = args["content"];
+                    if (!content || content.length === 0) {
+                        throw new Error("记忆内容(content)不能为空");
+                    }
+                    // 验证 islike 参数
+                    if (!args["islike"]) {
+                        throw new Error("是否喜欢(islike)不能为空");
+                    }
+                    // 验证 reason 参数
+                    if (!args["reason"]) {
+                        throw new Error("记忆原因(reason)不能为空");
+                    }
 
-            // 加载智能体记忆缓存工具
-            loadAgentMemory: new AgentAndSkillsTool(
-                "loadAgentMemory",
-                "加载当前智能体的记忆缓存内容",
+                    // 保存用户偏好问题
+                    this.agentMemorySystem.saveUserPreference(
+                        context.context.workflowPromptContext!.username!,
+                        {
+                            islike: args["islike"],
+                            contents: content,
+                            reason: args["reason"]
+                        });
+
+                    return {
+                        success: true,
+                        message: "用户偏好记忆保存成功",
+                    };
+                }
+            ),
+            // 保存到临时笔记工具
+            saveNoteBook: new SimpleTool(
+                "saveNoteBook",
+                "保存符合当前智能体人设的需要记忆的内容到临时笔记",
+                [
+                    { name: "index", type: "number", description: "记忆索引", required: true },
+                    { name: "title", type: "string", description: "记忆标题", required: true },
+                    { name: "content", type: "string", description: "要记忆的内容", required: true },
+                ],
+                this,
+                async (context : ToolCallContext, args: Record<string, any>) =>{
+                    const index = args["index"];
+                    const title = args["title"];
+                    const content = args["content"];
+                    if(!index || !title || !content) {
+                        throw new Error("记忆索引、标题、内容不能为空");
+                    }
+                    await context.context.saveToMemory(index, title, content);
+                    return {
+                        success: true,
+                        message: `记忆索引 ${index} 已保存`,
+                    };
+                }
+            ),
+            // 读取临时笔记内容
+            readNoteBook: new SimpleTool(
+                "readNoteBook",
+                "读取临时笔记内容",
+                [
+                    { name: "indexes", type: "array", description: "要读取的笔记序号列表", required: true },
+                ],
+                this,
+                async (context : ToolCallContext, args: Record<string, any>) =>{
+                    let indexes = args["indexes"];
+                    if(typeof indexes === "string") {
+                        indexes = indexes.split(",");
+                    }
+                    if(!indexes || indexes.length === 0) {
+                        throw new Error("要读取的笔记序号列表不能为空");
+                    }   
+                    const memoryIndex = await context.context.loadMemoryContent(indexes);
+                    return {
+                        success: true,
+                        memoryIndex,
+                    };
+                }
+            ),
+
+            readNodeBookIndexContent: new SimpleTool(
+                "readNodeBookIndexContent",
+                "读取当前智能体临时笔记索引内容",
                 [],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const memoryIndex = await context.loadMemoryIndexContext();
-                    return { success: true, memoryIndex };
+                async (context : ToolCallContext, args: Record<string, any>) =>{
+                    const memoryIndex = await context.context.loadMemoryIndexContext();
+                    return {
+                        success: true,
+                        memoryIndex,
+                    };
+                }
+            ),
+
+            // 读取用户长期记忆工具
+            readFactMemory: new SimpleTool(
+                "readFactMemory",
+                "查询用户长期实事记忆",
+                [
+                    { name: "query", type: "string", description: "查询用户长期记忆的相关内容,查询的问题", required: true },
+                ],
+                this,
+                async (context : ToolCallContext, args: Record<string, any>) =>{
+                    const query = args["query"];
+                    const memory = await this.agentMemorySystem.rememory(query, context.context);
+                    return {
+                        success: true,
+                        memory,
+                    };
+                }
+            ),
+            // 保存用户长期事实记忆工具
+            saveFactMemory: new SimpleTool(
+                "saveFactMemory",
+                "保存用户长期实事记忆",
+                [
+                    { name: "name", type: "string", description: "记忆名称", required: true },
+                    { name: "describe", type: "string", description: "记忆描述", required: true },
+                    { name: "fact", type: "string", description: "记忆内容", required: true },
+                ],
+                this,
+                async (context : ToolCallContext, args: Record<string, any>) =>{
+                    const name = args["name"];
+                    const describe = args["describe"];
+                    const fact = args["fact"];
+                    if(!name || !describe || !fact) {
+                        throw new Error("记忆名称、描述、内容不能为空");
+                    }
+                    await this.agentMemorySystem.saveFactMemory(name, describe, fact, context.context);
+                    return {
+                        success: true,
+                        message: "用户长期记忆保存成功",
+                    };
                 }
             ),
 
             // 加载智能体知识库工具
-            loadAgentKnowledge: new AgentAndSkillsTool(
+            loadAgentKnowledge: new SimpleTool(
                 "loadAgentKnowledge",
                 "根据查询内容加载当前智能体可访问的知识库内容",
                 [
@@ -240,14 +378,14 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
                     { name: "knowledgeIds", type: "array", description: "要查询的知识库ID列表", required: false }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const query = args.get("query");
-                    if (!context.agent) {
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const query = args["query"];
+                    if (!context.context.agent) {
                         throw new Error("当前上下文中没有智能体");
                     }
 
                     // 从智能体中获取 knowledgeIds
-                    const knowledgeIds = args.get("knowledgeIds") as string[] || context.agent.knowledgeIds;
+                    const knowledgeIds = args["knowledgeIds"] as string[] || context.context.agent.knowledgeIds;
                     if (!knowledgeIds || knowledgeIds.length === 0) {
                         throw new Error("当前智能体没有配置知识库访问权限");
                     }
@@ -261,7 +399,7 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
 
                         try {
                             // 使用工具函数重新生成查询语句
-                            const newQueries = await regenerateQueries(query, context, this.logger);
+                            const newQueries = await regenerateQueries(query, context.context, this.logger);
 
                             // 使用新生成的查询语句重新查询知识库
                             for (const newQuery of newQueries) {
@@ -303,12 +441,12 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
 5. 尽量保留原文，不要改写
 `,
 `
-# 知识内容如下: 
+# 知识内容如下:
 ${slicesForAnalysis}
 
 主要任务 : 帮我提取出与查询的主题 \`${query}\` 相关的知识内容，剔除无关的消息。
 `,
-                        context,
+                        context.context,
                         'knowledge_filter',
                         '从知识库中筛选与用户查询相关的片段'
                     );
@@ -319,49 +457,7 @@ ${slicesForAnalysis}
                     };
                 }
             ),
-
-            // 保存智能体记忆缓存工具
-            saveToMemory: new AgentAndSkillsTool(
-                "saveToMemory",
-                "将需要记忆的内容保存到本地记忆文件中，正文会单独存储，记忆文件作为索引目录,记忆数量不能超过200条索引，超出的需要覆盖原先的，所以index参数不要大于200",
-                [
-                    { name: "index", type: "number", description: "索引序号", required: true },
-                    { name: "title", type: "string", description: "摘要标题", required: true },
-                    { name: "content", type: "string", description: "需要记忆的正文内容", required: true }
-                ],
-                this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const index = args.get("index");
-                    const title = args.get("title");
-                    const content = args.get("content");
-                    await context.saveToMemory(index, title, content);
-                    return {
-                        success: true,
-                        message: `记忆索引 ${index} 已保存`,
-                    };
-                }
-            ),
-
-            // 加载智能体记忆缓存索引工具
-            loadMemoryIndex: new AgentAndSkillsTool(
-                "loadMemoryIndex",
-                "读取指定索引的记忆内容",
-                [
-                    { name: "indexes", type: "array", description: "要读取的记忆索引序号列表,是数组格式,每个元素是一个索引序号", required: true }
-                ],
-                this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    let indexes = args.get("indexes");
-                    if(typeof indexes === "string") {
-                        indexes = indexes.split(",");
-                    }
-                    const memoryIndex = await context.loadMemoryContent(indexes);
-                    return {
-                        success: true,
-                        memoryIndex,
-                    };
-                }
-            ),
+   
         };
     }
 
@@ -370,22 +466,43 @@ ${slicesForAnalysis}
      */
     private initializeTools(): ITools[] {
         return [
+            new SimpleTool(
+                "askUserQuestion",
+                "询问用户一些问题，等待用户根据问题提供反馈",
+                [
+                    { name: "question", type: "string", description: "要询问用户的问题", required: true },
+                    { name: 'items', type: "array", description: "提供给用户选择的方案/选项列表，或者给用户提供信息列表", required: false }
+                ],
+                this,
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const question = args["question"];
+                    const items = args["items"];
+                    context.context.workflowPromptContext!.pushAgentActionStack(WorkflowAction.runAskUser, {
+                        askMessage: question,
+                        items,
+                        agent: context.context.agent!.name,
+                        functionCallId: context.toolCallId,
+                        fromStackIndex: context.context.currentRunStackIndex
+                    });
+                    return true;
+                }
+            ),
             // 创建技能工具
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "createSkill",
                 "创建一个新的技能(Skill)，需要提供技能名称、描述和提示词等必要信息",
                 [
-                    { name: "name", type: "string", description: "技能名称，唯一标识符", required: true },
+                    { name: "name", type: "string", description: "技能名称，唯一标识符,只能包含中文（路径允许的中文）、字母、数字、下划线和横线", required: true },
                     { name: "describe", type: "string", description: "技能描述，说明技能的用途", required: true },
                     { name: "prompt", type: "string", description: "技能提示词，定义技能的行为和能力", required: true },
                     { name: "isEnabled", type: "boolean", description: "是否启用该技能，默认true", required: false }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const name = args.get("name")?.trim();
-                    const describe = args.get("describe")?.trim();
-                    const prompt = args.get("prompt")?.trim();
-                    const isEnabled = args.get("isEnabled") ?? true;
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const name = args["name"]?.trim();
+                    const describe = args["describe"]?.trim();
+                    const prompt = args["prompt"]?.trim();
+                    const isEnabled = args["isEnabled"] ?? true;
 
                     // 内容检测：必填字段验证
                     if (!name) {
@@ -398,9 +515,9 @@ ${slicesForAnalysis}
                         throw new Error("技能提示词(prompt)不能为空");
                     }
 
-                    // 名称格式验证：只允许字母、数字、下划线、中划线
-                    if (!/^[a-zA-Z0-9_-]+$/.test(name)) {
-                        throw new Error("技能名称只能包含字母、数字、下划线和横线");
+                    // 名称格式验证：只允许中文（路径允许的中文）、字母、数字、下划线和横线
+                    if (!/^[a-zA-Z0-9\u4e00-\u9fa5_-]+$/.test(name)) {
+                        throw new Error("技能名称只能包含中文（路径允许的中文）、字母、数字、下划线和横线");
                     }
 
                     // 检查技能是否已存在
@@ -415,6 +532,7 @@ ${slicesForAnalysis}
                         describe,
                         prompt,
                         global: true,
+                        rootDir: '',
                         isEnabled,
                         loadResource: async (path: string) => {
                             throw new Error("新创建的技能不支持加载资源");
@@ -427,6 +545,7 @@ ${slicesForAnalysis}
                         }
                     };
 
+
                     // 调用 skillManager 创建技能
                     const createdSkill = await this.skillManager.createSkill(skill);
 
@@ -435,20 +554,18 @@ ${slicesForAnalysis}
                         message: `技能 '${name}' 创建成功`,
                         skill: {
                             name: createdSkill.name,
-                            describe: createdSkill.describe,
-                            global: createdSkill.global,
-                            isEnabled: createdSkill.isEnabled
+                            skillDir: createdSkill.rootDir
                         }
                     };
                 }
             ),
 
             // 创建智能体工具
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "createAgent",
                 "创建一个新的智能体(Agent)，需要提供智能体名称、描述和系统提示词等必要信息",
                 [
-                    { name: "name", type: "string", description: "智能体名称，唯一标识符", required: true },
+                    { name: "name", type: "string", description: "智能体名称，唯一标识符,只能包含中文（路径允许的中文）、字母、数字、下划线和横线", required: true },
                     { name: "describe", type: "string", description: "智能体描述，说明智能体的用途", required: true },
                     { name: "systemPrompt", type: "string", description: "系统提示词，定义智能体的角色和行为", required: true },
                     { name: "tools", type: "array", description: "智能体可调用的工具名称列表", required: false },
@@ -461,10 +578,10 @@ ${slicesForAnalysis}
                     { name: "isEnabled", type: "boolean", description: "是否启用该智能体，默认true", required: false }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const name = args.get("name")?.trim();
-                    const describe = args.get("describe")?.trim();
-                    const systemPrompt = args.get("systemPrompt")?.trim();
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const name = args["name"]?.trim();
+                    const describe = args["describe"]?.trim();
+                    const systemPrompt = args["systemPrompt"]?.trim();
 
                     // 内容检测：必填字段验证
                     if (!name) {
@@ -477,9 +594,9 @@ ${slicesForAnalysis}
                         throw new Error("系统提示词(systemPrompt)不能为空");
                     }
 
-                    // 名称格式验证：只允许字母、数字、下划线、中划线
-                    if (!/^[a-zA-Z0-9_-]+$/.test(name)) {
-                        throw new Error("智能体名称只能包含字母、数字、下划线和横线");
+                    // 名称格式验证：只允许中文（路径允许的中文）、字母、数字、下划线和横线
+                    if (!/^[a-zA-Z0-9\u4e00-\u9fa5_-]+$/.test(name)) {
+                        throw new Error("智能体名称只能包含中文（路径允许的中文）、字母、数字、下划线和横线");
                     }
 
                     // 检查智能体是否已存在
@@ -489,7 +606,7 @@ ${slicesForAnalysis}
                     }
 
                     // 验证 temperature 范围
-                    const temperature = args.get("temperature");
+                    const temperature = args["temperature"];
                     if (temperature !== undefined && (temperature < 0 || temperature > 2)) {
                         throw new Error("temperature 必须在 0 到 2 之间");
                     }
@@ -507,17 +624,17 @@ ${slicesForAnalysis}
                         name,
                         describe,
                         systemPrompt,
-                        icon: args.get("icon") || undefined,
-                        tools: validateArray(args.get("tools"), "tools"),
-                        skills: validateArray(args.get("skills"), "skills"),
-                        models: validateArray(args.get("models"), "models"),
-                        subAgents: validateArray(args.get("subAgents"), "subAgents"),
-                        knowledgeIds: validateArray(args.get("knowledgeIds"), "knowledgeIds"),
+                        icon: args["icon"] || undefined,
+                        tools: validateArray(args["tools"], "tools"),
+                        skills: validateArray(args["skills"], "skills"),
+                        models: validateArray(args["models"], "models"),
+                        subAgents: validateArray(args["subAgents"], "subAgents"),
+                        knowledgeIds: validateArray(args["knowledgeIds"], "knowledgeIds"),
                         temperature: temperature !== undefined ? Number(temperature) : undefined,
-                        allowAllAgents: args.get("allowAllAgents") ?? false,
-                        allowAllTools: args.get("allowAllTools") ?? false,
-                        allowAllSkills: args.get("allowAllSkills") ?? false,
-                        isEnabled: args.get("isEnabled") ?? true
+                        allowAllAgents: args["allowAllAgents"] ?? false,
+                        allowAllTools: args["allowAllTools"] ?? false,
+                        allowAllSkills: args["allowAllSkills"] ?? false,
+                        isEnabled: args["isEnabled"] ?? true
                     };
 
                     // 调用 agentManager 创建智能体
@@ -531,12 +648,12 @@ ${slicesForAnalysis}
             ),
 
             // 查看所有可用工具列表
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "listAvailableTools",
                 "查看当前系统中所有可用的工具，返回工具名称和描述的列表.",
                 [],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Record<string, any>) => {
                     const tools = this.toolsManager.tools;
                     const toolList = tools.map(tool => ({
                         name: tool.name,
@@ -551,12 +668,12 @@ ${slicesForAnalysis}
             ),
 
             // 查看所有可用技能列表
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "listAvailableSkills",
                 "查看当前系统中所有可用的技能，返回技能名称和描述的列表",
                 [],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Record<string, any>) => {
                     const skills = this.skillManager.skills;
                     const skillList = skills.map(skill => ({
                         name: skill.name,
@@ -571,12 +688,12 @@ ${slicesForAnalysis}
             ),
 
             // 查看所有知识库列表
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "listAvailableKnowledges",
                 "查看当前系统中所有可用的知识库，返回知识库的描述和标签列表",
                 [],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Record<string, any>) => {
                     const knowledges = await this.knowledgeManager.listKnowledge();
                     const knowledgeList = knowledges.map((knowledge: IKnowledgeMate) => ({
                         id: knowledge.id,
@@ -593,12 +710,12 @@ ${slicesForAnalysis}
             ),
 
             // 查看所有可用智能体列表
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "listAvailableAgents",
                 "查看当前系统中所有可用的智能体，返回智能体名称和描述的列表",
                 [],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
+                async (context: ToolCallContext, args: Record<string, any>) => {
                     const agents = this.agentManager.agents;
                     const agentList = agents.map(agent => ({
                         name: agent.name,
@@ -612,15 +729,15 @@ ${slicesForAnalysis}
                     };
                 }
             ),
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "getAgentInfo",
                 "获取智能体的详细信息",
                 [
                     { name: "name", type: "string", description: "要获取的智能体名称", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const name = args.get("name") as string;
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const name = args["name"] as string;
                     const agent = this.agentManager.agents.find(a => a.name === name);
                     return {
                         success: true,
@@ -628,14 +745,14 @@ ${slicesForAnalysis}
                     };
                 }
             ),
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "modifyAgent",
                 "修改智能体的信息，根据name获取智能体并修改其他字段",
                 [
                     { name: "name", type: "string", description: "要修改的智能体名称", required: true },
                     { name: "describe", type: "string", description: "智能体描述", required: true },
                     { name: "systemPrompt", type: "string", description: "系统提示词", required: true },
-                    { name: "icon", type: "string", description: "智能体图标", required: true }, 
+                    { name: "icon", type: "string", description: "智能体图标", required: true },
                     { name: "tools", type: "array", description: "智能体可调用的工具名称列表", required: false },
                     { name: "skills", type: "array", description: "智能体可使用的技能名称列表", required: false },
                     { name: "subAgents", type: "array", description: "智能体可调用的子智能体名称列表", required: false },
@@ -645,8 +762,8 @@ ${slicesForAnalysis}
                     { name: "knowledgeIds", type: "array", description: "智能体可访问的知识库ID列表", required: false },
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const name = args.get("name") as string;
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const name = args["name"] as string;
 
                     // 验证智能体名称
                     if (!name) {
@@ -671,18 +788,18 @@ ${slicesForAnalysis}
                     const updatedAgent: IAgent = {
                         ...existingAgent,
                         name: existingAgent.name,
-                        describe: args.get("describe")?.trim() ?? existingAgent.describe,
-                        systemPrompt: args.get("systemPrompt")?.trim() ?? existingAgent.systemPrompt,
-                        tools: validateArray(args.get("tools"), "tools") ?? existingAgent.tools,
-                        skills: validateArray(args.get("skills"), "skills") ?? existingAgent.skills,
-                        models: validateArray(args.get("models"), "models") ?? existingAgent.models,
-                        subAgents: validateArray(args.get("subAgents"), "subAgents") ?? existingAgent.subAgents,
-                        knowledgeIds: validateArray(args.get("knowledgeIds"), "knowledgeIds") ?? existingAgent.knowledgeIds,
+                        describe: args["describe"]?.trim() ?? existingAgent.describe,
+                        systemPrompt: args["systemPrompt"]?.trim() ?? existingAgent.systemPrompt,
+                        tools: validateArray(args["tools"], "tools") ?? existingAgent.tools,
+                        skills: validateArray(args["skills"], "skills") ?? existingAgent.skills,
+                        models: validateArray(args["models"], "models") ?? existingAgent.models,
+                        subAgents: validateArray(args["subAgents"], "subAgents") ?? existingAgent.subAgents,
+                        knowledgeIds: validateArray(args["knowledgeIds"], "knowledgeIds") ?? existingAgent.knowledgeIds,
                         temperature: 1,
-                        allowAllAgents: args.get("allowAllAgents") !== undefined ? args.get("allowAllAgents") : existingAgent.allowAllAgents,
-                        allowAllTools: args.get("allowAllTools") !== undefined ? args.get("allowAllTools") : existingAgent.allowAllTools,
-                        allowAllSkills: args.get("allowAllSkills") !== undefined ? args.get("allowAllSkills") : existingAgent.allowAllSkills,
-                        isEnabled: args.get("isEnabled") !== undefined ? args.get("isEnabled") : existingAgent.isEnabled
+                        allowAllAgents: args["allowAllAgents"] !== undefined ? args["allowAllAgents"] : existingAgent.allowAllAgents,
+                        allowAllTools: args["allowAllTools"] !== undefined ? args["allowAllTools"] : existingAgent.allowAllTools,
+                        allowAllSkills: args["allowAllSkills"] !== undefined ? args["allowAllSkills"] : existingAgent.allowAllSkills,
+                        isEnabled: args["isEnabled"] !== undefined ? args["isEnabled"] : existingAgent.isEnabled
                     };
 
                     // 调用 agentManager 更新智能体
@@ -695,7 +812,7 @@ ${slicesForAnalysis}
             ),
 
             // 修改技能工具
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "modifySkill",
                 "修改技能的信息，根据name获取技能并修改其他字段",
                 [
@@ -704,8 +821,8 @@ ${slicesForAnalysis}
                     { name: "prompt", type: "string", description: "技能提示词", required: false },
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const name = args.get("name") as string;
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const name = args["name"] as string;
 
                     // 验证技能名称
                     if (!name) {
@@ -722,8 +839,8 @@ ${slicesForAnalysis}
                     const updatedSkill: ISkill = {
                         ...existingSkill,
                         name: existingSkill.name,
-                        describe: args.get("describe")?.trim() ?? existingSkill.describe,
-                        prompt: args.get("prompt")?.trim() ?? existingSkill.prompt,
+                        describe: args["describe"]?.trim() ?? existingSkill.describe,
+                        prompt: args["prompt"]?.trim() ?? existingSkill.prompt,
                         global: true,
                         isEnabled: true,
                         loadResource: existingSkill.loadResource,
@@ -742,19 +859,19 @@ ${slicesForAnalysis}
             ),
 
             // 给指定 skill 添加脚本文件
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "addSkillScript",
                 "给指定技能添加脚本文件，会保存在技能的 scripts 目录下",
                 [
                     { name: "skillName", type: "string", description: "技能名称", required: true },
-                    { name: "fileName", type: "string", description: "脚本文件名（如 test.js, utils.ts 等）", required: true },
+                    { name: "fileName", type: "string", description: "脚本文件名（如 test.js, utils.ts, test.py 等）", required: true },
                     { name: "content", type: "string", description: "脚本文件内容", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const skillName = args.get("skillName")?.trim();
-                    const fileName = args.get("fileName")?.trim();
-                    const content = args.get("content");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const skillName = args["skillName"]?.trim();
+                    const fileName = args["fileName"]?.trim();
+                    const content = args["content"];
 
                     // 验证参数
                     if (!skillName) {
@@ -776,8 +893,7 @@ ${slicesForAnalysis}
                     }
 
                     // 获取技能目录路径
-                    const skillDir = path.join((this.skillManager as any).config?.rootDir || "", "skills", skillName);
-                    const scriptsDir = path.join(skillDir, "scripts");
+                    const scriptsDir = path.join(existingSkill.rootDir, "scripts");
 
                     // 确保 scripts 目录存在
                     await fs.mkdir(scriptsDir, { recursive: true });
@@ -795,7 +911,7 @@ ${slicesForAnalysis}
             ),
 
             // 给指定 skill 添加资源文件
-            new AgentAndSkillsTool(
+            new SimpleTool(
                 "addSkillResource",
                 "给指定技能添加资源文件，会保存在技能的 resources 目录下",
                 [
@@ -804,10 +920,10 @@ ${slicesForAnalysis}
                     { name: "content", type: "string", description: "资源文件内容", required: true }
                 ],
                 this,
-                async (context: IAgentBuildMessageContext, args: Map<string, any>) => {
-                    const skillName = args.get("skillName")?.trim();
-                    const fileName = args.get("fileName")?.trim();
-                    const content = args.get("content");
+                async (context: ToolCallContext, args: Record<string, any>) => {
+                    const skillName = args["skillName"]?.trim();
+                    const fileName = args["fileName"]?.trim();
+                    const content = args["content"];
 
                     // 验证参数
                     if (!skillName) {
@@ -829,8 +945,7 @@ ${slicesForAnalysis}
                     }
 
                     // 获取技能目录路径
-                    const skillDir = path.join((this.skillManager as any).config?.rootDir || "", "skills", skillName);
-                    const resourcesDir = path.join(skillDir, "resources");
+                    const resourcesDir = path.join(existingSkill.rootDir, "resources");
 
                     // 确保 resources 目录存在
                     await fs.mkdir(resourcesDir, { recursive: true });
@@ -855,13 +970,12 @@ ${slicesForAnalysis}
      * @param toolName 工具名称
      * @param args 工具参数
      */
-    public async call(context: IAgentBuildMessageContext, toolName: string, args: Map<string, any>): Promise<any> {
-        const tool = this.tools.find(t => t.name === toolName);
+    public async call(context: ToolCallContext, args: Record<string, any>): Promise<any> {
+        const tool = this.tools.find(t => t.name === context.toolName);
         if (!tool) {
-            throw new Error(`工具未找到: ${toolName}`);
+            throw new Error(`工具未找到: ${context.toolName}`);
         }
         return tool.execute(context, args);
     }
 
 }
-

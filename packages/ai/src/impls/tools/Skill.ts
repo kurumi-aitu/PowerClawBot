@@ -29,14 +29,14 @@ export class Skill implements ISkill {
     /**
      * 技能基础目录
      */
-    private baseDir: string;
+    public rootDir: string;
 
     /**
      * 构造函数
      * @param baseDir 技能基础目录
      */
     private constructor(baseDir : string) {
-        this.baseDir = baseDir;
+        this.rootDir = baseDir;
         this.name = '';
         this.describe = '';
         this.prompt = '';
@@ -56,14 +56,14 @@ export class Skill implements ISkill {
      * 加载技能信息
      */
     private async loadSkillInfo(): Promise<void> {
-        const skillMdPath = await SkillManager.findFirstExistingFile(this.baseDir, ['skill.md', 'SKILL.md', 'SKILL.MD', 'skill.MD']);
+        const skillMdPath = await SkillManager.findFirstExistingFile(this.rootDir, ['skill.md', 'SKILL.md', 'SKILL.MD', 'skill.MD']);
         const content = await fs.readFile(skillMdPath, 'utf-8');
         this.parseSkillContent(content);
         if(!this.name && !this.describe) {
             throw new Error('技能名称和描述不能为空');
         }
         if(!this.name) {
-            this.name = path.basename(this.baseDir);
+            this.name = path.basename(this.rootDir);
         }
     }
 
@@ -90,15 +90,15 @@ export class Skill implements ISkill {
      * @returns 资源内容
      */
     public async loadResource(resourcePath: string): Promise<string> {
-        return await this.loadFileWithFallback(resourcePath, 'resources');
+        return await this.loadFileContent(resourcePath, 'resources');
     }
      /**
       * 加载脚本
       * @param path 脚本路径
-      * @returns 脚本内容
+      * @returns 脚本真实路径
       */
      public async loadScript(scriptPath: string): Promise<string> {
-        return await this.loadFileWithFallback(scriptPath, 'scripts');
+        return await this.resolveFileWithFallback(scriptPath, 'scripts');
     }
     /**
      * 加载数据
@@ -106,31 +106,42 @@ export class Skill implements ISkill {
      * @returns 数据内容
      */
     public async loadData(dataPath: string): Promise<string> {
-        return await this.loadFileWithFallback(dataPath, 'datas');
+        return await this.loadFileContent(dataPath, 'datas');
     }
 
     /**
-     * 按照优先级加载文件
+     * 按照优先级查找文件并读取内容
      * @param filePath 文件路径
      * @param subDir 子目录名称
      * @returns 文件内容
      */
-    private async loadFileWithFallback(filePath: string, subDir: string): Promise<string> {
+    private async loadFileContent(filePath: string, subDir: string): Promise<string> {
+        const resolvedPath = await this.resolveFileWithFallback(filePath, subDir);
+        return await fs.readFile(resolvedPath, 'utf-8');
+    }
+
+    /**
+     * 按照优先级查找文件的真实路径
+     * @param filePath 文件路径
+     * @param subDir 子目录名称
+     * @returns 文件真实路径
+     */
+    private async resolveFileWithFallback(filePath: string, subDir: string): Promise<string> {
         const candidatePaths = [
             // 1. 尝试使用绝对路径
             filePath,
             // 2. 尝试使用 this.baseDir / path 相对路径
-            path.join(this.baseDir, filePath),
+            path.join(this.rootDir, filePath),
             // 3. 尝试 this.baseDir / subDir / path
-            path.join(this.baseDir, subDir, filePath)
+            path.join(this.rootDir, subDir, filePath)
         ];
 
         for (const candidatePath of candidatePaths) {
             try {
-                const content = await fs.readFile(candidatePath, 'utf-8');
-                return content;
+                await fs.access(candidatePath);
+                return candidatePath;
             } catch (error) {
-                // 文件不存在或无法读取，继续尝试下一个路径
+                // 文件不存在或无法访问，继续尝试下一个路径
                 continue;
             }
         }

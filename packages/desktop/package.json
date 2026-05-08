@@ -1,26 +1,51 @@
 {
   "name": "desktop",
   "private": true,
-  "version": "0.0.0",
-  "type": "module",
-  "main": "electron/main.ts",
+  "version": "0.0.1",
+  "main": "dist-electron/main.cjs",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc -b && vite build",
+    "build": "tsc && vite build",
     "preview": "vite preview",
-    "electron:dev": "vite && electron ."
+    "electron:dev": "concurrently \"vite\" \"wait-on tcp:5173 && electron .\"",
+    "electron:build": "pnpm build && electron-builder"
   },
   "dependencies": {
-    "vue": "^3.5.32"
+    "@xyxandwxx/api-gateway": "workspace:*",
+    "@xyxandwxx/autofac": "^0.0.2",
+    "@xyxandwxx/common": "workspace:*",
+    "@xyxandwxx/transport": "^0.1.4",
+    "axios": "^1.7.9",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.468.0",
+    "markdown-it": "^14.1.0",
+    "prism-react-renderer": "^2.4.1",
+    "prismjs": "^1.30.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-simple-code-editor": "^0.14.1",
+    "tailwind-merge": "^2.6.0"
   },
   "devDependencies": {
+    "@swc/core": "^1.15.30",
+    "@tailwindcss/typography": "^0.5.15",
+    "@types/markdown-it": "^14.1.2",
     "@types/node": "^24.12.2",
-    "@vitejs/plugin-vue": "^6.0.5",
-    "@vue/tsconfig": "^0.9.1",
+    "@types/prismjs": "^1.26.6",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "concurrently": "^9.1.2",
     "electron": "^41.2.0",
+    "electron-builder": "^25.1.8",
+    "postcss": "^8.4.49",
+    "rollup-plugin-swc3": "^0.12.1",
+    "tailwindcss": "^3.4.17",
     "typescript": "~6.0.2",
     "vite": "^8.0.4",
     "vite-plugin-electron": "^0.29.1",
-    "vue-tsc": "^3.2.6"
+    "wait-on": "^8.0.2"
   }
 }

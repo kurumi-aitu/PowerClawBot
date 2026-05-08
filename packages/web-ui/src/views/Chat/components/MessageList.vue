@@ -1,18 +1,23 @@
 <template>
-  <div class="messages-area" ref="messagesContainer">
+  <div class="messages-area" ref="messagesContainer" @scroll="onScroll">
+    <!-- Sticky Header Slot for AgentTabs -->
+    <div class="sticky-header">
+      <slot name="sticky-header" />
+    </div>
+
     <div v-if="displayMessages.length === 0" class="empty-state">
       <el-empty :description="t('chat.empty_message')" />
     </div>
     <div
       v-for="(msg, index) in displayMessages"
-      :key="msg.id || index"
+      :key="msg.id"
       :class="['message-wrapper', getMessagePosition(msg)]"
     >
       <!-- Agent Avatar (for assistant messages and left-side agent-to-agent messages) -->
       <div v-if="shouldShowAvatar(msg)" class="message-avatar">
         <AgentIcon
-          :src="getAgentAvatarSrc(msg.from === 'agent' ? (msg.fromAgent || '') : (msg.agent || ''))"
-          :text="getAgentAvatarText(msg.from === 'agent' ? (msg.fromAgent || '') : (msg.agent || ''))"
+          :src="getAgentAvatarSrc(msg.role === MessageRole.AskAgent ? (msg.fromAgent || '') : (msg.agent || ''))"
+          :text="getAgentAvatarText(msg.role === MessageRole.AskAgent ? (msg.fromAgent || '') : (msg.agent || ''))"
           size="medium"
         />
       </div>
@@ -35,17 +40,21 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useChatStore, type Agent, type ChatMessage } from '../../../stores/chat.js';
+import { useChatStore } from '@/stores/index.js';
+import { MessageRole } from '@xyxandwxx/common/enums';
+import type { HistoryMessage, Agent } from '@xyxandwxx/api-gateway';
+import type { AgentGroup } from '@xyxandwxx/common';
 import MessageBubble from './MessageBubble.vue';
-import AgentIcon from '../../../components/AgentIcon.vue';
+import AgentIcon from '@/components/AgentIcon.vue';
 
 interface Props {
-  messages: Record<string, ChatMessage[]>;
+  messages: Record<string, HistoryMessage[]>;
   currentAgent: string;
   isGroupChat: boolean;
   showToolCallLog: boolean;
   isLoading: boolean;
   entryAgent?: string;
+  groups?: AgentGroup[];
 }
 
 const props = defineProps<Props>();
@@ -54,6 +63,54 @@ const { t } = useI18n();
 const chatStore = useChatStore();
 const messagesContainer = ref<HTMLElement | null>(null);
 const selectedMessageIndex = ref<number | null>(null);
+
+/**
+ * 是否可以加载更多消息
+ */
+const canLoadMore = computed(() => {
+  if (props.isGroupChat) {
+    // 群聊模式：检查全局标记
+    return chatStore.hasMoreMessages['__global__'] !== false;
+  } else {
+    // 单个智能体模式：检查特定智能体的标记
+    const actualAgent = getActualAgentName(props.currentAgent);
+    return chatStore.hasMoreMessages[actualAgent] !== false;
+  }
+});
+
+/**
+ * 滚动到顶部时自动加载更多消息
+ */
+const onScroll = () => {
+  if (!messagesContainer.value) return;
+  const { scrollTop } = messagesContainer.value;
+  if (scrollTop < 50 && canLoadMore.value && !chatStore.isLoadingMore) {
+    handleLoadMore();
+  }
+};
+
+/**
+ * 处理加载更多消息
+ */
+const handleLoadMore = async () => {
+  const scrollHeightBefore = messagesContainer.value?.scrollHeight || 0;
+  const scrollTopBefore = messagesContainer.value?.scrollTop || 0;
+
+  const success = await chatStore.loadMoreMessages(
+    props.isGroupChat ? undefined : getActualAgentName(props.currentAgent)
+  );
+
+  // 加载成功后，保持当前滚动位置（不要自动滚动到底部）
+  if (success) {
+    nextTick(() => {
+      if (messagesContainer.value) {
+        const scrollHeightAfter = messagesContainer.value.scrollHeight;
+        const heightDiff = scrollHeightAfter - scrollHeightBefore;
+        messagesContainer.value.scrollTop = scrollTopBefore + heightDiff;
+      }
+    });
+  }
+};
 
 /**
  * 获取实际显示的智能体名称（处理入口智能体映射）
@@ -73,25 +130,59 @@ const getActualAgentName = (agentName: string): string => {
 const displayMessages = computed(() => {
   if (props.isGroupChat) {
     // 群聊模式：合并所有 agent 的消息并按时间排序
-    const allMsgs: ChatMessage[] = [];
+    const allMsgs: HistoryMessage[] = [];
     for (const agentName in props.messages) {
       const agentMessages = props.messages[agentName];
       allMsgs.push(...agentMessages.filter(msg =>
-        (msg.type === 'assistant' || msg.type === 'user') &&
+        (msg.role === MessageRole.Assistant || msg.role === MessageRole.User || msg.role === MessageRole.AskAgent || msg.role === MessageRole.AskUser || msg.role === MessageRole.UserAnswer || msg.role === MessageRole.ToolResult || msg.role === MessageRole.Command || msg.role === MessageRole.Option) &&
         msg.content !== undefined
       ));
     }
-    allMsgs.sort((a, b) => {
-      const timeA = new Date(a.timestamp).getTime();
-      const timeB = new Date(b.timestamp).getTime();
+    // 按消息 id 去重，避免同一条消息在多个 agent 数组中重复出现
+    const seenIds = new Set<string>();
+    const uniqueMsgs = allMsgs.filter(msg => {
+      if (seenIds.has(msg.id)) {
+        return false;
+      }
+      seenIds.add(msg.id);
+      return true;
+    });
+    uniqueMsgs.sort((a, b) => {
+      const timeA = a.timestamp;
+      const timeB = b.timestamp;
       return timeA - timeB;
     });
-    return allMsgs;
-  } else {
-    // 单个 agent 模式：只显示该 agent 的消息（处理入口智能体映射）
-    const actualAgent = getActualAgentName(props.currentAgent);
-    return props.messages[actualAgent] || [];
+    return uniqueMsgs;
   }
+
+  // 检查组模式：如果 currentAgent 是组名
+  const group = props.groups?.find(g => g.name === props.currentAgent);
+  if (group) {
+    // 组模式：合并组 key + 所有成员的消息
+    const keys = [props.currentAgent, ...group.members];
+    const allMsgs: HistoryMessage[] = [];
+    for (const key of keys) {
+      const agentMessages = props.messages[key] || [];
+      allMsgs.push(...agentMessages.filter(msg =>
+        (msg.role === MessageRole.Assistant || msg.role === MessageRole.User || msg.role === MessageRole.AskAgent || msg.role === MessageRole.AskUser || msg.role === MessageRole.UserAnswer || msg.role === MessageRole.ToolResult || msg.role === MessageRole.Command || msg.role === MessageRole.Option) &&
+        msg.content !== undefined
+      ));
+    }
+    // 去重并排序
+    const seenIds = new Set<string>();
+    const uniqueMsgs = allMsgs.filter(msg => {
+      if (seenIds.has(msg.id)) return false;
+      seenIds.add(msg.id);
+      return true;
+    });
+    uniqueMsgs.sort((a, b) => a.timestamp - b.timestamp);
+    return uniqueMsgs;
+  }
+
+  // 单个 agent 模式：只显示该 agent 的消息（处理入口智能体映射），并按时间排序
+  const actualAgent = getActualAgentName(props.currentAgent);
+  const agentMessages = props.messages[actualAgent] || [];
+  return [...agentMessages].sort((a, b) => a.timestamp - b.timestamp);
 });
 
 /**
@@ -129,34 +220,41 @@ const selectMessage = (index: number) => {
 /**
  * 判断消息位置（左边 'agent' 或右边 'user'）
  */
-const getMessagePosition = (msg: ChatMessage): 'user' | 'agent' => {
-  // 普通用户消息：显示在右边
-  if (msg.type === 'user' && msg.from !== 'agent') {
+const getMessagePosition = (msg: HistoryMessage): 'user' | 'agent' => {
+  // 普通用户消息和用户回答：显示在右边
+  if (msg.role === MessageRole.User || msg.role === MessageRole.UserAnswer) {
     return 'user';
   }
 
-  // Agent 间消息
-  if (msg.type === 'user' && msg.from === 'agent' && msg.fromAgent) {
-    // 在单独智能体对话模式下
-    if (!props.isGroupChat) {
+  // 智能体间消息：根据当前上下文判断位置
+  if (msg.role === MessageRole.AskAgent) {
+    if (props.isGroupChat) {
+      return 'agent';
+    }
+    const actualAgent = getActualAgentName(props.currentAgent);
+    // 在接收方智能体(toAgent)的视图中，显示在右边作为用户输入
+    if (msg.agent === actualAgent) {
       return 'user';
     }
-    // 其他情况（群聊或接收方）显示在左边
+    // 在发送方智能体(fromAgent)的视图中，显示在左边
+    if (msg.fromAgent === actualAgent) {
+      return 'agent';
+    }
     return 'agent';
   }
 
-  // 助手消息：显示在左边
+  // 助手、询问用户、错误、工具结果等消息：显示在左边
   return 'agent';
 };
 
 /**
  * 判断是否显示头像
  */
-const shouldShowAvatar = (msg: ChatMessage): boolean => {
+const shouldShowAvatar = (msg: HistoryMessage): boolean => {
   const position = getMessagePosition(msg);
   // 只有左边的消息显示头像
   if (position === 'agent') {
-    return msg.type === 'assistant' || (msg.type === 'user' && msg.from === 'agent');
+    return msg.role === MessageRole.Assistant || msg.role === MessageRole.AskAgent || msg.role === MessageRole.ToolResult || msg.role === MessageRole.Command || msg.role === MessageRole.Option;
   }
   return false;
 };
@@ -165,23 +263,23 @@ const shouldShowAvatar = (msg: ChatMessage): boolean => {
  * 获取消息发送者名称
  * 注意：agent-to-agent 消息的格式化显示在 MessageBubble 组件中处理
  */
-const getMessageSender = (msg: ChatMessage) => {
-  if (msg.type === 'user') {
-    // 用户消息
-    if (msg.from === 'agent' && msg.fromAgent) {
-      // Agent 间消息（MessageBubble 会自动格式化显示）
-      return msg.fromAgent;
-    }
+const getMessageSender = (msg: HistoryMessage) => {
+  if (msg.role === MessageRole.User || msg.role === MessageRole.UserAnswer) {
     return t('chat.message_type.user');
-  } else if (msg.type === 'assistant') {
+  } else if (msg.role === MessageRole.Assistant || msg.role === MessageRole.ToolResult || msg.role === MessageRole.Command || msg.role === MessageRole.Option) {
     // 智能体消息，显示 agent 名称
     return msg.agent || t('chat.message_type.assistant');
-  } else if (msg.type === 'error') {
+  } else if (msg.role === MessageRole.AskAgent) {
+    // Agent 间消息（MessageBubble 会自动格式化显示）
+    return msg.fromAgent || msg.agent || t('chat.message_type.assistant');
+  } else if (msg.role === MessageRole.AskUser) {
+    return `${msg.agent || t('chat.message_type.assistant')} ${t('chat.message_type.ask_user')}`;
+  } else if (msg.role === MessageRole.Error) {
     return t('chat.message_type.error');
-  } else if (msg.type === 'system') {
+  } else if (msg.role === MessageRole.System) {
     return t('chat.message_type.system');
   }
-  return msg.type;
+  return msg.role;
 };
 
 /**
@@ -221,8 +319,17 @@ defineExpose({
 .messages-area {
   flex: 1;
   overflow-y: auto;
-  padding: 20px;
+  padding: 0 20px 20px;
   background-color: var(--el-fill-color-lighter);
+}
+
+.sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: var(--el-fill-color-lighter);
+  padding: 12px 20px;
+  margin: 0 -20px;
 }
 
 .empty-state {
@@ -265,4 +372,5 @@ defineExpose({
   padding: 12px 16px;
   max-width: 80%;
 }
+
 </style>

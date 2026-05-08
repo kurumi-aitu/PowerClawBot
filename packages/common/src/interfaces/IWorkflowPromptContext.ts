@@ -1,11 +1,29 @@
-import { BaseMessage, TokensUsage } from "@/messages/message.js";
-import { MessageSession } from "@/messages/MessageSession.js";
+import { BaseMessage, TokensUsage, ToolResultMessage } from "@/messages/message.js";
+import { MessageRunChannelType, MessageSession, RunAgentType } from "@/messages/MessageSession.js";
 import { IAgent } from "./IAgent.js";
 import { ISkill } from "./ISkill.js";
-import { UseModelContext } from "@/config/UseModelContext.js";
 import { IMessageChannel } from "./IMessageChannel.js";
 import { ITools } from "./ITools.js";
 import { AgentUseModel, CallUsage } from "@/datastructs/index.js";
+import { WorkflowAction, WorkflowState } from "@/enums/index.js";
+import { IWorkflowStack, WorkflowActionMessageDataType } from "@/messages/WorkflowMessage.js";
+
+/**
+ * 询问用户结构
+ */
+export interface AskUserData {
+    /**
+     * 当前操作的 函数调用ID, 可以用于检索使用的 `函数调用上下文` 用于恢复消息
+     */
+    functionCallId? : string;
+
+    /**
+     * 询问用户输入的消息
+     */
+    askMessage: string;
+}
+
+
 
 /**
  * 智能体构建消息上下文接口
@@ -63,14 +81,14 @@ export interface IAgentBuildMessageContext {
     workspaceDir?: string;
 
     /**
-     * 消息通道
-     */
-    messageChannel?: IMessageChannel;
-
-    /**
      * 当前使用的技能
      */
     skill? : ISkill;
+
+    /**
+     * 当前运行的堆栈序号
+     */
+    currentRunStackIndex : number;
 
     /**
      * 工作流提示上下文
@@ -95,10 +113,11 @@ export interface IAgentBuildMessageContext {
     /**
      * 调用工具
      * @param toolName 工具名称
+     * @param toolCallId 工具调用ID
      * @param args 参数
      * @returns 工具执行结果
      */
-    callTool(toolName: string, args: Map<string, any>): Promise<string>;
+    callTool(toolName: string, toolCallId: string, args: Record<string, any>): Promise<string>;
 
     /**
      * 创建一个上下文，继承当前所有的状态
@@ -144,6 +163,12 @@ export interface IAgentBuildMessageContext {
      * @param usage 令牌使用情况
      */
     appendTokensUsage(usage: TokensUsage): void;
+    /**
+     * 查找工具调用结果消息
+     * @param toolCallId 工具调用ID
+     * @returns 工具调用结果消息
+     */
+    findToolResultMessage(toolCallId : string) : Promise<ToolResultMessage | undefined>;
 }
 
 
@@ -151,11 +176,25 @@ export interface IAgentBuildMessageContext {
  * 工作流提示上下文接口
  */
 export interface IWorkflowPromptContext {
+    /**
+     * 运行的消息类型
+     */
+    runMessageAsType? : MessageRunChannelType;
 
     /**
      * 令牌数
      */
     tokens?: number;
+
+    /**
+     * 标题
+     */
+    title? : string;
+
+    /**
+     * 用户名
+     */
+    username? : string;
     
     /**
      * 开始时间
@@ -188,14 +227,19 @@ export interface IWorkflowPromptContext {
     messageChannel?: IMessageChannel;
 
     /**
+     * 智能体组列表
+     */
+    agentGroups: string[];
+
+    /**
      * 参与本次工作流的所有agent
      */
     agentContexts: IAgentBuildMessageContext[];
 
     /**
-     * 是否终止当前会话（运行时标志，不持久化）
+     * 当前工作流堆栈
      */
-    terminated?: boolean;
+    stack: IWorkflowStack[];
 
     /**
      * 获取当前可以使用的智能体列表
@@ -225,4 +269,27 @@ export interface IWorkflowPromptContext {
      * @param usage 模型使用情况
      */
     appendModelUsage(modelId: string, usage: TokensUsage): void;
+
+    /**
+     * 推入一个智能体动作
+     * @param action  动作类型
+     * @param message  动作参数
+     */
+    pushAgentActionStack<T extends WorkflowAction>(action : T, message : WorkflowActionMessageDataType[T]): boolean;
+
+    /**
+     * 获取当前堆栈顶部智能体执行堆栈
+     */
+    peekAgentStack(): IWorkflowStack | undefined;
+
+    /**
+     * 弹出当前堆栈顶部智能体执行堆栈
+     */
+    popAgentStack(): IWorkflowStack | undefined;
+    
+    /**
+     * 追加智能体组
+     * @param agentGroupName 智能体组名称
+     */
+    appendAgentGroup(agentGroupName : string): void;
 }

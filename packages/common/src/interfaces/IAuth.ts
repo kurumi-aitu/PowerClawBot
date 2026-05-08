@@ -8,6 +8,8 @@ export interface IJwtPayload {
     username: string;
     /** 用户角色 */
     role: 'admin' | 'user' | 'tenant';
+    /** Token 唯一 ID（用于单点登录） */
+    tokenId?: string;
     /** 签发时间 (issued at) */
     iat: number;
     /** 过期时间 (expiration time) */

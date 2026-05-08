@@ -1,20 +1,6 @@
 import { MessageSession } from "@/messages/MessageSession.js";
 import { IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
-import { IMessageChannel } from "./IMessageChannel.js";
-import { AssistantMessage } from "@/messages/message.js";
-
-/**
- * 当前工作流堆栈
- */
-export interface IWorkflowStack {
-
-    
-    /**
-     * 当前操作的 智能体 回复消息
-     */
-    assistantMessage: AssistantMessage;
-}
-
+import { WorkflowContextHistoryHeader } from "@/datastructs/index.js";
 
 /**
  * 工作流上下文管理器
@@ -23,7 +9,7 @@ export interface IWorkflowPromptContextManager {
     /**
      * 创建一个上下文
      */
-    createContext(session : MessageSession, messageChannel: IMessageChannel): Promise<IWorkflowPromptContext>;
+    createContext(session : MessageSession): Promise<IWorkflowPromptContext>;
 
     /**
      * 获取上下文
@@ -43,4 +29,10 @@ export interface IWorkflowPromptContextManager {
      */
     getUserLatestSession(username: string): Promise<string | undefined>;
 
+    /**
+     * 获取用户的会话历史记录
+     * @param username 用户名
+     * @returns 会话历史记录数组
+     */
+    getUserHistorySessions(username : string) : Promise<WorkflowContextHistoryHeader[]>
 }

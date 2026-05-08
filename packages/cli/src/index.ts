@@ -4,24 +4,28 @@ import 'reflect-metadata';
 // 然后导入其他依赖
 import { createDecorator, standaloneService, SyncDescriptor } from "@xyxandwxx/autofac";
 import { agentManagerId, messageChannelId, agentRuntimeId, modelId, 
-    PowerClawConfig, 
+    IPowerClawConfig, 
     powerClawConfigId, 
     skillManagerId, toolsManagerId,  workflowPromptContextManagerId, loggerId, LogLevel, 
     envManagerId,
-    CliLogger,
     // workflowPromptContextId,
     // agentBuildMessageContextId,
     IWorkflowPromptContext,
     ILogger,
     workflowPromptContextId,
     agentBuildMessageContextId,
-    commandMessageHandleId} from '@xyxandwxx/common';
+    commandMessageHandleId,
+    agentMemorySystemId,
+    sessionAgentRuntimeId,
+    messageMiddlewareId} from '@xyxandwxx/common';
 import { AgentManager, ModelAI, SkillManager, ToolsManager } from '@xyxandwxx/ai';
-import { AgentRuntime } from "@xyxandwxx/execute";
+import { AgentRuntime, MessageOrientedMiddleware, SessionRuntime } from "@xyxandwxx/execute";
 import { AgentBuildMessageContext, WorkflowMessageContext, WorkflowPromptContextManager } from "@xyxandwxx/prompt";
 import { ConsoleMessageChannel } from './channels/ConsoleMessageChannel.js';
 import { EnvManager } from '@xyxandwxx/env';
 import { CommandMessageHandle } from '@xyxandwxx/prompt';
+import { MemorySystem } from '@xyxandwxx/memory';
+import { CliLogger, PowerClawConfig } from '@xyxandwxx/impls';
 
 standaloneService.register(loggerId, new SyncDescriptor(CliLogger, [LogLevel.Debug], true))
 standaloneService.register(agentManagerId, new SyncDescriptor(AgentManager, [], true));
@@ -36,7 +40,9 @@ standaloneService.register(commandMessageHandleId, new SyncDescriptor(CommandMes
 standaloneService.register(modelId, new SyncDescriptor(ModelAI, [], false));
 standaloneService.register(agentBuildMessageContextId, new SyncDescriptor(AgentBuildMessageContext, [], false));
 standaloneService.register(workflowPromptContextId, new SyncDescriptor(WorkflowMessageContext, [], false));
-
+standaloneService.register(agentMemorySystemId, new SyncDescriptor(MemorySystem, [], true));
+standaloneService.register(sessionAgentRuntimeId, new SyncDescriptor(SessionRuntime, [], false));
+standaloneService.register(messageMiddlewareId, new SyncDescriptor(MessageOrientedMiddleware, [], true));
 
 standaloneService.startService();
 

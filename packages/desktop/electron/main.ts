@@ -1,30 +1,34 @@
+import { app } from 'electron';
 // electron/main.ts
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
 import path from 'path'
+import { fileURLToPath } from 'url';
+import { transport } from './transports/mainTransport';
+import { windowServices } from './services/windowManagerService';
+import { windowController } from './controllers/windowController';
+import { systemController } from './controllers/systemController';
 
-function createWindow() {
-  const win = new BrowserWindow({
-    width: 800,
-    height: 600,
-    webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false,
-    },
-  })
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
 
-  // 加载本地开发服务器或打包后的 dist 文件
-  if (process.env.VITE_DEV_SERVER_URL) {
-    win.loadURL(process.env.VITE_DEV_SERVER_URL)
-  } else {
-    win.loadFile(path.resolve(__dirname, '../dist/index.html'))
-  }
-}
+app.whenReady().then(async () => {
+  
+  // 注册控制器
+	transport.registerController(systemController);
+	transport.registerController(windowController);
 
-app.whenReady().then(() => {
-  createWindow()
+	// 启动监听
+	transport.start();  
+
+  windowServices.newWindow(
+    process.env.VITE_DEV_SERVER_URL ? process.env.VITE_DEV_SERVER_URL || '' : path.resolve(__dirname, '../dist/index.html'),
+    'Power Claw Bot', 640, 480, {
+      frame: false
+    }
+  );
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    // if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
 

@@ -1,84 +1,22 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import { useUserStore } from './user.js';
+import { useUserStore } from '@/stores/user.js';
 import { WebSocketTransport } from '@xyxandwxx/transport';
-import { SERVER_CONFIG } from '../config/index.js';
+import { MessageRole } from '@xyxandwxx/common/enums';
+import { getWebSocketConfig, type Agent, type HistoryMessage, type SessionOverview } from '@xyxandwxx/api-gateway';
+import { messagesApi } from '@/api/index.js';
+import type { DocumentInfo, UserMessage, RunAgentInfo } from '@xyxandwxx/common';
+import { RunAgentType } from '@xyxandwxx/common';
 
 // ==================== 类型定义 ====================
-
-export type MessageType = 'user' | 'assistant' | 'system' | 'error';
-
-export interface ChatMessage {
-    id: string;
-    type: MessageType;
-    content: string;
-    agent: string;
-    timestamp: string;
-    isStreaming?: boolean; // 是否正在流式接收中
-    from?: 'user' | 'agent'; // 消息来源类型
-    fromAgent?: string; // 如果 from 为 'agent'，表示来源智能体名称
-    toolCalls?: Array<{ // 工具调用记录（一条消息可能有多个工具调用）
-        toolName: string;
-        args: string; // 已截断的参数字符串
-        result?: string; // 已截断的结果字符串
-        error?: string; // 已截断的错误信息
-        status: 'pending' | 'success' | 'failed'; // 执行状态
-        timestamp: string;
-    }>;
-}
 
 export type AuthErrorCode = 'TOKEN_EXPIRED' | 'TOKEN_INVALID' | 'TOKEN_MISSING' | 'AUTH_FAILED';
 
 export interface AuthResult {
     success: boolean;
     sessionId: string;
-    username?: string;
     message?: string;
     code?: AuthErrorCode;
-}
-
-export interface Agent {
-    name: string;
-    description: string;
-    avatar?: string; // 头像 URL 或 emoji
-}
-
-export interface CallUsageData {
-    totals: number;
-    success: Record<string, number>;
-    fail: Record<string, number>;
-}
-
-export interface SessionOverview {
-    tokens?: number;
-    startTime: number;
-    endTime: number;
-    usedModels?: Array<{
-        modelId: string;
-        tokensUsage: {
-            promptTokens: number;
-            completionTokens: number;
-            totalTokens: number;
-        };
-    }>;
-    workspaceDir?: string;
-    agentContexts: Array<{
-        agent: {
-            name: string;
-            describe: string;
-        } | null;
-        tokens?: number;
-        tokensUsage?: {
-            promptTokens: number;
-            completionTokens: number;
-            totalTokens: number;
-        };
-        startTime?: number;
-        endTime?: number;
-        messagesCount: number;
-        toolUsage?: CallUsageData;
-        skillUsage?: CallUsageData;
-    }>;
 }
 
 // ==================== 配置常量 ====================
@@ -92,7 +30,7 @@ const MESSAGE_BATCH_CONFIG = {
 
 export const useChatStore = defineStore('chat', () => {
     // ------------------ State ------------------
-    const messages = ref<Record<string, ChatMessage[]>>({ main: [] });
+    const messages = ref<Record<string, HistoryMessage[]>>({ main: [] });
     const isConnected = ref(false);
     const currentAgent = ref('main');
     const sessionId = ref('');
@@ -104,6 +42,11 @@ export const useChatStore = defineStore('chat', () => {
     const sessionOverviewLoading = ref(false); // 会话概览加载状态
     const showToolCallLog = ref<boolean>(true); // 是否展示工具调用日志
 
+    // 消息分页相关状态
+    const messageLimit = ref<number>(50); // 消息展示上限
+    const hasMoreMessages = ref<Record<string, boolean>>({}); // 是否有更多消息（按agent）
+    const isLoadingMore = ref<boolean>(false); // 是否正在加载更多
+
     // Transport 实例 - 具备自动重连功能
     let transport: WebSocketTransport | null = null;
 
@@ -114,7 +57,7 @@ export const useChatStore = defineStore('chat', () => {
     let currentAssistantMessageState: Record<string, number | null> = {};
 
     // Message batching for performance
-    let messageBatchTimers: Record<string, number | null> = {};
+    let messageBatchTimers: Record<string, ReturnType<typeof setTimeout> | null> = {};
     let messageBatchQueue: Record<string, string> = {};
 
     /**
@@ -142,7 +85,7 @@ export const useChatStore = defineStore('chat', () => {
      * 如果 agent 已存在则不重复添加
      */
     const addAgent = (agent: Agent) => {
-        // 检查是否已存在
+         // 检查是否已存在
         if (!agents.value.find(a => a.name === agent.name)) {
             agents.value.push(agent);
             console.log('[Chat] New agent added:', agent.name);
@@ -151,23 +94,24 @@ export const useChatStore = defineStore('chat', () => {
 
     /**
      * 设置完整的 agents 列表
-     * 确保 main agent 始终存在
+     * 直接使用后端返回的智能体列表，不自动添加任何默认智能体
      */
     const setAgents = (newAgents: Agent[]) => {
         agents.value = newAgents;
-        // 确保 main agent 存在
-        if (!agents.value.find(a => a.name === 'main')) {
-            agents.value.unshift({ name: 'main', description: 'Default agent' });
-        }
         console.log('[Chat] Agents list updated:', agents.value.map(a => a.name));
     };
 
     /**
-     * 清空 agents 列表，重置为只包含 main agent
+     * 清空 agents 列表
+     * 如果用户绑定了智能体，则初始化为绑定的智能体；否则为空数组
      */
     const clearAgents = () => {
         const user = useUserStore().user;
-        agents.value = [user && user?.agent ? { name : user.agent, description : '' } : { name: 'main', description: 'Default agent' }];
+        if (user && user.agent) {
+            agents.value = [{ name: user.agent, description: '' }];
+        } else {
+            agents.value = [];
+        }
     };
 
     // ------------------ 计算属性 ------------------
@@ -193,16 +137,17 @@ export const useChatStore = defineStore('chat', () => {
 
         const userStore = useUserStore();
         const token = userStore.accessToken;
+        const wsConfig = getWebSocketConfig();
 
         // 构建 WebSocket URL
-        const wsPath = `${SERVER_CONFIG.PATH}?token=${token}${sessionId.value ? '&sessionId=' + sessionId.value : ''}`;
-        const url = new URL(window.location.href);
+        const wsPath = `${wsConfig.path}?token=${token}${sessionId.value ? '&sessionId=' + sessionId.value : ''}`;
+        const url = typeof window !== 'undefined' ? new URL(window.location.href) : { hostname: wsConfig.host };
         transport = new WebSocketTransport(
             'fromWeb',
             url.hostname,
-            SERVER_CONFIG.PORT,
+            wsConfig.port,
             wsPath,
-            SERVER_CONFIG.RECONNECT_DELAY
+            wsConfig.reconnectDelay
         );
         transport.showLog = false;
         transport.timeout = -1;
@@ -235,70 +180,58 @@ export const useChatStore = defineStore('chat', () => {
         };
 
         // ------------------ 注册消息处理器 ------------------
+        transport.registerHandleMethod('onWeb/userMessage', (userMessage: UserMessage) => {
+            console.log('[Chat] UserMessage:', userMessage);
+            // addMessage(userMessage);
+        });
 
-        // 处理用户消息确认（后端已接收）
-        // 参数：from ('user' | 'agent'), message, agentName, fromAgentName
-        transport.registerHandleMethod('onWeb/userMessage', (from: 'user' | 'agent', message: string, agentName: string, fromAgentName?: string | null) => {
-            console.log('[Chat] User message confirmed:', 'from:', from, 'message:', message, 'agent:', agentName, 'fromAgent:', fromAgentName);
+        // 处理智能体间消息
+        transport.registerHandleMethod('onWeb/askAgentMessage', (message: string, fromAgent: string, toAgent: string) => {
+            console.log('[Chat] AskAgentMessage:', fromAgent, '->', toAgent, message);
+            const askAgentMessage: HistoryMessage = {
+                id: `${sessionId.value}-${Date.now()}-ask-agent`,
+                role: MessageRole.AskAgent,
+                content: message,
+                agent: toAgent,
+                fromAgent: fromAgent,
+                timestamp: Date.now()
+            };
+            addMessage(askAgentMessage);
+            addAgent({ name: fromAgent, description: '' });
+            addAgent({ name: toAgent, description: '' });
+        });
 
-            // 将 null 转换为 undefined，保持类型一致性
-            const normalizedFromAgent = fromAgentName ?? undefined;
-
-            if (!agentName) return;
-
-            if (from === 'agent') {
-                // Agent 转发消息：创建新消息，不修改原有用户消息
-                const forwardMessage: ChatMessage = {
-                    id: `${sessionId.value}-${Date.now()}-forward`,
-                    type: 'user',
-                    content: message,
-                    agent: agentName,
-                    from: 'agent',
-                    fromAgent: normalizedFromAgent,
-                    timestamp: new Date().toISOString()
-                };
-                addMessage(forwardMessage);
-                console.log('[Chat] Added agent forward message:', { agent: agentName, fromAgent: normalizedFromAgent });
-            } else {
-                // 用户原始消息：查找并更新最后一条用户消息
-                let lastUserMessage: ChatMessage | null = null;
-                let lastTimestamp = 0;
-
-                for (const agent in messages.value) {
-                    const agentMessages = messages.value[agent];
-                    for (let i = agentMessages.length - 1; i >= 0; i--) {
-                        const msg = agentMessages[i];
-                        if (msg.type === 'user' && msg.from !== 'agent') {
-                            const msgTime = new Date(msg.timestamp).getTime();
-                            if (msgTime > lastTimestamp) {
-                                lastTimestamp = msgTime;
-                                lastUserMessage = msg;
-                            }
-                            break;
-                        }
-                    }
-                }
-
-                if (lastUserMessage) {
-                    lastUserMessage.agent = agentName;
-                    lastUserMessage.from = from;
-                    lastUserMessage.fromAgent = normalizedFromAgent;
-                    console.log('[Chat] Updated user message:', { agent: agentName, from, fromAgent: normalizedFromAgent });
-                }
-            }
-
-            // 确保该 agent 已添加到列表中
+        // 处理智能体询问用户消息
+        transport.registerHandleMethod('onWeb/askUserMessage', (message: string, agentName: string) => {
+            console.log('[Chat] AskUserMessage from', agentName, message);
+            const askUserMessage: HistoryMessage = {
+                id: `${sessionId.value}-${Date.now()}-ask-user`,
+                role: MessageRole.AskUser,
+                content: message,
+                agent: agentName,
+                timestamp: Date.now()
+            };
+            addMessage(askUserMessage);
             addAgent({ name: agentName, description: '' });
+        });
 
-            // 如果有 fromAgent，也确保它在列表中
-            if (normalizedFromAgent) {
-                addAgent({ name: normalizedFromAgent, description: '' });
-            }
+        // 处理用户回答智能体消息
+        transport.registerHandleMethod('onWeb/userAnswer', (agentName: string, userAnswer: string) => {
+            console.log('[Chat] UserAnswer to', agentName, userAnswer);
+            const userAnswerMessage: HistoryMessage = {
+                id: `${sessionId.value}-${Date.now()}-user-answer`,
+                role: MessageRole.UserAnswer,
+                content: userAnswer,
+                agent: agentName,
+                timestamp: Date.now()
+            };
+            addMessage(userAnswerMessage);
+            addAgent({ name: agentName, description: '' });
         });
 
         // 处理助手消息（流式接收）
         transport.registerHandleMethod('onWeb/assistantMessage', (message: string, agentName: string) => {
-            // console.log('[Chat] Assistant message chunk:', message);
+            console.log(`[Chat] Assistant message chunk: ${message} agent : ${agentName}`);
             const agent = agentName || currentAgent.value;
 
             // 确保该 agent 的消息数组存在
@@ -308,12 +241,12 @@ export const useChatStore = defineStore('chat', () => {
 
             if (currentAssistantMessageState[agent] === null || currentAssistantMessageState[agent] === undefined) {
                 // 开始新的助手消息
-                const newMessage: ChatMessage = {
+                const newMessage: HistoryMessage = {
                     id: `${sessionId.value}-${Date.now()}`,
-                    type: 'assistant',
+                    role: MessageRole.Assistant,
                     content: message,
                     agent: agent,
-                    timestamp: new Date().toISOString(),
+                    timestamp: Date.now(),
                     isStreaming: true
                 };
                 messages.value[agent].push(newMessage);
@@ -321,6 +254,9 @@ export const useChatStore = defineStore('chat', () => {
 
                 // 初始化批处理队列
                 messageBatchQueue[agent] = '';
+
+                // 确保该 agent 已添加到列表中
+                addAgent({ name: agent, description: '' });
             } else {
                 // 批处理后续消息块
                 messageBatchQueue[agent] = (messageBatchQueue[agent] || '') + message;
@@ -357,10 +293,10 @@ export const useChatStore = defineStore('chat', () => {
 
             messages.value[agent].push({
                 id: `${sessionId.value}-${Date.now()}`,
-                type: 'error',
+                role: MessageRole.Error,
                 content: error,
                 agent: agent,
-                timestamp: new Date().toISOString()
+                timestamp: Date.now()
             });
             isLoading.value = false;
 
@@ -418,9 +354,9 @@ export const useChatStore = defineStore('chat', () => {
 
             // 获取该 agent 最后一条 assistant 消息
             const agentMessages = messages.value[agentName];
-            let lastAssistantMsg: ChatMessage | null = null;
+            let lastAssistantMsg: HistoryMessage | null = null;
             for (let i = agentMessages.length - 1; i >= 0; i--) {
-                if (agentMessages[i].type === 'assistant') {
+                if (agentMessages[i].role === MessageRole.Assistant || agentMessages[i].role === MessageRole.ToolResult || agentMessages[i].role === MessageRole.Command || agentMessages[i].role === MessageRole.Option) {
                     lastAssistantMsg = agentMessages[i];
                     break;
                 }
@@ -435,22 +371,22 @@ export const useChatStore = defineStore('chat', () => {
                     toolName,
                     args,
                     status: 'pending',
-                    timestamp: new Date().toISOString()
+                    timestamp: Date.now()
                 });
             } else {
                 // 如果没有 assistant 消息，创建一个新的
-                const toolCallMessage: ChatMessage = {
+                const toolCallMessage: HistoryMessage = {
                     id: `${sessionId.value}-${Date.now()}-tool`,
-                    type: 'assistant',
+                    role: MessageRole.Assistant,
                     content: '',
                     agent: agentName,
-                    timestamp: new Date().toISOString(),
+                    timestamp: Date.now(),
                     isStreaming: false,
                     toolCalls: [{
                         toolName,
                         args,
                         status: 'pending',
-                        timestamp: new Date().toISOString()
+                        timestamp: Date.now()
                     }]
                 };
                 messages.value[agentName].push(toolCallMessage);
@@ -469,7 +405,7 @@ export const useChatStore = defineStore('chat', () => {
 
             for (let i = agentMessages.length - 1; i >= 0; i--) {
                 const msg = agentMessages[i];
-                if (msg.type === 'assistant' && msg.toolCalls) {
+                if (msg.role === MessageRole.Assistant && msg.toolCalls) {
                     const toolCall = msg.toolCalls.find(tc => tc.toolName === toolName && tc.status === 'pending');
                     if (toolCall) {
                         toolCall.status = 'success';
@@ -490,7 +426,7 @@ export const useChatStore = defineStore('chat', () => {
 
             for (let i = agentMessages.length - 1; i >= 0; i--) {
                 const msg = agentMessages[i];
-                if (msg.type === 'assistant' && msg.toolCalls) {
+                if (msg.role === MessageRole.Assistant && msg.toolCalls) {
                     const toolCall = msg.toolCalls.find(tc => tc.toolName === toolName && tc.status === 'pending');
                     if (toolCall) {
                         toolCall.status = 'failed';
@@ -501,53 +437,6 @@ export const useChatStore = defineStore('chat', () => {
             }
         });
 
-        // 处理会话历史消息（认证成功后加载）
-        transport.registerHandleMethod('onWeb/sessionHistory', (historyMessages: Array<{
-            role: string;
-            content: string;
-            agent: string;
-            timestamp: number;
-            from?: 'user' | 'agent';
-            fromAgent?: string;
-        }>, historyAgents?: Array<{
-            name: string;
-            description: string;
-        }>) => {
-            // console.log(`[Chat] Received ${historyMessages.length} history messages, ${historyAgents?.length || 0} agents`, historyMessages);
-
-            // 清空现有消息
-            clearMessages();
-
-            // 将历史消息转换为 ChatMessage 格式并添加
-            for (const msg of historyMessages) {
-                const chatMessage: ChatMessage = {
-                    id: `${sessionId.value}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-                    type: msg.role as MessageType,
-                    content: msg.content,
-                    agent: msg.agent || currentAgent.value,
-                    timestamp: new Date(msg.timestamp).toISOString(),
-                    isStreaming: false,
-                    from: msg.from,
-                    fromAgent: msg.fromAgent
-                };
-                addMessage(chatMessage);
-            }
-
-            // 更新 agents 列表
-            if (historyAgents && historyAgents.length > 0) {
-                setAgents(historyAgents.map(a => ({ name: a.name, description: a.description })));
-            } else {
-                // 如果没有历史 agents，确保至少有 main
-                clearAgents();
-            }
-
-            // 如果当前选中的智能体不在列表中，切换到 main
-            if (!agents.value.find(a => a.name === currentAgent.value)) {
-                currentAgent.value = 'main';
-            }
-
-            console.log('[Chat] History messages loaded, current agents:', agents.value.map(a => a.name));
-        });
 
         return transport;
     };
@@ -558,7 +447,7 @@ export const useChatStore = defineStore('chat', () => {
      * 添加消息到指定 agent 的消息列表
      * 如果该 agent 的消息列表不存在则自动创建
      */
-    const addMessage = (message: ChatMessage) => {
+    const addMessage = (message: HistoryMessage) => {
         const agent = message.agent || 'main';
         if (!messages.value[agent]) {
             messages.value[agent] = [];
@@ -649,6 +538,77 @@ export const useChatStore = defineStore('chat', () => {
     // ------------------ 认证 ------------------
 
     /**
+     * 重新加载历史消息
+     * 用于切换会话后重新加载新会话的历史消息
+     */
+    const reloadHistory = async () => {
+        try {
+            // 清空现有消息和智能体列表
+            clearMessages();
+            clearAgents();
+
+            // 加载历史消息
+            await loadInitialHistory();
+        } catch (error) {
+            console.error('[Chat] Failed to reload history:', error);
+            throw error;
+        }
+    };
+
+    /**
+     * 加载初始历史消息（认证成功后调用）
+     */
+    const loadInitialHistory = async () => {
+        if (!sessionId.value) {
+            console.warn('[Chat] Cannot load history: sessionId is empty');
+            return;
+        }
+
+        try {
+            console.log('[Chat] Loading initial history for session:', sessionId.value);
+
+            // 调用 HTTP API 获取历史消息
+            const response = await messagesApi.getMessages(sessionId.value, {
+                limit: messageLimit.value
+            });
+
+            if (response.success && response.data) {
+                const { messages: historyMessages, agents: historyAgents } = response.data;
+                // 清空现有消息
+                clearMessages();
+
+                // 将历史消息添加到列表
+                for (const msg of historyMessages) {
+                    if (msg.agent === undefined) {
+                        msg.agent = currentAgent.value;
+                    }
+                    addMessage(msg);
+                }
+
+                // 更新 agents 列表
+                if (historyAgents && historyAgents.length > 0) {
+                    setAgents(historyAgents.map(a => ({ name: a.name, description: a.description })));
+                } else {
+                    // 如果没有历史 agents，使用清空逻辑
+                    clearAgents();
+                }
+
+                // 如果当前选中的智能体不在列表中，切换到默认智能体
+                if (!agents.value.find(a => a.name === currentAgent.value)) {
+                    currentAgent.value = getDefaultAgent();
+                }
+
+                console.log('[Chat] History loaded:', historyMessages.length, 'messages,', historyAgents.length, 'agents');
+            } else {
+                console.error('[Chat] Failed to load history:', response.message);
+            }
+        } catch (error) {
+            console.error('[Chat] Error loading history:', error);
+            // 加载历史消息失败不影响聊天功能
+        }
+    };
+
+    /**
      * 使用访问令牌进行身份认证
      * @param accessToken 访问令牌
      */
@@ -656,14 +616,22 @@ export const useChatStore = defineStore('chat', () => {
         if (!transport) return;
 
         try {
-            const result = await transport.request<AuthResult>('messageChannel/auth', [accessToken, sessionId.value || undefined]);
+            // 调用 handleAuth 进行认证（后端会自动获取或创建会话）
+            const result = await transport.request<AuthResult>('messageChannel/handleAuth', [accessToken]);
 
             if (result.success) {
                 isAuthenticated = true;
                 authErrorCode.value = null;
+                // 更新 sessionId（使用后端返回的 sessionId）
                 sessionId.value = result.sessionId;
                 connectionError.value = null;
-                console.log('[Chat] Authenticated successfully:', result.username);
+
+                // 认证成功后，加载历史消息
+                await loadInitialHistory();
+
+                // 历史消息加载完成后，启动消息通道（避免消息顺序混乱）
+                await transport!.request('messageChannel/startChannel', []);
+                console.log('[Chat] Message channel started');
             } else {
                 // 认证失败，记录错误码
                 authErrorCode.value = result.code || 'AUTH_FAILED';
@@ -687,7 +655,7 @@ export const useChatStore = defineStore('chat', () => {
                 console.error('[Chat] Authentication failed:', result.code, result.message);
             }
         } catch (error) {
-            console.error('[Chat] Authentication error:', error);
+            console.error('[Chat] 认证错误:', error);
             authErrorCode.value = 'AUTH_FAILED';
             connectionError.value = '认证错误: ' + (error as Error).message;
         }
@@ -706,10 +674,13 @@ export const useChatStore = defineStore('chat', () => {
     /**
      * 发送消息到指定的 agent
      * @param content 消息内容
-     * @param documents 附加文档列表（暂未使用）
+     * @param documents 附加文档列表
+     * @param targetAgent 目标智能体名称，如果未指定则使用默认智能体
      */
-    const sendMessage = async (content: string, documents: unknown[] = []) => {
-        const agent = getDefaultAgent();
+    const sendMessage = async (content: string, documents: DocumentInfo[] = [], targetAgent?: string | RunAgentInfo) => {
+        const agentName = typeof targetAgent === 'string'
+            ? targetAgent
+            : targetAgent?.name || getDefaultAgent();
         if (!isConnected.value || !isAuthenticated) {
             console.error('[Chat] Not connected or not authenticated');
             connectionError.value = '未连接或未认证，请先登录';
@@ -722,22 +693,25 @@ export const useChatStore = defineStore('chat', () => {
 
         try {
             // 先添加用户消息到列表
-            const userMessage: ChatMessage = {
+            const userMessage: HistoryMessage = {
                 id: `${sessionId.value}-${Date.now()}`,
-                type: 'user',
+                role: MessageRole.User,
                 content: content.trim(),
-                agent: agent,
-                timestamp: new Date().toISOString()
+                agent: agentName,
+                timestamp: Date.now()
             };
             addMessage(userMessage);
 
+            // 确保该 agent 已添加到列表中
+            addAgent({ name: agentName, description: '' });
+
             // 设置加载状态
             isLoading.value = true;
-            currentAgent.value = agent;
+            currentAgent.value = agentName;
 
-            await transport!.request('messageChannel/fromWebUserMessage', [content.trim(), agent]);
+            await transport!.request('messageChannel/fromWebUserMessage', [content.trim(), targetAgent || getDefaultAgent(), documents]);
 
-            // console.log('[Chat] Message sent successfully');
+            // console.log('[Chat] Message sent successfully to agent:', agent);
         } catch (error) {
             console.error('[Chat] Failed to send message:', error);
             connectionError.value = '发送消息失败: ' + (error as Error).message;
@@ -746,10 +720,10 @@ export const useChatStore = defineStore('chat', () => {
             // 添加错误消息
             addMessage({
                 id: `${sessionId.value}-${Date.now()}`,
-                type: 'error',
+                role: MessageRole.Error,
                 content: '发送消息失败: ' + (error as Error).message,
-                agent: agent,
-                timestamp: new Date().toISOString()
+                agent: agentName,
+                timestamp: Date.now()
             });
         }
     };
@@ -762,20 +736,17 @@ export const useChatStore = defineStore('chat', () => {
      * @returns 成功返回 true，失败返回 false
      */
     const fetchSessionOverview = async (): Promise<boolean> => {
-        if (!isConnected.value || !isAuthenticated) {
-            console.error('[Chat] Not connected or not authenticated');
+        if (!sessionId.value) {
+            console.error('[Chat] Cannot fetch overview: sessionId is empty');
             return false;
         }
 
         sessionOverviewLoading.value = true;
         try {
-            const result = await transport!.request<{ success: boolean; data: SessionOverview | null; message?: string }>(
-                'messageChannel/getSessionOverview',
-                []
-            );
+            const result = await messagesApi.getSessionOverview(sessionId.value);
 
             if (result.success) {
-                sessionOverview.value = result.data;
+                sessionOverview.value = result.data || null;
                 console.log('[Chat] Session overview loaded:', result.data);
                 return true;
             } else {
@@ -867,6 +838,97 @@ export const useChatStore = defineStore('chat', () => {
         }
     };
 
+    // ------------------ 加载更多消息 ------------------
+
+    /**
+     * 加载指定智能体的更多历史消息
+     * @param agent 智能体名称（可选，默认使用所有智能体）
+     */
+    const loadMoreMessages = async (agent?: string): Promise<boolean> => {
+        if (isLoadingMore.value || !sessionId.value) {
+            return false;
+        }
+
+        isLoadingMore.value = true;
+
+        try {
+            // 获取当前最早的消息时间戳
+            let earliestTimestamp: number | undefined;
+            if (agent) {
+                // 特定智能体的最早消息
+                const agentMessages = messages.value[agent];
+                if (agentMessages && agentMessages.length > 0) {
+                    earliestTimestamp = agentMessages[0].timestamp;
+                }
+            } else {
+                // 所有消息中最早的
+                for (const agentName in messages.value) {
+                    const agentMessages = messages.value[agentName];
+                    if (agentMessages && agentMessages.length > 0) {
+                        const firstTimestamp = agentMessages[0].timestamp;
+                        if (!earliestTimestamp || firstTimestamp < earliestTimestamp) {
+                            earliestTimestamp = firstTimestamp;
+                        }
+                    }
+                }
+            }
+
+            // 调用 API 获取更早的消息
+            const response = await messagesApi.getMessages(sessionId.value, {
+                limit: messageLimit.value,
+                beforeTimestamp: earliestTimestamp
+            });
+
+            if (response.success && response.data) {
+                const { messages: newMessages, agents: newAgents, pagination } = response.data;
+
+                for (const msg of newMessages) {
+                    const agentName = msg.agent || 'main';
+                    if (!messages.value[agentName]) {
+                        messages.value[agentName] = [];
+                    }
+
+                    // 插入到数组开头
+                    messages.value[agentName].unshift(msg);
+                }
+
+                // 更新 agents 列表
+                if (newAgents && newAgents.length > 0) {
+                    for (const agent of newAgents) {
+                        addAgent({ name: agent.name, description: agent.description });
+                    }
+                }
+
+                // 更新是否还有更多消息
+                if (agent) {
+                    hasMoreMessages.value[agent] = pagination.hasMore;
+                } else {
+                    // 全局标记
+                    hasMoreMessages.value['__global__'] = pagination.hasMore;
+                }
+
+                console.log(`[Chat] Loaded ${newMessages.length} more messages, hasMore: ${pagination.hasMore}`);
+                return true;
+            } else {
+                console.error('[Chat] Failed to load more messages:', response.message);
+                return false;
+            }
+        } catch (error) {
+            console.error('[Chat] Error loading more messages:', error);
+            return false;
+        } finally {
+            isLoadingMore.value = false;
+        }
+    };
+
+    /**
+     * 获取 Transport 实例
+     * 用于子组件直接调用 transport 方法
+     */
+    const getTransport = () => {
+        return transport;
+    };
+
     // ------------------ 暴露的 API ------------------
 
     return {
@@ -882,6 +944,9 @@ export const useChatStore = defineStore('chat', () => {
         sessionOverview,
         sessionOverviewLoading,
         showToolCallLog,
+        messageLimit,
+        hasMoreMessages,
+        isLoadingMore,
 
         // Computed
         currentMessages,
@@ -892,6 +957,7 @@ export const useChatStore = defineStore('chat', () => {
         disconnect,
         sendMessage,
         clearMessages,
+        reloadHistory,
         startNewSession,
         terminateSession,
         addMessage,
@@ -899,6 +965,8 @@ export const useChatStore = defineStore('chat', () => {
         setAgents,
         clearAgents,
         fetchSessionOverview,
-        clearSessionOverview
+        clearSessionOverview,
+        loadMoreMessages,
+        getTransport
     };
 });

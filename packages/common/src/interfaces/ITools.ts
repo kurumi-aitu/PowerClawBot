@@ -1,4 +1,4 @@
-import { IParamInfo } from "@/datastructs/index.js";
+import { IParamInfo, ToolCallContext } from "@/datastructs/index.js";
 import { InputScheme } from "./InputScheme.js";
 import { IToolsLibrary } from "./IToolsLibrary.js";
 import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPromptContext.js";
@@ -7,6 +7,7 @@ import { IAgentBuildMessageContext, IWorkflowPromptContext } from "./IWorkflowPr
  * 工具接口
  */
 export interface ITools {
+
     /**
      * 工具是否启用 (如果 undefined 则默认启用)
      */
@@ -34,10 +35,10 @@ export interface ITools {
 
     /**
      * 工具执行方法
-     * @param context 智能体构建消息上下文
+     * @param context 工具调用上下文
      * @param args 工具参数
      */
-    execute(context : IAgentBuildMessageContext, args : Map<string, any>): Promise<any>;
+    execute(context : ToolCallContext, args : Record<string, any>): Promise<any>;
 }
 
 

@@ -1,17 +1,57 @@
-import { agentManagerId, IAgentManager, IKnowledgeManager, IParamInfo, ISkillManager, IToolsManager, IWorkflowPromptContext, knowledgeManagerId, PowerClawConfig, powerClawConfigId, skillManagerId, ToolResultMessage } from "@xyxandwxx/common";
-import { autoWired } from "@xyxandwxx/autofac";
+import { agentManagerId, ChannelMessageType, IAgentManager, IAgentMemorySystem, agentMemorySystemId, IKnowledgeManager, IMessageOrientedMiddleware, IParamInfo, ISkillManager, IToolsManager, IWorkflowPromptContext, knowledgeManagerId, messageMiddlewareId, IPowerClawConfig, powerClawConfigId, skillManagerId, ToolResultMessage } from "@xyxandwxx/common";
+import { autoWired, paramInject } from "@xyxandwxx/autofac";
 import { toolsManagerId } from "@xyxandwxx/common";
 import { IModel } from "@xyxandwxx/common";
-import { loggerId, AssistantMessage, IAgentBuildMessageContext, getStaticModelInfo, ILogger, MessageRole, UseModelContext } from "@xyxandwxx/common";
+import { loggerId, AssistantMessage, IAgentBuildMessageContext, getStaticModelInfo, ILogger, MessageRole, UseModelContext, UserMessage } from "@xyxandwxx/common";
 import { OpenAI } from "openai";
-import { ChatCompletionMessageParam, ChatCompletionTool } from "openai/resources.mjs";
-import path from "node:path";
+import fs from "fs/promises";
+import path from "path";
+import { ChatCompletionMessageParam, ChatCompletionTool, ChatCompletionChunk } from "openai/resources.mjs";
+import { ModelErrorHandler, ErrorHandleStatus, ErrorHandleState } from "./ModelErrorHandler.js";
+import { AbortError } from "./AbortError.js";
+import { buildMessages, buildTools } from "./interfaces/openai/HandleMessage.js";
+
+/**
+ * 推理状态
+ */
+interface ReasoningState {
+    /**
+     * 推理是否已开始
+     */
+    started: boolean;
+    /**
+     * 推理是否已结束
+     */
+    ended: boolean;
+}
+
+// 错误信息收集器
+interface ErrorInfo {
+    modelId: string;
+    keyIndex: number;
+    error: string;
+}
 
 export class ModelAI implements IModel {
     /**
      * 助手消息
      */
     protected assistant: AssistantMessage = new AssistantMessage('');
+
+    /**
+     * 模型错误处理器
+     */
+    protected errorHandler: ModelErrorHandler;
+
+    /**
+     * 终止标志
+     */
+    private aborted: boolean = false;
+
+    /**
+     * 当前的 OpenAI 流式响应控制器
+     */
+    private currentAbortController: AbortController | null = null;
 
     /**
      * 工具管理器
@@ -41,13 +81,53 @@ export class ModelAI implements IModel {
      * 配置
      */
     @autoWired(powerClawConfigId)
-    private config: PowerClawConfig | undefined;
+    private config: IPowerClawConfig | undefined;
 
     /**
      * 知识库管理器
      */
     @autoWired(knowledgeManagerId)
     private knowledgeManager: IKnowledgeManager | null = null;
+    /**
+     * 智能体记忆系统
+     */
+    @autoWired(agentMemorySystemId)
+    private agentMemorySystem: IAgentMemorySystem | null = null;
+    /**
+     * 消息中间件
+     */
+    private messageMiddleware: IMessageOrientedMiddleware | undefined;
+
+    constructor(
+        @paramInject(messageMiddlewareId) messageMiddleware: IMessageOrientedMiddleware) {
+        // errorHandler 会在 logger 和 messageMiddleware 注入后初始化
+        this.errorHandler = new ModelErrorHandler();
+        this.messageMiddleware = messageMiddleware;
+    }
+
+    /**
+     * 确保 errorHandler 有 logger 和 messageMiddleware
+     */
+    private ensureErrorHandler(): void {
+        if ((this.logger || this.messageMiddleware) &&
+            (!this.errorHandler['logger'] || !this.errorHandler['messageMiddleware'])) {
+            this.errorHandler = new ModelErrorHandler(this.logger, this.messageMiddleware!);
+        }
+    }
+
+    /**
+     * 终止当前正在进行的流式回复
+     */
+    abort(): void {
+        this.logger?.warn(`[ModelAI] 收到终止请求，正在中断流式回复`);
+        this.aborted = true;
+
+        // 如果有正在进行的请求，中断它
+        if (this.currentAbortController) {
+            this.currentAbortController.abort();
+            this.currentAbortController = null;
+        }
+    }
 
     /**
      * 处理聊天消息 - 执行单次 API 调用
@@ -55,28 +135,29 @@ export class ModelAI implements IModel {
      * @returns 助手消息
      */
     async chat(context: IAgentBuildMessageContext): Promise<AssistantMessage> {
-        this.logger?.debug(`[ModelAI] 开始单次 API 调用`);
-        try {
-            const result = await this.callAPIStream(context);
-            this.logger?.debug(`[ModelAI] API 调用完成，助手响应长度: ${result.content?.length || 0}, 工具调用数: ${result.toolCalls?.length || 0}`);
-
-            // 统计 tokens 并累加到 context
-            if (result.usage) {
-                context.appendTokensUsage(result.usage);
-                // 记录使用的模型ID
-                if(result.useModelId) {
-                    context.workflowPromptContext?.appendModelUsage(result.useModelId, result.usage);
-                }
-                this.logger?.debug(`[ModelAI] Tokens 统计 - 提示: ${result.usage?.promptTokens || 0}, 完成: ${result.usage?.completionTokens || 0}, 总计: ${result.usage?.totalTokens || 0}`);
-                this.logger?.debug(`[ModelAI] 累计 Tokens - 提示: ${context.tokensUsage?.promptTokens || 0}, 完成: ${context.tokensUsage?.completionTokens || 0}, 总计: ${context.tokensUsage?.totalTokens || 0}`);
-            }
-
-            return result;
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "Unknown error occurred";
-            this.logger?.error(`[ModelAI] API 调用出错: ${errorMessage}`);
-            throw error;
+        if(context.agent!.isFake) {
+            this.messageMiddleware = undefined; // 临时智能体不使用消息中间件
         }
+        // 重置终止标志
+        this.aborted = false;
+        this.currentAbortController = null;
+        this.ensureErrorHandler();
+        const result = await this.callAPIStream(context);
+        this.logger?.debug(`[ModelAI] API 调用完成，助手响应长度: ${result.content?.length || 0}, 工具调用数: ${result.toolCalls?.length || 0}`);
+        // 整理记忆
+        await this.agentMemorySystem?.archiveMemory(context);
+        // 统计 tokens 并累加到 context
+        if (result.usage) {
+            context.appendTokensUsage(result.usage);
+            // 记录使用的模型ID
+            if(result.useModelId) {
+                context.workflowPromptContext?.appendModelUsage(result.useModelId, result.usage);
+                this.config?.appendModelTokenUsage(result.useModelId, result.usage);
+            }
+            this.logger?.debug(`[ModelAI] Tokens 统计 - 提示: ${result.usage?.promptTokens || 0}, 完成: ${result.usage?.completionTokens || 0}, 总计: ${result.usage?.totalTokens || 0}`);
+            this.logger?.debug(`[ModelAI] 累计 Tokens - 提示: ${context.tokensUsage?.promptTokens || 0}, 完成: ${context.tokensUsage?.completionTokens || 0}, 总计: ${context.tokensUsage?.totalTokens || 0}`);
+        }
+        return result;
     }
 
     /**
@@ -84,20 +165,28 @@ export class ModelAI implements IModel {
      * @param context 智能体消息上下文
      */
     private getUseModelInfos(context : IAgentBuildMessageContext) : UseModelContext[] {
+        let useModels : UseModelContext[] = [];
+
         if(!context.agent?.models || context.agent.models.length === 0) {
-            return this.config?.useModelContext || [];
-        }
-
-        // 模型信息
-        const useModels : UseModelContext[] = []
-
-        for(const info of context.agent!.models) {
-            const item = this.config?.useModelContext?.find(m => m.id === info);
-            if(item) {
-                useModels.push(item);
+            useModels = this.config?.useModelContext || [];
+        } else {
+            // 模型信息
+            for(const info of context.agent!.models) {
+                const item = this.config?.useModelContext?.find(m => m.id === info);
+                if(item) {
+                    useModels.push(item);
+                }
             }
         }
-        return useModels;
+
+        // 过滤掉被禁用的模型（isEnable 为 false 的模型）
+        const enabledModels = useModels.filter(model => model.isEnable !== false);
+
+        if(enabledModels.length === 0 && useModels.length > 0) {
+            this.logger?.warn(`[ModelAI] 所有配置的模型都已被禁用，请至少启用一个模型`);
+        }
+
+        return enabledModels;
     }
 
     /**
@@ -110,25 +199,59 @@ export class ModelAI implements IModel {
         // 获取模型配置上下文
         const modelsToUse: UseModelContext[] = this.getUseModelInfos(context);
 
+        // 错误信息收集器
+        const errors: ErrorInfo[] = [];
+        // 异常处理状态
+        const errorHandleState : ErrorHandleState = {
+            toolCallMismatchRetried: false,
+        }
+
         // 遍历所有模型
         for (const modelContext of modelsToUse) {
-            this.logger?.debug(`[ModelAI] 尝试使用模型: ${modelContext.id}, 共有 ${modelContext.apiKeys.length} 个API Key`);
+            // this.logger?.debug(`[ModelAI] 尝试使用模型: ${modelContext.id}, 共有 ${modelContext.apiKeys.length} 个API Key`);
             // 遍历当前模型的所有API Key
             for (let i = 0; i < modelContext.apiKeys.length; i++) {
-                this.logger?.debug(`[ModelAI] 尝试第 ${i + 1}/${modelContext.apiKeys.length} 个API Key`);
-                try {
+                // 检查是否已被终止
+                if (this.aborted) {
+                    throw new AbortError("请求已被终止");
+                }
+
+                try{
                     const result = await this.streamMessage(modelContext, context);
                     result.useModelId = modelContext.id;
                     return result;
                 } catch (error) {
-                    console.error(error);
                     const errorMessage = error instanceof Error ? error.message : JSON.stringify(error);
-                    this.logger?.error(`[ModelAI] 模型 ${modelContext.id} 的第 ${i + 1}/${modelContext.apiKeys.length} 个API Key失败: ${errorMessage}`);
-                    // 如果还有更多API Key，继续尝试
-                    if (i < modelContext.apiKeys.length - 1) {
-                        this.logger?.debug(`[ModelAI] 继续尝试下一个API Key...`);
+                    // 收集错误信息
+                    const errorInfo: ErrorInfo = {
+                        modelId: modelContext.id,
+                        keyIndex: i,
+                        error: errorMessage
+                    };
+                    errors.push(errorInfo);
+
+                    this.logger?.error(
+                        `[ModelAI] 模型 ${modelContext.id} 的第 ${i + 1}/${modelContext.apiKeys.length} 个API Key失败: ${errorMessage}`
+                    );
+
+                    // 使用错误处理器处理错误
+                    const handleResult = await this.errorHandler.handleError(
+                        error instanceof Error ? error : new Error(errorMessage),
+                        context.messages,
+                        errorHandleState,
+                        context
+                    );
+
+                    // 根据处理结果决定是否递归重试
+                    if (handleResult.status === ErrorHandleStatus.Retry) {
+                        i--;
+                        continue;
                     }
-                    continue;
+                    // 如果错误处理器返回 Abort 状态，立即停止所有尝试
+                    if (handleResult.status === ErrorHandleStatus.Abort) {
+                        this.logger?.warn(`[ModelAI] 错误处理器返回 Abort 状态，停止所有尝试`);
+                        throw error;
+                    }
                 }
             }
             // 当前模型的所有API Key都失败，尝试下一个模型
@@ -136,10 +259,99 @@ export class ModelAI implements IModel {
         }
 
         // 所有模型和API Key都失败
-        const totalModels = modelsToUse.length;
-        const totalKeys = modelsToUse.reduce((sum, m) => sum + m.apiKeys.length, 0);
-        this.logger?.error(`[ModelAI] 所有模型和API Key都失败 - 共尝试了 ${totalModels} 个模型, ${totalKeys} 个API Key`);
-        throw new Error(`所有模型和API Key都失败 - 共尝试了 ${totalModels} 个模型, ${totalKeys} 个API Key`);
+        const errorDetails = this.errorHandler.formatErrors(errors, modelsToUse);
+        throw new Error(errorDetails);
+    }
+
+    /**
+     * 处理流式响应的 delta 数据
+     * @param delta chunk 的 delta 数据
+     * @param assistant 助手消息对象
+     * @param reasoningState 推理状态
+     * @param context 智能体构建消息上下文
+     */
+    private async processDelta(
+        delta: ChatCompletionChunk.Choice.Delta,
+        assistant: AssistantMessage,
+        reasoningState: ReasoningState,
+        context: IAgentBuildMessageContext
+    ): Promise<void> {
+        // 处理推理内容 (thinking 模式)
+        // 使用类型断言访问 reasoning_content 字段（OpenAI SDK 类型定义可能未包含此字段）
+        const reasoningContent = (delta as any).reasoning_content;
+        if (reasoningContent) {
+            // 首次接收推理内容时，发送折叠区域的开始标签
+            if (!reasoningState.started) {
+                reasoningState.started = true;
+                await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(
+                    context.workflowPromptContext!.session!.sessionId,
+                    ChannelMessageType.AssistantMessage,
+                    {
+                        message: '\n\n<details>\n<summary>💭 推理过程</summary>\n\n',
+                        agentName: context.agent!.name
+                    }
+                );
+            }
+            assistant.reasonContent += reasoningContent;
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(
+                context.workflowPromptContext!.session!.sessionId,
+                ChannelMessageType.AssistantMessage,
+                {
+                    message: reasoningContent,
+                    agentName: context.agent!.name
+                }
+            );
+        } else if (reasoningState.started && !reasoningState.ended) {
+            // 如果推理已经开始但本次 chunk 没有推理内容，说明推理结束了
+            reasoningState.ended = true;
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(
+                context.workflowPromptContext!.session!.sessionId,
+                ChannelMessageType.AssistantMessage,
+                {
+                    message: '\n</details>\n\n',
+                    agentName: context.agent!.name
+                }
+            );
+        }
+
+        // 处理普通内容
+        if (delta.content) {
+            assistant.content += delta.content;
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(
+                context.workflowPromptContext!.session!.sessionId,
+                ChannelMessageType.AssistantMessage,
+                {
+                    message: delta.content,
+                    agentName: context.agent!.name
+                }
+            );
+        }
+
+        // 处理拒绝内容（与 reasoning_content 不同）
+        if (delta.refusal) {
+            this.logger?.warn(`[ModelAI] 模型拒绝回答: ${delta.refusal}`);
+        }
+
+        // 处理工具调用
+        if (delta.tool_calls) {
+            if (!assistant.toolCalls) {
+                assistant.toolCalls = [];
+            }
+            for (const toolCall of delta.tool_calls) {
+                if (toolCall.index !== undefined) {
+                    if (!assistant.toolCalls[toolCall.index]) {
+                        assistant.toolCalls[toolCall.index] = {
+                            id: toolCall.id || "",
+                            name: toolCall.function?.name || "",
+                            arguments: ""
+                        };
+                    }
+                    if (toolCall.function?.arguments) {
+                        assistant.toolCalls[toolCall.index].arguments += toolCall.function.arguments;
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -160,10 +372,10 @@ export class ModelAI implements IModel {
         }
 
         // 构建消息
-        const messages = await this.buildMessages(context);
+        const messages = await buildMessages(context, this.agentManager!, this.skillManager!, this.config!, this.knowledgeManager!, this.logger!, this.agentMemorySystem || undefined);
         // this.logger?.debug(`[ModelAI, ${context.agent?.name}] : ${JSON.stringify(messages, null, 2)}`);
         // 构建工具列表
-        const tools = await this.buildTools(context);
+        const tools = await buildTools(context, this.toolsManager!);
 
         // 获取技能列表
         const skills = await this.skillManager!.getSkills(context.agent!);
@@ -174,10 +386,19 @@ export class ModelAI implements IModel {
         const toolNames = tools.filter(t => t.type === 'function').map(t => t.function.name).join(', ') || '无';
         this.logger?.info(`[ModelAI] ========== 模型执行信息 ==========`);
         this.logger?.info(`[ModelAI] Agent名称: ${context.agent?.name || 'N/A'}`);
+        this.logger?.info(`[ModelAI] 是否是临时智能体: ${context.agent?.isFake}`);
         this.logger?.info(`[ModelAI] 模型名称: ${staticModelInfo.modelName} (${modelContext.id})`);
         this.logger?.info(`[ModelAI] 可用工具 (${tools.length}): ${toolNames}`);
         this.logger?.info(`[ModelAI] 可用技能 (${skills?.length || 0}): ${skills?.map(s => s.name).join(', ') || '无'}`);
         this.logger?.info(`[ModelAI] =====================================`);
+
+        // 检查是否已被终止
+        if (this.aborted) {
+            throw new AbortError();
+        }
+
+        // 创建 AbortController
+        this.currentAbortController = new AbortController();
 
         // 创建OpenAI客户端
         // this.logger?.debug(`[ModelAI] 创建OpenAI客户端，baseURL: ${staticModelInfo.baseUrl}, model: ${staticModelInfo.modelName}, temperature: ${temperature}`);
@@ -187,249 +408,70 @@ export class ModelAI implements IModel {
             timeout: 60000, // 设置60秒超时
         });
 
-        // 使用 OpenAI SDK 进行流式调用
-        const stream = await openai.chat.completions.create({
-            model: staticModelInfo.modelName,
-            messages: messages,
-            temperature: temperature,
-            reasoning_effort: staticModelInfo.reasoning ? 'low' : undefined,
-            tools: tools.length > 0 ? tools : undefined,
-            stream: true,
-            stream_options: { include_usage: true }, // 启用流式响应中的 usage 统计
-        });
+        try {
+            // this.logger?.debug(`[ModelAI] 开始流式调用[${context.agent?.name} : \n\n]`, JSON.stringify(messages, null, 2), '\n\n');
+            // 使用 OpenAI SDK 进行流式调用
+            const stream = await openai.chat.completions.create({
+                model: staticModelInfo.modelName,
+                messages: messages,
+                temperature: temperature,
+                reasoning_effort: staticModelInfo.reasoning && this.config?.chatSettings?.showThinking ? 'low' : undefined,
+                tools: tools.length > 0 ? tools : undefined,
+                stream: true,
+                stream_options: { include_usage: true }, // 启用流式响应中的 usage 统计
+            }, {
+                signal: this.currentAbortController.signal
+            });
 
-        this.logger?.debug(`[ModelAI] API调用成功，开始接收流式响应`);
-        const assistant = new AssistantMessage('');
-        let reasoningStarted = false; // 标记推理内容是否已开始
-        let reasoningEnded = false;   // 标记推理内容是否已结束
+            this.logger?.debug(`[ModelAI] API调用成功，开始接收流式响应`);
+            const assistant = new AssistantMessage('');
+            const reasoningState: ReasoningState = { started: false, ended: false };
 
-        for await (const chunk of stream) {
-            const delta = chunk.choices[0]?.delta;
-            if (delta) {
-                // 处理推理内容 (thinking 模式)
-                // 使用类型断言访问 reasoning_content 字段（OpenAI SDK 类型定义可能未包含此字段）
-                const reasoningContent = (delta as any).reasoning_content;
-                if (reasoningContent) {
-                    // 首次接收推理内容时，发送折叠区域的开始标签
-                    if (!reasoningStarted) {
-                        reasoningStarted = true;
-                        if (context.messageChannel) {
-                            await context.messageChannel.assistantMessage('\n\n<details>\n<summary>💭 推理过程</summary>\n\n', context.agent!);
-                        }
-                    }
-                    assistant.reasonContent += reasoningContent;
-                    if (context.messageChannel) {
-                        await context.messageChannel.assistantMessage(reasoningContent, context.agent!);
-                    }
-                } else if (reasoningStarted && !reasoningEnded) {
-                    // 如果推理已经开始但本次 chunk 没有推理内容，说明推理结束了
-                    reasoningEnded = true;
-                    if (context.messageChannel) {
-                        await context.messageChannel.assistantMessage('\n</details>\n\n', context.agent!);
-                    }
+            for await (const chunk of stream) {
+                // 检查是否已被终止
+                if (this.aborted) {
+                    this.logger?.warn(`[ModelAI] 检测到终止标志，中断流式响应`);
+                    throw new AbortError();
                 }
 
-                if (delta.content) {
-                    assistant.content += delta.content;
-                    if (context.messageChannel) {
-                        await context.messageChannel.assistantMessage(delta.content, context.agent!);
-                    }
+                const delta = chunk.choices[0]?.delta;
+                if (delta) {
+                    await this.processDelta(delta, assistant, reasoningState, context);
                 }
-                // 处理拒绝内容（与 reasoning_content 不同）
-                if (delta.refusal) {
-                    this.logger?.warn(`[ModelAI] 模型拒绝回答: ${delta.refusal}`);
-                }
-                if (delta.tool_calls) {
-                    if (!assistant.toolCalls) {
-                        assistant.toolCalls = [];
-                    }
-                    for (const toolCall of delta.tool_calls) {
-                        if (toolCall.index !== undefined) {
-                            if (!assistant.toolCalls[toolCall.index]) {
-                                assistant.toolCalls[toolCall.index] = {
-                                    id: toolCall.id || "",
-                                    name: toolCall.function?.name || "",
-                                    arguments: ""
-                                };
-                            }
-                            if (toolCall.function?.arguments) {
-                                assistant.toolCalls[toolCall.index].arguments += toolCall.function.arguments;
-                            }
-                        }
-                    }
+                // 获取 usage 信息（在流式响应的最后一个 chunk 中）
+                if (chunk.usage) {
+                    // 检查是否有 prompt_tokens_details 字段（OpenAI 提供缓存信息）
+                    const promptTokensDetails = (chunk.usage as any).prompt_tokens_details;
+                    const cachedTokens = promptTokensDetails?.cached_tokens || 0;
+
+                    assistant.usage = {
+                        promptTokens: chunk.usage.prompt_tokens || 0,
+                        completionTokens: chunk.usage.completion_tokens || 0,
+                        totalTokens: chunk.usage.total_tokens || 0,
+                        cacheTokens: cachedTokens
+                    };
                 }
             }
-            // 获取 usage 信息（在流式响应的最后一个 chunk 中）
-            if (chunk.usage) {
-                assistant.usage = {
-                    promptTokens: chunk.usage.prompt_tokens || 0,
-                    completionTokens: chunk.usage.completion_tokens || 0,
-                    totalTokens: chunk.usage.total_tokens || 0
-                };
+
+            this.logger?.debug(`[ModelAI] 流式响应接收完成`);
+            return assistant;
+        } catch (error) {
+            // 检查是否是 AbortController 抛出的错误
+            if (error instanceof Error && 
+                (
+                    error.name.toLocaleLowerCase() === 'aborterror' || 
+                    error.message.toLocaleLowerCase() === 'request was aborted'
+                )
+            ) {
+                this.logger?.warn(`[ModelAI] 请求被终止: ${error.message}`);
+                throw new AbortError();
             }
+            // 重新抛出其他错误
+            throw error;
+        } finally {
+            // 清理 AbortController
+            this.currentAbortController = null;
         }
-
-        this.logger?.debug(`[ModelAI] 流式响应接收完成`);
-        return assistant;
     }
 
-    /**
-     * 构建系统提示
-     *
-     * @param context 工作流提示上下文
-     * @returns 系统提示
-     */
-    private async buildSystemPrompt(agentContext : IAgentBuildMessageContext) : Promise<string> {
-        const agent = agentContext.agent!;
-        const agents = await this.agentManager!.getSubAgents(agent);
-        const skills = await this.skillManager!.getSkills(agent);
-        const memoryContent = await agentContext.loadMemoryIndexContext();
-        const knowledgeIds = agent.knowledgeIds || [];
-
-const now = new Date();
-const year = now.getFullYear();
-const month = now.getMonth() + 1;
-const date = now.getDate();
-
-        let prompt = `
-# 系统级关键信息
-- **系统平台**: ${this.config?.systemRuntimeInfo?.platform || 'N/A'}
-- **当前时间**: ${year}-${month}-${date}
-## 记忆索引
-${memoryContent || '暂无'}
-`;
-
-        if (agents && agents.length > 0) {
-            prompt += `
-## 智能体列表
-| 智能体名称 | 能力描述 |
-| --- | --- |
-${agents.map(agent => `| ${agent?.name || ''} | ${agent?.describe || ''} |`).join('\n')}
-`;
-        }
-
-        if (skills && skills.length > 0) {
-            prompt += `
-## 技能列表
-| 技能名称 | 能力描述 |
-| --- | --- |
-${skills.map(skill => `| ${skill?.name || ''} | ${skill?.describe || ''} |`).join('\n')}
-`;
-        }
-
-        if(knowledgeIds && knowledgeIds.length > 0) {
-            const knowledgeInfos = await this.knowledgeManager!.getKnowledges(knowledgeIds);
-            prompt += `
-## 知识库列表
-| 知识库ID | 知识库名称 | 知识库标签 |
-| --- | --- | --- |
-${knowledgeInfos.map(info => `| ${info.id || ''} | ${info.name || ''} | ${info.tags?.join(', ') || ''} |`).join('\n')}
-`;
-        }
-
-        prompt += `
-## 提示
-- 你可以在[专用工作目录](${agentContext.workspaceDir}) 中增删改文件, 所有临时文件都必须在该目录下。
-${agent.systemPrompt}
-`;
-
-        const currentLoadedSkill = agentContext.skill;
-        if(currentLoadedSkill) {
-            prompt += `
-## 当前技能
-${currentLoadedSkill.prompt}
-`;
-        }
-
-        return prompt;
-    }
-    
-    /**
-     * 构建消息列表
-     *
-     * @param context 智能体构建消息上下文
-     * @returns 消息列表
-     */
-    private async buildMessages(context : IAgentBuildMessageContext)  : Promise<Array<ChatCompletionMessageParam>> {
-        const messages : ChatCompletionMessageParam[] = []
-    
-        messages.push({
-            role: 'system',
-            content: await this.buildSystemPrompt(context)
-        })
-
-        context.messages.forEach(message => {
-            if(message.role === MessageRole.User) {
-                messages.push({
-                    role: 'user',
-                    content: message.content
-                })
-            } else if(message.role === MessageRole.Assistant) {
-                const assistantMessage = message as AssistantMessage;
-                const msg: ChatCompletionMessageParam = {
-                    role: 'assistant',
-                    content: (!assistantMessage.content || assistantMessage.content === '') ? '' : assistantMessage.content
-                };
-                // 添加推理内容（thinking 模式）
-                // 使用类型断言，因为 OpenAI SDK 类型定义可能未包含 reasoning_content 字段
-                if (assistantMessage.reasonContent) {
-                    (msg as any).reasoning_content = assistantMessage.reasonContent;
-                }
-                if(assistantMessage.toolCalls && assistantMessage.toolCalls.length > 0) {
-                    msg.tool_calls = assistantMessage.toolCalls.map(tc => ({
-                        id: tc.id,
-                        type: "function" as const,
-                        function: {
-                            name: tc.name,
-                            arguments: tc.arguments
-                        }
-                    }));
-                }
-                messages.push(msg);
-            } else if(message.role === MessageRole.ToolResult) {
-                const toolMessage = message as ToolResultMessage;
-                messages.push({
-                    role: 'tool',
-                    content: toolMessage.content,
-                    tool_call_id: toolMessage.callId
-                })
-            }
-        })
-    
-        return messages;
-    }
-    
-    /**
-     * 构建工具列表
-     *
-     * @param context 智能体构建消息上下文
-     * @returns 工具列表
-     */
-    private async buildTools(context : IAgentBuildMessageContext) : Promise<Array<ChatCompletionTool>> {
-        const tools = await this.toolsManager!.getTools(context.agent!);
-        return tools!.map(tool => ({
-            type: "function" as const,
-            function: {
-                name: tool.name,
-                description: tool.describe,
-                parameters: Array.isArray(tool.params) ? {
-                    type: "object",
-                    properties: tool.params.reduce((props, param : IParamInfo) => {
-                        props[param.name] = {
-                            type: param.type,
-                            description: param.description
-                        };
-                        if (param.default !== undefined) {
-                            props[param.name].default = param.default;
-                        }
-                        if (param.enum) {
-                            props[param.name].enum = param.enum;
-                        }
-                        return props;
-                    }, {} as Record<string, any>),
-                    required: tool.params.filter(param => param.required).map(param => param.name)
-                } : tool.params as any
-            }
-        }));
-    }
 }

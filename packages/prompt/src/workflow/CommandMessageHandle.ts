@@ -1,5 +1,5 @@
 import { autoWired } from "@xyxandwxx/autofac";
-import { agentManagerId, IAgentBuildMessageContext, IAgentManager, IHandleCommandMessage, ILogger, ISkillManager, IToolsManager, IWorkflowPromptContext, loggerId, skillManagerId, toolsManagerId } from "@xyxandwxx/common";
+import { agentManagerId, ChannelMessageType, IAgentBuildMessageContext, IAgentManager, IHandleCommandMessage, ILogger, IMessageOrientedMiddleware, ISkillManager, IToolsManager, IWorkflowPromptContext, loggerId, messageMiddlewareId, skillManagerId, toolsManagerId } from "@xyxandwxx/common";
 
 
 /**
@@ -33,6 +33,12 @@ export class CommandMessageHandle implements IHandleCommandMessage {
     private toolsManager : IToolsManager | undefined;
 
     /**
+     * 消息中间件
+     */
+    @autoWired(messageMiddlewareId)
+    private messageMiddleware : IMessageOrientedMiddleware | undefined;
+
+    /**
      * 处理用户消息
      * @param message 用户消息内容
      * @param context 工作流上下文
@@ -44,7 +50,9 @@ export class CommandMessageHandle implements IHandleCommandMessage {
         if (trimmedMessage === '/skills') {
             await this.handleSkillsCommand(context);
             // 等待一次回答结束
-            await context.messageChannel!.onceDone(context.agent!);
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.OnceDone, {
+                agentName: context.agent!.name,
+            });
             return true;
         }
 
@@ -52,7 +60,9 @@ export class CommandMessageHandle implements IHandleCommandMessage {
         if (trimmedMessage === '/tools') {
             await this.handleToolsCommand(context);
             // 等待一次回答结束
-            await context.messageChannel!.onceDone(context.agent!);   
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.OnceDone, {
+                agentName: context.agent!.name,
+            });
             return true;
         }
 
@@ -60,7 +70,9 @@ export class CommandMessageHandle implements IHandleCommandMessage {
         if (trimmedMessage === '/agents') {
             await this.handleAgentsCommand(context);
             // 等待一次回答结束
-            await context.messageChannel!.onceDone(context.agent!);           
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.OnceDone, {
+                agentName: context.agent!.name,
+            });
             return true;
         }
 
@@ -68,7 +80,9 @@ export class CommandMessageHandle implements IHandleCommandMessage {
         if (trimmedMessage.startsWith('/execute ')) {
             await this.handleExecuteCommand(trimmedMessage, context);
             // 等待一次回答结束
-            await context.messageChannel!.onceDone(context.agent!); 
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.OnceDone, {
+                agentName: context.agent!.name,
+            }); 
             return true;
         }
 
@@ -81,7 +95,9 @@ export class CommandMessageHandle implements IHandleCommandMessage {
             
             await this.handleCheckAgentCommand(agentName, context);  
             // 等待一次回答结束
-            await context.messageChannel!.onceDone(context.agent!); 
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.OnceDone, {
+                agentName: context.agent!.name,
+            });     
             return true;
         }
         return false;
@@ -95,7 +111,10 @@ export class CommandMessageHandle implements IHandleCommandMessage {
     private async handleCheckAgentCommand(agentName: string, context: IAgentBuildMessageContext) {
         const agent = await this.agentManager?.getAgent(agentName);
         if (!agent) {
-            await context.messageChannel!.assistantMessage(`子agent ${agentName} 不存在`, context.agent!);
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
+                agentName: context.agent!.name,
+                message: `子agent ${agentName} 不存在`,
+            });
             return;
         }
 
@@ -158,7 +177,10 @@ export class CommandMessageHandle implements IHandleCommandMessage {
             markdown += `\n`;
         }
 
-        await context.messageChannel!.assistantMessage(markdown, context.agent!);
+        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
+            agentName: context.agent!.name,
+            message: markdown,
+        });
     }
 
     /**
@@ -166,14 +188,20 @@ export class CommandMessageHandle implements IHandleCommandMessage {
      */
     private async handleSkillsCommand(context: IAgentBuildMessageContext): Promise<void> {
         if (!this.skillManager) {
-            await context.messageChannel!.assistantMessage('技能管理器未初始化', context.agent!);
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
+                agentName: context.agent!.name,
+                message: `技能管理器未初始化`,
+            });
             return;
         }
 
         const skills = this.skillManager?.skills || [];
 
         if (skills.length === 0) {
-            await context.messageChannel!.assistantMessage('暂无可用技能', context.agent!);
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
+                agentName: context.agent!.name,
+                message: `暂无可用技能`,
+            });
             return;
         }
 
@@ -190,7 +218,10 @@ export class CommandMessageHandle implements IHandleCommandMessage {
             markdown += `| ${name} | ${description}\n`;
         }
 
-        await context.messageChannel!.assistantMessage(markdown, context.agent!);
+        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
+            agentName: context.agent!.name,
+            message: markdown,
+        });
     }
 
     /**
@@ -198,14 +229,20 @@ export class CommandMessageHandle implements IHandleCommandMessage {
      */
     private async handleToolsCommand(context: IAgentBuildMessageContext): Promise<void> {
         if (!this.toolsManager) {
-            await context.messageChannel!.assistantMessage('工具管理器未初始化', context.agent!);
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
+                agentName: context.agent!.name,
+                message: `工具管理器未初始化`,
+            });
             return;
         }
 
         const tools = this.toolsManager?.tools || [];
 
         if (tools.length === 0) {
-            await context.messageChannel!.assistantMessage('暂无可用工具', context.agent!);
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
+                agentName: context.agent!.name,
+                message: `暂无可用工具`,
+            }); 
             return;
         }
 
@@ -222,7 +259,10 @@ export class CommandMessageHandle implements IHandleCommandMessage {
             markdown += `| ${name} | ${description} |\n`;
         }
 
-        await context.messageChannel!.assistantMessage(markdown, context.agent!);
+        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
+            agentName: context.agent!.name,
+            message: markdown,
+        });
     }
 
     /**
@@ -230,14 +270,20 @@ export class CommandMessageHandle implements IHandleCommandMessage {
      */
     private async handleAgentsCommand(context: IAgentBuildMessageContext): Promise<void> {
         if (!this.agentManager) {
-            await context.messageChannel!.assistantMessage('代理管理器未初始化', context.agent!);
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
+                agentName: context.agent!.name,
+                message: `代理管理器未初始化`,
+            });
             return;
         }
 
         const agents = this.agentManager?.agents || [];
 
         if (agents.length === 0) {
-            await context.messageChannel!.assistantMessage('暂无可用代理', context.agent!);
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
+                agentName: context.agent!.name,
+                message: `暂无可用代理`,
+            });
             return;
         }
 
@@ -254,7 +300,10 @@ export class CommandMessageHandle implements IHandleCommandMessage {
             markdown += `| ${name} | ${description} |\n`;
         }
 
-        await context.messageChannel!.assistantMessage(markdown, context.agent!);
+        await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
+            agentName: context.agent!.name,
+            message: markdown,
+        });
     }
 
     /**
@@ -282,7 +331,10 @@ export class CommandMessageHandle implements IHandleCommandMessage {
         }
 
         if (!toolName) {
-            await context.messageChannel!.assistantMessage('请指定要执行的工具名称\n用法: /execute <toolName> <args>', context.agent!);
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
+                agentName: context.agent!.name,
+                message: `请指定要执行的工具名称\n用法: /execute <toolName> <args>`,
+            });
             return;
         }
 
@@ -293,18 +345,24 @@ export class CommandMessageHandle implements IHandleCommandMessage {
             let argsObject = JSON.parse(argsString) as Record<string, any>;
             const argsMap = new Map<string, any>(Object.entries(argsObject));
             this.logger?.info(`执行工具: ${toolName}, 参数 : `, argsMap);
-            const result = await context.callTool(toolName, argsMap);
+            const result = await context.callTool(toolName, '1111', argsMap);
 
             let markdown = `## 工具执行结果\n\n`;
             markdown += `**工具名称:** ${toolName}\n\n`;
             markdown += `**执行参数:** ${argsString}\n\n`;
             markdown += `**执行结果:**\n\n\`\`\`\n${JSON.stringify(result, null, 2)}\n\`\`\``;
 
-            await context.messageChannel!.assistantMessage(markdown, context.agent!);
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
+                agentName: context.agent!.name,
+                message: markdown,
+            });
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : String(error);
             this.logger?.error(`工具执行失败: ${errorMessage}`);
-            await context.messageChannel!.assistantMessage(`工具执行失败: ${errorMessage}`, context.agent!);
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AssistantMessage>(context.workflowPromptContext!.session!.sessionId, ChannelMessageType.AssistantMessage, {
+                agentName: context.agent!.name,
+                message: errorMessage,
+            }); 
         }
     }
 

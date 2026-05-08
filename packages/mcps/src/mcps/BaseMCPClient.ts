@@ -1,12 +1,20 @@
 import { Client, type ClientOptions } from '@modelcontextprotocol/sdk/client/index.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { MCPClient, MCPClientConfig, MCPTool, MCPResource, MCPResourceContent } from './types.js';
-import { IAgentBuildMessageContext, ITools, IToolsLibrary, IWorkflowPromptContext } from '@xyxandwxx/common';
+import { MCPClient, MCPTool, MCPResource, MCPResourceContent } from './types.js';
+import { IAgentBuildMessageContext, ITools, IToolsLibrary, IWorkflowPromptContext, MCPClientConfig, MCPTransportType, ToolCallContext, ToolsLibraryType } from '@xyxandwxx/common';
 
 export abstract class BaseMCPClient implements MCPClient {
-    protected config: MCPClientConfig;
+    public config: MCPClientConfig;
     protected client: Client;
     protected eventHandlers: Map<string, Set<(...args: any[]) => void>> = new Map();
+    /**
+     * MCP工具库类型
+     */
+    toolsLibraryType: ToolsLibraryType.mcp = ToolsLibraryType.mcp;
+    /**
+     * MCP传输类型
+     */
+    transportType: MCPTransportType = MCPTransportType.STDIO;
 
     constructor(config: MCPClientConfig) {
         this.config = config;
@@ -24,7 +32,9 @@ export abstract class BaseMCPClient implements MCPClient {
         );
 
         this.setupEventHandlers();
+        this.transportType = config.transportType;
     }
+    
     /**
      * 客户端名称
      */
@@ -91,15 +101,15 @@ export abstract class BaseMCPClient implements MCPClient {
     
     /**
      * 调用工具
-     * @param name 工具名称
+     * @param context 工具调用上下文
      * @param args 工具参数
      * @returns 工具调用结果
      */
-    async call(context : IAgentBuildMessageContext, name: string, args: Map<string, any>): Promise<any> {
-        const objectParam = Object.fromEntries(args);
+    async call(context : ToolCallContext, args: Record<string, any>): Promise<any> {
+        const name = context.toolName;
         const response = await this.client.callTool({
             name,
-            arguments: objectParam as any
+            arguments: args
         });
         return response;
     }

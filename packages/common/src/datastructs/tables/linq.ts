@@ -1,4 +1,4 @@
-import { Entity } from '../../databaseId/index.js';
+import { Entity } from '@/databaseId/index.js';
 
 export enum CompareOp {
   Equal = '=',

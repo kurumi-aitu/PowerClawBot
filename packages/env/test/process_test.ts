@@ -1,10 +1,17 @@
 import { EnvProcess } from "@/EnvProcess"
 
+
+// "command":"pnpm","args":["build"],"cwd":"C:\\Users\\Kurumi\\AppData\\Roaming\\.power-claw-bot\\workflow_contexts\\xieyx1777022790446\\workspace\\industrial-park-monitor","timeoutMs":120000
 (async () => {
     const result = await EnvProcess.runShell(
-`cd ..\\..\\..\\..\\..\\ && dir`,
+`pnpm`,
+        ["build"],
+        "powershell",
         undefined,
-        "cmd"
+        true,
+        undefined,
+        "C:\\Users\\Kurumi\\AppData\\Roaming\\.power-claw-bot\\workflow_contexts\\xieyx1777022790446\\workspace\\industrial-park-monitor",
+        5000
     )
     console.log(result)
 })()
