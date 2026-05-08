@@ -21,6 +21,7 @@ import MCPToolsView from '../views/MCPToolsView';
 import ModelsView from '../views/ModelsView';
 import WorkspaceView from '../views/WorkspaceView';
 import IssueBoardsView from '../views/IssueBoardsView';
+import CharacterView from '../views/CharacterView';
 import ChatInput from '../chat/ChatInput';
 import MessageBubble from '../chat/MessageBubble';
 import AgentAvatar from '../chat/AgentAvatar';
@@ -168,6 +169,8 @@ export default function MainLayout() {
         return <MCPToolsView />;
       case 'models':
         return <ModelsView />;
+      case 'character':
+        return <CharacterView />;
       // Workspace 功能已移至聊天页面的侧边栏
       // case 'workspace':
       //   return <WorkspaceView />;

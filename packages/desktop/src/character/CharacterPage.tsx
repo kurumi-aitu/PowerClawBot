@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback } from 'react';
-import { Live2DModel } from 'pixi-live2d-display';
+import { Live2DModel } from 'pixi-live2d-display/cubism4';
 import Live2DCharacter from './Live2DCharacter';
 import {
   Play,

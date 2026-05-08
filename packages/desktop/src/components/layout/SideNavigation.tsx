@@ -13,6 +13,7 @@ import {
   LogOut,
   FolderOpen,
   ClipboardList,
+  Sparkles,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useUser } from '@/context';
@@ -37,6 +38,7 @@ const navGroups: NavGroup[] = [
       { id: 'chat', icon: MessageSquare, labelKey: 'nav.chatHub' },
       { id: 'issueBoards', icon: ClipboardList, labelKey: 'nav.issueBoards' },
       { id: 'jobs', icon: Layers, labelKey: 'nav.taskTimeline' },
+      { id: 'character', icon: Sparkles, labelKey: 'nav.character' },
     ],
   },
   {

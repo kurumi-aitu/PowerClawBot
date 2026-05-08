@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as PIXI from 'pixi.js';
-import { Live2DModel } from 'pixi-live2d-display';
+import { Live2DModel } from 'pixi-live2d-display/cubism4';
 
 // 确保 Live2D 可以访问 PIXI
 if (typeof window !== 'undefined') {
@@ -18,16 +18,17 @@ interface Live2DCharacterProps {
 
 /**
  * Live2D 角色组件
- * 用于展示和控制 Live2D 模型
+ * 用于展示和控制 Live2D 模型，填满整个父容器
  */
 export const Live2DCharacter: React.FC<Live2DCharacterProps> = ({
   modelUrl,
-  width = 800,
-  height = 600,
+  width,
+  height,
   onModelLoaded,
   onMotionStart,
   onMotionEnd,
 }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const appRef = useRef<PIXI.Application | null>(null);
   const modelRef = useRef<Live2DModel | null>(null);
@@ -36,23 +37,29 @@ export const Live2DCharacter: React.FC<Live2DCharacterProps> = ({
 
   useEffect(() => {
     let mounted = true;
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    if (!container || !canvas) return;
+
+    // 使用容器实际尺寸，或使用传入的宽高
+    const w = width || container.clientWidth || 800;
+    const h = height || container.clientHeight || 600;
 
     const initLive2D = async () => {
-      if (!canvasRef.current) return;
-
       try {
         setIsLoading(true);
         setError(null);
 
         // 创建 PIXI 应用
         const app = new PIXI.Application({
-          view: canvasRef.current,
-          width,
-          height,
+          view: canvas,
+          width: w,
+          height: h,
           backgroundAlpha: 0,
           antialias: true,
           autoDensity: true,
           resolution: window.devicePixelRatio || 1,
+          hello: false,
         });
 
         appRef.current = app;
@@ -68,15 +75,12 @@ export const Live2DCharacter: React.FC<Live2DCharacterProps> = ({
         modelRef.current = model;
 
         // 设置模型位置和缩放
-        model.x = width / 2;
-        model.y = height / 2;
+        model.x = w / 2;
+        model.y = h / 2;
         model.anchor.set(0.5, 0.5);
 
         // 自动调整模型大小以适应画布
-        const scale = Math.min(
-          width / model.width,
-          height / model.height
-        ) * 0.8; // 留一些边距
+        const scale = Math.min(w / model.width, h / model.height) * 0.8;
         model.scale.set(scale);
 
         // 添加模型到舞台
@@ -89,18 +93,12 @@ export const Live2DCharacter: React.FC<Live2DCharacterProps> = ({
         // 点击时播放随机动作
         model.on('pointerdown', () => {
           if (model.internalModel.motionManager) {
-            const motionManager = model.internalModel.motionManager;
-            const groups = motionManager.definitions;
-
-            // 获取所有可用的动作组
+            const groups = model.internalModel.motionManager.definitions;
             const groupNames = Object.keys(groups);
             if (groupNames.length > 0) {
-              // 随机选择一个动作组
               const randomGroup = groupNames[Math.floor(Math.random() * groupNames.length)];
               const motionGroup = groups[randomGroup];
-
               if (motionGroup && motionGroup.length > 0) {
-                // 随机选择该组中的一个动作
                 const randomIndex = Math.floor(Math.random() * motionGroup.length);
                 model.motion(randomGroup, randomIndex);
                 onMotionStart?.(randomGroup, randomIndex);
@@ -109,35 +107,11 @@ export const Live2DCharacter: React.FC<Live2DCharacterProps> = ({
           }
         });
 
-        // 监听动作结束事件
-        if (model.internalModel.motionManager) {
-          const originalStartMotion = model.internalModel.motionManager.startMotion.bind(
-            model.internalModel.motionManager
-          );
-
-          model.internalModel.motionManager.startMotion = function(...args: any[]) {
-            const motion = originalStartMotion(...args);
-
-            if (motion && motion.onFinish) {
-              const originalOnFinish = motion.onFinish;
-              motion.onFinish = function() {
-                originalOnFinish?.call(this);
-                onMotionEnd?.();
-              };
-            }
-
-            return motion;
-          };
-        }
-
         // 启用自动呼吸
-        if (model.internalModel.motionManager) {
-          model.internalModel.motionManager.expressionManager?.resetExpression();
-        }
+        model.internalModel.motionManager?.expressionManager?.resetExpression();
 
         setIsLoading(false);
         onModelLoaded?.(model);
-
       } catch (err) {
         console.error('Failed to load Live2D model:', err);
         if (mounted) {
@@ -149,41 +123,33 @@ export const Live2DCharacter: React.FC<Live2DCharacterProps> = ({
 
     initLive2D();
 
-    // 清理函数
     return () => {
       mounted = false;
-
       if (modelRef.current) {
         modelRef.current.destroy();
         modelRef.current = null;
       }
-
       if (appRef.current) {
         appRef.current.destroy(true, { children: true });
         appRef.current = null;
       }
     };
-  }, [modelUrl, width, height, onModelLoaded, onMotionStart, onMotionEnd]);
+  }, [modelUrl]);
 
   return (
-    <div className="relative" style={{ width, height }}>
-      <canvas ref={canvasRef} />
+    <div ref={containerRef} className="relative w-full h-full">
+      <canvas ref={canvasRef} className="w-full h-full" />
 
       {isLoading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/50 backdrop-blur-sm">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-500 mx-auto mb-4"></div>
-            <div className="text-zinc-300">加载模型中...</div>
-          </div>
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="w-8 h-8 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
         </div>
       )}
 
       {error && (
-        <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/80 backdrop-blur-sm">
-          <div className="text-center text-red-400 p-6 rounded-lg bg-red-500/10 border border-red-500/20">
-            <div className="text-xl mb-2">❌</div>
-            <div className="font-medium mb-1">加载失败</div>
-            <div className="text-sm text-zinc-400">{error}</div>
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="text-sm text-red-400 bg-red-500/10 px-4 py-2 rounded-lg border border-red-500/20">
+            {error}
           </div>
         </div>
       )}
