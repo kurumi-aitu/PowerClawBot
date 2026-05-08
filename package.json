@@ -43,28 +43,5 @@
     "ssh2": "^1.17.0",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "electron"
-    ],
-    "overrides": {
-      "@pixi/core": "6.5.10",
-      "@pixi/display": "6.5.10",
-      "@pixi/sprite": "6.5.10",
-      "@pixi/graphics": "6.5.10",
-      "@pixi/math": "6.5.10",
-      "@pixi/utils": "6.5.10",
-      "@pixi/loaders": "6.5.10",
-      "@pixi/mesh": "6.5.10",
-      "@pixi/text": "6.5.10",
-      "@pixi/app": "6.5.10",
-      "@pixi/interaction": "6.5.10",
-      "@pixi/accessibility": "6.5.10",
-      "@pixi/runner": "6.5.10",
-      "@pixi/ticker": "6.5.10",
-      "@pixi/settings": "6.5.10",
-      "@pixi/constants": "6.5.10"
-    }
   }
 }
