@@ -201,6 +201,20 @@ class WindowController extends BaseController {
     }
 
     /**
+     * 获取窗口位置和大小
+     * @param winId 窗口id
+     * @returns 窗口的bounds信息 {x, y, width, height}
+     */
+    @RequestAttribute(WindowController.controllerName, 'getBounds')
+    public getBounds(winId : number) : { x: number; y: number; width: number; height: number } {
+        const win = windowServices.getWindow(winId);
+        if (!win) {
+            throw new Error(`Window with id ${winId} not found`);
+        }
+        return win.getBounds();
+    }
+
+    /**
      * 执行窗口方法
      * @param winId 窗口id
      * @param methodName 方法名
