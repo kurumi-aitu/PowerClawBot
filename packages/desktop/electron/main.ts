@@ -37,6 +37,7 @@ app.whenReady().then(async () => {
       // URL 格式：app-local://C:/path/to/file 或 app-local:///C:/path/to/file
       let urlPath = request.url.replace('app-local://', '');
 
+      console.log('[Protocol] 原始路径:', urlPath);
       // 解码 URL 编码的字符（如空格等）
       let filePath: string;
       try {

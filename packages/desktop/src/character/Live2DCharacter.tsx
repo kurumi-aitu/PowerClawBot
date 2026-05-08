@@ -58,7 +58,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         appRef.current = app;
 
         // 从本地路径加载模型
-        const model = await Live2DModel.from(localModelPath);
+        const model = await Live2DModel.from(localModelPath, {});
 
         if (!mounted) {
           model.destroy();

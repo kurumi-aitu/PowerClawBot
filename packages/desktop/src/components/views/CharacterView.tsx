@@ -70,7 +70,7 @@ export const CharacterView: React.FC = () => {
         alwaysOnTop: true,
         skipTaskbar: false,
       }, {
-        contextIsolation: false,
+        contextIsolation: true,
         nodeIntegration: true,
         webSecurity: false,
       });
