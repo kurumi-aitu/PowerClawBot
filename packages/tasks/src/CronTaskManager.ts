@@ -288,7 +288,7 @@ export class CronTaskManager implements ITaskManager {
             // 构造消息会话
             const messageSession : AgentOrGroupSessionMessage = {
                 sessionId: sessionId,
-                newMessage: task.content,
+                newMessage: `[系统任务消息] : ${task.content}`,
                 documents: [],
                 from: MessageFromChannelType.Tasks,
                 runMessageAsType: MessageRunChannelType.runAgentOrGroup,
