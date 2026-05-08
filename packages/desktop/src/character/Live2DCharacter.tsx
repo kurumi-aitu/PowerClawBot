@@ -89,9 +89,13 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         model.x = app.screen.width / 2;
         model.y = app.screen.height / 2;
 
+        // 保存模型原始尺寸（在缩放之前）
+        const originalWidth = model.width;
+        const originalHeight = model.height;
+
         // 自动缩放以适应窗口（填充 99%）
-        const scale = model.width && model.height
-          ? Math.min(app.screen.width / model.width, app.screen.height / model.height) * 0.99
+        const scale = originalWidth && originalHeight
+          ? Math.min(app.screen.width / originalWidth, app.screen.height / originalHeight) * 0.99
           : 1.0;
         model.scale.set(scale);
 
@@ -127,18 +131,31 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
 
         window.addEventListener('mousemove', onMouseMoveForHitTest);
 
-        // 窗口大小变化时重新调整位置和缩放
+        // 窗口大小变化时重新调整位置和缩放（使用防抖避免频繁计算）
+        let resizeTimer: number | null = null;
         const onResize = () => {
-          if (model && app) {
-            model.x = app.screen.width / 2;
-            model.y = app.screen.height / 2;
+          if (!model || !app) return;
 
-            // 重新计算缩放以适应新窗口大小（保持99%占据比例）
-            const scale = model.width && model.height
-              ? Math.min(app.screen.width / model.width, app.screen.height / model.height) * 0.99
-              : 1.0;
-            model.scale.set(scale);
+          // 清除之前的定时器
+          if (resizeTimer) {
+            clearTimeout(resizeTimer);
           }
+
+          // 立即更新位置（避免模型偏移）
+          model.x = app.screen.width / 2;
+          model.y = app.screen.height / 2;
+
+          // 延迟更新缩放（防抖）
+          resizeTimer = window.setTimeout(() => {
+            if (model && app && originalWidth && originalHeight) {
+              const scale = Math.min(
+                app.screen.width / originalWidth,
+                app.screen.height / originalHeight
+              ) * 0.99;
+              model.scale.set(scale);
+            }
+            resizeTimer = null;
+          }, 100);
         };
         window.addEventListener('resize', onResize);
 
