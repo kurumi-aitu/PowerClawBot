@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { getCurrentWindow } from '@/background/Window';
-import { Sparkles, ExternalLink, Loader2 } from 'lucide-react';
+import { Sparkles, ExternalLink, Loader2, Settings, X } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 
 interface CharacterInfo {
@@ -9,6 +9,13 @@ interface CharacterInfo {
   description?: string;
   modelFile: string;
   icon?: string;
+}
+
+interface ModelAgentConfig {
+  userName: string;
+  modelName: string;
+  agentName: string;
+  isGroup: boolean;
 }
 
 /**
@@ -23,27 +30,119 @@ export const CharacterView: React.FC = () => {
   // 角色列表状态
   const [characters, setCharacters] = useState<CharacterInfo[]>([]);
   const [loading, setLoading] = useState(true);
+  // 配置弹窗状态
+  const [configModalOpen, setConfigModalOpen] = useState(false);
+  const [currentCharacter, setCurrentCharacter] = useState<CharacterInfo | null>(null);
+  const [agentName, setAgentName] = useState('');
+  const [isGroup, setIsGroup] = useState(false);
+  // 当前用户名（TODO: 从实际登录状态获取）
+  const [userName] = useState('default_user');
+  // 模型配置
+  const [modelConfigs, setModelConfigs] = useState<Map<string, ModelAgentConfig>>(new Map());
 
-  // 从后端获取角色列表
+  // 从后端获取角色列表和配置
   useEffect(() => {
-    const loadCharacters = async () => {
+    const loadData = async () => {
       try {
         setLoading(true);
+
+        // 加载角色列表
         const characterList = await window.backgroundApi.request<CharacterInfo[]>(
           'live2d/getCharacterList',
           []
         );
         setCharacters(characterList);
+
+        // 加载用户的模型配置
+        const configs = await window.backgroundApi.request<ModelAgentConfig[]>(
+          'live2d/getUserModelConfigs',
+          [userName]
+        );
+        const configMap = new Map<string, ModelAgentConfig>();
+        configs.forEach(config => {
+          configMap.set(config.modelName, config);
+        });
+        setModelConfigs(configMap);
       } catch (error) {
-        console.error('[CharacterView] 获取角色列表失败:', error);
+        console.error('[CharacterView] 加载数据失败:', error);
         setCharacters([]);
       } finally {
         setLoading(false);
       }
     };
 
-    loadCharacters();
-  }, []);
+    loadData();
+  }, [userName]);
+
+  // 打开配置弹窗
+  const openConfigModal = useCallback((character: CharacterInfo) => {
+    setCurrentCharacter(character);
+    const config = modelConfigs.get(character.id);
+    if (config) {
+      setAgentName(config.agentName);
+      setIsGroup(config.isGroup);
+    } else {
+      setAgentName('');
+      setIsGroup(false);
+    }
+    setConfigModalOpen(true);
+  }, [modelConfigs]);
+
+  // 保存配置
+  const saveConfig = useCallback(async () => {
+    if (!currentCharacter || !agentName.trim()) {
+      return;
+    }
+
+    try {
+      await window.backgroundApi.request(
+        'live2d/setModelAgentConfig',
+        [userName, currentCharacter.id, agentName.trim(), isGroup]
+      );
+
+      // 更新本地配置
+      const newConfig: ModelAgentConfig = {
+        userName,
+        modelName: currentCharacter.id,
+        agentName: agentName.trim(),
+        isGroup
+      };
+      setModelConfigs(prev => {
+        const newMap = new Map(prev);
+        newMap.set(currentCharacter.id, newConfig);
+        return newMap;
+      });
+
+      setConfigModalOpen(false);
+    } catch (error) {
+      console.error('[CharacterView] 保存配置失败:', error);
+    }
+  }, [currentCharacter, agentName, isGroup, userName]);
+
+  // 删除配置
+  const deleteConfig = useCallback(async () => {
+    if (!currentCharacter) {
+      return;
+    }
+
+    try {
+      await window.backgroundApi.request(
+        'live2d/deleteModelAgentConfig',
+        [userName, currentCharacter.id]
+      );
+
+      // 更新本地配置
+      setModelConfigs(prev => {
+        const newMap = new Map(prev);
+        newMap.delete(currentCharacter.id);
+        return newMap;
+      });
+
+      setConfigModalOpen(false);
+    } catch (error) {
+      console.error('[CharacterView] 删除配置失败:', error);
+    }
+  }, [currentCharacter, userName]);
 
   const openCharacterWindow = useCallback(async (character: CharacterInfo) => {
     const windowTitle = `Live2D - ${character.name}`;
@@ -131,14 +230,24 @@ export const CharacterView: React.FC = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {characters.map((character) => (
+            {characters.map((character) => {
+              const config = modelConfigs.get(character.id);
+              return (
             <div
               key={character.id}
               className="group relative bg-white dark:bg-zinc-900/60 rounded-2xl border border-zinc-200 dark:border-zinc-800/50 hover:border-indigo-300 dark:hover:border-indigo-500/30 shadow-sm hover:shadow-md transition-all overflow-hidden"
             >
               {/* 角色预览区 */}
-              <div className="h-48 bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-500/5 dark:to-purple-500/5 flex items-center justify-center">
+              <div className="h-48 bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-500/5 dark:to-purple-500/5 flex items-center justify-center relative">
                 <span className="text-6xl">{character.icon || '🎭'}</span>
+                {/* 配置按钮 */}
+                <button
+                  onClick={() => openConfigModal(character)}
+                  className="absolute top-3 right-3 p-2 rounded-lg bg-white/80 dark:bg-zinc-800/80 hover:bg-white dark:hover:bg-zinc-800 backdrop-blur-sm transition-colors"
+                  title="配置智能体绑定"
+                >
+                  <Settings className="w-4 h-4 text-zinc-600 dark:text-zinc-400" />
+                </button>
               </div>
 
               {/* 角色信息 */}
@@ -146,9 +255,18 @@ export const CharacterView: React.FC = () => {
                 <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 mb-1">
                   {character.name}
                 </h3>
-                <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4 line-clamp-2">
+                <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-2 line-clamp-2">
                   {character.description || `Live2D 角色模型 - ${character.id}`}
                 </p>
+
+                {/* 显示绑定的智能体 */}
+                {config && (
+                  <div className="mb-3 px-3 py-2 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20">
+                    <div className="text-xs text-indigo-600 dark:text-indigo-400">
+                      {config.isGroup ? '智能体组' : '智能体'}: {config.agentName}
+                    </div>
+                  </div>
+                )}
 
                 {/* 打开按钮 */}
                 <button
@@ -170,7 +288,8 @@ export const CharacterView: React.FC = () => {
                 </button>
               </div>
             </div>
-          ))}
+              );
+            })}
 
           {/* 添加更多角色提示 */}
           <div className="flex items-center justify-center h-[300px] rounded-2xl border-2 border-dashed border-zinc-200 dark:border-zinc-800 text-zinc-400 dark:text-zinc-600">
@@ -182,6 +301,94 @@ export const CharacterView: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* 配置弹窗 */}
+      {configModalOpen && currentCharacter && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-md mx-4 border border-zinc-200 dark:border-zinc-800">
+            {/* 弹窗标题 */}
+            <div className="flex items-center justify-between p-6 border-b border-zinc-200 dark:border-zinc-800">
+              <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+                配置智能体绑定
+              </h3>
+              <button
+                onClick={() => setConfigModalOpen(false)}
+                className="p-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              >
+                <X className="w-5 h-5 text-zinc-500" />
+              </button>
+            </div>
+
+            {/* 弹窗内容 */}
+            <div className="p-6 space-y-4">
+              {/* 模型名称 */}
+              <div>
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+                  模型名称
+                </label>
+                <div className="px-4 py-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100">
+                  {currentCharacter.name}
+                </div>
+              </div>
+
+              {/* 智能体名称 */}
+              <div>
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+                  智能体/智能体组名称
+                </label>
+                <input
+                  type="text"
+                  value={agentName}
+                  onChange={(e) => setAgentName(e.target.value)}
+                  placeholder="输入智能体或智能体组的名称"
+                  className="w-full px-4 py-3 rounded-xl bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              {/* 类型选择 */}
+              <div>
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isGroup}
+                    onChange={(e) => setIsGroup(e.target.checked)}
+                    className="w-5 h-5 rounded border-zinc-300 dark:border-zinc-600 text-indigo-500 focus:ring-2 focus:ring-indigo-500"
+                  />
+                  <span className="text-sm text-zinc-700 dark:text-zinc-300">
+                    这是一个智能体组
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            {/* 弹窗底部按钮 */}
+            <div className="flex items-center gap-3 p-6 border-t border-zinc-200 dark:border-zinc-800">
+              {modelConfigs.has(currentCharacter.id) && (
+                <button
+                  onClick={deleteConfig}
+                  className="px-4 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white text-sm font-medium transition-colors"
+                >
+                  删除绑定
+                </button>
+              )}
+              <div className="flex-1"></div>
+              <button
+                onClick={() => setConfigModalOpen(false)}
+                className="px-4 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 text-sm font-medium transition-colors"
+              >
+                取消
+              </button>
+              <button
+                onClick={saveConfig}
+                disabled={!agentName.trim()}
+                className="px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 disabled:bg-indigo-400 text-white text-sm font-medium transition-colors"
+              >
+                保存
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

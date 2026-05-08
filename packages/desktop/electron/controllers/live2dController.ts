@@ -2,6 +2,8 @@ import { RequestAttribute, BaseController } from '@xyxandwxx/transport';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { configService } from '../services/configService';
+import { ModelAgentConfig } from '../config/index';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -62,6 +64,61 @@ class Live2dController extends BaseController {
         }
         return null;
     }
+
+    /**
+     * 获取用户的模型智能体配置
+     * @param userName 用户名
+     */
+    @RequestAttribute(Live2dController.controllerName, 'getUserModelConfigs')
+    public getUserModelConfigs(userName: string): ModelAgentConfig[] {
+        return configService.getUserModelConfigs(userName);
+    }
+
+    /**
+     * 获取模型绑定配置
+     * @param userName 用户名
+     * @param modelName 模型名称
+     */
+    @RequestAttribute(Live2dController.controllerName, 'getModelAgentConfig')
+    public getModelAgentConfig(userName: string, modelName: string): ModelAgentConfig | undefined {
+        return configService.getModelAgentConfig(userName, modelName);
+    }
+
+    /**
+     * 设置模型智能体绑定
+     * @param userName 用户名
+     * @param modelName 模型名称
+     * @param agentName 智能体或组的名称
+     * @param isGroup 是否为组
+     */
+    @RequestAttribute(Live2dController.controllerName, 'setModelAgentConfig')
+    public setModelAgentConfig(
+        userName: string,
+        modelName: string,
+        agentName: string,
+        isGroup: boolean
+    ): void {
+        configService.setModelAgentConfig(userName, modelName, agentName, isGroup);
+    }
+
+    /**
+     * 删除模型智能体绑定
+     * @param userName 用户名
+     * @param modelName 模型名称
+     */
+    @RequestAttribute(Live2dController.controllerName, 'deleteModelAgentConfig')
+    public deleteModelAgentConfig(userName: string, modelName: string): void {
+        configService.deleteModelAgentConfig(userName, modelName);
+    }
+
+    /**
+     * 获取所有模型配置
+     */
+    @RequestAttribute(Live2dController.controllerName, 'getAllModelAgentConfigs')
+    public getAllModelAgentConfigs(): ModelAgentConfig[] {
+        return configService.getAllModelAgentConfigs();
+    }
 }
 
 export const live2dController = new Live2dController();
+
