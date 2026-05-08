@@ -1,7 +1,10 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { getCurrentWindow } from '@/background/Window';
-import { Sparkles, ExternalLink, Loader2, Settings, X } from 'lucide-react';
+import { Sparkles, ExternalLink, Loader2, Settings, X, Bot, Users, Search } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
+import { agentsApi, agentGroupsApi } from '@/services';
+import type { IAgent } from '@xyxandwxx/common';
+import type { AgentGroup } from '@xyxandwxx/common';
 
 interface CharacterInfo {
   id: string;
@@ -33,12 +36,21 @@ export const CharacterView: React.FC = () => {
   // 配置弹窗状态
   const [configModalOpen, setConfigModalOpen] = useState(false);
   const [currentCharacter, setCurrentCharacter] = useState<CharacterInfo | null>(null);
-  const [agentName, setAgentName] = useState('');
-  const [isGroup, setIsGroup] = useState(false);
+  const [selectedAgent, setSelectedAgent] = useState<{ type: 'agent' | 'group'; name: string } | null>(null);
   // 当前用户名（TODO: 从实际登录状态获取）
   const [userName] = useState('default_user');
   // 模型配置
   const [modelConfigs, setModelConfigs] = useState<Map<string, ModelAgentConfig>>(new Map());
+  // 智能体和智能体组列表
+  const [agents, setAgents] = useState<IAgent[]>([]);
+  const [groups, setGroups] = useState<AgentGroup[]>([]);
+  // 搜索下拉框状态
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showSearchDropdown, setShowSearchDropdown] = useState(false);
+  const [selectedSearchIndex, setSelectedSearchIndex] = useState(0);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchDropdownRef = useRef<HTMLDivElement>(null);
+  const selectedSearchItemRef = useRef<HTMLButtonElement>(null);
 
   // 从后端获取角色列表和配置
   useEffect(() => {
@@ -63,6 +75,18 @@ export const CharacterView: React.FC = () => {
           configMap.set(config.modelName, config);
         });
         setModelConfigs(configMap);
+
+        // 加载智能体和智能体组列表
+        const [agentsRes, groupsRes] = await Promise.all([
+          agentsApi.getAll(),
+          agentGroupsApi.getAll(),
+        ]);
+        if (agentsRes.success && agentsRes.data) {
+          setAgents(agentsRes.data);
+        }
+        if (groupsRes.success && groupsRes.data) {
+          setGroups(groupsRes.data);
+        }
       } catch (error) {
         console.error('[CharacterView] 加载数据失败:', error);
         setCharacters([]);
@@ -79,33 +103,119 @@ export const CharacterView: React.FC = () => {
     setCurrentCharacter(character);
     const config = modelConfigs.get(character.id);
     if (config) {
-      setAgentName(config.agentName);
-      setIsGroup(config.isGroup);
+      setSelectedAgent({ type: config.isGroup ? 'group' : 'agent', name: config.agentName });
     } else {
-      setAgentName('');
-      setIsGroup(false);
+      setSelectedAgent(null);
     }
+    setSearchQuery('');
+    setShowSearchDropdown(false);
     setConfigModalOpen(true);
   }, [modelConfigs]);
 
+  // 过滤搜索结果
+  const filteredSearchItems = (() => {
+    const query = searchQuery.toLowerCase();
+    const filteredAgents = agents
+      .filter(
+        (a) =>
+          a.name.toLowerCase().includes(query) ||
+          (a.describe && a.describe.toLowerCase().includes(query))
+      )
+      .map((a) => ({ type: 'agent' as const, name: a.name, describe: a.describe }));
+    const filteredGroups = groups
+      .filter(
+        (g) =>
+          g.name.toLowerCase().includes(query) ||
+          (g.describe && g.describe.toLowerCase().includes(query))
+      )
+      .map((g) => ({ type: 'group' as const, name: g.name, describe: g.describe }));
+    return [...filteredAgents, ...filteredGroups];
+  })();
+
+  // 选择智能体/智能体组
+  const selectSearchItem = (item: { type: 'agent' | 'group'; name: string }) => {
+    setSelectedAgent(item);
+    setSearchQuery('');
+    setShowSearchDropdown(false);
+  };
+
+  // 处理搜索输入
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchQuery(e.target.value);
+    setShowSearchDropdown(true);
+    setSelectedSearchIndex(0);
+  };
+
+  // 搜索框键盘导航
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (showSearchDropdown && filteredSearchItems.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedSearchIndex((prev) => (prev + 1) % filteredSearchItems.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedSearchIndex((prev) => (prev - 1 + filteredSearchItems.length) % filteredSearchItems.length);
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        selectSearchItem(filteredSearchItems[selectedSearchIndex]);
+        return;
+      }
+      if (e.key === 'Escape') {
+        setShowSearchDropdown(false);
+        return;
+      }
+    }
+  };
+
+  // 自动滚动到选中的搜索项
+  useEffect(() => {
+    if (selectedSearchItemRef.current && showSearchDropdown) {
+      selectedSearchItemRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+      });
+    }
+  }, [selectedSearchIndex, showSearchDropdown]);
+
+  // 点击外部关闭搜索下拉框
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        searchDropdownRef.current &&
+        !searchDropdownRef.current.contains(e.target as Node) &&
+        searchInputRef.current !== e.target
+      ) {
+        setShowSearchDropdown(false);
+      }
+    };
+    if (configModalOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => document.removeEventListener('mousedown', handleClickOutside);
+    }
+  }, [configModalOpen]);
+
   // 保存配置
   const saveConfig = useCallback(async () => {
-    if (!currentCharacter || !agentName.trim()) {
+    if (!currentCharacter || !selectedAgent) {
       return;
     }
 
     try {
       await window.backgroundApi.request(
         'live2d/setModelAgentConfig',
-        [userName, currentCharacter.id, agentName.trim(), isGroup]
+        [userName, currentCharacter.id, selectedAgent.name, selectedAgent.type === 'group']
       );
 
       // 更新本地配置
       const newConfig: ModelAgentConfig = {
         userName,
         modelName: currentCharacter.id,
-        agentName: agentName.trim(),
-        isGroup
+        agentName: selectedAgent.name,
+        isGroup: selectedAgent.type === 'group'
       };
       setModelConfigs(prev => {
         const newMap = new Map(prev);
@@ -117,7 +227,7 @@ export const CharacterView: React.FC = () => {
     } catch (error) {
       console.error('[CharacterView] 保存配置失败:', error);
     }
-  }, [currentCharacter, agentName, isGroup, userName]);
+  }, [currentCharacter, selectedAgent, userName]);
 
   // 删除配置
   const deleteConfig = useCallback(async () => {
@@ -331,33 +441,106 @@ export const CharacterView: React.FC = () => {
                 </div>
               </div>
 
-              {/* 智能体名称 */}
-              <div>
-                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                  智能体/智能体组名称
-                </label>
-                <input
-                  type="text"
-                  value={agentName}
-                  onChange={(e) => setAgentName(e.target.value)}
-                  placeholder="输入智能体或智能体组的名称"
-                  className="w-full px-4 py-3 rounded-xl bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
+              {/* 已选择的智能体/智能体组 */}
+              {selectedAgent && (
+                <div>
+                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+                    已选择
+                  </label>
+                  <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700">
+                    {selectedAgent.type === 'agent' ? (
+                      <Bot className="w-5 h-5 text-indigo-500" />
+                    ) : (
+                      <Users className="w-5 h-5 text-emerald-500" />
+                    )}
+                    <span className="flex-1 text-zinc-900 dark:text-zinc-100">{selectedAgent.name}</span>
+                    <span className={`text-xs px-2 py-1 rounded-lg ${
+                      selectedAgent.type === 'agent'
+                        ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
+                        : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                    }`}>
+                      {selectedAgent.type === 'agent' ? '智能体' : '智能体组'}
+                    </span>
+                    <button
+                      onClick={() => setSelectedAgent(null)}
+                      className="p-1 rounded-lg hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
+                    >
+                      <X className="w-4 h-4 text-zinc-500" />
+                    </button>
+                  </div>
+                </div>
+              )}
 
-              {/* 类型选择 */}
-              <div>
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={isGroup}
-                    onChange={(e) => setIsGroup(e.target.checked)}
-                    className="w-5 h-5 rounded border-zinc-300 dark:border-zinc-600 text-indigo-500 focus:ring-2 focus:ring-indigo-500"
-                  />
-                  <span className="text-sm text-zinc-700 dark:text-zinc-300">
-                    这是一个智能体组
-                  </span>
+              {/* 搜索选择智能体/智能体组 */}
+              <div className="relative">
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+                  {selectedAgent ? '更改绑定' : '选择智能体/智能体组'}
                 </label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-400" />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={searchQuery}
+                    onChange={handleSearchChange}
+                    onKeyDown={handleSearchKeyDown}
+                    onFocus={() => setShowSearchDropdown(true)}
+                    placeholder="搜索智能体或智能体组..."
+                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                {/* 搜索下拉框 */}
+                {showSearchDropdown && (
+                  <div
+                    ref={searchDropdownRef}
+                    className="absolute top-full left-0 right-0 mt-2 max-h-64 overflow-y-auto bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl shadow-2xl z-50 custom-scrollbar"
+                  >
+                    {filteredSearchItems.length === 0 ? (
+                      <div className="px-4 py-3 text-sm text-zinc-500 dark:text-zinc-400">
+                        {searchQuery ? '未找到匹配项' : '输入以搜索'}
+                      </div>
+                    ) : (
+                      <div className="py-1">
+                        {filteredSearchItems.map((item, index) => (
+                          <button
+                            key={`${item.type}-${item.name}`}
+                            ref={index === selectedSearchIndex ? selectedSearchItemRef : null}
+                            onClick={() => selectSearchItem(item)}
+                            className={`w-full text-left px-4 py-3 flex items-center gap-3 transition-colors ${
+                              index === selectedSearchIndex
+                                ? 'bg-indigo-50 dark:bg-indigo-500/10'
+                                : 'hover:bg-zinc-50 dark:hover:bg-zinc-700/50'
+                            }`}
+                          >
+                            {item.type === 'agent' ? (
+                              <Bot className="w-5 h-5 text-indigo-500 shrink-0" />
+                            ) : (
+                              <Users className="w-5 h-5 text-emerald-500 shrink-0" />
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <div className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                                {item.name}
+                              </div>
+                              {item.describe && (
+                                <div className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                                  {item.describe}
+                                </div>
+                              )}
+                            </div>
+                            <span className={`text-xs px-2 py-1 rounded-lg shrink-0 ${
+                              item.type === 'agent'
+                                ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
+                                : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                            }`}>
+                              {item.type === 'agent' ? '智能体' : '智能体组'}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -380,8 +563,8 @@ export const CharacterView: React.FC = () => {
               </button>
               <button
                 onClick={saveConfig}
-                disabled={!agentName.trim()}
-                className="px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 disabled:bg-indigo-400 text-white text-sm font-medium transition-colors"
+                disabled={!selectedAgent}
+                className="px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 disabled:bg-indigo-400 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors"
               >
                 保存
               </button>
