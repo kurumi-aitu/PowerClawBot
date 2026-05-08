@@ -27,8 +27,8 @@ class WindowController extends BaseController {
      * @returns 窗口 id
      */
     @RequestAttribute(WindowController.controllerName, 'createWindow')
-    public createWindow(html : string, title : string, width: number, height: number, args : {[key : string] : any}) : number {
-        const win = windowServices.newWindow(html, title, width, height, args);
+    public createWindow(html : string, title : string, width: number, height: number, args : {[key : string] : any}, webPreferencesArgs : {[key : string] : any}) : number {
+        const win = windowServices.newWindow(html, title, width, height, args, webPreferencesArgs);
         return win.id;
     }
 

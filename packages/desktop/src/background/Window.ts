@@ -36,8 +36,8 @@ class LocalWindow implements IMainWindow {
         await backgroundApi.request<void>('window/setContentSize', [this.id, width, height]);
     }
 
-    public async newWindow(html : string, title : string, width: number, height: number, args : {[key : string] : any}) : Promise<IWindow> {
-        const winId = await backgroundApi.request<number>('window/createWindow', [html, title, width, height, args]);
+    public async newWindow(html : string, title : string, width: number, height: number, args : {[key : string] : any}, webPreferencesArgs : {[key : string] : any}) : Promise<IWindow> {
+        const winId = await backgroundApi.request<number>('window/createWindow', [html, title, width, height, args, webPreferencesArgs]);
         return new LocalWindow(winId);
     }
 

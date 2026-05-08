@@ -69,6 +69,10 @@ export const CharacterView: React.FC = () => {
         resizable: true,
         alwaysOnTop: true,
         skipTaskbar: false,
+      }, {
+        contextIsolation: false,
+        nodeIntegration: true,
+        webSecurity: false,
       });
 
       openedTitles.add(windowTitle);

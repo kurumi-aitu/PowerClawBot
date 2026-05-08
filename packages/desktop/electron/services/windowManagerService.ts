@@ -1,10 +1,30 @@
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, session } from 'electron';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // ESM 模式下需要手动定义 __dirname
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// 配置全局 CSP，允许自定义协议
+function setupCSP() {
+    const ses = session.defaultSession;
+    ses.webRequest.onHeadersReceived((details, callback) => {
+        callback({
+            responseHeaders: {
+                ...details.responseHeaders,
+                'Content-Security-Policy': [
+                    "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: app-local:; " +
+                    "connect-src 'self' http://localhost:* ws://localhost:* https: app-local: data: blob:; " +
+                    "img-src 'self' data: blob: app-local: https:; " +
+                    "media-src 'self' data: blob: app-local:; " +
+                    "style-src 'self' 'unsafe-inline' https:; " +
+                    "script-src 'self' 'unsafe-inline' 'unsafe-eval';"
+                ]
+            }
+        });
+    });
+}
 
 
 /**
@@ -17,11 +37,28 @@ class WindowService {
     private windows : Map<number, {
         title : string,
         window : BrowserWindow
-    }> = new Map(); 
+    }> = new Map();
     /**
      * 主窗口
      */
     public mainWindow : BrowserWindow | null = null;
+
+    /**
+     * CSP 是否已初始化
+     */
+    private cspInitialized : boolean = false;
+
+    /**
+     * 初始化 CSP 设置
+     * 必须在创建任何窗口之前调用
+     */
+    public initCSP() {
+        if (!this.cspInitialized) {
+            setupCSP();
+            this.cspInitialized = true;
+            console.log('[WindowService] CSP 已初始化');
+        }
+    }
 
     /**
      * 新建窗口
@@ -30,7 +67,7 @@ class WindowService {
      * @param width 宽度
      * @param height 高度
      */
-    public newWindow(indexHtml : string, title : string, width : number, height : number, args : {[key : string] : any} = {}) : BrowserWindow {
+    public newWindow(indexHtml : string, title : string, width : number, height : number, args : {[key : string] : any} = {}, webPreferencesArgs : {[key : string] : any} = {})  : BrowserWindow {
         const win = new BrowserWindow({
             width, height,
             title : title,
@@ -38,9 +75,11 @@ class WindowService {
             webPreferences: {
                 contextIsolation: true,
                 nodeIntegration: false,
-                webSecurity: true,
+                webSecurity: true,  // 启用 webSecurity 以提高安全性
                 sandbox: false,  // 需要禁用 sandbox 以支持 preload 中的 node 模块
                 preload : path.join(__dirname, 'preload', 'preload.js'),
+                allowRunningInsecureContent: false,  // 禁止运行不安全内容
+                ...webPreferencesArgs,
             },
             ...args,
         });

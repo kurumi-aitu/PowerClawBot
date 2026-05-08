@@ -108,5 +108,7 @@ export interface IMainWindow extends IWindow {
      */
     newWindow(html: string, title: string, width: number, height: number, args: {
         [key: string]: any;
+    }, webPreferencesArgs: {
+        [key: string]: any;
     }): Promise<IWindow>;
 }

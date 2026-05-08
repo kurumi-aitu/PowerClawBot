@@ -7,38 +7,43 @@ import Live2DCharacter from './Live2DCharacter';
 (window as any).PIXI = PIXI;
 
 /**
- * 修复 Electron/WebGL 环境下 MAX_VERTEX_UNIFORM_VECTORS 返回 0 的问题。
+ * 修复 Electron/WebGL 环境下 gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) 返回 0 的问题。
  *
- * 之前尝试 patch gl.getParameter 无效，因为 Electron 的 native WebGL 绑定
- * 无法通过 JS 赋值覆盖。
- *
- * 新策略：直接 override BatchRenderer 的 _checkMaxIfStatementsInShader 方法，
- * 当收到 0 时设置一个合理的默认值而不是抛错。
+ * PixiJS v6 的 AbstractBatchRenderer.contextChange 内部调用独立函数
+ * checkMaxIfStatementsInShader(MAX_TEXTURES, gl)，当 MAX_TEXTURES 为 0 时抛错。
+ * 该函数是模块级作用域，无法直接覆盖，因此需要覆盖整个 contextChange 方法。
  */
-const _BatchRenderer = (PIXI as any).BatchRenderer;
-if (_BatchRenderer?.prototype) {
-  // PixiJS v6: _checkMaxIfStatementsInShader
-  if (_BatchRenderer.prototype._checkMaxIfStatementsInShader) {
-    const _origCheck = _BatchRenderer.prototype._checkMaxIfStatementsInShader;
-    _BatchRenderer.prototype._checkMaxIfStatementsInShader = function (maxIfs: number) {
-      if (maxIfs === 0) {
-        // 使用合理的默认值代替抛错
-        this.maxIfsInShader = 256;
-        return;
+const _AbstractBatchRenderer = (PIXI as any).AbstractBatchRenderer;
+if (_AbstractBatchRenderer?.prototype) {
+  const _origContextChange = _AbstractBatchRenderer.prototype.contextChange;
+  _AbstractBatchRenderer.prototype.contextChange = function () {
+    try {
+      _origContextChange.call(this);
+    } catch (e: any) {
+      if (e?.message?.includes('checkMaxIfStatementsInShader')) {
+        // WebGL 环境异常，使用安全默认值
+        console.warn('[Live2D] WebGL MAX_TEXTURE_IMAGE_UNITS 返回 0，使用安全默认值');
+        this.MAX_TEXTURES = 1;
+        this._shader = this.shaderGenerator.generateShader(this.MAX_TEXTURES);
+        for (let i = 0; i < this._packedGeometryPoolSize; i++) {
+          this._packedGeometries[i] = new (this.geometryClass)();
+        }
+        this.initFlushBuffers();
+      } else {
+        throw e;
       }
-      return _origCheck.call(this, maxIfs);
-    };
-  }
+    }
+  };
 }
 
 // 从 URL 参数获取模型路径，默认使用本地模型
 const params = new URLSearchParams(window.location.search);
-const modelUrl = params.get('model') || '/character/mao_pro.model3.json';
+const modelPath = params.get('model') || '';
 
 function App() {
   return (
     <div style={{ width: '100vw', height: '100vh', background: 'transparent' }}>
-      <Live2DCharacter modelUrl={modelUrl} />
+      <Live2DCharacter modelPath={modelPath} />
     </div>
   );
 }
