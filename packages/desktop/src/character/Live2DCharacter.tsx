@@ -3,6 +3,7 @@ import * as PIXI from 'pixi.js';
 // @ts-ignore
 import { Live2DModel } from 'pixi-live2d-display/cubism4';
 import { getCurrentWindow } from '@/background/Window';
+import { useT } from '@/context/LanguageContext';
 
 // 确保 pixi-live2d-display 可以访问 PIXI
 if (typeof window !== 'undefined') {
@@ -22,6 +23,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const appRef = useRef<PIXI.Application | null>(null);
   const modelRef = useRef<any>(null);
+  const t = useT();
 
   // 拖拽状态（用于拖动窗口）
   const dragStateRef = useRef({
@@ -44,7 +46,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         color: 'red',
         fontSize: '16px'
       }}>
-        错误：模型路径为空
+        {t('character.window.error')}
       </div>
     );
   }
@@ -122,7 +124,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           try {
             await window.backgroundApi.request('window/setAlwaysOnTop', [win.getId(), true]);
           } catch (err) {
-            console.error('[Live2D] 设置窗口置顶失败:', err);
+            console.error(`[Live2D] ${t('character.window.setAlwaysOnTopFailed')}:`, err);
           }
         });
 
@@ -303,7 +305,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           canvas.style.cursor = 'pointer';
         }
       } catch (err) {
-        console.error('[Live2D] 加载失败:', err);
+        console.error(`[Live2D] ${t('character.window.loadFailed')}:`, err);
       }
     };
 

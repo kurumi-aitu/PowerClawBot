@@ -2,6 +2,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import * as PIXI from 'pixi.js';
 import Live2DCharacter from './Live2DCharacter';
+import { LanguageProvider } from '@/context/LanguageContext';
+import '@/index.css';
 
 // 确保 Live2D 可以访问 PIXI
 (window as any).PIXI = PIXI;
@@ -34,7 +36,9 @@ if (_AbstractBatchRenderer?.prototype) {
 const modelPath = new URLSearchParams(window.location.search).get('model') || '';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <div style={{ width: '100vw', height: '100vh', background: 'transparent' }}>
-    <Live2DCharacter modelPath={modelPath} />
-  </div>
+  <LanguageProvider>
+    <div style={{ width: '100vw', height: '100vh', background: 'transparent' }}>
+      <Live2DCharacter modelPath={modelPath} />
+    </div>
+  </LanguageProvider>
 );

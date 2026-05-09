@@ -499,5 +499,45 @@
     "delete": "删除",
     "deleteTitle": "删除确认",
     "ok": "好的"
+  },
+  "character": {
+    "title": "角色展示",
+    "subtitle": "管理和展示 Live2D 角色模型",
+    "loading": "加载角色列表中...",
+    "noCharacters": "暂无可用角色",
+    "noCharactersHint": "请在 public/character 目录下添加 Live2D 模型",
+    "addMore": "添加更多模型到 character 目录",
+    "summon": "召唤",
+    "summoning": "召唤中...",
+    "configBinding": "配置智能体绑定",
+    "bindingRequired": "请先配置智能体绑定",
+    "boundAgent": "智能体",
+    "boundGroup": "智能体组",
+    "configModal": {
+      "title": "配置智能体绑定",
+      "modelName": "模型名称",
+      "selected": "已选择",
+      "changeBinding": "更改绑定",
+      "selectAgent": "选择智能体/智能体组",
+      "searchPlaceholder": "搜索智能体或智能体组...",
+      "notFound": "未找到匹配项",
+      "typeToSearch": "输入以搜索",
+      "agent": "智能体",
+      "group": "智能体组",
+      "deleteBinding": "删除绑定",
+      "cancel": "取消",
+      "save": "保存"
+    },
+    "error": {
+      "loadFailed": "加载角色列表失败",
+      "saveFailed": "保存配置失败",
+      "deleteFailed": "删除配置失败",
+      "openFailed": "打开窗口失败"
+    },
+    "window": {
+      "error": "错误：模型路径为空",
+      "loadFailed": "加载失败",
+      "setAlwaysOnTopFailed": "设置窗口置顶失败"
+    }
   }
 }

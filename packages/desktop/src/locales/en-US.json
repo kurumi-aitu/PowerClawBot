@@ -499,5 +499,45 @@
     "delete": "Delete",
     "deleteTitle": "Delete Confirmation",
     "ok": "OK"
+  },
+  "character": {
+    "title": "Character",
+    "subtitle": "Manage and display Live2D character models",
+    "loading": "Loading character list...",
+    "noCharacters": "No characters available",
+    "noCharactersHint": "Please add Live2D models to the public/character directory",
+    "addMore": "Add more models to the character directory",
+    "summon": "Summon",
+    "summoning": "Summoning...",
+    "configBinding": "Configure agent binding",
+    "bindingRequired": "Please configure agent binding first",
+    "boundAgent": "Agent",
+    "boundGroup": "Agent Group",
+    "configModal": {
+      "title": "Configure Agent Binding",
+      "modelName": "Model Name",
+      "selected": "Selected",
+      "changeBinding": "Change Binding",
+      "selectAgent": "Select Agent/Agent Group",
+      "searchPlaceholder": "Search agents or agent groups...",
+      "notFound": "No matches found",
+      "typeToSearch": "Type to search",
+      "agent": "Agent",
+      "group": "Agent Group",
+      "deleteBinding": "Delete Binding",
+      "cancel": "Cancel",
+      "save": "Save"
+    },
+    "error": {
+      "loadFailed": "Failed to load character list",
+      "saveFailed": "Failed to save configuration",
+      "deleteFailed": "Failed to delete configuration",
+      "openFailed": "Failed to open window"
+    },
+    "window": {
+      "error": "Error: Model path is empty",
+      "loadFailed": "Load failed",
+      "setAlwaysOnTopFailed": "Failed to set window always on top"
+    }
   }
 }

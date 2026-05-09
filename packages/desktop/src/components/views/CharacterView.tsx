@@ -306,10 +306,10 @@ export const CharacterView: React.FC = () => {
           </div>
           <div>
             <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-              {t('nav.character')}
+              {t('character.title')}
             </h1>
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              管理和展示 Live2D 角色模型
+              {t('character.subtitle')}
             </p>
           </div>
         </div>
@@ -322,7 +322,7 @@ export const CharacterView: React.FC = () => {
           <div className="flex items-center justify-center h-64">
             <div className="text-center">
               <Loader2 className="w-8 h-8 mx-auto mb-4 animate-spin text-indigo-500" />
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">加载角色列表中...</p>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('character.loading')}</p>
             </div>
           </div>
         ) : characters.length === 0 ? (
@@ -331,10 +331,10 @@ export const CharacterView: React.FC = () => {
             <div className="text-center">
               <Sparkles className="w-12 h-12 mx-auto mb-4 text-zinc-300 dark:text-zinc-700" />
               <p className="text-base font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                暂无可用角色
+                {t('character.noCharacters')}
               </p>
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                请在 public/character 目录下添加 Live2D 模型
+                {t('character.noCharactersHint')}
               </p>
             </div>
           </div>
@@ -354,7 +354,7 @@ export const CharacterView: React.FC = () => {
                 <button
                   onClick={() => openConfigModal(character)}
                   className="absolute top-3 right-3 p-2 rounded-lg bg-white/80 dark:bg-zinc-800/80 hover:bg-white dark:hover:bg-zinc-800 backdrop-blur-sm transition-colors"
-                  title="配置智能体绑定"
+                  title={t('character.configBinding')}
                 >
                   <Settings className="w-4 h-4 text-zinc-600 dark:text-zinc-400" />
                 </button>
@@ -373,26 +373,36 @@ export const CharacterView: React.FC = () => {
                 {config && (
                   <div className="mb-3 px-3 py-2 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20">
                     <div className="text-xs text-indigo-600 dark:text-indigo-400">
-                      {config.isGroup ? '智能体组' : '智能体'}: {config.agentName}
+                      {config.isGroup ? t('character.boundGroup') : t('character.boundAgent')}: {config.agentName}
                     </div>
                   </div>
                 )}
 
-                {/* 打开按钮 */}
+                {/* 未绑定提示 */}
+                {!config && (
+                  <div className="mb-3 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20">
+                    <div className="text-xs text-amber-600 dark:text-amber-400">
+                      {t('character.bindingRequired')}
+                    </div>
+                  </div>
+                )}
+
+                {/* 召唤按钮 */}
                 <button
                   onClick={() => openCharacterWindow(character)}
-                  disabled={openingId === character.id}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 disabled:bg-indigo-400 text-white text-sm font-medium transition-colors"
+                  disabled={openingId === character.id || !config}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 disabled:bg-zinc-400 dark:disabled:bg-zinc-700 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors"
+                  title={!config ? t('character.bindingRequired') : t('character.summon')}
                 >
                   {openingId === character.id ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      打开中...
+                      {t('character.summoning')}
                     </>
                   ) : (
                     <>
-                      <ExternalLink className="w-4 h-4" />
-                      打开展示
+                      <Sparkles className="w-4 h-4" />
+                      {t('character.summon')}
                     </>
                   )}
                 </button>
@@ -405,7 +415,7 @@ export const CharacterView: React.FC = () => {
           <div className="flex items-center justify-center h-[300px] rounded-2xl border-2 border-dashed border-zinc-200 dark:border-zinc-800 text-zinc-400 dark:text-zinc-600">
             <div className="text-center">
               <Sparkles className="w-8 h-8 mx-auto mb-2 opacity-50" />
-              <p className="text-sm">添加更多模型到 character 目录</p>
+              <p className="text-sm">{t('character.addMore')}</p>
             </div>
           </div>
           </div>
@@ -419,7 +429,7 @@ export const CharacterView: React.FC = () => {
             {/* 弹窗标题 */}
             <div className="flex items-center justify-between p-6 border-b border-zinc-200 dark:border-zinc-800">
               <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-                配置智能体绑定
+                {t('character.configModal.title')}
               </h3>
               <button
                 onClick={() => setConfigModalOpen(false)}
@@ -434,7 +444,7 @@ export const CharacterView: React.FC = () => {
               {/* 模型名称 */}
               <div>
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                  模型名称
+                  {t('character.configModal.modelName')}
                 </label>
                 <div className="px-4 py-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100">
                   {currentCharacter.name}
@@ -445,7 +455,7 @@ export const CharacterView: React.FC = () => {
               {selectedAgent && (
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                    已选择
+                    {t('character.configModal.selected')}
                   </label>
                   <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700">
                     {selectedAgent.type === 'agent' ? (
@@ -459,7 +469,7 @@ export const CharacterView: React.FC = () => {
                         ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
                         : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                     }`}>
-                      {selectedAgent.type === 'agent' ? '智能体' : '智能体组'}
+                      {selectedAgent.type === 'agent' ? t('character.configModal.agent') : t('character.configModal.group')}
                     </span>
                     <button
                       onClick={() => setSelectedAgent(null)}
@@ -474,7 +484,7 @@ export const CharacterView: React.FC = () => {
               {/* 搜索选择智能体/智能体组 */}
               <div className="relative">
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                  {selectedAgent ? '更改绑定' : '选择智能体/智能体组'}
+                  {selectedAgent ? t('character.configModal.changeBinding') : t('character.configModal.selectAgent')}
                 </label>
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-400" />
@@ -485,7 +495,7 @@ export const CharacterView: React.FC = () => {
                     onChange={handleSearchChange}
                     onKeyDown={handleSearchKeyDown}
                     onFocus={() => setShowSearchDropdown(true)}
-                    placeholder="搜索智能体或智能体组..."
+                    placeholder={t('character.configModal.searchPlaceholder')}
                     className="w-full pl-10 pr-4 py-3 rounded-xl bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
@@ -498,7 +508,7 @@ export const CharacterView: React.FC = () => {
                   >
                     {filteredSearchItems.length === 0 ? (
                       <div className="px-4 py-3 text-sm text-zinc-500 dark:text-zinc-400">
-                        {searchQuery ? '未找到匹配项' : '输入以搜索'}
+                        {searchQuery ? t('character.configModal.notFound') : t('character.configModal.typeToSearch')}
                       </div>
                     ) : (
                       <div className="py-1">
@@ -533,7 +543,7 @@ export const CharacterView: React.FC = () => {
                                 ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
                                 : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                             }`}>
-                              {item.type === 'agent' ? '智能体' : '智能体组'}
+                              {item.type === 'agent' ? t('character.configModal.agent') : t('character.configModal.group')}
                             </span>
                           </button>
                         ))}
@@ -551,7 +561,7 @@ export const CharacterView: React.FC = () => {
                   onClick={deleteConfig}
                   className="px-4 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white text-sm font-medium transition-colors"
                 >
-                  删除绑定
+                  {t('character.configModal.deleteBinding')}
                 </button>
               )}
               <div className="flex-1"></div>
@@ -559,14 +569,14 @@ export const CharacterView: React.FC = () => {
                 onClick={() => setConfigModalOpen(false)}
                 className="px-4 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 text-sm font-medium transition-colors"
               >
-                取消
+                {t('character.configModal.cancel')}
               </button>
               <button
                 onClick={saveConfig}
                 disabled={!selectedAgent}
                 className="px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 disabled:bg-indigo-400 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors"
               >
-                保存
+                {t('character.configModal.save')}
               </button>
             </div>
           </div>
