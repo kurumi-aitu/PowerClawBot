@@ -51,6 +51,10 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
   const [isScaleMode, setIsScaleMode] = useState(false);
   const [scaleValue, setScaleValue] = useState(1);
   const scaleModeRef = useRef(false);
+  const scaleValueRef = useRef(1); // 用于在事件处理函数中访问最新的缩放值
+
+  // 窗口置顶状态
+  const [isAlwaysOnTop, setIsAlwaysOnTop] = useState(true);
 
   // 进入缩放模式
   const enterScaleMode = () => {
@@ -65,6 +69,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
       ) * 0.99;
       const currentScale = modelRef.current.scale.x / baseScale;
       setScaleValue(currentScale);
+      scaleValueRef.current = currentScale; // 同步更新 ref
     }
   };
 
@@ -88,16 +93,16 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
       const windowId = currentWindow.getId();
       const bounds = await window.backgroundApi.request<any>('window/getBounds', [windowId]);
 
-      // 保存配置
+      // 使用 ref 的值保存（确保是最新的）
       await window.backgroundApi.request('live2d/saveWindowConfig', [{
-        scale: scaleValue,
+        scale: scaleValueRef.current,
         windowX: bounds.x,
         windowY: bounds.y,
         windowWidth: bounds.width,
         windowHeight: bounds.height,
       }]);
 
-      console.log('[Live2D] 窗口配置已保存');
+      console.log('[Live2D] 窗口配置已保存, 缩放:', scaleValueRef.current);
     } catch (err) {
       console.error('[Live2D] 保存窗口配置失败:', err);
     }
@@ -206,16 +211,28 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
             const finalScale = baseScale * savedConfig.scale;
             model.scale.set(finalScale);
             setScaleValue(savedConfig.scale);
+            scaleValueRef.current = savedConfig.scale; // 同步更新 ref
 
             console.log(`[Live2D] 应用保存的缩放: ${savedConfig.scale} (base: ${baseScale}, final: ${finalScale})`);
           }
         });
 
+        // 获取当前窗口对象
+        let currentWindow: any = null;
+        const win = await getCurrentWindow();
+        currentWindow = win;
+        const windowId = win.getId();
+
+        // 确保窗口始终置顶（先置顶，再恢复位置）
+        try {
+          await window.backgroundApi.request('window/setAlwaysOnTop', [windowId, true]);
+          console.log('[Live2D] 窗口置顶已启用');
+        } catch (err) {
+          console.error(`[Live2D] ${t('character.window.setAlwaysOnTopFailed')}:`, err);
+        }
+
         // 恢复窗口位置（如果已保存）
         if (savedConfig.windowX >= 0 && savedConfig.windowY >= 0) {
-          const currentWindow = await getCurrentWindow();
-          const windowId = currentWindow.getId();
-
           try {
             await window.backgroundApi.request('window/setBounds', [
               windowId,
@@ -232,17 +249,22 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           }
         }
 
-        // 获取当前窗口对象并确保置顶
-        let currentWindow: any = null;
-        getCurrentWindow().then(async win => {
-          currentWindow = win;
-          // 确保窗口始终置顶
+        // 切换窗口置顶状态
+        const toggleAlwaysOnTop = async () => {
+          if (!currentWindow) return;
+
+          const newState = !isAlwaysOnTop;
           try {
-            await window.backgroundApi.request('window/setAlwaysOnTop', [win.getId(), true]);
+            await window.backgroundApi.request('window/setAlwaysOnTop', [
+              currentWindow.getId(),
+              newState
+            ]);
+            setIsAlwaysOnTop(newState);
+            console.log(`[Live2D] 窗口置顶: ${newState ? '启用' : '禁用'}`);
           } catch (err) {
-            console.error(`[Live2D] ${t('character.window.setAlwaysOnTopFailed')}:`, err);
+            console.error('[Live2D] 切换置顶状态失败:', err);
           }
-        });
+        };
 
         // 鼠标移动时检测是否在模型上，控制窗口穿透
         eventHandlers.onMouseMoveForHitTest = (e: MouseEvent) => {
@@ -507,7 +529,20 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
             },
           };
 
-          // 构建完整菜单（三层结构：动作列表 → 动作组 → 具体动作）
+          // 置顶菜单项
+          const alwaysOnTopMenuItem: MenuItem = {
+            id: 'alwaysOnTop',
+            label: isAlwaysOnTop ? t('character.menu.disableAlwaysOnTop') : t('character.menu.enableAlwaysOnTop'),
+            icon: '📌',
+            onClick: () => {
+              // 关闭菜单
+              setContextMenu(prev => ({ ...prev, visible: false }));
+              // 切换置顶状态
+              toggleAlwaysOnTop();
+            },
+          };
+
+          // 构建完整菜单
           const menuItems: MenuItem[] = [
             {
               id: 'motions',
@@ -516,6 +551,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
               submenu: motionMenuItems,
             },
             scaleMenuItem,
+            alwaysOnTopMenuItem,
           ];
 
           // 显示菜单
@@ -530,34 +566,36 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
 
         // 滚轮缩放功能
         eventHandlers.onWheel = (e: WheelEvent) => {
-          console.log('[Live2D] onWheel 被调用, scaleModeRef.current:', scaleModeRef.current);
           if (!scaleModeRef.current || !model || !app) return;
 
           e.preventDefault();
           e.stopPropagation();
 
-          // 缩放范围限制（10% - 500%）
-          const MIN_SCALE = 0.1;
-          const MAX_SCALE = 5.0;
+          // 缩放范围限制（20% - 200%）
+          const MIN_SCALE = 0.2;
+          const MAX_SCALE = 2.0;
           const SCALE_STEP = 0.05;
 
-          // 计算当前缩放比例（基于窗口大小和原始尺寸）
+          // 计算基础缩放比例（基于窗口大小和原始尺寸）
           const baseScale = Math.min(
             app.screen.width / (originalWidth || 1),
             app.screen.height / (originalHeight || 1)
           ) * 0.99;
 
-          // 计算新的缩放因子
+          // 使用 ref 获取最新的缩放值（避免闭包问题）
           const delta = e.deltaY > 0 ? -SCALE_STEP : SCALE_STEP;
-          let newScale = scaleValue + delta;
+          let newScale = scaleValueRef.current + delta;
           newScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, newScale));
 
           // 应用缩放
           const finalScale = baseScale * newScale;
           model.scale.set(finalScale);
-          setScaleValue(newScale);
 
-          console.log(`[Live2D] 缩放: ${newScale.toFixed(2)}`);
+          // 同时更新 state 和 ref
+          setScaleValue(newScale);
+          scaleValueRef.current = newScale;
+
+          console.log(`[Live2D] 缩放: ${newScale.toFixed(2)}, 最终缩放: ${finalScale.toFixed(2)}`);
         };
 
         // 鼠标按下时退出缩放模式

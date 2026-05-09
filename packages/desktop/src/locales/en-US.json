@@ -542,7 +542,9 @@
     "menu": {
       "motions": "Motions",
       "scale": "Scale",
-      "exitScale": "Exit Scale"
+      "exitScale": "Exit Scale",
+      "enableAlwaysOnTop": "Always on Top",
+      "disableAlwaysOnTop": "Disable on Top"
     },
     "motion": {
       "action": "Action",
@@ -552,8 +554,8 @@
       "mode": "Scale Mode",
       "hint": "Use scroll to scale, click elsewhere to exit",
       "current": "Current Scale",
-      "min": "Minimum scale reached (10%)",
-      "max": "Maximum scale reached (500%)"
+      "min": "Minimum scale reached (20%)",
+      "max": "Maximum scale reached (200%)"
     }
   }
 }
