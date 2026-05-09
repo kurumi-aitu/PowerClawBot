@@ -286,7 +286,12 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         window.addEventListener('mouseup', onMouseUp);
 
         // PIXI 事件：点击播放动作
-        const onPointerDown = () => {
+        const onPointerDown = (e: any) => {
+          // 右键点击不触发动作播放
+          if (e.data?.button === 2) {
+            return;
+          }
+
           const startTime = Date.now();
           let clicked = false;
 
@@ -322,6 +327,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         // 右键点击处理 - 显示上下文菜单
         eventHandlers.onContextMenu = (e: MouseEvent) => {
           e.preventDefault();
+          e.stopPropagation(); // 阻止事件冒泡，防止触发点击事件
 
           // 获取所有动作组
           const motionGroups = model.internalModel?.motionManager?.definitions;
@@ -347,8 +353,18 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
                   id: `${groupName}-${index}`,
                   label: displayName,
                   onClick: () => {
-                    console.log(`[Live2D] 播放动作: ${groupName} - ${index}`);
-                    model.motion(groupName, index);
+                    console.log(`[Live2D] 尝试播放动作: 组=${groupName}, 索引=${index}`);
+                    try {
+                      // 使用当前的 model 引用
+                      if (modelRef.current) {
+                        modelRef.current.motion(groupName, index);
+                        console.log(`[Live2D] 动作播放成功`);
+                      } else {
+                        console.error('[Live2D] 模型引用为空');
+                      }
+                    } catch (err) {
+                      console.error('[Live2D] 播放动作失败:', err);
+                    }
                   },
                 };
               });
