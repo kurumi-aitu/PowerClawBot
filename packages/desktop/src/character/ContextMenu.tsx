@@ -272,7 +272,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ items, visible, position, onC
         left: `${position.x}px`,
         top: `${position.y}px`,
         display: 'flex',
-        flexDirection: 'row', // 横向排列图标
+        flexDirection: 'column', // 垂直排列图标
         gap: '4px',
         backgroundColor: 'rgba(30, 30, 30, 0.95)', // 恢复背景
         backdropFilter: 'blur(10px)',
@@ -291,6 +291,13 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ items, visible, position, onC
               onMouseEnter={() => setHoveredItemId(item.id)}
               onMouseLeave={() => {
                 // 不要立即清除，让子菜单自己管理
+              }}
+              onClick={() => {
+                // 如果没有子菜单，执行点击事件
+                if (!item.submenu && item.onClick) {
+                  item.onClick();
+                  onClose();
+                }
               }}
               style={{
                 width: '36px',
@@ -346,10 +353,10 @@ const IconMenuSubmenu: React.FC<IconMenuSubmenuProps> = ({ item, parentPosition,
 
   if (!item.submenu) return null;
 
-  // 计算子菜单位置（在图标下方）
+  // 计算子菜单位置（在图标右侧）
   const position = {
-    x: parentPosition.x,
-    y: parentPosition.y + 54, // 图标高度 + 间距
+    x: parentPosition.x + 48, // 图标宽度 + 间距
+    y: parentPosition.y,
   };
 
   const handleMouseEnter = () => {

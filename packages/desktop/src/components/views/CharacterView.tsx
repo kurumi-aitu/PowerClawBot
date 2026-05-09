@@ -28,8 +28,8 @@ interface ModelAgentConfig {
 export const CharacterView: React.FC = () => {
   const t = useT();
   const [openingId, setOpeningId] = useState<string | null>(null);
-  // 跟踪已打开的窗口标题，避免重复打开
-  const [openedTitles] = useState<Set<string>>(new Set());
+  // 跟踪当前是否有打开的 Live2D 窗口（从后端获取）
+  const [hasOpenWindow, setHasOpenWindow] = useState(false);
   // 角色列表状态
   const [characters, setCharacters] = useState<CharacterInfo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,6 +87,13 @@ export const CharacterView: React.FC = () => {
         if (groupsRes.success && groupsRes.data) {
           setGroups(groupsRes.data);
         }
+
+        // 检查是否已有窗口打开
+        const hasWindow = await window.backgroundApi.request<boolean>(
+          'live2d/hasOpenWindow',
+          []
+        );
+        setHasOpenWindow(hasWindow);
       } catch (error) {
         console.error('[CharacterView] 加载数据失败:', error);
         setCharacters([]);
@@ -96,6 +103,21 @@ export const CharacterView: React.FC = () => {
     };
 
     loadData();
+
+    // 定期检查窗口状态
+    const checkInterval = setInterval(async () => {
+      try {
+        const hasWindow = await window.backgroundApi.request<boolean>(
+          'live2d/hasOpenWindow',
+          []
+        );
+        setHasOpenWindow(hasWindow);
+      } catch (error) {
+        console.error('[CharacterView] 检查窗口状态失败:', error);
+      }
+    }, 2000); // 每2秒检查一次
+
+    return () => clearInterval(checkInterval);
   }, [userName]);
 
   // 打开配置弹窗
@@ -255,24 +277,23 @@ export const CharacterView: React.FC = () => {
   }, [currentCharacter, userName]);
 
   const openCharacterWindow = useCallback(async (character: CharacterInfo) => {
-    const windowTitle = `Live2D - ${character.name}`;
-
-    // 检查窗口是否已存在
-    try {
-      const currentWin = await getCurrentWindow();
-      const existingWin = await currentWin.getWindowByTitle(windowTitle);
-      if (existingWin) {
-        await existingWin.show();
-        return;
-      }
-    } catch {
-      // 窗口不存在，继续创建
-    }
-
     setOpeningId(character.id);
 
     try {
+      // 先检查后端是否允许打开窗口
+      const checkResult = await window.backgroundApi.request<boolean>(
+        'live2d/hasOpenWindow',
+        []
+      );
+
+      if (checkResult) {
+        console.log('[CharacterView] 已有 Live2D 窗口打开，请先关闭现有窗口');
+        setHasOpenWindow(true);
+        return;
+      }
+
       const currentWin = await getCurrentWindow();
+      const windowTitle = `Live2D - ${character.name}`;
 
       // 构建窗口 URL
       const html = import.meta.env.DEV
@@ -280,7 +301,7 @@ export const CharacterView: React.FC = () => {
         : `character.html?model=${encodeURIComponent(character.modelFile)}`;
 
       // 创建新窗口
-      await currentWin.newWindow(html, windowTitle, 500, 700, {
+      const newWin = await currentWin.newWindow(html, windowTitle, 500, 700, {
         transparent: true,
         frame: false,
         resizable: true,
@@ -288,13 +309,29 @@ export const CharacterView: React.FC = () => {
         skipTaskbar: false,
       });
 
-      openedTitles.add(windowTitle);
+      // 注册窗口到后端
+      if (newWin && newWin.getId) {
+        const winId = newWin.getId();
+        const registerResult = await window.backgroundApi.request<{ success: boolean; message?: string }>(
+          'live2d/registerWindow',
+          [winId]
+        );
+
+        if (registerResult.success) {
+          setHasOpenWindow(true);
+          console.log('[CharacterView] Live2D 窗口已注册');
+        } else {
+          console.error('[CharacterView] 注册窗口失败:', registerResult.message);
+          // 关闭刚创建的窗口
+          newWin.close();
+        }
+      }
     } catch (err) {
       console.error('[CharacterView] 打开窗口失败:', err);
     } finally {
       setOpeningId(null);
     }
-  }, [openedTitles]);
+  }, []);
 
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-zinc-50 dark:bg-[#09090b]">
@@ -390,9 +427,15 @@ export const CharacterView: React.FC = () => {
                 {/* 召唤按钮 */}
                 <button
                   onClick={() => openCharacterWindow(character)}
-                  disabled={openingId === character.id || !config}
+                  disabled={openingId === character.id || !config || hasOpenWindow}
                   className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 disabled:bg-zinc-400 dark:disabled:bg-zinc-700 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors"
-                  title={!config ? t('character.bindingRequired') : t('character.summon')}
+                  title={
+                    !config
+                      ? t('character.bindingRequired')
+                      : hasOpenWindow
+                        ? '已有 Live2D 窗口打开，请先关闭'
+                        : t('character.summon')
+                  }
                 >
                   {openingId === character.id ? (
                     <>

@@ -540,11 +540,20 @@
       "setAlwaysOnTopFailed": "Failed to set window always on top"
     },
     "menu": {
-      "motions": "Motions"
+      "motions": "Motions",
+      "scale": "Scale",
+      "exitScale": "Exit Scale"
     },
     "motion": {
       "action": "Action",
       "default": "Default Motions"
+    },
+    "scale": {
+      "mode": "Scale Mode",
+      "hint": "Use scroll to scale, click elsewhere to exit",
+      "current": "Current Scale",
+      "min": "Minimum scale reached",
+      "max": "Maximum scale reached"
     }
   }
 }

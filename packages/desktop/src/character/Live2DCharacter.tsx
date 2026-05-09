@@ -47,6 +47,34 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
     items: [],
   });
 
+  // 缩放模式状态
+  const [isScaleMode, setIsScaleMode] = useState(false);
+  const [scaleValue, setScaleValue] = useState(1);
+  const scaleModeRef = useRef(false);
+
+  // 进入缩放模式
+  const enterScaleMode = () => {
+    console.log('[Live2D] enterScaleMode 被调用');
+    scaleModeRef.current = true;
+    setIsScaleMode(true);
+    // 重置缩放值为当前实际缩放比例
+    if (modelRef.current && appRef.current) {
+      const baseScale = Math.min(
+        appRef.current.screen.width / (modelRef.current.width || 1),
+        appRef.current.screen.height / (modelRef.current.height || 1)
+      ) * 0.99;
+      const currentScale = modelRef.current.scale.x / baseScale;
+      setScaleValue(currentScale);
+    }
+  };
+
+  // 退出缩放模式
+  const exitScaleMode = () => {
+    console.log('[Live2D] exitScaleMode 被调用');
+    scaleModeRef.current = false;
+    setIsScaleMode(false);
+  };
+
   if (!modelPath) {
     return (
       <div style={{
@@ -80,6 +108,8 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
       onMouseMove: null as ((e: MouseEvent) => Promise<void>) | null,
       onMouseUp: null as (() => void) | null,
       onContextMenu: null as ((e: MouseEvent) => void) | null,
+      onWheel: null as ((e: WheelEvent) => void) | null,
+      onMouseDownForScale: null as ((e: MouseEvent) => void) | null,
     };
 
     const init = async () => {
@@ -326,8 +356,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
 
         // 右键点击处理 - 显示上下文菜单
         eventHandlers.onContextMenu = (e: MouseEvent) => {
-          e.preventDefault();
-          e.stopPropagation(); // 阻止事件冒泡，防止触发点击事件
+          e.preventDefault(); // 阻止默认右键菜单
 
           // 获取所有动作组
           const motionGroups = model.internalModel?.motionManager?.definitions;
@@ -353,14 +382,20 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
                   id: `${groupName}-${index}`,
                   label: displayName,
                   onClick: () => {
-                    console.log(`[Live2D] 尝试播放动作: 组=${groupName}, 索引=${index}`);
+                    console.log(`[Live2D] 点击菜单动作: 组=${groupName}, 索引=${index}`);
+                    console.log(`[Live2D] modelRef.current 存在:`, !!modelRef.current);
+                    console.log(`[Live2D] model 存在:`, !!model);
+                    console.log(`[Live2D] motionManager:`, modelRef.current?.internalModel?.motionManager);
+
+                    // 立即尝试播放
                     try {
-                      // 使用当前的 model 引用
-                      if (modelRef.current) {
-                        modelRef.current.motion(groupName, index);
-                        console.log(`[Live2D] 动作播放成功`);
+                      const currentModel = modelRef.current;
+                      if (currentModel) {
+                        console.log(`[Live2D] 调用 model.motion(${groupName}, ${index})`);
+                        const result = currentModel.motion(groupName, index);
+                        console.log(`[Live2D] motion 返回结果:`, result);
                       } else {
-                        console.error('[Live2D] 模型引用为空');
+                        console.error('[Live2D] modelRef.current 为空');
                       }
                     } catch (err) {
                       console.error('[Live2D] 播放动作失败:', err);
@@ -381,6 +416,28 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
             }
           });
 
+          // 缩放菜单项
+          const scaleMenuItem: MenuItem = {
+            id: 'scale',
+            label: scaleModeRef.current ? t('character.menu.exitScale') : t('character.menu.scale'),
+            icon: '🔍',
+            onClick: () => {
+              console.log('[Live2D] 点击缩放菜单项，当前状态:', scaleModeRef.current);
+              // 关闭菜单
+              setContextMenu(prev => ({ ...prev, visible: false }));
+
+              if (scaleModeRef.current) {
+                exitScaleMode();
+              } else {
+                // 延迟进入缩放模式，确保菜单关闭
+                setTimeout(() => {
+                  enterScaleMode();
+                  console.log('[Live2D] 进入缩放模式');
+                }, 100);
+              }
+            },
+          };
+
           // 构建完整菜单（三层结构：动作列表 → 动作组 → 具体动作）
           const menuItems: MenuItem[] = [
             {
@@ -389,6 +446,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
               icon: '🎭', // 动作图标
               submenu: motionMenuItems,
             },
+            scaleMenuItem,
           ];
 
           // 显示菜单
@@ -400,6 +458,53 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         };
 
         canvas.addEventListener('contextmenu', eventHandlers.onContextMenu);
+
+        // 滚轮缩放功能
+        eventHandlers.onWheel = (e: WheelEvent) => {
+          console.log('[Live2D] onWheel 被调用, scaleModeRef.current:', scaleModeRef.current);
+          if (!scaleModeRef.current || !model || !app) return;
+
+          e.preventDefault();
+          e.stopPropagation();
+
+          // 缩放范围限制
+          const MIN_SCALE = 0.3;
+          const MAX_SCALE = 2.0;
+
+          // 计算当前缩放比例（基于窗口大小和原始尺寸）
+          const baseScale = Math.min(
+            app.screen.width / (originalWidth || 1),
+            app.screen.height / (originalHeight || 1)
+          ) * 0.99;
+
+          // 计算新的缩放因子
+          const delta = e.deltaY > 0 ? -0.05 : 0.05;
+          let newScale = scaleValue + delta;
+          newScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, newScale));
+
+          // 应用缩放
+          const finalScale = baseScale * newScale;
+          model.scale.set(finalScale);
+          setScaleValue(newScale);
+
+          console.log(`[Live2D] 缩放: ${newScale.toFixed(2)}`);
+        };
+
+        // 鼠标按下时退出缩放模式
+        eventHandlers.onMouseDownForScale = (e: MouseEvent) => {
+          console.log('[Live2D] onMouseDownForScale, scaleModeRef.current:', scaleModeRef.current);
+          if (scaleModeRef.current) {
+            // 如果是滚轮按钮（中键），不退出
+            if (e.button === 1) return;
+            exitScaleMode();
+          }
+        };
+
+        // 在 canvas 和 window 上都监听滚轮事件
+        canvas.addEventListener('wheel', eventHandlers.onWheel, { passive: false });
+        window.addEventListener('wheel', eventHandlers.onWheel, { passive: false });
+        canvas.addEventListener('mousedown', eventHandlers.onMouseDownForScale);
+        window.addEventListener('mousedown', eventHandlers.onMouseDownForScale);
 
         // 启用交互
         model.eventMode = 'static';
@@ -426,6 +531,14 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
       }
       if (eventHandlers.onContextMenu && canvas) {
         canvas.removeEventListener('contextmenu', eventHandlers.onContextMenu);
+      }
+      if (eventHandlers.onWheel) {
+        canvas.removeEventListener('wheel', eventHandlers.onWheel);
+        window.removeEventListener('wheel', eventHandlers.onWheel);
+      }
+      if (eventHandlers.onMouseDownForScale) {
+        canvas.removeEventListener('mousedown', eventHandlers.onMouseDownForScale);
+        window.removeEventListener('mousedown', eventHandlers.onMouseDownForScale);
       }
 
       modelRef.current?.destroy();
@@ -454,6 +567,35 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         items={contextMenu.items}
         onClose={() => setContextMenu({ ...contextMenu, visible: false })}
       />
+      {/* 缩放模式提示 */}
+      {isScaleMode && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '20px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+            color: 'white',
+            padding: '12px 24px',
+            borderRadius: '8px',
+            fontSize: '14px',
+            zIndex: 10000,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            pointerEvents: 'none', // 不阻止鼠标事件
+          }}
+        >
+          <span>🔍 {t('character.scale.mode')}</span>
+          <span style={{ opacity: 0.7, fontSize: '12px' }}>
+            {t('character.scale.hint')}
+          </span>
+          <span style={{ fontWeight: 'bold' }}>
+            {Math.round(scaleValue * 100)}%
+          </span>
+        </div>
+      )}
     </>
   );
 };

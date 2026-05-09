@@ -540,11 +540,20 @@
       "setAlwaysOnTopFailed": "设置窗口置顶失败"
     },
     "menu": {
-      "motions": "动作列表"
+      "motions": "动作列表",
+      "scale": "缩放",
+      "exitScale": "退出缩放"
     },
     "motion": {
       "action": "动作",
       "default": "默认动作"
+    },
+    "scale": {
+      "mode": "缩放模式",
+      "hint": "使用滚轮缩放，点击其他位置退出",
+      "current": "当前缩放",
+      "min": "已达到最小缩放",
+      "max": "已达到最大缩放"
     }
   }
 }

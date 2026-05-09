@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { configService } from '../services/configService';
 import { ModelAgentConfig } from '../config/index';
+import { windowServices } from '../services/windowManagerService';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,6 +15,9 @@ const __dirname = path.dirname(__filename);
  */
 class Live2dController extends BaseController {
     static controllerName: string = 'live2d';
+
+    // 追踪当前打开的 Live2D 窗口 ID
+    private currentLive2dWindowId: number | null = null;
 
     constructor() {
         super(Live2dController.controllerName);
@@ -117,6 +121,78 @@ class Live2dController extends BaseController {
     @RequestAttribute(Live2dController.controllerName, 'getAllModelAgentConfigs')
     public getAllModelAgentConfigs(): ModelAgentConfig[] {
         return configService.getAllModelAgentConfigs();
+    }
+
+    /**
+     * 检查是否已有 Live2D 窗口打开
+     */
+    @RequestAttribute(Live2dController.controllerName, 'hasOpenWindow')
+    public hasOpenWindow(): boolean {
+        if (this.currentLive2dWindowId === null) {
+            return false;
+        }
+
+        // 检查窗口是否仍然存在
+        const win = windowServices.getWindow(this.currentLive2dWindowId);
+        if (!win || win.isDestroyed()) {
+            this.currentLive2dWindowId = null;
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * 注册 Live2D 窗口
+     * @param windowId 窗口 ID
+     */
+    @RequestAttribute(Live2dController.controllerName, 'registerWindow')
+    public registerWindow(windowId: number): { success: boolean; message?: string } {
+        // 检查是否已有窗口打开
+        if (this.hasOpenWindow()) {
+            return {
+                success: false,
+                message: '已有 Live2D 窗口打开，请先关闭现有窗口'
+            };
+        }
+
+        // 注册新窗口
+        this.currentLive2dWindowId = windowId;
+
+        // 监听窗口关闭事件
+        const win = windowServices.getWindow(windowId);
+        if (win) {
+            win.on('closed', () => {
+                if (this.currentLive2dWindowId === windowId) {
+                    this.currentLive2dWindowId = null;
+                    console.log('[Live2dController] Live2D 窗口已关闭');
+                }
+            });
+        }
+
+        return { success: true };
+    }
+
+    /**
+     * 注销 Live2D 窗口
+     * @param windowId 窗口 ID
+     */
+    @RequestAttribute(Live2dController.controllerName, 'unregisterWindow')
+    public unregisterWindow(windowId: number): void {
+        if (this.currentLive2dWindowId === windowId) {
+            this.currentLive2dWindowId = null;
+        }
+    }
+
+    /**
+     * 获取当前打开的 Live2D 窗口 ID
+     */
+    @RequestAttribute(Live2dController.controllerName, 'getCurrentWindowId')
+    public getCurrentWindowId(): number | null {
+        if (this.hasOpenWindow()) {
+            return this.currentLive2dWindowId;
+        }
+        return null;
     }
 }
 
