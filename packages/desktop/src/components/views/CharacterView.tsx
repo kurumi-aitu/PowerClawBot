@@ -306,7 +306,7 @@ export const CharacterView: React.FC = () => {
         frame: false,
         resizable: true,
         alwaysOnTop: true,
-        skipTaskbar: false,
+        skipTaskbar: true,
       });
 
       // 注册窗口到后端

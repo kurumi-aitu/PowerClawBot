@@ -1,4 +1,5 @@
 import { RequestAttribute, BaseController } from '@xyxandwxx/transport';
+import { Tray, Menu, nativeImage, app } from 'electron';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +19,9 @@ class Live2dController extends BaseController {
 
     // 追踪当前打开的 Live2D 窗口 ID
     private currentLive2dWindowId: number | null = null;
+
+    // 系统托盘
+    private tray: Tray | null = null;
 
     constructor() {
         super(Live2dController.controllerName);
@@ -143,6 +147,133 @@ class Live2dController extends BaseController {
     }
 
     /**
+     * 获取应用图标路径
+     */
+    private getIconPath(): string {
+        // 开发环境和打包环境的图标路径
+        if (process.env.VITE_DEV_SERVER_URL) {
+            return path.resolve(__dirname, '../public/icon.png');
+        }
+        return path.resolve(__dirname, '../dist/icon.png');
+    }
+
+    /**
+     * 创建系统托盘
+     */
+    private createTray(): void {
+        // 如果已有托盘，先销毁
+        if (this.tray) {
+            this.tray.destroy();
+            this.tray = null;
+        }
+
+        try {
+            const iconPath = this.getIconPath();
+
+            // 检查图标文件是否存在
+            if (!fs.existsSync(iconPath)) {
+                console.warn('[Live2dController] 托盘图标文件不存在:', iconPath);
+                // 使用默认图标
+                this.tray = new Tray(nativeImage.createEmpty());
+            } else {
+                this.tray = new Tray(iconPath);
+            }
+
+            // 设置托盘提示
+            this.tray.setToolTip('PowerClawBot Live2D');
+
+            // 更新托盘菜单
+            this.updateTrayMenu();
+
+            // 点击托盘图标显示窗口
+            this.tray.on('click', () => {
+                this.showLive2DWindow();
+            });
+
+            console.log('[Live2dController] 系统托盘已创建');
+        } catch (err) {
+            console.error('[Live2dController] 创建托盘失败:', err);
+        }
+    }
+
+    /**
+     * 更新托盘菜单
+     */
+    private updateTrayMenu(): void {
+        if (!this.tray) return;
+
+        const win = this.currentLive2dWindowId
+            ? windowServices.getWindow(this.currentLive2dWindowId)
+            : null;
+
+        const isVisible = win && !win.isDestroyed() && win.isVisible();
+
+        const contextMenu = Menu.buildFromTemplate([
+            {
+                label: '显示 Live2D',
+                click: () => this.showLive2DWindow(),
+                enabled: !isVisible
+            },
+            {
+                label: '隐藏 Live2D',
+                click: () => this.hideLive2DWindow(),
+                enabled: !!isVisible
+            },
+            { type: 'separator' },
+            {
+                label: '关闭 Live2D',
+                click: () => this.closeLive2DWindow()
+            }
+        ]);
+
+        this.tray.setContextMenu(contextMenu);
+    }
+
+    /**
+     * 显示 Live2D 窗口
+     */
+    private showLive2DWindow(): void {
+        if (this.currentLive2dWindowId) {
+            const win = windowServices.getWindow(this.currentLive2dWindowId);
+            if (win && !win.isDestroyed()) {
+                win.show();
+                win.focus();
+                this.updateTrayMenu();
+            }
+        }
+    }
+
+    /**
+     * 隐藏 Live2D 窗口
+     */
+    private hideLive2DWindow(): void {
+        if (this.currentLive2dWindowId) {
+            const win = windowServices.getWindow(this.currentLive2dWindowId);
+            if (win && !win.isDestroyed()) {
+                win.hide();
+                this.updateTrayMenu();
+            }
+        }
+    }
+
+    /**
+     * 关闭 Live2D 窗口
+     */
+    private closeLive2DWindow(): void {
+        if (this.currentLive2dWindowId) {
+            const win = windowServices.getWindow(this.currentLive2dWindowId);
+            if (win && !win.isDestroyed()) {
+                win.close();
+            }
+        }
+        // 销毁托盘
+        if (this.tray) {
+            this.tray.destroy();
+            this.tray = null;
+        }
+    }
+
+    /**
      * 注册 Live2D 窗口
      * @param windowId 窗口 ID
      */
@@ -159,15 +290,27 @@ class Live2dController extends BaseController {
         // 注册新窗口
         this.currentLive2dWindowId = windowId;
 
+        // 创建系统托盘
+        this.createTray();
+
         // 监听窗口关闭事件
         const win = windowServices.getWindow(windowId);
         if (win) {
             win.on('closed', () => {
                 if (this.currentLive2dWindowId === windowId) {
                     this.currentLive2dWindowId = null;
+                    // 销毁托盘
+                    if (this.tray) {
+                        this.tray.destroy();
+                        this.tray = null;
+                    }
                     console.log('[Live2dController] Live2D 窗口已关闭');
                 }
             });
+
+            // 监听窗口显示/隐藏事件，更新托盘菜单
+            win.on('show', () => this.updateTrayMenu());
+            win.on('hide', () => this.updateTrayMenu());
         }
 
         return { success: true };
