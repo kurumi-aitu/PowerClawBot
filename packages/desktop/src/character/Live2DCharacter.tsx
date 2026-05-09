@@ -217,14 +217,12 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         });
 
         // 获取当前窗口对象
-        let currentWindow: any = null;
-        const win = await getCurrentWindow();
-        currentWindow = win;
-        const windowId = win.getId();
+        let currentWindow = await getCurrentWindow();
+        const windowId = currentWindow.getId();
 
         // 确保窗口始终置顶（先置顶，再恢复位置）
         try {
-          await win.request('window/setAlwaysOnTop', [windowId, true]);
+          await currentWindow.request('window/setAlwaysOnTop', [windowId, true]);
           console.log('[Live2D] 窗口置顶已启用');
         } catch (err) {
           console.error(`[Live2D] ${t('character.window.setAlwaysOnTopFailed')}:`, err);
@@ -233,7 +231,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         // 恢复窗口位置（如果已保存），窗口大小始终使用基准尺寸
         if (savedConfig.windowX >= 0 && savedConfig.windowY >= 0) {
           try {
-            await win.request('window/setBounds', [
+            await currentWindow.request('window/setBounds', [
               windowId,
               {
                 x: savedConfig.windowX,
@@ -331,8 +329,6 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           dragState.startScreenX = e.screenX;
           dragState.startScreenY = e.screenY;
 
-          console.log('[Live2D] 鼠标按下，屏幕坐标:', e.screenX, e.screenY);
-
           // 获取窗口当前位置
           if (currentWindow) {
             try {
@@ -386,8 +382,6 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
             clearTimeout(longPressTimer);
             longPressTimer = null;
           }
-
-          const pressDuration = Date.now() - dragState.startTime;
 
           // 如果之前是拖拽状态，保存窗口位置
           if (dragState.isDragging) {
@@ -473,11 +467,6 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
                   id: `${groupName}-${index}`,
                   label: displayName,
                   onClick: () => {
-                    console.log(`[Live2D] 点击菜单动作: 组=${groupName}, 索引=${index}`);
-                    console.log(`[Live2D] modelRef.current 存在:`, !!modelRef.current);
-                    console.log(`[Live2D] model 存在:`, !!model);
-                    console.log(`[Live2D] motionManager:`, modelRef.current?.internalModel?.motionManager);
-
                     // 立即尝试播放
                     try {
                       const currentModel = modelRef.current;
