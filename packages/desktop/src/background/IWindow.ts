@@ -71,6 +71,14 @@ export interface IWindow {
      * @param data 参数数据
      */
     request<T>(methodName: string, data: any[] | Map<string, any>): Promise<T>;
+
+    /**
+     * 请求指定窗口的控制器
+     * @param windowId 窗口id
+     * @param methodName 函数名称
+     * @param data 参数数据
+     */
+    requestToWindow<T>(windowId: number, methodName: string, data: any[] | Map<string, any>): Promise<T>;
 }
 
 

@@ -124,6 +124,10 @@ class LocalWindow implements IMainWindow {
     public async request<T>(methodName: string, data: any[] | Map<string, any>): Promise<T> {
         return await backgroundApi.request<T>(methodName, data);
     }
+
+    public async requestToWindow<T>(windowId: number, methodName: string, data: any[] | Map<string, any>): Promise<T> {
+        return await backgroundApi.request<T>('window/requestToWindow', [windowId, methodName, data]);
+    }
 }
 
 

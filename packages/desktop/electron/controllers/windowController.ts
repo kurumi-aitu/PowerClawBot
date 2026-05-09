@@ -264,6 +264,22 @@ class WindowController extends BaseController {
             win.setAlwaysOnTop(alwaysOnTop);
         }
     }
+
+    /**
+     * 请求指定窗口的控制器
+     * @param windowId 窗口id
+     * @param methodName 函数名称
+     * @param data 参数数据
+     * @returns 函数返回值
+     */
+    @RequestAttribute(WindowController.controllerName, 'requestToWindow')
+    public async requestToWindow<T>(windowId: number, methodName: string, data: any[] | Map<string, any>): Promise<T> {
+        const win = windowServices.getWindow(windowId);
+        if(!win) {
+            throw new Error(`窗口 ${windowId} 不存在`);
+        }
+        return await transport.requestWithParam(methodName, { winId: windowId }, data);
+    }
 }
 
 
