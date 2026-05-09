@@ -6,6 +6,7 @@ import { getCurrentWindow } from '@/background/Window';
 import { useT } from '@/context/LanguageContext';
 import ContextMenu, { MenuItem } from './ContextMenu';
 import InputDialog from './InputDialog';
+import ChatBubble, { ChatBubbleMessage } from './ChatBubble';
 
 // 确保 pixi-live2d-display 可以访问 PIXI
 if (typeof window !== 'undefined') {
@@ -53,8 +54,11 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
   const scaleModeRef = useRef(false);
   const scaleValueRef = useRef(1); // 用于在事件处理函数中访问最新的缩放值
 
-  // 窗口置顶状态
-  const [isAlwaysOnTop, setIsAlwaysOnTop] = useState(true);
+  // 聊天气泡状态
+  const chatBubbleVisibleRef = useRef(false);
+  const [chatMessages, setChatMessages] = useState<ChatBubbleMessage[]>([]);
+  const [bubbleAnchor, setBubbleAnchor] = useState({ modelX: 0, headY: 0, feetY: 0 });
+  const bubbleAnchorRef = useRef({ modelX: 0, headY: 0, feetY: 0 });
 
   // 输入对话框状态
   const inputDialogVisibleRef = useRef(false);
@@ -203,6 +207,17 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         // 先添加到舞台（让模型开始渲染）
         app.stage.addChild(model);
 
+        // 更新模型头部/脚部 Y 坐标（用于气泡定位）
+        const updateModelTopY = () => {
+          if (!model) return;
+          const halfH = model.height * model.scale.y * 0.5;
+          setBubbleAnchor({
+            modelX: model.x,
+            headY: model.y - halfH,
+            feetY: model.y + halfH,
+          });
+        };
+
         // 在下一帧计算并设置缩放（确保模型尺寸已正确计算）
         requestAnimationFrame(() => {
           if (!mounted || !model) return;
@@ -226,6 +241,9 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
 
             console.log(`[Live2D] 应用保存的缩放: ${savedConfig.scale} (base: ${baseScale}, final: ${finalScale})`);
           }
+
+          // 计算初始气泡位置
+          updateModelTopY();
         });
 
         // 获取当前窗口对象
@@ -245,24 +263,24 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           setShowInputDialog(true);
         });
 
-        // 切换窗口置顶状态
-        const toggleAlwaysOnTop = async () => {
-          if (!currentWindow) return;
+        // 注册接收聊天消息的处理器
+        currentWindow.registerMethod('live2d/onChatMessage', (msg: ChatBubbleMessage) => {
+          setChatMessages(prev => {
+            const idx = prev.findIndex(m => m.id === msg.id);
+            if (idx >= 0) {
+              // 流式更新：替换已有消息
+              const next = [...prev];
+              next[idx] = msg;
+              return next;
+            }
+            // 新消息：追加并限制数量
+            const next = [...prev, msg];
+            if (next.length > 20) next.shift();
+            return next;
+          });
+        });
 
-          const newState = !isAlwaysOnTop;
-          try {
-            await currentWindow.request('window/setAlwaysOnTop', [
-              currentWindow.getId(),
-              newState
-            ]);
-            setIsAlwaysOnTop(newState);
-            console.log(`[Live2D] 窗口置顶: ${newState ? '启用' : '禁用'}`);
-          } catch (err) {
-            console.error('[Live2D] 切换置顶状态失败:', err);
-          }
-        };
-
-        // 鼠标移动时检测是否在模型上，控制窗口穿透
+        // 鼠标移动时检测是否在模型或气泡上，控制窗口穿透
         eventHandlers.onMouseMoveForHitTest = (e: MouseEvent) => {
           // 添加安全检查，防止组件卸载后仍然调用
           if (!mounted || !model || !currentWindow || !app || !app.renderer) return;
@@ -270,31 +288,47 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           // 拖拽中不切换穿透状态，避免拖拽中断
           if (dragStateRef.current.isDragging) return;
 
-          // 有 overlay 可见时禁用穿透，确保菜单和输入框可交互
+          // 右键菜单/输入框可见时完全禁用穿透
           if (contextMenuVisibleRef.current || inputDialogVisibleRef.current) {
-            currentWindow.request('window/setIgnoreMouseEvents', [
-              currentWindow.getId(),
-              false
-            ]);
+            currentWindow.request('window/setIgnoreMouseEvents', [currentWindow.getId(), false]);
             return;
           }
 
-          // 获取鼠标在 canvas 上的位置
-          const rect = canvas.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const y = e.clientY - rect.top;
+          const mx = e.clientX;
+          const my = e.clientY;
 
-          // 转换为 PIXI 坐标（考虑设备像素比）
-          const point = new PIXI.Point(x * app.renderer.resolution, y * app.renderer.resolution);
+          // 检测鼠标是否在聊天气泡区域内（CSS 坐标）
+          let isOnBubble = false;
+          if (chatBubbleVisibleRef.current) {
+            const anchor = bubbleAnchorRef.current;
+            const bubbleW = 360;
+            const bubbleX = anchor.modelX - bubbleW / 2;
+            const screenCenterY = window.innerHeight / 2;
+            const modelCenterY = (anchor.headY + anchor.feetY) / 2;
+            if (modelCenterY > screenCenterY) {
+              // 气泡在头上方
+              const bubbleBottom = anchor.headY;
+              const bubbleTop = bubbleBottom - 300;
+              isOnBubble = mx >= bubbleX && mx <= bubbleX + bubbleW && my >= bubbleTop && my <= bubbleBottom;
+            } else {
+              // 气泡在脚下
+              const bubbleTop = anchor.feetY;
+              const bubbleBottom = bubbleTop + 300;
+              isOnBubble = mx >= bubbleX && mx <= bubbleX + bubbleW && my >= bubbleTop && my <= bubbleBottom;
+            }
+          }
 
           // 检测鼠标是否在模型上
+          const rect = canvas.getBoundingClientRect();
+          const point = new PIXI.Point(
+            (mx - rect.left) * app.renderer.resolution,
+            (my - rect.top) * app.renderer.resolution
+          );
           const isOnModel = model.containsPoint(point);
 
-          // 设置窗口穿透状态（在模型上时不穿透，不在模型上时穿透）
-          currentWindow.request('window/setIgnoreMouseEvents', [
-            currentWindow.getId(),
-            !isOnModel
-          ]);
+          // 只有鼠标在模型或气泡上时禁用穿透，其他区域保持穿透
+          const shouldBlock = isOnModel || isOnBubble;
+          currentWindow.request('window/setIgnoreMouseEvents', [currentWindow.getId(), !shouldBlock]);
         };
 
         window.addEventListener('mousemove', eventHandlers.onMouseMoveForHitTest);
@@ -341,6 +375,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
             // 拖拽中，更新模型位置
             model.x = drag.startModelX + (x - drag.startMouseX);
             model.y = drag.startModelY + (y - drag.startMouseY);
+            updateModelTopY();
           }
         };
 
@@ -458,19 +493,6 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
             },
           };
 
-          // 置顶菜单项
-          const alwaysOnTopMenuItem: MenuItem = {
-            id: 'alwaysOnTop',
-            label: isAlwaysOnTop ? t('character.menu.disableAlwaysOnTop') : t('character.menu.enableAlwaysOnTop'),
-            icon: '📌',
-            onClick: () => {
-              // 关闭菜单
-              setContextMenu(prev => ({ ...prev, visible: false }));
-              // 切换置顶状态
-              toggleAlwaysOnTop();
-            },
-          };
-
           // 构建完整菜单
           const menuItems: MenuItem[] = [
             {
@@ -480,7 +502,6 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
               submenu: motionMenuItems,
             },
             scaleMenuItem,
-            alwaysOnTopMenuItem,
           ];
 
           // 显示菜单
@@ -523,6 +544,9 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           // 同时更新 state 和 ref
           setScaleValue(newScale);
           scaleValueRef.current = newScale;
+
+          // 更新气泡位置
+          updateModelTopY();
 
           console.log(`[Live2D] 缩放: ${newScale.toFixed(2)}, 最终缩放: ${finalScale.toFixed(2)}`);
         };
@@ -605,6 +629,15 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
     };
   }, []);
 
+  // 同步聊天气泡可见状态和锚点到 ref
+  useEffect(() => {
+    chatBubbleVisibleRef.current = chatMessages.length > 0;
+  }, [chatMessages]);
+
+  useEffect(() => {
+    bubbleAnchorRef.current = bubbleAnchor;
+  }, [bubbleAnchor]);
+
   return (
     <>
       <canvas
@@ -653,6 +686,8 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           </span>
         </div>
       )}
+      {/* 聊天气泡 */}
+      <ChatBubble messages={chatMessages} modelX={bubbleAnchor.modelX} headY={bubbleAnchor.headY} feetY={bubbleAnchor.feetY} />
       {/* 输入对话框 */}
       <InputDialog
         visible={showInputDialog}
