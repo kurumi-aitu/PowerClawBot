@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import * as PIXI from 'pixi.js';
 import Live2DCharacter from './Live2DCharacter';
 import { LanguageProvider } from '@/context/LanguageContext';
-import '@/index.css';
+// import '@/styles/globals.css';
 
 // 确保 Live2D 可以访问 PIXI
 (window as any).PIXI = PIXI;

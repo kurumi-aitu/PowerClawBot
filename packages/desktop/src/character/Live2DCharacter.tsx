@@ -137,8 +137,8 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           const x = e.clientX - rect.left;
           const y = e.clientY - rect.top;
 
-          // 转换为 PIXI 坐标
-          const point = new PIXI.Point(x, y);
+          // 转换为 PIXI 坐标（考虑设备像素比）
+          const point = new PIXI.Point(x * app.renderer.resolution, y * app.renderer.resolution);
 
           // 检测鼠标是否在模型上
           const isOnModel = model.containsPoint(point);
