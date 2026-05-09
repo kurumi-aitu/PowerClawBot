@@ -1,7 +1,7 @@
 import { app } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { configDir, DesktopConfig, ModelAgentConfig } from '../config/index';
+import { configDir, DesktopConfig, ModelAgentConfig, Live2DWindowConfig, defaultLive2DWindowConfig } from '../config/index';
 
 /**
  * 配置服务
@@ -56,7 +56,8 @@ class ConfigService {
      */
     private getDefaultConfig(): DesktopConfig {
         return {
-            modelAgentConfig: []
+            modelAgentConfig: [],
+            live2dWindowConfig: { ...defaultLive2DWindowConfig }
         };
     }
 
@@ -180,6 +181,29 @@ class ConfigService {
             return [];
         }
         return this.config.modelAgentConfig;
+    }
+
+    /**
+     * 获取 Live2D 窗口配置
+     */
+    public getLive2DWindowConfig(): Live2DWindowConfig {
+        if (!this.config || !this.config.live2dWindowConfig) {
+            return { ...defaultLive2DWindowConfig };
+        }
+        return this.config.live2dWindowConfig;
+    }
+
+    /**
+     * 设置 Live2D 窗口配置
+     * @param config 窗口配置
+     */
+    public setLive2DWindowConfig(config: Live2DWindowConfig): void {
+        if (!this.config) {
+            return;
+        }
+
+        this.config.live2dWindowConfig = config;
+        this.save();
     }
 }
 

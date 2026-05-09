@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { configService } from '../services/configService';
-import { ModelAgentConfig } from '../config/index';
+import { ModelAgentConfig, Live2DWindowConfig, defaultLive2DWindowConfig } from '../config/index';
 import { windowServices } from '../services/windowManagerService';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -193,6 +193,35 @@ class Live2dController extends BaseController {
             return this.currentLive2dWindowId;
         }
         return null;
+    }
+
+    /**
+     * 保存 Live2D 窗口配置
+     * @param config 窗口配置
+     */
+    @RequestAttribute(Live2dController.controllerName, 'saveWindowConfig')
+    public saveWindowConfig(config: Live2DWindowConfig): void {
+        try {
+            configService.setLive2DWindowConfig(config);
+            console.log('[Live2dController] 窗口配置已保存:', config);
+        } catch (err) {
+            console.error('[Live2dController] 保存窗口配置失败:', err);
+        }
+    }
+
+    /**
+     * 获取 Live2D 窗口配置
+     * @returns 窗口配置
+     */
+    @RequestAttribute(Live2dController.controllerName, 'getWindowConfig')
+    public getWindowConfig(): Live2DWindowConfig {
+        try {
+            const config = configService.getLive2DWindowConfig();
+            return config || defaultLive2DWindowConfig;
+        } catch (err) {
+            console.error('[Live2dController] 获取窗口配置失败:', err);
+            return defaultLive2DWindowConfig;
+        }
     }
 }
 

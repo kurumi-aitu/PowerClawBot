@@ -46,6 +46,36 @@ export const configDir = path.join(getHomeDir(), 'desktop');
 
 
 /**
+ * Live2D 窗口配置
+ */
+export interface Live2DWindowConfig {
+    /**
+     * 缩放比例 (0.1 = 10%, 1.0 = 100%)
+     */
+    scale: number;
+
+    /**
+     * 窗口位置 X
+     */
+    windowX: number;
+
+    /**
+     * 窗口位置 Y
+     */
+    windowY: number;
+
+    /**
+     * 窗口宽度
+     */
+    windowWidth: number;
+
+    /**
+     * 窗口高度
+     */
+    windowHeight: number;
+}
+
+/**
  * 桌面配置项
  */
 export interface DesktopConfig {
@@ -53,6 +83,22 @@ export interface DesktopConfig {
      * 模型智能配置项
      */
     modelAgentConfig: ModelAgentConfig[];
+
+    /**
+     * Live2D 窗口配置
+     */
+    live2dWindowConfig: Live2DWindowConfig;
 }
+
+/**
+ * 默认的 Live2D 窗口配置
+ */
+export const defaultLive2DWindowConfig: Live2DWindowConfig = {
+    scale: 1.0,
+    windowX: -1, // -1 表示使用默认位置
+    windowY: -1,
+    windowWidth: 400,
+    windowHeight: 500,
+};
 
 

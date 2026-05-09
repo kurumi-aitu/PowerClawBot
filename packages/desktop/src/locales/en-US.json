@@ -552,8 +552,8 @@
       "mode": "Scale Mode",
       "hint": "Use scroll to scale, click elsewhere to exit",
       "current": "Current Scale",
-      "min": "Minimum scale reached",
-      "max": "Maximum scale reached"
+      "min": "Minimum scale reached (10%)",
+      "max": "Maximum scale reached (500%)"
     }
   }
 }

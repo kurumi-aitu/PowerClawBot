@@ -68,11 +68,39 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
     }
   };
 
-  // 退出缩放模式
-  const exitScaleMode = () => {
+  // 退出缩放模式并保存配置
+  const exitScaleMode = async () => {
     console.log('[Live2D] exitScaleMode 被调用');
     scaleModeRef.current = false;
     setIsScaleMode(false);
+
+    // 保存当前配置
+    await saveWindowConfig();
+  };
+
+  // 保存窗口配置
+  const saveWindowConfig = async () => {
+    try {
+      if (!modelRef.current || !appRef.current) return;
+
+      // 获取当前窗口位置和大小
+      const currentWindow = await getCurrentWindow();
+      const windowId = currentWindow.getId();
+      const bounds = await window.backgroundApi.request<any>('window/getBounds', [windowId]);
+
+      // 保存配置
+      await window.backgroundApi.request('live2d/saveWindowConfig', [{
+        scale: scaleValue,
+        windowX: bounds.x,
+        windowY: bounds.y,
+        windowWidth: bounds.width,
+        windowHeight: bounds.height,
+      }]);
+
+      console.log('[Live2D] 窗口配置已保存');
+    } catch (err) {
+      console.error('[Live2D] 保存窗口配置失败:', err);
+    }
   };
 
   if (!modelPath) {
@@ -139,6 +167,15 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         }
         modelRef.current = model;
 
+        // 加载保存的窗口配置
+        let savedConfig = { scale: 1.0, windowX: -1, windowY: -1, windowWidth: 400, windowHeight: 500 };
+        try {
+          savedConfig = await window.backgroundApi.request<any>('live2d/getWindowConfig', []);
+          console.log('[Live2D] 加载保存的窗口配置:', savedConfig);
+        } catch (err) {
+          console.warn('[Live2D] 加载窗口配置失败，使用默认值');
+        }
+
         // 禁用自动交互
         model.autoInteract = false;
 
@@ -158,15 +195,42 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           originalWidth = model.width;
           originalHeight = model.height;
 
-          // 计算缩放以适应窗口（填充 99%）
+          // 计算基础缩放以适应窗口（填充 99%）
           if (originalWidth && originalHeight) {
-            const scale = Math.min(
+            const baseScale = Math.min(
               app.screen.width / originalWidth,
               app.screen.height / originalHeight
             ) * 0.99;
-            model.scale.set(scale);
+
+            // 应用保存的缩放比例
+            const finalScale = baseScale * savedConfig.scale;
+            model.scale.set(finalScale);
+            setScaleValue(savedConfig.scale);
+
+            console.log(`[Live2D] 应用保存的缩放: ${savedConfig.scale} (base: ${baseScale}, final: ${finalScale})`);
           }
         });
+
+        // 恢复窗口位置（如果已保存）
+        if (savedConfig.windowX >= 0 && savedConfig.windowY >= 0) {
+          const currentWindow = await getCurrentWindow();
+          const windowId = currentWindow.getId();
+
+          try {
+            await window.backgroundApi.request('window/setBounds', [
+              windowId,
+              {
+                x: savedConfig.windowX,
+                y: savedConfig.windowY,
+                width: savedConfig.windowWidth,
+                height: savedConfig.windowHeight,
+              }
+            ]);
+            console.log(`[Live2D] 恢复窗口位置: (${savedConfig.windowX}, ${savedConfig.windowY})`);
+          } catch (err) {
+            console.warn('[Live2D] 恢复窗口位置失败:', err);
+          }
+        }
 
         // 获取当前窗口对象并确保置顶
         let currentWindow: any = null;
@@ -302,6 +366,11 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           }
 
           const pressDuration = Date.now() - dragState.startTime;
+
+          // 如果之前是拖拽状态，保存窗口位置
+          if (dragState.isDragging) {
+            saveWindowConfig();
+          }
 
           // 重置拖拽状态和光标
           dragState.isDragging = false;
@@ -467,9 +536,10 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           e.preventDefault();
           e.stopPropagation();
 
-          // 缩放范围限制
-          const MIN_SCALE = 0.3;
-          const MAX_SCALE = 2.0;
+          // 缩放范围限制（10% - 500%）
+          const MIN_SCALE = 0.1;
+          const MAX_SCALE = 5.0;
+          const SCALE_STEP = 0.05;
 
           // 计算当前缩放比例（基于窗口大小和原始尺寸）
           const baseScale = Math.min(
@@ -478,7 +548,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           ) * 0.99;
 
           // 计算新的缩放因子
-          const delta = e.deltaY > 0 ? -0.05 : 0.05;
+          const delta = e.deltaY > 0 ? -SCALE_STEP : SCALE_STEP;
           let newScale = scaleValue + delta;
           newScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, newScale));
 
@@ -547,6 +617,14 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
       appRef.current = null;
     };
   }, [modelPath]);
+
+  // 组件卸载时保存配置
+  useEffect(() => {
+    return () => {
+      // 组件卸载时保存当前配置
+      saveWindowConfig();
+    };
+  }, []);
 
   return (
     <>
