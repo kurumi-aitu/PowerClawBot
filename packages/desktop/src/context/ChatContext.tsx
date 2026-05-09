@@ -186,6 +186,19 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             };
             agentMessages[msgIndex] = updatedMessage;
             // console.log('[Chat] Updated message content length:', updatedMessage.content.length);
+
+            // 转发完整内容到 Live2D 模型窗口
+            getLive2dInfo().then(({ windowId, agentName: boundAgent }) => {
+              if (windowId && boundAgent && agent === boundAgent) {
+                forwardToLive2d({
+                  id: updatedMessage.id,
+                  role: 'assistant',
+                  content: updatedMessage.content,
+                  isStreaming: true,
+                });
+              }
+            });
+
             return { ...prev, [agent]: agentMessages };
           }
           return prev;
@@ -495,13 +508,26 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           if (msgIndex !== null && msgIndex !== undefined && updated[agent] && updated[agent][msgIndex]) {
             const agentMessages = [...updated[agent]];
             const oldContent = agentMessages[msgIndex].content || '';
+            const finalContent = batchContent ? oldContent + batchContent : oldContent;
             agentMessages[msgIndex] = {
               ...agentMessages[msgIndex],
-              content: batchContent ? oldContent + batchContent : oldContent,
+              content: finalContent,
               isStreaming: false
             };
             updated[agent] = agentMessages;
             console.log('[Chat] Finalized message for agent:', agent, 'length:', agentMessages[msgIndex].content.length);
+
+            // 转发最终消息到 Live2D 模型窗口
+            getLive2dInfo().then(({ windowId, agentName: boundAgent }) => {
+              if (windowId && boundAgent && agent === boundAgent) {
+                forwardToLive2d({
+                  id: agentMessages[msgIndex].id,
+                  role: 'assistant',
+                  content: finalContent,
+                  isStreaming: false,
+                });
+              }
+            });
           }
 
           currentAssistantMessageStateRef.current[agent] = null;
@@ -524,24 +550,31 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       const msgIndex = currentAssistantMessageStateRef.current[agentName];
       const batchContent = messageBatchQueueRef.current[agentName];
 
-      // 用于转发的最终内容和消息 ID
-      let finalContent = '';
-      let finalMsgId = '';
-
       if (batchContent && msgIndex !== null && msgIndex !== undefined) {
         // 合并批处理内容和结束流式状态到一次更新
         setMessages(prev => {
           const agentMessages = [...(prev[agentName] || [])];
           if (agentMessages[msgIndex]) {
             const oldContent = agentMessages[msgIndex].content || '';
-            finalContent = oldContent + batchContent;
-            finalMsgId = agentMessages[msgIndex].id;
+            const finalContent = oldContent + batchContent;
             agentMessages[msgIndex] = {
               ...agentMessages[msgIndex],
               content: finalContent,
               isStreaming: false
             };
             console.log('[Chat] Agent completed, final message length:', agentMessages[msgIndex].content.length);
+
+            // 转发最终完整消息到 Live2D 模型窗口
+            getLive2dInfo().then(({ windowId, agentName: boundAgent }) => {
+              if (windowId && boundAgent && agentName === boundAgent) {
+                forwardToLive2d({
+                  id: agentMessages[msgIndex].id,
+                  role: 'assistant',
+                  content: finalContent,
+                  isStreaming: false,
+                });
+              }
+            });
           }
           return { ...prev, [agentName]: agentMessages };
         });
@@ -551,25 +584,22 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         setMessages(prev => {
           const agentMessages = [...(prev[agentName] || [])];
           if (agentMessages[msgIndex]) {
-            finalContent = agentMessages[msgIndex].content || '';
-            finalMsgId = agentMessages[msgIndex].id;
+            const finalContent = agentMessages[msgIndex].content || '';
             agentMessages[msgIndex] = { ...agentMessages[msgIndex], isStreaming: false };
-          }
-          return { ...prev, [agentName]: agentMessages };
-        });
-      }
 
-      // 转发最终消息到 Live2D 模型窗口
-      if (finalMsgId) {
-        getLive2dInfo().then(({ windowId, agentName: boundAgent }) => {
-          if (windowId && boundAgent && agentName === boundAgent) {
-            forwardToLive2d({
-              id: finalMsgId,
-              role: 'assistant',
-              content: finalContent,
-              isStreaming: false,
+            // 转发最终消息到 Live2D 模型窗口
+            getLive2dInfo().then(({ windowId, agentName: boundAgent }) => {
+              if (windowId && boundAgent && agentName === boundAgent) {
+                forwardToLive2d({
+                  id: agentMessages[msgIndex].id,
+                  role: 'assistant',
+                  content: finalContent,
+                  isStreaming: false,
+                });
+              }
             });
           }
+          return { ...prev, [agentName]: agentMessages };
         });
       }
 
