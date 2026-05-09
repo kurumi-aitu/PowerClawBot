@@ -266,6 +266,15 @@ class WindowController extends BaseController {
     }
 
     /**
+     * 获取主窗口 ID
+     * @returns 主窗口 ID，不存在则返回 null
+     */
+    @RequestAttribute(WindowController.controllerName, 'getMainWindowId')
+    public getMainWindowId(): number | null {
+        return windowServices.getMainWindowId();
+    }
+
+    /**
      * 请求指定窗口的控制器
      * @param windowId 窗口id
      * @param methodName 函数名称

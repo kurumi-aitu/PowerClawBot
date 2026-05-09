@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Paperclip, Send, X, FileText, Image, File, Table, Code, Package, Music, Video } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { getCurrentWindow } from '@/background/Window';
 import type { DocumentInfo } from '@xyxandwxx/common';
@@ -10,37 +9,23 @@ interface FileAttachment extends Partial<DocumentInfo> {
   ext: string;
 }
 
-/** 根据文件后缀判断类型、图标、颜色 */
-function getFileMeta(ext: string) {
+/** 根据文件后缀判断类型和颜色 */
+function getFileColor(ext: string): { label: string; color: string; bg: string; border: string } {
   const e = ext.toLowerCase();
-  const map: Record<string, { label: string; icon: React.ElementType; color: string; bg: string; border: string }> = {
-    img:    { label: '图片',   icon: Image,    color: 'text-pink-400',    bg: 'bg-pink-500/10',    border: 'border-pink-500/20' },
-    doc:    { label: 'Word',   icon: FileText, color: 'text-blue-400',    bg: 'bg-blue-500/10',    border: 'border-blue-500/20' },
-    pdf:    { label: 'PDF',    icon: File,     color: 'text-red-400',     bg: 'bg-red-500/10',     border: 'border-red-500/20' },
-    sheet:  { label: '表格',   icon: Table,    color: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-500/20' },
-    code:   { label: '代码',   icon: Code,     color: 'text-violet-400',  bg: 'bg-violet-500/10',  border: 'border-violet-500/20' },
-    text:   { label: '文本',   icon: FileText, color: 'text-zinc-400',    bg: 'bg-zinc-500/10',    border: 'border-zinc-500/20' },
-    zip:    { label: '压缩包', icon: Package,  color: 'text-amber-400',   bg: 'bg-amber-500/10',   border: 'border-amber-500/20' },
-    audio:  { label: '音频',   icon: Music,    color: 'text-cyan-400',    bg: 'bg-cyan-500/10',    border: 'border-cyan-500/20' },
-    video:  { label: '视频',   icon: Video,    color: 'text-rose-400',    bg: 'bg-rose-500/10',    border: 'border-rose-500/20' },
-  };
-
-  const groups: Record<string, string[]> = {
-    img:   ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'ico', 'tiff'],
-    doc:   ['doc', 'docx', 'rtf', 'odt'],
-    pdf:   ['pdf'],
-    sheet: ['xls', 'xlsx', 'csv', 'ods'],
-    code:  ['js', 'ts', 'jsx', 'tsx', 'py', 'java', 'cpp', 'c', 'go', 'rs', 'php', 'rb', 'swift', 'kt', 'cs', 'html', 'css', 'sql'],
-    text:  ['txt', 'md', 'json', 'xml', 'yaml', 'yml', 'log', 'ini', 'conf', 'toml'],
-    zip:   ['zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz'],
-    audio: ['mp3', 'wav', 'flac', 'aac', 'ogg', 'wma', 'm4a'],
-    video: ['mp4', 'avi', 'mkv', 'mov', 'wmv', 'flv', 'webm', 'm4v'],
-  };
-
-  for (const [key, exts] of Object.entries(groups)) {
-    if (exts.includes(e)) return map[key];
+  const groups: Record<string, { label: string; color: string; bg: string; border: string; exts: string[] }> = [
+    { label: '图片',   color: '#f472b6', bg: 'rgba(236,72,153,0.1)', border: 'rgba(236,72,153,0.2)', exts: ['jpg','jpeg','png','gif','webp','bmp','svg','ico','tiff'] },
+    { label: 'Word',   color: '#60a5fa', bg: 'rgba(59,130,246,0.1)', border: 'rgba(59,130,246,0.2)', exts: ['doc','docx','rtf','odt'] },
+    { label: 'PDF',    color: '#f87171', bg: 'rgba(239,68,68,0.1)',  border: 'rgba(239,68,68,0.2)',  exts: ['pdf'] },
+    { label: '表格',   color: '#34d399', bg: 'rgba(16,185,129,0.1)', border: 'rgba(16,185,129,0.2)', exts: ['xls','xlsx','csv','ods'] },
+    { label: '代码',   color: '#a78bfa', bg: 'rgba(139,92,246,0.1)', border: 'rgba(139,92,246,0.2)', exts: ['js','ts','jsx','tsx','py','java','cpp','c','go','rs','php','rb','swift','kt','cs','html','css','sql'] },
+    { label: '压缩包', color: '#fbbf24', bg: 'rgba(245,158,11,0.1)', border: 'rgba(245,158,11,0.2)', exts: ['zip','rar','7z','tar','gz','bz2','xz'] },
+    { label: '音频',   color: '#22d3ee', bg: 'rgba(6,182,212,0.1)',  border: 'rgba(6,182,212,0.2)',  exts: ['mp3','wav','flac','aac','ogg','wma','m4a'] },
+    { label: '视频',   color: '#fb7185', bg: 'rgba(251,113,133,0.1)',border: 'rgba(251,113,133,0.2)',exts: ['mp4','avi','mkv','mov','wmv','flv','webm','m4v'] },
+  ];
+  for (const g of groups) {
+    if (g.exts.includes(e)) return g;
   }
-  return map.text;
+  return { label: '文本', color: '#a1a1aa', bg: 'rgba(161,161,170,0.1)', border: 'rgba(161,161,170,0.2)' };
 }
 
 /** 从完整路径提取文件名 */
@@ -135,7 +120,17 @@ export default function InputDialog({ visible, onClose }: InputDialogProps) {
     setSending(true);
     try {
       const win = await getCurrentWindow();
-      await win.request('live2d/sendInputMessage', [message, getAttachments()]);
+      // 获取 agent 名称和主窗口 ID
+      const [agentName, mainWindowId] = await Promise.all([
+        win.request<string>('live2d/getAgentName', []),
+        win.request<number>('window/getMainWindowId', []),
+      ]);
+      // 直接请求主窗口
+      await win.requestToWindow(mainWindowId, 'chat/forwardInputMessage', [
+        message,
+        getAttachments(),
+        agentName,
+      ]);
       // 发送成功后清空并关闭
       setInputText('');
       setAttachments([]);
@@ -180,7 +175,6 @@ export default function InputDialog({ visible, onClose }: InputDialogProps) {
         pointerEvents: 'auto',
       }}
       onClick={(e) => {
-        // 点击遮罩关闭
         if (e.target === e.currentTarget) onClose();
       }}
     >
@@ -195,23 +189,42 @@ export default function InputDialog({ visible, onClose }: InputDialogProps) {
       >
         {/* 附件文件 Tags */}
         {attachments.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 px-1 mb-2">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', padding: '0 4px', marginBottom: '8px' }}>
             {attachments.map((file, i) => {
-              const meta = getFileMeta(file.ext);
-              const Icon = meta.icon;
+              const meta = getFileColor(file.ext);
               return (
                 <span
                   key={`${file.localPath}-${i}`}
-                  className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg border ${meta.bg} ${meta.color} ${meta.border}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    fontSize: '12px',
+                    padding: '4px 10px',
+                    borderRadius: '8px',
+                    border: `1px solid ${meta.border}`,
+                    backgroundColor: meta.bg,
+                    color: meta.color,
+                  }}
                   title={file.localPath}
                 >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span className="max-w-[120px] truncate">{file.fileName}</span>
+                  <span style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {file.fileName}
+                  </span>
                   <button
                     onClick={() => removeAttachment(i)}
-                    className="hover:text-white transition-colors ml-0.5"
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'inherit',
+                      cursor: 'pointer',
+                      padding: 0,
+                      marginLeft: '2px',
+                      fontSize: '14px',
+                      lineHeight: 1,
+                    }}
                   >
-                    <X className="w-3 h-3" />
+                    ×
                   </button>
                 </span>
               );
@@ -219,14 +232,32 @@ export default function InputDialog({ visible, onClose }: InputDialogProps) {
           </div>
         )}
 
-        <div className="relative w-full bg-zinc-900/90 border border-zinc-700/50 rounded-2xl p-2 focus-within:border-indigo-500/50 focus-within:ring-1 focus-within:ring-indigo-500/20 transition-all shadow-2xl shadow-black/50 backdrop-blur-md">
-          <div className="flex items-end gap-2">
+        <div style={{
+          position: 'relative',
+          width: '100%',
+          backgroundColor: 'rgba(24, 24, 27, 0.9)',
+          border: '1px solid rgba(63, 63, 70, 0.5)',
+          borderRadius: '16px',
+          padding: '8px',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+          backdropFilter: 'blur(12px)',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
             <button
               onClick={handleAttachFile}
-              className="p-2 text-zinc-400 hover:text-zinc-200 transition-colors shrink-0"
+              style={{
+                padding: '8px',
+                color: '#a1a1aa',
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                flexShrink: 0,
+                fontSize: '18px',
+                lineHeight: 1,
+              }}
               title={t('inputWindow.attachFile')}
             >
-              <Paperclip className="w-5 h-5" />
+              📎
             </button>
 
             <textarea
@@ -236,22 +267,42 @@ export default function InputDialog({ visible, onClose }: InputDialogProps) {
               onKeyDown={handleKeyDown}
               placeholder={t('inputWindow.placeholder')}
               disabled={sending}
-              className="flex-1 bg-transparent border-none focus:outline-none resize-none custom-scrollbar py-2 text-zinc-200 placeholder-zinc-500 overflow-y-auto text-base"
-              style={{ minHeight: 36, maxHeight: 120 }}
+              style={{
+                flex: 1,
+                backgroundColor: 'transparent',
+                border: 'none',
+                outline: 'none',
+                resize: 'none',
+                padding: '8px 0',
+                color: '#e4e4e7',
+                fontSize: '16px',
+                lineHeight: '1.5',
+                minHeight: '36px',
+                maxHeight: '120px',
+                overflowY: 'auto',
+              }}
               rows={1}
             />
 
             <button
               onClick={handleSend}
               disabled={!hasContent || sending}
-              className={`p-2 rounded-xl shrink-0 transition-all duration-300 ${
-                hasContent
-                  ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/50 scale-100 hover:bg-indigo-700'
-                  : 'bg-zinc-700/50 text-zinc-500 scale-95'
-              } disabled:opacity-50 disabled:cursor-not-allowed`}
+              style={{
+                padding: '8px',
+                borderRadius: '12px',
+                flexShrink: 0,
+                border: 'none',
+                cursor: !hasContent || sending ? 'not-allowed' : 'pointer',
+                backgroundColor: hasContent ? '#4f46e5' : 'rgba(63, 63, 70, 0.5)',
+                color: hasContent ? '#fff' : '#71717a',
+                opacity: !hasContent || sending ? 0.5 : 1,
+                fontSize: '18px',
+                lineHeight: 1,
+                transition: 'all 0.3s',
+              }}
               title={t('inputWindow.send')}
             >
-              <Send className="w-5 h-5" />
+              ➤
             </button>
           </div>
         </div>

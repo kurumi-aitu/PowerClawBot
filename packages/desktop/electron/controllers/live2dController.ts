@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { configService } from '../services/configService';
-import { ModelAgentConfig, Live2DWindowConfig, defaultLive2DWindowConfig } from '../config/index';
+import { ModelAgentConfig, type Live2DWindowConfig, defaultLive2DWindowConfig } from '../config/index';
 import { windowServices } from '../services/windowManagerService';
 import { windowController } from './windowController';
 
@@ -153,9 +153,9 @@ class Live2dController extends BaseController {
     private getIconPath(): string {
         // 开发环境和打包环境的图标路径
         if (process.env.VITE_DEV_SERVER_URL) {
-            return path.resolve(__dirname, '../public/icon.png');
+            return path.resolve(__dirname, '../public/model_icon.png');
         }
-        return path.resolve(__dirname, '../dist/icon.png');
+        return path.resolve(__dirname, '../dist/model_icon.png');
     }
 
     /**
@@ -410,42 +410,17 @@ class Live2dController extends BaseController {
     }
 
     /**
-     * 处理来自输入窗口的消息
-     * 查询模型绑定的智能体，转发给主窗口
-     * @param content 消息内容
-     * @param documents 附件列表
+     * 获取消息发送所需的 agent 名称
+     * 前端获取后通过 requestToWindow 直接请求主窗口
+     * @returns 智能体名称
      */
-    @RequestAttribute(Live2dController.controllerName, 'sendInputMessage')
-    public sendInputMessage(content: string, documents: any[]): void {
-        if (!content?.trim() && (!documents || documents.length === 0)) {
-            return;
-        }
-
-        // 获取模型绑定的智能体配置
+    @RequestAttribute(Live2dController.controllerName, 'getAgentName')
+    public getAgentName(): string {
         const allConfigs = configService.getAllModelAgentConfigs();
-        let agentName: string | null = null;
-
         if (allConfigs.length > 0) {
-            // 使用第一个配置的智能体
-            const config = allConfigs[0];
-            agentName = config.agentName;
+            return allConfigs[0].agentName;
         }
-
-        // 通过 transport 转发消息到主窗口的 forwardInputMessage 处理器
-        const mainWindow = windowServices.findWindowByTitle('Power Claw Bot');
-        if (mainWindow && !mainWindow.isDestroyed()) {
-            windowController.requestToWindow(mainWindow.id, 'forwardInputMessage', [
-                content?.trim() || '',
-                documents || [],
-                agentName || 'default',
-            ]).then(() => {
-                console.log('[Live2dController] 消息已转发到主窗口, agent:', agentName);
-            }).catch(err => {
-                console.error('[Live2dController] 转发消息失败:', err);
-            });
-        } else {
-            console.warn('[Live2dController] 主窗口不可用，无法转发消息');
-        }
+        return 'default';
     }
 
     /**

@@ -797,7 +797,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       try {
         const { getCurrentWindow } = await import('@/background/Window');
         const win = await getCurrentWindow();
-        win.registerMethod('forwardInputMessage', async (content: string, documents: any[], agentName: string) => {
+        win.registerMethod('chat/forwardInputMessage', async (content: string, documents: any[], agentName: string) => {
           console.log('[Chat] 收到转发消息:', content, 'agent:', agentName);
           try {
             await sendMessage(content, documents, agentName);

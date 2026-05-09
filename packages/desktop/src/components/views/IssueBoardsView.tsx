@@ -89,9 +89,6 @@ export default function IssueBoardsView() {
     };
 
     transport.registerHandleMethod('onWeb/issueBoardReplyMessage', handler);
-    return () => {
-      transport.unregisterHandleMethod?.('onWeb/issueBoardReplyMessage', handler);
-    };
   }, [getTransport]);
 
   // 加载单个看板的详情

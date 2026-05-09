@@ -73,12 +73,14 @@ app.whenReady().then(async () => {
 	// 启动监听
 	transport.start();  
 
-  windowServices.newWindow(
+  const mainWindow = windowServices.newWindow(
     process.env.VITE_DEV_SERVER_URL ? process.env.VITE_DEV_SERVER_URL || '' : path.resolve(__dirname, '../dist/index.html'),
     'Power Claw Bot', 640, 480, {
       frame: false
     }
   );
+  // 保存主窗口 ID，供其他窗口直接请求
+  windowServices.setMainWindowId(mainWindow.id);
 
   app.on('activate', () => {
     // if (BrowserWindow.getAllWindows().length === 0) createWindow()

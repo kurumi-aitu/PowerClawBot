@@ -281,6 +281,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ items, visible, position, onC
         padding: '6px',
         boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
         zIndex: 10000,
+        pointerEvents: 'auto',
       }}
     >
       {items.map((item) => {

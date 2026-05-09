@@ -28,15 +28,24 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
   const t = useT();
 
   // 右键菜单状态
-  const [contextMenu, setContextMenu] = useState<{
-    visible: boolean;
-    position: { x: number; y: number };
-    items: MenuItem[];
-  }>({
+  const contextMenuVisibleRef = useRef(false);
+  const [contextMenu, _setContextMenu] = useState({
     visible: false,
     position: { x: 0, y: 0 },
-    items: [],
+    items: [] as MenuItem[],
   });
+  const setContextMenu = (value: { visible: boolean; position: { x: number; y: number }; items: MenuItem[] } | ((prev: { visible: boolean; position: { x: number; y: number }; items: MenuItem[] }) => { visible: boolean; position: { x: number; y: number }; items: MenuItem[] })) => {
+    if (typeof value === 'function') {
+      _setContextMenu((prev) => {
+        const next = value(prev);
+        contextMenuVisibleRef.current = next.visible;
+        return next;
+      });
+    } else {
+      contextMenuVisibleRef.current = value.visible;
+      _setContextMenu(value);
+    }
+  };
 
   // 缩放模式状态
   const [isScaleMode, setIsScaleMode] = useState(false);
@@ -48,7 +57,12 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
   const [isAlwaysOnTop, setIsAlwaysOnTop] = useState(true);
 
   // 输入对话框状态
-  const [showInputDialog, setShowInputDialog] = useState(false);
+  const inputDialogVisibleRef = useRef(false);
+  const [showInputDialog, _setShowInputDialog] = useState(false);
+  const setShowInputDialog = (value: boolean) => {
+    inputDialogVisibleRef.current = value;
+    _setShowInputDialog(value);
+  };
 
   // 拖拽状态（用于拖动模型位置）
   const dragStateRef = useRef({
@@ -255,6 +269,15 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
 
           // 拖拽中不切换穿透状态，避免拖拽中断
           if (dragStateRef.current.isDragging) return;
+
+          // 有 overlay 可见时禁用穿透，确保菜单和输入框可交互
+          if (contextMenuVisibleRef.current || inputDialogVisibleRef.current) {
+            currentWindow.request('window/setIgnoreMouseEvents', [
+              currentWindow.getId(),
+              false
+            ]);
+            return;
+          }
 
           // 获取鼠标在 canvas 上的位置
           const rect = canvas.getBoundingClientRect();

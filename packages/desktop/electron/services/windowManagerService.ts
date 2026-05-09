@@ -44,9 +44,37 @@ class WindowService {
     public mainWindow : BrowserWindow | null = null;
 
     /**
+     * 主窗口 ID
+     */
+    private mainWindowId : number | null = null;
+
+    /**
      * CSP 是否已初始化
      */
     private cspInitialized : boolean = false;
+
+    /**
+     * 设置主窗口 ID
+     * @param id 主窗口 ID
+     */
+    public setMainWindowId(id: number) {
+        this.mainWindowId = id;
+    }
+
+    /**
+     * 获取主窗口 ID
+     * @returns 主窗口 ID，不存在则返回 null
+     */
+    public getMainWindowId(): number | null {
+        if (this.mainWindowId !== null) {
+            // 检查窗口是否仍然存在
+            const win = this.getWindow(this.mainWindowId);
+            if (!win || win.isDestroyed()) {
+                this.mainWindowId = null;
+            }
+        }
+        return this.mainWindowId;
+    }
 
     /**
      * 初始化 CSP 设置
