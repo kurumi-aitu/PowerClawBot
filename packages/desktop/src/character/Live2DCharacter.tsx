@@ -83,7 +83,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
     await saveWindowConfig();
   };
 
-  // 保存窗口配置
+  // 保存窗口配置（仅保存缩放比例和窗口位置，基准大小不变）
   const saveWindowConfig = async () => {
     try {
       if (!modelRef.current || !appRef.current) return;
@@ -93,13 +93,11 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
       const windowId = win.getId();
       const bounds = await win.request<any>('window/getBounds', [windowId]);
 
-      // 使用 ref 的值保存（确保是最新的）
+      // 仅保存 scale、windowX、windowY，基准窗口大小由配置固定不变
       await win.request('live2d/saveWindowConfig', [{
         scale: scaleValueRef.current,
         windowX: bounds.x,
         windowY: bounds.y,
-        windowWidth: bounds.width,
-        windowHeight: bounds.height,
       }]);
 
       console.log('[Live2D] 窗口配置已保存, 缩放:', scaleValueRef.current);
@@ -232,7 +230,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           console.error(`[Live2D] ${t('character.window.setAlwaysOnTopFailed')}:`, err);
         }
 
-        // 恢复窗口位置（如果已保存）
+        // 恢复窗口位置（如果已保存），窗口大小始终使用基准尺寸
         if (savedConfig.windowX >= 0 && savedConfig.windowY >= 0) {
           try {
             await win.request('window/setBounds', [
@@ -240,6 +238,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
               {
                 x: savedConfig.windowX,
                 y: savedConfig.windowY,
+                // 窗口大小始终为基准大小，不随缩放改变
                 width: savedConfig.windowWidth,
                 height: savedConfig.windowHeight,
               }
@@ -306,14 +305,14 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           model.x = app.screen.width / 2;
           model.y = app.screen.height / 2;
 
-          // 延迟更新缩放（防抖）
+          // 延迟更新缩放（防抖），保留用户的缩放比例
           resizeTimer = window.setTimeout(() => {
             if (model && app && originalWidth && originalHeight) {
-              const scale = Math.min(
+              const baseScale = Math.min(
                 app.screen.width / originalWidth,
                 app.screen.height / originalHeight
               ) * 0.99;
-              model.scale.set(scale);
+              model.scale.set(baseScale * scaleValueRef.current);
             }
             resizeTimer = null;
           }, 100);

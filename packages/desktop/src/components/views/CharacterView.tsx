@@ -295,13 +295,20 @@ export const CharacterView: React.FC = () => {
       const currentWin = await getCurrentWindow();
       const windowTitle = `Live2D - ${character.name}`;
 
+      // 从配置获取基准窗口大小
+      const winConfig = await currentWin.request<{ windowWidth: number; windowHeight: number }>(
+        'live2d/getWindowConfig', []
+      );
+      const baseWidth = winConfig?.windowWidth || 500;
+      const baseHeight = winConfig?.windowHeight || 700;
+
       // 构建窗口 URL
       const html = import.meta.env.DEV
         ? `${window.location.origin}/character.html?model=${encodeURIComponent(character.modelFile)}`
         : `character.html?model=${encodeURIComponent(character.modelFile)}`;
 
-      // 创建新窗口
-      const newWin = await currentWin.newWindow(html, windowTitle, 500, 700, {
+      // 创建新窗口（使用基准窗口大小）
+      const newWin = await currentWin.newWindow(html, windowTitle, baseWidth, baseHeight, {
         transparent: true,
         frame: false,
         resizable: true,

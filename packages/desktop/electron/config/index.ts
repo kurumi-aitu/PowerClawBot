@@ -97,8 +97,8 @@ export const defaultLive2DWindowConfig: Live2DWindowConfig = {
     scale: 1.0,
     windowX: -1, // -1 表示使用默认位置
     windowY: -1,
-    windowWidth: 400,
-    windowHeight: 500,
+    windowWidth: 500,  // 基准窗口宽度，不随缩放改变
+    windowHeight: 700, // 基准窗口高度，不随缩放改变
 };
 
 

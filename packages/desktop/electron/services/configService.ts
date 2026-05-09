@@ -195,6 +195,7 @@ class ConfigService {
 
     /**
      * 设置 Live2D 窗口配置
+     * 仅更新缩放比例和窗口位置，保留基准窗口大小
      * @param config 窗口配置
      */
     public setLive2DWindowConfig(config: Live2DWindowConfig): void {
@@ -202,7 +203,13 @@ class ConfigService {
             return;
         }
 
-        this.config.live2dWindowConfig = config;
+        // 保留基准窗口大小，只更新 scale、windowX、windowY
+        this.config.live2dWindowConfig = {
+            ...this.config.live2dWindowConfig,
+            scale: config.scale,
+            windowX: config.windowX,
+            windowY: config.windowY,
+        };
         this.save();
     }
 }
