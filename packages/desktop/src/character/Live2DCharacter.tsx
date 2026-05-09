@@ -1,9 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as PIXI from 'pixi.js';
 // @ts-ignore
 import { Live2DModel } from 'pixi-live2d-display/cubism4';
 import { getCurrentWindow } from '@/background/Window';
 import { useT } from '@/context/LanguageContext';
+import ContextMenu, { MenuItem } from './ContextMenu';
 
 // 确保 pixi-live2d-display 可以访问 PIXI
 if (typeof window !== 'undefined') {
@@ -35,6 +36,17 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
     windowStartY: 0,
   });
 
+  // 右键菜单状态
+  const [contextMenu, setContextMenu] = useState<{
+    visible: boolean;
+    position: { x: number; y: number };
+    items: MenuItem[];
+  }>({
+    visible: false,
+    position: { x: 0, y: 0 },
+    items: [],
+  });
+
   if (!modelPath) {
     return (
       <div style={{
@@ -59,6 +71,16 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
     // 保存模型原始尺寸
     let originalWidth = 0;
     let originalHeight = 0;
+
+    // 保存事件处理器引用，用于清理
+    const eventHandlers = {
+      onMouseMoveForHitTest: null as ((e: MouseEvent) => void) | null,
+      onResize: null as (() => void) | null,
+      onMouseDown: null as ((e: MouseEvent) => Promise<void>) | null,
+      onMouseMove: null as ((e: MouseEvent) => Promise<void>) | null,
+      onMouseUp: null as (() => void) | null,
+      onContextMenu: null as ((e: MouseEvent) => void) | null,
+    };
 
     const init = async () => {
       try {
@@ -129,8 +151,9 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         });
 
         // 鼠标移动时检测是否在模型上，控制窗口穿透
-        const onMouseMoveForHitTest = (e: MouseEvent) => {
-          if (!model || !currentWindow) return;
+        eventHandlers.onMouseMoveForHitTest = (e: MouseEvent) => {
+          // 添加安全检查，防止组件卸载后仍然调用
+          if (!mounted || !model || !currentWindow || !app || !app.renderer) return;
 
           // 获取鼠标在 canvas 上的位置
           const rect = canvas.getBoundingClientRect();
@@ -150,7 +173,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           ]);
         };
 
-        window.addEventListener('mousemove', onMouseMoveForHitTest);
+        window.addEventListener('mousemove', eventHandlers.onMouseMoveForHitTest);
 
         // 窗口大小变化时重新调整位置和缩放（使用防抖避免频繁计算）
         let resizeTimer: number | null = null;
@@ -296,6 +319,72 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         // 绑定 PIXI 事件（用于播放动作）
         model.on('pointerdown', onPointerDown);
 
+        // 右键点击处理 - 显示上下文菜单
+        eventHandlers.onContextMenu = (e: MouseEvent) => {
+          e.preventDefault();
+
+          // 获取所有动作组
+          const motionGroups = model.internalModel?.motionManager?.definitions;
+
+          if (!motionGroups) {
+            console.warn('[Live2D] 无法获取模型动作列表');
+            return;
+          }
+
+          // 构建动作菜单项
+          const motionMenuItems: MenuItem[] = [];
+          Object.keys(motionGroups).forEach((groupName) => {
+            const motions = motionGroups[groupName];
+
+            if (motions && motions.length > 0) {
+              // 创建子菜单项（动作列表）
+              const submenuItems: MenuItem[] = motions.map((motion: any, index: number) => {
+                const fileName = motion.File || motion.file || `${t('character.motion.action')} ${index + 1}`;
+                // 提取文件名（去掉路径和扩展名）
+                const displayName = fileName.split('/').pop()?.replace('.motion3.json', '') || fileName;
+
+                return {
+                  id: `${groupName}-${index}`,
+                  label: displayName,
+                  onClick: () => {
+                    console.log(`[Live2D] 播放动作: ${groupName} - ${index}`);
+                    model.motion(groupName, index);
+                  },
+                };
+              });
+
+              // 使用友好的组名
+              const groupLabel = groupName || t('character.motion.default');
+
+              // 添加动作组菜单项
+              motionMenuItems.push({
+                id: groupName || 'default',
+                label: groupLabel,
+                submenu: submenuItems,
+              });
+            }
+          });
+
+          // 构建完整菜单（三层结构：动作列表 → 动作组 → 具体动作）
+          const menuItems: MenuItem[] = [
+            {
+              id: 'motions',
+              label: t('character.menu.motions'),
+              icon: '🎭', // 动作图标
+              submenu: motionMenuItems,
+            },
+          ];
+
+          // 显示菜单
+          setContextMenu({
+            visible: true,
+            position: { x: e.clientX, y: e.clientY },
+            items: menuItems,
+          });
+        };
+
+        canvas.addEventListener('contextmenu', eventHandlers.onContextMenu);
+
         // 启用交互
         model.eventMode = 'static';
         model.interactive = true;
@@ -315,6 +404,14 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
     return () => {
       mounted = false;
 
+      // 移除所有事件监听器
+      if (eventHandlers.onMouseMoveForHitTest) {
+        window.removeEventListener('mousemove', eventHandlers.onMouseMoveForHitTest);
+      }
+      if (eventHandlers.onContextMenu && canvas) {
+        canvas.removeEventListener('contextmenu', eventHandlers.onContextMenu);
+      }
+
       modelRef.current?.destroy();
       modelRef.current = null;
       appRef.current?.destroy(true, { children: true });
@@ -323,17 +420,25 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
   }, [modelPath]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      style={{
-        display: 'block',
-        width: '100%',
-        height: '100%',
-        position: 'absolute',
-        top: 0,
-        left: 0,
-      }}
-    />
+    <>
+      <canvas
+        ref={canvasRef}
+        style={{
+          display: 'block',
+          width: '100%',
+          height: '100%',
+          position: 'absolute',
+          top: 0,
+          left: 0,
+        }}
+      />
+      <ContextMenu
+        visible={contextMenu.visible}
+        position={contextMenu.position}
+        items={contextMenu.items}
+        onClose={() => setContextMenu({ ...contextMenu, visible: false })}
+      />
+    </>
   );
 };
 

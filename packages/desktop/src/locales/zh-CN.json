@@ -538,6 +538,13 @@
       "error": "错误：模型路径为空",
       "loadFailed": "加载失败",
       "setAlwaysOnTopFailed": "设置窗口置顶失败"
+    },
+    "menu": {
+      "motions": "动作列表"
+    },
+    "motion": {
+      "action": "动作",
+      "default": "默认动作"
     }
   }
 }

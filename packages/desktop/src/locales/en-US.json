@@ -538,6 +538,13 @@
       "error": "Error: Model path is empty",
       "loadFailed": "Load failed",
       "setAlwaysOnTopFailed": "Failed to set window always on top"
+    },
+    "menu": {
+      "motions": "Motions"
+    },
+    "motion": {
+      "action": "Action",
+      "default": "Default Motions"
     }
   }
 }
