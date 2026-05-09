@@ -88,13 +88,13 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
     try {
       if (!modelRef.current || !appRef.current) return;
 
-      // 获取当前窗口位置和大小
-      const currentWindow = await getCurrentWindow();
-      const windowId = currentWindow.getId();
-      const bounds = await window.backgroundApi.request<any>('window/getBounds', [windowId]);
+      // 获取当前窗口对象
+      const win = await getCurrentWindow();
+      const windowId = win.getId();
+      const bounds = await win.request<any>('window/getBounds', [windowId]);
 
       // 使用 ref 的值保存（确保是最新的）
-      await window.backgroundApi.request('live2d/saveWindowConfig', [{
+      await win.request('live2d/saveWindowConfig', [{
         scale: scaleValueRef.current,
         windowX: bounds.x,
         windowY: bounds.y,
@@ -175,7 +175,8 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         // 加载保存的窗口配置
         let savedConfig = { scale: 1.0, windowX: -1, windowY: -1, windowWidth: 400, windowHeight: 500 };
         try {
-          savedConfig = await window.backgroundApi.request<any>('live2d/getWindowConfig', []);
+          const win = await getCurrentWindow();
+          savedConfig = await win.request<any>('live2d/getWindowConfig', []);
           console.log('[Live2D] 加载保存的窗口配置:', savedConfig);
         } catch (err) {
           console.warn('[Live2D] 加载窗口配置失败，使用默认值');
@@ -225,7 +226,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
 
         // 确保窗口始终置顶（先置顶，再恢复位置）
         try {
-          await window.backgroundApi.request('window/setAlwaysOnTop', [windowId, true]);
+          await win.request('window/setAlwaysOnTop', [windowId, true]);
           console.log('[Live2D] 窗口置顶已启用');
         } catch (err) {
           console.error(`[Live2D] ${t('character.window.setAlwaysOnTopFailed')}:`, err);
@@ -234,7 +235,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         // 恢复窗口位置（如果已保存）
         if (savedConfig.windowX >= 0 && savedConfig.windowY >= 0) {
           try {
-            await window.backgroundApi.request('window/setBounds', [
+            await win.request('window/setBounds', [
               windowId,
               {
                 x: savedConfig.windowX,
@@ -255,7 +256,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
 
           const newState = !isAlwaysOnTop;
           try {
-            await window.backgroundApi.request('window/setAlwaysOnTop', [
+            await currentWindow.request('window/setAlwaysOnTop', [
               currentWindow.getId(),
               newState
             ]);
@@ -283,7 +284,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           const isOnModel = model.containsPoint(point);
 
           // 设置窗口穿透状态（在模型上时不穿透，不在模型上时穿透）
-          window.backgroundApi.request('window/setIgnoreMouseEvents', [
+          currentWindow.request('window/setIgnoreMouseEvents', [
             currentWindow.getId(),
             !isOnModel
           ]);
@@ -336,7 +337,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           // 获取窗口当前位置
           if (currentWindow) {
             try {
-              const bounds = await window.backgroundApi.request<any>(
+              const bounds = await currentWindow.request<any>(
                 'window/getBounds',
                 [currentWindow.getId()]
               );

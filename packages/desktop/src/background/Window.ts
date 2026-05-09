@@ -14,7 +14,7 @@ interface BackgroundWindowApi {
 }
 
 // @ts-ignore
-export const backgroundApi : BackgroundWindowApi = window.backgroundApi;
+const backgroundApi : BackgroundWindowApi = window.backgroundApi;
 
 class LocalWindow implements IMainWindow {
     /**
