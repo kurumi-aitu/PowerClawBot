@@ -687,7 +687,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         </div>
       )}
       {/* 聊天气泡 */}
-      <ChatBubble messages={chatMessages} modelX={bubbleAnchor.modelX} headY={bubbleAnchor.headY} feetY={bubbleAnchor.feetY} />
+      <ChatBubble messages={chatMessages} modelX={bubbleAnchor.modelX} headY={bubbleAnchor.headY} feetY={bubbleAnchor.feetY} onClose={() => setChatMessages([])} />
       {/* 输入对话框 */}
       <InputDialog
         visible={showInputDialog}
