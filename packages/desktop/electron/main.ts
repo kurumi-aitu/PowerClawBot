@@ -1,6 +1,6 @@
 import { app } from 'electron';
 // electron/main.ts
-import { app, BrowserWindow, ipcMain, protocol, net } from 'electron'
+import { app, BrowserWindow, ipcMain, protocol, net, globalShortcut } from 'electron'
 import path from 'path'
 import { fileURLToPath } from 'url';
 import { transport } from './transports/mainTransport';
@@ -94,6 +94,8 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  // 注销所有全局快捷键
+  globalShortcut.unregisterAll();
   // 应用退出前保存配置
   configService.save();
 })

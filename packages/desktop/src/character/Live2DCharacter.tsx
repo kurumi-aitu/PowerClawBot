@@ -5,6 +5,7 @@ import { Live2DModel } from 'pixi-live2d-display/cubism4';
 import { getCurrentWindow } from '@/background/Window';
 import { useT } from '@/context/LanguageContext';
 import ContextMenu, { MenuItem } from './ContextMenu';
+import InputDialog from './InputDialog';
 
 // 确保 pixi-live2d-display 可以访问 PIXI
 if (typeof window !== 'undefined') {
@@ -18,23 +19,13 @@ interface Live2DCharacterProps {
 
 /**
  * Live2D 角色组件
- * 使用 character:// 自定义协议加载模型，自动适应窗口大小
+ * 使用 character:// 自定义协议加载模型，窗口最大化后固定不变
  */
 const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const appRef = useRef<PIXI.Application | null>(null);
   const modelRef = useRef<any>(null);
   const t = useT();
-
-  // 拖拽状态（用于拖动窗口）
-  const dragStateRef = useRef({
-    isDragging: false,
-    startTime: 0,
-    startScreenX: 0,  // 鼠标在屏幕上的位置
-    startScreenY: 0,
-    windowStartX: 0,  // 窗口的初始位置
-    windowStartY: 0,
-  });
 
   // 右键菜单状态
   const [contextMenu, setContextMenu] = useState<{
@@ -55,6 +46,19 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
 
   // 窗口置顶状态
   const [isAlwaysOnTop, setIsAlwaysOnTop] = useState(true);
+
+  // 输入对话框状态
+  const [showInputDialog, setShowInputDialog] = useState(false);
+
+  // 拖拽状态（用于拖动模型位置）
+  const dragStateRef = useRef({
+    isDragging: false,
+    longPressTimer: null as number | null,
+    startMouseX: 0,
+    startMouseY: 0,
+    startModelX: 0,
+    startModelY: 0,
+  });
 
   // 进入缩放模式
   const enterScaleMode = () => {
@@ -83,26 +87,22 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
     await saveWindowConfig();
   };
 
-  // 保存窗口配置（仅保存缩放比例和窗口位置，基准大小不变）
+  // 保存窗口配置（缩放比例和模型偏移）
   const saveWindowConfig = async () => {
     try {
       if (!modelRef.current || !appRef.current) return;
 
-      // 获取当前窗口对象
       const win = await getCurrentWindow();
-      const windowId = win.getId();
-      const bounds = await win.request<any>('window/getBounds', [windowId]);
 
-      // 仅保存 scale、windowX、windowY，基准窗口大小由配置固定不变
       await win.request('live2d/saveWindowConfig', [{
         scale: scaleValueRef.current,
-        windowX: bounds.x,
-        windowY: bounds.y,
+        modelOffsetX: modelRef.current.x - appRef.current.screen.width / 2,
+        modelOffsetY: modelRef.current.y - appRef.current.screen.height / 2,
       }]);
 
-      console.log('[Live2D] 窗口配置已保存, 缩放:', scaleValueRef.current);
+      console.log('[Live2D] 配置已保存, 缩放:', scaleValueRef.current);
     } catch (err) {
-      console.error('[Live2D] 保存窗口配置失败:', err);
+      console.error('[Live2D] 保存配置失败:', err);
     }
   };
 
@@ -134,13 +134,11 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
     // 保存事件处理器引用，用于清理
     const eventHandlers = {
       onMouseMoveForHitTest: null as ((e: MouseEvent) => void) | null,
-      onResize: null as (() => void) | null,
-      onMouseDown: null as ((e: MouseEvent) => Promise<void>) | null,
-      onMouseMove: null as ((e: MouseEvent) => Promise<void>) | null,
-      onMouseUp: null as (() => void) | null,
       onContextMenu: null as ((e: MouseEvent) => void) | null,
       onWheel: null as ((e: WheelEvent) => void) | null,
       onMouseDownForScale: null as ((e: MouseEvent) => void) | null,
+      onMouseMoveForDrag: null as ((e: MouseEvent) => void) | null,
+      onMouseUpForDrag: null as ((e: MouseEvent) => void) | null,
     };
 
     const init = async () => {
@@ -170,23 +168,23 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         }
         modelRef.current = model;
 
-        // 加载保存的窗口配置
-        let savedConfig = { scale: 1.0, windowX: -1, windowY: -1, windowWidth: 400, windowHeight: 500 };
+        // 加载保存的配置
+        let savedConfig = { scale: 1.0, modelOffsetX: 0, modelOffsetY: 0 };
         try {
           const win = await getCurrentWindow();
           savedConfig = await win.request<any>('live2d/getWindowConfig', []);
-          console.log('[Live2D] 加载保存的窗口配置:', savedConfig);
+          console.log('[Live2D] 加载保存的配置:', savedConfig);
         } catch (err) {
-          console.warn('[Live2D] 加载窗口配置失败，使用默认值');
+          console.warn('[Live2D] 加载配置失败，使用默认值');
         }
 
         // 禁用自动交互
         model.autoInteract = false;
 
-        // 居中显示
+        // 居中显示并应用保存的偏移
         model.anchor.set(0.5);
-        model.x = app.screen.width / 2;
-        model.y = app.screen.height / 2;
+        model.x = app.screen.width / 2 + (savedConfig.modelOffsetX || 0);
+        model.y = app.screen.height / 2 + (savedConfig.modelOffsetY || 0);
 
         // 先添加到舞台（让模型开始渲染）
         app.stage.addChild(model);
@@ -220,7 +218,7 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
         let currentWindow = await getCurrentWindow();
         const windowId = currentWindow.getId();
 
-        // 确保窗口始终置顶（先置顶，再恢复位置）
+        // 确保窗口始终置顶
         try {
           await currentWindow.request('window/setAlwaysOnTop', [windowId, true]);
           console.log('[Live2D] 窗口置顶已启用');
@@ -228,24 +226,10 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           console.error(`[Live2D] ${t('character.window.setAlwaysOnTopFailed')}:`, err);
         }
 
-        // 恢复窗口位置（如果已保存），窗口大小始终使用基准尺寸
-        if (savedConfig.windowX >= 0 && savedConfig.windowY >= 0) {
-          try {
-            await currentWindow.request('window/setBounds', [
-              windowId,
-              {
-                x: savedConfig.windowX,
-                y: savedConfig.windowY,
-                // 窗口大小始终为基准大小，不随缩放改变
-                width: savedConfig.windowWidth,
-                height: savedConfig.windowHeight,
-              }
-            ]);
-            console.log(`[Live2D] 恢复窗口位置: (${savedConfig.windowX}, ${savedConfig.windowY})`);
-          } catch (err) {
-            console.warn('[Live2D] 恢复窗口位置失败:', err);
-          }
-        }
+        // 注册显示输入对话框的处理器（供后端通过 transport 调用）
+        currentWindow.registerMethod('showInputDialog', () => {
+          setShowInputDialog(true);
+        });
 
         // 切换窗口置顶状态
         const toggleAlwaysOnTop = async () => {
@@ -269,6 +253,9 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           // 添加安全检查，防止组件卸载后仍然调用
           if (!mounted || !model || !currentWindow || !app || !app.renderer) return;
 
+          // 拖拽中不切换穿透状态，避免拖拽中断
+          if (dragStateRef.current.isDragging) return;
+
           // 获取鼠标在 canvas 上的位置
           const rect = canvas.getBoundingClientRect();
           const x = e.clientX - rect.left;
@@ -289,155 +276,85 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
 
         window.addEventListener('mousemove', eventHandlers.onMouseMoveForHitTest);
 
-        // 窗口大小变化时重新调整位置和缩放（使用防抖避免频繁计算）
-        let resizeTimer: number | null = null;
-        const onResize = () => {
-          if (!model || !app) return;
-
-          // 清除之前的定时器
-          if (resizeTimer) {
-            clearTimeout(resizeTimer);
-          }
-
-          // 立即更新位置（避免模型偏移）
-          model.x = app.screen.width / 2;
-          model.y = app.screen.height / 2;
-
-          // 延迟更新缩放（防抖），保留用户的缩放比例
-          resizeTimer = window.setTimeout(() => {
-            if (model && app && originalWidth && originalHeight) {
-              const baseScale = Math.min(
-                app.screen.width / originalWidth,
-                app.screen.height / originalHeight
-              ) * 0.99;
-              model.scale.set(baseScale * scaleValueRef.current);
-            }
-            resizeTimer = null;
-          }, 100);
-        };
-        window.addEventListener('resize', onResize);
-
-        // 长按拖拽窗口逻辑（2秒长按）
-        const dragState = dragStateRef.current;
-        let longPressTimer: number | null = null;
-
-        // 使用原生鼠标事件监听器来获取屏幕坐标
-        const onMouseDown = async (e: MouseEvent) => {
-          dragState.startTime = Date.now();
-
-          // 使用屏幕绝对坐标
-          dragState.startScreenX = e.screenX;
-          dragState.startScreenY = e.screenY;
-
-          // 获取窗口当前位置
-          if (currentWindow) {
-            try {
-              const bounds = await currentWindow.request<any>(
-                'window/getBounds',
-                [currentWindow.getId()]
-              );
-              dragState.windowStartX = bounds.x;
-              dragState.windowStartY = bounds.y;
-              console.log('[Live2D] 窗口初始位置:', bounds.x, bounds.y);
-            } catch (err) {
-              console.error('[Live2D] 获取窗口位置失败:', err);
-            }
-          }
-
-          // 设置长按定时器（2000ms = 2秒）
-          longPressTimer = window.setTimeout(() => {
-            dragState.isDragging = true;
-            console.log('[Live2D] 进入窗口拖拽模式');
-
-            // 修改光标为抓取状态
-            if (canvas) {
-              canvas.style.cursor = 'grabbing';
-            }
-          }, 2000);
-        };
-
-        // 鼠标移动 - 拖动窗口（使用屏幕绝对坐标）
-        const onMouseMove = async (e: MouseEvent) => {
-          if (dragState.isDragging && currentWindow) {
-            // 使用屏幕坐标计算偏移量
-            const dx = e.screenX - dragState.startScreenX;
-            const dy = e.screenY - dragState.startScreenY;
-
-            const newX = dragState.windowStartX + dx;
-            const newY = dragState.windowStartY + dy;
-
-            // 移动窗口
-            try {
-              await currentWindow.setPosition(Math.round(newX), Math.round(newY));
-            } catch (err) {
-              console.error('[Live2D] 移动窗口失败:', err);
-            }
-          }
-        };
-
-        // 鼠标释放
-        const onMouseUp = () => {
-          // 清除长按定时器
-          if (longPressTimer) {
-            clearTimeout(longPressTimer);
-            longPressTimer = null;
-          }
-
-          // 如果之前是拖拽状态，保存窗口位置
-          if (dragState.isDragging) {
-            saveWindowConfig();
-          }
-
-          // 重置拖拽状态和光标
-          dragState.isDragging = false;
-          if (canvas) {
-            canvas.style.cursor = 'pointer';
-          }
-        };
-
-        // 绑定原生鼠标事件
-        canvas.addEventListener('mousedown', onMouseDown);
-        window.addEventListener('mousemove', onMouseMove);
-        window.addEventListener('mouseup', onMouseUp);
-
-        // PIXI 事件：点击播放动作
+        // PIXI 事件：点击播放动作 / 长按拖拽模型
         const onPointerDown = (e: any) => {
-          // 右键点击不触发动作播放
-          if (e.data?.button === 2) {
-            return;
+          // 右键点击不触发
+          if (e.data?.button === 2) return;
+
+          const drag = dragStateRef.current;
+          drag.startMouseX = e.data.global.x;
+          drag.startMouseY = e.data.global.y;
+          drag.startModelX = model.x;
+          drag.startModelY = model.y;
+          drag.isDragging = false;
+
+          // 启动长按计时器（2秒后进入拖拽模式）
+          drag.longPressTimer = window.setTimeout(() => {
+            drag.isDragging = true;
+            if (canvas) canvas.style.cursor = 'move';
+            console.log('[Live2D] 长按触发，进入拖拽模式');
+          }, 1000);
+        };
+
+        // 全局鼠标移动：未拖拽时检测移动取消长按，拖拽中移动模型
+        eventHandlers.onMouseMoveForDrag = (e: MouseEvent) => {
+          const drag = dragStateRef.current;
+          if (!drag.longPressTimer && !drag.isDragging) return;
+
+          const rect = canvas.getBoundingClientRect();
+          // 转换为 PIXI 坐标（与 pointerdown 的 e.data.global 一致）
+          const x = (e.clientX - rect.left) * (app.renderer.resolution || 1);
+          const y = (e.clientY - rect.top) * (app.renderer.resolution || 1);
+
+          if (!drag.isDragging && drag.longPressTimer) {
+            // 还在等待长按，移动超过 5px 则取消
+            const dx = x - drag.startMouseX;
+            const dy = y - drag.startMouseY;
+            if (dx * dx + dy * dy > 25) {
+              clearTimeout(drag.longPressTimer);
+              drag.longPressTimer = null;
+            }
+          } else if (drag.isDragging) {
+            // 拖拽中，更新模型位置
+            model.x = drag.startModelX + (x - drag.startMouseX);
+            model.y = drag.startModelY + (y - drag.startMouseY);
           }
+        };
 
-          const startTime = Date.now();
-          let clicked = false;
+        // 全局鼠标松开：结束拖拽或播放动作
+        eventHandlers.onMouseUpForDrag = () => {
+          const drag = dragStateRef.current;
 
-          const onUp = () => {
-            const pressDuration = Date.now() - startTime;
-            // 如果是短按（< 2秒）且没有进入拖拽模式，播放动作
-            if (pressDuration < 2000 && !dragState.isDragging) {
-              clicked = true;
-              const groups = model.internalModel?.motionManager?.definitions;
-              if (groups) {
-                const groupNames = Object.keys(groups);
-                if (groupNames.length > 0) {
-                  const randomGroup = groupNames[Math.floor(Math.random() * groupNames.length)];
-                  const motions = groups[randomGroup];
-                  if (motions?.length > 0) {
-                    const randomIndex = Math.floor(Math.random() * motions.length);
-                    model.motion(randomGroup, randomIndex);
-                  }
+          if (drag.isDragging) {
+            // 结束拖拽，保存配置
+            drag.isDragging = false;
+            if (canvas) canvas.style.cursor = 'pointer';
+            saveWindowConfig();
+            console.log('[Live2D] 拖拽结束，模型位置:', model.x, model.y);
+          } else if (drag.longPressTimer) {
+            // 未进入拖拽，清除计时器，播放随机动作
+            clearTimeout(drag.longPressTimer);
+            drag.longPressTimer = null;
+
+            const groups = model.internalModel?.motionManager?.definitions;
+            if (groups) {
+              const groupNames = Object.keys(groups);
+              if (groupNames.length > 0) {
+                const randomGroup = groupNames[Math.floor(Math.random() * groupNames.length)];
+                const motions = groups[randomGroup];
+                if (motions?.length > 0) {
+                  const randomIndex = Math.floor(Math.random() * motions.length);
+                  model.motion(randomGroup, randomIndex);
                 }
               }
             }
-            model.off('pointerup', onUp);
-            model.off('pointerupoutside', onUp);
-          };
-
-          model.once('pointerup', onUp);
-          model.once('pointerupoutside', onUp);
+          }
         };
 
-        // 绑定 PIXI 事件（用于播放动作）
+        // 绑定事件
         model.on('pointerdown', onPointerDown);
+        window.addEventListener('mousemove', eventHandlers.onMouseMoveForDrag);
+        window.addEventListener('mouseup', eventHandlers.onMouseUpForDrag);
 
         // 右键点击处理 - 显示上下文菜单
         eventHandlers.onContextMenu = (e: MouseEvent) => {
@@ -622,9 +539,21 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
     return () => {
       mounted = false;
 
+      // 清除长按计时器
+      if (dragStateRef.current.longPressTimer) {
+        clearTimeout(dragStateRef.current.longPressTimer);
+        dragStateRef.current.longPressTimer = null;
+      }
+
       // 移除所有事件监听器
       if (eventHandlers.onMouseMoveForHitTest) {
         window.removeEventListener('mousemove', eventHandlers.onMouseMoveForHitTest);
+      }
+      if (eventHandlers.onMouseMoveForDrag) {
+        window.removeEventListener('mousemove', eventHandlers.onMouseMoveForDrag);
+      }
+      if (eventHandlers.onMouseUpForDrag) {
+        window.removeEventListener('mouseup', eventHandlers.onMouseUpForDrag);
       }
       if (eventHandlers.onContextMenu && canvas) {
         canvas.removeEventListener('contextmenu', eventHandlers.onContextMenu);
@@ -701,6 +630,11 @@ const Live2DCharacter: React.FC<Live2DCharacterProps> = ({ modelPath }) => {
           </span>
         </div>
       )}
+      {/* 输入对话框 */}
+      <InputDialog
+        visible={showInputDialog}
+        onClose={() => setShowInputDialog(false)}
+      />
     </>
   );
 };

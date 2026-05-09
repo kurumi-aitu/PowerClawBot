@@ -57,16 +57,17 @@ export const CharacterView: React.FC = () => {
     const loadData = async () => {
       try {
         setLoading(true);
+        const win = await getCurrentWindow();
 
         // 加载角色列表
-        const characterList = await window.backgroundApi.request<CharacterInfo[]>(
+        const characterList = await win.request<CharacterInfo[]>(
           'live2d/getCharacterList',
           []
         );
         setCharacters(characterList);
 
         // 加载用户的模型配置
-        const configs = await window.backgroundApi.request<ModelAgentConfig[]>(
+        const configs = await win.request<ModelAgentConfig[]>(
           'live2d/getUserModelConfigs',
           [userName]
         );
@@ -89,7 +90,7 @@ export const CharacterView: React.FC = () => {
         }
 
         // 检查是否已有窗口打开
-        const hasWindow = await window.backgroundApi.request<boolean>(
+        const hasWindow = await win.request<boolean>(
           'live2d/hasOpenWindow',
           []
         );
@@ -107,7 +108,8 @@ export const CharacterView: React.FC = () => {
     // 定期检查窗口状态
     const checkInterval = setInterval(async () => {
       try {
-        const hasWindow = await window.backgroundApi.request<boolean>(
+        const win = await getCurrentWindow();
+        const hasWindow = await win.request<boolean>(
           'live2d/hasOpenWindow',
           []
         );
@@ -227,7 +229,8 @@ export const CharacterView: React.FC = () => {
     }
 
     try {
-      await window.backgroundApi.request(
+      const win = await getCurrentWindow();
+      await win.request(
         'live2d/setModelAgentConfig',
         [userName, currentCharacter.id, selectedAgent.name, selectedAgent.type === 'group']
       );
@@ -258,7 +261,8 @@ export const CharacterView: React.FC = () => {
     }
 
     try {
-      await window.backgroundApi.request(
+      const win = await getCurrentWindow();
+      await win.request(
         'live2d/deleteModelAgentConfig',
         [userName, currentCharacter.id]
       );
@@ -280,8 +284,10 @@ export const CharacterView: React.FC = () => {
     setOpeningId(character.id);
 
     try {
+      const currentWin = await getCurrentWindow();
+
       // 先检查后端是否允许打开窗口
-      const checkResult = await window.backgroundApi.request<boolean>(
+      const checkResult = await currentWin.request<boolean>(
         'live2d/hasOpenWindow',
         []
       );
@@ -291,35 +297,32 @@ export const CharacterView: React.FC = () => {
         setHasOpenWindow(true);
         return;
       }
-
-      const currentWin = await getCurrentWindow();
       const windowTitle = `Live2D - ${character.name}`;
-
-      // 从配置获取基准窗口大小
-      const winConfig = await currentWin.request<{ windowWidth: number; windowHeight: number }>(
-        'live2d/getWindowConfig', []
-      );
-      const baseWidth = winConfig?.windowWidth || 500;
-      const baseHeight = winConfig?.windowHeight || 700;
 
       // 构建窗口 URL
       const html = import.meta.env.DEV
         ? `${window.location.origin}/character.html?model=${encodeURIComponent(character.modelFile)}`
         : `character.html?model=${encodeURIComponent(character.modelFile)}`;
 
-      // 创建新窗口（使用基准窗口大小）
-      const newWin = await currentWin.newWindow(html, windowTitle, baseWidth, baseHeight, {
+      // 创建透明无边框窗口，最大化显示
+      const newWin = await currentWin.newWindow(html, windowTitle, 800, 600, {
         transparent: true,
         frame: false,
-        resizable: true,
         alwaysOnTop: true,
         skipTaskbar: true,
       });
 
+      // 窗口创建后最大化
+      try {
+        await newWin.request('window/maximizeWindow', [newWin.getId()]);
+      } catch (err) {
+        console.warn('[CharacterView] 最大化窗口失败:', err);
+      }
+
       // 注册窗口到后端
       if (newWin && newWin.getId) {
         const winId = newWin.getId();
-        const registerResult = await window.backgroundApi.request<{ success: boolean; message?: string }>(
+        const registerResult = await currentWin.request<{ success: boolean; message?: string }>(
           'live2d/registerWindow',
           [winId]
         );

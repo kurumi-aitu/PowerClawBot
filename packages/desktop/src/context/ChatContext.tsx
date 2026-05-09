@@ -790,6 +790,28 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // 监听后端转发的输入窗口消息（来自 Live2D 窗口的 InputDialog）
+  // 通过 transport 注册处理器，后端通过 windowController.requestToWindow 调用
+  useEffect(() => {
+    const setupHandler = async () => {
+      try {
+        const { getCurrentWindow } = await import('@/background/Window');
+        const win = await getCurrentWindow();
+        win.registerMethod('forwardInputMessage', async (content: string, documents: any[], agentName: string) => {
+          console.log('[Chat] 收到转发消息:', content, 'agent:', agentName);
+          try {
+            await sendMessage(content, documents, agentName);
+          } catch (err) {
+            console.error('[Chat] 转发消息处理失败:', err);
+          }
+        });
+      } catch (err) {
+        console.error('[Chat] 注册 forwardInputMessage 处理器失败:', err);
+      }
+    };
+    setupHandler();
+  }, [sendMessage]);
+
   // ------------------ 会话管理 ------------------
 
   const startNewSession = async () => {

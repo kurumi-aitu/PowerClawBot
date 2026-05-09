@@ -55,24 +55,14 @@ export interface Live2DWindowConfig {
     scale: number;
 
     /**
-     * 窗口位置 X
+     * 模型在窗口中的偏移量 X（相对于窗口中心）
      */
-    windowX: number;
+    modelOffsetX: number;
 
     /**
-     * 窗口位置 Y
+     * 模型在窗口中的偏移量 Y（相对于窗口中心）
      */
-    windowY: number;
-
-    /**
-     * 窗口宽度
-     */
-    windowWidth: number;
-
-    /**
-     * 窗口高度
-     */
-    windowHeight: number;
+    modelOffsetY: number;
 }
 
 /**
@@ -95,10 +85,8 @@ export interface DesktopConfig {
  */
 export const defaultLive2DWindowConfig: Live2DWindowConfig = {
     scale: 1.0,
-    windowX: -1, // -1 表示使用默认位置
-    windowY: -1,
-    windowWidth: 500,  // 基准窗口宽度，不随缩放改变
-    windowHeight: 700, // 基准窗口高度，不随缩放改变
+    modelOffsetX: 0,   // 模型在窗口中的水平偏移
+    modelOffsetY: 0,   // 模型在窗口中的垂直偏移
 };
 
 

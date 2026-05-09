@@ -203,12 +203,12 @@ class ConfigService {
             return;
         }
 
-        // 保留基准窗口大小，只更新 scale、windowX、windowY
+        // 更新缩放比例和模型偏移
         this.config.live2dWindowConfig = {
             ...this.config.live2dWindowConfig,
             scale: config.scale,
-            windowX: config.windowX,
-            windowY: config.windowY,
+            modelOffsetX: config.modelOffsetX,
+            modelOffsetY: config.modelOffsetY,
         };
         this.save();
     }

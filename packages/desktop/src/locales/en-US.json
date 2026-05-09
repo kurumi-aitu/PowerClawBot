@@ -557,5 +557,10 @@
       "min": "Minimum scale reached (20%)",
       "max": "Maximum scale reached (200%)"
     }
+  },
+  "inputWindow": {
+    "placeholder": "Type a message...",
+    "send": "Send",
+    "attachFile": "Attach file"
   }
 }
