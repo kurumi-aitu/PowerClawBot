@@ -192,7 +192,7 @@ export class ModelAI implements IModel {
      * @param context 智能体构建消息上下文
      */
     protected async callAPIStream(context: IAgentBuildMessageContext): Promise<AssistantMessage> {
-        this.logger?.debug(`[ModelAI] 开始调用API流式处理`);
+        // this.logger?.debug(`[ModelAI] 开始调用API流式处理`);
 
         // 获取模型配置上下文
         const modelsToUse: UseModelContext[] = this.getUseModelInfos(context);
