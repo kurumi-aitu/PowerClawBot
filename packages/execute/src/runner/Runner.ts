@@ -15,7 +15,7 @@ export class Runner {
     /**
      * 状态
      */
-    private state: WorkflowState = WorkflowState.Terminated;
+    private state: WorkflowState = WorkflowState.Running;
     /**
      * 消息中间件
      */
@@ -91,11 +91,11 @@ export class Runner {
                 const newUserMessage = new UserMessage(session.newMessage!, agentContext.agent!.name, session.documents);
                 agentContext.appendMessage(newUserMessage);
                 // 发送用户消息到消息通道
-                await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.UserMessage>(this.context.sessionId!, ChannelMessageType.UserMessage, newUserMessage);
+                await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.UserMessage>(this.context?.sessionId, ChannelMessageType.UserMessage, newUserMessage);
             } else if(current && current.action === WorkflowAction.runAskUser) {
                 await this.handleStackForFunctionCall(stacks[stacks.length - 1], this.context!, session.newMessage);
                 await agentContext.appendMessage(new UserAnswer(session.newMessage));
-                await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.UserAnswer>(this.context.sessionId!, ChannelMessageType.UserAnswer, {
+                await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.UserAnswer>(this.context?.sessionId, ChannelMessageType.UserAnswer, {
                     agentName: agentContext.agent!.name,
                     userAnswer: session.newMessage,
                 });
@@ -135,8 +135,8 @@ export class Runner {
 
         } finally {
             // 发送执行结束
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.Done>(this.context.sessionId!, ChannelMessageType.Done, {
-                sessionId: this.context.sessionId!,
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.Done>(this.context?.sessionId, ChannelMessageType.Done, {
+                sessionId: this.context?.sessionId,
             });
             this.messageMiddleware?.clearSessionMessages(this.context.sessionId!);
             this.workflowContextManager?.saveContext(this.context!);
@@ -189,7 +189,7 @@ export class Runner {
                     const askAgentMessage = new AskAgentMessage(newUserMessage!, workflowMessage.fromAgent, workflowMessage.agent);
                     agentContext.appendMessage(askAgentMessage);
                     // 发送智能体间消息到消息通道
-                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AskAgentMessage>(this.context.sessionId!, ChannelMessageType.AskAgentMessage, {
+                    await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AskAgentMessage>(this.context?.sessionId, ChannelMessageType.AskAgentMessage, {
                         message: askAgentMessage,
                     });
                 } 
@@ -201,11 +201,12 @@ export class Runner {
                 this.logger?.debug(`[MessageEngineContext] 开始第 ${loopCount} 次对话循环`);
 
                 const assistant = await this.model.chat(agentContext);
+                this.logger.debug(`[runAgent] 智能体 回复消息 : `, assistant.content);
                 agentContext.appendMessage(assistant);
                 // 判断是否还有工具调用
                 const hasToolCalls = await callFunctions(stacks, this, agentContext, assistant);
                 // 发送工具调用完成消息到消息通道
-                this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(this.context.sessionId!, ChannelMessageType.OnceDone, {
+                this.messageMiddleware?.sendMessageEvent<ChannelMessageType.OnceDone>(this.context?.sessionId, ChannelMessageType.OnceDone, {
                     agentName: agentContext.agent!.name,
                 })
                 // 归档上下文为记忆（包含压缩判断、中短期记忆保存、长期记忆归档）
@@ -220,7 +221,7 @@ export class Runner {
                     break;
                 }
             }
-
+            this.logger.debug(`[runAgent] 智能体 消息数量 : ${agentContext.messages.length}, 最后的消息 : `, agentContext.messages[agentContext.messages.length - 1]);
             agentAnswerMessage = agentContext.messages[agentContext.messages.length - 1].content;
         } catch (error) {
             this.logger?.error(`[runAgent] 处理用户消息时出错: `, error);
@@ -228,7 +229,7 @@ export class Runner {
             // 收集错误信息
             agentContext.appendErrorMessage(`处理用户消息时出错: ${errorMessage}`);
             // 发送错误消息到消息通道
-            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.Error>(this.context.sessionId!, ChannelMessageType.Error, {
+            await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.Error>(this.context?.sessionId, ChannelMessageType.Error, {
                 error: errorMessage,
                 agentName: agentContext.agent!.name,
             });
@@ -267,7 +268,7 @@ ${ask.items?.join("\n\n") || ""}
 `;
         agentContext.appendMessage(new AskUserMessage(askMessageContent, agentContext.agent!.name));
         await this.messageMiddleware?.sendMessageEvent<ChannelMessageType.AskUserMessage>(
-            this.context.sessionId!,
+            this.context?.sessionId,
             ChannelMessageType.AskUserMessage,
             ask
         );

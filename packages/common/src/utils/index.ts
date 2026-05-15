@@ -2,8 +2,9 @@ import { WorkflowAction } from "@/enums/index.js";
 import { IAgent } from "@/interfaces/IAgent.js";
 import { ISessionRuntime } from "@/interfaces/IAgentRuntime.js";
 import { IAgentBuildMessageContext } from "@/interfaces/IWorkflowPromptContext.js";
+import { UserMessage } from "@/messages/message.js";
 import { IWorkflowStack } from "@/messages/WorkflowMessage.js";
-import { sessionRuntimeId } from "@/serverId/index.js";
+import { sessionAgentRuntimeId } from "@/serverId/index.js";
 import { standaloneService } from "@xyxandwxx/autofac";
 
 
@@ -32,7 +33,7 @@ export async function fakeAgentToAsk(prompt : string, question : string, context
     filterContext.agent = fakeAgent;
 
     // 使用agentRuntime运行整理任务
-    const agentRuntime = standaloneService.get<ISessionRuntime>(sessionRuntimeId);
+    const agentRuntime = standaloneService.get<ISessionRuntime>(sessionAgentRuntimeId);
     
     const fakeStack : IWorkflowStack[] = [{
         index: 0,
@@ -44,7 +45,8 @@ export async function fakeAgentToAsk(prompt : string, question : string, context
         },
         isStart: false
     }];
-
+    filterContext.appendMessage(new UserMessage(question, fakeAgent.name));
+    // agentRuntime.context = context.userSessionContext;
     return await agentRuntime.runAgent(fakeStack, fakeStack[0], filterContext);
 }
 

@@ -445,7 +445,6 @@ export class AgentAndSkillsManagerLibrary implements IToolsLibrary {
 `
 # 知识内容如下:
 ${slicesForAnalysis}
-
 主要任务 : 帮我提取出与查询的主题 \`${query}\` 相关的知识内容，剔除无关的消息。
 `,
                         context.context,

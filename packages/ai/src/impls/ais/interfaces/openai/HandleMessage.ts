@@ -1,4 +1,4 @@
-import { AssistantMessage, IAgentBuildMessageContext, IAgentManager, IAgentMemorySystem, IKnowledgeManager, ILogger, IParamInfo, IPowerClawConfig, ISkillManager, IToolsManager, MessageRole, ToolResultMessage, UserMessage } from "@xyxandwxx/common";
+import { AssistantMessage, IAgentBuildMessageContext, IAgentManager, IAgentMemorySystem, IKnowledgeManager, ILogger, IParamInfo, IPowerClawConfig, ISkill, ISkillManager, IToolsManager, MessageRole, ToolResultMessage, UserMessage } from "@xyxandwxx/common";
 import { ChatCompletionMessageParam, ChatCompletionTool } from "openai/resources.js";
 import { OpenAI } from "openai";
 import fs from "fs/promises";
@@ -290,7 +290,13 @@ export async function buildMessages(context : IAgentBuildMessageContext,
         if(currentLoadedSkill) {
             insertUserMessage.push({
                 role: 'user',
-                content: currentLoadedSkill.prompt
+                content: 
+`
+当前消息为技能消息:\n
+${currentLoadedSkill.prompt}
+**请根据以上技能消息来回答用户信息**
+`
+
             });
         }
 
@@ -302,5 +308,15 @@ export async function buildMessages(context : IAgentBuildMessageContext,
     }
 
     return messages;
+}
+
+
+/**
+ * 插入技能消息到用户消息， 插入技能的 prompt 消息到最后一条用户消息的上方
+ * @param messages 用户消息列表
+ * @param skill 技能
+ */
+function insertSkillMessageToUpUserMessage(messages: ChatCompletionMessageParam[], skill : ISkill) {
+
 }
 
