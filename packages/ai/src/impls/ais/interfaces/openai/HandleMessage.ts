@@ -316,7 +316,10 @@ ${currentLoadedSkill.prompt}
  * @param messages 用户消息列表
  * @param skill 技能
  */
-function insertSkillMessageToUpUserMessage(messages: ChatCompletionMessageParam[], skill : ISkill) {
-
+function insertSkillMessageToUpUserMessage(messages: ChatCompletionMessageParam[], skill : ISkill | undefined) {
+    if(!skill) {
+        return;
+    }
+    
 }
 
