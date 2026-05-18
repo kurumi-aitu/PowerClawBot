@@ -250,18 +250,19 @@ export class PowerClawConfig implements IPowerClawConfig {
 
     /**
      * 更新单个模型配置（不更新 APIKeys）
-     * @param modelCtx 模型上下文
+     * @param modelCtx 模型上下文（可以是部分字段）
      */
-    public updateModelContextWithoutApiKeys(modelCtx: UseModelContext): void {
+    public updateModelContextWithoutApiKeys(modelCtx: Partial<UseModelContext> & { id: string }): void {
         const existingIndex = this.useModelContext.findIndex(m => m.id === modelCtx.id);
         if (existingIndex === -1) {
             throw new Error(`模型配置 ${modelCtx.id} 不存在`);
         }
-        // 保留原有的 APIKeys
-        const existingApiKeys = this.useModelContext[existingIndex].apiKeys;
+        // 保留原有的 APIKeys，只更新提供的字段
+        const existing = this.useModelContext[existingIndex];
+        const { apiKeys, ...updates } = modelCtx;
         this.useModelContext[existingIndex] = {
-            ...modelCtx,
-            apiKeys: existingApiKeys
+            ...existing,
+            ...updates
         };
     }
 

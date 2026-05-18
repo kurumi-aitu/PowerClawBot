@@ -270,7 +270,9 @@ export default {
         delete_confirm: 'Are you sure you want to delete this model?',
         delete_success: 'Model deleted successfully',
         delete_failed: 'Failed to delete model',
-        cannot_delete_builtin: 'Built-in models cannot be deleted'
+        cannot_delete_builtin: 'Built-in models cannot be deleted',
+        enabled: 'Enable Model',
+        enable_tip: 'When disabled, this model will be unavailable'
     },
     logs: {
         title: 'Log Management',

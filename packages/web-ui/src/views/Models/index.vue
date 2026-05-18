@@ -130,6 +130,12 @@
             <el-switch v-model="configForm.reasoning" />
             <p class="form-tip">{{ t('models.reasoning_tip') }}</p>
           </el-form-item>
+
+          <!-- Enable Section -->
+          <el-form-item :label="t('models.enabled')">
+            <el-switch v-model="configForm.isEnable" />
+            <p class="form-tip">{{ t('models.enable_tip') }}</p>
+          </el-form-item>
         </el-form>
       </div>
 
@@ -274,7 +280,8 @@ const createFormRef = ref();
 const configForm = ref({
   temperature: 0.7,
   reasoning: false,
-  supports: ['text'] as ('text' | 'image' | 'document')[]
+  supports: ['text'] as ('text' | 'image' | 'document')[],
+  isEnable: true
 });
 
 const newKeyForm = ref({
@@ -367,6 +374,7 @@ const selectModel = (model: ModelInfo) => {
   configForm.value.temperature = existingConfig?.temperature || 0.7;
   configForm.value.reasoning = model.reasoning || false;
   configForm.value.supports = model.supports || ['text'];
+  configForm.value.isEnable = existingConfig?.isEnable !== false;
   dialogVisible.value = true;
 };
 
@@ -428,17 +436,18 @@ const saveConfig = async () => {
     (ctx: UseModelContext) => ctx.id === selectedModel.value?.id
   );
 
-  if (existingConfig) {
-    existingConfig.temperature = configForm.value.temperature;
-  } else {
+  if (!existingConfig) {
     ElMessage.warning(t('models.add_key_first'));
     return;
   }
 
   saving.value = true;
   try {
-    // 保存模型上下文配置（temperature、apiKeys）
-    const contextRes = await modelsApi.updateContext(config.value.useModelContext || []);
+    // 更新单个模型上下文配置（temperature、isEnable）
+    const contextRes = await modelsApi.updateContextById(selectedModel.value.id, {
+      temperature: configForm.value.temperature,
+      isEnable: configForm.value.isEnable
+    });
     if (!contextRes.success) {
       ElMessage.error(t('common.save_failed'));
       return;

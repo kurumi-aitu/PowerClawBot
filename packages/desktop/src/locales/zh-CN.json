@@ -458,6 +458,7 @@
     "disableSuccess": "模型禁用成功",
     "clickToEnable": "点击启用模型",
     "clickToDisable": "点击禁用模型",
+    "enableTip": "关闭后该模型将不可用",
     "contextWindow": "当前上下文长度窗口",
     "unknownAgent": "未知智能体",
     "currentContextLength": "当前上下文长度",

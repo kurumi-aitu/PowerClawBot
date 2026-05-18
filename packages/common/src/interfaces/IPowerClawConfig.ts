@@ -92,9 +92,9 @@ export interface IPowerClawConfig {
 
     /**
      * 更新单个模型配置（不更新 APIKeys）
-     * @param modelCtx 模型上下文
+     * @param modelCtx 模型上下文（可以是部分字段）
      */
-    updateModelContextWithoutApiKeys(modelCtx: UseModelContext): void;
+    updateModelContextWithoutApiKeys(modelCtx: Partial<UseModelContext> & { id: string }): void;
 
     /**
      * 删除单个模型配置

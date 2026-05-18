@@ -45,6 +45,7 @@ export default function ModelsView() {
     reasoning: false,
     supports: ['text'] as ('text' | 'image' | 'document')[],
     modelName: '',
+    isEnable: true,
   });
   const [newKeyForm, setNewKeyForm] = useState({ apiKey: '' });
   const [createForm, setCreateForm] = useState({
@@ -117,6 +118,7 @@ export default function ModelsView() {
       reasoning: model.reasoning || false,
       supports: model.supports || ['text'],
       modelName: model.modelName || '',
+      isEnable: existingConfig?.isEnable !== false,
     });
     setDialogVisible(true);
   };
@@ -183,11 +185,11 @@ export default function ModelsView() {
       return;
     }
 
-    // 切换启用状态
-    modelConfig.isEnable = !currentEnabled;
-
     try {
-      const contextRes = await modelsApi.updateContext(config.useModelContext || []);
+      // 更新单个模型的启用状态
+      const contextRes = await modelsApi.updateContextById(modelId, {
+        isEnable: !currentEnabled
+      });
       if (contextRes.success) {
         toast.success(currentEnabled ? t('models.disableSuccess') : t('models.enableSuccess'));
         await loadData();
@@ -205,17 +207,18 @@ export default function ModelsView() {
 
     const existingConfig = config.useModelContext?.find((ctx: UseModelContext) => ctx.id === selectedModel.id);
 
-    if (existingConfig) {
-      existingConfig.temperature = configForm.temperature;
-    } else {
+    if (!existingConfig) {
       toast.warning(t('models.addKeyFirst'));
       return;
     }
 
     setSaving(true);
     try {
-      // 保存模型上下文配置（temperature、apiKeys）
-      const contextRes = await modelsApi.updateContext(config.useModelContext || []);
+      // 更新单个模型上下文配置（temperature、isEnable）
+      const contextRes = await modelsApi.updateContextById(selectedModel.id, {
+        temperature: configForm.temperature,
+        isEnable: configForm.isEnable,
+      });
       if (!contextRes.success) {
         toast.error(t('common.error'));
         return;
@@ -559,6 +562,22 @@ export default function ModelsView() {
                 </label>
                 <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">
                   {t('models.reasoningTip') || '开启后模型将支持思维链推理模式'}
+                </p>
+              </div>
+
+              {/* Enable */}
+              <div>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={configForm.isEnable}
+                    onChange={e => setConfigForm(prev => ({ ...prev, isEnable: e.target.checked }))}
+                    className="w-4 h-4"
+                  />
+                  <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200">{t('models.enabled') || '启用模型'}</span>
+                </label>
+                <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">
+                  {t('models.enableTip') || '关闭后该模型将不可用'}
                 </p>
               </div>
             </div>

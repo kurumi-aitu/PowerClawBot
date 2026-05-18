@@ -270,7 +270,9 @@ export default {
         delete_confirm: '确定要删除此模型吗？',
         delete_success: '模型删除成功',
         delete_failed: '模型删除失败',
-        cannot_delete_builtin: '内置模型不能删除'
+        cannot_delete_builtin: '内置模型不能删除',
+        enabled: '启用模型',
+        enable_tip: '关闭后该模型将不可用'
     },
     logs: {
         title: '日志管理',
