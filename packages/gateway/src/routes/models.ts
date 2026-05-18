@@ -92,6 +92,136 @@ router.put('/context', async (req: Request, res: Response) => {
 });
 
 /**
+ * 为指定模型添加 API Key
+ * POST /models/context/:id/apikeys
+ */
+router.post('/context/:id/apikeys', async (req: Request, res: Response) => {
+    try {
+        const modelId = req.params.id;
+        const { apiKey } = req.body;
+
+        if (!apiKey || typeof apiKey !== 'string' || apiKey.trim() === '') {
+            res.status(400).json({
+                success: false,
+                error: 'apiKey 不能为空'
+            });
+            return;
+        }
+
+        if (!config) {
+            res.status(500).json({
+                success: false,
+                error: '配置服务不可用'
+            });
+            return;
+        }
+
+        const modelContexts = config.useModelContext || [];
+        const existingModel = modelContexts.find(ctx => ctx.id === modelId);
+
+        if (!existingModel) {
+            res.status(404).json({
+                success: false,
+                error: '模型不存在'
+            });
+            return;
+        }
+
+        // 检查是否已存在
+        if (existingModel.apiKeys.includes(apiKey)) {
+            res.status(409).json({
+                success: false,
+                error: 'API Key 已存在'
+            });
+            return;
+        }
+
+        // 添加 API Key
+        existingModel.apiKeys.push(apiKey);
+
+        // 保存配置
+        await config.saveConfig();
+
+        logger?.info(`[ModelsRoute] 为模型 ${modelId} 添加了 API Key`);
+        res.json({
+            success: true,
+            message: 'API Key 添加成功'
+        });
+    } catch (error) {
+        logger?.error('[ModelsRoute] Error adding API Key:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to add API Key'
+        });
+    }
+});
+
+/**
+ * 删除指定模型的 API Key
+ * DELETE /models/context/:id/apikeys
+ */
+router.delete('/context/:id/apikeys', async (req: Request, res: Response) => {
+    try {
+        const modelId = req.params.id;
+        const { apiKey } = req.body;
+
+        if (!apiKey || typeof apiKey !== 'string' || apiKey.trim() === '') {
+            res.status(400).json({
+                success: false,
+                error: 'apiKey 不能为空'
+            });
+            return;
+        }
+
+        if (!config) {
+            res.status(500).json({
+                success: false,
+                error: '配置服务不可用'
+            });
+            return;
+        }
+
+        const modelContexts = config.useModelContext || [];
+        const existingModel = modelContexts.find(ctx => ctx.id === modelId);
+
+        if (!existingModel) {
+            res.status(404).json({
+                success: false,
+                error: '模型不存在'
+            });
+            return;
+        }
+
+        // 查找并删除 API Key
+        const keyIndex = existingModel.apiKeys.indexOf(apiKey);
+        if (keyIndex === -1) {
+            res.status(404).json({
+                success: false,
+                error: '未找到匹配的 API Key'
+            });
+            return;
+        }
+
+        existingModel.apiKeys.splice(keyIndex, 1);
+
+        // 保存配置
+        await config.saveConfig();
+
+        logger?.info(`[ModelsRoute] 从模型 ${modelId} 删除了 API Key`);
+        res.json({
+            success: true,
+            message: 'API Key 删除成功'
+        });
+    } catch (error) {
+        logger?.error('[ModelsRoute] Error removing API Key:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to remove API Key'
+        });
+    }
+});
+
+/**
  * 新增自定义模型
  */
 router.post('/', async (req: Request, res: Response) => {

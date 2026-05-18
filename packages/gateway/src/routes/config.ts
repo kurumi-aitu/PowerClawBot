@@ -99,10 +99,7 @@ router.put('/', async (req: Request, res: Response) => {
             };
         }
 
-        // 更新模型配置
-        if (updates.useModelContext && config) {
-            config.useModelContext = updates.useModelContext;
-        }
+        // 注意：模型配置（useModelContext）已移至 /models/context 路由处理
 
         // 更新上下文压缩策略配置
         if (updates.contextCompactStrategyConfig && config) {

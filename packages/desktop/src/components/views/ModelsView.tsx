@@ -126,40 +126,51 @@ export default function ModelsView() {
     return `${key.slice(0, 4)}${'*'.repeat(Math.min(12, key.length - 8))}${key.slice(-4)}`;
   };
 
-  const addApiKey = () => {
+  const addApiKey = async () => {
     if (!newKeyForm.apiKey.trim()) {
       toast.warning(t('models.keyRequired'));
       return;
     }
 
-    if (!selectedModel || !config) return;
+    if (!selectedModel) return;
 
-    const existingConfig = config.useModelContext?.find((ctx: UseModelContext) => ctx.id === selectedModel.id);
-
-    if (existingConfig) {
-      existingConfig.apiKeys.push(newKeyForm.apiKey);
-    } else {
-      if (!config.useModelContext) {
-        config.useModelContext = [];
+    try {
+      const res = await modelsApi.addApiKey(selectedModel.id, newKeyForm.apiKey);
+      if (res.success) {
+        setNewKeyForm({ apiKey: '' });
+        setShowAddKeyDialog(false);
+        toast.success(t('models.keyAdded'));
+        await loadData();
+      } else {
+        toast.error(res.error || t('common.error'));
       }
-      config.useModelContext.push({
-        id: selectedModel.id,
-        apiKeys: [newKeyForm.apiKey],
-        temperature: configForm.temperature,
-      });
+    } catch (error: any) {
+      console.error('Failed to add API Key:', error);
+      const errorMsg = error.response?.data?.error || t('common.error');
+      toast.error(errorMsg);
     }
-
-    setNewKeyForm({ apiKey: '' });
-    setShowAddKeyDialog(false);
-    toast.success(t('models.keyAdded'));
   };
 
-  const removeApiKey = (index: number) => {
-    if (!selectedModel || !config) return;
+  const removeApiKey = async (index: number) => {
+    if (!selectedModel) return;
     const modelConfig = getModelConfig(selectedModel.id);
-    if (modelConfig) {
-      modelConfig.apiKeys.splice(index, 1);
-      setConfig({ ...config });
+    if (!modelConfig) return;
+
+    const apiKey = modelConfig.apiKeys[index];
+    if (!apiKey) return;
+
+    try {
+      const res = await modelsApi.removeApiKey(selectedModel.id, apiKey);
+      if (res.success) {
+        toast.success(t('models.keyRemoved'));
+        await loadData();
+      } else {
+        toast.error(res.error || t('common.error'));
+      }
+    } catch (error: any) {
+      console.error('Failed to remove API Key:', error);
+      const errorMsg = error.response?.data?.error || t('common.error');
+      toast.error(errorMsg);
     }
   };
 
@@ -176,8 +187,8 @@ export default function ModelsView() {
     modelConfig.isEnable = !currentEnabled;
 
     try {
-      const configRes = await configApi.update(config);
-      if (configRes.success) {
+      const contextRes = await modelsApi.updateContext(config.useModelContext || []);
+      if (contextRes.success) {
         toast.success(currentEnabled ? t('models.disableSuccess') : t('models.enableSuccess'));
         await loadData();
       } else {
@@ -203,9 +214,9 @@ export default function ModelsView() {
 
     setSaving(true);
     try {
-      // 先保存配置（temperature、apiKeys）
-      const configRes = await configApi.update(config);
-      if (!configRes.success) {
+      // 保存模型上下文配置（temperature、apiKeys）
+      const contextRes = await modelsApi.updateContext(config.useModelContext || []);
+      if (!contextRes.success) {
         toast.error(t('common.error'));
         return;
       }

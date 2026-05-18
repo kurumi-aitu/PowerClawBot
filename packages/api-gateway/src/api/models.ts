@@ -23,5 +23,13 @@ export const modelsApi = {
 
     // 删除模型
     delete: (modelId: string) =>
-        getApiInstance().delete<any, ApiResponse<void>>(`/models/${modelId}`)
+        getApiInstance().delete<any, ApiResponse<void>>(`/models/${modelId}`),
+
+    // 为指定模型添加 API Key
+    addApiKey: (modelId: string, apiKey: string) =>
+        getApiInstance().post<any, ApiResponse<void>>(`/models/context/${modelId}/apikeys`, { apiKey }),
+
+    // 删除指定模型的 API Key
+    removeApiKey: (modelId: string, apiKey: string) =>
+        getApiInstance().delete<any, ApiResponse<void>>(`/models/context/${modelId}/apikeys`, { data: { apiKey } })
 };

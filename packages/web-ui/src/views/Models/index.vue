@@ -375,41 +375,50 @@ const maskApiKey = (key: string): string => {
   return `${key.slice(0, 4)}${'*'.repeat(Math.min(12, key.length - 8))}${key.slice(-4)}`;
 };
 
-const addApiKey = () => {
+const addApiKey = async () => {
   if (!newKeyForm.value.apiKey.trim()) {
     ElMessage.warning(t('models.key_required'));
     return;
   }
 
-  if (!selectedModel.value || !config.value) return;
+  if (!selectedModel.value) return;
 
-  const existingConfig = config.value.useModelContext?.find(
-    (ctx: UseModelContext) => ctx.id === selectedModel.value?.id
-  );
-
-  if (existingConfig) {
-    existingConfig.apiKeys.push(newKeyForm.value.apiKey);
-  } else {
-    if (!config.value.useModelContext) {
-      config.value.useModelContext = [];
+  try {
+    const res = await modelsApi.addApiKey(selectedModel.value.id, newKeyForm.value.apiKey);
+    if (res.success) {
+      newKeyForm.value.apiKey = '';
+      showAddKeyDialog.value = false;
+      ElMessage.success(t('models.key_added'));
+      await loadData();
+    } else {
+      ElMessage.error(res.error || t('common.error'));
     }
-    config.value.useModelContext.push({
-      id: selectedModel.value.id,
-      apiKeys: [newKeyForm.value.apiKey],
-      temperature: configForm.value.temperature,
-      tokenUsage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, cacheTokens: 0 }
-    });
+  } catch (error: any) {
+    console.error('Failed to add API Key:', error);
+    const errorMsg = error.response?.data?.error || t('common.error');
+    ElMessage.error(errorMsg);
   }
-
-  newKeyForm.value.apiKey = '';
-  showAddKeyDialog.value = false;
-  ElMessage.success(t('models.key_added'));
 };
 
-const removeApiKey = (index: number) => {
-  if (!modelConfig.value) return;
-  modelConfig.value.apiKeys.splice(index, 1);
-  ElMessage.success(t('models.key_removed'));
+const removeApiKey = async (index: number) => {
+  if (!selectedModel.value || !modelConfig.value) return;
+
+  const apiKey = modelConfig.value.apiKeys[index];
+  if (!apiKey) return;
+
+  try {
+    const res = await modelsApi.removeApiKey(selectedModel.value.id, apiKey);
+    if (res.success) {
+      ElMessage.success(t('models.key_removed'));
+      await loadData();
+    } else {
+      ElMessage.error(res.error || t('common.error'));
+    }
+  } catch (error: any) {
+    console.error('Failed to remove API Key:', error);
+    const errorMsg = error.response?.data?.error || t('common.error');
+    ElMessage.error(errorMsg);
+  }
 };
 
 const saveConfig = async () => {
@@ -428,9 +437,9 @@ const saveConfig = async () => {
 
   saving.value = true;
   try {
-    // 先保存配置（temperature、apiKeys）
-    const configRes = await configApi.update(config.value);
-    if (!configRes.success) {
+    // 保存模型上下文配置（temperature、apiKeys）
+    const contextRes = await modelsApi.updateContext(config.value.useModelContext || []);
+    if (!contextRes.success) {
       ElMessage.error(t('common.save_failed'));
       return;
     }
