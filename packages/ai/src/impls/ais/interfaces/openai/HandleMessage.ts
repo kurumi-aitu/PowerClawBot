@@ -280,32 +280,8 @@ export async function buildMessages(context : IAgentBuildMessageContext,
         } 
     }
     
-    // 如果存在技能并且 最后一条消息是用户消息，才添加技能提示消息
-    if(messages.length >= 2 &&
-        messages[messages.length - 1].role === MessageRole.User
-    ) {
-        const insertUserMessage : ChatCompletionMessageParam[] = [];
-        // 尝试添加技能消息
-        const currentLoadedSkill = context.skill;
-        if(currentLoadedSkill) {
-            insertUserMessage.push({
-                role: 'user',
-                content: 
-`
-当前消息为技能消息:\n
-${currentLoadedSkill.prompt}
-**请根据以上技能消息来回答用户信息**
-`
-
-            });
-        }
-
-        // 追加消息
-        if(insertUserMessage.length > 0) {
-            const lastUserMsgIndex = messages.length - 2;
-            messages.splice(lastUserMsgIndex, 0, ...insertUserMessage);
-        }
-    }
+    // 插入技能消息到最后一条用户消息的上方
+    insertSkillMessageToUpUserMessage(messages, context.skill);
 
     return messages;
 }
@@ -317,9 +293,37 @@ ${currentLoadedSkill.prompt}
  * @param skill 技能
  */
 function insertSkillMessageToUpUserMessage(messages: ChatCompletionMessageParam[], skill : ISkill | undefined) {
-    if(!skill) {
+    // 如果没有技能或者消息列表为空，直接返回
+    if(!skill || messages.length === 0) {
         return;
     }
-    
+
+    // 从后向前查找最后一条用户消息的索引
+    let lastUserMessageIndex = -1;
+    for(let i = messages.length - 1; i >= 0; i--) {
+        if(messages[i].role === 'user') {
+            lastUserMessageIndex = i;
+            break;
+        }
+    }
+
+    // 如果没有找到用户消息，直接返回
+    if(lastUserMessageIndex === -1) {
+        return;
+    }
+
+    // 创建技能提示消息
+    const skillMessage: ChatCompletionMessageParam = {
+        role: 'user',
+        content:
+`
+当前消息为技能消息:\n
+${skill.prompt}
+**请根据以上技能消息来回答用户信息**
+`
+    };
+
+    // 在最后一条用户消息的前面插入技能消息
+    messages.splice(lastUserMessageIndex, 0, skillMessage);
 }
 
