@@ -92,6 +92,145 @@ router.put('/context', async (req: Request, res: Response) => {
 });
 
 /**
+ * 新增单个模型配置
+ * POST /models/context
+ */
+router.post('/context', async (req: Request, res: Response) => {
+    try {
+        const modelCtx = req.body;
+
+        if (!modelCtx.id || typeof modelCtx.id !== 'string' || modelCtx.id.trim() === '') {
+            res.status(400).json({
+                success: false,
+                error: 'id 为必填项'
+            });
+            return;
+        }
+
+        if (!config) {
+            res.status(500).json({
+                success: false,
+                error: '配置服务不可用'
+            });
+            return;
+        }
+
+        // 清空 APIKeys，需通过专用接口添加
+        modelCtx.apiKeys = [];
+
+        try {
+            config.addModelContext(modelCtx);
+        } catch (error: any) {
+            res.status(409).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        await config.saveConfig();
+
+        logger?.info(`[ModelsRoute] 新增模型配置: ${modelCtx.id}`);
+        res.json({
+            success: true,
+            message: '模型配置添加成功',
+            data: modelCtx
+        });
+    } catch (error) {
+        logger?.error('[ModelsRoute] Error adding model context:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to add model context'
+        });
+    }
+});
+
+/**
+ * 更新单个模型配置（不更新 APIKeys）
+ * PUT /models/context/:id
+ */
+router.put('/context/:id', async (req: Request, res: Response) => {
+    try {
+        const modelId = req.params.id;
+        const modelCtx = { ...req.body, id: modelId };
+
+        if (!config) {
+            res.status(500).json({
+                success: false,
+                error: '配置服务不可用'
+            });
+            return;
+        }
+
+        try {
+            config.updateModelContextWithoutApiKeys(modelCtx);
+        } catch (error: any) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        await config.saveConfig();
+
+        logger?.info(`[ModelsRoute] 更新模型配置: ${modelId}`);
+        res.json({
+            success: true,
+            message: '模型配置更新成功'
+        });
+    } catch (error) {
+        logger?.error('[ModelsRoute] Error updating model context:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to update model context'
+        });
+    }
+});
+
+/**
+ * 删除单个模型配置
+ * DELETE /models/context/:id
+ */
+router.delete('/context/:id', async (req: Request, res: Response) => {
+    try {
+        const modelId = req.params.id;
+
+        if (!config) {
+            res.status(500).json({
+                success: false,
+                error: '配置服务不可用'
+            });
+            return;
+        }
+
+        try {
+            config.removeModelContext(modelId as string);
+        } catch (error: any) {
+            res.status(404).json({
+                success: false,
+                error: error.message
+            });
+            return;
+        }
+
+        await config.saveConfig();
+
+        logger?.info(`[ModelsRoute] 删除模型配置: ${modelId}`);
+        res.json({
+            success: true,
+            message: '模型配置删除成功'
+        });
+    } catch (error) {
+        logger?.error('[ModelsRoute] Error removing model context:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to remove model context'
+        });
+    }
+});
+
+/**
  * 为指定模型添加 API Key
  * POST /models/context/:id/apikeys
  */

@@ -235,4 +235,78 @@ export class PowerClawConfig implements IPowerClawConfig {
         }
         this.saveCustomModels();
     }
+
+    /**
+     * 新增单个模型配置
+     * @param modelCtx 模型上下文
+     */
+    public addModelContext(modelCtx: UseModelContext): void {
+        const existingIndex = this.useModelContext.findIndex(m => m.id === modelCtx.id);
+        if (existingIndex !== -1) {
+            throw new Error(`模型配置 ${modelCtx.id} 已存在`);
+        }
+        this.useModelContext.push(modelCtx);
+    }
+
+    /**
+     * 更新单个模型配置（不更新 APIKeys）
+     * @param modelCtx 模型上下文
+     */
+    public updateModelContextWithoutApiKeys(modelCtx: UseModelContext): void {
+        const existingIndex = this.useModelContext.findIndex(m => m.id === modelCtx.id);
+        if (existingIndex === -1) {
+            throw new Error(`模型配置 ${modelCtx.id} 不存在`);
+        }
+        // 保留原有的 APIKeys
+        const existingApiKeys = this.useModelContext[existingIndex].apiKeys;
+        this.useModelContext[existingIndex] = {
+            ...modelCtx,
+            apiKeys: existingApiKeys
+        };
+    }
+
+    /**
+     * 删除单个模型配置
+     * @param modelId 模型ID
+     */
+    public removeModelContext(modelId: string): void {
+        const existingIndex = this.useModelContext.findIndex(m => m.id === modelId);
+        if (existingIndex === -1) {
+            throw new Error(`模型配置 ${modelId} 不存在`);
+        }
+        this.useModelContext.splice(existingIndex, 1);
+    }
+
+    /**
+     * 为指定模型添加 API Key
+     * @param modelId 模型ID
+     * @param apiKey API Key
+     */
+    public addApiKey(modelId: string, apiKey: string): void {
+        const model = this.useModelContext.find(m => m.id === modelId);
+        if (!model) {
+            throw new Error(`模型 ${modelId} 不存在`);
+        }
+        if (model.apiKeys.includes(apiKey)) {
+            throw new Error('API Key 已存在');
+        }
+        model.apiKeys.push(apiKey);
+    }
+
+    /**
+     * 删除指定模型的 API Key
+     * @param modelId 模型ID
+     * @param apiKey API Key
+     */
+    public removeApiKey(modelId: string, apiKey: string): void {
+        const model = this.useModelContext.find(m => m.id === modelId);
+        if (!model) {
+            throw new Error(`模型 ${modelId} 不存在`);
+        }
+        const keyIndex = model.apiKeys.indexOf(apiKey);
+        if (keyIndex === -1) {
+            throw new Error('未找到匹配的 API Key');
+        }
+        model.apiKeys.splice(keyIndex, 1);
+    }
 }

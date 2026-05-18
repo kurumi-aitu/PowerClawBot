@@ -9,9 +9,21 @@ export const modelsApi = {
     // 获取当前使用的模型配置
     getContext: () => getApiInstance().get<any, ApiResponse<UseModelContext[]>>('/models/context'),
 
-    // 更新模型配置
+    // 更新模型配置（整体更新）
     updateContext: (context: UseModelContext[]) =>
         getApiInstance().put<any, ApiResponse<UseModelContext[]>>('/models/context', context),
+
+    // 新增单个模型配置
+    addContext: (context: UseModelContext) =>
+        getApiInstance().post<any, ApiResponse<UseModelContext>>('/models/context', context),
+
+    // 更新单个模型配置（不更新 APIKeys）
+    updateContextById: (modelId: string, context: Partial<UseModelContext>) =>
+        getApiInstance().put<any, ApiResponse<void>>(`/models/context/${modelId}`, context),
+
+    // 删除单个模型配置
+    removeContext: (modelId: string) =>
+        getApiInstance().delete<any, ApiResponse<void>>(`/models/context/${modelId}`),
 
     // 新增自定义模型
     create: (model: Partial<ModelInfo>) =>
