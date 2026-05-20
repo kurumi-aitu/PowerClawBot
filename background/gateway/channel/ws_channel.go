@@ -124,9 +124,7 @@ func (ch *WebSocketChannel) StartChannel() error {
 			return fmt.Errorf("注册消息通道失败: %w", err)
 		}
 	}
-	if ch.logger != nil {
-		ch.logger.Info(fmt.Sprintf("[WebSocketChannel] %s 启动消息通道, sessionId: %s", ch.id, ch.sessionId))
-	}
+	ch.logger.Info("[WebSocketChannel] %s 启动消息通道, sessionId: %s", ch.id, ch.sessionId)
 	return nil
 }
 
@@ -170,9 +168,7 @@ func (ch *WebSocketChannel) handleAuth(accessToken string) (interface{}, error) 
 	// 验证 JWT token
 	payload, err := utils.VerifyToken(accessToken)
 	if err != nil {
-		if ch.logger != nil {
-			ch.logger.Error(fmt.Sprintf("[WebSocketChannel] 认证失败: %v", err))
-		}
+		ch.logger.Error("[WebSocketChannel] 认证失败: %v", err)
 		code := "AUTH_FAILED"
 		message := "认证失败: " + err.Error()
 		if err.Error() == "token is expired" {
@@ -204,9 +200,7 @@ func (ch *WebSocketChannel) handleAuth(accessToken string) (interface{}, error) 
 		}
 	}
 
-	if ch.logger != nil {
-		ch.logger.Info(fmt.Sprintf("[WebSocketChannel] 用户认证成功: %s, sessionId: %s, id: %s", ch.user.Username, ch.sessionId, ch.id))
-	}
+	ch.logger.Info("[WebSocketChannel] 用户认证成功: %s, sessionId: %s, id: %s", ch.user.Username, ch.sessionId, ch.id)
 
 	return map[string]interface{}{
 		"success":   true,
@@ -516,9 +510,7 @@ func (ch *WebSocketChannel) onClose() {
 	ch.closed = true
 	ch.mu.Unlock()
 
-	if ch.logger != nil {
-		ch.logger.Info(fmt.Sprintf("[WebSocketChannel] %s 连接关闭", ch.id))
-	}
+	ch.logger.Info(fmt.Sprintf("[WebSocketChannel] %s 连接关闭", ch.id))
 
 	// 注销消息通道
 	if ch.sessionId != "" && ch.messageMiddleware != nil {

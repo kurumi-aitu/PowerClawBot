@@ -99,21 +99,14 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			// 获取会话上下文
 			sessionContext, getErr := contextManager.GetContext(sessionId)
 			if getErr != nil || sessionContext == nil {
-				// 会话不存在，返回空数据
-				c.JSON(http.StatusOK, gin.H{
-					"success": true,
-					"data": data.MessagesResponse{
-						Title:       "",
-						AgentGroups: []string{},
-						Messages:    []data.HistoryMessage{},
-						Agents:      []data.Agent{},
-						Pagination: data.Pagination{
-							Total:   0,
-							Limit:   limit,
-							Offset:  offset,
-							HasMore: false,
-						},
-					},
+				// 会话不存在，返回错误
+				errMsg := "会话不存在"
+				if getErr != nil {
+					errMsg = getErr.Error()
+				}
+				c.JSON(http.StatusNotFound, gin.H{
+					"success": false,
+					"error":   errMsg,
 				})
 				return
 			}

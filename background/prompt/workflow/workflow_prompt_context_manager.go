@@ -71,7 +71,7 @@ func (m *WorkflowPromptContextManager) CreateContext(username string) (interface
 		buildContext.StartTime = time.Now().UnixMilli()
 		buildContext.Username = username
 	}
-
+	m.SaveContext(buildContext)
 	return buildContext, nil
 }
 
