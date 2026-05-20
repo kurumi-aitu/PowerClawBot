@@ -143,3 +143,8 @@ export async function getCurrentWindow() : Promise<IMainWindow> {
     _currentWindow = new LocalWindow(await backgroundApi.getWindowId());
     return _currentWindow;
 }
+
+export function isElectron() : boolean {
+    return backgroundApi !== undefined;
+}
+
