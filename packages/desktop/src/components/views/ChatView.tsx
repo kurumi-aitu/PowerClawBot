@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useChat } from '@/context/ChatContext';
 import { useUser } from '@/context/UserContext';
 import { useT } from '@/context/LanguageContext';
+import { useToast } from '@/components/common/Toast/useToast';
 import { Sparkles, MessageCircle, AlertCircle, FolderOpen } from 'lucide-react';
 import { MessageRole } from '@xyxandwxx/common/enums';
 import type { HistoryMessage } from '@/services';
@@ -37,6 +38,10 @@ export default function ChatView() {
   } = useChat();
   const { user } = useUser();
   const t = useT();
+  const toast = useToast();
+
+  // 当前用户绑定的智能体
+  const boundAgent = user?.agent || null;
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const [currentAgent, setCurrentAgent] = useState<string>('group-chat');
   const [isWaitingResponse, setIsWaitingResponse] = useState(false);
@@ -226,16 +231,23 @@ export default function ChatView() {
   ) => {
     if (!message.trim() && (!documents || documents.length === 0)) return;
     if (!isConnected) return;
+
+    // 检查是否指定了智能体（通过 @ 或用户绑定）
+    if (!mention && !boundAgent) {
+      toast.error('请先 @ 指定智能体，或在设置中绑定默认智能体');
+      return;
+    }
+
+    // 如果没有 @ 智能体，使用用户绑定的智能体
+    const targetMention = mention || { type: 'agent' as const, name: boundAgent! };
+
     setIsWaitingResponse(true);
 
     // 将 mention 转换为 RunAgentInfo
-    let targetAgent: string | RunAgentInfo | undefined;
-    if (mention) {
-      targetAgent = {
-        name: mention.name,
-        type: mention.type === 'group' ? RunAgentType.Group : RunAgentType.Agent
-      };
-    }
+    const targetAgent: RunAgentInfo = {
+      name: targetMention.name,
+      type: targetMention.type === 'group' ? RunAgentType.Group : RunAgentType.Agent
+    };
 
     await sendMessage(message.trim(), documents, targetAgent);
   };
@@ -513,6 +525,7 @@ export default function ChatView() {
           disabled={!isConnected || isTokenExpired}
           mention={currentMention}
           onMentionChange={setCurrentMention}
+          boundAgent={boundAgent}
         />
       </div>
 

@@ -78,6 +78,7 @@ interface ChatInputProps {
   size?: 'small' | 'large';
   mention?: { type: 'agent' | 'group'; name: string } | null;
   onMentionChange?: (mention: { type: 'agent' | 'group'; name: string } | null) => void;
+  boundAgent?: string | null;
 }
 
 export default function ChatInput({
@@ -91,6 +92,7 @@ export default function ChatInput({
   size = 'large',
   mention: externalMention,
   onMentionChange,
+  boundAgent,
 }: ChatInputProps) {
   const [inputText, setInputText] = useState('');
   const [localMention, setLocalMention] = useState<MentionItem | null>(null);
@@ -118,6 +120,11 @@ export default function ChatInput({
   };
 
   const hasContent = inputText.trim() || attachments.length > 0;
+
+  // 输入框占位符提示
+  const placeholder = boundAgent
+    ? `${t('chat.placeholder')} (默认发送给: ${boundAgent})`
+    : `${t('chat.placeholder')} (请使用 @ 指定智能体)`;
 
   // 加载智能体和智能体组
   useEffect(() => {
@@ -385,9 +392,9 @@ export default function ChatInput({
 
   return (
     <div className="flex flex-col gap-2 w-full">
-      {/* 已选 Mention Tag（最多一个） */}
-      {effectiveMention && (
-        <div className="flex flex-wrap gap-1.5 px-1">
+      {/* 已选 Mention Tag 或绑定智能体 */}
+      <div className="flex flex-wrap gap-1.5 px-1">
+        {effectiveMention ? (
           <span
             className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border ${
               effectiveMention.type === 'agent'
@@ -408,8 +415,14 @@ export default function ChatInput({
               <X className="w-3 h-3" />
             </button>
           </span>
-        </div>
-      )}
+        ) : boundAgent ? (
+          <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border bg-amber-500/10 text-amber-400 border-amber-500/20">
+            <Bot className="w-3 h-3" />
+            <span>{boundAgent}</span>
+            <span className="text-[10px] opacity-70 ml-0.5">默认</span>
+          </span>
+        ) : null}
+      </div>
 
       {/* 附件文件 Tags */}
       {attachments.length > 0 && (
@@ -512,7 +525,7 @@ export default function ChatInput({
             value={inputText}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
-            placeholder={t('chat.placeholder')}
+            placeholder={placeholder}
             disabled={disabled}
             className={`flex-1 bg-transparent border-none focus:outline-none resize-none custom-scrollbar py-3 text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-600 overflow-y-auto ${
               size === 'large' ? 'text-lg' : 'text-sm'
