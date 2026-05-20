@@ -129,7 +129,8 @@
       "Bash(tasklist)",
       "Bash(echo \"exit:$?\")",
       "Bash(grep -l \"ContextAutoCompact\" packages/memory/dist/*.d.ts)",
-      "Bash(sed:*)"
+      "Bash(sed:*)",
+      "Bash(go build:*)"
     ]
   }
 }

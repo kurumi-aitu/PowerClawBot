@@ -412,8 +412,17 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return
 			}
 
-			userId := c.GetString("userId")
-			user, err := userManager.GetUserById(userId)
+			// 从中间件获取认证用户信息
+			authUser := middleware.GetAuthUser(c)
+			if authUser == nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "未授权",
+				})
+				return
+			}
+
+			user, err := userManager.GetUserById(authUser.UserId)
 			if err != nil || user == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
@@ -467,7 +476,17 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return
 			}
 
-			username := c.GetString("username")
+			// 从中间件获取认证用户信息
+			authUser := middleware.GetAuthUser(c)
+			if authUser == nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "未授权",
+				})
+				return
+			}
+
+			username := authUser.Username
 
 			// 更新密码
 			if req.Password != "" {
