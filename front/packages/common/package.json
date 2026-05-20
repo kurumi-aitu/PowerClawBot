@@ -19,8 +19,6 @@
   },
   "dependencies": {
     "@xyxandwxx/autofac": "latest",
-    "@xyxandwxx/node-manager": "workspace:*",
-    "@xyxandwxx/python-manager": "workspace:*",
     "reflect-metadata": "^0.2.2",
     "uuid": "^9.0.0"
   },

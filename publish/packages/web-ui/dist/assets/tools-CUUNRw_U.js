@@ -1,1 +1,0 @@
-import{t as e}from"./api-D48cuK5V.js";var t={getAll:()=>e().get(`/tools`),getOne:t=>e().get(`/tools/${t}`),test:(t,n)=>e().post(`/tools/${t}/test`,n),disable:(t,n)=>e().post(`/tools/${t}/disable`,{disabled:n})};export{t};
