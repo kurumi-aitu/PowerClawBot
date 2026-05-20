@@ -134,7 +134,7 @@ const displayMessages = computed(() => {
     for (const agentName in props.messages) {
       const agentMessages = props.messages[agentName];
       allMsgs.push(...agentMessages.filter(msg =>
-        (msg.role === MessageRole.Assistant || msg.role === MessageRole.User || msg.role === MessageRole.AskAgent || msg.role === MessageRole.AskUser || msg.role === MessageRole.UserAnswer || msg.role === MessageRole.ToolResult || msg.role === MessageRole.Command || msg.role === MessageRole.Option) &&
+        (msg.role === MessageRole.Assistant || msg.role === MessageRole.User || msg.role === MessageRole.AskAgent || msg.role === MessageRole.AskUser || msg.role === MessageRole.UserAnswer || msg.role === MessageRole.ToolResult || msg.role === MessageRole.Command || msg.role === MessageRole.Option || msg.role === MessageRole.Error) &&
         msg.content !== undefined
       ));
     }
@@ -164,7 +164,7 @@ const displayMessages = computed(() => {
     for (const key of keys) {
       const agentMessages = props.messages[key] || [];
       allMsgs.push(...agentMessages.filter(msg =>
-        (msg.role === MessageRole.Assistant || msg.role === MessageRole.User || msg.role === MessageRole.AskAgent || msg.role === MessageRole.AskUser || msg.role === MessageRole.UserAnswer || msg.role === MessageRole.ToolResult || msg.role === MessageRole.Command || msg.role === MessageRole.Option) &&
+        (msg.role === MessageRole.Assistant || msg.role === MessageRole.User || msg.role === MessageRole.AskAgent || msg.role === MessageRole.AskUser || msg.role === MessageRole.UserAnswer || msg.role === MessageRole.ToolResult || msg.role === MessageRole.Command || msg.role === MessageRole.Option || msg.role === MessageRole.Error) &&
         msg.content !== undefined
       ));
     }
