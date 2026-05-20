@@ -158,7 +158,7 @@ export default function SettingsView() {
       });
 
       if (res.success) {
-        toast.success(t('common.save_success'));
+        toast.success(t('common.saveSuccess'));
         await loadConfig();
       }
     } catch (error) {
