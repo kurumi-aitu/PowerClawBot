@@ -45,6 +45,9 @@
     "typescript": "^5.9.3"
   },
   "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron"
+    ],
     "overrides": {
       "@pixi/core": "6.x",
       "@pixi/display": "6.x",
