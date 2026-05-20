@@ -1,0 +1,1 @@
+import{t as e}from"./api-D48cuK5V.js";var t={getAll:()=>e().get(`/skills`),getOne:t=>e().get(`/skills/${t}`),create:t=>e().post(`/skills`,t),update:(t,n)=>e().put(`/skills/${t}`,n),delete:t=>e().delete(`/skills/${t}`),disable:(t,n)=>e().post(`/skills/${t}/disable`,{disabled:n}),upload:t=>{let n=new FormData;return n.append(`file`,t),e().post(`/skills/upload`,n)}};export{t};

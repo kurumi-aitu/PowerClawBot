@@ -1,0 +1,31 @@
+{
+  "name": "@xyxandwxx/ai",
+  "version": "1.0.0",
+  "description": "",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "test": "tsx src/index.ts",
+    "test:chat": "tsx test/chat_test.ts",
+    "server": "tsx src/server/index.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.28.2",
+  "dependencies": {
+    "@xyxandwxx/autofac": "latest",
+    "@xyxandwxx/common": "workspace:*",
+    "@xyxandwxx/mcps": "workspace:*",
+    "cors": "^2.8.6",
+    "cross-spawn": "^7.0.6",
+    "express": "5.2.1",
+    "multer": "^2.1.1",
+    "openai": "^6.33.0",
+    "reflect-metadata": "^0.2.2",
+    "safeify": "^5.0.6",
+    "ws": "^8.19.0",
+    "zod": "^3.25.76"
+  },
+  "type": "module"
+}

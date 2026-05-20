@@ -1,0 +1,30 @@
+{
+  "name": "@xyxandwxx/common",
+  "version": "1.0.0",
+  "description": "",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {},
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.31.0",
+  "dependencies": {
+    "@xyxandwxx/autofac": "latest",
+    "@xyxandwxx/node-manager": "workspace:*",
+    "@xyxandwxx/python-manager": "workspace:*",
+    "reflect-metadata": "^0.2.2",
+    "uuid": "^9.0.0"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./enums": {
+      "types": "./dist/enums/index.d.ts",
+      "default": "./dist/enums/index.js"
+    }
+  }
+}

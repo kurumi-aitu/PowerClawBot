@@ -1,0 +1,24 @@
+{
+  "name": "@xyxandwxx/env",
+  "version": "1.0.0",
+  "description": "环境管理模块",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "test": "tsx src/index.ts",
+    "server": "tsx src/server/index.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.28.2",
+  "dependencies": {
+    "@xyxandwxx/autofac": "latest",
+    "@xyxandwxx/common": "workspace:*",
+    "@xyxandwxx/node-manager": "workspace:*",
+    "@xyxandwxx/python-manager": "workspace:*",
+    "iconv-lite": "^0.7.2",
+    "reflect-metadata": "^0.2.2"
+  },
+  "type": "module"
+}

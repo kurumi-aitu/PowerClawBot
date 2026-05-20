@@ -1,0 +1,22 @@
+{
+  "name": "@xyxandwxx/memory",
+  "version": "1.0.0",
+  "description": "记忆管理模块",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "test": "tsx src/index.ts",
+    "test:chat": "tsx test/chat_test.ts",
+    "server": "tsx src/server/index.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.28.2",
+  "dependencies": {
+    "@xyxandwxx/autofac": "latest",
+    "@xyxandwxx/common": "workspace:*",
+    "reflect-metadata": "^0.2.2"
+  },
+  "type": "module"
+}
