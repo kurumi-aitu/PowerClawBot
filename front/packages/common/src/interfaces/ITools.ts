@@ -1,5 +1,4 @@
 import { IParamInfo, ToolCallContext } from "@/datastructs/index.js";
-import { InputScheme } from "./InputScheme.js";
 import { IToolsLibrary } from "./IToolsLibrary.js";
 
 /**
@@ -25,7 +24,7 @@ export interface ITools {
     /**
      * 工具参数
      */
-    params: InputScheme | IParamInfo[];
+    params: any | IParamInfo[];
 
     /**
      * 工具库

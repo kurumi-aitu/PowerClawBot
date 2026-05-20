@@ -22,34 +22,3 @@ export interface IUser {
     agent?: string;
 }
 
-/**
- * 用户管理器接口
- */
-export interface IUserManager {
-    /** 用户列表 */
-    users: IUser[];
-
-    /** 从磁盘加载用户到内存 */
-    loadUsersToMemory(): Promise<void>;
-
-    /** 根据用户名获取用户 */
-    getUser(username: string): Promise<IUser | undefined>;
-
-    /** 根据 ID 获取用户 */
-    getUserById(id: string): Promise<IUser>;
-
-    /** 创建新用户 */
-    createUser(user: Omit<IUser, 'id' | 'createdAt' | 'updatedAt'>): Promise<IUser>;
-
-    /** 更新用户信息 */
-    updateUser(user: IUser): Promise<IUser>;
-
-    /** 删除用户 */
-    deleteUser(username: string): Promise<void>;
-
-    /** 验证密码 */
-    verifyPassword(username: string, password: string): Promise<boolean>;
-
-    /** 更新密码 */
-    updatePassword(username: string, newPassword: string): Promise<void>;
-}

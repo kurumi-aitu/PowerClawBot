@@ -1,7 +1,6 @@
 import { IAgentBuildMessageContext } from '@/interfaces/IWorkflowPromptContext.js';
 import { IWorkflowStack } from '@/messages/WorkflowMessage';
 
-export * from '@/datastructs/tables/index.js';
 export * from '@/messages/ChannelMessageEventFactory.js';
 
 /**

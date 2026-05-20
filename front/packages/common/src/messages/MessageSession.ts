@@ -1,4 +1,3 @@
-import { IAgentManager } from '@/interfaces/IAgentManager';
 import { IUser } from '@/interfaces/IUser.js';
 import type { DocumentInfo } from '@/messages/message.js';
 import { IWorkflowStack } from './WorkflowMessage.js';
@@ -171,40 +170,5 @@ export interface IssureBoardStack {
      * 执行堆栈
      */
     stack : IWorkflowStack[];
-}
-
-
-/**
- * 获取运行的智能体名称
- * @param message 消息会话
- * @param agentManager 智能体管理器
- * @returns 运行的智能体名称
- */
-export function getRunAgent(message: MessageSession, agentManager: IAgentManager) : string | undefined {
-    if(message.from === MessageFromChannelType.MessageBoard) {
-        return undefined;
-    }
-    let targetAgentName : string | undefined = undefined;
-    if((message as any).runAgentInfo) {
-        const runAgentInfo = (message as any).runAgentInfo as RunAgentInfo;
-        if(runAgentInfo.type === RunAgentType.Agent) {
-            targetAgentName = runAgentInfo.name;
-        } else {
-            const group = agentManager.getGroups().find(g => g.name === runAgentInfo.name); 
-            targetAgentName = group?.entryAgent;
-        }
-        return targetAgentName;
-    }
-
-    return (message as any).toAgent || undefined;
-}
-
-export function getRunAgentByInfo(runAgentInfo : RunAgentInfo, agentManager: IAgentManager) : string | undefined {
-    if(runAgentInfo.type === RunAgentType.Agent) {
-        return runAgentInfo.name;
-    } else {
-        const group = agentManager.getGroups().find(g => g.name === runAgentInfo.name); 
-        return group?.entryAgent;
-    }
 }
 

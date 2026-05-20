@@ -3,10 +3,10 @@ import { AgentOrGroupSessionMessage, IIssueBoardSessionMessage, IssureBoardStack
 import { IAgent } from "./IAgent.js";
 import { ISkill } from "./ISkill.js";
 import { ITools } from "./ITools.js";
-import { AgentUseModel, CallUsage } from "@/datastructs/index.js";
 import { WorkflowAction, WorkflowState } from "@/enums/index.js";
 import { IWorkflowStack, WorkflowActionMessageDataType } from "@/messages/WorkflowMessage.js";
 import { IIssueBoard } from "./IMessageBus.js";
+import { CallUsage } from "@/datastructs/index.js";
 
 /**
  * 询问用户结构
@@ -85,81 +85,7 @@ export interface IAgentBuildMessageContext {
      */
     userSessionContext?: IUserWorkflowSessionContext;
 
-    /**
-     * 追加消息
-     */
-    appendMessage(message: BaseMessage): void;
 
-    /**
-     * 追加错误消息,追加错误消息到列表
-     */
-    appendErrorMessage(message: string): void;
-
-    /**
-     * 追加选项消息,追加操作消息到列表
-     */
-    appendOptionMessage(message: string): void;
-
-    /**
-     * 调用工具
-     * @param stacks 执行栈
-     * @param toolName 工具名称
-     * @param toolCallId 工具调用ID
-     * @param args 参数
-     * @returns 工具执行结果
-     */
-    callTool(stacks: IWorkflowStack[], toolName: string, toolCallId: string, args: Record<string, any>): Promise<string>;
-
-    /**
-     * 创建一个上下文，继承当前所有的状态
-     */
-    forkContext(): IAgentBuildMessageContext;
-
-    /**
-     * 获取可以拼接到模型上下文的消息列表
-     */
-    getModelContextMessages(): BaseMessage[];
-
-    /**
-     * 创建一个空的上下文
-     */
-    forkEmptyContext(): IAgentBuildMessageContext;
-    
-    /**
-     * 获取记忆内容文件路径
-     */
-    getMemoryFilePath(): string;
-
-    /**
-     * 加载记忆内容
-     * @param indexes 索引列表
-     */
-    loadMemoryContent(indexes : string[]): Promise<string | undefined>;
-
-     /**
-      * 保存记忆内容
-      * @param content 内容
-      * @param title 标题
-      * @param index 索引
-      */
-    saveToMemory(index : number, title: string, content: string): Promise<void>;
-
-    /**
-     * 加载记忆索引文件内容
-     */
-    loadMemoryIndexContext(): Promise<string | undefined>;
-    
-    /**
-     * 追加令牌使用情况
-     * @param usage 令牌使用情况
-     */
-    appendTokensUsage(usage: TokensUsage): void;
-    /**
-     * 查找工具调用结果消息
-     * @param toolCallId 工具调用ID
-     * @returns 工具调用结果消息
-     */
-    findToolResultMessage(toolCallId : string) : Promise<ToolResultMessage | undefined>;
 }
 
 
@@ -239,23 +165,4 @@ export interface IUserWorkflowSessionContext {
      */
     runAgentOrGroupMessageStack: IWorkflowStack[];
 
-    /**
-     * 加载智能体上下文
-     * @param agentName 智能体名称
-     * @returns 智能体上下文
-     */
-    loadAgentContext(agentName? : string): Promise<IAgentBuildMessageContext>;
-    
-    /**
-     * 追加模型使用情况
-     * @param modelId 模型ID
-     * @param usage 模型使用情况
-     */
-    appendModelUsage(modelId: string, usage: TokensUsage): void;
-
-    /**
-     * 追加智能体组
-     * @param agentGroupName 智能体组名称
-     */
-    appendAgentGroup(agentGroupName : string): void;
 }

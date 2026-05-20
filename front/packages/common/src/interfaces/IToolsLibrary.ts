@@ -1,6 +1,4 @@
-import { ToolCallContext } from "@/datastructs/index.js";
 import { ITools } from "./ITools.js";
-import { MCPClientConfig, MCPTransportType } from "./IToolsManager.js";
 
 /**
  * 工具库类型
@@ -42,48 +40,6 @@ export interface IToolsLibrary {
      * 工具库类型
      */
     toolsLibraryType : ToolsLibraryType;
-
-    /**
-     * 调用工具
-     * @param context 工具调用上下文
-     * @param args 工具参数
-     */
-    call(context : ToolCallContext, args : Record<string, any>): Promise<any>;
-}
-
-/**
- * MCP工具库接口
- */
-export interface IMcpToolsLibrary extends IToolsLibrary{
-    /**
-     * MCP工具库类型
-     */
-    toolsLibraryType : ToolsLibraryType.mcp;
-
-    /**
-     * MCP工具库传输类型
-     */
-    transportType : MCPTransportType;
-
-    /**
-     * MCP工具库配置
-     */
-    config : MCPClientConfig;
-
-    /**
-     * 连接
-     */
-    connect(): Promise<void>;
-
-    /**
-     * 断开连接
-     */
-    disconnect(): Promise<void>;
-
-    /**
-     * 是否已连接
-     */
-    isConnected(): boolean;
 }
 
 
