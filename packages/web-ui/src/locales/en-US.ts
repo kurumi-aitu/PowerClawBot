@@ -106,6 +106,7 @@ export default {
         subtitle: 'Manage agent configurations and capabilities',
         list: 'Agent List',
         create: 'Create Agent',
+        searchPlaceholder: 'Search agents...',
         name: 'Name',
         describe: 'Description',
         icon: 'Icon',

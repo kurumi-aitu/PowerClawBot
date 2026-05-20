@@ -1,84 +1,141 @@
 <template>
   <div class="agents-container">
-    <!-- Left Sidebar: Agent List -->
-    <div class="agents-sidebar">
-      <div class="sidebar-header">
-        <h3>{{ t('agents.list') }}</h3>
-        <div class="header-actions">
-          <el-button
-            type="primary"
-            size="small"
-            circle
-            @click="createNewAgent"
-            :title="t('agents.create')"
-          >
-            <el-icon><Plus /></el-icon>
-          </el-button>
-        </div>
-      </div>
-
-      <el-scrollbar class="agents-list">
-        <div
-          v-for="agent in agents"
-          :key="agent.name"
-          :class="['agent-item', { 'is-active': selectedAgent?.name === agent.name, 'is-disabled': agent.isEnabled === false }]"
-          @click="selectAgent(agent)"
+    <!-- Header -->
+    <div class="agents-header">
+      <h2 class="agents-title">
+        <el-icon><Avatar /></el-icon>
+        {{ t('agents.title') }}
+      </h2>
+      <div class="header-actions">
+        <el-button type="primary" @click="createNewAgent">
+          <el-icon><Plus /></el-icon>
+          {{ t('agents.create') }}
+        </el-button>
+        <el-input
+          v-model="searchQuery"
+          :placeholder="t('agents.searchPlaceholder')"
+          clearable
+          class="search-input"
         >
-          <AgentIcon :emoji="agent.icon || '🤖'" size="medium" />
-          <div class="agent-item-info">
-            <span class="agent-item-name">{{ agent.name }}</span>
-            <el-tag v-if="agent.name === 'main'" size="small" type="success">
-              DEFAULT
-            </el-tag>
-          </div>
-          <el-switch
-            v-if="agent.name !== 'main'"
-            :model-value="agent.isEnabled !== false"
-            size="small"
-            @click.stop
-            @change="(value: boolean) => toggleAgentEnabled(agent.name, value)"
-          />
-        </div>
-      </el-scrollbar>
+          <template #prefix>
+            <el-icon><Search /></el-icon>
+          </template>
+        </el-input>
+      </div>
     </div>
 
-    <!-- Right Panel: Configuration Tabs -->
-    <div class="agents-main">
-      <div v-if="selectedAgent" class="config-panel">
-        <div class="panel-header">
-          <div class="header-left">
-            <AgentIcon :emoji="selectedAgent.icon || '🤖'" size="large" />
-            <div>
-              <h2 class="agent-title">{{ selectedAgent.name }}</h2>
-              <p class="agent-desc">{{ selectedAgent.describe }}</p>
+    <!-- Agents Grid -->
+    <div class="agents-content">
+      <div v-if="loading" class="loading-state">
+        <el-skeleton :count="6" animated />
+      </div>
+
+      <template v-else-if="paginatedAgents.length > 0">
+        <div class="agents-grid">
+          <div
+            v-for="agent in paginatedAgents"
+            :key="agent.name"
+            :class="['agent-card', { 'is-disabled': agent.isEnabled === false }]"
+          >
+            <div class="card-header">
+              <div class="agent-info">
+                <div class="agent-avatar">
+                  {{ agent.name.slice(0, 2) }}
+                </div>
+                <div class="agent-meta">
+                  <h4 :class="['agent-name', { 'line-through': agent.isEnabled === false }]">
+                    {{ agent.name }}
+                  </h4>
+                </div>
+              </div>
+              <el-switch
+                :model-value="agent.isEnabled !== false"
+                @change="(value: boolean) => toggleAgentEnabled(agent.name, value)"
+                @click.stop
+              />
+            </div>
+
+            <p class="agent-desc">{{ agent.describe }}</p>
+
+            <!-- Agent Stats -->
+            <div class="agent-stats">
+              <el-tag v-if="agent.skills && agent.skills.length > 0" size="small" type="primary">
+                {{ agent.skills.length }} {{ agent.skills.length === 1 ? 'Skill' : 'Skills' }}
+              </el-tag>
+              <el-tag v-if="agent.tools && agent.tools.length > 0" size="small" type="success">
+                {{ agent.tools.length }} {{ agent.tools.length === 1 ? 'Tool' : 'Tools' }}
+              </el-tag>
+              <el-tag v-if="agent.models && agent.models.length > 0" size="small" type="warning">
+                {{ agent.models.length }} {{ agent.models.length === 1 ? 'Model' : 'Models' }}
+              </el-tag>
+            </div>
+
+            <!-- Actions -->
+            <div class="card-actions">
+              <el-button size="small" @click="openEditPanel(agent)">
+                <el-icon><Edit /></el-icon>
+                {{ t('common.edit') }}
+              </el-button>
+              <el-button size="small" type="danger" @click="deleteAgent(agent)">
+                <el-icon><Delete /></el-icon>
+                {{ t('common.delete') }}
+              </el-button>
             </div>
           </div>
-          <div class="header-actions">
-            <el-button @click="editBasicInfo">
-              <el-icon><Edit /></el-icon>
-              {{ t('common.edit') }}
-            </el-button>
+        </div>
+
+        <!-- Pagination -->
+        <div v-if="totalPages > 1" class="pagination-area">
+          <el-pagination
+            v-model:current-page="currentPage"
+            :page-size="pageSize"
+            :total="filteredAgents.length"
+            layout="prev, pager, next, total"
+            background
+          />
+        </div>
+      </template>
+
+      <div v-else class="empty-state">
+        <el-empty :description="t('agents.noData')" />
+      </div>
+    </div>
+
+    <!-- Slide-out Edit Panel -->
+    <el-drawer
+      v-model="editPanelOpen"
+      :title="editingAgent?.name"
+      :size="drawerSize"
+      :before-close="closeEditPanel"
+      direction="rtl"
+    >
+      <template #header>
+        <div class="drawer-header">
+          <div class="drawer-header-info">
+            <div class="agent-avatar">
+              {{ editingAgent?.name.slice(0, 2) }}
+            </div>
+            <div>
+              <h3 class="drawer-title">{{ editingAgent?.name }}</h3>
+              <p class="drawer-desc">{{ editingAgent?.describe }}</p>
+            </div>
+          </div>
+          <div class="drawer-header-actions">
             <el-button type="primary" @click="saveAgent" :loading="saving">
               <el-icon><Check /></el-icon>
               {{ t('common.save') }}
             </el-button>
-            <el-button
-              v-if="selectedAgent.name !== 'main'"
-              type="danger"
-              @click="deleteAgent"
-            >
-              <el-icon><Delete /></el-icon>
-              {{ t('common.delete') }}
-            </el-button>
           </div>
         </div>
+      </template>
 
-        <el-tabs v-model="activeTab" class="config-tabs">
+      <template v-if="editingAgent">
+        <el-tabs v-model="activeTab" class="edit-tabs">
           <!-- Tab 1: Role Configuration -->
           <el-tab-pane :label="t('agents.role_config')" name="role">
             <div class="tab-content">
               <MarkdownEditor
-                v-model="agentForm.systemPrompt"
+                v-model="editForm.systemPrompt"
                 :placeholder="t('agents.role_placeholder')"
               />
             </div>
@@ -88,34 +145,54 @@
           <el-tab-pane :label="t('agents.skills_config')" name="skills">
             <div class="tab-content">
               <div class="tab-control-section">
-                <el-alert
-                  type="info"
-                  :closable="false"
-                  show-icon
-                >
+                <el-alert type="info" :closable="false" show-icon>
                   <div class="control-row">
                     <div class="control-info">
                       <span class="control-label">{{ t('agents.allow_all_skills') }}</span>
                       <span class="control-desc">{{ t('agents.allow_all_skills_desc') }}</span>
                     </div>
-                    <el-switch
-                      v-model="agentForm.allowAllSkills"
-                    />
+                    <el-switch v-model="editForm.allowAllSkills" />
                   </div>
                 </el-alert>
               </div>
-              <el-skeleton :loading="loadingSkills" animated :count="6">
+
+              <!-- 技能搜索 -->
+              <el-input
+                v-model="skillsSearch"
+                :placeholder="t('common.search')"
+                clearable
+                class="tab-search"
+              >
+                <template #prefix>
+                  <el-icon><Search /></el-icon>
+                </template>
+              </el-input>
+
+              <el-skeleton :loading="loadingResources" animated :count="6">
                 <template #default>
                   <div class="config-grid">
                     <ConfigCard
-                      v-for="skill in availableSkills"
+                      v-for="skill in paginatedSkills"
                       :key="skill.name"
                       :title="skill.name"
                       :description="skill.describe"
                       :icon="MagicStick"
                       v-model="skillsMap[skill.name]"
-                      :disabled="agentForm.allowAllSkills"
+                      :disabled="editForm.allowAllSkills"
                       @update:model-value="toggleSkill(skill.name, $event)"
+                    />
+                  </div>
+                  <div v-if="paginatedSkills.length === 0" class="empty-tab">
+                    {{ t('common.no_data') }}
+                  </div>
+                  <!-- 分页 -->
+                  <div v-if="skillsTotalPages > 1" class="tab-pagination">
+                    <el-pagination
+                      v-model:current-page="skillsPage"
+                      :page-size="editPanelPageSize"
+                      :total="filteredSkills.length"
+                      layout="prev, pager, next"
+                      size="small"
                     />
                   </div>
                 </template>
@@ -127,34 +204,54 @@
           <el-tab-pane :label="t('agents.tools_config')" name="tools">
             <div class="tab-content">
               <div class="tab-control-section">
-                <el-alert
-                  type="info"
-                  :closable="false"
-                  show-icon
-                >
+                <el-alert type="info" :closable="false" show-icon>
                   <div class="control-row">
                     <div class="control-info">
                       <span class="control-label">{{ t('agents.allow_all_tools') }}</span>
                       <span class="control-desc">{{ t('agents.allow_all_tools_desc') }}</span>
                     </div>
-                    <el-switch
-                      v-model="agentForm.allowAllTools"
-                    />
+                    <el-switch v-model="editForm.allowAllTools" />
                   </div>
                 </el-alert>
               </div>
-              <el-skeleton :loading="loadingTools" animated :count="6">
+
+              <!-- 工具搜索 -->
+              <el-input
+                v-model="toolsSearch"
+                :placeholder="t('common.search')"
+                clearable
+                class="tab-search"
+              >
+                <template #prefix>
+                  <el-icon><Search /></el-icon>
+                </template>
+              </el-input>
+
+              <el-skeleton :loading="loadingResources" animated :count="6">
                 <template #default>
                   <div class="config-grid">
                     <ConfigCard
-                      v-for="tool in availableTools"
+                      v-for="tool in paginatedTools"
                       :key="tool.name"
                       :title="tool.name"
                       :description="tool.describe"
                       :icon="Tools"
                       v-model="toolsMap[tool.name]"
-                      :disabled="agentForm.allowAllTools"
+                      :disabled="editForm.allowAllTools"
                       @update:model-value="toggleTool(tool.name, $event)"
+                    />
+                  </div>
+                  <div v-if="paginatedTools.length === 0" class="empty-tab">
+                    {{ t('common.no_data') }}
+                  </div>
+                  <!-- 分页 -->
+                  <div v-if="toolsTotalPages > 1" class="tab-pagination">
+                    <el-pagination
+                      v-model:current-page="toolsPage"
+                      :page-size="editPanelPageSize"
+                      :total="filteredTools.length"
+                      layout="prev, pager, next"
+                      size="small"
                     />
                   </div>
                 </template>
@@ -165,17 +262,30 @@
           <!-- Tab 4: Models Configuration -->
           <el-tab-pane :label="t('agents.models_config')" name="models">
             <div class="tab-content">
-              <el-skeleton :loading="loadingModels" animated :count="4">
+              <el-skeleton :loading="loadingResources" animated :count="4">
                 <template #default>
                   <div class="config-grid">
                     <ConfigCard
-                      v-for="model in configuredModels"
+                      v-for="model in paginatedModels"
                       :key="model.id"
                       :title="model.id"
                       :description="`${t('models.temperature')}: ${model.temperature}`"
                       :icon="Connection"
                       v-model="modelsMap[model.id]"
                       @update:model-value="toggleModel(model.id, $event)"
+                    />
+                  </div>
+                  <div v-if="paginatedModels.length === 0" class="empty-tab">
+                    {{ t('common.no_data') }}
+                  </div>
+                  <!-- 分页 -->
+                  <div v-if="modelsTotalPages > 1" class="tab-pagination">
+                    <el-pagination
+                      v-model:current-page="modelsPage"
+                      :page-size="editPanelPageSize"
+                      :total="configuredModels.length"
+                      layout="prev, pager, next"
+                      size="small"
                     />
                   </div>
                 </template>
@@ -187,32 +297,39 @@
           <el-tab-pane :label="t('agents.sub_agents_config')" name="subAgents">
             <div class="tab-content">
               <div class="tab-control-section">
-                <el-alert
-                  type="info"
-                  :closable="false"
-                  show-icon
-                >
+                <el-alert type="info" :closable="false" show-icon>
                   <div class="control-row">
                     <div class="control-info">
                       <span class="control-label">{{ t('agents.allow_all_agents') }}</span>
                       <span class="control-desc">{{ t('agents.allow_all_agents_desc') }}</span>
                     </div>
-                    <el-switch
-                      v-model="agentForm.allowAllAgents"
-                    />
+                    <el-switch v-model="editForm.allowAllAgents" />
                   </div>
                 </el-alert>
               </div>
               <div class="config-grid">
                 <ConfigCard
-                  v-for="agent in availableSubAgents"
+                  v-for="agent in paginatedSubAgents"
                   :key="agent.name"
                   :title="agent.name"
                   :description="agent.describe"
                   :icon="Connection"
                   v-model="subAgentsMap[agent.name]"
-                  :disabled="agentForm.allowAllAgents"
+                  :disabled="editForm.allowAllAgents"
                   @update:model-value="toggleSubAgent(agent.name, $event)"
+                />
+              </div>
+              <div v-if="paginatedSubAgents.length === 0" class="empty-tab">
+                {{ t('agents.no_sub_agents') }}
+              </div>
+              <!-- 分页 -->
+              <div v-if="subAgentsTotalPages > 1" class="tab-pagination">
+                <el-pagination
+                  v-model:current-page="subAgentsPage"
+                  :page-size="editPanelPageSize"
+                  :total="availableSubAgents.length"
+                  layout="prev, pager, next"
+                  size="small"
                 />
               </div>
             </div>
@@ -222,20 +339,18 @@
           <el-tab-pane :label="t('agents.knowledge_config')" name="knowledge">
             <div class="tab-content">
               <!-- 搜索框 -->
-              <div class="knowledge-search">
-                <el-input
-                  v-model="knowledgeSearch"
-                  placeholder="搜索知识库（名称、标签、描述）"
-                  clearable
-                  class="search-input"
-                >
-                  <template #prefix>
-                    <el-icon><Search /></el-icon>
-                  </template>
-                </el-input>
-              </div>
+              <el-input
+                v-model="knowledgeSearch"
+                placeholder="搜索知识库（名称、标签、描述）"
+                clearable
+                class="tab-search"
+              >
+                <template #prefix>
+                  <el-icon><Search /></el-icon>
+                </template>
+              </el-input>
 
-              <el-skeleton :loading="loadingKnowledge" animated :count="6">
+              <el-skeleton :loading="loadingResources" animated :count="6">
                 <template #default>
                   <!-- 知识库列表 -->
                   <div v-if="paginatedKnowledge.length > 0" class="config-grid">
@@ -248,7 +363,7 @@
                       v-model="knowledgeMap[knowledge.id!]"
                       @update:model-value="toggleKnowledge(knowledge.id!, $event)"
                     >
-                      <!-- 标签插槽 - 显示在卡片内部 -->
+                      <!-- 标签插槽 -->
                       <template #tags v-if="knowledge.tags && knowledge.tags.length > 0">
                         <el-tag
                           v-for="tag in knowledge.tags"
@@ -262,18 +377,18 @@
                       </template>
                     </ConfigCard>
                   </div>
-                  <div v-else class="empty-state">
-                    <el-empty description="没有找到知识库" />
+                  <div v-else class="empty-tab">
+                    没有找到知识库
                   </div>
 
                   <!-- 分页 -->
-                  <div v-if="filteredKnowledge.length > knowledgePageSize" class="pagination-area">
+                  <div v-if="knowledgeTotalPages > 1" class="tab-pagination">
                     <el-pagination
                       v-model:current-page="knowledgePage"
                       :page-size="knowledgePageSize"
                       :total="filteredKnowledge.length"
                       layout="prev, pager, next, total"
-                      background
+                      size="small"
                     />
                   </div>
                 </template>
@@ -286,143 +401,143 @@
             <div class="tab-content overview-content">
               <el-descriptions :column="1" border>
                 <el-descriptions-item :label="t('agents.name')">
-                  {{ selectedAgent.name }}
+                  {{ editingAgent.name }}
                 </el-descriptions-item>
                 <el-descriptions-item :label="t('agents.describe')">
-                  {{ selectedAgent.describe }}
-                </el-descriptions-item>
-                <el-descriptions-item :label="t('agents.icon')">
-                  <AgentIcon :emoji="selectedAgent.icon || '🤖'" size="small" />
-                  {{ selectedAgent.icon || '🤖' }}
+                  {{ editingAgent.describe }}
                 </el-descriptions-item>
                 <el-descriptions-item :label="t('agents.role_config')">
                   <div class="overview-preview">
-                    {{ selectedAgent.systemPrompt || t('agents.no_role') }}
+                    {{ editingAgent.systemPrompt || t('agents.no_role') }}
                   </div>
                 </el-descriptions-item>
                 <el-descriptions-item :label="t('agents.skills_config')">
-                  <el-tag
-                    v-for="skill in agentForm.skills"
-                    :key="skill"
-                    size="small"
-                    style="margin-right: 8px; margin-bottom: 4px;"
-                  >
-                    {{ skill }}
-                  </el-tag>
-                  <span v-if="!agentForm.skills || agentForm.skills.length === 0">
-                    {{ t('agents.no_skills') }}
-                  </span>
+                  <div class="overview-tags">
+                    <el-tag
+                      v-for="skill in editForm.skills"
+                      :key="skill"
+                      size="small"
+                    >
+                      {{ skill }}
+                    </el-tag>
+                    <span v-if="!editForm.skills || editForm.skills.length === 0" class="empty-text">
+                      {{ t('agents.no_skills') }}
+                    </span>
+                  </div>
                 </el-descriptions-item>
                 <el-descriptions-item :label="t('agents.tools_config')">
-                  <el-tag
-                    v-for="tool in agentForm.tools"
-                    :key="tool"
-                    size="small"
-                    type="success"
-                    style="margin-right: 8px; margin-bottom: 4px;"
-                  >
-                    {{ tool }}
-                  </el-tag>
-                  <span v-if="!agentForm.tools || agentForm.tools.length === 0">
-                    {{ t('agents.no_tools') }}
-                  </span>
+                  <div class="overview-tags">
+                    <el-tag
+                      v-for="tool in editForm.tools"
+                      :key="tool"
+                      size="small"
+                      type="success"
+                    >
+                      {{ tool }}
+                    </el-tag>
+                    <span v-if="!editForm.tools || editForm.tools.length === 0" class="empty-text">
+                      {{ t('agents.no_tools') }}
+                    </span>
+                  </div>
                 </el-descriptions-item>
                 <el-descriptions-item :label="t('agents.models_config')">
-                  <el-tag
-                    v-for="model in agentForm.models"
-                    :key="model"
-                    size="small"
-                    type="warning"
-                    style="margin-right: 8px; margin-bottom: 4px;"
-                  >
-                    {{ model }}
-                  </el-tag>
-                  <span v-if="!agentForm.models || agentForm.models.length === 0">
-                    {{ t('agents.no_models') }}
-                  </span>
+                  <div class="overview-tags">
+                    <el-tag
+                      v-for="model in editForm.models"
+                      :key="model"
+                      size="small"
+                      type="warning"
+                    >
+                      {{ model }}
+                    </el-tag>
+                    <span v-if="!editForm.models || editForm.models.length === 0" class="empty-text">
+                      {{ t('agents.no_models') }}
+                    </span>
+                  </div>
                 </el-descriptions-item>
                 <el-descriptions-item :label="t('agents.sub_agents_config')">
-                  <el-tag
-                    v-for="subAgent in agentForm.subAgents"
-                    :key="subAgent"
-                    size="small"
-                    type="info"
-                    style="margin-right: 8px; margin-bottom: 4px;"
-                  >
-                    {{ subAgent }}
-                  </el-tag>
-                  <span v-if="!agentForm.subAgents || agentForm.subAgents.length === 0">
-                    {{ t('agents.no_sub_agents') }}
-                  </span>
+                  <div class="overview-tags">
+                    <el-tag
+                      v-for="subAgent in editForm.subAgents"
+                      :key="subAgent"
+                      size="small"
+                      type="info"
+                    >
+                      {{ subAgent }}
+                    </el-tag>
+                    <span v-if="!editForm.subAgents || editForm.subAgents.length === 0" class="empty-text">
+                      {{ t('agents.no_sub_agents') }}
+                    </span>
+                  </div>
                 </el-descriptions-item>
                 <el-descriptions-item :label="t('agents.knowledge_config')">
-                  <el-tag
-                    v-for="knowledgeId in agentForm.knowledgeIds"
-                    :key="knowledgeId"
-                    size="small"
-                    type="warning"
-                    style="margin-right: 8px; margin-bottom: 4px;"
-                  >
-                    {{ availableKnowledge.find(k => k.id === knowledgeId)?.name || knowledgeId }}
-                  </el-tag>
-                  <span v-if="!agentForm.knowledgeIds || agentForm.knowledgeIds.length === 0">
-                    {{ t('agents.no_knowledge') }}
-                  </span>
+                  <div class="overview-tags">
+                    <el-tag
+                      v-for="knowledgeId in editForm.knowledgeIds"
+                      :key="knowledgeId"
+                      size="small"
+                      type="warning"
+                    >
+                      {{ availableKnowledge.find(k => k.id === knowledgeId)?.name || knowledgeId }}
+                    </el-tag>
+                    <span v-if="!editForm.knowledgeIds || editForm.knowledgeIds.length === 0" class="empty-text">
+                      {{ t('agents.no_knowledge') }}
+                    </span>
+                  </div>
                 </el-descriptions-item>
               </el-descriptions>
             </div>
           </el-tab-pane>
         </el-tabs>
-      </div>
+      </template>
+    </el-drawer>
 
-      <el-empty v-else :description="t('agents.select_agent')" />
-    </div>
-
-    <!-- Basic Info Edit Dialog -->
+    <!-- Create Agent Dialog -->
     <el-dialog
-      v-model="basicInfoDialogVisible"
-      :title="isCreating ? t('agents.create') : t('agents.edit_basic')"
+      v-model="createDialogVisible"
+      :title="t('agents.create')"
       width="500px"
       :close-on-click-modal="false"
     >
-      <el-form :model="basicInfoForm" label-width="100px">
+      <el-form :model="createForm" label-width="100px">
         <el-form-item :label="t('agents.name')">
           <el-input
-            v-model="basicInfoForm.name"
-            :disabled="!isCreating"
+            v-model="createForm.name"
             :placeholder="t('agents.name_placeholder')"
           />
-        </el-form-item>
-        <el-form-item :label="t('agents.icon')">
-          <div style="display: flex; gap: 12px; align-items: center;">
-            <el-input
-              v-model="basicInfoForm.icon"
-              :placeholder="t('agents.icon_placeholder')"
-              style="flex: 1;"
-            />
-            <AgentIcon :emoji="basicInfoForm.icon || '🤖'" size="medium" />
-          </div>
+          <p class="form-hint">智能体的唯一标识符</p>
         </el-form-item>
         <el-form-item :label="t('agents.describe')">
           <el-input
-            v-model="basicInfoForm.describe"
+            v-model="createForm.describe"
             type="textarea"
             :rows="3"
             :placeholder="t('agents.describe_placeholder')"
           />
+          <p class="form-hint">描述这个智能体的功能</p>
         </el-form-item>
       </el-form>
 
+      <div class="create-note">
+        <el-alert type="info" :closable="false" show-icon>
+          创建智能体后，你可以在编辑面板中配置其系统提示词、技能、工具等设置。
+        </el-alert>
+      </div>
+
       <template #footer>
-        <el-button @click="basicInfoDialogVisible = false">
+        <el-button @click="createDialogVisible = false">
           {{ t('common.cancel') }}
         </el-button>
-        <el-button type="primary" @click="saveBasicInfo" :loading="saving">
-          {{ t('common.save') }}
+        <el-button
+          type="primary"
+          @click="createAgent"
+          :loading="creating"
+          :disabled="!createForm.name.trim() || !createForm.describe.trim()"
+        >
+          {{ t('common.create') }}
         </el-button>
       </template>
     </el-dialog>
-
   </div>
 </template>
 
@@ -431,7 +546,7 @@ import { ref, onMounted, computed, watch, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Reading, Search
+  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Reading, Search, Avatar
 } from '@element-plus/icons-vue';
 import { agentsApi } from '../../api/index.js';
 import { skillsApi } from '../../api/index.js';
@@ -439,7 +554,6 @@ import { toolsApi } from '../../api/index.js';
 import { configApi } from '../../api/index.js';
 import { knowledgeApi } from '../../api/index.js';
 import type { IAgent, ISkill, ITools, UseModelContext, IKnowledgeMate } from '@xyxandwxx/common';
-import AgentIcon from '../../components/AgentIcon.vue';
 import ConfigCard from '../../components/ConfigCard.vue';
 import MarkdownEditor from '../../components/MarkdownEditor.vue';
 
@@ -447,29 +561,29 @@ const Tools = ToolsIcon;
 
 const { t } = useI18n();
 
+// ===== 列表状态 =====
 const agents = ref<IAgent[]>([]);
-const selectedAgent = ref<IAgent | null>(null);
+const loading = ref(true);
+const searchQuery = ref('');
+const currentPage = ref(1);
+const pageSize = 12;
+
+// ===== 编辑面板状态 =====
+const editPanelOpen = ref(false);
+const editingAgent = ref<IAgent | null>(null);
 const activeTab = ref('role');
-const basicInfoDialogVisible = ref(false);
-const isCreating = ref(false);
 const saving = ref(false);
 
-const availableSkills = ref<ISkill[]>([]);
-const availableTools = ref<ITools[]>([]);
-const configuredModels = ref<UseModelContext[]>([]);
-const availableKnowledge = ref<IKnowledgeMate[]>([]);
+// ===== 创建智能体状态 =====
+const createDialogVisible = ref(false);
+const creating = ref(false);
+const createForm = ref({
+  name: '',
+  describe: ''
+});
 
-const loadingSkills = ref(false);
-const loadingTools = ref(false);
-const loadingModels = ref(false);
-const loadingKnowledge = ref(false);
-
-// 知识库搜索和分页
-const knowledgeSearch = ref('');
-const knowledgePage = ref(1);
-const knowledgePageSize = ref(12);
-
-const agentForm = reactive({
+// ===== 编辑表单 =====
+const editForm = reactive({
   systemPrompt: '',
   skills: [] as string[],
   tools: [] as string[],
@@ -481,44 +595,73 @@ const agentForm = reactive({
   allowAllSkills: true
 });
 
-const basicInfoForm = ref({
-  name: '',
-  icon: '',
-  describe: ''
-});
+// ===== 可用资源 =====
+const availableSkills = ref<ISkill[]>([]);
+const availableTools = ref<ITools[]>([]);
+const configuredModels = ref<UseModelContext[]>([]);
+const availableKnowledge = ref<IKnowledgeMate[]>([]);
+const loadingResources = ref(false);
 
-const skillsMap = reactive<Record<string, boolean>>({});
-const toolsMap = reactive<Record<string, boolean>>({});
-const modelsMap = reactive<Record<string, boolean>>({});
-const subAgentsMap = reactive<Record<string, boolean>>({});
-const knowledgeMap = reactive<Record<string, boolean>>({});
+// 搜索
+const skillsSearch = ref('');
+const toolsSearch = ref('');
+const knowledgeSearch = ref('');
+
+// 分页
+const skillsPage = ref(1);
+const toolsPage = ref(1);
+const modelsPage = ref(1);
+const subAgentsPage = ref(1);
+const knowledgePage = ref(1);
+const editPanelPageSize = 6;
+const knowledgePageSize = 12;
+
+// 桌面端抽屉宽度
+const drawerSize = computed(() => {
+  return 'min(75vw, 1250px)';
+});
 
 onMounted(async () => {
   await loadAgents();
-  await loadAllResources();
 });
 
+// ===== 列表计算 =====
+const filteredAgents = computed(() => {
+  if (!searchQuery.value.trim()) return agents.value;
+  const query = searchQuery.value.toLowerCase();
+  return agents.value.filter(
+    agent =>
+      agent.name.toLowerCase().includes(query) ||
+      (agent.describe && agent.describe.toLowerCase().includes(query))
+  );
+});
+
+const paginatedAgents = computed(() => {
+  const start = (currentPage.value - 1) * pageSize;
+  return filteredAgents.value.slice(start, start + pageSize);
+});
+
+const totalPages = computed(() => Math.ceil(filteredAgents.value.length / pageSize));
+
+// ===== 资源加载 =====
 const loadAgents = async () => {
   try {
-    const agentsRes = await agentsApi.getAll();
-
-    if (agentsRes.success && agentsRes.data) {
-      agents.value = agentsRes.data;
-      if (agents.value.length > 0 && !selectedAgent.value) {
-        selectAgent(agents.value[0]);
-      }
+    loading.value = true;
+    const res = await agentsApi.getAll();
+    if (res.success && res.data) {
+      agents.value = res.data;
     }
   } catch (error) {
     console.error('Failed to load agents:', error);
     ElMessage.error(t('common.error'));
+  } finally {
+    loading.value = false;
   }
 };
 
 const loadAllResources = async () => {
-  loadingSkills.value = true;
-  loadingTools.value = true;
-  loadingModels.value = true;
-  loadingKnowledge.value = true;
+  if (loadingResources.value) return;
+  loadingResources.value = true;
 
   try {
     const [skillsRes, toolsRes, configRes, knowledgeRes] = await Promise.all([
@@ -531,237 +674,235 @@ const loadAllResources = async () => {
     if (skillsRes.success && skillsRes.data) {
       availableSkills.value = skillsRes.data;
     }
-
     if (toolsRes.success && toolsRes.data) {
       availableTools.value = toolsRes.data;
     }
-
     if (configRes.success && configRes.data?.useModelContext) {
       configuredModels.value = configRes.data.useModelContext;
     }
-
     if (knowledgeRes.success && knowledgeRes.data) {
       availableKnowledge.value = knowledgeRes.data;
     }
   } catch (error) {
     console.error('Failed to load resources:', error);
   } finally {
-    loadingSkills.value = false;
-    loadingTools.value = false;
-    loadingModels.value = false;
-    loadingKnowledge.value = false;
+    loadingResources.value = false;
   }
 };
 
-const selectAgent = (agent: IAgent) => {
-  selectedAgent.value = agent;
-  agentForm.systemPrompt = agent.systemPrompt || '';
-  agentForm.skills = [...(agent.skills || [])];
-  agentForm.tools = [...(agent.tools || [])];
-  agentForm.models = [...(agent.models || [])];
-  agentForm.subAgents = [...(agent.subAgents || [])];
-  agentForm.knowledgeIds = [...(agent.knowledgeIds || [])];
-  agentForm.allowAllAgents = agent.allowAllAgents ?? false;
-  agentForm.allowAllTools = agent.allowAllTools ?? true;
-  agentForm.allowAllSkills = agent.allowAllSkills ?? true;
+// ===== 编辑面板操作 =====
+const openEditPanel = async (agent: IAgent) => {
+  editingAgent.value = agent;
+  editForm.systemPrompt = agent.systemPrompt || '';
+  editForm.skills = [...(agent.skills || [])];
+  editForm.tools = [...(agent.tools || [])];
+  editForm.models = [...(agent.models || [])];
+  editForm.subAgents = [...(agent.subAgents || [])];
+  editForm.knowledgeIds = [...(agent.knowledgeIds || [])];
+  editForm.allowAllAgents = agent.allowAllAgents ?? false;
+  editForm.allowAllTools = agent.allowAllTools ?? true;
+  editForm.allowAllSkills = agent.allowAllSkills ?? true;
 
-  // 更新映射
+  // 重置搜索和分页
+  skillsSearch.value = '';
+  toolsSearch.value = '';
+  knowledgeSearch.value = '';
+  skillsPage.value = 1;
+  toolsPage.value = 1;
+  modelsPage.value = 1;
+  subAgentsPage.value = 1;
+  knowledgePage.value = 1;
+
+  activeTab.value = 'role';
+  await loadAllResources();
   updateMaps();
+  editPanelOpen.value = true;
+};
+
+const closeEditPanel = () => {
+  editPanelOpen.value = false;
+  setTimeout(() => {
+    editingAgent.value = null;
+  }, 300);
 };
 
 const updateMaps = () => {
   // Skills map
   availableSkills.value.forEach(skill => {
-    skillsMap[skill.name] = agentForm.skills.includes(skill.name);
+    skillsMap[skill.name] = editForm.skills.includes(skill.name);
   });
-
   // Tools map
   availableTools.value.forEach(tool => {
-    toolsMap[tool.name] = agentForm.tools.includes(tool.name);
+    toolsMap[tool.name] = editForm.tools.includes(tool.name);
   });
-
   // Models map
   configuredModels.value.forEach(model => {
-    modelsMap[model.id] = agentForm.models.includes(model.id);
+    modelsMap[model.id] = editForm.models.includes(model.id);
   });
-
   // Sub-agents map
   availableSubAgents.value.forEach(agent => {
-    subAgentsMap[agent.name] = agentForm.subAgents.includes(agent.name);
+    subAgentsMap[agent.name] = editForm.subAgents.includes(agent.name);
   });
-
   // Knowledge map
   availableKnowledge.value.forEach(knowledge => {
-    knowledgeMap[knowledge.id!] = agentForm.knowledgeIds.includes(knowledge.id!);
+    knowledgeMap[knowledge.id!] = editForm.knowledgeIds.includes(knowledge.id!);
   });
 };
 
+// ===== 表单操作 =====
+const skillsMap = reactive<Record<string, boolean>>({});
+const toolsMap = reactive<Record<string, boolean>>({});
+const modelsMap = reactive<Record<string, boolean>>({});
+const subAgentsMap = reactive<Record<string, boolean>>({});
+const knowledgeMap = reactive<Record<string, boolean>>({});
+
 const toggleSkill = (skillName: string, enabled: boolean) => {
-  if (enabled && !agentForm.skills.includes(skillName)) {
-    agentForm.skills.push(skillName);
+  if (enabled && !editForm.skills.includes(skillName)) {
+    editForm.skills.push(skillName);
   } else if (!enabled) {
-    const index = agentForm.skills.indexOf(skillName);
-    if (index > -1) agentForm.skills.splice(index, 1);
+    const index = editForm.skills.indexOf(skillName);
+    if (index > -1) editForm.skills.splice(index, 1);
   }
 };
 
 const toggleTool = (toolName: string, enabled: boolean) => {
-  if (enabled && !agentForm.tools.includes(toolName)) {
-    agentForm.tools.push(toolName);
+  if (enabled && !editForm.tools.includes(toolName)) {
+    editForm.tools.push(toolName);
   } else if (!enabled) {
-    const index = agentForm.tools.indexOf(toolName);
-    if (index > -1) agentForm.tools.splice(index, 1);
+    const index = editForm.tools.indexOf(toolName);
+    if (index > -1) editForm.tools.splice(index, 1);
   }
 };
 
 const toggleModel = (modelId: string, enabled: boolean) => {
-  if (enabled && !agentForm.models.includes(modelId)) {
-    agentForm.models.push(modelId);
+  if (enabled && !editForm.models.includes(modelId)) {
+    editForm.models.push(modelId);
   } else if (!enabled) {
-    const index = agentForm.models.indexOf(modelId);
-    if (index > -1) agentForm.models.splice(index, 1);
+    const index = editForm.models.indexOf(modelId);
+    if (index > -1) editForm.models.splice(index, 1);
   }
 };
 
 const toggleSubAgent = (agentName: string, enabled: boolean) => {
-  if (enabled && !agentForm.subAgents.includes(agentName)) {
-    agentForm.subAgents.push(agentName);
+  if (enabled && !editForm.subAgents.includes(agentName)) {
+    editForm.subAgents.push(agentName);
   } else if (!enabled) {
-    const index = agentForm.subAgents.indexOf(agentName);
-    if (index > -1) agentForm.subAgents.splice(index, 1);
+    const index = editForm.subAgents.indexOf(agentName);
+    if (index > -1) editForm.subAgents.splice(index, 1);
   }
 };
 
 const toggleKnowledge = (knowledgeId: string, enabled: boolean) => {
-  if (enabled && !agentForm.knowledgeIds.includes(knowledgeId)) {
-    agentForm.knowledgeIds.push(knowledgeId);
+  if (enabled && !editForm.knowledgeIds.includes(knowledgeId)) {
+    editForm.knowledgeIds.push(knowledgeId);
   } else if (!enabled) {
-    const index = agentForm.knowledgeIds.indexOf(knowledgeId);
-    if (index > -1) agentForm.knowledgeIds.splice(index, 1);
+    const index = editForm.knowledgeIds.indexOf(knowledgeId);
+    if (index > -1) editForm.knowledgeIds.splice(index, 1);
   }
 };
 
-// 计算可用的子智能体（排除当前智能体）
+// ===== 计算可选项 =====
 const availableSubAgents = computed(() => {
-  if (!selectedAgent.value) return [];
-  return agents.value.filter(agent => agent.name !== selectedAgent.value?.name);
+  if (!editingAgent.value) return [];
+  return agents.value.filter(a => a.name !== editingAgent.value?.name);
 });
 
-// 过滤知识库（根据搜索词）
-const filteredKnowledge = computed(() => {
-  if (!knowledgeSearch.value) {
-    return availableKnowledge.value;
+// ===== 过滤和分页 =====
+const filteredSkills = computed(() => {
+  let result = availableSkills.value;
+  if (skillsSearch.value.trim()) {
+    const query = skillsSearch.value.toLowerCase();
+    result = availableSkills.value.filter(s => {
+      if (s.name.toLowerCase().includes(query)) return true;
+      if (s.describe?.toLowerCase().includes(query)) return true;
+      return false;
+    });
   }
+  return [...result].sort((a, b) => {
+    const aSelected = editForm.skills.includes(a.name) ? 1 : 0;
+    const bSelected = editForm.skills.includes(b.name) ? 1 : 0;
+    return bSelected - aSelected;
+  });
+});
 
-  const searchLower = knowledgeSearch.value.toLowerCase();
+const filteredTools = computed(() => {
+  let result = availableTools.value;
+  if (toolsSearch.value.trim()) {
+    const query = toolsSearch.value.toLowerCase();
+    result = availableTools.value.filter(tool => {
+      if (tool.name.toLowerCase().includes(query)) return true;
+      if (tool.describe?.toLowerCase().includes(query)) return true;
+      return false;
+    });
+  }
+  return [...result].sort((a, b) => {
+    const aSelected = editForm.tools.includes(a.name) ? 1 : 0;
+    const bSelected = editForm.tools.includes(b.name) ? 1 : 0;
+    return bSelected - aSelected;
+  });
+});
+
+const filteredKnowledge = computed(() => {
+  if (!knowledgeSearch.value.trim()) return availableKnowledge.value;
+  const query = knowledgeSearch.value.toLowerCase();
   return availableKnowledge.value.filter(k => {
-    // 搜索名称
-    if (k.name.toLowerCase().includes(searchLower)) return true;
-    // 搜索描述
-    if (k.description?.toLowerCase().includes(searchLower)) return true;
-    // 搜索标签
-    if (k.tags?.some(tag => tag.toLowerCase().includes(searchLower))) return true;
+    if (k.name.toLowerCase().includes(query)) return true;
+    if (k.description?.toLowerCase().includes(query)) return true;
+    if (k.tags?.some(tag => tag.toLowerCase().includes(query))) return true;
     return false;
   });
 });
 
-// 分页后的知识库
-const paginatedKnowledge = computed(() => {
-  const start = (knowledgePage.value - 1) * knowledgePageSize.value;
-  const end = start + knowledgePageSize.value;
-  return filteredKnowledge.value.slice(start, end);
+const paginatedSkills = computed(() => {
+  const start = (skillsPage.value - 1) * editPanelPageSize;
+  return filteredSkills.value.slice(start, start + editPanelPageSize);
 });
 
-const createNewAgent = () => {
-  isCreating.value = true;
-  basicInfoForm.value = {
-    name: '',
-    icon: '🤖',
-    describe: ''
-  };
-  basicInfoDialogVisible.value = true;
-};
+const paginatedTools = computed(() => {
+  const start = (toolsPage.value - 1) * editPanelPageSize;
+  return filteredTools.value.slice(start, start + editPanelPageSize);
+});
 
-const editBasicInfo = () => {
-  if (!selectedAgent.value) return;
-  isCreating.value = false;
-  basicInfoForm.value = {
-    name: selectedAgent.value.name,
-    icon: selectedAgent.value.icon || '',
-    describe: selectedAgent.value.describe
-  };
-  basicInfoDialogVisible.value = true;
-};
+const paginatedModels = computed(() => {
+  const start = (modelsPage.value - 1) * editPanelPageSize;
+  return configuredModels.value.slice(start, start + editPanelPageSize);
+});
 
-const saveBasicInfo = async () => {
-  if (!basicInfoForm.value.name.trim()) {
-    ElMessage.warning(t('agents.name_required'));
-    return;
-  }
+const paginatedSubAgents = computed(() => {
+  const start = (subAgentsPage.value - 1) * editPanelPageSize;
+  return availableSubAgents.value.slice(start, start + editPanelPageSize);
+});
 
-  saving.value = true;
-  try {
-    if (isCreating.value) {
-      const newAgent: IAgent = {
-        name: basicInfoForm.value.name,
-        describe: basicInfoForm.value.describe || basicInfoForm.value.name,
-        icon: basicInfoForm.value.icon,
-        systemPrompt: `你是 ${basicInfoForm.value.name}，一个专业的 AI 助手。`,
-        skills: [],
-        tools: [],
-        models: [],
-      };
+const paginatedKnowledge = computed(() => {
+  const start = (knowledgePage.value - 1) * knowledgePageSize;
+  return filteredKnowledge.value.slice(start, start + knowledgePageSize);
+});
 
-      const res = await agentsApi.create(newAgent);
-      if (res.success) {
-        ElMessage.success(t('common.create_success'));
-        basicInfoDialogVisible.value = false;
-        await loadAgents();
-        if (res.data) {
-          selectAgent(res.data);
-          updateMaps();
-        }
-      }
-    } else {
-      if (!selectedAgent.value) return;
+const skillsTotalPages = computed(() => Math.ceil(filteredSkills.value.length / editPanelPageSize));
+const toolsTotalPages = computed(() => Math.ceil(filteredTools.value.length / editPanelPageSize));
+const modelsTotalPages = computed(() => Math.ceil(configuredModels.value.length / editPanelPageSize));
+const subAgentsTotalPages = computed(() => Math.ceil(availableSubAgents.value.length / editPanelPageSize));
+const knowledgeTotalPages = computed(() => Math.ceil(filteredKnowledge.value.length / knowledgePageSize));
 
-      const res = await agentsApi.update(selectedAgent.value.name, {
-        describe: basicInfoForm.value.describe,
-        icon: basicInfoForm.value.icon
-      });
-
-      if (res.success) {
-        ElMessage.success(t('common.save_success'));
-        basicInfoDialogVisible.value = false;
-        await loadAgents();
-      }
-    }
-  } catch (error) {
-    console.error('Failed to save basic info:', error);
-    ElMessage.error(t('common.error'));
-  } finally {
-    saving.value = false;
-  }
-};
-
+// ===== 保存操作 =====
 const saveAgent = async () => {
-  if (!selectedAgent.value) return;
+  if (!editingAgent.value) return;
 
   saving.value = true;
   try {
     const updateData = {
-      systemPrompt: agentForm.systemPrompt,
-      skills: agentForm.skills,
-      tools: agentForm.tools,
-      models: agentForm.models,
-      subAgents: agentForm.subAgents,
-      knowledgeIds: agentForm.knowledgeIds,
-      allowAllAgents: agentForm.allowAllAgents,
-      allowAllTools: agentForm.allowAllTools,
-      allowAllSkills: agentForm.allowAllSkills
+      systemPrompt: editForm.systemPrompt,
+      skills: editForm.skills,
+      tools: editForm.tools,
+      models: editForm.models,
+      subAgents: editForm.subAgents,
+      knowledgeIds: editForm.knowledgeIds,
+      allowAllAgents: editForm.allowAllAgents,
+      allowAllTools: editForm.allowAllTools,
+      allowAllSkills: editForm.allowAllSkills
     };
 
-    const res = await agentsApi.update(selectedAgent.value.name, updateData);
+    const res = await agentsApi.update(editingAgent.value.name, updateData);
     if (res.success) {
       ElMessage.success(t('common.save_success'));
       await loadAgents();
@@ -776,12 +917,62 @@ const saveAgent = async () => {
   }
 };
 
-const deleteAgent = async () => {
-  if (!selectedAgent.value || selectedAgent.value.name === 'main') return;
+// ===== 创建智能体 =====
+const createNewAgent = () => {
+  createForm.value = { name: '', describe: '' };
+  createDialogVisible.value = true;
+};
 
+const createAgent = async () => {
+  if (!createForm.value.name.trim()) {
+    ElMessage.warning(t('agents.name_required'));
+    return;
+  }
+  if (!createForm.value.describe.trim()) {
+    ElMessage.warning('请输入智能体描述');
+    return;
+  }
+
+  creating.value = true;
+  try {
+    const newAgent: IAgent = {
+      name: createForm.value.name.trim(),
+      describe: createForm.value.describe.trim(),
+      systemPrompt: `You are ${createForm.value.name.trim()}, ${createForm.value.describe.trim()}`,
+      tools: [],
+      skills: [],
+      models: [],
+      subAgents: [],
+      knowledgeIds: [],
+      allowAllAgents: false,
+      allowAllTools: true,
+      allowAllSkills: true,
+      isEnabled: true
+    };
+
+    const res = await agentsApi.create(newAgent);
+    if (res.success) {
+      ElMessage.success(t('common.create_success'));
+      createDialogVisible.value = false;
+      await loadAgents();
+      // 自动打开编辑面板
+      if (res.data) {
+        openEditPanel(res.data);
+      }
+    }
+  } catch (error) {
+    console.error('Failed to create agent:', error);
+    ElMessage.error(t('common.error'));
+  } finally {
+    creating.value = false;
+  }
+};
+
+// ===== 删除智能体 =====
+const deleteAgent = async (agent: IAgent) => {
   try {
     await ElMessageBox.confirm(
-      t('agents.delete_confirm', { name: selectedAgent.value.name }),
+      t('agents.delete_confirm', { name: agent.name }),
       t('common.warning'),
       {
         confirmButtonText: t('common.confirm'),
@@ -790,10 +981,12 @@ const deleteAgent = async () => {
       }
     );
 
-    const res = await agentsApi.delete(selectedAgent.value.name);
+    const res = await agentsApi.delete(agent.name);
     if (res.success) {
       ElMessage.success(t('common.delete_success'));
-      selectedAgent.value = null;
+      if (editingAgent.value?.name === agent.name) {
+        closeEditPanel();
+      }
       await loadAgents();
     }
   } catch (error) {
@@ -804,11 +997,12 @@ const deleteAgent = async () => {
   }
 };
 
+// ===== 启用/禁用 =====
 const toggleAgentEnabled = async (name: string, enabled: boolean) => {
   try {
     const res = await agentsApi.disable(name, !enabled);
     if (res.success) {
-      ElMessage.success(t(enabled ? 'agents.enabled_success' : 'agents.disabled_success'));
+      ElMessage.success(enabled ? '已启用' : '已禁用');
       await loadAgents();
     }
   } catch (error) {
@@ -819,7 +1013,7 @@ const toggleAgentEnabled = async (name: string, enabled: boolean) => {
 
 // 监听资源加载完成后更新映射
 watch([availableSkills, availableTools, configuredModels, availableKnowledge, availableSubAgents], () => {
-  if (selectedAgent.value) {
+  if (editingAgent.value) {
     updateMaps();
   }
 });
@@ -828,257 +1022,208 @@ watch([availableSkills, availableTools, configuredModels, availableKnowledge, av
 <style scoped>
 .agents-container {
   display: flex;
+  flex-direction: column;
   height: 100%;
   overflow: hidden;
+  background-color: var(--el-bg-color-page);
 }
 
-.agents-sidebar {
-  width: 250px;
-  border-right: 1px solid var(--el-border-color);
-  display: flex;
-  flex-direction: column;
-  background-color: var(--el-bg-color);
-}
-
-.sidebar-header {
-  padding: 20px;
-  border-bottom: 1px solid var(--el-border-color);
+/* Header */
+.agents-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  padding: 24px 32px;
+  background-color: var(--el-bg-color);
+  border-bottom: 1px solid var(--el-border-color);
 }
 
-.sidebar-header h3 {
+.agents-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin: 0;
-  font-size: 16px;
+  font-size: 24px;
   font-weight: 600;
+  color: var(--el-text-color-primary);
 }
 
 .header-actions {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 16px;
 }
 
-.agents-list {
+.search-input {
+  width: 320px;
+}
+
+/* Content */
+.agents-content {
   flex: 1;
-  padding: 12px;
+  overflow-y: auto;
+  padding: 32px;
 }
 
-/* 智能体组样式 */
-.agent-group {
-  margin-bottom: 8px;
-  border: 2px solid transparent;
-  border-radius: 10px;
-  transition: all 0.2s ease;
+.loading-state {
+  padding: 32px;
 }
 
-.agent-group.drag-over {
-  border-color: var(--el-color-primary);
-  background-color: var(--el-color-primary-light-9);
+/* Grid */
+.agents-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+  gap: 20px;
+  margin-bottom: 32px;
 }
 
-.agent-group.drag-over .group-header {
-  background-color: var(--el-color-primary-light-8);
+/* Agent Card */
+.agent-card {
+  background-color: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
+  padding: 20px;
+  transition: all 0.3s ease;
 }
 
-.group-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  background-color: var(--el-fill-color-light);
+.agent-card:hover {
+  border-color: var(--el-color-primary-light-5);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
-.group-header:hover {
-  background-color: var(--el-fill-color);
-}
-
-.group-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-}
-
-.expand-icon {
-  transition: transform 0.2s ease;
-  font-size: 14px;
-  color: var(--el-text-color-secondary);
-}
-
-.expand-icon.is-expanded {
-  transform: rotate(90deg);
-}
-
-.group-name {
-  font-weight: 600;
-  font-size: 14px;
-  color: var(--el-text-color-primary);
-}
-
-.group-actions {
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-
-.group-header:hover .group-actions {
-  opacity: 1;
-}
-
-.group-members {
-  padding-left: 16px;
-  padding-top: 4px;
-}
-
-.group-member-item {
-  padding: 8px 12px;
-  margin-bottom: 4px;
-}
-
-.empty-group-hint {
-  padding: 12px;
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
-  text-align: center;
-}
-
-.ungrouped-section {
-  margin-top: 16px;
-}
-
-.section-divider {
-  display: flex;
-  align-items: center;
-  margin: 16px 0 12px 0;
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
-}
-
-.section-divider::before,
-.section-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background-color: var(--el-border-color);
-}
-
-.section-divider span {
-  padding: 0 12px;
-}
-
-.member-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.agent-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  margin-bottom: 8px;
-}
-
-.agent-item:hover {
-  background-color: var(--el-fill-color-light);
-}
-
-.agent-item.is-active {
-  background-color: var(--el-color-primary-light-9);
-  border: 1px solid var(--el-color-primary-light-7);
-}
-
-.agent-item.is-disabled {
+.agent-card.is-disabled {
   opacity: 0.5;
 }
 
-.agent-item.is-disabled .agent-item-name {
-  text-decoration: line-through;
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 12px;
 }
 
-.agent-item-info {
+.agent-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
 }
 
-.agent-item-name {
-  font-weight: 500;
+.agent-avatar {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  background: linear-gradient(135deg, var(--el-color-primary-light-3), var(--el-color-primary));
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 14px;
+  font-weight: 700;
+  color: white;
+}
+
+.agent-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.agent-name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.agents-main {
-  flex: 1;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.config-panel {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+.agent-desc {
+  margin: 0 0 16px 0;
+  font-size: 14px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-.panel-header {
-  padding: 24px;
-  border-bottom: 1px solid var(--el-border-color);
+.agent-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+/* Pagination */
+.pagination-area {
+  display: flex;
+  justify-content: center;
+  padding: 24px 0;
+}
+
+.empty-state {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 400px;
+}
+
+/* Drawer */
+.drawer-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background-color: var(--el-bg-color);
+  width: 100%;
 }
 
-.header-left {
+.drawer-header-info {
   display: flex;
-  gap: 16px;
   align-items: center;
+  gap: 16px;
 }
 
-.agent-title {
-  margin: 0 0 4px 0;
-  font-size: 24px;
-  font-weight: 600;
-}
-
-.agent-desc {
+.drawer-title {
   margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.drawer-desc {
+  margin: 4px 0 0 0;
   font-size: 14px;
   color: var(--el-text-color-secondary);
 }
 
-.header-actions {
+.drawer-header-actions {
   display: flex;
   gap: 12px;
 }
 
-.config-tabs {
-  margin-left: 20px;
-  flex: 1;
+/* Edit Tabs */
+.edit-tabs {
+  height: 100%;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 
-.config-tabs :deep(.el-tabs__content) {
+.edit-tabs :deep(.el-tabs__content) {
   flex: 1;
   overflow: hidden;
 }
 
-.config-tabs :deep(.el-tab-pane) {
+.edit-tabs :deep(.el-tab-pane) {
   height: 100%;
   overflow-y: auto;
 }
@@ -1090,47 +1235,15 @@ watch([availableSkills, availableTools, configuredModels, availableKnowledge, av
   flex-direction: column;
 }
 
-.config-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-/* 知识库搜索 */
-.knowledge-search {
+.tab-search {
   margin-bottom: 20px;
 }
 
-.search-input {
-  max-width: 400px;
-}
-
-/* 分页 */
-.pagination-area {
-  display: flex;
-  justify-content: center;
-  padding: 16px 0;
-}
-
-.empty-state {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 300px;
-}
-
-.overview-content {
-  max-width: 900px;
-}
-
-.overview-preview {
-  max-height: 200px;
-  overflow-y: auto;
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-size: 13px;
-  line-height: 1.6;
+.config-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-bottom: 20px;
 }
 
 .tab-control-section {
@@ -1163,12 +1276,63 @@ watch([availableSkills, availableTools, configuredModels, availableKnowledge, av
   line-height: 1.5;
 }
 
-/* 知识库标签突出显示 */
+.empty-tab {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 200px;
+  color: var(--el-text-color-secondary);
+  font-size: 14px;
+}
+
+.tab-pagination {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0;
+}
+
+/* Overview */
+.overview-content {
+  max-width: 100%;
+}
+
+.overview-preview {
+  max-height: 200px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.overview-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.empty-text {
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+}
+
+/* Knowledge tags */
 .knowledge-tag {
   margin-right: 6px;
   margin-bottom: 6px;
   font-weight: 600;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   border: 1px solid rgba(64, 158, 255, 0.3);
+}
+
+/* Form hint */
+.form-hint {
+  margin: 4px 0 0 0;
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
+.create-note {
+  margin-top: 16px;
 }
 </style>

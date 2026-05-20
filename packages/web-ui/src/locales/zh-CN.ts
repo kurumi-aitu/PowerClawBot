@@ -106,6 +106,7 @@ export default {
         subtitle: '管理智能体配置和能力',
         list: '智能体列表',
         create: '创建智能体',
+        searchPlaceholder: '搜索智能体...',
         name: '名称',
         describe: '描述',
         icon: '图标',
