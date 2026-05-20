@@ -4,7 +4,7 @@ import { useUser } from '@/context/UserContext';
 import { useT } from '@/context/LanguageContext';
 import { useToast } from '@/components/common/Toast/useToast';
 import { Sparkles, MessageCircle, AlertCircle, FolderOpen } from 'lucide-react';
-import { MessageRole } from '@xyxandwxx/common/enums';
+import { MessageRole } from '@xyxandwxx/api-gateway/enums';
 import type { HistoryMessage } from '@/services';
 import ChatInput from '../chat/ChatInput';
 import MessageBubble from '../chat/MessageBubble';
@@ -12,7 +12,7 @@ import AgentAvatar from '../chat/AgentAvatar';
 import AgentTabs from '../chat/AgentTabs';
 import SessionTabs from '../chat/SessionTabs';
 import WorkspaceSidebar from '../chat/WorkspaceSidebar';
-import { DocumentInfo, RunAgentInfo, RunAgentType, AgentGroup } from '@xyxandwxx/common';
+import { DocumentInfo, RunAgentInfo, RunAgentType, AgentGroup } from '@xyxandwxx/api-gateway';
 import { agentGroupsApi } from '@/services';
 
 export default function ChatView() {

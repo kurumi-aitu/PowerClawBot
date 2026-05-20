@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { X, Loader2, Bot, UsersRound, Plus, Search } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { agentsApi, agentGroupsApi } from '@/services';
-import type { IAgent } from '@xyxandwxx/common';
-import type { AgentGroup } from '@xyxandwxx/common';
+import type { IAgent } from '@xyxandwxx/api-gateway';
+import type { AgentGroup } from '@xyxandwxx/api-gateway';
 import AgentAvatar from '../chat/AgentAvatar';
 
 interface AddSubscriberDialogProps {

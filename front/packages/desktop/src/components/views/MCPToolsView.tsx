@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { PlugZap, Search, Wrench, Plus, Settings } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { toolsApi } from '@/services';
-import type { ITools, IToolsLibrary } from '@xyxandwxx/common';
+import type { ITools, IToolsLibrary } from '@xyxandwxx/api-gateway';
 import AddMCPDialog from '../modals/AddMCPDialog';
 import ManageMCPDialog from '../modals/ManageMCPDialog';
 

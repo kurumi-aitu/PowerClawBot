@@ -91,8 +91,8 @@ import {
   Clock, Lightning, Folder
 } from '@element-plus/icons-vue';
 import { tasksApi } from '../../api/index.js';
-import type { ITask } from '@xyxandwxx/common';
-import { TaskType } from '@xyxandwxx/common';
+import type { ITask } from '@xyxandwxx/api-gateway';
+import { TaskType } from '@xyxandwxx/api-gateway';
 
 const { t } = useI18n();
 

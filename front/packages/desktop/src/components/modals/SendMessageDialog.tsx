@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { X, Send, Loader2, Paperclip, FileText, Image, File, Table, Code, Package, Music, Video } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { getCurrentWindow } from '@/background/Window';
-import type { DocumentInfo } from '@xyxandwxx/common';
+import type { DocumentInfo } from '@xyxandwxx/api-gateway';
 
 interface SendMessageDialogProps {
   isOpen: boolean;

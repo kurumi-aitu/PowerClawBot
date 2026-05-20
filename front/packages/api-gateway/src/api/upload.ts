@@ -1,4 +1,4 @@
-import { DocumentInfo } from '@xyxandwxx/common';
+import { DocumentInfo } from '../types/common-messages.js';
 import { getApiInstance } from '../client.js';
 
 /**

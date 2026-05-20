@@ -22,7 +22,6 @@
     "tsc-alias": "^1.8.15"
   },
   "dependencies": {
-    "@xyxandwxx/common": "workspace:*",
     "axios": "^1.7.9"
   },
   "type": "module",
@@ -66,6 +65,11 @@
       "types": "./dist/types/index.d.ts",
       "import": "./dist/types/index.js",
       "default": "./dist/types/index.js"
+    },
+    "./enums": {
+      "types": "./dist/types/enums.d.ts",
+      "import": "./dist/types/enums.js",
+      "default": "./dist/types/enums.js"
     }
   }
 }

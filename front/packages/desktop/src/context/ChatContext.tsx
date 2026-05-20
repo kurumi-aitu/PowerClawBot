@@ -3,15 +3,14 @@ import { useUser } from './UserContext';
 import { WebSocketTransport } from '@xyxandwxx/transport';
 import { getWebSocketConfig } from '@xyxandwxx/api-gateway/config/websocket';
 import { messagesApi } from '@/services';
-import { MessageRole } from '@xyxandwxx/common/enums';
+import { MessageRole } from '@xyxandwxx/api-gateway/enums';
 import type { HistoryMessage, Agent, SessionOverview } from '@/services';
 import { DocumentInfo, UserMessage, RunAgentInfo, RunAgentType,
   AssistantMessageEventData, ErrorEventData, OnceDoneEventData,
   UserAnswerEventData, AskAgentMessageEventData,
   ToolCallBeforeEventData, ToolCallSuccessEventData, ToolCallFailedEventData,
   WorkflowActionRunAskUserMessage
-} from '@xyxandwxx/common';
-import type { AskAgentMessage } from '@xyxandwxx/common';
+} from '@xyxandwxx/api-gateway';
 import { getCurrentWindow } from '@/background/Window';
 
 // ==================== 类型定义 ====================

@@ -2,8 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Layers, Clock, RefreshCw, Loader2, Calendar, Bot, ToggleLeft, ToggleRight, Repeat, Zap } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { tasksApi } from '@/services';
-import type { ITask } from '@xyxandwxx/common';
-import { TaskType } from '@xyxandwxx/common';
+import type { ITask } from '@xyxandwxx/api-gateway';
+import { TaskType } from '@xyxandwxx/api-gateway';
 import AgentAvatar from '../chat/AgentAvatar';
 
 export default function JobTimelineView() {

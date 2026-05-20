@@ -1,4 +1,4 @@
-import type { WorkflowContextHistoryHeader } from '@xyxandwxx/common';
+import type { WorkflowContextHistoryHeader } from '../types/common-interfaces.js';
 import { getApiInstance } from '../client.js';
 import type { ApiResponse } from '../client.js';
 import type { SessionOverview, HistoryMessage } from '../types/gateway.js';

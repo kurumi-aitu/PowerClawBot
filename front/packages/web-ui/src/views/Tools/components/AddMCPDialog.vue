@@ -175,7 +175,7 @@ import { ref, computed, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 import { mcpsApi } from '../../../api/index.js';
-import type { MCPClientConfig } from '@xyxandwxx/common';
+import type { MCPClientConfig } from '@xyxandwxx/api-gateway';
 
 interface Props {
   modelValue: boolean;

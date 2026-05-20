@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Users } from 'lucide-react';
 import type { Agent } from '@/services';
-import type { AgentGroup } from '@xyxandwxx/common';
+import type { AgentGroup } from '@xyxandwxx/api-gateway';
 import AgentAvatar from './AgentAvatar';
 
 interface AgentTabsProps {

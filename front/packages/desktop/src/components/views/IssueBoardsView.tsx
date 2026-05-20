@@ -7,8 +7,8 @@ import {
 import { useT } from '@/context/LanguageContext';
 import { useChat } from '@/context/ChatContext';
 import { issuesApi, type IssueBoardSummary, type IssueBoardDetail } from '@/services';
-import { MessageRole } from '@xyxandwxx/common/enums';
-import type { RunAgentInfo, DocumentInfo } from '@xyxandwxx/common';
+import { MessageRole } from '@xyxandwxx/api-gateway/enums';
+import type { RunAgentInfo, DocumentInfo } from '@xyxandwxx/api-gateway';
 import { useToast } from '@/components/common/Toast/useToast';
 import MessageBubble from '../chat/MessageBubble';
 import AgentAvatar from '../chat/AgentAvatar';

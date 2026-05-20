@@ -67,9 +67,9 @@ import SessionTabs from './components/SessionTabs.vue';
 import WorkspaceSidebar from './components/WorkspaceSidebar.vue';
 import { Folder } from '@element-plus/icons-vue';
 import { agentGroupsApi } from '@/api/index.js';
-import type { DocumentInfo, RunAgentInfo } from '@xyxandwxx/common';
-import { RunAgentType } from '@xyxandwxx/common';
-import type { AgentGroup } from '@xyxandwxx/common';
+import type { DocumentInfo, RunAgentInfo } from '@xyxandwxx/api-gateway';
+import { RunAgentType } from '@xyxandwxx/api-gateway';
+import type { AgentGroup } from '@xyxandwxx/api-gateway';
 
 const { t } = useI18n();
 const router = useRouter();

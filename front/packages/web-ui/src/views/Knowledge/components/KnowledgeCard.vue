@@ -65,7 +65,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { IKnowledgeMate } from '@xyxandwxx/common';
+import type { IKnowledgeMate } from '@xyxandwxx/api-gateway';
 import { Clock } from '@element-plus/icons-vue';
 
 const props = defineProps<{

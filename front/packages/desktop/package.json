@@ -13,7 +13,6 @@
   "dependencies": {
     "@xyxandwxx/api-gateway": "workspace:*",
     "@xyxandwxx/autofac": "^0.0.2",
-    "@xyxandwxx/common": "workspace:*",
     "@xyxandwxx/transport": "^0.1.4",
     "axios": "^1.7.9",
     "class-variance-authority": "^0.7.1",

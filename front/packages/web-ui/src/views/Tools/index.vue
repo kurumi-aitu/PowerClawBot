@@ -115,7 +115,7 @@ import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
 import { Tools, VideoPlay, Plus, Setting } from '@element-plus/icons-vue';
 import { toolsApi } from '../../api/index.js';
-import type { ITools } from '@xyxandwxx/common';
+import type { ITools } from '@xyxandwxx/api-gateway';
 import TestToolDialog from './components/TestToolDialog.vue';
 import AddMCPDialog from './components/AddMCPDialog.vue';
 import ManageMCPDialog from './components/ManageMCPDialog.vue';

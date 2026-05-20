@@ -3,8 +3,8 @@ import { getCurrentWindow } from '@/background/Window';
 import { Sparkles, ExternalLink, Loader2, Settings, X, Bot, Users, Search } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { agentsApi, agentGroupsApi } from '@/services';
-import type { IAgent } from '@xyxandwxx/common';
-import type { AgentGroup } from '@xyxandwxx/common';
+import type { IAgent } from '@xyxandwxx/api-gateway';
+import type { AgentGroup } from '@xyxandwxx/api-gateway';
 
 interface CharacterInfo {
   id: string;

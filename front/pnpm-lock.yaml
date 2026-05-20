@@ -57,9 +57,6 @@ importers:
 
   packages/api-gateway:
     dependencies:
-      '@xyxandwxx/common':
-        specifier: workspace:*
-        version: link:../common
       axios:
         specifier: ^1.7.9
         version: 1.16.1
@@ -67,28 +64,6 @@ importers:
       '@types/node':
         specifier: ^25.5.0
         version: 25.9.1
-      tsc-alias:
-        specifier: ^1.8.15
-        version: 1.8.17
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-
-  packages/common:
-    dependencies:
-      '@xyxandwxx/autofac':
-        specifier: latest
-        version: 0.0.2
-      reflect-metadata:
-        specifier: ^0.2.2
-        version: 0.2.2
-      uuid:
-        specifier: ^9.0.0
-        version: 9.0.1
-    devDependencies:
-      '@types/uuid':
-        specifier: ^9.0.8
-        version: 9.0.8
       tsc-alias:
         specifier: ^1.8.15
         version: 1.8.17
@@ -107,9 +82,6 @@ importers:
       '@xyxandwxx/autofac':
         specifier: ^0.0.2
         version: 0.0.2
-      '@xyxandwxx/common':
-        specifier: workspace:*
-        version: link:../common
       '@xyxandwxx/transport':
         specifier: ^0.1.4
         version: 0.1.4
@@ -219,9 +191,6 @@ importers:
       '@xyxandwxx/api-gateway':
         specifier: workspace:*
         version: link:../api-gateway
-      '@xyxandwxx/common':
-        specifier: workspace:*
-        version: link:../common
       '@xyxandwxx/transport':
         specifier: ^0.1.3
         version: 0.1.4
@@ -1533,9 +1502,6 @@ packages:
 
   '@types/serve-static@2.2.0':
     resolution: {integrity: sha512-8mam4H1NHLtu7nmtalF7eyBH14QyOASmcxHhSfEoRyr0nP/YdoesEtU+uSRvMe96TW/HPTtkoKqQLl53N7UXMQ==}
-
-  '@types/uuid@9.0.8':
-    resolution: {integrity: sha512-jg+97EGIcY9AGHJJRaaPVgetKDsrTgbRjQ5Msgjh/DQKEFl0DtyRr/VCOyD1T2R1MNeWPK/u7JoGhlDZnKBAfA==}
 
   '@types/verror@1.10.11':
     resolution: {integrity: sha512-RlDm9K7+o5stv0Co8i8ZRGxDbrTxhJtgjqjFyVh/tXQyl/rYtTKlnTvZ88oSTeYREWurwx20Js4kTuKCsFkUtg==}
@@ -3814,10 +3780,6 @@ packages:
     resolution: {integrity: sha512-vzi9uRZ926x4XV73S/4qQaTwPXM2JBj6/6lI/byHH1jOpCzb0zDbfytgA9LcN/hzb2l7WQSQnxITOVx5un/wGw==}
     hasBin: true
 
-  uuid@9.0.1:
-    resolution: {integrity: sha512-b+1eJOlsR9K8HJpow9Ok3fiWOWSIcIzXodvv0rQjVoOVNpWMpxf1wZNpt4y9h10odCNrqnYp1OBzRktckBe3sA==}
-    hasBin: true
-
   varint@6.0.0:
     resolution: {integrity: sha512-cXEIW6cfr15lFv563k4GuVuW/fiwjknytD37jIOLSdSWuOI6WnO/oKwmP2FQTU2l01LP8/M5TSAJpzUaGe3uWg==}
 
@@ -5060,8 +5022,6 @@ snapshots:
     dependencies:
       '@types/http-errors': 2.0.5
       '@types/node': 24.12.4
-
-  '@types/uuid@9.0.8': {}
 
   '@types/verror@1.10.11':
     optional: true
@@ -7592,8 +7552,6 @@ snapshots:
   util-deprecate@1.0.2: {}
 
   uuid@13.0.2: {}
-
-  uuid@9.0.1: {}
 
   varint@6.0.0: {}
 

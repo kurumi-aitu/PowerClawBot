@@ -2,17 +2,17 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { useUserStore } from '@/stores/user.js';
 import { WebSocketTransport } from '@xyxandwxx/transport';
-import { MessageRole } from '@xyxandwxx/common/enums';
+import { MessageRole } from '@xyxandwxx/api-gateway/enums';
 import { getWebSocketConfig, type Agent, type HistoryMessage, type SessionOverview } from '@xyxandwxx/api-gateway';
 import { messagesApi } from '@/api/index.js';
-import type { DocumentInfo, UserMessage, RunAgentInfo } from '@xyxandwxx/common';
-import { RunAgentType } from '@xyxandwxx/common';
+import type { DocumentInfo, UserMessage, RunAgentInfo } from '@xyxandwxx/api-gateway';
+import { RunAgentType } from '@xyxandwxx/api-gateway';
 import type {
     AssistantMessageEventData, ErrorEventData, OnceDoneEventData,
     UserAnswerEventData, AskAgentMessageEventData,
     ToolCallBeforeEventData, ToolCallSuccessEventData, ToolCallFailedEventData,
     WorkflowActionRunAskUserMessage
-} from '@xyxandwxx/common';
+} from '@xyxandwxx/api-gateway';
 
 // ==================== 类型定义 ====================
 

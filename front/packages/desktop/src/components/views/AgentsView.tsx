@@ -6,7 +6,7 @@ import {
 import MarkdownIt from 'markdown-it';
 import { useT } from '@/context/LanguageContext';
 import { agentsApi, skillsApi, toolsApi, configApi, knowledgeApi } from '@/services';
-import type { IAgent, ISkill, ITools, UseModelContext, IKnowledgeMate } from '@xyxandwxx/common';
+import type { IAgent, ISkill, ITools, UseModelContext, IKnowledgeMate } from '@xyxandwxx/api-gateway';
 import { useToast } from '@/components/common/Toast/useToast';
 import { useModal } from '@/components/common/Modal/useModal';
 

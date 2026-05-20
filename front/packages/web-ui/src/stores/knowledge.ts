@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import type { IKnowledgeMate, IKnowledgeMateSlice } from '@xyxandwxx/common';
+import type { IKnowledgeMate, IKnowledgeMateSlice } from '@xyxandwxx/api-gateway';
 import { knowledgeApi } from '@/api/index.js'
 import { notify } from '@xyxandwxx/api-gateway';
 

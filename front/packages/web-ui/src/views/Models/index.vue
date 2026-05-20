@@ -243,7 +243,7 @@ import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { modelsApi } from '@/api/index.js';
 import { configApi } from '@/api/index.js';
-import type { ModelInfo, UseModelContext } from '@xyxandwxx/common';
+import type { ModelInfo, UseModelContext } from '@xyxandwxx/api-gateway';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Refresh, Plus, Delete } from '@element-plus/icons-vue';
 

@@ -1,6 +1,6 @@
 import { getApiInstance } from '../client.js';
 import type { ApiResponse } from '../client.js';
-import type { RunAgentInfo } from '@xyxandwxx/common';
+import type { RunAgentInfo } from '../types/common-messages.js';
 
 /**
  * 问题看板摘要

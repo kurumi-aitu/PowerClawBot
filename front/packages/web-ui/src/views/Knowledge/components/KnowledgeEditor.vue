@@ -175,7 +175,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
-import type { IKnowledgeMate } from '@xyxandwxx/common';
+import type { IKnowledgeMate } from '@xyxandwxx/api-gateway';
 import type { FormInstance, FormRules } from 'element-plus';
 import { Document, Download } from '@element-plus/icons-vue';
 import { knowledgeApi } from '../../../api/index.js';

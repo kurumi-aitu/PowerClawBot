@@ -342,7 +342,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import type { FormInstance, FormRules, UploadFile } from 'element-plus';
 import { Plus, Search, Edit, Delete, Collection, User, Flag, Download, Upload } from '@element-plus/icons-vue';
 import { agentsApi, agentGroupsApi } from '../../api/index.js';
-import type { IAgent, AgentGroup } from '@xyxandwxx/common';
+import type { IAgent, AgentGroup } from '@xyxandwxx/api-gateway';
 
 const { t } = useI18n();
 

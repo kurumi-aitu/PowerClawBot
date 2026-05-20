@@ -6,8 +6,8 @@ import {
 import { useT } from '@/context/LanguageContext';
 import { agentsApi, agentGroupsApi } from '@/services';
 import { getCurrentWindow } from '@/background/Window';
-import type { IAgent, DocumentInfo } from '@xyxandwxx/common';
-import type { AgentGroup } from '@xyxandwxx/common';
+import type { IAgent, DocumentInfo } from '@xyxandwxx/api-gateway';
+import type { AgentGroup } from '@xyxandwxx/api-gateway';
 
 interface MentionItem {
   type: 'agent' | 'group';

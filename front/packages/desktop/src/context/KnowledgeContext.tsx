@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useMemo, ReactNode } from 'react';
-import type { IKnowledgeMate, IKnowledgeMateSlice } from '@xyxandwxx/common';
+import type { IKnowledgeMate, IKnowledgeMateSlice } from '@xyxandwxx/api-gateway';
 import { knowledgeApi } from '@/services';
 
 // ==================== Context 类型定义 ====================

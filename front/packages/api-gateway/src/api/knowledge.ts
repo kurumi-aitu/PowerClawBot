@@ -1,4 +1,4 @@
-import type { IKnowledgeMate, IKnowledgeMateSlice } from '@xyxandwxx/common';
+import type { IKnowledgeMate, IKnowledgeMateSlice } from '../types/common-interfaces.js';
 import { getApiInstance } from '../client.js';
 import type { ApiResponse } from '../client.js';
 

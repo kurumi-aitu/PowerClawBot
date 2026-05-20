@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import MarkdownIt from 'markdown-it';
-import { MessageRole } from '@xyxandwxx/common/enums';
+import { MessageRole } from '@xyxandwxx/api-gateway/enums';
 import type { HistoryMessage } from '@/services';
 import { CheckCircle, XCircle, Loader2, HelpCircle, CheckCheck, File, Image, Video, Headphones, FolderArchive, AlertTriangle, Trash2 } from 'lucide-react';
 import { useChat } from '@/context/ChatContext';

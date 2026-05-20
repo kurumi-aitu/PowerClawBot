@@ -326,7 +326,7 @@
 import { ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { configApi } from '../../api/index.js';
-import type { KnowledgeRagConfig, ContextCompactStrategyConfig, ContextCompactStrategy, ToolCallConfig, ChatSettings } from '@xyxandwxx/common';
+import type { KnowledgeRagConfig, ContextCompactStrategyConfig, ContextCompactStrategy, ToolCallConfig, ChatSettings } from '@xyxandwxx/api-gateway';
 import { ElMessage } from 'element-plus';
 import { Refresh } from '@element-plus/icons-vue';
 

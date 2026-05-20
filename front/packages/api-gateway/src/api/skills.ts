@@ -1,4 +1,4 @@
-import type { ISkill } from '@xyxandwxx/common';
+import type { ISkill } from '../types/common-interfaces.js';
 import { getApiInstance } from '../client.js';
 import type { ApiResponse } from '../client.js';
 

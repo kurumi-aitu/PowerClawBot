@@ -1,5 +1,5 @@
-import { MessageRole } from "@xyxandwxx/common/enums";
-import type { DocumentInfo, RunAgentType } from "@xyxandwxx/common";
+import { MessageRole, RunAgentType } from "./enums.js";
+import type { DocumentInfo } from "./common-messages.js";
 
 /**
  * 智能体信息

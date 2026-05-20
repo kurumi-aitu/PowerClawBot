@@ -9,7 +9,7 @@ import type {
   ContextCompactStrategyConfig,
   ToolCallConfig,
   ChatSettings,
-} from '@xyxandwxx/common';
+} from '@xyxandwxx/api-gateway';
 import { useToast } from '@/components/common/Toast/useToast';
 
 interface CompactForm {

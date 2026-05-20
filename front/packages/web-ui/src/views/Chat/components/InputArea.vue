@@ -139,8 +139,8 @@ import {
 import { ElMessage, type UploadFile, type InputInstance } from 'element-plus';
 import { uploadApi, agentsApi, agentGroupsApi } from '@/api/index.js';
 import { useUserStore } from '@/stores/index.js';
-import type { DocumentInfo } from '@xyxandwxx/common';
-import type { IAgent, AgentGroup } from '@xyxandwxx/common';
+import type { DocumentInfo } from '@xyxandwxx/api-gateway';
+import type { IAgent, AgentGroup } from '@xyxandwxx/api-gateway';
 
 interface Props {
   isConnected: boolean;

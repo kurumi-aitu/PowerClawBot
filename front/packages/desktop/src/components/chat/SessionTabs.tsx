@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Plus, X } from 'lucide-react';
 import { messagesApi } from '@/services';
 import { useChat } from '@/context/ChatContext';
-import type { WorkflowContextHistoryHeader } from '@xyxandwxx/common';
+import type { WorkflowContextHistoryHeader } from '@xyxandwxx/api-gateway';
 
 interface SessionTabsProps {
   currentSessionId: string;

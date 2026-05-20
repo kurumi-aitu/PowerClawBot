@@ -72,7 +72,7 @@ import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
 import { Plus, MagicStick, Search } from '@element-plus/icons-vue';
 import { skillsApi } from '../../api/index.js';
-import type { ISkill } from '@xyxandwxx/common';
+import type { ISkill } from '@xyxandwxx/api-gateway';
 
 const { t } = useI18n();
 const skills = ref<ISkill[]>([]);

@@ -88,7 +88,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { UserFilled } from '@element-plus/icons-vue';
-import type { AgentGroup } from '@xyxandwxx/common';
+import type { AgentGroup } from '@xyxandwxx/api-gateway';
 import AgentAvatar from './AgentAvatar.vue';
 import type { Agent } from '@xyxandwxx/api-gateway';
 

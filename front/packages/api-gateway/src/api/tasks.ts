@@ -1,6 +1,6 @@
 import { getApiInstance } from '../client.js';
 import type { ApiResponse } from '../client.js';
-import type { ITask } from '@xyxandwxx/common';
+import type { ITask } from '../types/common-interfaces.js';
 
 export const tasksApi = {
     /**

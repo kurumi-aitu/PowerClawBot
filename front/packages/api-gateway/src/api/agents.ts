@@ -1,4 +1,4 @@
-import type { IAgent, AgentGroup } from '@xyxandwxx/common';
+import type { IAgent, AgentGroup } from '../types/common-interfaces.js';
 import { getApiInstance } from '../client.js';
 import type { ApiResponse } from '../client.js';
 

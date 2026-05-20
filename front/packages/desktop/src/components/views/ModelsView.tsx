@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Cpu, RefreshCw, Plus, Trash2, X } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { modelsApi, configApi } from '@/services';
-import type { ModelInfo, UseModelContext, PowerClawConfig } from '@xyxandwxx/common';
+import type { ModelInfo, UseModelContext, IPowerClawConfig } from '@xyxandwxx/api-gateway';
 import { useToast } from '@/components/common/Toast/useToast';
 import { useModal } from '@/components/common/Modal/useModal';
 

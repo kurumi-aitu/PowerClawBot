@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Plus } from 'lucide-react';
 import { mcpsApi } from '@/services';
-import type { MCPClientConfig } from '@xyxandwxx/common';
+import type { MCPClientConfig } from '@xyxandwxx/api-gateway';
 import Editor from 'react-simple-code-editor';
 import { highlight, languages } from 'prismjs';
 import 'prismjs/components/prism-json';

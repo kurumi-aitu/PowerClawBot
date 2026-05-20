@@ -17,7 +17,7 @@ import {
 import { useT } from '@/context/LanguageContext';
 import { useChat } from '@/context/ChatContext';
 import { configApi } from '@/services';
-import type { IPowerClawConfig } from '@xyxandwxx/common';
+import type { IPowerClawConfig } from '@xyxandwxx/api-gateway';
 
 // ==================== 子组件 ====================
 

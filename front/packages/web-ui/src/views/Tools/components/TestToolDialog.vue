@@ -88,7 +88,7 @@ import { ref, computed, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { VideoPlay } from '@element-plus/icons-vue';
 import { toolsApi } from '../../../api/index.js';
-import type { ITools } from '@xyxandwxx/common';
+import type { ITools } from '@xyxandwxx/api-gateway';
 
 const props = defineProps<{
   modelValue: boolean;

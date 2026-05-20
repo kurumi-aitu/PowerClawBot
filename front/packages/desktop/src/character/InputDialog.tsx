@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useT } from '@/context/LanguageContext';
 import { getCurrentWindow } from '@/background/Window';
-import type { DocumentInfo } from '@xyxandwxx/common';
+import type { DocumentInfo } from '@xyxandwxx/api-gateway';
 
 interface FileAttachment extends Partial<DocumentInfo> {
   fileName: string;

@@ -121,7 +121,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { Search, Plus, ArrowDown, Download } from '@element-plus/icons-vue';
-import type { IKnowledgeMate } from '@xyxandwxx/common';
+import type { IKnowledgeMate } from '@xyxandwxx/api-gateway';
 import { useKnowledgeStore } from '../../stores/index.js';
 import KnowledgeCard from './components/KnowledgeCard.vue';
 import TagFilter from './components/TagFilter.vue';

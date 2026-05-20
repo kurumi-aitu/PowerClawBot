@@ -115,7 +115,7 @@ import { ElMessage } from 'element-plus';
 import { Refresh } from '@element-plus/icons-vue';
 import { usersApi, type UserListItem } from '../../api/index.js';
 import { agentsApi } from '../../api/index.js';
-import type { IAgent } from '@xyxandwxx/common';
+import type { IAgent } from '@xyxandwxx/api-gateway';
 
 const loading = ref(false);
 const saving = ref(false);

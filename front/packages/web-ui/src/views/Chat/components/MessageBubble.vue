@@ -89,7 +89,7 @@
 import { computed } from 'vue';
 import { Tools, Loading, CircleCheck, CircleClose, QuestionFilled, Check, Document, Picture, VideoCamera, Headset, Folder } from '@element-plus/icons-vue';
 import MarkdownIt from 'markdown-it';
-import { MessageRole, type DocumentInfo } from '@xyxandwxx/common';
+import { MessageRole, type DocumentInfo } from '@xyxandwxx/api-gateway';
 import type { HistoryMessage } from '@xyxandwxx/api-gateway';
 
 const md = new MarkdownIt({

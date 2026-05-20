@@ -3,7 +3,7 @@ import { Wrench, Search, Sparkles, X, Eye, Pencil, Save, Loader2, Upload } from 
 import MarkdownIt from 'markdown-it';
 import { useT } from '@/context/LanguageContext';
 import { skillsApi } from '@/services';
-import type { ISkill } from '@xyxandwxx/common';
+import type { ISkill } from '@xyxandwxx/api-gateway';
 import { useToast } from '@/components/common/Toast/useToast';
 
 const md = new MarkdownIt({

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Users, Search, Plus, Edit2, Trash2, User, Flag, FolderOpen, Download, Upload, FileArchive } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
 import { agentsApi, agentGroupsApi } from '@/services';
-import type { IAgent, AgentGroup } from '@xyxandwxx/common';
+import type { IAgent, AgentGroup } from '@xyxandwxx/api-gateway';
 import { useToast } from '@/components/common/Toast/useToast';
 import { useModal } from '@/components/common/Modal/useModal';
 
