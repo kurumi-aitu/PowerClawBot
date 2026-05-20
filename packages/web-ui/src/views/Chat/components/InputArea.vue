@@ -5,8 +5,8 @@
     </div>
 
     <!-- Mention Tag -->
-    <div v-if="selectedMention" class="mention-tag-wrapper">
-      <span
+    <div class="mention-tag-wrapper">
+      <span v-if="selectedMention"
         class="mention-tag"
         :class="selectedMention.type === 'agent' ? 'mention-tag--agent' : 'mention-tag--group'"
       >
@@ -18,6 +18,13 @@
         <button class="mention-tag__close" @click="removeMention">
           <el-icon><CircleClose /></el-icon>
         </button>
+      </span>
+      <span v-else-if="boundAgent" class="mention-tag mention-tag--bound">
+        <el-icon class="mention-tag__icon">
+          <Avatar />
+        </el-icon>
+        <span>{{ boundAgent }}</span>
+        <span class="mention-tag__label">默认</span>
       </span>
     </div>
 
@@ -73,7 +80,7 @@
       type="textarea"
       :rows="3"
       class="chat-input"
-      :placeholder="t('chat.input_placeholder')"
+      :placeholder="inputPlaceholder"
       @input="handleInput"
       @keydown="handleKeyDown"
       :disabled="!isConnected"
@@ -131,6 +138,7 @@ import {
 } from '@element-plus/icons-vue';
 import { ElMessage, type UploadFile, type InputInstance } from 'element-plus';
 import { uploadApi, agentsApi, agentGroupsApi } from '@/api/index.js';
+import { useUserStore } from '@/stores/index.js';
 import type { DocumentInfo } from '@xyxandwxx/common';
 import type { IAgent, AgentGroup } from '@xyxandwxx/common';
 
@@ -148,11 +156,23 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const userStore = useUserStore();
 const inputMessage = ref('');
 const uploadedFiles = ref<Array<{ name: string; size: number; file: File }>>([]);
 const uploading = ref(false);
 const uploadRef = ref();
 const inputRef = ref<InputInstance>();
+
+// 当前用户绑定的智能体
+const boundAgent = computed(() => userStore.user?.agent || null);
+
+// 输入框占位符提示
+const inputPlaceholder = computed(() => {
+  if (boundAgent.value) {
+    return `${t('chat.input_placeholder')} (默认发送给: ${boundAgent.value})`;
+  }
+  return t('chat.input_placeholder') + ' (请使用 @ 指定智能体)';
+});
 
 // Mention 相关状态
 const agents = ref<IAgent[]>([]);
@@ -374,6 +394,16 @@ const removeFile = (index: number) => {
 const handleSend = async () => {
   if (!inputMessage.value.trim() && uploadedFiles.value.length === 0) return;
 
+  // 检查是否指定了智能体（通过 @ 或用户绑定）
+  const mention = selectedMention.value;
+  if (!mention && !boundAgent.value) {
+    ElMessage.warning('请先 @ 指定智能体，或在设置中绑定默认智能体');
+    return;
+  }
+
+  // 如果没有 @ 智能体，使用用户绑定的智能体
+  const targetMention = mention || { type: 'agent' as const, name: boundAgent.value! };
+
   let documents: DocumentInfo[] = [];
 
   // 如果有文件，先上传
@@ -402,7 +432,7 @@ const handleSend = async () => {
   }
 
   // 发送消息
-  emit('send', inputMessage.value, documents, selectedMention.value || undefined);
+  emit('send', inputMessage.value, documents, targetMention);
 
   // 清空输入框和文件列表，保留 mention（和 desktop 一致）
   inputMessage.value = '';
@@ -458,6 +488,18 @@ const handleTerminate = () => {
   background-color: rgba(16, 185, 129, 0.1);
   color: #10b981;
   border-color: rgba(16, 185, 129, 0.2);
+}
+
+.mention-tag--bound {
+  background-color: rgba(245, 158, 11, 0.1);
+  color: #f59e0b;
+  border-color: rgba(245, 158, 11, 0.2);
+}
+
+.mention-tag__label {
+  font-size: 10px;
+  opacity: 0.7;
+  margin-left: 2px;
 }
 
 .mention-tag__icon {

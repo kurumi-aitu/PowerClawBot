@@ -185,11 +185,7 @@ const sendMessage = (content: string, documents: DocumentInfo[] = [], mention?: 
     return;
   }
 
-  if (!hasAgentBinding.value) {
-    ElMessage.warning('请先绑定智能体后再进行聊天');
-    return;
-  }
-
+  // InputArea 已经处理了智能体选择逻辑，这里直接使用 mention
   let targetAgent: string | RunAgentInfo;
 
   if (mention) {
