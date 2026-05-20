@@ -1,0 +1,29 @@
+package interfaces
+
+import (
+	"power-claw-bot/common/enums"
+)
+
+// IMessageOrientedMiddleware 消息中间件接口
+type IMessageOrientedMiddleware interface {
+	// RegisterMessageChannel 注册消息通道
+	RegisterMessageChannel(sessionId string, messageChannel IMessageChannel) (int, error)
+
+	// UnregisterMessageChannel 注销消息通道
+	UnregisterMessageChannel(sessionId string)
+
+	// SendMessageEvent 向指定会话发送消息事件
+	SendMessageEvent(sessionId string, messageType enums.ChannelMessageType, messageEvent interface{}) error
+
+	// StartSession 启动或恢复会话消息池
+	StartSession(sessionId string) error
+
+	// ClearSessionMessages 清理指定会话的消息历史
+	ClearSessionMessages(sessionId string)
+
+	// HasSession 检查指定会话是否存在
+	HasSession(sessionId string) bool
+
+	// GetActiveSessions 获取所有活跃的会话 ID 列表
+	GetActiveSessions() []string
+}

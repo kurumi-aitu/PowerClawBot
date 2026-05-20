@@ -1,0 +1,28 @@
+module power-claw-bot/ai
+
+go 1.22
+
+require (
+	github.com/firasdarwish/ore v0.7.0
+	github.com/sashabaranov/go-openai v1.41.2
+	power-claw-bot/common v0.0.0
+)
+
+require (
+	power-claw-bot/env v0.0.0 // indirect
+	power-claw-bot/node-manager v0.0.0 // indirect
+	power-claw-bot/python-manager v0.0.0 // indirect
+)
+
+require (
+	github.com/google/uuid v1.6.0
+	power-claw-bot/mcps v0.0.0-00010101000000-000000000000
+)
+
+replace (
+	power-claw-bot/common => ../common
+	power-claw-bot/env => ../env
+	power-claw-bot/mcps => ../mcps
+	power-claw-bot/node-manager => ../node-manager
+	power-claw-bot/python-manager => ../python-manager
+)
