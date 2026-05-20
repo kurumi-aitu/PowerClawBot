@@ -69,6 +69,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '知识库管理', icon: 'Collection', requiresAuth: true }
     },
     {
+        path: '/jobs',
+        name: 'JobTimeline',
+        component: () => import('../views/JobTimeline/index.vue'),
+        meta: { title: '任务列表', icon: 'List', requiresAuth: true }
+    },
+    {
         path: '/logs',
         name: 'Logs',
         component: () => import('../views/LogsView/index.vue'),

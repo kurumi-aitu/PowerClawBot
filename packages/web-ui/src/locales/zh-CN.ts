@@ -36,6 +36,7 @@ export default {
         tools: '工具管理',
         models: 'AI模型配置',
         knowledge: '知识库管理',
+        jobtimeline: '任务列表',
         logs: '日志管理',
         useragentmapping: '用户Agent匹配',
         workspace: '当前会话工作目录',
@@ -430,6 +431,15 @@ export default {
         loadFilesFailed: '加载文件列表失败',
         readFailed: '读取文件失败',
         loadImageFailed: '加载图片失败'
+    },
+    jobs: {
+        title: '任务列表',
+        noJobs: '暂无任务',
+        typeCron: '定时任务',
+        typeNormal: '普通任务',
+        once: '单次',
+        enabled: '已启用',
+        disabled: '已禁用'
     },
     user: {
         admin: '管理员',

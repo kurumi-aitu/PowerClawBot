@@ -111,6 +111,7 @@ export {
     uploadApi,
     workspaceApi,
     mcpsApi,
+    tasksApi,
     type McpService
 } from '@xyxandwxx/api-gateway';
 

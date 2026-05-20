@@ -36,6 +36,7 @@ export default {
         tools: 'Tools',
         models: 'Models',
         knowledge: 'Knowledge',
+        jobtimeline: 'Job Timeline',
         logs: 'Logs',
         useragentmapping: 'User-Agent Mapping',
         workspace: 'Workspace',
@@ -430,6 +431,15 @@ export default {
         loadFilesFailed: 'Failed to load file list',
         readFailed: 'Failed to read file',
         loadImageFailed: 'Failed to load image'
+    },
+    jobs: {
+        title: 'Job Timeline',
+        noJobs: 'No jobs available',
+        typeCron: 'Cron Job',
+        typeNormal: 'Normal Job',
+        once: 'Once',
+        enabled: 'Enabled',
+        disabled: 'Disabled'
     },
     user: {
         admin: 'Admin',
