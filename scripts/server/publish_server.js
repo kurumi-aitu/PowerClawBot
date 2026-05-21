@@ -518,8 +518,9 @@ async function main() {
 
     // 后台启动服务
     step('启动服务');
-    const startCmd = `cd "${config.serverDir}" && nohup ./${config.app} > "${logPath}" 2>&1 &`;
-    await execRemote(conn, startCmd);
+    const startCmd = `sh -c 'cd "${config.serverDir}" && nohup ./${config.app} > "${logPath}" 2>&1 &'`;
+    await execRemoteSilent(conn, startCmd);
+    log('启动命令已执行', colors.cyan);
 
     // 等待启动
     await new Promise(resolve => setTimeout(resolve, 2000));
