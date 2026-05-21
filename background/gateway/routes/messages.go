@@ -114,7 +114,7 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			// 从所有 agent 上下文中提取消息
-			allMessages, agentsMap := utils.ConvertMessagesToHistory(
+			allMessages, agents := utils.ConvertMessagesToHistory(
 				sessionContext.GetAgentContexts(),
 				toolCallMaxChars,
 			)
@@ -159,12 +159,6 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 				paginatedMessages = allMessages[offset:endIndex]
 				hasMore = total > offset+len(paginatedMessages)
-			}
-
-			// 将 agentsMap 转换为数组
-			agents := make([]data.Agent, 0, len(agentsMap))
-			for _, agent := range agentsMap {
-				agents = append(agents, agent)
 			}
 
 			logger.Info("[MessagesRoute] Retrieved messages for session : %s， count: %d, total: %d, offset: %d, limit: %d", sessionId, len(paginatedMessages), total, actualOffset, limit)

@@ -1,6 +1,9 @@
 package data
 
-import "power-claw-bot/common/enums"
+import (
+	"power-claw-bot/common/enums"
+	"power-claw-bot/common/messages"
+)
 
 // ToolCall 工具调用信息
 type ToolCall struct {
@@ -54,16 +57,6 @@ type HistoryMessage struct {
 	IsStreaming bool `json:"isStreaming,omitempty"`
 }
 
-// Agent 智能体信息
-type Agent struct {
-	// 智能体名称
-	Name string `json:"name"`
-	// 智能体描述
-	Description string `json:"description"`
-	// 头像
-	Avatar string `json:"avatar,omitempty"`
-}
-
 // Pagination 分页信息
 type Pagination struct {
 	// 总数
@@ -85,7 +78,7 @@ type MessagesResponse struct {
 	// 消息列表
 	Messages []HistoryMessage `json:"messages"`
 	// 智能体列表
-	Agents []Agent `json:"agents"`
+	Agents []messages.Agent `json:"agents"`
 	// 分页信息
 	Pagination Pagination `json:"pagination"`
 }
