@@ -6,10 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"power-claw-bot/common/interfaces"
+	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/gateway/channel"
 	"time"
-
-	serverids "power-claw-bot/common/serverIds"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -93,16 +92,12 @@ func (s *GatewayServer) setupMiddlewares() {
 	if s.config.GetCorsEnabled() {
 		s.logger.Info("CORS 跨域支持已启用")
 		s.engine.Use(cors.New(cors.Config{
-			// 允许的前端源
-			AllowOrigins: []string{
-				"http://localhost:5173", // Vite 开发服务器
-				"http://127.0.0.1:5173", // 有些浏览器会用这个
-			},
-			AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-			AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "Accept", "X-Requested-With"},
-			ExposeHeaders:    []string{"Content-Length"},
-			AllowCredentials: true,
-			MaxAge:           12 * time.Hour,
+			// 允许所有来源（包括 file:// 协议和 Electron 应用）
+			AllowAllOrigins: true,
+			AllowMethods:    []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+			AllowHeaders:    []string{"Origin", "Content-Type", "Authorization", "Accept", "X-Requested-With"},
+			ExposeHeaders:   []string{"Content-Length"},
+			MaxAge:          12 * time.Hour,
 		}))
 	}
 }
@@ -277,21 +272,14 @@ func (s *GatewayServer) Start() error {
 		Handler: s.engine,
 	}
 
-	if s.logger != nil {
-		s.logger.Info(fmt.Sprintf("[Gateway] HTTP 服务器已启动: http://%s", addr))
-		s.logger.Info(fmt.Sprintf("[Gateway] WebSocket 服务器已启动: ws://%s/ws", addr))
-	}
+	s.logger.Info(fmt.Sprintf("[Gateway] HTTP 服务器已启动: http://%s", addr))
+	s.logger.Info(fmt.Sprintf("[Gateway] WebSocket 服务器已启动: ws://%s/ws", addr))
 
 	return s.httpServer.ListenAndServe()
 }
 
 // Stop 停止服务器
 func (s *GatewayServer) Stop() error {
-	if s.httpServer != nil {
-		if s.logger != nil {
-			s.logger.Info("[Gateway] 正在停止服务器...")
-		}
-		return s.httpServer.Close()
-	}
-	return nil
+	s.logger.Info("[Gateway] 正在停止服务器...")
+	return s.httpServer.Close()
 }
