@@ -312,97 +312,7 @@ try {
   }
 
   // -------------------------------------------------------------
-  // 6. 生成生产环境 Electron 入口
-  // -------------------------------------------------------------
-  step('生成生产环境 Electron 入口 dist-electron/main-prod.cjs');
-
-  const prodEntryContent = `/**
- * 生产环境 Electron 入口（由 publish_desktop.js 自动生成）
- *
- * 启动流程：
- *   1. 启动位于 process.resourcesPath/gateway 中的 gateway 服务
- *   2. 加载原始 main.cjs，由其负责创建 BrowserWindow
- *   3. app 退出时同步关闭 gateway 子进程
- */
-'use strict';
-
-const path = require('path');
-const { app } = require('electron');
-const { spawn } = require('child_process');
-
-let gatewayChild = null;
-
-function resolveGatewayPaths() {
-  if (!app.isPackaged) return null;
-  const base = path.join(process.resourcesPath, 'gateway');
-  const gatewayFileName = process.platform === 'win32' ? 'power-claw-bot.exe' : 'power-claw-bot';
-  return {
-    cwd: base,
-    exe: path.join(base, gatewayFileName),
-  };
-}
-
-function startGateway() {
-  const cfg = resolveGatewayPaths();
-  if (!cfg) {
-    console.log('[gateway] 非 packaged 环境，跳过内置 gateway 启动');
-    return;
-  }
-
-  if (!require('fs').existsSync(cfg.exe)) {
-    console.error('[gateway] 可执行文件不存在:', cfg.exe);
-    return;
-  }
-
-  console.log('[gateway] 启动:', cfg.exe);
-
-  gatewayChild = spawn(cfg.exe, [], {
-    cwd: cfg.cwd,
-    stdio: ['pipe', 'pipe', 'pipe'],
-    shell: false,
-  });
-
-  if (gatewayChild.stdout) {
-    gatewayChild.stdout.on('data', (d) => {
-      process.stdout.write('[gateway] ' + d.toString());
-    });
-  }
-  if (gatewayChild.stderr) {
-    gatewayChild.stderr.on('data', (d) => {
-      process.stderr.write('[gateway] ' + d.toString());
-    });
-  }
-  gatewayChild.on('exit', (code, signal) => {
-    console.log('[gateway] exited code=' + code + ' signal=' + signal);
-    gatewayChild = null;
-  });
-  gatewayChild.on('error', (err) => {
-    console.error('[gateway] error:', err);
-  });
-}
-
-function stopGateway() {
-  if (gatewayChild && !gatewayChild.killed) {
-    try { gatewayChild.kill(); } catch (_) {}
-    gatewayChild = null;
-  }
-}
-
-app.whenReady().then(startGateway);
-app.on('will-quit', stopGateway);
-app.on('quit', stopGateway);
-process.on('exit', stopGateway);
-process.on('SIGINT', () => { stopGateway(); process.exit(0); });
-process.on('SIGTERM', () => { stopGateway(); process.exit(0); });
-
-// 加载原始 main 入口
-require('./main.cjs');
-`;
-  fs.writeFileSync(path.join(desktopElectronDir, 'main-prod.cjs'), prodEntryContent);
-  ok('main-prod.cjs 已生成');
-
-  // -------------------------------------------------------------
-  // 7. 生成 electron-builder 配置
+  // 6. 生成 electron-builder 配置
   // -------------------------------------------------------------
   step('生成 electron-builder 配置');
 
@@ -418,7 +328,7 @@ require('./main.cjs');
       buildResources: 'public',
     },
     extraMetadata: {
-      main: 'dist-electron/main-prod.cjs',
+      main: 'dist-electron/main.cjs',
     },
     asar: true,
     files: [
@@ -484,7 +394,7 @@ require('./main.cjs');
   }
 
   // -------------------------------------------------------------
-  // 8. 调用 electron-builder 生成安装版与免安装版
+  // 7. 调用 electron-builder 生成安装版与免安装版
   // -------------------------------------------------------------
   const targetLabel = opts.target === 'installer'
     ? 'NSIS 安装版'
@@ -510,7 +420,7 @@ require('./main.cjs');
   ok('electron-builder 打包完成');
 
   // -------------------------------------------------------------
-  // 9. 列出产物
+  // 8. 列出产物
   // -------------------------------------------------------------
   section('发布完成');
   if (fs.existsSync(platformReleaseDir)) {

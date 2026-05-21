@@ -3,6 +3,7 @@ import path from 'path'
 import { fileURLToPath } from 'url';
 import { transport } from './transports/mainTransport';
 import { windowServices } from './services/windowManagerService';
+import { startServer, stopServer } from './server';
 import { windowController } from './controllers/windowController';
 import { systemController } from './controllers/systemController';
 import { live2dController } from './controllers/live2dController';
@@ -28,6 +29,9 @@ protocol.registerSchemesAsPrivileged([
 app.whenReady().then(async () => {
   // 初始化配置服务
   configService.init();
+
+  // 启动 gateway 后台服务（开发环境会跳过）
+  await startServer();
 
   // 首先初始化 CSP 设置（必须在创建任何窗口之前）
   windowServices.initCSP();
@@ -89,6 +93,7 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     // 应用退出前保存配置
     configService.save();
+    stopServer();
     app.quit();
   }
 })
@@ -96,6 +101,8 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
   // 注销所有全局快捷键
   globalShortcut.unregisterAll();
+  // 停止 gateway 服务
+  stopServer();
   // 应用退出前保存配置
   configService.save();
 })
