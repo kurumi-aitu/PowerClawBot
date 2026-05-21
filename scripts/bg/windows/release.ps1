@@ -13,7 +13,7 @@ $ErrorActionPreference = "Stop"
 
 # 脚本位于 scripts/bg/windows/，向上三级到项目根目录
 $ProjectRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
-$PublishDir = Join-Path $ProjectRoot "publish"
+$PublishDir = Join-Path $ProjectRoot "publish\bg\release"
 $BinaryName = "power-claw-bot"
 
 # 平台目录名映射
@@ -57,8 +57,8 @@ foreach ($os in $platformList) {
         # 平台目录名
         $platformDir = if ($platformMap.ContainsKey($os)) { $platformMap[$os] } else { $os }
 
-        # 输出目录: publish/<mode>/<platform>/
-        $outputDir = Join-Path $PublishDir (Join-Path $Mode $platformDir)
+        # 输出目录: publish/bg/release/<platform>/
+        $outputDir = Join-Path $PublishDir $platformDir
 
         # 清理
         if ($Clean -and (Test-Path $outputDir)) {
@@ -85,7 +85,7 @@ foreach ($os in $platformList) {
         $binaryPath = Join-Path $tempDir "${BinaryName}${ext}"
 
         Write-Host ""
-        Write-Host "==> Building ${os}/${a} -> publish/${MODE}/${platformDir}/" -ForegroundColor Green
+        Write-Host "==> Building ${os}/${a} -> publish/bg/release/${platformDir}/" -ForegroundColor Green
 
         # 设置环境变量
         $env:GOOS = $os
@@ -98,8 +98,8 @@ foreach ($os in $platformList) {
             $ldflags = "-X main.Version=${Version}"
         }
 
-        # 编译
-        Push-Location $ProjectRoot
+        # 编译（需要在 background 目录下运行 go build）
+        Push-Location (Join-Path $ProjectRoot "background")
         go build -ldflags $ldflags -o $binaryPath ./gateway/
         $buildResult = $LASTEXITCODE
         Pop-Location

@@ -8,7 +8,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # 脚本位于 scripts/bg/mac/，向上三级到项目根目录
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
-PUBLISH_DIR="$PROJECT_ROOT/publish"
+PUBLISH_DIR="$PROJECT_ROOT/publish/bg/release"
 BINARY_NAME="power-claw-bot"
 
 VERSION="${1:-}"
@@ -57,8 +57,8 @@ for os in "${PLATFORM_LIST[@]}"; do
 
         PLATFORM_DIR=$(get_platform_dir "$os")
 
-        # 输出目录: publish/<mode>/<platform>/
-        OUTPUT_DIR="$PUBLISH_DIR/$MODE/$PLATFORM_DIR"
+        # 输出目录: publish/bg/release/<platform>/
+        OUTPUT_DIR="$PUBLISH_DIR/$PLATFORM_DIR"
 
         # 清理
         if [ "${5:-}" = "--clean" ] && [ -d "$OUTPUT_DIR" ]; then
@@ -79,7 +79,7 @@ for os in "${PLATFORM_LIST[@]}"; do
         BINARY_PATH="$OUTPUT_DIR/${BINARY_NAME}${EXT}"
 
         echo ""
-        echo "==> Building ${os}/${arch} -> publish/${MODE}/${PLATFORM_DIR}/"
+        echo "==> Building ${os}/${arch} -> publish/bg/release/${PLATFORM_DIR}/"
 
         # 编译参数
         LDFLAGS="-s -w -X main.Version=${VERSION}"
@@ -87,8 +87,8 @@ for os in "${PLATFORM_LIST[@]}"; do
             LDFLAGS="-X main.Version=${VERSION}"
         fi
 
-        # 编译
-        cd "$PROJECT_ROOT"
+        # 编译（需要在 background 目录下运行 go build）
+        cd "$PROJECT_ROOT/background"
         CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" \
             go build -ldflags "$LDFLAGS" -o "$BINARY_PATH" ./gateway/
 

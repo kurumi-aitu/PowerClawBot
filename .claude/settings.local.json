@@ -134,7 +134,8 @@
       "Bash(powershell.exe -NoProfile -Command \"Push-Location '.\\\\background'; go build ./common/...; Pop-Location\")",
       "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File \".\\\\scripts\\\\bg\\\\windows\\\\install.ps1\" build)",
       "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"& './scripts/bg/windows/install.ps1' build\")",
-      "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File \".\\\\scripts\\\\bg\\\\windows\\\\install.ps1\" install)"
+      "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File \".\\\\scripts\\\\bg\\\\windows\\\\install.ps1\" install)",
+      "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File \".\\\\scripts\\\\bg\\\\windows\\\\release.ps1\" -Version \"v1.0.0-test\")"
     ]
   }
 }
