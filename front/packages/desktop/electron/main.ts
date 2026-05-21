@@ -1,5 +1,3 @@
-import { app } from 'electron';
-// electron/main.ts
 import { app, BrowserWindow, ipcMain, protocol, net, globalShortcut } from 'electron'
 import path from 'path'
 import { fileURLToPath } from 'url';
