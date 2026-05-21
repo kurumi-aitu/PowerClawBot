@@ -313,17 +313,7 @@ try {
     ok(`${mod} 已 staging`);
   }
 
-  // 4.3 复制 go.work 文件
-  const goWorkSrc = path.join(backgroundDir, 'go.work');
-  const goWorkSumSrc = path.join(backgroundDir, 'go.work.sum');
-  if (fs.existsSync(goWorkSrc)) {
-    fs.copyFileSync(goWorkSrc, path.join(gatewayStagingDir, 'go.work'));
-  }
-  if (fs.existsSync(goWorkSumSrc)) {
-    fs.copyFileSync(goWorkSumSrc, path.join(gatewayStagingDir, 'go.work.sum'));
-  }
-
-  // 4.4 复制配置文件
+  // 4.3 复制配置文件
   const configSrc = path.join(backgroundDir, 'config.yaml');
   if (fs.existsSync(configSrc)) {
     fs.copyFileSync(configSrc, path.join(gatewayStagingDir, 'config.yaml'));
