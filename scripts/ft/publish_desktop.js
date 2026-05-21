@@ -99,25 +99,6 @@ const platformMap = {
   darwin: 'mac',
 };
 
-// gateway 需要的所有 workspace 本地依赖（Go 模块）
-const goModules = [
-  'common',
-  'env',
-  'impls',
-  'logger',
-  'memory',
-  'node-manager',
-  'python-manager',
-  'mcps',
-  'rag',
-  'embed',
-  'prompt',
-  'ai',
-  'execute',
-  'tasks',
-  'gateway',
-];
-
 // ---------- shell 工具 ----------
 function exec(cmd, options = {}) {
   log(`  $ ${cmd}`, colors.yellow);
@@ -241,17 +222,31 @@ log(`参数: ${JSON.stringify(opts)}`);
 
 try {
   // -------------------------------------------------------------
-  // 1. 检查 Go 后端编译产物
+  // 1. 检查或编译 Go 后端
   // -------------------------------------------------------------
   const bgReleaseDir = path.join(rootDir, 'publish', 'bg', 'release', currentPlatform);
   const gatewayFileName = process.platform === 'win32' ? 'power-claw-bot.exe' : 'power-claw-bot';
   const gatewayBinaryPath = path.join(bgReleaseDir, gatewayFileName);
 
   if (!fs.existsSync(gatewayBinaryPath)) {
-    throw new Error(
-      `未找到 Go 后端编译产物: ${gatewayBinaryPath}\n` +
-      `请先执行: node scripts/bg/release.js`
-    );
+    step('未找到 Go 后端编译产物，开始编译');
+    const releaseScript = path.join(rootDir, 'scripts', 'bg', 'release.js');
+    try {
+      exec(`node "${releaseScript}"`, { cwd: rootDir });
+    } catch (err) {
+      throw new Error(
+        `Go 后端编译失败: ${err.message}\n` +
+        `请手动执行: node scripts/bg/release.js`
+      );
+    }
+
+    // 再次检查编译产物是否存在
+    if (!fs.existsSync(gatewayBinaryPath)) {
+      throw new Error(
+        `Go 后端编译完成但未找到产物: ${gatewayBinaryPath}\n` +
+        `请检查 scripts/bg/release.js 脚本`
+      );
+    }
   }
   ok(`Go 后端编译产物: ${gatewayBinaryPath}`);
 
@@ -277,7 +272,7 @@ try {
   ok('清理完成');
 
   // -------------------------------------------------------------
-  // 4. 把 gateway + 所有 Go 模块 staging 到 release-gateway
+  // 4. 把 gateway 可执行文件 staging 到 release-gateway
   // -------------------------------------------------------------
   step('Staging Gateway 服务（Go 后端）');
 
@@ -288,31 +283,7 @@ try {
   fs.copyFileSync(gatewayBinaryPath, gatewayExeDest);
   ok(`${gatewayFileName} 已复制`);
 
-  // 4.2 复制 Go 模块配置文件
-  for (const mod of goModules) {
-    const modSrcDir = path.join(backgroundDir, mod);
-    if (!fs.existsSync(modSrcDir)) {
-      warn(`跳过不存在的模块: ${mod}`);
-      continue;
-    }
-
-    const modDestDir = path.join(gatewayStagingDir, mod);
-    mkdirp(modDestDir);
-
-    // 复制 go.mod 和 go.sum
-    const goModSrc = path.join(modSrcDir, 'go.mod');
-    const goSumSrc = path.join(modSrcDir, 'go.sum');
-    if (fs.existsSync(goModSrc)) {
-      fs.copyFileSync(goModSrc, path.join(modDestDir, 'go.mod'));
-    }
-    if (fs.existsSync(goSumSrc)) {
-      fs.copyFileSync(goSumSrc, path.join(modDestDir, 'go.sum'));
-    }
-
-    ok(`${mod} 已 staging`);
-  }
-
-  // 4.3 复制配置文件
+  // 4.2 复制配置文件
   const configSrc = path.join(backgroundDir, 'config.yaml');
   if (fs.existsSync(configSrc)) {
     fs.copyFileSync(configSrc, path.join(gatewayStagingDir, 'config.yaml'));
@@ -471,8 +442,6 @@ require('./main.cjs');
         to: 'gateway',
         filter: [
           '**/*',
-          '!**/*.go',
-          '!**/.git/**',
         ],
       },
     ],
