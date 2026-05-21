@@ -61,9 +61,10 @@ function error(desc) {
 }
 
 // ---------- 路径常量 ----------
-const rootDir = path.resolve(__dirname, '..');
+const rootDir = path.resolve(__dirname, '../../');
+const scriptsRoot = path.resolve(rootDir, 'scripts');
 const configPath = path.join(rootDir, '.ssh_env', 'ssh_publish_config.json');
-const releaseScript = path.join(__dirname, 'bg', 'release.js');
+const releaseScript = path.join(scriptsRoot, 'bg', 'release.js');
 const publishDir = path.join(rootDir, 'publish', 'bg', 'release');
 const webUiDistDir = path.join(rootDir, 'front', 'packages', 'web-ui', 'dist');
 
@@ -493,24 +494,44 @@ async function main() {
     // 步骤5: 检查并重启服务
     step('检查服务状态');
 
-    const checkResult = await execRemoteSilent(conn, `pm2 describe ${config.app}`);
+    const binaryPath = path.posix.join(config.serverDir, config.app);
+    const logPath = path.posix.join(config.serverDir, `${config.app}.log`);
 
-    if (checkResult.code !== 0) {
-      log(`应用 ${config.app} 未运行，执行启动...`, colors.yellow);
-      const startResult = await execRemote(conn, `cd "${config.serverDir}" && pm2 start ecosystem.config.cjs`);
-      if (startResult.code === 0) {
-        ok('应用启动成功');
-      } else {
-        error('应用启动失败');
-      }
+    // 检测进程是否存在
+    const checkResult = await execRemoteSilent(conn, `pgrep -x "${config.app}"`);
+
+    if (checkResult.code === 0 && checkResult.stdout) {
+      // 进程存在，杀死进程
+      log(`进程 ${config.app} 正在运行 (PID: ${checkResult.stdout})，正在停止...`, colors.yellow);
+      await execRemote(conn, `pkill -x "${config.app}"`);
+      // 等待进程完全停止
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      ok('进程已停止');
     } else {
-      log(`应用 ${config.app} 正在运行，执行 reload...`, colors.blue);
-      const reloadResult = await execRemote(conn, `pm2 reload ${config.app}`);
-      if (reloadResult.code === 0) {
-        ok('应用 reload 成功');
-      } else {
-        error('应用 reload 失败');
-      }
+      log(`进程 ${config.app} 未运行`, colors.cyan);
+    }
+
+    // 赋予可执行权限
+    step('设置可执行权限');
+    await execRemote(conn, `chmod +x "${binaryPath}"`);
+    ok('权限设置完成');
+
+    // 后台启动服务
+    step('启动服务');
+    const startCmd = `cd "${config.serverDir}" && nohup ./${config.app} > "${logPath}" 2>&1 &`;
+    await execRemote(conn, startCmd);
+
+    // 等待启动
+    await new Promise(resolve => setTimeout(resolve, 2000));
+
+    // 验证进程是否启动成功
+    const verifyResult = await execRemoteSilent(conn, `pgrep -x "${config.app}"`);
+    if (verifyResult.code === 0 && verifyResult.stdout) {
+      ok(`服务启动成功 (PID: ${verifyResult.stdout})`);
+      log(`日志文件: ${logPath}`, colors.cyan);
+    } else {
+      error('服务启动失败，请检查日志');
+      log(`查看日志: cat "${logPath}"`, colors.yellow);
     }
 
     section('发布完成');
