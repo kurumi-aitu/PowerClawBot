@@ -9,10 +9,7 @@ require (
 	power-claw-bot/python-manager v0.0.0
 )
 
-require (
-	github.com/google/uuid v1.6.0 // indirect
-	github.com/stretchr/testify v1.11.1 // indirect
-)
+require github.com/google/uuid v1.6.0 // indirect
 
 replace (
 	power-claw-bot/common => ../common

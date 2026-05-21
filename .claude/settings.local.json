@@ -130,7 +130,11 @@
       "Bash(echo \"exit:$?\")",
       "Bash(grep -l \"ContextAutoCompact\" packages/memory/dist/*.d.ts)",
       "Bash(sed:*)",
-      "Bash(go build:*)"
+      "Bash(go build:*)",
+      "Bash(powershell.exe -NoProfile -Command \"Push-Location '.\\\\background'; go build ./common/...; Pop-Location\")",
+      "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File \".\\\\scripts\\\\bg\\\\windows\\\\install.ps1\" build)",
+      "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"& './scripts/bg/windows/install.ps1' build\")",
+      "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File \".\\\\scripts\\\\bg\\\\windows\\\\install.ps1\" install)"
     ]
   }
 }

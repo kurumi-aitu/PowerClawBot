@@ -1,12 +1,13 @@
 #!/bin/bash
 # Release 打包脚本 (Linux)
-# Usage: ./scripts/linux/release.sh [version] [mode] [platforms] [arch]
-# Example: ./scripts/linux/release.sh v1.0.0 release "linux,darwin" "amd64,arm64"
+# Usage: ./scripts/bg/linux/release.sh [version] [mode] [platforms] [arch]
+# Example: ./scripts/bg/linux/release.sh v1.0.0 release "linux,darwin" "amd64,arm64"
 
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# 脚本位于 scripts/bg/linux/，向上三级到项目根目录
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 PUBLISH_DIR="$PROJECT_ROOT/publish"
 BINARY_NAME="power-claw-bot"
 

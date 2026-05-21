@@ -1,8 +1,16 @@
 #!/bin/bash
 # Unified dependency management for the Go workspace
-# Usage: ./install.sh [install|tidy|update|build|test]
+# Usage: ./scripts/bg/linux/install.sh [install|tidy|update|build|test]
 
 set -e
+
+# 切换到 background 目录（假设从项目根目录运行）
+BACKGROUND_DIR="$(pwd)/background"
+if [ ! -d "$BACKGROUND_DIR" ]; then
+    echo "Error: background directory not found at: $BACKGROUND_DIR" >&2
+    exit 1
+fi
+cd "$BACKGROUND_DIR"
 
 COMMAND=${1:-install}
 

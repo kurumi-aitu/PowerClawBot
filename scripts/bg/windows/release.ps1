@@ -1,5 +1,5 @@
 # Release 打包脚本 (Windows)
-# Usage: .\scripts\windows\release.ps1 [-Version v1.0.0] [-Mode release|debug] [-Platforms "windows,linux,darwin"] [-Arch "amd64,arm64"]
+# Usage: .\scripts\bg\windows\release.ps1 [-Version v1.0.0] [-Mode release|debug] [-Platforms "windows,linux,darwin"] [-Arch "amd64,arm64"]
 
 param (
     [string]$Version = "",
@@ -11,7 +11,8 @@ param (
 
 $ErrorActionPreference = "Stop"
 
-$ProjectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+# 脚本位于 scripts/bg/windows/，向上三级到项目根目录
+$ProjectRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 $PublishDir = Join-Path $ProjectRoot "publish"
 $BinaryName = "power-claw-bot"
 

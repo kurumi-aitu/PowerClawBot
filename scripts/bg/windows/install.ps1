@@ -1,9 +1,18 @@
 # Unified dependency management for the Go workspace
-# Usage: .\install.ps1 [install|tidy|update|build|test]
+# Usage: .\scripts\bg\windows\install.ps1 [install|tidy|update|build|test]
 
 param (
     [string]$Command = "install"
 )
+
+# 切换到 background 目录（假设从项目根目录运行）
+$BackgroundDir = Join-Path $PWD.Path "background"
+if (-not (Test-Path $BackgroundDir)) {
+    Write-Error "background directory not found at: $BackgroundDir"
+    exit 1
+}
+Push-Location $BackgroundDir
+try {
 
 $modules = @(
     "common",
@@ -89,7 +98,7 @@ switch ($Command.ToLower()) {
     }
 
     default {
-        Write-Host "Usage: .\install.ps1 [install|tidy|update|build|test]"
+        Write-Host "Usage: .\scripts\bg\windows\install.ps1 [install|tidy|update|build|test]"
         Write-Host ""
         Write-Host "  install  - Sync workspace + tidy all modules (default)"
         Write-Host "  tidy     - Run go mod tidy in all modules"
@@ -98,4 +107,8 @@ switch ($Command.ToLower()) {
         Write-Host "  test     - Run tests in all modules"
         exit 1
     }
+}
+
+} finally {
+    Pop-Location
 }
