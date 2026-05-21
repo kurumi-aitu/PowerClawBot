@@ -69,6 +69,8 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return
 			}
 
+			// 标记是否明确传入了 offset 参数
+			offsetProvided := c.Query("offset") != ""
 			offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
 			if offset < 0 {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -140,7 +142,7 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			var hasMore bool
 			var actualOffset int
 
-			if offset == 0 && beforeTimestamp == nil {
+			if !offsetProvided && beforeTimestamp == nil {
 				// 默认情况：返回最新的 limit 条消息
 				actualOffset = total - limit
 				if actualOffset < 0 {

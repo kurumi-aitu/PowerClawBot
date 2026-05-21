@@ -80,6 +80,7 @@ func mergeConsecutiveAssistantMessages(
 		Content:       msg.Content,
 		ReasonContent: msg.ReasonContent,
 		Agent:         agentName,
+		Timestamp:     msg.Timestamp,
 	}
 	mergedToolCalls := make([]messages.CallFunction, 0)
 	mergedToolCalls = append(mergedToolCalls, msg.ToolCalls...)
@@ -148,6 +149,7 @@ func ConvertMessagesToHistory(
 			case enums.MessageRoleAssistant:
 				// 合并连续的 assistant 消息
 				historyMsg, newIndex := mergeConsecutiveAssistantMessages(msg, contextMessages, i, agent.Name, toolCallMaxChars)
+				historyMsg.Timestamp = msg.Timestamp
 				i = newIndex
 				allMessages = append(allMessages, historyMsg)
 
@@ -160,6 +162,7 @@ func ConvertMessagesToHistory(
 					Id:        msg.Id,
 					Role:      role,
 					Content:   content,
+					Timestamp: msg.Timestamp,
 					Agent:     agent.Name,
 					FromAgent: msg.FromAgent,
 					ToAgent:   msg.ToAgent,
@@ -168,10 +171,11 @@ func ConvertMessagesToHistory(
 			case enums.MessageRoleAskUser:
 				// 处理询问用户消息
 				allMessages = append(allMessages, data.HistoryMessage{
-					Id:      msg.Id,
-					Role:    role,
-					Content: content,
-					Agent:   agent.Name,
+					Id:        msg.Id,
+					Role:      role,
+					Content:   content,
+					Timestamp: msg.Timestamp,
+					Agent:     agent.Name,
 				})
 
 			case enums.MessageRoleUser:
@@ -192,6 +196,7 @@ func ConvertMessagesToHistory(
 					Id:        msg.Id,
 					Role:      role,
 					Content:   content,
+					Timestamp: msg.Timestamp,
 					Agent:     agent.Name,
 					Documents: docs,
 				})
@@ -199,10 +204,11 @@ func ConvertMessagesToHistory(
 			default:
 				// 处理其他类型的消息
 				allMessages = append(allMessages, data.HistoryMessage{
-					Id:      msg.Id,
-					Role:    role,
-					Content: content,
-					Agent:   agent.Name,
+					Id:        msg.Id,
+					Role:      role,
+					Content:   content,
+					Timestamp: msg.Timestamp,
+					Agent:     agent.Name,
 				})
 			}
 		}

@@ -192,7 +192,16 @@ export default function ModelsView() {
       });
       if (contextRes.success) {
         toast.success(currentEnabled ? t('models.disableSuccess') : t('models.enableSuccess'));
-        await loadData();
+        // 直接更新本地状态，不重新加载所有数据
+        setConfig((prev: { useModelContext: UseModelContext[]; }) => {
+          if (!prev || !prev.useModelContext) return prev;
+          return {
+            ...prev,
+            useModelContext: prev.useModelContext.map((ctx: UseModelContext) =>
+              ctx.id === modelId ? { ...ctx, isEnable: !currentEnabled } : ctx
+            ),
+          };
+        });
       } else {
         toast.error(t('common.error'));
       }
