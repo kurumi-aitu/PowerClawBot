@@ -10,16 +10,18 @@
  *   node scripts/bg/release.js [options]
  *
  * 选项：
- *   --version=v1.0.0     指定版本号（默认从 Git 标签获取）
- *   --mode=release       构建模式：release 或 debug（默认 release）
- *   --platforms=windows  目标平台，逗号分隔（默认当前平台）
- *   --arch=amd64         目标架构，逗号分隔（默认 amd64）
- *   --clean              构建前清理输出目录
+ *   -p, --platforms=windows  目标平台，逗号分隔（默认当前平台）
+ *   -a, --arch=amd64         目标架构，逗号分隔（默认 amd64）
+ *   --version=v1.0.0         指定版本号（默认从 Git 标签获取）
+ *   --mode=release           构建模式：release 或 debug（默认 release）
+ *   --clean                  构建前清理输出目录
  *
  * 示例：
  *   node scripts/bg/release.js
+ *   node scripts/bg/release.js -p linux
+ *   node scripts/bg/release.js -p windows,linux,darwin
+ *   node scripts/bg/release.js -p linux -a arm64
  *   node scripts/bg/release.js --version=v1.0.0 --platforms=windows,linux,darwin
- *   node scripts/bg/release.js --mode=debug --arch=amd64,arm64
  */
 
 'use strict';
@@ -77,15 +79,28 @@ function parseArgs() {
     clean: false,
   };
 
-  for (const arg of args) {
-    if (arg.startsWith('--version=')) {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+
+    if (arg === '-p' || arg === '--platforms') {
+      // -p linux 或 --platforms linux（带空格）
+      opts.platforms = args[++i] || '';
+    } else if (arg.startsWith('--platforms=')) {
+      // --platforms=linux（等号分隔）
+      opts.platforms = arg.split('=')[1];
+    } else if (arg.startsWith('-p') && arg.length > 2) {
+      // -plinux（无空格）
+      opts.platforms = arg.substring(2);
+    } else if (arg === '-a' || arg === '--arch') {
+      opts.arch = args[++i] || 'amd64';
+    } else if (arg.startsWith('--arch=')) {
+      opts.arch = arg.split('=')[1];
+    } else if (arg.startsWith('-a') && arg.length > 2) {
+      opts.arch = arg.substring(2);
+    } else if (arg.startsWith('--version=')) {
       opts.version = arg.split('=')[1];
     } else if (arg.startsWith('--mode=')) {
       opts.mode = arg.split('=')[1];
-    } else if (arg.startsWith('--platforms=')) {
-      opts.platforms = arg.split('=')[1];
-    } else if (arg.startsWith('--arch=')) {
-      opts.arch = arg.split('=')[1];
     } else if (arg === '--clean') {
       opts.clean = true;
     } else if (arg === '--help' || arg === '-h') {
@@ -109,12 +124,12 @@ function showHelp() {
   log('用法: node scripts/bg/release.js [options]', colors.cyan);
   log('');
   log('选项:', colors.bright);
-  log('  --version=v1.0.0     指定版本号（默认从 Git 标签获取）');
-  log('  --mode=release       构建模式：release 或 debug（默认 release）');
-  log('  --platforms=windows  目标平台，逗号分隔（默认当前平台）');
-  log('  --arch=amd64         目标架构，逗号分隔（默认 amd64）');
-  log('  --clean              构建前清理输出目录');
-  log('  --help, -h           显示帮助信息');
+  log('  -p, --platforms <平台>   目标平台，逗号分隔（默认当前平台）');
+  log('  -a, --arch <架构>        目标架构，逗号分隔（默认 amd64）');
+  log('  --version <版本>         指定版本号（默认从 Git 标签获取）');
+  log('  --mode <模式>            构建模式：release 或 debug（默认 release）');
+  log('  --clean                  构建前清理输出目录');
+  log('  --help, -h               显示帮助信息');
   log('');
   log('支持的平台:', colors.bright);
   log('  windows, linux, darwin');
@@ -124,8 +139,10 @@ function showHelp() {
   log('');
   log('示例:', colors.bright);
   log('  node scripts/bg/release.js');
+  log('  node scripts/bg/release.js -p linux');
+  log('  node scripts/bg/release.js -p windows,linux,darwin');
+  log('  node scripts/bg/release.js -p linux -a arm64');
   log('  node scripts/bg/release.js --version=v1.0.0 --platforms=windows,linux,darwin');
-  log('  node scripts/bg/release.js --mode=debug --arch=amd64,arm64');
 }
 
 // ---------- 路径常量 ----------
