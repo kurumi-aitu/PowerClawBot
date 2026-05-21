@@ -28,7 +28,7 @@ function startGatewayService() {
 
   // 生产环境：启动 Go 后端服务
   const resourcesPath = process.resourcesPath;
-  const gatewayFileName = process.platform === 'win32' ? 'gateway.exe' : 'gateway';
+  const gatewayFileName = process.platform === 'win32' ? 'power-claw-bot.exe' : 'power-claw-bot';
   const gatewayExePath = path.join(resourcesPath, 'gateway', gatewayFileName);
 
   console.log('[Gateway] 启动后端服务:', gatewayExePath);

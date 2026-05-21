@@ -241,15 +241,19 @@ log(`参数: ${JSON.stringify(opts)}`);
 
 try {
   // -------------------------------------------------------------
-  // 1. 构建 Go 后端（background 目录下的 gateway）
+  // 1. 检查 Go 后端编译产物
   // -------------------------------------------------------------
-  if (!opts.skipBuild) {
-    step('构建 Go 后端（background/gateway）');
-    exec('go build -o gateway.exe ./gateway/', { cwd: backgroundDir });
-    ok('Go 后端构建完成');
-  } else {
-    warn('已跳过 Go 后端构建（--skip-build）');
+  const bgReleaseDir = path.join(rootDir, 'publish', 'bg', 'release', currentPlatform);
+  const gatewayFileName = process.platform === 'win32' ? 'power-claw-bot.exe' : 'power-claw-bot';
+  const gatewayBinaryPath = path.join(bgReleaseDir, gatewayFileName);
+
+  if (!fs.existsSync(gatewayBinaryPath)) {
+    throw new Error(
+      `未找到 Go 后端编译产物: ${gatewayBinaryPath}\n` +
+      `请先执行: node scripts/bg/release.js`
+    );
   }
+  ok(`Go 后端编译产物: ${gatewayBinaryPath}`);
 
   // -------------------------------------------------------------
   // 2. 构建前端 workspace 包
@@ -279,15 +283,10 @@ try {
 
   mkdirp(gatewayStagingDir);
 
-  // 4.1 复制 gateway 可执行文件
-  const gatewayExeSrc = path.join(backgroundDir, 'gateway.exe');
-  const gatewayExeDest = path.join(gatewayStagingDir, 'gateway.exe');
-  if (fs.existsSync(gatewayExeSrc)) {
-    fs.copyFileSync(gatewayExeSrc, gatewayExeDest);
-    ok('gateway.exe 已复制');
-  } else {
-    warn('gateway.exe 不存在，跳过');
-  }
+  // 4.1 复制 gateway 可执行文件（从编译产物目录）
+  const gatewayExeDest = path.join(gatewayStagingDir, gatewayFileName);
+  fs.copyFileSync(gatewayBinaryPath, gatewayExeDest);
+  ok(`${gatewayFileName} 已复制`);
 
   // 4.2 复制 Go 模块配置文件
   for (const mod of goModules) {
@@ -365,9 +364,10 @@ let gatewayChild = null;
 function resolveGatewayPaths() {
   if (!app.isPackaged) return null;
   const base = path.join(process.resourcesPath, 'gateway');
+  const gatewayFileName = process.platform === 'win32' ? 'power-claw-bot.exe' : 'power-claw-bot';
   return {
     cwd: base,
-    exe: path.join(base, 'gateway.exe'),
+    exe: path.join(base, gatewayFileName),
   };
 }
 
