@@ -68,6 +68,19 @@ function error(desc) {
   log(`  ✗ ${desc}`, colors.red);
 }
 
+// ---------- 获取当前系统架构（映射为 Go 架构名） ----------
+function getCurrentArch() {
+  const arch = os.arch();
+  // Node.js os.arch() -> Go GOARCH 映射
+  const archMap = {
+    x64: 'amd64',
+    arm64: 'arm64',
+    x86: '386',
+    arm: 'arm',
+  };
+  return archMap[arch] || 'amd64';
+}
+
 // ---------- 命令行参数解析 ----------
 function parseArgs() {
   const args = process.argv.slice(2);
@@ -75,7 +88,7 @@ function parseArgs() {
     version: '',
     mode: 'release',
     platforms: '',
-    arch: 'amd64',
+    arch: '',
     clean: false,
   };
 
@@ -92,7 +105,7 @@ function parseArgs() {
       // -plinux（无空格）
       opts.platforms = arg.substring(2);
     } else if (arg === '-a' || arg === '--arch') {
-      opts.arch = args[++i] || 'amd64';
+      opts.arch = args[++i] || '';
     } else if (arg.startsWith('--arch=')) {
       opts.arch = arg.split('=')[1];
     } else if (arg.startsWith('-a') && arg.length > 2) {
@@ -113,6 +126,11 @@ function parseArgs() {
   if (!opts.platforms) {
     const platform = os.platform();
     opts.platforms = platform === 'win32' ? 'windows' : platform === 'darwin' ? 'darwin' : 'linux';
+  }
+
+  // 默认架构为当前架构
+  if (!opts.arch) {
+    opts.arch = getCurrentArch();
   }
 
   return opts;
