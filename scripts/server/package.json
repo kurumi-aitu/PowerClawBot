@@ -1,0 +1,13 @@
+{
+  "name": "power-claw-bot-server-scripts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "服务器发布脚本依赖",
+  "scripts": {
+    "publish": "node publish_server.js",
+    "publish:skip-build": "node publish_server.js --skip-build"
+  },
+  "dependencies": {
+    "ssh2": "^1.16.0"
+  }
+}

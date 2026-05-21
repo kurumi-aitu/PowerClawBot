@@ -205,8 +205,18 @@ func (s *GatewayServer) setupCustomPages() {
 
 // setupStaticFiles 设置静态文件服务
 func (s *GatewayServer) setupStaticFiles() {
+	// 获取当前可执行文件所在目录作为根目录
+	exePath, err := os.Executable()
+	if err != nil {
+		if s.logger != nil {
+			s.logger.Error(fmt.Sprintf("[Gateway] 获取可执行文件路径失败: %v", err))
+		}
+		return
+	}
+	rootDir := filepath.Dir(exePath)
+
 	// 默认静态文件目录
-	publicPath := filepath.Join(s.config.GetRootDir(), "web-ui", "dist")
+	publicPath := filepath.Join(rootDir, "dist")
 	if _, err := os.Stat(publicPath); err == nil {
 		s.engine.Static("/assets", filepath.Join(publicPath, "assets"))
 		s.engine.StaticFile("/", filepath.Join(publicPath, "index.html"))
