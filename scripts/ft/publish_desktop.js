@@ -87,10 +87,17 @@ const desktopDir = path.join(frontDir, 'packages', 'desktop');
 const backgroundDir = path.join(rootDir, 'background');
 // gateway 资源 staging（会被 electron-builder 通过 extraResources 拷贝到安装包）
 const gatewayStagingDir = path.join(desktopDir, 'release-gateway');
-// electron-builder 的产物目录
-const releaseOutDir = path.join(desktopDir, 'release');
+// electron-builder 的产物目录 - 输出到 publish/ft/release/<platform>
+const releaseOutDir = path.join(rootDir, 'publish', 'ft', 'release');
 // electron-builder 配置文件（脚本运行时生成，运行结束后删除）
 const builderConfigPath = path.join(desktopDir, 'electron-builder.generated.json');
+
+// 平台目录名映射
+const platformMap = {
+  win32: 'win',
+  linux: 'linux',
+  darwin: 'mac',
+};
 
 // gateway 需要的所有 workspace 本地依赖（Go 模块）
 const goModules = [
@@ -221,12 +228,15 @@ function prepareWinCodeSignCache() {
 // ---------- 主流程 ----------
 section('Power Claw Bot 桌面端发布脚本（前端版本）');
 
+const currentPlatform = platformMap[os.platform()] || os.platform();
+const platformReleaseDir = path.join(releaseOutDir, currentPlatform);
+
 log(`项目根目录: ${rootDir}`);
 log(`前端目录: ${frontDir}`);
 log(`桌面端目录: ${desktopDir}`);
 log(`Background 目录: ${backgroundDir}`);
 log(`Gateway Staging: ${gatewayStagingDir}`);
-log(`输出目录: ${releaseOutDir}`);
+log(`输出目录: ${platformReleaseDir}`);
 log(`参数: ${JSON.stringify(opts)}`);
 
 try {
@@ -257,7 +267,8 @@ try {
   // -------------------------------------------------------------
   step('清理旧的 staging / 输出 / 配置');
   rmrf(gatewayStagingDir);
-  rmrf(releaseOutDir);
+  // 清理当前平台的输出目录
+  rmrf(platformReleaseDir);
   rmrf(builderConfigPath);
   ok('清理完成');
 
@@ -434,12 +445,15 @@ require('./main.cjs');
   // -------------------------------------------------------------
   step('生成 electron-builder 配置');
 
+  // 创建平台输出目录
+  mkdirp(platformReleaseDir);
+
   const builderConfig = {
     appId: 'com.xyxandwxx.power-claw-bot',
     productName: 'Power Claw Bot',
     copyright: 'Copyright © xyxandwxx',
     directories: {
-      output: path.relative(desktopDir, releaseOutDir).replace(/\\/g, '/'),
+      output: path.relative(desktopDir, platformReleaseDir).replace(/\\/g, '/'),
       buildResources: 'public',
     },
     extraMetadata: {
@@ -540,8 +554,8 @@ require('./main.cjs');
   // 9. 列出产物
   // -------------------------------------------------------------
   section('发布完成');
-  if (fs.existsSync(releaseOutDir)) {
-    const artifacts = fs.readdirSync(releaseOutDir).filter((f) => {
+  if (fs.existsSync(platformReleaseDir)) {
+    const artifacts = fs.readdirSync(platformReleaseDir).filter((f) => {
       const ext = path.extname(f).toLowerCase();
       return ext === '.exe' || ext === '.msi' || ext === '.zip' || ext === '.7z';
     });
@@ -550,14 +564,14 @@ require('./main.cjs');
     } else {
       log('产物列表:', colors.cyan);
       for (const f of artifacts) {
-        const stat = fs.statSync(path.join(releaseOutDir, f));
+        const stat = fs.statSync(path.join(platformReleaseDir, f));
         const sizeMB = (stat.size / 1024 / 1024).toFixed(2);
         log(`  - ${f}  (${sizeMB} MB)`, colors.green);
       }
     }
-    log(`\n输出目录: ${releaseOutDir}`, colors.bright);
+    log(`\n输出目录: ${platformReleaseDir}`, colors.bright);
   } else {
-    warn(`输出目录不存在: ${releaseOutDir}`);
+    warn(`输出目录不存在: ${platformReleaseDir}`);
   }
 
 } catch (err) {
