@@ -1,7 +1,6 @@
 import { app, BrowserWindow, ipcMain, protocol, net, globalShortcut } from 'electron'
 import path from 'path'
 import { fileURLToPath } from 'url';
-import { spawn, ChildProcess } from 'child_process';
 import { transport } from './transports/mainTransport';
 import { windowServices } from './services/windowManagerService';
 import { windowController } from './controllers/windowController';
@@ -11,77 +10,6 @@ import { configService } from './services/configService';
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
-
-// Go 后端服务进程
-let gatewayProcess: ChildProcess | null = null;
-
-/**
- * 启动 Go 后端服务
- * 仅在生产环境中启动，开发环境不启动
- */
-function startGatewayService() {
-  // 开发环境不启动后端服务
-  if (process.env.VITE_DEV_SERVER_URL) {
-    console.log('[Gateway] 开发环境，跳过后端服务启动');
-    return;
-  }
-
-  // 生产环境：启动 Go 后端服务
-  const resourcesPath = process.resourcesPath;
-  const gatewayFileName = process.platform === 'win32' ? 'power-claw-bot.exe' : 'power-claw-bot';
-  const gatewayExePath = path.join(resourcesPath, 'gateway', gatewayFileName);
-
-  console.log('[Gateway] 启动后端服务:', gatewayExePath);
-
-  try {
-    gatewayProcess = spawn(gatewayExePath, [], {
-      cwd: path.join(resourcesPath, 'gateway'),
-      stdio: ['pipe', 'pipe', 'pipe'],
-      shell: false,
-    });
-
-    if (gatewayProcess.stdout) {
-      gatewayProcess.stdout.on('data', (data) => {
-        process.stdout.write('[Gateway] ' + data.toString());
-      });
-    }
-
-    if (gatewayProcess.stderr) {
-      gatewayProcess.stderr.on('data', (data) => {
-        process.stderr.write('[Gateway] ' + data.toString());
-      });
-    }
-
-    gatewayProcess.on('exit', (code, signal) => {
-      console.log(`[Gateway] 进程退出，code=${code}, signal=${signal}`);
-      gatewayProcess = null;
-    });
-
-    gatewayProcess.on('error', (err) => {
-      console.error('[Gateway] 启动失败:', err);
-      gatewayProcess = null;
-    });
-
-    console.log('[Gateway] 后端服务启动成功');
-  } catch (err) {
-    console.error('[Gateway] 启动异常:', err);
-  }
-}
-
-/**
- * 停止 Go 后端服务
- */
-function stopGatewayService() {
-  if (gatewayProcess && !gatewayProcess.killed) {
-    console.log('[Gateway] 停止后端服务');
-    try {
-      gatewayProcess.kill();
-    } catch (err) {
-      console.error('[Gateway] 停止失败:', err);
-    }
-    gatewayProcess = null;
-  }
-}
 
 // 在 app ready 之前，需要将自定义协议注册为特权协议
 protocol.registerSchemesAsPrivileged([
@@ -103,9 +31,6 @@ app.whenReady().then(async () => {
 
   // 首先初始化 CSP 设置（必须在创建任何窗口之前）
   windowServices.initCSP();
-
-  // 启动 Go 后端服务（仅生产环境）
-  startGatewayService();
 
   // 注册 character:// 协议处理器
   protocol.handle('character', (request) => {
@@ -171,8 +96,6 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
   // 注销所有全局快捷键
   globalShortcut.unregisterAll();
-  // 停止 Go 后端服务
-  stopGatewayService();
   // 应用退出前保存配置
   configService.save();
 })
