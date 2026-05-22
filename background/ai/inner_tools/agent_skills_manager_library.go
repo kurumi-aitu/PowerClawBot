@@ -880,9 +880,8 @@ func fakeAgentToAsk(systemPrompt string, prompt string, agentCtx interfaces.IAge
 }
 
 // --- 辅助函数 ---
-
 func isValidName(name string) bool {
-	matched, _ := regexp.MatchString(`^[a-zA-Z0-9\u4e00-\u9fa5_-]+$`, name)
+	matched, _ := regexp.MatchString("^[a-zA-Z0-9一-龥_-]+$", name)
 	return matched
 }
 
