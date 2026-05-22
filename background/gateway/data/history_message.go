@@ -21,15 +21,6 @@ type ToolCall struct {
 	Timestamp *int64 `json:"timestamp,omitempty"`
 }
 
-// DocumentInfo 文件附件信息
-type DocumentInfo struct {
-	// 文件名称
-	FileName string `json:"fileName"`
-	// 本地路径
-	LocalPath string `json:"localPath,omitempty"`
-	// 网络请求地址
-	Url string `json:"url,omitempty"`
-}
 
 // HistoryMessage 历史消息/通用消息结构
 type HistoryMessage struct {
@@ -52,7 +43,7 @@ type HistoryMessage struct {
 	// 当 role = MessageRole.Assistant 时，该字段是`智能体的名称`, 如果是 AskUser 则是表示哪个`智能体` 来询问用户的
 	Agent string `json:"agent,omitempty"`
 	// 文件附件列表
-	Documents []DocumentInfo `json:"documents,omitempty"`
+	Documents []messages.DocumentInfo `json:"documents,omitempty"`
 	// 仅用作前端判断使用
 	IsStreaming bool `json:"isStreaming,omitempty"`
 }

@@ -183,10 +183,10 @@ func ConvertMessagesToHistory(
 			case enums.MessageRoleUser:
 				// 处理用户消息 - 使用 IMessage 接口获取文档
 				documents := msg.Documents
-				docs := make([]data.DocumentInfo, 0)
+				docs := make([]messages.DocumentInfo, 0)
 				if len(documents) > 0 {
 					for _, doc := range documents {
-						docs = append(docs, data.DocumentInfo{
+						docs = append(docs, messages.DocumentInfo{
 							FileName:  doc.FileName,
 							LocalPath: doc.LocalPath,
 							Url:       doc.Url,
