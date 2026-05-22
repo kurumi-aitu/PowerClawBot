@@ -29,13 +29,16 @@ type IAgentBuildMessageContext interface {
 	GetSkillUsage() *CallUsage
 
 	// GetTokens 获取令牌数
-	GetTokens() *int
+	GetTokens() int
+
+	// UpdateTokens 更新令牌数
+	UpdateTokens(tokens int)
 
 	// GetTokensUsage 获取 Token 使用统计
 	GetTokensUsage() *config.TokensUsage
 
 	// GetStartTime 获取开始时间
-	GetStartTime() *int64
+	GetStartTime() int64
 
 	// GetWorkspaceDir 获取工作空间目录
 	GetWorkspaceDir() string

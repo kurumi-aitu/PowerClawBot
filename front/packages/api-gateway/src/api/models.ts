@@ -41,7 +41,7 @@ export const modelsApi = {
     addApiKey: (modelId: string, apiKey: string) =>
         getApiInstance().post<any, ApiResponse<void>>(`/models/context/${modelId}/apikeys`, { apiKey }),
 
-    // 删除指定模型的 API Key
-    removeApiKey: (modelId: string, apiKey: string) =>
-        getApiInstance().delete<any, ApiResponse<void>>(`/models/context/${modelId}/apikeys`, { data: { apiKey } })
+    // 按序号删除指定模型的 API Key
+    removeApiKey: (modelId: string, index: number) =>
+        getApiInstance().delete<any, ApiResponse<void>>(`/models/context/${modelId}/apikeys`, { data: { index } })
 };

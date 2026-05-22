@@ -157,17 +157,15 @@ func (c *PowerClawConfig) AddApiKey(modelId string, apiKey string) error {
 	return nil
 }
 
-// RemoveApiKey 删除指定模型的 API Key
-func (c *PowerClawConfig) RemoveApiKey(modelId string, apiKey string) error {
+// RemoveApiKey 按序号删除指定模型的 API Key
+func (c *PowerClawConfig) RemoveApiKey(modelId string, index int) error {
 	for i, m := range c.useModelContext {
 		if m.ID == modelId {
-			for j, key := range m.APIKeys {
-				if key == apiKey {
-					c.useModelContext[i].APIKeys = append(m.APIKeys[:j], m.APIKeys[j+1:]...)
-					return nil
-				}
+			if index < 0 || index >= len(m.APIKeys) {
+				return fmt.Errorf("API Key 序号 %d 无效", index)
 			}
-			return fmt.Errorf("未找到匹配的 API Key")
+			c.useModelContext[i].APIKeys = append(m.APIKeys[:index], m.APIKeys[index+1:]...)
+			return nil
 		}
 	}
 	return fmt.Errorf("模型 %s 不存在", modelId)

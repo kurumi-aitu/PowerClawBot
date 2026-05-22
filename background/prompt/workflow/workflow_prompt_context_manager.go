@@ -158,8 +158,8 @@ func (m *WorkflowPromptContextManager) loadContext(sessionId string) (interfaces
 
 		var agentCtxData struct {
 			Messages     []messages.BaseMessage `json:"messages"`
-			Tokens       *int                   `json:"tokens"`
-			StartTime    *int64                 `json:"startTime"`
+			Tokens       int                    `json:"tokens"`
+			StartTime    int64                  `json:"startTime"`
 			WorkspaceDir string                 `json:"workspaceDir"`
 			SkillName    *string                `json:"skillName"`
 			TokensUsage  *config.TokensUsage    `json:"tokensUsage"`

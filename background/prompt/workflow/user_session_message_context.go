@@ -9,6 +9,7 @@ import (
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/common/utils"
 	"time"
+
 )
 
 // UserSessionMessageContext 用户会话消息上下文，实现 IUserWorkflowSessionContext 接口
@@ -169,7 +170,7 @@ func (c *UserSessionMessageContext) LoadAgentContext(agentName string) (interfac
 	agentContext := NewAgentBuildMessageContext()
 	agentContext.UserSessionContext = c
 	agentContext.Agent = localAgent
-	agentContext.StartTime = int64Ptr(time.Now().UnixMilli())
+	agentContext.StartTime = time.Now().UnixMilli()
 
 	// 设置工作空间目录
 	agentContext.WorkspaceDir = filepath.Join(c.WorkspaceDir, agentName)

@@ -409,13 +409,10 @@ const addApiKey = async () => {
 };
 
 const removeApiKey = async (index: number) => {
-  if (!selectedModel.value || !modelConfig.value) return;
-
-  const apiKey = modelConfig.value.apiKeys[index];
-  if (!apiKey) return;
+  if (!selectedModel.value) return;
 
   try {
-    const res = await modelsApi.removeApiKey(selectedModel.value.id, apiKey);
+    const res = await modelsApi.removeApiKey(selectedModel.value.id, index);
     if (res.success) {
       ElMessage.success(t('models.key_removed'));
       await loadData();

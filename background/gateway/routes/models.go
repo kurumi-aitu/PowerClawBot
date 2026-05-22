@@ -273,7 +273,7 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			modelId := c.Param("id")
 
 			var req struct {
-				ApiKey string `json:"apiKey" binding:"required"`
+				Index int `json:"index" binding:"required"`
 			}
 			if err := c.ShouldBindJSON(&req); err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -283,10 +283,10 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return
 			}
 
-			if req.ApiKey == "" {
+			if req.Index < 0 {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "apiKey 不能为空",
+					"error":   "index 不能小于 0",
 				})
 				return
 			}
@@ -300,7 +300,7 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return
 			}
 
-			if err := cfg.RemoveApiKey(modelId, req.ApiKey); err != nil {
+			if err := cfg.RemoveApiKey(modelId, req.Index); err != nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
 					"error":   err.Error(),

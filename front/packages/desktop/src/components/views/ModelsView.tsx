@@ -155,14 +155,9 @@ export default function ModelsView() {
 
   const removeApiKey = async (index: number) => {
     if (!selectedModel) return;
-    const modelConfig = getModelConfig(selectedModel.id);
-    if (!modelConfig) return;
-
-    const apiKey = modelConfig.apiKeys[index];
-    if (!apiKey) return;
 
     try {
-      const res = await modelsApi.removeApiKey(selectedModel.id, apiKey);
+      const res = await modelsApi.removeApiKey(selectedModel.id, index);
       if (res.success) {
         toast.success(t('models.keyRemoved'));
         await loadData();

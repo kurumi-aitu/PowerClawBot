@@ -8,6 +8,7 @@ import (
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/memory/utils"
+
 )
 
 // ContextAutoCompact 上下文自动压缩实现类
@@ -89,6 +90,8 @@ func (c *ContextAutoCompact) AutoCompact(context interfaces.IAgentBuildMessageCo
 	}
 
 	afterTokens := c.estimateTokens(context.GetMessages())
+	// UpdateTokens 更新令牌数
+	context.UpdateTokens(afterTokens);
 
 	// 如果压缩成功，记录选项消息
 	if compactResult.Compacted {

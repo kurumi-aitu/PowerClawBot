@@ -30,8 +30,8 @@ type IPowerClawConfig interface {
 	// AddApiKey 为指定模型添加 API Key
 	AddApiKey(modelId string, apiKey string) error
 
-	// RemoveApiKey 删除指定模型的 API Key
-	RemoveApiKey(modelId string, apiKey string) error
+	// RemoveApiKey 按序号删除指定模型的 API Key
+	RemoveApiKey(modelId string, index int) error
 
 	GetSystemRuntimeInfo() config.RuntimeInfo
 	SetSystemRuntimeInfo(info config.RuntimeInfo)

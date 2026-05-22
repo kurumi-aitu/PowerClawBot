@@ -23,11 +23,11 @@ type AgentBuildMessageContext struct {
 	CurrentRunStackIndex int
 	Agent                *messages.Agent
 	Messages             []messages.BaseMessage
-	Success              *bool
-	Tokens               *int
+	Success              bool
+	Tokens               int
 	TokensUsage          *config.TokensUsage
-	StartTime            *int64
-	EndTime              *int64
+	StartTime            int64
+	EndTime              int64
 	UseModels            []interfaces.AgentUseModel
 	WorkspaceDir         string
 	MessageChannel       interfaces.IMessageChannel
@@ -148,8 +148,13 @@ func (c *AgentBuildMessageContext) GetSkillUsage() *interfaces.CallUsage {
 }
 
 // GetTokens 获取令牌数
-func (c *AgentBuildMessageContext) GetTokens() *int {
+func (c *AgentBuildMessageContext) GetTokens() int {
 	return c.Tokens
+}
+
+// UpdateTokens 更新令牌数
+func (c *AgentBuildMessageContext) UpdateTokens(tokens int) {
+	c.Tokens = tokens
 }
 
 // GetTokensUsage 获取 Token 使用统计
@@ -158,7 +163,7 @@ func (c *AgentBuildMessageContext) GetTokensUsage() *config.TokensUsage {
 }
 
 // GetStartTime 获取开始时间
-func (c *AgentBuildMessageContext) GetStartTime() *int64 {
+func (c *AgentBuildMessageContext) GetStartTime() int64 {
 	return c.StartTime
 }
 
