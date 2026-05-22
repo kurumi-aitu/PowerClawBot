@@ -246,8 +246,14 @@ func (l *AgentAndSkillsManagerLibrary) initTools() {
 func (l *AgentAndSkillsManagerLibrary) handleRunAgent(
 	ctx interfaces.ToolCallContext,
 	args map[string]interface{}) (interface{}, error) {
-	agentName := getStringArg(args, "agentName")
-	message := getStringArg(args, "message")
+	agentName, err := getStringArg(args, "agentName")
+	if err != nil {
+		return nil, err
+	}
+	message, err := getStringArg(args, "message")
+	if err != nil {
+		return nil, err
+	}
 	agent := l.agentManager.GetAgent(agentName)
 	if agent == nil {
 		return nil, fmt.Errorf("智能体 %s 不存在", agentName)
@@ -269,7 +275,10 @@ func (l *AgentAndSkillsManagerLibrary) handleRunAgent(
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleLoadSkill(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	skillName := getStringArg(args, "skillName")
+	skillName, err := getStringArg(args, "skillName")
+	if err != nil {
+		return nil, err
+	}
 	skill, err := l.skillManager.GetSkill(skillName)
 	if err != nil || skill == nil {
 		if ctx.Context.GetSkillUsage() != nil {
@@ -290,7 +299,10 @@ func (l *AgentAndSkillsManagerLibrary) handleUnloadSkill(ctx interfaces.ToolCall
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleLoadSkillResource(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	resourcePath := getStringArg(args, "resourcePath")
+	resourcePath, err := getStringArg(args, "resourcePath")
+	if err != nil {
+		return nil, err
+	}
 	skill := ctx.Context.GetSkill()
 	if skill == nil {
 		return nil, fmt.Errorf("当前上下文中没有加载技能")
@@ -304,7 +316,10 @@ func (l *AgentAndSkillsManagerLibrary) handleLoadSkillResource(ctx interfaces.To
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleLoadSkillScript(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	scriptPath := getStringArg(args, "scriptPath")
+	scriptPath, err := getStringArg(args, "scriptPath")
+	if err != nil {
+		return nil, err
+	}
 	skill := ctx.Context.GetSkill()
 	if skill == nil {
 		return nil, fmt.Errorf("当前上下文中没有加载技能")
@@ -318,7 +333,10 @@ func (l *AgentAndSkillsManagerLibrary) handleLoadSkillScript(ctx interfaces.Tool
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleLoadAgentKnowledge(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	query := getStringArg(args, "query")
+	query, err := getStringArg(args, "query")
+	if err != nil {
+		return nil, err
+	}
 	agent := ctx.Context.GetAgent()
 	if agent == nil {
 		return nil, fmt.Errorf("当前上下文中没有智能体")
@@ -394,7 +412,10 @@ func (l *AgentAndSkillsManagerLibrary) handleLoadAgentKnowledge(ctx interfaces.T
 func (l *AgentAndSkillsManagerLibrary) handleSaveUserPreferenceMemory(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 	content := toStringSlice(getSliceArg(args, "content"))
 	islike := getBoolArg(args, "islike")
-	reason := getStringArg(args, "reason")
+	reason, err := getStringArg(args, "reason")
+	if err != nil {
+		return nil, err
+	}
 
 	if len(content) == 0 {
 		return nil, fmt.Errorf("记忆内容(content)不能为空")
@@ -407,7 +428,7 @@ func (l *AgentAndSkillsManagerLibrary) handleSaveUserPreferenceMemory(ctx interf
 	}
 
 	username := ctx.Context.GetUserSessionContext().GetUsername()
-	err := l.agentMemorySystem.SaveUserPreference(username, interfaces.UserPreference{
+	err = l.agentMemorySystem.SaveUserPreference(username, interfaces.UserPreference{
 		Islike:   islike,
 		Contents: content,
 		Reason:   reason,
@@ -421,8 +442,14 @@ func (l *AgentAndSkillsManagerLibrary) handleSaveUserPreferenceMemory(ctx interf
 
 func (l *AgentAndSkillsManagerLibrary) handleSaveNoteBook(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 	index := getIntArg(args, "index")
-	title := getStringArg(args, "title")
-	content := getStringArg(args, "content")
+	title, err := getStringArg(args, "title")
+	if err != nil {
+		return nil, err
+	}
+	content, err := getStringArg(args, "content")
+	if err != nil {
+		return nil, err
+	}
 	if index == 0 || title == "" || content == "" {
 		return nil, fmt.Errorf("记忆索引、标题、内容不能为空")
 	}
@@ -460,7 +487,10 @@ func (l *AgentAndSkillsManagerLibrary) handleReadNodeBookIndexContent(ctx interf
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleReadFactMemory(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	query := getStringArg(args, "query")
+	query, err := getStringArg(args, "query")
+	if err != nil {
+		return nil, err
+	}
 	memory, err := l.agentMemorySystem.Rememory(query, ctx.Context)
 	if err != nil {
 		return nil, err
@@ -469,9 +499,18 @@ func (l *AgentAndSkillsManagerLibrary) handleReadFactMemory(ctx interfaces.ToolC
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleSaveFactMemory(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	name := getStringArg(args, "name")
-	describe := getStringArg(args, "describe")
-	fact := getStringArg(args, "fact")
+	name, err := getStringArg(args, "name")
+	if err != nil {
+		return nil, err
+	}
+	describe, err := getStringArg(args, "describe")
+	if err != nil {
+		return nil, err
+	}
+	fact, err := getStringArg(args, "fact")
+	if err != nil {
+		return nil, err
+	}
 	if name == "" || describe == "" || fact == "" {
 		return nil, fmt.Errorf("记忆名称、描述、内容不能为空")
 	}
@@ -484,7 +523,10 @@ func (l *AgentAndSkillsManagerLibrary) handleSaveFactMemory(ctx interfaces.ToolC
 // --- 普通工具处理函数 ---
 
 func (l *AgentAndSkillsManagerLibrary) handleAskUserQuestion(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	question := getStringArg(args, "question")
+	question, err := getStringArg(args, "question")
+	if err != nil {
+		return nil, err
+	}
 	items := toStringSlice(getSliceArg(args, "items"))
 	agentName := ""
 	if a := ctx.Context.GetAgent(); a != nil {
@@ -502,9 +544,21 @@ func (l *AgentAndSkillsManagerLibrary) handleAskUserQuestion(ctx interfaces.Tool
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleCreateSkill(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	name := strings.TrimSpace(getStringArg(args, "name"))
-	describe := strings.TrimSpace(getStringArg(args, "describe"))
-	prompt := strings.TrimSpace(getStringArg(args, "prompt"))
+	name, err := getStringArg(args, "name")
+	if err != nil {
+		return nil, err
+	}
+	name = strings.TrimSpace(name)
+	describe, err := getStringArg(args, "describe")
+	if err != nil {
+		return nil, err
+	}
+	describe = strings.TrimSpace(describe)
+	prompt, err := getStringArg(args, "prompt")
+	if err != nil {
+		return nil, err
+	}
+	prompt = strings.TrimSpace(prompt)
 	isEnabled := true
 	if v, ok := args["isEnabled"]; ok {
 		if b, ok := v.(bool); ok {
@@ -549,9 +603,21 @@ func (l *AgentAndSkillsManagerLibrary) handleCreateSkill(ctx interfaces.ToolCall
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleCreateAgent(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	name := strings.TrimSpace(getStringArg(args, "name"))
-	describe := strings.TrimSpace(getStringArg(args, "describe"))
-	systemPrompt := strings.TrimSpace(getStringArg(args, "systemPrompt"))
+	name, err := getStringArg(args, "name")
+	if err != nil {
+		return nil, err
+	}
+	name = strings.TrimSpace(name)
+	describe, err := getStringArg(args, "describe")
+	if err != nil {
+		return nil, err
+	}
+	describe = strings.TrimSpace(describe)
+	systemPrompt, err := getStringArg(args, "systemPrompt")
+	if err != nil {
+		return nil, err
+	}
+	systemPrompt = strings.TrimSpace(systemPrompt)
 
 	if name == "" {
 		return nil, fmt.Errorf("智能体名称(name)不能为空")
@@ -581,11 +647,12 @@ func (l *AgentAndSkillsManagerLibrary) handleCreateAgent(ctx interfaces.ToolCall
 		}
 	}
 
+	icon, _ := getStringArg(args, "icon")
 	newAgent := messages.Agent{
 		Name:           name,
 		Describe:       describe,
 		SystemPrompt:   systemPrompt,
-		Icon:           getStringArg(args, "icon"),
+		Icon:           icon,
 		Tools:          toStringSlice(getSliceArg(args, "tools")),
 		Skills:         toStringSlice(getSliceArg(args, "skills")),
 		Models:         toStringSlice(getSliceArg(args, "models")),
@@ -598,7 +665,7 @@ func (l *AgentAndSkillsManagerLibrary) handleCreateAgent(ctx interfaces.ToolCall
 		IsEnabled:      boolPtrFromArgs(args, "isEnabled", true),
 	}
 
-	_, err := l.agentManager.CreateAgent(newAgent)
+	_, err = l.agentManager.CreateAgent(newAgent)
 	if err != nil {
 		return nil, err
 	}
@@ -661,7 +728,10 @@ func (l *AgentAndSkillsManagerLibrary) handleListAvailableAgents(ctx interfaces.
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleGetAgentInfo(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	name := getStringArg(args, "name")
+	name, err := getStringArg(args, "name")
+	if err != nil {
+		return nil, err
+	}
 	agents := l.agentManager.GetAgents()
 	for _, agent := range agents {
 		if agent.Name == name {
@@ -672,7 +742,10 @@ func (l *AgentAndSkillsManagerLibrary) handleGetAgentInfo(ctx interfaces.ToolCal
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleModifyAgent(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	name := getStringArg(args, "name")
+	name, err := getStringArg(args, "name")
+	if err != nil {
+		return nil, err
+	}
 	if name == "" {
 		return nil, fmt.Errorf("智能体名称(name)不能为空")
 	}
@@ -683,18 +756,30 @@ func (l *AgentAndSkillsManagerLibrary) handleModifyAgent(ctx interfaces.ToolCall
 	}
 
 	updated := agent
-	if v := getStringArg(args, "describe"); v != "" {
-		updated.Describe = v
+	describeVal, err := getStringArg(args, "describe")
+	if err != nil {
+		return nil, err
+	}
+	if describeVal != "" {
+		updated.Describe = describeVal
 	} else {
 		updated.Describe = agent.Describe
 	}
-	if v := getStringArg(args, "systemPrompt"); v != "" {
-		updated.SystemPrompt = v
+	systemPromptVal, err := getStringArg(args, "systemPrompt")
+	if err != nil {
+		return nil, err
+	}
+	if systemPromptVal != "" {
+		updated.SystemPrompt = systemPromptVal
 	} else {
 		updated.SystemPrompt = agent.SystemPrompt
 	}
-	if v := getStringArg(args, "icon"); v != "" {
-		updated.Icon = v
+	iconVal, err := getStringArg(args, "icon")
+	if err != nil {
+		return nil, err
+	}
+	if iconVal != "" {
+		updated.Icon = iconVal
 	}
 	if tools := toStringSlice(getSliceArg(args, "tools")); tools != nil {
 		updated.Tools = tools
@@ -729,7 +814,7 @@ func (l *AgentAndSkillsManagerLibrary) handleModifyAgent(ctx interfaces.ToolCall
 		}
 	}
 
-	err := l.agentManager.UpdateAgent(*updated)
+	err = l.agentManager.UpdateAgent(*updated)
 	if err != nil {
 		return nil, err
 	}
@@ -737,7 +822,10 @@ func (l *AgentAndSkillsManagerLibrary) handleModifyAgent(ctx interfaces.ToolCall
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleModifySkill(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	name := getStringArg(args, "name")
+	name, err := getStringArg(args, "name")
+	if err != nil {
+		return nil, err
+	}
 	if name == "" {
 		return nil, fmt.Errorf("技能名称(name)不能为空")
 	}
@@ -748,10 +836,10 @@ func (l *AgentAndSkillsManagerLibrary) handleModifySkill(ctx interfaces.ToolCall
 	}
 
 	updated := *existing
-	if v := getStringArg(args, "describe"); v != "" {
+	if v, _ := getStringArg(args, "describe"); v != "" {
 		updated.Describe = v
 	}
-	if v := getStringArg(args, "prompt"); v != "" {
+	if v, _ := getStringArg(args, "prompt"); v != "" {
 		updated.Prompt = v
 	}
 	updated.Global = true
@@ -772,9 +860,20 @@ func (l *AgentAndSkillsManagerLibrary) handleAddSkillResource(ctx interfaces.Too
 }
 
 func (l *AgentAndSkillsManagerLibrary) addSkillFile(ctx interfaces.ToolCallContext, args map[string]interface{}, subdir string) (interface{}, error) {
-	skillName := strings.TrimSpace(getStringArg(args, "skillName"))
-	fileName := strings.TrimSpace(getStringArg(args, "fileName"))
-	content := getStringArg(args, "content")
+	skillName, err := getStringArg(args, "skillName")
+	if err != nil {
+		return nil, err
+	}
+	skillName = strings.TrimSpace(skillName)
+	fileName, err := getStringArg(args, "fileName")
+	if err != nil {
+		return nil, err
+	}
+	fileName = strings.TrimSpace(fileName)
+	content, err := getStringArg(args, "content")
+	if err != nil {
+		return nil, err
+	}
 
 	if skillName == "" {
 		return nil, fmt.Errorf("技能名称(skillName)不能为空")

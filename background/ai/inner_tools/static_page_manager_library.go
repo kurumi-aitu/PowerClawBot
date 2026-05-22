@@ -23,10 +23,22 @@ func NewStaticPageManagerLibrary(pageRouterManager interfaces.IPageRouterManager
 		}, nil,
 	))
 	handlers["addStaticPage"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		pageId := strings.TrimSpace(getStringArg(args, "pageId"))
-		dir := getStringArg(args, "dir")
-		name := strings.TrimSpace(getStringArg(args, "name"))
-		title := strings.TrimSpace(getStringArg(args, "title"))
+		pageId, err := getStringArg(args, "pageId")
+		if err != nil {
+			return nil, err
+		}
+		pageId = strings.TrimSpace(pageId)
+		dir, err := getStringArg(args, "dir")
+		if err != nil {
+			return nil, err
+		}
+		name, err := getStringArg(args, "name")
+		if err != nil {
+			return nil, err
+		}
+		name = strings.TrimSpace(name)
+		title, _ := getStringArg(args, "title")
+		title = strings.TrimSpace(title)
 
 		if pageId == "" {
 			return nil, fmt.Errorf("页面ID(pageId)不能为空")
@@ -63,7 +75,11 @@ func NewStaticPageManagerLibrary(pageRouterManager interfaces.IPageRouterManager
 		}, nil,
 	))
 	handlers["removeStaticPage"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		pageId := strings.TrimSpace(getStringArg(args, "pageId"))
+		pageId, err := getStringArg(args, "pageId")
+		if err != nil {
+			return nil, err
+		}
+		pageId = strings.TrimSpace(pageId)
 		if pageId == "" {
 			return nil, fmt.Errorf("页面ID(pageId)不能为空")
 		}

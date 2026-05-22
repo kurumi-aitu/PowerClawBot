@@ -139,7 +139,8 @@
       "Bash(netstat -ano)",
       "Bash(findstr :3000)",
       "Bash(findstr \":3000.*LISTENING\")",
-      "Bash(go run *)"
+      "Bash(go run *)",
+      "Bash(go vet *)"
     ]
   }
 }

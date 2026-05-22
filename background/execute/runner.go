@@ -195,6 +195,7 @@ func (r *Runner) createTitleByLLM(userMessage string, agentContext interfaces.IA
 	// 创建临时上下文
 	tmpContext := agentContext.ForkContext()
 	tmpContext.SetAgent(&messages.Agent{
+		IsFake:       true,
 		Name:         "TitleCreator",
 		Describe:     "标题创建助手",
 		SystemPrompt: "# 请为以下用户消息创建一个简短的标题，要求能概括消息的主要内容，且不超过10个字:\n\n## 注意\n1. 只需要返回标题文本，不要任何解释说明。除了标题任何多余的字符都不需要.",

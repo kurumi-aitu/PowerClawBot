@@ -36,8 +36,12 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 		}, nil,
 	))
 	handlers["createFile"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		filePath := resolvePath(context, getStringArg(args, "filePath"))
-		content := getStringArg(args, "content")
+		filePathArg, err := getStringArg(args, "filePath")
+		if err != nil {
+			return nil, err
+		}
+		filePath := resolvePath(context, filePathArg)
+		content, _ := getStringArg(args, "content")
 		dir := filepath.Dir(filePath)
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			return map[string]interface{}{"success": false, "message": fmt.Sprintf("文件创建失败: %s", err)}, nil
@@ -57,7 +61,11 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 		}, nil,
 	))
 	handlers["createDirectory"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		dirPath := resolvePath(context, getStringArg(args, "dirPath"))
+		dirPathArg, err := getStringArg(args, "dirPath")
+		if err != nil {
+			return nil, err
+		}
+		dirPath := resolvePath(context, dirPathArg)
 		if err := os.MkdirAll(dirPath, 0755); err != nil {
 			return map[string]interface{}{"success": false, "message": fmt.Sprintf("目录创建失败: %s", err)}, nil
 		}
@@ -73,7 +81,11 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 		}, nil,
 	))
 	handlers["deleteFile"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		filePath := resolvePath(context, getStringArg(args, "filePath"))
+		filePathArg, err := getStringArg(args, "filePath")
+		if err != nil {
+			return nil, err
+		}
+		filePath := resolvePath(context, filePathArg)
 		if err := os.Remove(filePath); err != nil {
 			return map[string]interface{}{"success": false, "message": fmt.Sprintf("文件删除失败: %s", err)}, nil
 		}
@@ -89,7 +101,11 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 		}, nil,
 	))
 	handlers["deleteDirectory"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		dirPath := resolvePath(context, getStringArg(args, "dirPath"))
+		dirPathArg, err := getStringArg(args, "dirPath")
+		if err != nil {
+			return nil, err
+		}
+		dirPath := resolvePath(context, dirPathArg)
 		if err := os.RemoveAll(dirPath); err != nil {
 			return map[string]interface{}{"success": false, "message": fmt.Sprintf("目录删除失败: %s", err)}, nil
 		}
@@ -105,9 +121,13 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 		}, nil,
 	))
 	handlers["pathExists"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		targetPath := resolvePath(context, getStringArg(args, "targetPath"))
-		_, err := os.Stat(targetPath)
-		exists := err == nil
+		targetPathArg, err := getStringArg(args, "targetPath")
+		if err != nil {
+			return nil, err
+		}
+		targetPath := resolvePath(context, targetPathArg)
+		_, statErr := os.Stat(targetPath)
+		exists := statErr == nil
 		return map[string]interface{}{"exists": exists, "path": targetPath}, nil
 	}
 
@@ -122,8 +142,15 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 		}, nil,
 	))
 	handlers["writeFile"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		filePath := resolvePath(context, getStringArg(args, "filePath"))
-		content := getStringArg(args, "content")
+		filePathArg, err := getStringArg(args, "filePath")
+		if err != nil {
+			return nil, err
+		}
+		filePath := resolvePath(context, filePathArg)
+		content, err := getStringArg(args, "content")
+		if err != nil {
+			return nil, err
+		}
 		if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
 			return map[string]interface{}{"success": false, "message": fmt.Sprintf("文件写入失败: %s", err)}, nil
 		}
@@ -140,8 +167,16 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 		}, nil,
 	))
 	handlers["moveFile"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		sourcePath := resolvePath(context, getStringArg(args, "sourcePath"))
-		targetPath := resolvePath(context, getStringArg(args, "targetPath"))
+		sourceArg, err := getStringArg(args, "sourcePath")
+		if err != nil {
+			return nil, err
+		}
+		targetArg, err := getStringArg(args, "targetPath")
+		if err != nil {
+			return nil, err
+		}
+		sourcePath := resolvePath(context, sourceArg)
+		targetPath := resolvePath(context, targetArg)
 		targetDir := filepath.Dir(targetPath)
 		os.MkdirAll(targetDir, 0755)
 		if err := os.Rename(sourcePath, targetPath); err != nil {
@@ -160,8 +195,16 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 		}, nil,
 	))
 	handlers["copyFile"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		sourcePath := resolvePath(context, getStringArg(args, "sourcePath"))
-		targetPath := resolvePath(context, getStringArg(args, "targetPath"))
+		sourceArg, err := getStringArg(args, "sourcePath")
+		if err != nil {
+			return nil, err
+		}
+		targetArg, err := getStringArg(args, "targetPath")
+		if err != nil {
+			return nil, err
+		}
+		sourcePath := resolvePath(context, sourceArg)
+		targetPath := resolvePath(context, targetArg)
 		targetDir := filepath.Dir(targetPath)
 		os.MkdirAll(targetDir, 0755)
 		data, err := os.ReadFile(sourcePath)
@@ -184,7 +227,11 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 		}, nil,
 	))
 	handlers["readFile"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		filePath := resolvePath(context, getStringArg(args, "filePath"))
+		filePathArg, err := getStringArg(args, "filePath")
+		if err != nil {
+			return nil, err
+		}
+		filePath := resolvePath(context, filePathArg)
 		data, err := os.ReadFile(filePath)
 		if err != nil {
 			return nil, fmt.Errorf("文件读取失败: %s", err)
@@ -201,7 +248,11 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 		}, nil,
 	))
 	handlers["lsDir"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		dirPath := resolvePath(context, getStringArg(args, "dirPath"))
+		dirPathArg, err := getStringArg(args, "dirPath")
+		if err != nil {
+			return nil, err
+		}
+		dirPath := resolvePath(context, dirPathArg)
 		entries, err := os.ReadDir(dirPath)
 		if err != nil {
 			return nil, fmt.Errorf("目录读取失败: %s", err)
@@ -221,14 +272,17 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 	return lib
 }
 
-// getStringArg 从参数 map 中获取字符串值
-func getStringArg(args map[string]interface{}, key string) string {
-	if v, ok := args[key]; ok {
-		if s, ok := v.(string); ok {
-			return s
-		}
+// getStringArg 从参数 map 中获取字符串值，如果 key 不存在或类型不匹配则返回错误
+func getStringArg(args map[string]interface{}, key string) (string, error) {
+	v, ok := args[key]
+	if !ok {
+		return "", fmt.Errorf("缺少必要参数: %s", key)
 	}
-	return ""
+	s, ok := v.(string)
+	if !ok {
+		return "", fmt.Errorf("参数 %s 类型错误，期望 string，实际 %T", key, v)
+	}
+	return s, nil
 }
 
 // getIntArg 从参数 map 中获取整数值
