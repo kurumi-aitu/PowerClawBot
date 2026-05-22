@@ -1,60 +1,44 @@
 package config
 
-// ContextCompactStrategy determines how the conversation history is compacted.
+// ContextCompactStrategy 上下文压缩策略类型
 type ContextCompactStrategy string
 
 const (
-	// ContextCompactStrategySummarize replaces old messages with a summary.
+	// ContextCompactStrategySummarize 使用摘要替换旧消息
 	ContextCompactStrategySummarize ContextCompactStrategy = "summarize"
 
-	// ContextCompactStrategyTruncate directly removes messages that exceed the threshold.
+	// ContextCompactStrategyTruncate 直接截断超过阈值的消息
 	ContextCompactStrategyTruncate ContextCompactStrategy = "truncate"
 
-	// ContextCompactStrategySlidingWindow keeps only the most recent N messages.
+	// ContextCompactStrategySlidingWindow 仅保留最近的 N 条消息
 	ContextCompactStrategySlidingWindow ContextCompactStrategy = "slidingWindow"
 )
 
-// ContextCompactStrategyConfig controls automatic context compaction.
+// ContextCompactStrategyConfig 上下文自动压缩配置
 type ContextCompactStrategyConfig struct {
-	// Enabled turns automatic compaction on/off.
+	// Enabled 是否启用自动压缩
 	Enabled bool
 
-	// ThresholdTokens triggers compaction when total context tokens exceed this value.
-	ThresholdTokens int
-
-	// PercentageThreshold triggers compaction when context exceeds this ratio of max model length.
+	// PercentageThreshold 触发压缩的比例阈值，当上下文 token 数超过模型最大长度的此比例时触发压缩
 	PercentageThreshold float64
 
-	// TargetTokens is the desired token count after compaction.
-	TargetTokens int
-
-	// TargetPercentage is the desired ratio of max model length after compaction.
+	// TargetPercentage 压缩后目标 token 数占模型最大长度的比例
 	TargetPercentage float64
 
-	// Strategy selects the compaction algorithm.
+	// Strategy 压缩算法策略
 	Strategy ContextCompactStrategy
 
-	// ReserveRecentMessages is how many of the latest messages to keep untouched.
+	// ReserveRecentMessages 保留的最近消息数量，这些消息不会被压缩
 	ReserveRecentMessages int
-
-	// SummaryPrompt is a custom prompt used when generating summaries.
-	SummaryPrompt string
-
-	// MinMessagesToCompact is the minimum number of messages before compaction is allowed.
-	MinMessagesToCompact int
 }
 
-// DefaultContextCompactStrategyConfig returns the default compaction settings.
+// DefaultContextCompactStrategyConfig 返回默认的上下文压缩配置
 func DefaultContextCompactStrategyConfig() ContextCompactStrategyConfig {
 	return ContextCompactStrategyConfig{
 		Enabled:               true,
-		ThresholdTokens:       4096,
-		PercentageThreshold:   0.8,
-		TargetTokens:          4096,
-		TargetPercentage:      0.4,
+		PercentageThreshold:   0.85,
+		TargetPercentage:      0.2,
 		Strategy:              ContextCompactStrategySummarize,
 		ReserveRecentMessages: 4,
-		SummaryPrompt:         "",
-		MinMessagesToCompact:  2,
 	}
 }
