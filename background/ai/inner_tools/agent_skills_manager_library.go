@@ -214,7 +214,6 @@ func (l *AgentAndSkillsManagerLibrary) initTools() {
 			{Name: "name", Type: "string", Description: "要修改的智能体名称", Required: true},
 			{Name: "describe", Type: "string", Description: "智能体描述", Required: true},
 			{Name: "systemPrompt", Type: "string", Description: "系统提示词", Required: true},
-			{Name: "icon", Type: "string", Description: "智能体图标", Required: true},
 			{Name: "tools", Type: "array", Description: "智能体可调用的工具名称列表", Required: false},
 			{Name: "skills", Type: "array", Description: "智能体可使用的技能名称列表", Required: false},
 			{Name: "subAgents", Type: "array", Description: "智能体可调用的子智能体名称列表", Required: false},
@@ -647,12 +646,10 @@ func (l *AgentAndSkillsManagerLibrary) handleCreateAgent(ctx interfaces.ToolCall
 		}
 	}
 
-	icon, _ := getStringArg(args, "icon")
 	newAgent := messages.Agent{
 		Name:           name,
 		Describe:       describe,
 		SystemPrompt:   systemPrompt,
-		Icon:           icon,
 		Tools:          toStringSlice(getSliceArg(args, "tools")),
 		Skills:         toStringSlice(getSliceArg(args, "skills")),
 		Models:         toStringSlice(getSliceArg(args, "models")),
@@ -773,13 +770,6 @@ func (l *AgentAndSkillsManagerLibrary) handleModifyAgent(ctx interfaces.ToolCall
 		updated.SystemPrompt = systemPromptVal
 	} else {
 		updated.SystemPrompt = agent.SystemPrompt
-	}
-	iconVal, err := getStringArg(args, "icon")
-	if err != nil {
-		return nil, err
-	}
-	if iconVal != "" {
-		updated.Icon = iconVal
 	}
 	if tools := toStringSlice(getSliceArg(args, "tools")); tools != nil {
 		updated.Tools = tools

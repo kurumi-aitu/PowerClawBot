@@ -6,8 +6,6 @@ type Agent struct {
 	IsFake bool `json:"isFake,omitempty"`
 	// 代理是否启用 (如果为空则默认启用)
 	IsEnabled *bool `json:"isEnabled,omitempty"`
-	// 代理图标
-	Icon string `json:"icon,omitempty"`
 	// 代理名称
 	Name string `json:"name"`
 	// 代理描述
