@@ -13,8 +13,6 @@ import (
 	"power-claw-bot/common/utils"
 	"strconv"
 	"sync"
-	"time"
-
 )
 
 const maxMemoryItems = 200
@@ -287,51 +285,51 @@ func (c *AgentBuildMessageContext) CallTool(stacks *[]messages.IWorkflowStack, t
 	}
 
 	// 工具结果持久化判断
-	resultText, _ = c.persistToolResultIfNeeded(toolName, resultText)
+	// resultText, _ = c.persistToolResultIfNeeded(toolName, resultText)
 	return resultText, nil
 }
 
-// persistToolResultIfNeeded 根据配置判断是否需要持久化工具调用结果
-func (c *AgentBuildMessageContext) persistToolResultIfNeeded(toolName string, resultText string) (string, error) {
-	if c.config == nil {
-		return resultText, nil
-	}
+// // persistToolResultIfNeeded 根据配置判断是否需要持久化工具调用结果
+// func (c *AgentBuildMessageContext) persistToolResultIfNeeded(toolName string, resultText string) (string, error) {
+// 	if c.config == nil {
+// 		return resultText, nil
+// 	}
 
-	toolCallConfig := c.config.GetToolCallConfig()
-	if !toolCallConfig.EnablePersistResults {
-		return resultText, nil
-	}
+// 	toolCallConfig := c.config.GetToolCallConfig()
+// 	if !toolCallConfig.EnablePersistResults {
+// 		return resultText, nil
+// 	}
 
-	persistThreshold := toolCallConfig.PersistResultSizeChars
-	if persistThreshold <= 0 {
-		persistThreshold = 200
-	}
+// 	persistThreshold := toolCallConfig.PersistResultSizeChars
+// 	if persistThreshold <= 0 {
+// 		persistThreshold = 200
+// 	}
 
-	if len(resultText) > persistThreshold {
-		timestamp := time.Now().UnixMilli()
-		toolResultDir := filepath.Join(c.WorkspaceDir, "toolResult")
+// 	if len(resultText) > persistThreshold {
+// 		timestamp := time.Now().UnixMilli()
+// 		toolResultDir := filepath.Join(c.WorkspaceDir, "toolResult")
 
-		if err := os.MkdirAll(toolResultDir, 0755); err != nil {
-			return resultText, err
-		}
+// 		if err := os.MkdirAll(toolResultDir, 0755); err != nil {
+// 			return resultText, err
+// 		}
 
-		filePath := filepath.Join(toolResultDir, fmt.Sprintf("%d.txt", timestamp))
+// 		filePath := filepath.Join(toolResultDir, fmt.Sprintf("%d.txt", timestamp))
 
-		persistContent := fmt.Sprintf("工具: %s\n时间: %s\n结果存放路径: %s",
-			toolName, time.UnixMilli(timestamp).Format(time.RFC3339), filePath)
+// 		persistContent := fmt.Sprintf("工具: %s\n时间: %s\n结果存放路径: %s",
+// 			toolName, time.UnixMilli(timestamp).Format(time.RFC3339), filePath)
 
-		if err := os.WriteFile(filePath, []byte(resultText), 0644); err != nil {
-			return resultText, err
-		}
+// 		if err := os.WriteFile(filePath, []byte(resultText), 0644); err != nil {
+// 			return resultText, err
+// 		}
 
-		if c.logger != nil {
-			c.logger.Info(fmt.Sprintf("工具调用结果已持久化到: %s", filePath))
-		}
-		return persistContent, nil
-	}
+// 		if c.logger != nil {
+// 			c.logger.Info(fmt.Sprintf("工具调用结果已持久化到: %s", filePath))
+// 		}
+// 		return persistContent, nil
+// 	}
 
-	return resultText, nil
-}
+// 	return resultText, nil
+// }
 
 // ForkContext 创建一个上下文，继承当前所有的状态
 func (c *AgentBuildMessageContext) ForkContext() interfaces.IAgentBuildMessageContext {

@@ -337,9 +337,7 @@ func (r *Runner) handleStackForFunctionCall(stack messages.IWorkflowStack, conte
 
 	fromAgentContext, err := context.LoadAgentContext(optionAgent)
 	if err != nil {
-		if r.logger != nil {
-			r.logger.Error(fmt.Sprintf("[Runner] 智能体 %s 不存在", optionAgent), err)
-		}
+		r.logger.Error(fmt.Sprintf("[Runner] 智能体 %s 不存在", optionAgent), err)
 		return
 	}
 
@@ -357,9 +355,7 @@ func (r *Runner) callFunctions(stacks []messages.IWorkflowStack, agentContext in
 		return false
 	}
 
-	if r.logger != nil {
-		r.logger.Debug(fmt.Sprintf("[Runner] 开始执行工具调用，工具数量: %d", len(assistant.ToolCalls)))
-	}
+	r.logger.Debug(fmt.Sprintf("[Runner] 开始执行工具调用，工具数量: %d", len(assistant.ToolCalls)))
 
 	for _, toolCall := range assistant.ToolCalls {
 		r.callFunction(stacks, agentContext, toolCall)
@@ -384,9 +380,7 @@ func (r *Runner) callFunction(stacks []messages.IWorkflowStack, agentContext int
 	})
 
 	// 调用工具
-	if r.logger != nil {
-		r.logger.Debug(fmt.Sprintf("[Runner] 开始调用工具: %s", toolCall.Name))
-	}
+	r.logger.Debug(fmt.Sprintf("[Runner] 开始调用工具: %s", toolCall.Name))
 
 	toolResult, err := agentContext.CallTool(&stacks, toolCall.Name, toolCall.Id, args)
 	if err != nil {
@@ -395,9 +389,7 @@ func (r *Runner) callFunction(stacks []messages.IWorkflowStack, agentContext int
 			agentContext.GetToolUsage().AddFail(toolCall.Name)
 		}
 		errorMessage := err.Error()
-		if r.logger != nil {
-			r.logger.Error(fmt.Sprintf("[Runner] 工具 %s 执行失败: %s", toolCall.Name, errorMessage), err)
-		}
+		r.logger.Error(fmt.Sprintf("[Runner] 工具 %s 执行失败: %s", toolCall.Name, errorMessage), err)
 
 		// 推送"失败"事件
 		r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), agentContext.GetAgent(), enums.ChannelMessageTypeToolCallFailed, messages.ToolCallFailedEventData{
@@ -417,9 +409,7 @@ func (r *Runner) callFunction(stacks []messages.IWorkflowStack, agentContext int
 	if agentContext.GetToolUsage() != nil {
 		agentContext.GetToolUsage().AddSuccess(toolCall.Name)
 	}
-	if r.logger != nil {
-		r.logger.Debug(fmt.Sprintf("[Runner] 工具调用成功，结果: %s", utils.TruncateText(toolResult, 100)))
-	}
+	r.logger.Debug(fmt.Sprintf("[Runner] 工具调用成功，结果: %s", utils.TruncateText(toolResult, 100)))
 
 	// 推送"成功"事件
 	r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), agentContext.GetAgent(), enums.ChannelMessageTypeToolCallSuccess, messages.ToolCallSuccessEventData{
