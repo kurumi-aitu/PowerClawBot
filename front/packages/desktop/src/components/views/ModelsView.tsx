@@ -28,7 +28,7 @@ export default function ModelsView() {
   const toast = useToast();
   const modal = useModal();
   const [models, setModels] = useState<ModelInfo[]>([]);
-  const [config, setConfig] = useState<PowerClawConfig | null>(null);
+  const [config, setConfig] = useState<IPowerClawConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -193,7 +193,7 @@ export default function ModelsView() {
       if (contextRes.success) {
         toast.success(currentEnabled ? t('models.disableSuccess') : t('models.enableSuccess'));
         // 直接更新本地状态，不重新加载所有数据
-        setConfig((prev: { useModelContext: UseModelContext[]; }) => {
+        setConfig((prev: IPowerClawConfig | null) => {
           if (!prev || !prev.useModelContext) return prev;
           return {
             ...prev,

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+
 )
 
 // RegisterModelRoutes 注册模型相关路由
@@ -239,7 +240,7 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 					})
 					return
 				}
-				c.JSON(http.StatusNotFound, gin.H{
+				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
 					"error":   err.Error(),
 				})

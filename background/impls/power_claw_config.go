@@ -133,7 +133,7 @@ func (c *PowerClawConfig) RemoveModelContext(modelId string) error {
 	return fmt.Errorf("模型 %s 不存在", modelId)
 }
 
-// AddApiKey 为指定模型添加 API Key
+// AddApiKey 为指定模型添加 API Key，如果模型不存在则自动创建模型配置
 func (c *PowerClawConfig) AddApiKey(modelId string, apiKey string) error {
 	for i, m := range c.useModelContext {
 		if m.ID == modelId {
@@ -147,7 +147,14 @@ func (c *PowerClawConfig) AddApiKey(modelId string, apiKey string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("模型 %s 不存在", modelId)
+	// 模型不存在，自动创建模型配置后再添加 API Key
+	newModelCtx := config.UseModelContext{
+		ID:       modelId,
+		IsEnable: true,
+		APIKeys:  []string{apiKey},
+	}
+	c.useModelContext = append(c.useModelContext, newModelCtx)
+	return nil
 }
 
 // RemoveApiKey 删除指定模型的 API Key

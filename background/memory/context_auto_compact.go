@@ -18,6 +18,7 @@ type ContextAutoCompact struct {
 
 // compactAgent 用于上下文压缩的专用 Agent
 var compactAgent = messages.Agent{
+	IsFake:       true,
 	Name:         "ContextCompactAgent",
 	Describe:     "专门用于压缩和摘要对话上下文的智能体",
 	SystemPrompt: "你是一个专业的对话上下文压缩助手。你的任务是分析对话历史并生成简洁准确的摘要。\n请遵循以下原则：\n1. 保留关键信息：用户的主要需求、重要决策、关键数据\n2. 保持逻辑连贯：确保摘要能支撑后续对话的理解\n3. 去除冗余：省略重复内容、过渡语句、已完成的细节过程\n4. 结构化呈现：使用清晰的结构组织摘要内容\n\n输出格式要求：\n- 使用简洁的描述输出摘要",
