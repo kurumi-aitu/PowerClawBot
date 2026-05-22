@@ -27,17 +27,17 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 			{Name: "describe", Type: "string", Description: "任务描述", Required: false, Default: ""},
 		}, nil,
 	))
-	handlers["createCronTask"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		cronExpr, _, err := GetArg[string](args, "cron", true)
+	handlers["createCronTask"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+		cronExpr, _, err := GetArg[string](args, "cron", true, "")
 		if err != nil {
 			return nil, err
 		}
-		taskName, _, err := GetArg[string](args, "name", true)
+		taskName, _, err := GetArg[string](args, "name", true, "")
 		if err != nil {
 			return nil, err
 		}
-		describe, _, _ := GetArg[string](args, "describe", false)
-		content, _, err := GetArg[string](args, "content", true)
+		describe, _, _ := GetArg[string](args, "describe", false, "")
+		content, _, err := GetArg[string](args, "content", true, "")
 		if err != nil {
 			return nil, err
 		}
@@ -46,7 +46,7 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 			return map[string]interface{}{"success": false, "message": "无法获取用户信息"}, nil
 		}
 
-		once, _, err := GetArg[bool](args, "once", true)
+		once, _, err := GetArg[bool](args, "once", true, false)
 		if err != nil {
 			return nil, err
 		}
@@ -97,7 +97,7 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 		"查询当前用户的所有定时任务列表",
 		[]interfaces.IParamInfo{}, nil,
 	))
-	handlers["listCronTasks"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+	handlers["listCronTasks"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 		username := context.Context.GetUserSessionContext().GetUsername()
 		if username == "" {
 			return map[string]interface{}{"success": false, "message": "无法获取用户信息"}, nil
@@ -135,8 +135,8 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 			{Name: "taskName", Type: "string", Description: "任务名称", Required: true},
 		}, nil,
 	))
-	handlers["getCronTask"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		taskName, _, err := GetArg[string](args, "taskName", true)
+	handlers["getCronTask"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+		taskName, _, err := GetArg[string](args, "taskName", true, "")
 		if err != nil {
 			return nil, err
 		}
@@ -175,8 +175,8 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 			{Name: "cron", Type: "string", Description: "cron 表达式", Required: false},
 		}, nil,
 	))
-	handlers["updateCronTask"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		queryTaskName, _, err := GetArg[string](args, "queryTaskName", true)
+	handlers["updateCronTask"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+		queryTaskName, _, err := GetArg[string](args, "queryTaskName", true, "")
 		if err != nil {
 			return nil, err
 		}
@@ -191,16 +191,16 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 		}
 
 		updated := existing
-		if v, _, _ := GetArg[string](args, "name", false); v != "" {
+		if v, _, _ := GetArg[string](args, "name", false, ""); v != "" {
 			updated.Name = v
 		}
-		if v, _, _ := GetArg[string](args, "describe", false); v != "" {
+		if v, _, _ := GetArg[string](args, "describe", false, ""); v != "" {
 			updated.Describe = v
 		}
-		if v, _, _ := GetArg[string](args, "content", false); v != "" {
+		if v, _, _ := GetArg[string](args, "content", false, ""); v != "" {
 			updated.Content = v
 		}
-		if v, _, _ := GetArg[string](args, "cron", false); v != "" {
+		if v, _, _ := GetArg[string](args, "cron", false, ""); v != "" {
 			updated.Cron = v
 		}
 
@@ -225,8 +225,8 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 			{Name: "queryTaskName", Type: "string", Description: "任务名称", Required: true},
 		}, nil,
 	))
-	handlers["deleteCronTask"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		queryTaskName, _, err := GetArg[string](args, "queryTaskName", true)
+	handlers["deleteCronTask"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+		queryTaskName, _, err := GetArg[string](args, "queryTaskName", true, "")
 		if err != nil {
 			return nil, err
 		}
@@ -260,12 +260,12 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 			{Name: "enabled", Type: "boolean", Description: "true 为启用，false 为禁用", Required: true},
 		}, nil,
 	))
-	handlers["toggleCronTask"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		queryTaskName, _, err := GetArg[string](args, "queryTaskName", true)
+	handlers["toggleCronTask"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+		queryTaskName, _, err := GetArg[string](args, "queryTaskName", true, "")
 		if err != nil {
 			return nil, err
 		}
-		enabled, _, err := GetArg[bool](args, "enabled", true)
+		enabled, _, err := GetArg[bool](args, "enabled", true, false)
 		if err != nil {
 			return nil, err
 		}
@@ -307,16 +307,16 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 			{Name: "exact", Type: "boolean", Description: "是否精确匹配，true 为精确匹配，false 为模糊匹配", Required: false, Default: false},
 		}, nil,
 	))
-	handlers["searchCronTasks"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+	handlers["searchCronTasks"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 		username := context.Context.GetUserSessionContext().GetUsername()
 		if username == "" {
 			return map[string]interface{}{"success": false, "message": "无法获取用户信息"}, nil
 		}
-		keyword, _, err := GetArg[string](args, "keyword", true)
+		keyword, _, err := GetArg[string](args, "keyword", true, "")
 		if err != nil {
 			return nil, err
 		}
-		exact, _, _ := GetArg[bool](args, "exact", false)
+		exact, _, _ := GetArg[bool](args, "exact", false, false)
 
 		tasks := taskManager.FindTasksByName(username, keyword, exact)
 		taskList := make([]map[string]interface{}, 0, len(tasks))

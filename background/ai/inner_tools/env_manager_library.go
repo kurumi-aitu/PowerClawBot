@@ -37,15 +37,15 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 			{Name: "timeoutMs", Type: "number", Description: "超时时间（毫秒），默认15000，超出后强制终止并返回已收集的输出, 超时时间不要设置太久，最好不要超时30秒", Required: false},
 		}, nil,
 	))
-	handlers["runBashCommand"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		command, _, err := GetArg[string](args, "command", true)
+	handlers["runBashCommand"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+		command, _, err := GetArg[string](args, "command", true, "")
 		if err != nil {
 			return nil, err
 		}
-		cwd, _, _ := GetArg[string](args, "cwd", false)
-		appendPython, _, _ := GetArg[string](args, "appendPythonVersionToEnv", false)
-		appendNode, _, _ := GetArg[string](args, "appendNodeVersionToEnv", false)
-		timeoutMs, exists, _ := GetArg[int](args, "timeoutMs", false)
+		cwd, _, _ := GetArg[string](args, "cwd", false, "")
+		appendPython, _, _ := GetArg[string](args, "appendPythonVersionToEnv", false, "")
+		appendNode, _, _ := GetArg[string](args, "appendNodeVersionToEnv", false, "")
+		timeoutMs, exists, _ := GetArg[int](args, "timeoutMs", false, 15000)
 		if !exists || timeoutMs == 0 {
 			timeoutMs = 15000
 		}
@@ -74,7 +74,7 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 		"列出所有已安装的Python版本",
 		[]interfaces.IParamInfo{}, nil,
 	))
-	handlers["listInstalledPythonVersions"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+	handlers["listInstalledPythonVersions"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 		versions, err := envManager.ListInstalledPythonVersions()
 		if err != nil {
 			return nil, err
@@ -93,7 +93,7 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 		"列出所有已安装的Node.js版本",
 		[]interfaces.IParamInfo{}, nil,
 	))
-	handlers["listInstalledNodeVersions"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+	handlers["listInstalledNodeVersions"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 		versions, err := envManager.ListInstalledNodeVersions()
 		if err != nil {
 			return nil, err

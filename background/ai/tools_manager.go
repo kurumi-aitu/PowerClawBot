@@ -8,10 +8,9 @@ import (
 	"power-claw-bot/ai/inner_tools"
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
+	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/mcps"
 	"sync"
-
-	serverids "power-claw-bot/common/serverIds"
 )
 
 // toolsConfig tools.json 配置文件结构
@@ -201,7 +200,7 @@ func (tm *ToolsManager) GetTool(toolName string) (*interfaces.ITools, error) {
 }
 
 // ExecuteTool 执行工具
-func (tm *ToolsManager) ExecuteTool(context interfaces.ToolCallContext, args map[string]interface{}) (string, error) {
+func (tm *ToolsManager) ExecuteTool(context *interfaces.ToolCallContext, args map[string]interface{}) (string, error) {
 	tool, err := tm.GetTool(context.ToolName)
 	if err != nil {
 		return "", err
@@ -297,7 +296,7 @@ func (tm *ToolsManager) GetToolsForAgent(agent messages.Agent) ([]interfaces.ITo
 	var targetTools []interfaces.ITools
 
 	// 如果允许调用所有工具，返回所有启用的工具
-	if agent.AllowAllTools != nil && *agent.AllowAllTools {
+	if agent.AllowAllTools {
 		targetTools = append(targetTools, tm.GetEnabledTools()...)
 	}
 
@@ -322,7 +321,7 @@ func (tm *ToolsManager) GetToolsForAgent(agent messages.Agent) ([]interfaces.ITo
 
 	// 如果有子智能体，添加运行子智能体的工具
 	if tm.agentAndSkillsLib != nil {
-		allowAllAgents := agent.AllowAllAgents != nil && *agent.AllowAllAgents
+		allowAllAgents := agent.AllowAllAgents
 		hasSubAgents := len(agent.SubAgents) > 0
 		if allowAllAgents || hasSubAgents {
 			targetTools = append(targetTools, tm.agentAndSkillsLib.RunAgent)

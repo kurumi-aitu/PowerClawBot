@@ -22,22 +22,22 @@ func NewStaticPageManagerLibrary(pageRouterManager interfaces.IPageRouterManager
 			{Name: "title", Type: "string", Description: "页面副标题（可选）", Required: false},
 		}, nil,
 	))
-	handlers["addStaticPage"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		pageId, _, err := GetArg[string](args, "pageId", true)
+	handlers["addStaticPage"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+		pageId, _, err := GetArg[string](args, "pageId", true, "")
 		if err != nil {
 			return nil, err
 		}
 		pageId = strings.TrimSpace(pageId)
-		dir, _, err := GetArg[string](args, "dir", true)
+		dir, _, err := GetArg[string](args, "dir", true, "")
 		if err != nil {
 			return nil, err
 		}
-		name, _, err := GetArg[string](args, "name", true)
+		name, _, err := GetArg[string](args, "name", true, "")
 		if err != nil {
 			return nil, err
 		}
 		name = strings.TrimSpace(name)
-		title, _, _ := GetArg[string](args, "title", false)
+		title, _, _ := GetArg[string](args, "title", false, "")
 		title = strings.TrimSpace(title)
 
 		if pageId == "" {
@@ -74,8 +74,8 @@ func NewStaticPageManagerLibrary(pageRouterManager interfaces.IPageRouterManager
 			{Name: "pageId", Type: "string", Description: "要移除的页面唯一标识", Required: true},
 		}, nil,
 	))
-	handlers["removeStaticPage"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		pageId, _, err := GetArg[string](args, "pageId", true)
+	handlers["removeStaticPage"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+		pageId, _, err := GetArg[string](args, "pageId", true, "")
 		if err != nil {
 			return nil, err
 		}
@@ -106,7 +106,7 @@ func NewStaticPageManagerLibrary(pageRouterManager interfaces.IPageRouterManager
 		"列出所有已配置的静态页面",
 		[]interfaces.IParamInfo{}, nil,
 	))
-	handlers["listStaticPages"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+	handlers["listStaticPages"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 		pages := pageRouterManager.GetPages()
 		pageList := make([]map[string]interface{}, 0, len(pages))
 		for pageId, config := range pages {
@@ -132,7 +132,7 @@ func NewStaticPageManagerLibrary(pageRouterManager interfaces.IPageRouterManager
 		"重新加载静态页面配置文件（从 index.json 刷新到内存）",
 		[]interfaces.IParamInfo{}, nil,
 	))
-	handlers["reloadStaticPages"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+	handlers["reloadStaticPages"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 		if err := pageRouterManager.ReloadPages(); err != nil {
 			return nil, err
 		}

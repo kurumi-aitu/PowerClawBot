@@ -97,7 +97,7 @@ type IToolsLibrary interface {
 	GetToolsLibraryType() ToolsLibraryType
 
 	// Call 调用工具
-	Call(context ToolCallContext, args map[string]interface{}) (interface{}, error)
+	Call(context *ToolCallContext, args map[string]interface{}) (interface{}, error)
 }
 
 // IMcpToolsLibrary MCP工具库接口
@@ -135,7 +135,7 @@ type IToolsManager interface {
 	GetTool(toolName string) (*ITools, error)
 
 	// ExecuteTool 执行工具
-	ExecuteTool(context ToolCallContext, args map[string]interface{}) (string, error)
+	ExecuteTool(context *ToolCallContext, args map[string]interface{}) (string, error)
 
 	// GetEnabledTools 获取所有启用的工具
 	GetEnabledTools() []ITools

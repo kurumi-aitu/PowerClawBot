@@ -268,7 +268,7 @@ func (c *AgentBuildMessageContext) CallTool(stacks *[]messages.IWorkflowStack, t
 	}
 
 	// 通过工具库调用工具
-	result, err := foundTool.ToolLibrary.Call(callCtx, args)
+	result, err := foundTool.ToolLibrary.Call(&callCtx, args)
 	if err != nil {
 		return "", err
 	}

@@ -137,7 +137,7 @@ func (am *AgentManager) loadAgentsConfig(agentsJsonPath string) {
 	for _, disabledName := range am.disabledAgents {
 		for i := range am.agents {
 			if am.agents[i].Name == disabledName {
-				am.agents[i].IsEnabled = boolPtr(false)
+				am.agents[i].IsEnabled = false
 				if am.logger != nil {
 					am.logger.Info(fmt.Sprintf("智能体 %s 已被禁用", disabledName))
 				}
@@ -169,7 +169,7 @@ func (am *AgentManager) GetAgent(agentName string) *messages.Agent {
 func (am *AgentManager) GetEnabledAgents() []messages.Agent {
 	var result []messages.Agent
 	for _, agent := range am.agents {
-		if agent.IsEnabled == nil || *agent.IsEnabled {
+		if agent.IsEnabled {
 			result = append(result, agent)
 		}
 	}
@@ -280,7 +280,7 @@ func (am *AgentManager) modifyState(agentName string, isEnabled bool) error {
 	found := false
 	for i := range am.agents {
 		if am.agents[i].Name == agentName {
-			am.agents[i].IsEnabled = boolPtr(isEnabled)
+			am.agents[i].IsEnabled = isEnabled
 			found = true
 			break
 		}

@@ -8,8 +8,8 @@ import (
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	"sync"
-
 	serverids "power-claw-bot/common/serverIds"
+
 )
 
 // skillsConfig skills.json 配置文件结构
@@ -318,7 +318,7 @@ func (sm *SkillManager) saveDisabledSkills() {
 // GetSkillsForAgent 获取智能体的技能
 func (sm *SkillManager) GetSkillsForAgent(agent messages.Agent) []messages.Skill {
 	// 如果允许调用所有技能，返回所有启用的技能
-	if agent.AllowAllSkills != nil && *agent.AllowAllSkills {
+	if agent.AllowAllSkills {
 		return sm.GetEnabledSkills()
 	}
 

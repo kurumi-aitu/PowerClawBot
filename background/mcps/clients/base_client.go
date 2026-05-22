@@ -2,21 +2,20 @@ package clients
 
 import (
 	"fmt"
-	"sync"
-
 	"power-claw-bot/common/interfaces"
+	"sync"
 )
 
 // BaseMCPClient MCP 客户端基类
 type BaseMCPClient struct {
-	config          interfaces.MCPClientConfig
-	name            string
-	describe        string
-	tools           []interfaces.ITools
-	connected       bool
-	transportType   interfaces.MCPTransportType
-	eventHandlers   map[string][]func(...interface{})
-	mu              sync.RWMutex
+	config        interfaces.MCPClientConfig
+	name          string
+	describe      string
+	tools         []interfaces.ITools
+	connected     bool
+	transportType interfaces.MCPTransportType
+	eventHandlers map[string][]func(...interface{})
+	mu            sync.RWMutex
 }
 
 // NewBaseMCPClient 创建 MCP 客户端基类
@@ -108,7 +107,7 @@ func (c *BaseMCPClient) emit(event string, args ...interface{}) {
 }
 
 // Call 调用工具（基类默认实现，子类应覆盖）
-func (c *BaseMCPClient) Call(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+func (c *BaseMCPClient) Call(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 	return nil, fmt.Errorf("Call 方法未实现")
 }
 

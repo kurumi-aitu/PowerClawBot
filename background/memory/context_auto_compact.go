@@ -7,8 +7,8 @@ import (
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
+	commonUtils "power-claw-bot/common/utils"
 	"power-claw-bot/memory/utils"
-
 )
 
 // ContextAutoCompact 上下文自动压缩实现类
@@ -220,27 +220,11 @@ func (c *ContextAutoCompact) generateSummary(agentContext interfaces.IAgentBuild
 		messagesText += fmt.Sprintf("%s : \n%s\n\n", msg.Role, msg.Content)
 	}
 
-	// 创建临时上下文
-	tmpAgentContext := agentContext.ForkContext()
-	tmpAgentContext.SetAgent(&compactAgent)
-	tmpAgentContext.AppendMessage(messages.NewUserMessage(messagesText, agentContext.GetAgent().Name, nil))
-
-	// 获取 ai 对话接口
-	model := serverids.GetModel()
-	if model == nil {
-		return "", fmt.Errorf("未找到模型服务")
-	}
-
-	// 调用模型生成摘要
-	res, err := model.Chat(tmpAgentContext)
+	summary, err := commonUtils.FakeAgentToAsk(compactAgent.SystemPrompt, messagesText, agentContext, compactAgent.Name, compactAgent.Describe)
 	if err != nil {
-		return "", fmt.Errorf("生成摘要失败: %w", err)
+		return "", err
 	}
-
-	summary := res.Content
-	if c.logger != nil {
-		c.logger.Debug(fmt.Sprintf("模型摘要: %s", summary))
-	}
+	c.logger.Debug(fmt.Sprintf("模型摘要: %s", summary))
 
 	return summary, nil
 }
