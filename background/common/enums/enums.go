@@ -80,6 +80,8 @@ const (
 	ChannelMessageTypeUserAnswer ChannelMessageType = "user_answer"
 	// ChannelMessageTypeIssueBoardReplyMessage 问题看板回答消息
 	ChannelMessageTypeIssueBoardReplyMessage ChannelMessageType = "issue_board_reply_message"
+	// ChannelMessageTypeUpdateAgentTokens 更新智能体令牌数
+	ChannelMessageTypeUpdateAgentTokens ChannelMessageType = "update_agent_tokens"
 )
 
 // WorkflowAction 工作流堆栈动作类型

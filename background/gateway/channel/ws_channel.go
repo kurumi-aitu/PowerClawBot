@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
+
 )
 
 // AuthError 认证错误
@@ -155,6 +156,8 @@ func (ch *WebSocketChannel) OnEvent(event messages.ChannelMessageEvent) error {
 		return ch.sendNotification("onWeb/toolCallFailed", event.Data)
 	case enums.ChannelMessageTypeToolCallSuccess:
 		return ch.sendNotification("onWeb/toolCallSuccess", event.Data)
+	case enums.ChannelMessageTypeUpdateAgentTokens:
+		return ch.sendNotification("onWeb/updateAgentTokens", event.Data)
 	}
 	return nil
 }

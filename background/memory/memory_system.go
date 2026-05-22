@@ -59,10 +59,7 @@ func NewMemorySystem() *MemorySystem {
 	logger := serverids.GetLogger()
 	textEmbedding := serverids.GetTextEmbedding()
 
-	var autoCompact *ContextAutoCompact
-	if config != nil && logger != nil {
-		autoCompact = NewContextAutoCompact(config, logger)
-	}
+	var autoCompact = NewContextAutoCompact()
 
 	return &MemorySystem{
 		config:             config,

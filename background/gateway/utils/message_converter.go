@@ -131,14 +131,17 @@ func mergeConsecutiveAssistantMessages(
 func ConvertMessagesToHistory(
 	agentContexts []interfaces.IAgentBuildMessageContext,
 	toolCallMaxChars int,
-) ([]data.HistoryMessage, []messages.Agent) {
+) ([]data.HistoryMessage, []data.AgentInfo) {
 	allMessages := make([]data.HistoryMessage, 0)
-	agents := make([]messages.Agent, 0)
+	agents := make([]data.AgentInfo, 0)
 
 	for _, agentContext := range agentContexts {
 		agent := agentContext.GetAgent()
 
-		agents = append(agents, *agent)
+		agents = append(agents, data.AgentInfo{
+			Agent:  *agent,
+			Tokens: agentContext.GetTokens(),
+		})	
 
 		contextMessages := agentContext.GetMessages()
 

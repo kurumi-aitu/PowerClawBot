@@ -21,7 +21,6 @@ type ToolCall struct {
 	Timestamp *int64 `json:"timestamp,omitempty"`
 }
 
-
 // HistoryMessage 历史消息/通用消息结构
 type HistoryMessage struct {
 	// 消息角色
@@ -69,7 +68,14 @@ type MessagesResponse struct {
 	// 消息列表
 	Messages []HistoryMessage `json:"messages"`
 	// 智能体列表
-	Agents []messages.Agent `json:"agents"`
+	Agents []AgentInfo `json:"agents"`
 	// 分页信息
 	Pagination Pagination `json:"pagination"`
+}
+
+// AgentInfo 智能体信息
+// 用于更新智能体的token
+type AgentInfo struct {
+	Agent  messages.Agent `json:"agent"`
+	Tokens int            `json:"tokens"`
 }

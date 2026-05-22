@@ -106,3 +106,10 @@ type ChannelMessageEvent struct {
 	// 事件数据（根据 type 不同而不同）
 	Data interface{} `json:"data"`
 }
+
+type UpdateAgentTokensEventData struct {
+	// 智能体名称
+	AgentName string `json:"agentName"`
+	// 令牌数
+	Tokens int `json:"tokens"`
+}

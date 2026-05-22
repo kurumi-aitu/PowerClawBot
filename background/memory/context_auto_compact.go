@@ -4,17 +4,18 @@ import (
 	"fmt"
 	"math"
 	"power-claw-bot/common/config"
+	"power-claw-bot/common/enums"
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/memory/utils"
-
 )
 
 // ContextAutoCompact 上下文自动压缩实现类
 type ContextAutoCompact struct {
-	config interfaces.IPowerClawConfig
-	logger interfaces.ILogger
+	config     interfaces.IPowerClawConfig
+	logger     interfaces.ILogger
+	middleware interfaces.IMessageOrientedMiddleware
 }
 
 // compactAgent 用于上下文压缩的专用 Agent
@@ -28,10 +29,11 @@ var compactAgent = messages.Agent{
 }
 
 // NewContextAutoCompact 创建上下文自动压缩器
-func NewContextAutoCompact(config interfaces.IPowerClawConfig, logger interfaces.ILogger) *ContextAutoCompact {
+func NewContextAutoCompact() *ContextAutoCompact {
 	return &ContextAutoCompact{
-		config: config,
-		logger: logger,
+		config:     serverids.GetPowerClawConfig(),
+		logger:     serverids.GetLogger(),
+		middleware: serverids.GetMessageOrientedMiddleware(),
 	}
 }
 
@@ -91,7 +93,12 @@ func (c *ContextAutoCompact) AutoCompact(context interfaces.IAgentBuildMessageCo
 
 	afterTokens := c.estimateTokens(context.GetMessages())
 	// UpdateTokens 更新令牌数
-	context.UpdateTokens(afterTokens);
+	context.UpdateTokens(afterTokens)
+
+	c.middleware.SendMessageEvent(context.GetUserSessionContext().GetSessionId(), context.GetAgent(), enums.ChannelMessageTypeUpdateAgentTokens, &messages.UpdateAgentTokensEventData{
+		AgentName: context.GetAgent().Name,
+		Tokens:    afterTokens,
+	})
 
 	// 如果压缩成功，记录选项消息
 	if compactResult.Compacted {
