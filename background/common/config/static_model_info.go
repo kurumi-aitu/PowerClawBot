@@ -10,57 +10,38 @@ var builtinModelInfos = []ModelInfo{
 	{
 		ID: "deepseek-chat", CompanyName: "DeepSeek", Vendor: "deepseek", ModelName: "deepseek-chat",
 		Description: "DeepSeek-V3 通用对话模型，擅长通用对话、文本生成、翻译、推理等任务",
-		BaseURL: "https://api.deepseek.com", Supports: []ModelAbility{ModelAbilityText, ModelAbilityImage},
+		BaseURL:     "https://api.deepseek.com", Supports: []ModelAbility{ModelAbilityText, ModelAbilityImage},
 		Reasoning: false, MaxContextTokenLength: 128000,
 	},
 	{
-		ID: "deepseek-reasoner", CompanyName: "DeepSeek", Vendor: "deepseek", ModelName: "deepseek-reasoner",
+		ID: "deepseek-flush", CompanyName: "DeepSeek", Vendor: "deepseek", ModelName: "deepseek-flush",
 		Description: "DeepSeek-R1 推理模型，在数学、代码、逻辑推理等任务上表现优异",
-		BaseURL: "https://api.deepseek.com", Supports: []ModelAbility{ModelAbilityText, ModelAbilityImage},
+		BaseURL:     "https://api.deepseek.com", Supports: []ModelAbility{ModelAbilityText, ModelAbilityImage},
 		Reasoning: true, MaxContextTokenLength: 128000,
 	},
 	{
 		ID: "deepseek-v4-pro", CompanyName: "DeepSeek", Vendor: "deepseek", ModelName: "deepseek-v4-pro",
 		Description: "DeepSeek-V4 Pro 模型，更加强大和专业的模型，在数学、代码、逻辑推理等任务上表现优异",
-		BaseURL: "https://api.deepseek.com", Supports: []ModelAbility{ModelAbilityText, ModelAbilityImage},
+		BaseURL:     "https://api.deepseek.com", Supports: []ModelAbility{ModelAbilityText, ModelAbilityImage},
 		Reasoning: true, MaxContextTokenLength: 1280000,
 	},
 	// qwen
 	{
 		ID: "qwen-turbo", CompanyName: "阿里云", Vendor: "qwen", ModelName: "qwen-turbo",
 		Description: "通义千问 Turbo 版本，平衡性能与成本，适合大多数场景",
-		BaseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1", Supports: []ModelAbility{ModelAbilityText},
+		BaseURL:     "https://dashscope.aliyuncs.com/compatible-mode/v1", Supports: []ModelAbility{ModelAbilityText},
 		Reasoning: false, MaxContextTokenLength: 128000,
 	},
 	{
-		ID: "qwen-plus", CompanyName: "阿里云", Vendor: "qwen", ModelName: "qwen-plus",
+		ID: "qwen3.6-plus", CompanyName: "阿里云", Vendor: "qwen", ModelName: "qwen3.6-plus",
 		Description: "通义千问 Plus 版本，更强的理解和生成能力",
-		BaseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1", Supports: []ModelAbility{ModelAbilityText, ModelAbilityImage},
+		BaseURL:     "https://dashscope.aliyuncs.com/compatible-mode/v1", Supports: []ModelAbility{ModelAbilityText, ModelAbilityImage},
 		Reasoning: false, MaxContextTokenLength: 128000,
 	},
-	{
-		ID: "qwen-max", CompanyName: "阿里云", Vendor: "qwen", ModelName: "qwen-max",
-		Description: "通义千问 Max 版本，最强性能，适合复杂任务",
-		BaseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1", Supports: []ModelAbility{ModelAbilityText, ModelAbilityImage, ModelAbilityDocument},
-		Reasoning: false, MaxContextTokenLength: 32000,
-	},
-	{
-		ID: "qwen-coder-plus", CompanyName: "阿里云", Vendor: "qwen", ModelName: "qwen-coder-plus",
-		Description: "通义千问代码专用模型，擅长编程、代码补全、代码解释等",
-		BaseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1", Supports: []ModelAbility{ModelAbilityText},
-		Reasoning: false, MaxContextTokenLength: 128000,
-	},
-	// kimi
 	{
 		ID: "kimi-k2.5", CompanyName: "月之暗面", Vendor: "kimi", ModelName: "kimi-k2.5",
 		Description: "Kimi K2.5 多模态模型，支持超长上下文（最高 256K），擅长长文档处理和多模态理解",
-		BaseURL: "https://api.moonshot.cn/v1", Supports: []ModelAbility{ModelAbilityText, ModelAbilityImage, ModelAbilityDocument},
-		Reasoning: false, MaxContextTokenLength: 256000,
-	},
-	{
-		ID: "kimi-latest", CompanyName: "月之暗面", Vendor: "kimi", ModelName: "kimi-latest",
-		Description: "Kimi 最新版本模型，始终指向最新发布的稳定版本",
-		BaseURL: "https://api.moonshot.cn/v1", Supports: []ModelAbility{ModelAbilityText, ModelAbilityImage, ModelAbilityDocument},
+		BaseURL:     "https://api.moonshot.cn/v1", Supports: []ModelAbility{ModelAbilityText, ModelAbilityImage, ModelAbilityDocument},
 		Reasoning: false, MaxContextTokenLength: 256000,
 	},
 }
