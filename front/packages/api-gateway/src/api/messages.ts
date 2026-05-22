@@ -9,8 +9,11 @@ import type { SessionOverview, HistoryMessage } from '../types/gateway.js';
 export interface MessagesResponse {
     messages: HistoryMessage[];
     agents: Array<{
-        name: string;
-        description: string;
+        agent: {
+            name: string;
+            description: string;
+        };
+        tokens: number;
     }>;
     title?: string;
     agentGroups?: string[];

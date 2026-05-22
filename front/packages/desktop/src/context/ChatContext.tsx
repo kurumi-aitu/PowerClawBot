@@ -9,7 +9,7 @@ import { DocumentInfo, UserMessage, RunAgentInfo, RunAgentType,
   AssistantMessageEventData, ErrorEventData, OnceDoneEventData,
   UserAnswerEventData, AskAgentMessageEventData,
   ToolCallBeforeEventData, ToolCallSuccessEventData, ToolCallFailedEventData,
-  WorkflowActionRunAskUserMessage
+  WorkflowActionRunAskUserMessage, UpdateAgentTokensEventData
 } from '@xyxandwxx/api-gateway';
 import { getCurrentWindow } from '@/background/Window';
 
@@ -52,6 +52,7 @@ interface ChatContextType {
   isLoadingMore: boolean;
   currentMention: { type: 'agent' | 'group'; name: string } | null;
   sessionAgentGroups: string[];
+  agentTokens: Record<string, number>;
 
   // Computed
   currentMessages: HistoryMessage[];
@@ -104,6 +105,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [showToolCallLog, setShowToolCallLog] = useState<boolean>(true);
   const [currentMention, setCurrentMention] = useState<{ type: 'agent' | 'group'; name: string } | null>(null);
   const [sessionAgentGroups, setSessionAgentGroups] = useState<string[]>([]);
+  const [agentTokens, setAgentTokens] = useState<Record<string, number>>({});
 
   // 消息分页相关状态
   const [messageLimit] = useState<number>(50);
@@ -257,6 +259,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     messageBatchTimersRef.current = {};
     messageBatchQueueRef.current = {};
     messageBoundariesRef.current = {};
+    setAgentTokens({});
   }, []);
 
   // ------------------ WebSocket Transport 初始化 ------------------
@@ -710,6 +713,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         return { ...prev, [agentName]: agentMessages };
       });
     });
+
+    // 处理智能体上下文窗口 token 数量更新
+    transport.registerHandleMethod('onWeb/updateAgentTokens', (data: UpdateAgentTokensEventData) => {
+      const { agentName, tokens } = data;
+      setAgentTokens(prev => ({ ...prev, [agentName]: tokens }));
+    });
   };
 
   // ------------------ 加载历史消息 ------------------
@@ -743,11 +752,22 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           addMessage(msg);
         }
 
+        // 提取每个智能体的 tokens 初始值
+        const tokensMap: Record<string, number> = {};
+        for (const a of historyAgents || []) {
+          if (a.agent?.name) {
+            tokensMap[a.agent.name] = a.tokens ?? 0;
+          }
+        }
+        if (Object.keys(tokensMap).length > 0) {
+          setAgentTokens(tokensMap);
+        }
+
         const groupSet = new Set(historyAgentGroups || []);
         const agentList = (historyAgents || []).map(a => ({
-          name: a.name,
-          description: a.description,
-          type: groupSet.has(a.name) ? RunAgentType.Group : undefined
+          name: a.agent.name,
+          description: a.agent.description,
+          type: groupSet.has(a.agent.name) ? RunAgentType.Group : undefined
         }));
 
         // 将不在 agents 列表中的组也添加为虚拟 Agent
@@ -1154,7 +1174,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         if (newAgents && newAgents.length > 0) {
           const groupSet = new Set(moreAgentGroups || sessionAgentGroups || []);
           for (const ag of newAgents) {
-            addAgent({ name: ag.name, description: ag.description, type: groupSet.has(ag.name) ? RunAgentType.Group : undefined });
+            addAgent({ name: ag.agent.name, description: ag.agent.description, type: groupSet.has(ag.agent.name) ? RunAgentType.Group : undefined });
+            // 更新 tokens
+            if (ag.agent?.name) {
+              setAgentTokens(prev => ({ ...prev, [ag.agent.name]: ag.tokens ?? 0 }));
+            }
           }
           // 将不在 agents 列表中的组也添加为虚拟 Agent
           for (const groupName of groupSet) {
@@ -1243,6 +1267,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     isLoadingMore,
     currentMention,
     sessionAgentGroups,
+    agentTokens,
 
     // Computed
     currentMessages,

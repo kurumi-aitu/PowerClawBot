@@ -35,6 +35,7 @@ export default function ChatView() {
     loadMoreMessages,
     isLoadingMore,
     hasMoreMessages,
+    agentTokens,
   } = useChat();
   const { user } = useUser();
   const t = useT();
@@ -380,6 +381,37 @@ export default function ChatView() {
 
   const hasMessages = displayMessages.length > 0;
 
+  // 当前活跃智能体的 token 数量
+  const activeAgentTokens = useMemo(() => {
+    // 群聊模式：显示当前 @ 的智能体或绑定智能体的 tokens
+    if (currentAgent === 'group-chat') {
+      const target = currentMention?.name || boundAgent;
+      return target ? agentTokens[target] ?? 0 : 0;
+    }
+    return agentTokens[currentAgent] ?? 0;
+  }, [currentAgent, currentMention, boundAgent, agentTokens]);
+
+  const activeAgentName = useMemo(() => {
+    if (currentAgent === 'group-chat') {
+      return currentMention?.name || boundAgent || '';
+    }
+    return currentAgent;
+  }, [currentAgent, currentMention, boundAgent]);
+
+  // 格式化 token 数值
+  const formatTokens = (tokens: number): string => {
+    if (tokens >= 1024 * 1024) return `${(tokens / (1024 * 1024)).toFixed(1)}M`;
+    if (tokens >= 1024) return `${(tokens / 1024).toFixed(1)}K`;
+    return tokens.toString();
+  };
+
+  // 能量条颜色
+  const getTokensColor = (tokens: number): string => {
+    if (tokens >= 256 * 1024) return 'bg-red-500';
+    if (tokens >= 128 * 1024) return 'bg-amber-500';
+    return 'bg-emerald-500';
+  };
+
   return (
     <div className="flex-1 flex flex-col w-full relative">
       {/* 会话标签页 */}
@@ -528,6 +560,39 @@ export default function ChatView() {
           boundAgent={boundAgent}
         />
       </div>
+
+      {/* 上下文窗口能量条 - 固定在右侧 */}
+      {activeAgentTokens > 0 && (
+        <div className="fixed right-20 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-2">
+          {/* token 数值 */}
+          <span className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">
+            {formatTokens(activeAgentTokens)}
+          </span>
+          {/* 竖向能量条 */}
+          <div className="relative w-3 h-48 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+            <div
+              className={`absolute bottom-0 left-0 right-0 ${getTokensColor(activeAgentTokens)} rounded-full transition-all duration-500`}
+              style={{ height: `${Math.min((activeAgentTokens / (1024 * 1024)) * 100, 100)}%` }}
+            />
+            {/* 128K 警戒线 */}
+            <div
+              className="absolute left-0 right-0 h-px bg-amber-400/50"
+              style={{ bottom: `${(128 * 1024) / (1024 * 1024) * 100}%` }}
+            />
+            {/* 256K 警戒线 */}
+            <div
+              className="absolute left-0 right-0 h-px bg-red-400/50"
+              style={{ bottom: `${(256 * 1024) / (1024 * 1024) * 100}%` }}
+            />
+          </div>
+          {/* 智能体名称 */}
+          {activeAgentName && (
+            <span className="text-[10px] text-zinc-400 dark:text-zinc-500 max-w-[48px] truncate text-center">
+              {activeAgentName}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* 工作目录侧边栏切换按钮 */}
       <button

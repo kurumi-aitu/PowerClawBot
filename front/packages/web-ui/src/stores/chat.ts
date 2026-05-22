@@ -11,7 +11,7 @@ import type {
     AssistantMessageEventData, ErrorEventData, OnceDoneEventData,
     UserAnswerEventData, AskAgentMessageEventData,
     ToolCallBeforeEventData, ToolCallSuccessEventData, ToolCallFailedEventData,
-    WorkflowActionRunAskUserMessage
+    WorkflowActionRunAskUserMessage, UpdateAgentTokensEventData
 } from '@xyxandwxx/api-gateway';
 
 // ==================== 类型定义 ====================
@@ -47,6 +47,7 @@ export const useChatStore = defineStore('chat', () => {
     const sessionOverview = ref<SessionOverview | null>(null); // 当前会话概览数据
     const sessionOverviewLoading = ref(false); // 会话概览加载状态
     const showToolCallLog = ref<boolean>(true); // 是否展示工具调用日志
+    const agentTokens = ref<Record<string, number>>({}); // 每个智能体的上下文窗口 token 数量
 
     // 消息分页相关状态
     const messageLimit = ref<number>(50); // 消息展示上限
@@ -450,6 +451,12 @@ export const useChatStore = defineStore('chat', () => {
             }
         });
 
+        // 处理智能体上下文窗口 token 数量更新
+        transport.registerHandleMethod('onWeb/updateAgentTokens', (data: UpdateAgentTokensEventData) => {
+            const { agentName, tokens } = data;
+            agentTokens.value[agentName] = tokens;
+        });
+
 
         return transport;
     };
@@ -477,6 +484,7 @@ export const useChatStore = defineStore('chat', () => {
         currentAssistantMessageState = {};
         messageBatchTimers = {};
         messageBatchQueue = {};
+        agentTokens.value = {};
     };
 
     // ------------------ 连接生命周期 ------------------
@@ -598,9 +606,18 @@ export const useChatStore = defineStore('chat', () => {
                     addMessage(msg);
                 }
 
+                // 提取每个智能体的 tokens 初始值
+                const tokensMap: Record<string, number> = {};
+                for (const a of historyAgents || []) {
+                    if (a.agent?.name) {
+                        tokensMap[a.agent.name] = a.tokens ?? 0;
+                    }
+                }
+                agentTokens.value = tokensMap;
+
                 // 更新 agents 列表
                 if (historyAgents && historyAgents.length > 0) {
-                    setAgents(historyAgents.map(a => ({ name: a.name, description: a.description })));
+                    setAgents(historyAgents.map(a => ({ name: a.agent.name, description: a.agent.description })));
                 } else {
                     // 如果没有历史 agents，使用清空逻辑
                     clearAgents();
@@ -907,8 +924,11 @@ export const useChatStore = defineStore('chat', () => {
 
                 // 更新 agents 列表
                 if (newAgents && newAgents.length > 0) {
-                    for (const agent of newAgents) {
-                        addAgent({ name: agent.name, description: agent.description });
+                    for (const ag of newAgents) {
+                        addAgent({ name: ag.agent.name, description: ag.agent.description });
+                        if (ag.agent?.name) {
+                            agentTokens.value[ag.agent.name] = ag.tokens ?? 0;
+                        }
                     }
                 }
 
@@ -954,6 +974,7 @@ export const useChatStore = defineStore('chat', () => {
         connectionError,
         authErrorCode,
         agents,
+        agentTokens,
         sessionOverview,
         sessionOverviewLoading,
         showToolCallLog,

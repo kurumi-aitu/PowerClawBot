@@ -9,6 +9,7 @@ export interface Agent {
     description: string;
     avatar?: string;
     type?: RunAgentType; // 智能体类型：普通智能体或智能体组
+    tokens?: number; // 上下文窗口 token 数量
 }
 
 /**

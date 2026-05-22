@@ -142,6 +142,7 @@ export {
     type AskAgentMessageEventData,
     type UserAnswerEventData,
     type IssueBoardRelpyMessageEventData,
+    type UpdateAgentTokensEventData,
     type ChannelMessageDataType,
     type ChannelMessageEvent
 } from './types/common-messages.js';

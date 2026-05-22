@@ -40,6 +40,21 @@
       @terminate="terminateConversation"
     />
 
+    <!-- 上下文窗口能量条 - 固定在右侧 -->
+    <div v-if="activeAgentTokens > 0" class="agent-tokens-bar">
+      <span class="tokens-value">{{ formatTokens(activeAgentTokens) }}</span>
+      <div class="tokens-track">
+        <div
+          class="tokens-fill"
+          :class="getTokensColorClass(activeAgentTokens)"
+          :style="{ height: `${Math.min((activeAgentTokens / (1024 * 1024)) * 100, 100)}%` }"
+        />
+        <div class="tokens-warn-line tokens-warn-128k" />
+        <div class="tokens-warn-line tokens-warn-256k" />
+      </div>
+      <span v-if="activeAgentName" class="tokens-agent-name">{{ activeAgentName }}</span>
+    </div>
+
     <!-- 工作目录侧边栏切换按钮 -->
     <button class="workspace-toggle-btn" @click="isWorkspaceSidebarOpen = !isWorkspaceSidebarOpen">
       <el-icon><Folder /></el-icon>
@@ -99,6 +114,36 @@ const entryAgent = computed(() => {
 const hasAgentBinding = computed(() => {
   return !!userStore.user?.agent;
 });
+
+// 当前活跃智能体的 token 数量
+const activeAgentTokens = computed(() => {
+  if (selectedAgent.value === 'group-chat') {
+    const target = entryAgent.value;
+    return target ? chatStore.agentTokens[target] ?? 0 : 0;
+  }
+  return chatStore.agentTokens[selectedAgent.value] ?? 0;
+});
+
+const activeAgentName = computed(() => {
+  if (selectedAgent.value === 'group-chat') {
+    return entryAgent.value || '';
+  }
+  return selectedAgent.value;
+});
+
+// 格式化 token 数值
+const formatTokens = (tokens: number): string => {
+  if (tokens >= 1024 * 1024) return `${(tokens / (1024 * 1024)).toFixed(1)}M`;
+  if (tokens >= 1024) return `${(tokens / 1024).toFixed(1)}K`;
+  return tokens.toString();
+};
+
+// 能量条颜色
+const getTokensColorClass = (tokens: number): string => {
+  if (tokens >= 256 * 1024) return 'tokens-red';
+  if (tokens >= 128 * 1024) return 'tokens-amber';
+  return 'tokens-emerald';
+};
 
 /**
  * 监听认证错误码，自动跳转到登录页
@@ -309,5 +354,81 @@ const startNewConversation = async () => {
   background-color: var(--el-color-primary);
   color: #fff;
   transform: translateY(-50%) scale(1.1);
+}
+
+/* 上下文窗口能量条 */
+.agent-tokens-bar {
+  position: fixed;
+  right: 80px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 98;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.tokens-value {
+  font-size: 10px;
+  font-family: monospace;
+  color: var(--el-text-color-secondary);
+}
+
+.tokens-track {
+  position: relative;
+  width: 12px;
+  height: 192px;
+  border-radius: 6px;
+  background-color: var(--el-fill-color);
+  overflow: hidden;
+}
+
+.tokens-fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  border-radius: 6px;
+  transition: height 0.5s ease;
+}
+
+.tokens-fill.tokens-emerald {
+  background-color: #10b981;
+}
+
+.tokens-fill.tokens-amber {
+  background-color: #f59e0b;
+}
+
+.tokens-fill.tokens-red {
+  background-color: #ef4444;
+}
+
+.tokens-warn-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+.tokens-warn-128k {
+  bottom: 12.5%;
+  background-color: rgba(245, 158, 11, 0.5);
+}
+
+.tokens-warn-256k {
+  bottom: 25%;
+  background-color: rgba(239, 68, 68, 0.5);
+}
+
+.tokens-agent-name {
+  font-size: 10px;
+  color: var(--el-text-color-placeholder);
+  max-width: 48px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
 }
 </style>

@@ -290,6 +290,11 @@ export interface IssueBoardRelpyMessageEventData {
     message: string;
 }
 
+export interface UpdateAgentTokensEventData {
+    agentName: string;
+    tokens: number;
+}
+
 export interface ChannelMessageDataType {
     [ChannelMessageType.ChannelStart]: ChannelStartEventData;
     [ChannelMessageType.OnceDone]: OnceDoneEventData;
@@ -304,6 +309,7 @@ export interface ChannelMessageDataType {
     [ChannelMessageType.AskAgentMessage]: AskAgentMessageEventData;
     [ChannelMessageType.UserAnswer]: UserAnswerEventData;
     [ChannelMessageType.IssueBoardReplyMessage]: IssueBoardRelpyMessageEventData;
+    [ChannelMessageType.UpdateAgentTokens]: UpdateAgentTokensEventData;
 }
 
 export interface ChannelMessageEvent {
@@ -323,6 +329,7 @@ export interface ChannelMessageEvent {
         | AskAgentMessageEventData
         | UserAnswerEventData
         | IssueBoardRelpyMessageEventData
+        | UpdateAgentTokensEventData
         ;
 }
 

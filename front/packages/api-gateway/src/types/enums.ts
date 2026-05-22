@@ -77,6 +77,7 @@ export enum ChannelMessageType {
     AskUserMessage = "ask_user_message",
     UserAnswer = "user_answer",
     IssueBoardReplyMessage = "issue_board_reply_message",
+    UpdateAgentTokens = "update_agent_tokens",
 }
 
 /**
