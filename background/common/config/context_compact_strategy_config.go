@@ -17,19 +17,19 @@ const (
 // ContextCompactStrategyConfig 上下文自动压缩配置
 type ContextCompactStrategyConfig struct {
 	// Enabled 是否启用自动压缩
-	Enabled bool
+	Enabled bool `json:"enabled"`
 
 	// PercentageThreshold 触发压缩的比例阈值，当上下文 token 数超过模型最大长度的此比例时触发压缩
-	PercentageThreshold float64
+	PercentageThreshold float64 `json:"percentageThreshold"`
 
 	// TargetPercentage 压缩后目标 token 数占模型最大长度的比例
-	TargetPercentage float64
+	TargetPercentage float64 `json:"targetPercentage"`
 
 	// Strategy 压缩算法策略
-	Strategy ContextCompactStrategy
+	Strategy ContextCompactStrategy `json:"strategy"`
 
 	// ReserveRecentMessages 保留的最近消息数量，这些消息不会被压缩
-	ReserveRecentMessages int
+	ReserveRecentMessages int `json:"reserveRecentMessages"`
 }
 
 // DefaultContextCompactStrategyConfig 返回默认的上下文压缩配置

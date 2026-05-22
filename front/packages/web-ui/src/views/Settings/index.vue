@@ -394,7 +394,7 @@ const loadConfig = async () => {
 const saveCompactConfig = async () => {
   savingCompact.value = true;
   try {
-    const configToSave: Partial<ContextCompactStrategyConfig> = {
+    const configToSave: ContextCompactStrategyConfig = {
       enabled: compactForm.value.enabled,
       strategy: compactForm.value.strategy as ContextCompactStrategy,
       percentageThreshold: compactForm.value.percentageThreshold,
