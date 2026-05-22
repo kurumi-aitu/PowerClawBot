@@ -19,6 +19,9 @@ type IAgentBuildMessageContext interface {
 	// GetMessages 获取消息
 	GetMessages() []messages.BaseMessage
 
+	// UpdateMessage 更新消息列表
+	UpdateMessage(messages []messages.BaseMessage)
+
 	// CheckAssistantCallFunctionError 检测和修复智能体调用工具的异常
 	CheckAssistantCallFunctionError()
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"power-claw-bot/common/enums"
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
@@ -51,6 +52,7 @@ type MemorySystem struct {
 	logger             interfaces.ILogger
 	textEmbedding      interfaces.ITextEmbedding
 	contextAutoCompact *ContextAutoCompact
+	middleware         interfaces.IMessageOrientedMiddleware
 }
 
 // NewMemorySystem 创建记忆系统
@@ -66,6 +68,7 @@ func NewMemorySystem() *MemorySystem {
 		logger:             logger,
 		textEmbedding:      textEmbedding,
 		contextAutoCompact: autoCompact,
+		middleware:         serverids.GetMessageOrientedMiddleware(),
 	}
 }
 
@@ -429,10 +432,24 @@ func (m *MemorySystem) Rememory(userMessage string, ctx interfaces.IAgentBuildMe
 
 // ArchiveMemory 归档上下文为记忆
 func (m *MemorySystem) ArchiveMemory(ctx interfaces.IAgentBuildMessageContext) error {
+	if ctx.GetAgent().IsFake {
+		return nil
+	}
+
+	defer func() {
+		afterTokens := utils.EstimateTokensForMessages(ctx.GetModelContextMessages())
+		// UpdateTokens 更新令牌数
+		ctx.UpdateTokens(afterTokens)
+		// 发送更新令牌数事件
+		m.middleware.SendMessageEvent(ctx.GetUserSessionContext().GetSessionId(), ctx.GetAgent(), enums.ChannelMessageTypeUpdateAgentTokens, &messages.UpdateAgentTokensEventData{
+			AgentName: ctx.GetAgent().Name,
+			Tokens:    afterTokens,
+		})
+	}()
+
+	// 检查上下文是否为空
 	if ctx == nil || ctx.GetUserSessionContext() == nil {
-		if m.logger != nil {
-			m.logger.Warn("无法获取用户名，跳过记忆归档")
-		}
+		m.logger.Warn("无法获取用户名，跳过记忆归档")
 		return nil
 	}
 
@@ -452,9 +469,7 @@ func (m *MemorySystem) ArchiveMemory(ctx interfaces.IAgentBuildMessageContext) e
 
 	// 只有在触发了压缩时才进行事实提取和归档
 	if !compactResult.Compacted || compactResult.Summary == "" {
-		if m.logger != nil {
-			m.logger.Debug(fmt.Sprintf("未触发上下文压缩，跳过记忆归档。原因: %s", compactResult.Reason))
-		}
+		m.logger.Debug(fmt.Sprintf("未触发上下文压缩，跳过记忆归档。原因: %s", compactResult.Reason))
 		return nil
 	}
 
@@ -471,9 +486,7 @@ func (m *MemorySystem) ArchiveMemory(ctx interfaces.IAgentBuildMessageContext) e
 
 	responseText, err := fakeAgentToAsk(systemPrompt, extractPrompt, ctx, "FactExtractor", "事实提取助手")
 	if err != nil {
-		if m.logger != nil {
-			m.logger.Error("归档记忆失败", err)
-		}
+		m.logger.Error("归档记忆失败", err)
 		return err
 	}
 
@@ -502,9 +515,7 @@ func (m *MemorySystem) ArchiveMemory(ctx interfaces.IAgentBuildMessageContext) e
 		} `json:"facts"`
 	}
 	if err := json.Unmarshal([]byte(jsonMatch[1]), &extracted); err != nil {
-		if m.logger != nil {
-			m.logger.Warn("事实提取结果格式错误")
-		}
+		m.logger.Warn("事实提取结果格式错误")
 		return nil
 	}
 
@@ -522,9 +533,7 @@ func (m *MemorySystem) ArchiveMemory(ctx interfaces.IAgentBuildMessageContext) e
 		}
 	}
 
-	if m.logger != nil {
-		m.logger.Info(fmt.Sprintf("成功归档 %d 条事实记忆 (来源: 压缩后的对话摘要)", savedCount))
-	}
+	m.logger.Info(fmt.Sprintf("成功归档 %d 条事实记忆 (来源: 压缩后的对话摘要)", savedCount))
 	return nil
 }
 

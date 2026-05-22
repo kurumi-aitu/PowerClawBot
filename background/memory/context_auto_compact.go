@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"power-claw-bot/common/config"
-	"power-claw-bot/common/enums"
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
@@ -51,8 +50,8 @@ func (c *ContextAutoCompact) AutoCompact(context interfaces.IAgentBuildMessageCo
 	if !compactConfig.Enabled {
 		return interfaces.CompactResult{
 			Compacted:    false,
-			BeforeTokens: c.estimateTokens(context.GetMessages()),
-			AfterTokens:  c.estimateTokens(context.GetMessages()),
+			BeforeTokens: utils.EstimateTokensForMessages(context.GetModelContextMessages()),
+			AfterTokens:  utils.EstimateTokensForMessages(context.GetModelContextMessages()),
 			Reason:       "自动压缩已禁用",
 		}, nil
 	}
@@ -71,7 +70,7 @@ func (c *ContextAutoCompact) AutoCompact(context interfaces.IAgentBuildMessageCo
 	modelMaxTokens := c.getModelMaxContextLength(context)
 
 	// 计算当前消息的总 token 数
-	currentTokens := c.estimateTokens(msgs)
+	currentTokens := utils.EstimateTokensForMessages(msgs)
 
 	// 判断是否触发压缩
 	shouldCompact, reason := c.checkShouldCompact(currentTokens, modelMaxTokens, compactConfig)
@@ -91,14 +90,7 @@ func (c *ContextAutoCompact) AutoCompact(context interfaces.IAgentBuildMessageCo
 		return interfaces.CompactResult{}, err
 	}
 
-	afterTokens := c.estimateTokens(context.GetMessages())
-	// UpdateTokens 更新令牌数
-	context.UpdateTokens(afterTokens)
-
-	c.middleware.SendMessageEvent(context.GetUserSessionContext().GetSessionId(), context.GetAgent(), enums.ChannelMessageTypeUpdateAgentTokens, &messages.UpdateAgentTokensEventData{
-		AgentName: context.GetAgent().Name,
-		Tokens:    afterTokens,
-	})
+	afterTokens := utils.EstimateTokensForMessages(context.GetModelContextMessages())
 
 	// 如果压缩成功，记录选项消息
 	if compactResult.Compacted {
@@ -161,11 +153,6 @@ func (c *ContextAutoCompact) getTargetTokens(modelMaxTokens int, compactConfig c
 
 	// 默认使用 40%
 	return int(float64(modelMaxTokens) * 0.4)
-}
-
-// estimateTokens 估计消息的 token 数量
-func (c *ContextAutoCompact) estimateTokens(msgs []messages.BaseMessage) int {
-	return utils.EstimateTokensForMessages(msgs)
 }
 
 // getModelMaxContextLength 获取当前 Agent 使用的模型的最大上下文长度
@@ -238,11 +225,7 @@ func (c *ContextAutoCompact) summarizeCompact(context interfaces.IAgentBuildMess
 	newMessages = append(newMessages, summaryMessage)
 	newMessages = append(newMessages, msgs[reserveStartIndex:]...)
 
-	// 更新上下文中的消息
-	// 通过清空并重新追加来更新消息列表
-	existingMessages := context.GetMessages()
-	existingMessages = existingMessages[:0]
-	existingMessages = append(existingMessages, newMessages...)
+	context.UpdateMessage(newMessages)
 
 	return interfaces.CompactResult{
 		Compacted:         true,

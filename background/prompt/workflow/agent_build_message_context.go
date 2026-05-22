@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
 )
 
 const maxMemoryItems = 200
@@ -76,6 +77,11 @@ func (c *AgentBuildMessageContext) SetAgent(agent *messages.Agent) {
 // GetMessages 获取消息
 func (c *AgentBuildMessageContext) GetMessages() []messages.BaseMessage {
 	return c.Messages
+}
+
+// UpdateMessage 更新消息列表
+func (c *AgentBuildMessageContext) UpdateMessage(messages []messages.BaseMessage) {
+	c.Messages = messages
 }
 
 func (c *AgentBuildMessageContext) CheckAssistantCallFunctionError() {
