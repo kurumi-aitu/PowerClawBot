@@ -1,16 +1,16 @@
 package config
 
-// TokensUsage represents token consumption statistics.
+// TokensUsage token 消耗统计
 type TokensUsage struct {
-	// PromptTokens is the number of tokens used in the prompt.
+	// PromptTokens 提示词消耗的 token 数
 	PromptTokens int `json:"promptTokens"`
 
-	// CompletionTokens is the number of tokens used in the completion.
+	// CompletionTokens 补全消耗的 token 数
 	CompletionTokens int `json:"completionTokens"`
 
-	// TotalTokens is the total number of tokens used.
+	// TotalTokens 总消耗 token 数
 	TotalTokens int `json:"totalTokens"`
 
-	// CacheTokens is the number of tokens served from cache.
+	// CacheTokens 缓存命中的 token 数
 	CacheTokens int `json:"cacheTokens,omitempty"`
 }

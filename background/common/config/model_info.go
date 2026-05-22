@@ -1,6 +1,6 @@
 package config
 
-// ModelAbility represents the capabilities a model supports.
+// ModelAbility 模型支持的能力类型
 type ModelAbility string
 
 const (
@@ -9,32 +9,32 @@ const (
 	ModelAbilityDocument ModelAbility = "document"
 )
 
-// ModelInfo describes an AI model configuration.
+// ModelInfo 模型配置信息
 type ModelInfo struct {
-	// ID is the unique model identifier.
+	// ID 模型唯一标识符
 	ID string `json:"id"`
 
-	// CompanyName is the company that created the model.
+	// CompanyName 模型所属公司名称
 	CompanyName string `json:"companyName"`
 
-	// Vendor is the provider/vendor identifier.
+	// Vendor 供应商标识
 	Vendor string `json:"vendor"`
 
-	// ModelName is the human-readable model name.
+	// ModelName 模型名称
 	ModelName string `json:"modelName"`
 
-	// Description explains what the model is good at.
+	// Description 模型描述
 	Description string `json:"description"`
 
-	// BaseURL is the API base endpoint for the model.
+	// BaseURL 模型 API 基础地址
 	BaseURL string `json:"baseUrl"`
 
-	// Supports lists the abilities this model has.
+	// Supports 模型支持的能力列表
 	Supports []ModelAbility `json:"supports"`
 
-	// Reasoning indicates whether the model supports reasoning/thinking output.
+	// Reasoning 是否支持推理/思考输出
 	Reasoning bool `json:"reasoning"`
 
-	// MaxContextTokenLength is the maximum context window size.
+	// MaxContextTokenLength 最大上下文窗口长度
 	MaxContextTokenLength int `json:"maxContextTokenLength"`
 }

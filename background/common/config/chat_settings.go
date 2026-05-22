@@ -1,53 +1,53 @@
 package config
 
-// ImageStrategy controls how images are included in conversation history.
+// ImageStrategy 图片在对话历史中的保留策略
 type ImageStrategy string
 
 const (
-	// ImageStrategyLatestOnly includes images only in the latest user message.
+	// ImageStrategyLatestOnly 仅在最新的用户消息中包含图片
 	ImageStrategyLatestOnly ImageStrategy = "latest-only"
 
-	// ImageStrategyAll includes images in every message.
+	// ImageStrategyAll 在所有消息中包含图片
 	ImageStrategyAll ImageStrategy = "all"
 
-	// ImageStrategyRecentN keeps images only in the most recent N messages.
+	// ImageStrategyRecentN 仅在最近 N 条消息中包含图片
 	ImageStrategyRecentN ImageStrategy = "recent-n"
 )
 
-// ChatSettings holds user-facing chat behaviour options.
+// ChatSettings 聊天行为配置
 type ChatSettings struct {
-	// ShowThinking controls whether the thinking process is displayed.
+	// ShowThinking 是否显示推理/思考过程
 	ShowThinking bool `json:"showThinking"`
 
-	// ShowToolCallLog controls whether tool-call logs are shown.
+	// ShowToolCallLog 是否显示工具调用日志
 	ShowToolCallLog bool `json:"showToolCallLog"`
 
-	// ToolCallEventMaxChars truncates tool-call arguments/results longer than this.
+	// ToolCallEventMaxChars 工具调用参数/结果的截断字符数
 	ToolCallEventMaxChars int `json:"toolCallEventMaxChars"`
 
-	// DefaultMessageLimit is the number of historical messages loaded by default.
+	// DefaultMessageLimit 默认加载的历史消息数量
 	DefaultMessageLimit int `json:"defaultMessageLimit"`
 
-	// ImageStrategy decides how images are retained in context.
+	// ImageStrategy 图片在上下文中的保留策略
 	ImageStrategy ImageStrategy `json:"imageStrategy"`
 
-	// ImageRecentCount is used when ImageStrategy is ImageStrategyRecentN.
+	// ImageRecentCount 当策略为 recent-n 时保留的最近消息数
 	ImageRecentCount int `json:"imageRecentCount"`
 
-	// MemoryExtractCount is how many relevant memory fragments are extracted during rememory.
+	// MemoryExtractCount 记忆回忆时提取的相关记忆片段数量
 	MemoryExtractCount int `json:"memoryExtractCount"`
 
-	// MemoryRefineEnabled runs an LLM filter on recalled memories.
+	// MemoryRefineEnabled 是否对回忆的记忆运行 LLM 过滤
 	MemoryRefineEnabled bool `json:"memoryRefineEnabled"`
 
-	// MemoryArchiveThreshold archives short-term memories when importance exceeds this value.
+	// MemoryArchiveThreshold 短期记忆重要性超过此值时归档为长期记忆
 	MemoryArchiveThreshold float64 `json:"memoryArchiveThreshold"`
 
-	// MemoryForgetThreshold forgets long-term memories when importance drops below this value.
+	// MemoryForgetThreshold 长期记忆重要性低于此值时被遗忘
 	MemoryForgetThreshold float64 `json:"memoryForgetThreshold"`
 }
 
-// DefaultChatSettings returns the default chat settings.
+// DefaultChatSettings 返回默认的聊天配置
 func DefaultChatSettings() ChatSettings {
 	return ChatSettings{
 		ShowThinking:           true,

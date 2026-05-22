@@ -1,15 +1,15 @@
 package config
 
-// ToolCallConfig configures tool-call behaviour.
+// ToolCallConfig 工具调用配置
 type ToolCallConfig struct {
-	// EnablePersistResults controls whether tool results are persisted to disk.
+	// EnablePersistResults 是否将工具调用结果持久化到磁盘
 	EnablePersistResults bool `json:"enablePersistResults"`
 
-	// PersistResultSizeChars is the threshold (in chars) above which a result is persisted.
+	// PersistResultSizeChars 结果持久化的字符数阈值，超过此值将被持久化
 	PersistResultSizeChars int `json:"persistResultSizeChars"`
 }
 
-// DefaultToolCallConfig returns the default tool-call configuration.
+// DefaultToolCallConfig 返回默认的工具调用配置
 func DefaultToolCallConfig() ToolCallConfig {
 	return ToolCallConfig{
 		EnablePersistResults:   false,

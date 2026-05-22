@@ -4,7 +4,7 @@ import (
 	"sync"
 )
 
-// Builtin model list (used to determine whether a model can be deleted).
+// 内置模型列表（用于判断模型是否可删除）
 var builtinModelInfos = []ModelInfo{
 	// deepseek
 	{
@@ -55,7 +55,7 @@ func init() {
 	copy(staticModelInfos, builtinModelInfos)
 }
 
-// IsBuiltinModel reports whether a model ID belongs to the built-in list.
+// IsBuiltinModel 判断模型 ID 是否属于内置列表
 func IsBuiltinModel(modelId string) bool {
 	for _, m := range builtinModelInfos {
 		if m.ID == modelId {
@@ -65,14 +65,14 @@ func IsBuiltinModel(modelId string) bool {
 	return false
 }
 
-// GetBuiltinModelInfos returns a copy of the built-in model list.
+// GetBuiltinModelInfos 返回内置模型列表的副本
 func GetBuiltinModelInfos() []ModelInfo {
 	result := make([]ModelInfo, len(builtinModelInfos))
 	copy(result, builtinModelInfos)
 	return result
 }
 
-// AddCustomModel registers a user-defined model if the ID does not already exist.
+// AddCustomModel 注册自定义模型，如果 ID 已存在则忽略
 func AddCustomModel(model ModelInfo) {
 	staticModelMu.Lock()
 	defer staticModelMu.Unlock()
@@ -84,7 +84,7 @@ func AddCustomModel(model ModelInfo) {
 	staticModelInfos = append(staticModelInfos, model)
 }
 
-// RemoveCustomModel removes a user-defined model. Built-in models cannot be removed.
+// RemoveCustomModel 移除自定义模型，内置模型不可删除
 func RemoveCustomModel(modelId string) bool {
 	if IsBuiltinModel(modelId) {
 		return false
@@ -100,7 +100,7 @@ func RemoveCustomModel(modelId string) bool {
 	return false
 }
 
-// UpdateModelInfo updates fields of an existing model in-place.
+// UpdateModelInfo 就地更新已有模型的字段
 func UpdateModelInfo(modelId string, updater func(*ModelInfo)) bool {
 	staticModelMu.Lock()
 	defer staticModelMu.Unlock()
@@ -113,7 +113,7 @@ func UpdateModelInfo(modelId string, updater func(*ModelInfo)) bool {
 	return false
 }
 
-// ResetModelInfos replaces the entire model list.
+// ResetModelInfos 替换整个模型列表
 func ResetModelInfos(models []ModelInfo) {
 	staticModelMu.Lock()
 	defer staticModelMu.Unlock()
@@ -121,7 +121,7 @@ func ResetModelInfos(models []ModelInfo) {
 	copy(staticModelInfos, models)
 }
 
-// GetStaticModelInfo looks up a model by ID.
+// GetStaticModelInfo 根据 ID 查找模型
 func GetStaticModelInfo(id string) *ModelInfo {
 	staticModelMu.RLock()
 	defer staticModelMu.RUnlock()
@@ -133,7 +133,7 @@ func GetStaticModelInfo(id string) *ModelInfo {
 	return nil
 }
 
-// GetAllStaticModelInfos returns a snapshot of the current model list.
+// GetAllStaticModelInfos 返回当前模型列表的快照
 func GetAllStaticModelInfos() []ModelInfo {
 	staticModelMu.RLock()
 	defer staticModelMu.RUnlock()
