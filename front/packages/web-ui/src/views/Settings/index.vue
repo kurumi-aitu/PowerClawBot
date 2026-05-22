@@ -35,66 +35,31 @@
               </el-select>
             </el-form-item>
 
-            <el-form-item :label="t('settings.use_percentage_threshold')">
-              <el-switch v-model="compactForm.usePercentage" />
-              <div class="form-tip">{{ t('settings.use_percentage_threshold_tip') }}</div>
+            <el-form-item :label="t('settings.percentage_threshold')">
+              <el-slider
+                v-model="compactForm.percentageThreshold"
+                :min="0.1"
+                :max="1"
+                :step="0.05"
+                show-input
+                :format-tooltip="(v: number) => `${Math.round(v * 100)}%`"
+                style="width: 320px"
+              />
+              <div class="form-tip">{{ t('settings.percentage_threshold_tip') }}</div>
             </el-form-item>
 
-            <!-- 百分比阈值（当 usePercentage 为 true 时显示） -->
-            <template v-if="compactForm.usePercentage">
-              <el-form-item :label="t('settings.percentage_threshold')">
-                <el-slider
-                  v-model="compactForm.percentageThreshold"
-                  :min="0.1"
-                  :max="1"
-                  :step="0.05"
-                  show-input
-                  :format-tooltip="(v: number) => `${Math.round(v * 100)}%`"
-                  style="width: 320px"
-                />
-                <div class="form-tip">{{ t('settings.percentage_threshold_tip') }}</div>
-              </el-form-item>
-
-              <el-form-item :label="t('settings.target_percentage')">
-                <el-slider
-                  v-model="compactForm.targetPercentage"
-                  :min="0.1"
-                  :max="0.8"
-                  :step="0.05"
-                  show-input
-                  :format-tooltip="(v: number) => `${Math.round(v * 100)}%`"
-                  style="width: 320px"
-                />
-                <div class="form-tip">{{ t('settings.target_percentage_tip') }}</div>
-              </el-form-item>
-            </template>
-
-            <!-- 固定 Token 阈值（当 usePercentage 为 false 时显示） -->
-            <template v-else>
-              <el-form-item :label="t('settings.threshold_tokens')">
-                <el-slider
-                  v-model="compactForm.thresholdTokens"
-                  :min="1000"
-                  :max="32000"
-                  :step="500"
-                  show-input
-                  style="width: 320px"
-                />
-                <div class="form-tip">{{ t('settings.threshold_tokens_tip') }}</div>
-              </el-form-item>
-
-              <el-form-item :label="t('settings.target_tokens')">
-                <el-slider
-                  v-model="compactForm.targetTokens"
-                  :min="500"
-                  :max="16000"
-                  :step="500"
-                  show-input
-                  style="width: 320px"
-                />
-                <div class="form-tip">{{ t('settings.target_tokens_tip') }}</div>
-              </el-form-item>
-            </template>
+            <el-form-item :label="t('settings.target_percentage')">
+              <el-slider
+                v-model="compactForm.targetPercentage"
+                :min="0.1"
+                :max="0.8"
+                :step="0.05"
+                show-input
+                :format-tooltip="(v: number) => `${Math.round(v * 100)}%`"
+                style="width: 320px"
+              />
+              <div class="form-tip">{{ t('settings.target_percentage_tip') }}</div>
+            </el-form-item>
 
             <el-form-item :label="t('settings.reserve_recent_messages')">
               <el-slider
@@ -106,29 +71,6 @@
                 style="width: 320px"
               />
               <div class="form-tip">{{ t('settings.reserve_recent_messages_tip') }}</div>
-            </el-form-item>
-
-            <el-form-item :label="t('settings.min_messages_to_compact')">
-              <el-slider
-                v-model="compactForm.minMessagesToCompact"
-                :min="1"
-                :max="10"
-                :step="1"
-                show-input
-                style="width: 320px"
-              />
-              <div class="form-tip">{{ t('settings.min_messages_to_compact_tip') }}</div>
-            </el-form-item>
-
-            <el-form-item :label="t('settings.summary_prompt')">
-              <el-input
-                v-model="compactForm.summaryPrompt"
-                type="textarea"
-                :rows="4"
-                style="width: 320px"
-                :placeholder="t('settings.summary_prompt_placeholder')"
-              />
-              <div class="form-tip">{{ t('settings.summary_prompt_tip') }}</div>
             </el-form-item>
 
             <el-form-item>
@@ -338,31 +280,21 @@ const savingCompact = ref(false);
 const savingToolCall = ref(false);
 const savingChat = ref(false);
 
-// 上下文压缩策略配置表单（前端扩展版本，包含 usePercentage 标记）
+// 上下文压缩策略配置表单
 interface CompactForm {
   enabled: boolean;
-  usePercentage: boolean;
   percentageThreshold: number;
   targetPercentage: number;
-  thresholdTokens: number;
-  targetTokens: number;
   strategy: 'summarize' | 'truncate' | 'slidingWindow';
   reserveRecentMessages: number;
-  minMessagesToCompact: number;
-  summaryPrompt: string;
 }
 
 const compactForm = ref<CompactForm>({
   enabled: true,
-  usePercentage: true,
-  percentageThreshold: 0.8,
-  targetPercentage: 0.4,
-  thresholdTokens: 8000,
-  targetTokens: 4000,
+  percentageThreshold: 0.85,
+  targetPercentage: 0.2,
   strategy: 'summarize',
   reserveRecentMessages: 4,
-  minMessagesToCompact: 2,
-  summaryPrompt: ''
 });
 
 const ragForm = ref<KnowledgeRagConfig>({
@@ -403,24 +335,12 @@ const loadConfig = async () => {
       // 加载上下文压缩配置
       if (res.data?.contextCompactStrategyConfig) {
         const compactConfig = res.data.contextCompactStrategyConfig;
-        // 判断使用哪种阈值方式
-        const usePercentage = compactConfig.percentageThreshold !== undefined;
-
         compactForm.value = {
           enabled: compactConfig.enabled ?? true,
-          usePercentage: usePercentage,
-          percentageThreshold: usePercentage
-            ? (compactConfig.percentageThreshold ?? 0.8)
-            : 0.8,
-          targetPercentage: usePercentage
-            ? (compactConfig.targetPercentage ?? 0.4)
-            : 0.4,
-          thresholdTokens: compactConfig.thresholdTokens ?? 8000,
-          targetTokens: compactConfig.targetTokens ?? 4000,
+          percentageThreshold: compactConfig.percentageThreshold ?? 0.85,
+          targetPercentage: compactConfig.targetPercentage ?? 0.2,
           strategy: compactConfig.strategy ?? 'summarize',
           reserveRecentMessages: compactConfig.reserveRecentMessages ?? 4,
-          minMessagesToCompact: compactConfig.minMessagesToCompact ?? 2,
-          summaryPrompt: compactConfig.summaryPrompt || ''
         };
       }
 
@@ -474,24 +394,13 @@ const loadConfig = async () => {
 const saveCompactConfig = async () => {
   savingCompact.value = true;
   try {
-    // 根据选择的模式构建配置
     const configToSave: Partial<ContextCompactStrategyConfig> = {
       enabled: compactForm.value.enabled,
       strategy: compactForm.value.strategy as ContextCompactStrategy,
+      percentageThreshold: compactForm.value.percentageThreshold,
+      targetPercentage: compactForm.value.targetPercentage,
       reserveRecentMessages: compactForm.value.reserveRecentMessages,
-      minMessagesToCompact: compactForm.value.minMessagesToCompact,
-      summaryPrompt: compactForm.value.summaryPrompt || undefined
     };
-
-    if (compactForm.value.usePercentage) {
-      // 使用百分比模式
-      configToSave.percentageThreshold = compactForm.value.percentageThreshold;
-      configToSave.targetPercentage = compactForm.value.targetPercentage;
-    } else {
-      // 使用固定 Token 模式
-      configToSave.thresholdTokens = compactForm.value.thresholdTokens;
-      configToSave.targetTokens = compactForm.value.targetTokens;
-    }
 
     const res = await configApi.update({
       contextCompactStrategyConfig: configToSave

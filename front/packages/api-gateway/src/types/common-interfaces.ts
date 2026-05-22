@@ -286,26 +286,19 @@ export interface KnowledgeRagConfig {
  * 上下文压缩策略配置
  */
 export interface ContextCompactStrategyConfig {
-    enabled?: boolean;
-    thresholdTokens?: number;
-    percentageThreshold?: number;
-    targetTokens?: number;
-    targetPercentage?: number;
-    strategy?: ContextCompactStrategy;
+    enabled: boolean;
+    percentageThreshold: number;
+    targetPercentage: number;
+    strategy: ContextCompactStrategy;
     reserveRecentMessages?: number;
-    summaryPrompt?: string;
-    minMessagesToCompact?: number;
 }
 
 export const defaultContextCompactStrategyConfig: ContextCompactStrategyConfig = {
     enabled: true,
-    thresholdTokens: 4096,
-    percentageThreshold: 0.8,
-    targetTokens: 4096,
-    targetPercentage: 0.4,
+    percentageThreshold: 0.85,
+    targetPercentage: 0.2,
     strategy: ContextCompactStrategy.Summarize,
     reserveRecentMessages: 4,
-    minMessagesToCompact: 2
 };
 
 /**

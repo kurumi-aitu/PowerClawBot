@@ -4,25 +4,21 @@ import { useTheme } from '@/context/ThemeContext';
 import { useTranslation, useT } from '@/context/LanguageContext';
 import { languages, type Language } from '@/locales';
 import { configApi } from '@/services';
-import type {
+import {
   KnowledgeRagConfig,
   ContextCompactStrategyConfig,
   ToolCallConfig,
   ChatSettings,
+  ContextCompactStrategy,
 } from '@xyxandwxx/api-gateway';
 import { useToast } from '@/components/common/Toast/useToast';
 
 interface CompactForm {
   enabled: boolean;
-  usePercentage: boolean;
   percentageThreshold: number;
   targetPercentage: number;
-  thresholdTokens: number;
-  targetTokens: number;
-  strategy: 'summarize' | 'truncate' | 'slidingWindow';
+  strategy: ContextCompactStrategy;
   reserveRecentMessages: number;
-  minMessagesToCompact: number;
-  summaryPrompt: string;
 }
 
 export default function SettingsView() {
@@ -36,15 +32,10 @@ export default function SettingsView() {
 
   const [compactForm, setCompactForm] = useState<CompactForm>({
     enabled: true,
-    usePercentage: true,
-    percentageThreshold: 0.8,
-    targetPercentage: 0.4,
-    thresholdTokens: 8000,
-    targetTokens: 4000,
-    strategy: 'summarize',
+    percentageThreshold: 0.85,
+    targetPercentage: 0.2,
+    strategy: ContextCompactStrategy.Summarize,
     reserveRecentMessages: 4,
-    minMessagesToCompact: 2,
-    summaryPrompt: '',
   });
 
   const [ragForm, setRagForm] = useState<KnowledgeRagConfig>({
@@ -85,18 +76,12 @@ export default function SettingsView() {
         // Load context compact config
         if (res.data.contextCompactStrategyConfig) {
           const config = res.data.contextCompactStrategyConfig;
-          const usePercentage = config.percentageThreshold !== undefined;
           setCompactForm({
             enabled: config.enabled ?? true,
-            usePercentage,
-            percentageThreshold: usePercentage ? (config.percentageThreshold ?? 0.8) : 0.8,
-            targetPercentage: usePercentage ? (config.targetPercentage ?? 0.4) : 0.4,
-            thresholdTokens: config.thresholdTokens ?? 8000,
-            targetTokens: config.targetTokens ?? 4000,
+            percentageThreshold: config.percentageThreshold ?? 0.85,
+            targetPercentage: config.targetPercentage ?? 0.2,
             strategy: config.strategy ?? 'summarize',
             reserveRecentMessages: config.reserveRecentMessages ?? 4,
-            minMessagesToCompact: config.minMessagesToCompact ?? 2,
-            summaryPrompt: config.summaryPrompt || '',
           });
         }
 
@@ -134,21 +119,13 @@ export default function SettingsView() {
   const saveAllConfig = async () => {
     setSaving(true);
     try {
-      const configToSave: Partial<ContextCompactStrategyConfig> = {
+      const configToSave: ContextCompactStrategyConfig = {
         enabled: compactForm.enabled,
         strategy: compactForm.strategy,
+        percentageThreshold: compactForm.percentageThreshold,
+        targetPercentage: compactForm.targetPercentage,
         reserveRecentMessages: compactForm.reserveRecentMessages,
-        minMessagesToCompact: compactForm.minMessagesToCompact,
-        summaryPrompt: compactForm.summaryPrompt || undefined,
       };
-
-      if (compactForm.usePercentage) {
-        configToSave.percentageThreshold = compactForm.percentageThreshold;
-        configToSave.targetPercentage = compactForm.targetPercentage;
-      } else {
-        configToSave.thresholdTokens = compactForm.thresholdTokens;
-        configToSave.targetTokens = compactForm.targetTokens;
-      }
 
       const res = await configApi.update({
         contextCompactStrategyConfig: configToSave,
@@ -277,82 +254,34 @@ export default function SettingsView() {
                 </select>
               </div>
 
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-zinc-800 dark:text-zinc-200">{t('settings.usePercentageThreshold')}</span>
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={compactForm.usePercentage}
-                    onChange={e => setCompactForm({ ...compactForm, usePercentage: e.target.checked })}
-                    className="sr-only peer"
-                  />
-                  <div className="w-11 h-6 bg-zinc-400 dark:bg-zinc-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+              <div>
+                <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">
+                  {t('settings.percentageThreshold')}: {Math.round(compactForm.percentageThreshold * 100)}%
                 </label>
+                <input
+                  type="range"
+                  min="0.1"
+                  max="1"
+                  step="0.05"
+                  value={compactForm.percentageThreshold}
+                  onChange={e => setCompactForm({ ...compactForm, percentageThreshold: parseFloat(e.target.value) })}
+                  className="w-full"
+                />
               </div>
-
-              {compactForm.usePercentage ? (
-                <>
-                  <div>
-                    <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">
-                      {t('settings.percentageThreshold')}: {Math.round(compactForm.percentageThreshold * 100)}%
-                    </label>
-                    <input
-                      type="range"
-                      min="0.1"
-                      max="1"
-                      step="0.05"
-                      value={compactForm.percentageThreshold}
-                      onChange={e => setCompactForm({ ...compactForm, percentageThreshold: parseFloat(e.target.value) })}
-                      className="w-full"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">
-                      {t('settings.targetPercentage')}: {Math.round(compactForm.targetPercentage * 100)}%
-                    </label>
-                    <input
-                      type="range"
-                      min="0.1"
-                      max="0.8"
-                      step="0.05"
-                      value={compactForm.targetPercentage}
-                      onChange={e => setCompactForm({ ...compactForm, targetPercentage: parseFloat(e.target.value) })}
-                      className="w-full"
-                    />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">
-                      {t('settings.thresholdTokens')}: {compactForm.thresholdTokens}
-                    </label>
-                    <input
-                      type="range"
-                      min="1000"
-                      max="32000"
-                      step="500"
-                      value={compactForm.thresholdTokens}
-                      onChange={e => setCompactForm({ ...compactForm, thresholdTokens: parseInt(e.target.value) })}
-                      className="w-full"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">
-                      {t('settings.targetTokens')}: {compactForm.targetTokens}
-                    </label>
-                    <input
-                      type="range"
-                      min="500"
-                      max="16000"
-                      step="500"
-                      value={compactForm.targetTokens}
-                      onChange={e => setCompactForm({ ...compactForm, targetTokens: parseInt(e.target.value) })}
-                      className="w-full"
-                    />
-                  </div>
-                </>
-              )}
+              <div>
+                <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">
+                  {t('settings.targetPercentage')}: {Math.round(compactForm.targetPercentage * 100)}%
+                </label>
+                <input
+                  type="range"
+                  min="0.1"
+                  max="0.8"
+                  step="0.05"
+                  value={compactForm.targetPercentage}
+                  onChange={e => setCompactForm({ ...compactForm, targetPercentage: parseFloat(e.target.value) })}
+                  className="w-full"
+                />
+              </div>
             </div>
           </section>
 
