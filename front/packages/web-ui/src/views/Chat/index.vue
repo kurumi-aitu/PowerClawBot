@@ -452,7 +452,7 @@ const startNewConversation = async () => {
 .tokens-scale-labels {
   display: flex;
   justify-content: space-between;
-  font-size: 8px;
+  font-size: 10px;
   font-family: monospace;
   color: var(--el-text-color-placeholder);
   user-select: none;

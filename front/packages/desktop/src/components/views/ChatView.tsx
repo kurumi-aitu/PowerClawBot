@@ -566,7 +566,7 @@ export default function ChatView() {
                 ))}
               </div>
               {/* 刻度标签 */}
-              <div className="relative w-full flex justify-between text-[8px] font-mono text-zinc-400 dark:text-zinc-600 select-none pointer-events-none">
+              <div className="relative w-full flex justify-between text-[10px] font-mono text-zinc-400 dark:text-zinc-600 select-none pointer-events-none">
                 <span>0</span>
                 <span>128K</span>
                 <span>256K</span>
