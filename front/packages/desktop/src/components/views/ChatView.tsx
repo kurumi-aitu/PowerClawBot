@@ -536,48 +536,47 @@ export default function ChatView() {
           onMentionChange={setCurrentMention}
           boundAgent={boundAgent}
         />
-      </div>
-
-      {/* 上下文窗口能量条 - 固定在右侧 */}
-      {activeAgentName && (
-        <div className="fixed right-20 top-1/2 -translate-y-1/2 z-30 flex items-end gap-1.5">
-          {/* 刻度标签 */}
-          <div className="relative h-52 flex flex-col justify-between text-[9px] font-mono text-zinc-400 dark:text-zinc-600 select-none pointer-events-none">
-            <span>1M</span>
-            <span>512K</span>
-            <span>256K</span>
-            <span>128K</span>
-            <span>0</span>
-          </div>
-          {/* 竖向能量条 */}
-          <div className="flex flex-col items-center gap-1">
-            {/* token 数值 */}
-            <span className="text-[10px] font-mono text-zinc-600 dark:text-zinc-300 font-medium">
-              {formatTokens(activeAgentTokens)}
-            </span>
-            {/* 轨道 */}
-            <div className="relative w-4 h-52 rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-900 overflow-hidden">
-              {/* 填充 */}
-              <div
-                className={`absolute bottom-0 left-0 right-0 ${getTokensColor(activeAgentTokens)} transition-all duration-500`}
-                style={{ height: `${Math.min((activeAgentTokens / (1024 * 1024)) * 100, 100)}%` }}
-              />
-              {/* 刻度线 */}
-              {[32, 64, 128, 256, 512].map(k => (
-                <div
-                  key={k}
-                  className="absolute left-0 right-0 h-px bg-zinc-300 dark:bg-zinc-700"
-                  style={{ bottom: `${(k * 1024) / (1024 * 1024) * 100}%` }}
-                />
-              ))}
-            </div>
+        {/* 上下文窗口能量条 - 横向，输入框下方 */}
+        {activeAgentName && (
+          <div className="flex items-center gap-3 mt-2 px-1">
             {/* 智能体名称 */}
-            <span className="text-[10px] text-zinc-400 dark:text-zinc-500 max-w-[56px] truncate text-center">
+            <span className="text-[10px] text-zinc-400 dark:text-zinc-500 max-w-[80px] truncate shrink-0">
               {activeAgentName}
             </span>
+            {/* token 数值 */}
+            <span className="text-[10px] font-mono text-zinc-600 dark:text-zinc-300 font-medium shrink-0">
+              {formatTokens(activeAgentTokens)}
+            </span>
+            {/* 能量条容器 */}
+            <div className="flex-1 flex flex-col gap-0.5">
+              {/* 轨道 */}
+              <div className="relative w-full h-1.5 rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-900 overflow-hidden">
+                {/* 填充 */}
+                <div
+                  className={`absolute top-0 bottom-0 left-0 ${getTokensColor(activeAgentTokens)} transition-all duration-500`}
+                  style={{ width: `${Math.min((activeAgentTokens / (1024 * 1024)) * 100, 100)}%` }}
+                />
+                {/* 刻度线 */}
+                {[32, 64, 128, 256, 512].map(k => (
+                  <div
+                    key={k}
+                    className="absolute top-0 bottom-0 w-px bg-zinc-300 dark:bg-zinc-700"
+                    style={{ left: `${(k * 1024) / (1024 * 1024) * 100}%` }}
+                  />
+                ))}
+              </div>
+              {/* 刻度标签 */}
+              <div className="relative w-full flex justify-between text-[8px] font-mono text-zinc-400 dark:text-zinc-600 select-none pointer-events-none">
+                <span>0</span>
+                <span>128K</span>
+                <span>256K</span>
+                <span>512K</span>
+                <span>1M</span>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* 工作目录侧边栏切换按钮 */}
       <button

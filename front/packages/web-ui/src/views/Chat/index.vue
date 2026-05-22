@@ -40,24 +40,16 @@
       @terminate="terminateConversation"
     />
 
-    <!-- 上下文窗口能量条 - 固定在右侧 -->
+    <!-- 上下文窗口能量条 - 横向，输入框下方 -->
     <div v-if="activeAgentName" class="agent-tokens-bar">
-      <!-- 刻度标签 -->
-      <div class="tokens-scale-labels">
-        <span>1M</span>
-        <span>512K</span>
-        <span>256K</span>
-        <span>128K</span>
-        <span>0</span>
-      </div>
-      <!-- 能量条主体 -->
-      <div class="tokens-bar-body">
-        <span class="tokens-value">{{ formatTokens(activeAgentTokens) }}</span>
+      <span class="tokens-agent-name">{{ activeAgentName }}</span>
+      <span class="tokens-value">{{ formatTokens(activeAgentTokens) }}</span>
+      <div class="tokens-track-wrapper">
         <div class="tokens-track">
           <div
             class="tokens-fill"
             :class="getTokensColorClass(activeAgentTokens)"
-            :style="{ height: `${Math.min((activeAgentTokens / (1024 * 1024)) * 100, 100)}%` }"
+            :style="{ width: `${Math.min((activeAgentTokens / (1024 * 1024)) * 100, 100)}%` }"
           />
           <!-- 刻度线 -->
           <div class="tokens-tick tokens-tick-32k" />
@@ -66,7 +58,14 @@
           <div class="tokens-tick tokens-tick-256k" />
           <div class="tokens-tick tokens-tick-512k" />
         </div>
-        <span class="tokens-agent-name">{{ activeAgentName }}</span>
+        <!-- 刻度标签 -->
+        <div class="tokens-scale-labels">
+          <span>0</span>
+          <span>128K</span>
+          <span>256K</span>
+          <span>512K</span>
+          <span>1M</span>
+        </div>
       </div>
     </div>
 
@@ -371,35 +370,23 @@ const startNewConversation = async () => {
   transform: translateY(-50%) scale(1.1);
 }
 
-/* 上下文窗口能量条 */
+/* 上下文窗口能量条 - 横向 */
 .agent-tokens-bar {
-  position: fixed;
-  right: 80px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 98;
   display: flex;
-  align-items: flex-end;
-  gap: 6px;
-}
-
-.tokens-scale-labels {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  height: 208px;
-  font-size: 9px;
-  font-family: monospace;
-  color: var(--el-text-color-placeholder);
-  user-select: none;
-  pointer-events: none;
-}
-
-.tokens-bar-body {
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 10px;
+  padding: 0 20px 12px;
+  max-width: 100%;
+}
+
+.tokens-agent-name {
+  font-size: 10px;
+  color: var(--el-text-color-placeholder);
+  max-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tokens-value {
@@ -407,13 +394,22 @@ const startNewConversation = async () => {
   font-family: monospace;
   color: var(--el-text-color-regular);
   font-weight: 500;
+  flex-shrink: 0;
+}
+
+.tokens-track-wrapper {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .tokens-track {
   position: relative;
-  width: 16px;
-  height: 208px;
-  border-radius: 8px;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
   border: 1px solid var(--el-border-color);
   background-color: var(--el-fill-color-lighter);
   overflow: hidden;
@@ -421,10 +417,10 @@ const startNewConversation = async () => {
 
 .tokens-fill {
   position: absolute;
+  top: 0;
   bottom: 0;
   left: 0;
-  right: 0;
-  transition: height 0.5s ease;
+  transition: width 0.5s ease;
 }
 
 .tokens-fill.tokens-emerald {
@@ -441,25 +437,25 @@ const startNewConversation = async () => {
 
 .tokens-tick {
   position: absolute;
-  left: 0;
-  right: 0;
-  height: 1px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
   background-color: var(--el-border-color);
 }
 
-.tokens-tick-32k  { bottom: 3.125%; }
-.tokens-tick-64k  { bottom: 6.25%; }
-.tokens-tick-128k { bottom: 12.5%; }
-.tokens-tick-256k { bottom: 25%; }
-.tokens-tick-512k { bottom: 50%; }
+.tokens-tick-32k  { left: 3.125%; }
+.tokens-tick-64k  { left: 6.25%; }
+.tokens-tick-128k { left: 12.5%; }
+.tokens-tick-256k { left: 25%; }
+.tokens-tick-512k { left: 50%; }
 
-.tokens-agent-name {
-  font-size: 10px;
+.tokens-scale-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8px;
+  font-family: monospace;
   color: var(--el-text-color-placeholder);
-  max-width: 56px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: center;
+  user-select: none;
+  pointer-events: none;
 }
 </style>
