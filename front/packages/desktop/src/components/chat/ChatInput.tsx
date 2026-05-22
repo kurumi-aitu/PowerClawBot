@@ -69,7 +69,6 @@ function getFileExt(path: string): string {
 
 interface ChatInputProps {
   onSend: (message: string, mention?: { type: 'agent' | 'group'; name: string }, documents?: DocumentInfo[]) => void;
-  onGenerateWorkflow?: (message: string, mention?: { type: 'agent' | 'group'; name: string }, documents?: DocumentInfo[]) => void;
   onStop?: () => void;
   disabled?: boolean;
   isLoading?: boolean;
@@ -83,7 +82,6 @@ interface ChatInputProps {
 
 export default function ChatInput({
   onSend,
-  onGenerateWorkflow,
   onStop,
   disabled = false,
   isLoading = false,
@@ -345,19 +343,6 @@ export default function ChatInput({
     }
   };
 
-  const handleGenerateWorkflow = () => {
-    const message = composeMessage();
-    if ((!message && !attachments.length) || disabled || isGenerating || !onGenerateWorkflow) return;
-    onGenerateWorkflow(message, effectiveMention || undefined, getAttachments());
-    setInputText('');
-    // 不清除 mention，保持选中状态
-    // setMention(null);
-    setAttachments([]);
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-    }
-  };
-
   // 当过滤结果变化时，确保选中索引不越界
   useEffect(() => {
     if (selectedMentionIndex >= filteredItems.length) {
@@ -557,23 +542,6 @@ export default function ChatInput({
           </button>
         </div>
       </div>
-
-      {onGenerateWorkflow && (
-        <div className="flex gap-2 px-2 mt-1">
-          <button
-            onClick={handleGenerateWorkflow}
-            disabled={disabled || isGenerating || !hasContent}
-            className="text-xs font-medium text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5 bg-indigo-100 dark:bg-indigo-500/10 px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-500/20 hover:bg-indigo-200 dark:hover:bg-indigo-500/20 hover:text-indigo-800 dark:hover:text-indigo-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isGenerating ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="w-3.5 h-3.5" />
-            )}
-            {t('chat.generateWorkflow')}
-          </button>
-        </div>
-      )}
     </div>
   );
 }

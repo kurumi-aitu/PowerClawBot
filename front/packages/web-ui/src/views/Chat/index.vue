@@ -41,18 +41,33 @@
     />
 
     <!-- 上下文窗口能量条 - 固定在右侧 -->
-    <div v-if="activeAgentTokens > 0" class="agent-tokens-bar">
-      <span class="tokens-value">{{ formatTokens(activeAgentTokens) }}</span>
-      <div class="tokens-track">
-        <div
-          class="tokens-fill"
-          :class="getTokensColorClass(activeAgentTokens)"
-          :style="{ height: `${Math.min((activeAgentTokens / (1024 * 1024)) * 100, 100)}%` }"
-        />
-        <div class="tokens-warn-line tokens-warn-128k" />
-        <div class="tokens-warn-line tokens-warn-256k" />
+    <div v-if="activeAgentName" class="agent-tokens-bar">
+      <!-- 刻度标签 -->
+      <div class="tokens-scale-labels">
+        <span>1M</span>
+        <span>512K</span>
+        <span>256K</span>
+        <span>128K</span>
+        <span>0</span>
       </div>
-      <span v-if="activeAgentName" class="tokens-agent-name">{{ activeAgentName }}</span>
+      <!-- 能量条主体 -->
+      <div class="tokens-bar-body">
+        <span class="tokens-value">{{ formatTokens(activeAgentTokens) }}</span>
+        <div class="tokens-track">
+          <div
+            class="tokens-fill"
+            :class="getTokensColorClass(activeAgentTokens)"
+            :style="{ height: `${Math.min((activeAgentTokens / (1024 * 1024)) * 100, 100)}%` }"
+          />
+          <!-- 刻度线 -->
+          <div class="tokens-tick tokens-tick-32k" />
+          <div class="tokens-tick tokens-tick-64k" />
+          <div class="tokens-tick tokens-tick-128k" />
+          <div class="tokens-tick tokens-tick-256k" />
+          <div class="tokens-tick tokens-tick-512k" />
+        </div>
+        <span class="tokens-agent-name">{{ activeAgentName }}</span>
+      </div>
     </div>
 
     <!-- 工作目录侧边栏切换按钮 -->
@@ -364,23 +379,43 @@ const startNewConversation = async () => {
   transform: translateY(-50%);
   z-index: 98;
   display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.tokens-scale-labels {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 208px;
+  font-size: 9px;
+  font-family: monospace;
+  color: var(--el-text-color-placeholder);
+  user-select: none;
+  pointer-events: none;
+}
+
+.tokens-bar-body {
+  display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 
 .tokens-value {
   font-size: 10px;
   font-family: monospace;
-  color: var(--el-text-color-secondary);
+  color: var(--el-text-color-regular);
+  font-weight: 500;
 }
 
 .tokens-track {
   position: relative;
-  width: 12px;
-  height: 192px;
-  border-radius: 6px;
-  background-color: var(--el-fill-color);
+  width: 16px;
+  height: 208px;
+  border-radius: 8px;
+  border: 1px solid var(--el-border-color);
+  background-color: var(--el-fill-color-lighter);
   overflow: hidden;
 }
 
@@ -389,7 +424,6 @@ const startNewConversation = async () => {
   bottom: 0;
   left: 0;
   right: 0;
-  border-radius: 6px;
   transition: height 0.5s ease;
 }
 
@@ -405,27 +439,24 @@ const startNewConversation = async () => {
   background-color: #ef4444;
 }
 
-.tokens-warn-line {
+.tokens-tick {
   position: absolute;
   left: 0;
   right: 0;
   height: 1px;
+  background-color: var(--el-border-color);
 }
 
-.tokens-warn-128k {
-  bottom: 12.5%;
-  background-color: rgba(245, 158, 11, 0.5);
-}
-
-.tokens-warn-256k {
-  bottom: 25%;
-  background-color: rgba(239, 68, 68, 0.5);
-}
+.tokens-tick-32k  { bottom: 3.125%; }
+.tokens-tick-64k  { bottom: 6.25%; }
+.tokens-tick-128k { bottom: 12.5%; }
+.tokens-tick-256k { bottom: 25%; }
+.tokens-tick-512k { bottom: 50%; }
 
 .tokens-agent-name {
   font-size: 10px;
   color: var(--el-text-color-placeholder);
-  max-width: 48px;
+  max-width: 56px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

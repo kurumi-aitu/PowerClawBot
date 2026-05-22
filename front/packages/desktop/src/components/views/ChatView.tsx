@@ -253,28 +253,6 @@ export default function ChatView() {
     await sendMessage(message.trim(), documents, targetAgent);
   };
 
-  const handleGenerateWorkflow = async (
-    message: string,
-    mention?: { type: 'agent' | 'group'; name: string },
-    documents?: DocumentInfo[]
-  ) => {
-    // TODO: 实现工作流生成功能
-    if (!message.trim() && (!documents || documents.length === 0)) return;
-    if (!isConnected) return;
-    setIsWaitingResponse(true);
-
-    // 将 mention 转换为 RunAgentInfo
-    let targetAgent: string | RunAgentInfo | undefined;
-    if (mention) {
-      targetAgent = {
-        name: mention.name,
-        type: mention.type === 'group' ? RunAgentType.Group : RunAgentType.Agent
-      };
-    }
-
-    await sendMessage(message.trim(), documents, targetAgent);
-  };
-
   const handleStopResponse = async() => {
     setIsWaitingResponse(false);
     await terminateSession();
@@ -548,7 +526,6 @@ export default function ChatView() {
       <div className="px-6 pb-6 max-w-5xl mx-auto w-full">
         <ChatInput
           onSend={handleSend}
-          onGenerateWorkflow={handleGenerateWorkflow}
           onStop={handleStopResponse}
           isLoading={isLoading}
           isGenerating={false}
@@ -562,35 +539,43 @@ export default function ChatView() {
       </div>
 
       {/* 上下文窗口能量条 - 固定在右侧 */}
-      {activeAgentTokens > 0 && (
-        <div className="fixed right-20 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-2">
-          {/* token 数值 */}
-          <span className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">
-            {formatTokens(activeAgentTokens)}
-          </span>
-          {/* 竖向能量条 */}
-          <div className="relative w-3 h-48 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
-            <div
-              className={`absolute bottom-0 left-0 right-0 ${getTokensColor(activeAgentTokens)} rounded-full transition-all duration-500`}
-              style={{ height: `${Math.min((activeAgentTokens / (1024 * 1024)) * 100, 100)}%` }}
-            />
-            {/* 128K 警戒线 */}
-            <div
-              className="absolute left-0 right-0 h-px bg-amber-400/50"
-              style={{ bottom: `${(128 * 1024) / (1024 * 1024) * 100}%` }}
-            />
-            {/* 256K 警戒线 */}
-            <div
-              className="absolute left-0 right-0 h-px bg-red-400/50"
-              style={{ bottom: `${(256 * 1024) / (1024 * 1024) * 100}%` }}
-            />
+      {activeAgentName && (
+        <div className="fixed right-20 top-1/2 -translate-y-1/2 z-30 flex items-end gap-1.5">
+          {/* 刻度标签 */}
+          <div className="relative h-52 flex flex-col justify-between text-[9px] font-mono text-zinc-400 dark:text-zinc-600 select-none pointer-events-none">
+            <span>1M</span>
+            <span>512K</span>
+            <span>256K</span>
+            <span>128K</span>
+            <span>0</span>
           </div>
-          {/* 智能体名称 */}
-          {activeAgentName && (
-            <span className="text-[10px] text-zinc-400 dark:text-zinc-500 max-w-[48px] truncate text-center">
+          {/* 竖向能量条 */}
+          <div className="flex flex-col items-center gap-1">
+            {/* token 数值 */}
+            <span className="text-[10px] font-mono text-zinc-600 dark:text-zinc-300 font-medium">
+              {formatTokens(activeAgentTokens)}
+            </span>
+            {/* 轨道 */}
+            <div className="relative w-4 h-52 rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-900 overflow-hidden">
+              {/* 填充 */}
+              <div
+                className={`absolute bottom-0 left-0 right-0 ${getTokensColor(activeAgentTokens)} transition-all duration-500`}
+                style={{ height: `${Math.min((activeAgentTokens / (1024 * 1024)) * 100, 100)}%` }}
+              />
+              {/* 刻度线 */}
+              {[32, 64, 128, 256, 512].map(k => (
+                <div
+                  key={k}
+                  className="absolute left-0 right-0 h-px bg-zinc-300 dark:bg-zinc-700"
+                  style={{ bottom: `${(k * 1024) / (1024 * 1024) * 100}%` }}
+                />
+              ))}
+            </div>
+            {/* 智能体名称 */}
+            <span className="text-[10px] text-zinc-400 dark:text-zinc-500 max-w-[56px] truncate text-center">
               {activeAgentName}
             </span>
-          )}
+          </div>
         </div>
       )}
 
