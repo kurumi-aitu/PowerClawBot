@@ -380,7 +380,7 @@ const startNewConversation = async () => {
 }
 
 .tokens-agent-name {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--el-text-color-placeholder);
   max-width: 80px;
   overflow: hidden;
@@ -390,7 +390,7 @@ const startNewConversation = async () => {
 }
 
 .tokens-value {
-  font-size: 10px;
+  font-size: 12px;
   font-family: monospace;
   color: var(--el-text-color-regular);
   font-weight: 500;
@@ -408,7 +408,7 @@ const startNewConversation = async () => {
 .tokens-track {
   position: relative;
   width: 100%;
-  height: 6px;
+  height: 10px;
   border-radius: 3px;
   border: 1px solid var(--el-border-color);
   background-color: var(--el-fill-color-lighter);
@@ -452,7 +452,7 @@ const startNewConversation = async () => {
 .tokens-scale-labels {
   display: flex;
   justify-content: space-between;
-  font-size: 10px;
+  font-size: 11px;
   font-family: monospace;
   color: var(--el-text-color-placeholder);
   user-select: none;

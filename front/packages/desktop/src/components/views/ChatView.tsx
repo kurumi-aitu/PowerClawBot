@@ -540,17 +540,17 @@ export default function ChatView() {
         {activeAgentName && (
           <div className="flex items-center gap-3 mt-2 px-1">
             {/* 智能体名称 */}
-            <span className="text-[10px] text-zinc-400 dark:text-zinc-500 max-w-[80px] truncate shrink-0">
+            <span className="text-xs text-zinc-400 dark:text-zinc-500 max-w-[80px] truncate shrink-0">
               {activeAgentName}
             </span>
             {/* token 数值 */}
-            <span className="text-[10px] font-mono text-zinc-600 dark:text-zinc-300 font-medium shrink-0">
+            <span className="text-xs font-mono text-zinc-600 dark:text-zinc-300 font-medium shrink-0">
               {formatTokens(activeAgentTokens)}
             </span>
             {/* 能量条容器 */}
             <div className="flex-1 flex flex-col gap-0.5">
               {/* 轨道 */}
-              <div className="relative w-full h-1.5 rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-900 overflow-hidden">
+              <div className="relative w-full h-2.5 rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-900 overflow-hidden">
                 {/* 填充 */}
                 <div
                   className={`absolute top-0 bottom-0 left-0 ${getTokensColor(activeAgentTokens)} transition-all duration-500`}
@@ -566,7 +566,7 @@ export default function ChatView() {
                 ))}
               </div>
               {/* 刻度标签 */}
-              <div className="relative w-full flex justify-between text-[10px] font-mono text-zinc-400 dark:text-zinc-600 select-none pointer-events-none">
+              <div className="relative w-full flex justify-between text-[11px] font-mono text-zinc-400 dark:text-zinc-600 select-none pointer-events-none">
                 <span>0</span>
                 <span>128K</span>
                 <span>256K</span>
