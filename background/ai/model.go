@@ -399,7 +399,7 @@ func (m *ModelAI) sendAssistantMessage(context interfaces.IAgentBuildMessageCont
 	if sessionCtx == nil {
 		return
 	}
-	m.messageMiddleware.SendMessageEvent(sessionCtx.GetSessionId(), "assistant_message", messages.AssistantMessageEventData{
+	m.messageMiddleware.SendMessageEvent(sessionCtx.GetSessionId(), context.GetAgent(), "assistant_message", messages.AssistantMessageEventData{
 		Message:   content,
 		AgentName: agentName,
 	})

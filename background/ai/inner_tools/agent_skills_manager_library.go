@@ -864,6 +864,7 @@ func fakeAgentToAsk(systemPrompt string, prompt string, agentCtx interfaces.IAge
 	isEnabled := true
 	temperature := 1.0
 	tmpContext.SetAgent(&messages.Agent{
+		IsFake:       true,
 		Name:         agentName,
 		Describe:     agentDescribe,
 		SystemPrompt: systemPrompt,

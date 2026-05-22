@@ -93,6 +93,7 @@ func (h *CommandMessageHandle) sendOnceDone(context interfaces.IAgentBuildMessag
 	}
 	h.messageMiddleware.SendMessageEvent(
 		context.GetUserSessionContext().GetSessionId(),
+		agent,
 		enums.ChannelMessageTypeOnceDone,
 		map[string]interface{}{"agentName": agentName},
 	)
@@ -110,6 +111,7 @@ func (h *CommandMessageHandle) sendAssistantMessage(context interfaces.IAgentBui
 	}
 	h.messageMiddleware.SendMessageEvent(
 		context.GetUserSessionContext().GetSessionId(),
+		agent,
 		enums.ChannelMessageTypeAssistantMessage,
 		map[string]interface{}{
 			"agentName": agentName,

@@ -2,6 +2,7 @@ package interfaces
 
 import (
 	"power-claw-bot/common/enums"
+	"power-claw-bot/common/messages"
 )
 
 // IMessageOrientedMiddleware 消息中间件接口
@@ -13,7 +14,7 @@ type IMessageOrientedMiddleware interface {
 	UnregisterMessageChannel(sessionId string)
 
 	// SendMessageEvent 向指定会话发送消息事件
-	SendMessageEvent(sessionId string, messageType enums.ChannelMessageType, messageEvent interface{}) error
+	SendMessageEvent(sessionId string, agent *messages.Agent, messageType enums.ChannelMessageType, messageEvent interface{}) error
 
 	// StartSession 启动或恢复会话消息池
 	StartSession(sessionId string) error

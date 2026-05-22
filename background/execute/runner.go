@@ -69,7 +69,7 @@ func (r *Runner) Run(stacks *[]messages.IWorkflowStack, session interfaces.IMess
 	// 保存上下文
 	defer func() {
 		// 发送执行结束
-		r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), enums.ChannelMessageTypeDone, messages.DoneEventData{
+		r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), nil, enums.ChannelMessageTypeDone, messages.DoneEventData{
 			SessionId: r.context.GetSessionId(),
 		})
 		r.messageMiddleware.ClearSessionMessages(r.context.GetSessionId())
@@ -112,11 +112,11 @@ func (r *Runner) Run(stacks *[]messages.IWorkflowStack, session interfaces.IMess
 		newUserMessage := messages.NewUserMessage(session.GetNewMessage(), agentContext.GetAgent().Name, session.GetDocuments())
 		agentContext.AppendMessage(newUserMessage)
 		// 发送用户消息到消息通道
-		r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), enums.ChannelMessageTypeUserMessage, newUserMessage)
+		r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), agentContext.GetAgent(), enums.ChannelMessageTypeUserMessage, newUserMessage)
 	} else if current != nil && current.Action == enums.WorkflowActionRunAskUser {
 		r.handleStackForFunctionCall(*current, r.context, session.GetNewMessage())
 		agentContext.AppendMessage(messages.NewUserAnswer(session.GetNewMessage()))
-		r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), enums.ChannelMessageTypeUserAnswer, messages.UserAnswerEventData{
+		r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), agentContext.GetAgent(), enums.ChannelMessageTypeUserAnswer, messages.UserAnswerEventData{
 			AgentName:  agentContext.GetAgent().Name,
 			UserAnswer: session.GetNewMessage(),
 		})
@@ -160,7 +160,7 @@ func (r *Runner) handleCommandMessage(userMessage string, agentContext interface
 	isHandled, err := r.commandMessageHandle.OnInputCommandMessage(userMessage, agentContext)
 	if err != nil {
 		r.logger.Error("[Runner] 处理用户命令消息时出错", err)
-		r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), enums.ChannelMessageTypeError, messages.ErrorEventData{
+		r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), agentContext.GetAgent(), enums.ChannelMessageTypeError, messages.ErrorEventData{
 			Error:     fmt.Sprintf("处理用户命令消息时出错: %s", err.Error()),
 			AgentName: agentContext.GetAgent().Name,
 		})
@@ -239,7 +239,7 @@ func (r *Runner) runAgent(stacks *[]messages.IWorkflowStack, stack messages.IWor
 			if stack.Action == enums.WorkflowActionRunAgent && fromAgent != "" {
 				askAgentMessage := messages.NewAskAgentMessage(newUserMessage, fromAgent, agentContext.GetAgent().Name)
 				agentContext.AppendMessage(askAgentMessage)
-				r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), enums.ChannelMessageTypeAskAgentMessage, messages.AskAgentMessageEventData{
+				r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), agentContext.GetAgent(), enums.ChannelMessageTypeAskAgentMessage, messages.AskAgentMessageEventData{
 					Message: askAgentMessage,
 				})
 			}
@@ -254,7 +254,7 @@ func (r *Runner) runAgent(stacks *[]messages.IWorkflowStack, stack messages.IWor
 			if err != nil {
 				r.logger.Error("[Runner] 模型调用出错 %s", err)
 				agentContext.AppendErrorMessage(fmt.Sprintf("处理用户消息时出错: %s", err.Error()))
-				r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), enums.ChannelMessageTypeError, messages.ErrorEventData{
+				r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), agentContext.GetAgent(), enums.ChannelMessageTypeError, messages.ErrorEventData{
 					Error:     err.Error(),
 					AgentName: agentContext.GetAgent().Name,
 				})
@@ -268,7 +268,7 @@ func (r *Runner) runAgent(stacks *[]messages.IWorkflowStack, stack messages.IWor
 			hasToolCalls := r.callFunctions(*stacks, agentContext, assistant)
 
 			// 发送工具调用完成消息到消息通道
-			r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), enums.ChannelMessageTypeOnceDone, messages.OnceDoneEventData{
+			r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), agentContext.GetAgent(), enums.ChannelMessageTypeOnceDone, messages.OnceDoneEventData{
 				AgentName: agentContext.GetAgent().Name,
 			})
 
@@ -377,7 +377,7 @@ func (r *Runner) callFunction(stacks []messages.IWorkflowStack, agentContext int
 	}
 
 	// 推送"调用前"事件
-	r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), enums.ChannelMessageTypeToolCallBefore, messages.ToolCallBeforeEventData{
+	r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), agentContext.GetAgent(), enums.ChannelMessageTypeToolCallBefore, messages.ToolCallBeforeEventData{
 		ToolName:  toolCall.Name,
 		AgentName: agentContext.GetAgent().Name,
 		Args:      truncateValue(args, r.config.GetChatSettings().ToolCallEventMaxChars),
@@ -400,7 +400,7 @@ func (r *Runner) callFunction(stacks []messages.IWorkflowStack, agentContext int
 		}
 
 		// 推送"失败"事件
-		r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), enums.ChannelMessageTypeToolCallFailed, messages.ToolCallFailedEventData{
+		r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), agentContext.GetAgent(), enums.ChannelMessageTypeToolCallFailed, messages.ToolCallFailedEventData{
 			ToolName:  toolCall.Name,
 			AgentName: agentContext.GetAgent().Name,
 			Error:     truncateValue(errorMessage, r.config.GetChatSettings().ToolCallEventMaxChars),
@@ -422,7 +422,7 @@ func (r *Runner) callFunction(stacks []messages.IWorkflowStack, agentContext int
 	}
 
 	// 推送"成功"事件
-	r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), enums.ChannelMessageTypeToolCallSuccess, messages.ToolCallSuccessEventData{
+	r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), agentContext.GetAgent(), enums.ChannelMessageTypeToolCallSuccess, messages.ToolCallSuccessEventData{
 		ToolName:  toolCall.Name,
 		AgentName: agentContext.GetAgent().Name,
 		Result:    truncateValue(toolResult, r.config.GetChatSettings().ToolCallEventMaxChars),
@@ -444,7 +444,7 @@ func (r *Runner) handleAskForUserMessage(ask messages.WorkflowStackMessage, agen
 
 	askUserMessage := messages.NewAskUserMessage(askMessageContent, agentContext.GetAgent().Name)
 	agentContext.AppendMessage(askUserMessage)
-	r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), enums.ChannelMessageTypeAskUserMessage, ask)
+	r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), agentContext.GetAgent(), enums.ChannelMessageTypeAskUserMessage, ask)
 }
 
 func boolPtr(b bool) *bool          { return &b }
