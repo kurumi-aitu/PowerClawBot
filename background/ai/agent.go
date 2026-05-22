@@ -42,7 +42,6 @@ func LoadAgent(agentDir string) (messages.Agent, error) {
 	}
 
 	agent.Describe = agentConfig.Describe
-	agent.Icon = agentConfig.Icon
 
 	// 读取 role.md 文件作为系统提示
 	roleMdPath := filepath.Join(agentDir, "role.md")
@@ -110,7 +109,6 @@ func SaveAgentConfig(agentDir string, agent messages.Agent) error {
 		Tools:          agent.Tools,
 		Skills:         agent.Skills,
 		SubAgents:      agent.SubAgents,
-		Icon:           agent.Icon,
 		AllowAllAgents: agent.AllowAllAgents,
 		AllowAllTools:  agent.AllowAllTools,
 		AllowAllSkills: agent.AllowAllSkills,
