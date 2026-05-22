@@ -17,34 +17,34 @@ const (
 // ChatSettings holds user-facing chat behaviour options.
 type ChatSettings struct {
 	// ShowThinking controls whether the thinking process is displayed.
-	ShowThinking bool
+	ShowThinking bool `json:"showThinking"`
 
 	// ShowToolCallLog controls whether tool-call logs are shown.
-	ShowToolCallLog bool
+	ShowToolCallLog bool `json:"showToolCallLog"`
 
 	// ToolCallEventMaxChars truncates tool-call arguments/results longer than this.
-	ToolCallEventMaxChars int
+	ToolCallEventMaxChars int `json:"toolCallEventMaxChars"`
 
 	// DefaultMessageLimit is the number of historical messages loaded by default.
-	DefaultMessageLimit int
+	DefaultMessageLimit int `json:"defaultMessageLimit"`
 
 	// ImageStrategy decides how images are retained in context.
-	ImageStrategy ImageStrategy
+	ImageStrategy ImageStrategy `json:"imageStrategy"`
 
 	// ImageRecentCount is used when ImageStrategy is ImageStrategyRecentN.
-	ImageRecentCount int
+	ImageRecentCount int `json:"imageRecentCount"`
 
 	// MemoryExtractCount is how many relevant memory fragments are extracted during rememory.
-	MemoryExtractCount int
+	MemoryExtractCount int `json:"memoryExtractCount"`
 
 	// MemoryRefineEnabled runs an LLM filter on recalled memories.
-	MemoryRefineEnabled bool
+	MemoryRefineEnabled bool `json:"memoryRefineEnabled"`
 
 	// MemoryArchiveThreshold archives short-term memories when importance exceeds this value.
-	MemoryArchiveThreshold float64
+	MemoryArchiveThreshold float64 `json:"memoryArchiveThreshold"`
 
 	// MemoryForgetThreshold forgets long-term memories when importance drops below this value.
-	MemoryForgetThreshold float64
+	MemoryForgetThreshold float64 `json:"memoryForgetThreshold"`
 }
 
 // DefaultChatSettings returns the default chat settings.
