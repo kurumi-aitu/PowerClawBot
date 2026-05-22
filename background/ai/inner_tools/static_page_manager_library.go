@@ -23,21 +23,21 @@ func NewStaticPageManagerLibrary(pageRouterManager interfaces.IPageRouterManager
 		}, nil,
 	))
 	handlers["addStaticPage"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		pageId, err := getStringArg(args, "pageId")
+		pageId, _, err := GetArg[string](args, "pageId", true)
 		if err != nil {
 			return nil, err
 		}
 		pageId = strings.TrimSpace(pageId)
-		dir, err := getStringArg(args, "dir")
+		dir, _, err := GetArg[string](args, "dir", true)
 		if err != nil {
 			return nil, err
 		}
-		name, err := getStringArg(args, "name")
+		name, _, err := GetArg[string](args, "name", true)
 		if err != nil {
 			return nil, err
 		}
 		name = strings.TrimSpace(name)
-		title, _ := getStringArg(args, "title")
+		title, _, _ := GetArg[string](args, "title", false)
 		title = strings.TrimSpace(title)
 
 		if pageId == "" {
@@ -75,7 +75,7 @@ func NewStaticPageManagerLibrary(pageRouterManager interfaces.IPageRouterManager
 		}, nil,
 	))
 	handlers["removeStaticPage"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		pageId, err := getStringArg(args, "pageId")
+		pageId, _, err := GetArg[string](args, "pageId", true)
 		if err != nil {
 			return nil, err
 		}

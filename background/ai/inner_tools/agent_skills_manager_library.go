@@ -245,11 +245,11 @@ func (l *AgentAndSkillsManagerLibrary) initTools() {
 func (l *AgentAndSkillsManagerLibrary) handleRunAgent(
 	ctx interfaces.ToolCallContext,
 	args map[string]interface{}) (interface{}, error) {
-	agentName, err := getStringArg(args, "agentName")
+	agentName, _, err := GetArg[string](args, "agentName", true)
 	if err != nil {
 		return nil, err
 	}
-	message, err := getStringArg(args, "message")
+	message, _, err := GetArg[string](args, "message", true)
 	if err != nil {
 		return nil, err
 	}
@@ -274,7 +274,7 @@ func (l *AgentAndSkillsManagerLibrary) handleRunAgent(
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleLoadSkill(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	skillName, err := getStringArg(args, "skillName")
+	skillName, _, err := GetArg[string](args, "skillName", true)
 	if err != nil {
 		return nil, err
 	}
@@ -298,7 +298,7 @@ func (l *AgentAndSkillsManagerLibrary) handleUnloadSkill(ctx interfaces.ToolCall
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleLoadSkillResource(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	resourcePath, err := getStringArg(args, "resourcePath")
+	resourcePath, _, err := GetArg[string](args, "resourcePath", true)
 	if err != nil {
 		return nil, err
 	}
@@ -315,7 +315,7 @@ func (l *AgentAndSkillsManagerLibrary) handleLoadSkillResource(ctx interfaces.To
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleLoadSkillScript(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	scriptPath, err := getStringArg(args, "scriptPath")
+	scriptPath, _, err := GetArg[string](args, "scriptPath", true)
 	if err != nil {
 		return nil, err
 	}
@@ -332,7 +332,7 @@ func (l *AgentAndSkillsManagerLibrary) handleLoadSkillScript(ctx interfaces.Tool
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleLoadAgentKnowledge(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	query, err := getStringArg(args, "query")
+	query, _, err := GetArg[string](args, "query", true)
 	if err != nil {
 		return nil, err
 	}
@@ -341,7 +341,8 @@ func (l *AgentAndSkillsManagerLibrary) handleLoadAgentKnowledge(ctx interfaces.T
 		return nil, fmt.Errorf("当前上下文中没有智能体")
 	}
 
-	knowledgeIds := toStringSlice(getSliceArg(args, "knowledgeIds"))
+	knowledgeIdsRaw, _, _ := GetArg[[]interface{}](args, "knowledgeIds", false)
+	knowledgeIds := toStringSlice(knowledgeIdsRaw)
 	if len(knowledgeIds) == 0 {
 		knowledgeIds = agent.KnowledgeIds
 	}
@@ -409,9 +410,16 @@ func (l *AgentAndSkillsManagerLibrary) handleLoadAgentKnowledge(ctx interfaces.T
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleSaveUserPreferenceMemory(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	content := toStringSlice(getSliceArg(args, "content"))
-	islike := getBoolArg(args, "islike")
-	reason, err := getStringArg(args, "reason")
+	contentRaw, _, err := GetArg[[]interface{}](args, "content", true)
+	if err != nil {
+		return nil, err
+	}
+	content := toStringSlice(contentRaw)
+	islike, _, err := GetArg[bool](args, "islike", true)
+	if err != nil {
+		return nil, err
+	}
+	reason, _, err := GetArg[string](args, "reason", true)
 	if err != nil {
 		return nil, err
 	}
@@ -440,12 +448,15 @@ func (l *AgentAndSkillsManagerLibrary) handleSaveUserPreferenceMemory(ctx interf
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleSaveNoteBook(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	index := getIntArg(args, "index")
-	title, err := getStringArg(args, "title")
+	index, _, err := GetArg[int](args, "index", true)
 	if err != nil {
 		return nil, err
 	}
-	content, err := getStringArg(args, "content")
+	title, _, err := GetArg[string](args, "title", true)
+	if err != nil {
+		return nil, err
+	}
+	content, _, err := GetArg[string](args, "content", true)
 	if err != nil {
 		return nil, err
 	}
@@ -459,9 +470,9 @@ func (l *AgentAndSkillsManagerLibrary) handleSaveNoteBook(ctx interfaces.ToolCal
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleReadNoteBook(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	indexesRaw := getSliceArg(args, "indexes")
-	if indexesRaw == nil {
-		return nil, fmt.Errorf("要读取的笔记序号列表不能为空")
+	indexesRaw, _, err := GetArg[[]interface{}](args, "indexes", true)
+	if err != nil {
+		return nil, err
 	}
 	indexes := make([]string, 0, len(indexesRaw))
 	for _, v := range indexesRaw {
@@ -486,7 +497,7 @@ func (l *AgentAndSkillsManagerLibrary) handleReadNodeBookIndexContent(ctx interf
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleReadFactMemory(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	query, err := getStringArg(args, "query")
+	query, _, err := GetArg[string](args, "query", true)
 	if err != nil {
 		return nil, err
 	}
@@ -498,15 +509,15 @@ func (l *AgentAndSkillsManagerLibrary) handleReadFactMemory(ctx interfaces.ToolC
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleSaveFactMemory(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	name, err := getStringArg(args, "name")
+	name, _, err := GetArg[string](args, "name", true)
 	if err != nil {
 		return nil, err
 	}
-	describe, err := getStringArg(args, "describe")
+	describe, _, err := GetArg[string](args, "describe", true)
 	if err != nil {
 		return nil, err
 	}
-	fact, err := getStringArg(args, "fact")
+	fact, _, err := GetArg[string](args, "fact", true)
 	if err != nil {
 		return nil, err
 	}
@@ -522,11 +533,12 @@ func (l *AgentAndSkillsManagerLibrary) handleSaveFactMemory(ctx interfaces.ToolC
 // --- 普通工具处理函数 ---
 
 func (l *AgentAndSkillsManagerLibrary) handleAskUserQuestion(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	question, err := getStringArg(args, "question")
+	question, _, err := GetArg[string](args, "question", true)
 	if err != nil {
 		return nil, err
 	}
-	items := toStringSlice(getSliceArg(args, "items"))
+	itemsRaw, _, _ := GetArg[[]interface{}](args, "items", false)
+	items := toStringSlice(itemsRaw)
 	agentName := ""
 	if a := ctx.Context.GetAgent(); a != nil {
 		agentName = a.Name
@@ -543,26 +555,24 @@ func (l *AgentAndSkillsManagerLibrary) handleAskUserQuestion(ctx interfaces.Tool
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleCreateSkill(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	name, err := getStringArg(args, "name")
+	name, _, err := GetArg[string](args, "name", true)
 	if err != nil {
 		return nil, err
 	}
 	name = strings.TrimSpace(name)
-	describe, err := getStringArg(args, "describe")
+	describe, _, err := GetArg[string](args, "describe", true)
 	if err != nil {
 		return nil, err
 	}
 	describe = strings.TrimSpace(describe)
-	prompt, err := getStringArg(args, "prompt")
+	prompt, _, err := GetArg[string](args, "prompt", true)
 	if err != nil {
 		return nil, err
 	}
 	prompt = strings.TrimSpace(prompt)
-	isEnabled := true
-	if v, ok := args["isEnabled"]; ok {
-		if b, ok := v.(bool); ok {
-			isEnabled = b
-		}
+	isEnabled, exists, _ := GetArg[bool](args, "isEnabled", false)
+	if !exists {
+		isEnabled = true // 默认值
 	}
 
 	if name == "" {
@@ -602,17 +612,17 @@ func (l *AgentAndSkillsManagerLibrary) handleCreateSkill(ctx interfaces.ToolCall
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleCreateAgent(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	name, err := getStringArg(args, "name")
+	name, _, err := GetArg[string](args, "name", true)
 	if err != nil {
 		return nil, err
 	}
 	name = strings.TrimSpace(name)
-	describe, err := getStringArg(args, "describe")
+	describe, _, err := GetArg[string](args, "describe", true)
 	if err != nil {
 		return nil, err
 	}
 	describe = strings.TrimSpace(describe)
-	systemPrompt, err := getStringArg(args, "systemPrompt")
+	systemPrompt, _, err := GetArg[string](args, "systemPrompt", true)
 	if err != nil {
 		return nil, err
 	}
@@ -646,15 +656,21 @@ func (l *AgentAndSkillsManagerLibrary) handleCreateAgent(ctx interfaces.ToolCall
 		}
 	}
 
+	toolsRaw, _, _ := GetArg[[]interface{}](args, "tools", false)
+	skillsRaw, _, _ := GetArg[[]interface{}](args, "skills", false)
+	modelsRaw, _, _ := GetArg[[]interface{}](args, "models", false)
+	subAgentsRaw, _, _ := GetArg[[]interface{}](args, "subAgents", false)
+	knowledgeIdsRaw, _, _ := GetArg[[]interface{}](args, "knowledgeIds", false)
+
 	newAgent := messages.Agent{
 		Name:           name,
 		Describe:       describe,
 		SystemPrompt:   systemPrompt,
-		Tools:          toStringSlice(getSliceArg(args, "tools")),
-		Skills:         toStringSlice(getSliceArg(args, "skills")),
-		Models:         toStringSlice(getSliceArg(args, "models")),
-		SubAgents:      toStringSlice(getSliceArg(args, "subAgents")),
-		KnowledgeIds:   toStringSlice(getSliceArg(args, "knowledgeIds")),
+		Tools:          toStringSlice(toolsRaw),
+		Skills:         toStringSlice(skillsRaw),
+		Models:         toStringSlice(modelsRaw),
+		SubAgents:      toStringSlice(subAgentsRaw),
+		KnowledgeIds:   toStringSlice(knowledgeIdsRaw),
 		Temperature:    &temperature,
 		AllowAllAgents: boolPtrFromArgs(args, "allowAllAgents", false),
 		AllowAllTools:  boolPtrFromArgs(args, "allowAllTools", false),
@@ -725,7 +741,7 @@ func (l *AgentAndSkillsManagerLibrary) handleListAvailableAgents(ctx interfaces.
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleGetAgentInfo(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	name, err := getStringArg(args, "name")
+	name, _, err := GetArg[string](args, "name", true)
 	if err != nil {
 		return nil, err
 	}
@@ -739,7 +755,7 @@ func (l *AgentAndSkillsManagerLibrary) handleGetAgentInfo(ctx interfaces.ToolCal
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleModifyAgent(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	name, err := getStringArg(args, "name")
+	name, _, err := GetArg[string](args, "name", true)
 	if err != nil {
 		return nil, err
 	}
@@ -753,7 +769,7 @@ func (l *AgentAndSkillsManagerLibrary) handleModifyAgent(ctx interfaces.ToolCall
 	}
 
 	updated := agent
-	describeVal, err := getStringArg(args, "describe")
+	describeVal, _, err := GetArg[string](args, "describe", true)
 	if err != nil {
 		return nil, err
 	}
@@ -762,7 +778,7 @@ func (l *AgentAndSkillsManagerLibrary) handleModifyAgent(ctx interfaces.ToolCall
 	} else {
 		updated.Describe = agent.Describe
 	}
-	systemPromptVal, err := getStringArg(args, "systemPrompt")
+	systemPromptVal, _, err := GetArg[string](args, "systemPrompt", true)
 	if err != nil {
 		return nil, err
 	}
@@ -771,17 +787,22 @@ func (l *AgentAndSkillsManagerLibrary) handleModifyAgent(ctx interfaces.ToolCall
 	} else {
 		updated.SystemPrompt = agent.SystemPrompt
 	}
-	if tools := toStringSlice(getSliceArg(args, "tools")); tools != nil {
-		updated.Tools = tools
+
+	toolsRaw, exists, _ := GetArg[[]interface{}](args, "tools", false)
+	if exists {
+		updated.Tools = toStringSlice(toolsRaw)
 	}
-	if skills := toStringSlice(getSliceArg(args, "skills")); skills != nil {
-		updated.Skills = skills
+	skillsRaw, exists, _ := GetArg[[]interface{}](args, "skills", false)
+	if exists {
+		updated.Skills = toStringSlice(skillsRaw)
 	}
-	if subAgents := toStringSlice(getSliceArg(args, "subAgents")); subAgents != nil {
-		updated.SubAgents = subAgents
+	subAgentsRaw, exists, _ := GetArg[[]interface{}](args, "subAgents", false)
+	if exists {
+		updated.SubAgents = toStringSlice(subAgentsRaw)
 	}
-	if knowledgeIds := toStringSlice(getSliceArg(args, "knowledgeIds")); knowledgeIds != nil {
-		updated.KnowledgeIds = knowledgeIds
+	knowledgeIdsRaw, exists, _ := GetArg[[]interface{}](args, "knowledgeIds", false)
+	if exists {
+		updated.KnowledgeIds = toStringSlice(knowledgeIdsRaw)
 	}
 	if v, ok := args["allowAllAgents"]; ok {
 		if b, ok := v.(bool); ok {
@@ -812,7 +833,7 @@ func (l *AgentAndSkillsManagerLibrary) handleModifyAgent(ctx interfaces.ToolCall
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleModifySkill(ctx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	name, err := getStringArg(args, "name")
+	name, _, err := GetArg[string](args, "name", true)
 	if err != nil {
 		return nil, err
 	}
@@ -826,10 +847,10 @@ func (l *AgentAndSkillsManagerLibrary) handleModifySkill(ctx interfaces.ToolCall
 	}
 
 	updated := *existing
-	if v, _ := getStringArg(args, "describe"); v != "" {
+	if v, _, _ := GetArg[string](args, "describe", false); v != "" {
 		updated.Describe = v
 	}
-	if v, _ := getStringArg(args, "prompt"); v != "" {
+	if v, _, _ := GetArg[string](args, "prompt", false); v != "" {
 		updated.Prompt = v
 	}
 	updated.Global = true
@@ -850,17 +871,17 @@ func (l *AgentAndSkillsManagerLibrary) handleAddSkillResource(ctx interfaces.Too
 }
 
 func (l *AgentAndSkillsManagerLibrary) addSkillFile(ctx interfaces.ToolCallContext, args map[string]interface{}, subdir string) (interface{}, error) {
-	skillName, err := getStringArg(args, "skillName")
+	skillName, _, err := GetArg[string](args, "skillName", true)
 	if err != nil {
 		return nil, err
 	}
 	skillName = strings.TrimSpace(skillName)
-	fileName, err := getStringArg(args, "fileName")
+	fileName, _, err := GetArg[string](args, "fileName", true)
 	if err != nil {
 		return nil, err
 	}
 	fileName = strings.TrimSpace(fileName)
-	content, err := getStringArg(args, "content")
+	content, _, err := GetArg[string](args, "content", true)
 	if err != nil {
 		return nil, err
 	}

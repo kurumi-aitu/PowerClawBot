@@ -38,15 +38,15 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 		}, nil,
 	))
 	handlers["runBashCommand"] = func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		command, err := getStringArg(args, "command")
+		command, _, err := GetArg[string](args, "command", true)
 		if err != nil {
 			return nil, err
 		}
-		cwd, _ := getStringArg(args, "cwd")
-		appendPython, _ := getStringArg(args, "appendPythonVersionToEnv")
-		appendNode, _ := getStringArg(args, "appendNodeVersionToEnv")
-		timeoutMs := getIntArg(args, "timeoutMs")
-		if timeoutMs == 0 {
+		cwd, _, _ := GetArg[string](args, "cwd", false)
+		appendPython, _, _ := GetArg[string](args, "appendPythonVersionToEnv", false)
+		appendNode, _, _ := GetArg[string](args, "appendNodeVersionToEnv", false)
+		timeoutMs, exists, _ := GetArg[int](args, "timeoutMs", false)
+		if !exists || timeoutMs == 0 {
 			timeoutMs = 15000
 		}
 
