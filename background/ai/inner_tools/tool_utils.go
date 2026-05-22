@@ -10,8 +10,8 @@ import (
 // key: 参数键
 // required: 是否为必需参数
 // return: 参数值，是否存在，错误
-func GetArg[T any](args map[string]interface{}, key string, required bool) (T, bool, error) {
-	var zero T
+func GetArg[T any](args map[string]interface{}, key string, required bool, defaultVal T) (T, bool, error) {
+	var zero T = defaultVal
 
 	// 检查参数是否存在
 	v, ok := args[key]

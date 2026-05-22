@@ -6,7 +6,7 @@ import (
 )
 
 // ToolHandler 工具处理函数类型
-type ToolHandler func(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error)
+type ToolHandler func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error)
 
 // SimpleToolsLibrary 通用工具库实现
 type SimpleToolsLibrary struct {
@@ -54,7 +54,7 @@ func (l *SimpleToolsLibrary) GetToolsLibraryType() interfaces.ToolsLibraryType {
 }
 
 // Call 调用工具
-func (l *SimpleToolsLibrary) Call(context interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+func (l *SimpleToolsLibrary) Call(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 	handler, ok := l.handlers[context.ToolName]
 	if !ok {
 		return nil, fmt.Errorf("工具未找到: %s", context.ToolName)

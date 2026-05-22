@@ -188,28 +188,7 @@ func (r *Runner) createTitleHandle(userMessage string, agentContext interfaces.I
 
 // createTitleByLLM 使用 LLM 创建标题
 func (r *Runner) createTitleByLLM(userMessage string, agentContext interfaces.IAgentBuildMessageContext) (string, error) {
-	if r.model == nil {
-		return "", fmt.Errorf("模型未初始化")
-	}
-
-	// 创建临时上下文
-	tmpContext := agentContext.ForkContext()
-	tmpContext.SetAgent(&messages.Agent{
-		IsFake:       true,
-		Name:         "TitleCreator",
-		Describe:     "标题创建助手",
-		SystemPrompt: "# 请为以下用户消息创建一个简短的标题，要求能概括消息的主要内容，且不超过10个字:\n\n## 注意\n1. 只需要返回标题文本，不要任何解释说明。除了标题任何多余的字符都不需要.",
-		IsEnabled:    boolPtr(true),
-		Temperature:  float64Ptr(1),
-	})
-	tmpContext.AppendMessage(messages.NewUserMessage(userMessage, "TitleCreator", nil))
-
-	res, err := r.model.Chat(tmpContext)
-	if err != nil {
-		return "", err
-	}
-
-	return res.Content, nil
+	return utils.FakeAgentToAsk("# 请为以下用户消息创建一个简短的标题，要求能概括消息的主要内容，且不超过10个字:\n\n## 注意\n1. 只需要返回标题文本，不要任何解释说明。除了标题任何多余的字符都不需要.", userMessage, agentContext, "TitleCreator", "TitleCreator")
 }
 
 // runAgent 运行智能体

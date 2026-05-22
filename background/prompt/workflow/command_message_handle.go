@@ -140,7 +140,7 @@ func (h *CommandMessageHandle) handleCheckAgentCommand(agentName string, context
 		for _, subAgent := range agent.SubAgents {
 			markdown.WriteString(fmt.Sprintf("| %s |\n", subAgent))
 		}
-	} else if agent.AllowAllAgents != nil && *agent.AllowAllAgents {
+	} else if agent.AllowAllAgents {
 		markdown.WriteString("*允许所有子Agent*\n")
 	} else {
 		markdown.WriteString("*暂无子Agent*\n")
@@ -155,7 +155,7 @@ func (h *CommandMessageHandle) handleCheckAgentCommand(agentName string, context
 		for _, skill := range agent.Skills {
 			markdown.WriteString(fmt.Sprintf("| %s |\n", skill))
 		}
-	} else if agent.AllowAllSkills != nil && *agent.AllowAllSkills {
+	} else if agent.AllowAllSkills {
 		markdown.WriteString("*允许所有技能*\n")
 	} else {
 		markdown.WriteString("*暂无技能*\n")
@@ -170,7 +170,7 @@ func (h *CommandMessageHandle) handleCheckAgentCommand(agentName string, context
 		for _, tool := range agent.Tools {
 			markdown.WriteString(fmt.Sprintf("| %s |\n", tool))
 		}
-	} else if agent.AllowAllTools != nil && *agent.AllowAllTools {
+	} else if agent.AllowAllTools {
 		markdown.WriteString("*允许所有工具*\n")
 	} else {
 		markdown.WriteString("*暂无工具*\n")

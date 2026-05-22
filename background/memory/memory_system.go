@@ -8,6 +8,7 @@ import (
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
+	commonUtils "power-claw-bot/common/utils"
 	"power-claw-bot/memory/utils"
 	"regexp"
 	"strings"
@@ -263,7 +264,7 @@ func (m *MemorySystem) compactFactMemories(username string, ctx interfaces.IAgen
 	factsJSON, _ := json.MarshalIndent(factsWithContent, "", "  ")
 	compactPrompt := fmt.Sprintf("请整合以下事实记忆，将相似或相关的项合并，减少冗余：\n\n当前事实记忆数据（共 %d 条）：\n%s\n\n请返回整合后的事实记忆数据。目标是将数量减少到 800 条以内，同时保留所有重要信息。\n\n返回格式：\n```json\n{\n  \"facts\": [\n    {\n      \"name\": \"事实名称\",\n      \"description\": \"事实简短说明（不超过50个字）\",\n      \"content\": \"事实详细内容\"\n    }\n  ]\n}\n```", totalCount, string(factsJSON))
 
-	responseText, err := fakeAgentToAsk(systemPrompt, compactPrompt, ctx, "FactMemoryCompactor", "事实记忆整合助手")
+	responseText, err := commonUtils.FakeAgentToAsk(systemPrompt, compactPrompt, ctx, "FactMemoryCompactor", "事实记忆整合助手")
 	if err != nil {
 		if m.logger != nil {
 			m.logger.Error("事实记忆整合失败", err)
@@ -341,7 +342,7 @@ func (m *MemorySystem) refineMemories(userMessage string, memories string, ctx i
 
 	refinePrompt := fmt.Sprintf("用户查询：\n%s\n\n相关记忆：\n%s\n\n请分析上述记忆，只保留与用户查询真正相关的部分。如果没有相关内容，返回 \"NONE\"。\n\n要求：\n1. 保持 Markdown 格式\n2. 保留标题结构（## 和 ###）\n3. 删除不相关的内容\n4. 如果某个大类别下没有相关内容，删除整个大类别", userMessage, memories)
 
-	responseText, err := fakeAgentToAsk(systemPrompt, refinePrompt, ctx, "MemoryRefiner", "记忆提炼助手")
+	responseText, err := commonUtils.FakeAgentToAsk(systemPrompt, refinePrompt, ctx, "MemoryRefiner", "记忆提炼助手")
 	if err != nil {
 		if m.logger != nil {
 			m.logger.Error("记忆提炼失败，返回原始记忆", err)
@@ -484,7 +485,7 @@ func (m *MemorySystem) ArchiveMemory(ctx interfaces.IAgentBuildMessageContext) e
 
 	extractPrompt := fmt.Sprintf("请从以下压缩后的对话摘要中提取长期有价值的事实信息。如果没有需要记录的事实，返回 \"NONE\"。\n\n压缩后的对话摘要：\n%s\n\n请以 JSON 格式返回提取的事实，格式如下：\n```json\n{\n  \"facts\": [\n    {\n      \"name\": \"事实名称\",\n      \"description\": \"事实简短说明（不超过50个字）\",\n      \"content\": \"事实详细内容\"\n    }\n  ]\n}\n```\n\n如果没有需要记录的事实，只返回：NONE", contentToAnalyze)
 
-	responseText, err := fakeAgentToAsk(systemPrompt, extractPrompt, ctx, "FactExtractor", "事实提取助手")
+	responseText, err := commonUtils.FakeAgentToAsk(systemPrompt, extractPrompt, ctx, "FactExtractor", "事实提取助手")
 	if err != nil {
 		m.logger.Error("归档记忆失败", err)
 		return err
@@ -575,7 +576,7 @@ func (m *MemorySystem) compactUserPreferences(username string, storage UserPrefe
 	storageJSON, _ := json.MarshalIndent(storage, "", "  ")
 	compactPrompt := fmt.Sprintf("请整合以下用户偏好，将相似或相关的项合并，减少冗余：\n\n当前偏好数据：\n%s\n\n请返回整合后的偏好数据，格式与输入相同。目标是将总数量减少到 150 条以内，同时保留所有重要信息。\n\n返回格式：\n```json\n{\n  \"preferences\": {\n    \"like\": [...],\n    \"dislike\": [...]\n  }\n}\n```", string(storageJSON))
 
-	responseText, err := fakeAgentToAsk(systemPrompt, compactPrompt, ctx, "PreferenceCompactor", "偏好整合助手")
+	responseText, err := commonUtils.FakeAgentToAsk(systemPrompt, compactPrompt, ctx, "PreferenceCompactor", "偏好整合助手")
 	if err != nil {
 		if m.logger != nil {
 			m.logger.Error("偏好整合失败", err)
@@ -754,33 +755,3 @@ func (m *MemorySystem) GetUserPreference(username string) (*string, error) {
 	result := strings.Join(lines, "\n")
 	return &result, nil
 }
-
-// fakeAgentToAsk 使用 LLM 代理进行问答
-func fakeAgentToAsk(systemPrompt string, prompt string, agentCtx interfaces.IAgentBuildMessageContext, agentName string, agentDescribe string) (string, error) {
-	model := serverids.GetModel()
-	if model == nil {
-		return "", fmt.Errorf("未找到模型服务")
-	}
-
-	// 创建临时上下文
-	tmpContext := agentCtx.ForkContext()
-	tmpContext.SetAgent(&messages.Agent{
-		Name:         agentName,
-		Describe:     agentDescribe,
-		SystemPrompt: systemPrompt,
-		IsEnabled:    boolPtr(true),
-		Temperature:  float64Ptr(1),
-	})
-	tmpContext.AppendMessage(messages.NewUserMessage(prompt, agentName, nil))
-
-	// 调用模型
-	res, err := model.Chat(tmpContext)
-	if err != nil {
-		return "", err
-	}
-
-	return res.Content, nil
-}
-
-func boolPtr(b bool) *bool          { return &b }
-func float64Ptr(f float64) *float64 { return &f }
