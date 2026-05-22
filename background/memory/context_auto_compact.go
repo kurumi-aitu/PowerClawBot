@@ -113,46 +113,26 @@ func (c *ContextAutoCompact) AutoCompact(context interfaces.IAgentBuildMessageCo
 
 // checkShouldCompact 检查是否应该压缩上下文
 func (c *ContextAutoCompact) checkShouldCompact(currentTokens int, modelMaxTokens int, compactConfig config.ContextCompactStrategyConfig) (bool, string) {
-	// 优先使用百分比阈值
-	if compactConfig.PercentageThreshold > 0 {
-		threshold := float64(modelMaxTokens) * compactConfig.PercentageThreshold
-		if float64(currentTokens) < threshold {
-			return false, fmt.Sprintf("当前 Token 数 %d 小于百分比阈值 %.0f%% (%d)", currentTokens, compactConfig.PercentageThreshold*100, int(threshold))
-		}
-		return true, ""
+	// 使用百分比阈值，未配置时默认 80%
+	percentageThreshold := compactConfig.PercentageThreshold
+	if percentageThreshold <= 0 {
+		percentageThreshold = 0.8
 	}
-
-	// 其次使用固定 token 阈值
-	if compactConfig.ThresholdTokens > 0 {
-		if currentTokens < compactConfig.ThresholdTokens {
-			return false, fmt.Sprintf("当前 Token 数 %d 小于阈值 %d", currentTokens, compactConfig.ThresholdTokens)
-		}
-		return true, ""
+	threshold := float64(modelMaxTokens) * percentageThreshold
+	if float64(currentTokens) < threshold {
+		return false, fmt.Sprintf("当前 Token 数 %d 小于百分比阈值 %.0f%% (%d)", currentTokens, percentageThreshold*100, int(threshold))
 	}
-
-	// 默认使用 80% 阈值
-	defaultThreshold := float64(modelMaxTokens) * 0.8
-	if float64(currentTokens) < defaultThreshold {
-		return false, fmt.Sprintf("当前 Token 数 %d 小于默认阈值 80%% (%d)", currentTokens, int(defaultThreshold))
-	}
-
 	return true, ""
 }
 
 // getTargetTokens 获取目标 Token 数
 func (c *ContextAutoCompact) getTargetTokens(modelMaxTokens int, compactConfig config.ContextCompactStrategyConfig) int {
-	// 优先使用目标百分比
-	if compactConfig.TargetPercentage > 0 {
-		return int(float64(modelMaxTokens) * compactConfig.TargetPercentage)
+	// 使用目标百分比，未配置时默认 20%
+	targetPercentage := compactConfig.TargetPercentage
+	if targetPercentage <= 0 {
+		targetPercentage = 0.2
 	}
-
-	// 其次使用固定目标 token 数
-	if compactConfig.TargetTokens > 0 {
-		return compactConfig.TargetTokens
-	}
-
-	// 默认使用 40%
-	return int(float64(modelMaxTokens) * 0.4)
+	return int(float64(modelMaxTokens) * targetPercentage)
 }
 
 // getModelMaxContextLength 获取当前 Agent 使用的模型的最大上下文长度
@@ -188,13 +168,10 @@ func (c *ContextAutoCompact) summarizeCompact(context interfaces.IAgentBuildMess
 	msgs := context.GetModelContextMessages()
 	compactConfig := c.getCompactConfig()
 	reserveCount := compactConfig.ReserveRecentMessages
-	minMessages := compactConfig.MinMessagesToCompact
+	minMessages := 2 // 最少需要 2 条消息才允许压缩
 
 	if reserveCount <= 0 {
 		reserveCount = 4
-	}
-	if minMessages <= 0 {
-		minMessages = 2
 	}
 
 	// 确定可压缩的消息范围（跳过系统消息）
