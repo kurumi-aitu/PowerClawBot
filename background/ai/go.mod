@@ -1,6 +1,6 @@
 module power-claw-bot/ai
 
-go 1.22
+go 1.25.0
 
 require (
 	github.com/firasdarwish/ore v0.7.0
@@ -9,6 +9,14 @@ require (
 )
 
 require (
+	github.com/google/jsonschema-go v0.4.3 // indirect
+	github.com/modelcontextprotocol/go-sdk v1.6.1 // indirect
+	github.com/segmentio/asm v1.1.3 // indirect
+	github.com/segmentio/encoding v0.5.4 // indirect
+	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
+	golang.org/x/net v0.55.0 // indirect
+	golang.org/x/oauth2 v0.35.0 // indirect
+	golang.org/x/sys v0.45.0 // indirect
 	power-claw-bot/env v0.0.0 // indirect
 	power-claw-bot/node-manager v0.0.0 // indirect
 	power-claw-bot/python-manager v0.0.0 // indirect
