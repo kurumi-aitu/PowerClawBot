@@ -20,16 +20,13 @@ func (f *MCPClientFactory) CreateClient(baseDir string, config interfaces.MCPCli
 		return NewHTTPMCPClient(config)
 
 	case interfaces.MCPTransportTypeSSE:
-		// SSE 使用 HTTP 客户端（简化实现）
-		return NewHTTPMCPClient(config)
+		return NewSSEMCPClient(config)
 
 	case interfaces.MCPTransportTypeWEBSOCKET:
-		// WebSocket 使用 HTTP 客户端（简化实现）
-		return NewHTTPMCPClient(config)
+		return NewWebSocketMCPClient(config)
 
 	case interfaces.MCPTransportTypeSTREAMABLE_HTTP:
-		// Streamable HTTP 使用 HTTP 客户端
-		return NewHTTPMCPClient(config)
+		return NewStreamableHTTPMCPClient(config)
 
 	default:
 		return nil, fmt.Errorf("unsupported transport type: %s", config.TransportType)
