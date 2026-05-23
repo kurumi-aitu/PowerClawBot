@@ -489,9 +489,9 @@ func (c *AgentBuildMessageContext) LoadMemoryContent(indexes []string) (string, 
 // FindToolResultMessage 从消息末尾反向查找工具调用结果消息
 func (c *AgentBuildMessageContext) FindToolResultMessage(toolCallId string) *messages.BaseMessage {
 	for i := len(c.Messages) - 1; i >= 0; i-- {
-		message := c.Messages[i]
+		message := &c.Messages[i]
 		if message.Role == enums.MessageRoleToolResult && message.CallId == toolCallId {
-			return &message
+			return message
 		}
 	}
 	return nil
