@@ -12,7 +12,7 @@ import (
 func LoadSkill(skillDir string) (messages.Skill, error) {
 	skill := messages.Skill{
 		RootDir:   skillDir,
-		IsEnabled: boolPtr(true),
+		IsEnabled: true,
 		Global:    true,
 	}
 
@@ -21,6 +21,7 @@ func LoadSkill(skillDir string) (messages.Skill, error) {
 	if err != nil {
 		return skill, err
 	}
+	skill.SkillFileName = filepath.Base(skillMdPath)
 
 	content, err := os.ReadFile(skillMdPath)
 	if err != nil {

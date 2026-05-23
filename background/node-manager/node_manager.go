@@ -345,7 +345,7 @@ func (m *NodeManager) normalizeVersion(version string) string {
 // GetVersionPath 获取指定版本的路径
 func (m *NodeManager) GetVersionPath(version string) *NodeVersion {
 	normalizedVersion := m.normalizeVersion(version)
-	for i, _ := range m.versionCache {
+	for i := range m.versionCache {
 		if m.versionCache[i].Version == normalizedVersion {
 			return &m.versionCache[i]
 		}

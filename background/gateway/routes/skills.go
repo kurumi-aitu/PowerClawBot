@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+
 )
 
 // RegisterSkillRoutes 注册技能相关路由
@@ -354,12 +355,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			// 合并更新数据，保持原有值如果没有提供新值
-			updatedSkill := messages.Skill{
-				Name:     name, // 名称不可修改
-				Describe: existingSkill.Describe,
-				Prompt:   existingSkill.Prompt,
-				Global:   existingSkill.Global,
-			}
+			updatedSkill := *existingSkill
 
 			if skillData.Describe != "" {
 				updatedSkill.Describe = skillData.Describe

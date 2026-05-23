@@ -7,9 +7,8 @@ import (
 	"path/filepath"
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
-	"sync"
 	serverids "power-claw-bot/common/serverIds"
-
+	"sync"
 )
 
 // skillsConfig skills.json 配置文件结构
@@ -122,7 +121,7 @@ func (sm *SkillManager) loadSkillsConfig(skillsJsonPath string) {
 	for _, disabledName := range sm.disabledSkills {
 		for i := range sm.skills {
 			if sm.skills[i].Name == disabledName {
-				sm.skills[i].IsEnabled = boolPtr(false)
+				sm.skills[i].IsEnabled = false
 				if sm.logger != nil {
 					sm.logger.Info(fmt.Sprintf("技能 %s 已被禁用", disabledName))
 				}
@@ -146,7 +145,7 @@ func (sm *SkillManager) GetSkill(skillName string) (*messages.Skill, error) {
 func (sm *SkillManager) GetEnabledSkills() []messages.Skill {
 	var result []messages.Skill
 	for _, skill := range sm.skills {
-		if skill.IsEnabled == nil || *skill.IsEnabled {
+		if skill.IsEnabled {
 			result = append(result, skill)
 		}
 	}
@@ -223,9 +222,7 @@ func (sm *SkillManager) UpdateSkill(skill messages.Skill) (*messages.Skill, erro
 		if sm.skills[i].Name == skill.Name {
 			sm.skills[i].Describe = skill.Describe
 			sm.skills[i].Prompt = skill.Prompt
-			if skill.IsEnabled != nil {
-				sm.skills[i].IsEnabled = skill.IsEnabled
-			}
+			sm.skills[i].IsEnabled = skill.IsEnabled
 			found = true
 			break
 		}
@@ -237,13 +234,10 @@ func (sm *SkillManager) UpdateSkill(skill messages.Skill) (*messages.Skill, erro
 	// 更新文件
 	skillDir := filepath.Join(sm.config.GetRootDir(), "skills", skill.Name)
 	skillContent := GenerateSkillContent(skill)
-	skillMdPath := filepath.Join(skillDir, "skill.md")
+	skillMdPath := filepath.Join(skillDir, skill.SkillFileName)
 	os.WriteFile(skillMdPath, []byte(skillContent), 0644)
 
-	if sm.logger != nil {
-		sm.logger.Info(fmt.Sprintf("技能已更新: %s", skill.Name))
-	}
-
+	sm.logger.Info(fmt.Sprintf("技能已更新: %s", skill.Name))
 	return &skill, nil
 }
 
@@ -265,7 +259,7 @@ func (sm *SkillManager) modifyState(skillName string, isEnabled bool) error {
 	found := false
 	for i := range sm.skills {
 		if sm.skills[i].Name == skillName {
-			sm.skills[i].IsEnabled = boolPtr(isEnabled)
+			sm.skills[i].IsEnabled = isEnabled
 			found = true
 			break
 		}

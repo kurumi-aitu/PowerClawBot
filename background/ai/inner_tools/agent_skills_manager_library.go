@@ -11,7 +11,6 @@ import (
 	"power-claw-bot/common/utils"
 	"regexp"
 	"strings"
-
 )
 
 // AgentAndSkillsManagerLibrary 智能体和技能管理工具库
@@ -135,7 +134,7 @@ func (l *AgentAndSkillsManagerLibrary) initSpecialTools() {
 	l.LoadSkillResource = makeTool("loadSkillResource", "加载当前技能的资源文件内容", []interfaces.IParamInfo{
 		{Name: "resourcePath", Type: "string", Description: "资源文件的相对路径", Required: true},
 	}, l)
-	l.LoadSkillScript = makeTool("loadSkillScript", "加载当前技能的脚本文件内容", []interfaces.IParamInfo{
+	l.LoadSkillScript = makeTool("loadSkillScript", "获取当前技能的脚本绝对路径", []interfaces.IParamInfo{
 		{Name: "scriptPath", Type: "string", Description: "脚本文件的相对路径", Required: true},
 	}, l)
 	l.LoadAgentKnowledge = makeTool("loadAgentKnowledge", "根据查询内容加载当前智能体可访问的知识库内容", []interfaces.IParamInfo{
@@ -596,7 +595,7 @@ func (l *AgentAndSkillsManagerLibrary) handleCreateSkill(ctx *interfaces.ToolCal
 		Describe:  describe,
 		Prompt:    prompt,
 		Global:    true,
-		IsEnabled: &isEnabled,
+		IsEnabled: isEnabled,
 	}
 	created, err := l.skillManager.CreateSkill(skill)
 	if err != nil {
