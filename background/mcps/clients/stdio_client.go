@@ -6,11 +6,10 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
-	"sync"
-	"sync/atomic"
-
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/env"
+	"sync"
+	"sync/atomic"
 )
 
 // StdioMCPClient 标准输入输出 MCP 客户端
@@ -278,7 +277,7 @@ func (c *StdioMCPClient) ReadResource(uri string) (*MCPResourceContent, error) {
 }
 
 // Call 调用工具（实现 IToolsLibrary 接口）
-func (c *StdioMCPClient) Call(callCtx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+func (c *StdioMCPClient) Call(callCtx *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 	return c.CallTool(callCtx.ToolName, args)
 }
 

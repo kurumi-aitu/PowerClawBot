@@ -6,18 +6,17 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"sync/atomic"
-
 	"power-claw-bot/common/interfaces"
+	"sync/atomic"
 )
 
 // HTTPMCPClient HTTP MCP 客户端
 type HTTPMCPClient struct {
 	*BaseMCPClient
-	client   *http.Client
-	url      string
-	headers  map[string]string
-	nextID   atomic.Int64
+	client  *http.Client
+	url     string
+	headers map[string]string
+	nextID  atomic.Int64
 }
 
 // NewHTTPMCPClient 创建 HTTP MCP 客户端
@@ -223,7 +222,7 @@ func (c *HTTPMCPClient) ReadResource(uri string) (*MCPResourceContent, error) {
 }
 
 // Call 调用工具（实现 IToolsLibrary 接口）
-func (c *HTTPMCPClient) Call(callCtx interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+func (c *HTTPMCPClient) Call(callCtx *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 	return c.CallTool(callCtx.ToolName, args)
 }
 
