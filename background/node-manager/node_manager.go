@@ -36,8 +36,10 @@ type NodeManager struct {
 	// Node.js 下载镜像地址
 	downloadBaseUrl string
 	// Node.js 版本缓存
-	versionCache []NodeVersionIndex
+	versionCache []NodeVersion
 	logger       interfaces.ILogger
+	// Node.js 新版本缓存 从网络获取的原始版本信息
+	newVersionCache []NodeVersionIndex
 }
 
 // NewNodeManager 创建 Node.js 管理器
@@ -75,28 +77,44 @@ func (m *NodeManager) Initialize() error {
 		}
 	}
 
-	// 初始化版本缓存
-	versions, err := m.ListAllVersions()
+	allVersions, err := m.getAllVersions()
 	if err != nil {
 		return err
 	}
-	m.versionCache = make([]NodeVersionIndex, len(versions))
-	for i, v := range versions {
-		m.versionCache[i] = NodeVersionIndex{
-			Version: v.Version,
-			Date:    v.Date,
-			Files:   v.Files,
-			Lts:     v.Lts,
+
+	installedVersions, err := m.GetInstalledVersions()
+	if err != nil {
+		return err
+	}
+
+	installedMap := make(map[string]NodeVersion)
+	for _, v := range installedVersions {
+		installedMap[v.Version] = v
+	}
+
+	result := make([]NodeVersion, len(allVersions))
+	for i, item := range allVersions {
+		if installed, ok := installedMap[item.Version]; ok {
+			result[i] = installed
+		} else {
+			result[i] = NodeVersion{
+				Version:   item.Version,
+				Lts:       item.Lts,
+				Date:      item.Date,
+				Files:     item.Files,
+				Installed: false,
+			}
 		}
 	}
+	m.versionCache = result
 
 	return nil
 }
 
 // getAllVersions 获取所有可用的 Node.js 版本
 func (m *NodeManager) getAllVersions() ([]NodeVersionIndex, error) {
-	if len(m.versionCache) > 0 {
-		return m.versionCache, nil
+	if len(m.newVersionCache) > 0 {
+		return m.newVersionCache, nil
 	}
 
 	req, err := http.NewRequest("GET", m.downloadBaseUrl+"index.json", nil)
@@ -120,43 +138,14 @@ func (m *NodeManager) getAllVersions() ([]NodeVersionIndex, error) {
 		return nil, fmt.Errorf("解析版本列表失败: %w", err)
 	}
 
-	m.versionCache = versions
+	m.newVersionCache = versions
+
 	return versions, nil
 }
 
 // ListAllVersions 列出所有可用的 Node.js 版本
 func (m *NodeManager) ListAllVersions() ([]NodeVersion, error) {
-	allVersions, err := m.getAllVersions()
-	if err != nil {
-		return nil, err
-	}
-
-	installedVersions, err := m.GetInstalledVersions()
-	if err != nil {
-		return nil, err
-	}
-
-	installedMap := make(map[string]NodeVersion)
-	for _, v := range installedVersions {
-		installedMap[v.Version] = v
-	}
-
-	result := make([]NodeVersion, len(allVersions))
-	for i, item := range allVersions {
-		if installed, ok := installedMap[item.Version]; ok {
-			result[i] = installed
-		} else {
-			result[i] = NodeVersion{
-				Version:   item.Version,
-				Lts:       item.Lts,
-				Date:      item.Date,
-				Files:     item.Files,
-				Installed: false,
-			}
-		}
-	}
-
-	return result, nil
+	return m.versionCache, nil
 }
 
 // GetInstalledVersions 获取已安装的 Node.js 版本
@@ -356,14 +345,9 @@ func (m *NodeManager) normalizeVersion(version string) string {
 // GetVersionPath 获取指定版本的路径
 func (m *NodeManager) GetVersionPath(version string) *NodeVersion {
 	normalizedVersion := m.normalizeVersion(version)
-	for _, item := range m.versionCache {
-		if item.Version == normalizedVersion {
-			return &NodeVersion{
-				Version: item.Version,
-				Lts:     item.Lts,
-				Date:    item.Date,
-				Files:   item.Files,
-			}
+	for i, _ := range m.versionCache {
+		if m.versionCache[i].Version == normalizedVersion {
+			return &m.versionCache[i]
 		}
 	}
 	return nil
@@ -589,6 +573,14 @@ func (m *NodeManager) Install(version string) (*NodeVersion, error) {
 		NpxPath:   npxPath,
 	}
 
+	for i, _ := range m.versionCache {
+		if m.versionCache[i].Version == normalizedVersion {
+			m.versionCache[i] = *result
+			return result, nil
+		}
+	}
+
+	m.versionCache = append(m.versionCache, *result)
 	return result, nil
 }
 
