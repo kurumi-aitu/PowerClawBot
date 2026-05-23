@@ -245,7 +245,7 @@ func (r *Runner) runAgent(stacks *[]messages.IWorkflowStack, stack messages.IWor
 			agentContext.AppendMessage(assistant)
 
 			// 判断是否还有工具调用
-			hasToolCalls := r.callFunctions(*stacks, agentContext, assistant)
+			hasToolCalls := r.callFunctions(stacks, agentContext, assistant)
 
 			// 发送工具调用完成消息到消息通道
 			r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), agentContext.GetAgent(), enums.ChannelMessageTypeOnceDone, messages.OnceDoneEventData{
@@ -253,9 +253,7 @@ func (r *Runner) runAgent(stacks *[]messages.IWorkflowStack, stack messages.IWor
 			})
 
 			// 归档上下文为记忆
-			if r.agentMemorySystem != nil {
-				r.agentMemorySystem.ArchiveMemory(agentContext)
-			}
+			r.agentMemorySystem.ArchiveMemory(agentContext)
 
 			// 如果没有工具调用，结束对话循环
 			if !hasToolCalls {
@@ -330,7 +328,7 @@ func (r *Runner) handleStackForFunctionCall(stack messages.IWorkflowStack, conte
 }
 
 // callFunctions 调用函数 执行工具调用
-func (r *Runner) callFunctions(stacks []messages.IWorkflowStack, agentContext interfaces.IAgentBuildMessageContext, assistant messages.BaseMessage) bool {
+func (r *Runner) callFunctions(stacks *[]messages.IWorkflowStack, agentContext interfaces.IAgentBuildMessageContext, assistant messages.BaseMessage) bool {
 	if len(assistant.ToolCalls) == 0 {
 		return false
 	}
@@ -345,7 +343,7 @@ func (r *Runner) callFunctions(stacks []messages.IWorkflowStack, agentContext in
 }
 
 // callFunction 调用单个工具函数
-func (r *Runner) callFunction(stacks []messages.IWorkflowStack, agentContext interfaces.IAgentBuildMessageContext, toolCall messages.CallFunction) {
+func (r *Runner) callFunction(stacks *[]messages.IWorkflowStack, agentContext interfaces.IAgentBuildMessageContext, toolCall messages.CallFunction) {
 	// 解析工具参数
 	var args map[string]interface{}
 	if err := json.Unmarshal([]byte(toolCall.Arguments), &args); err != nil {
@@ -362,7 +360,7 @@ func (r *Runner) callFunction(stacks []messages.IWorkflowStack, agentContext int
 	// 调用工具
 	r.logger.Debug(fmt.Sprintf("[Runner] 开始调用工具: %s", toolCall.Name))
 
-	toolResult, err := agentContext.CallTool(&stacks, toolCall.Name, toolCall.Id, args)
+	toolResult, err := agentContext.CallTool(stacks, toolCall.Name, toolCall.Id, args)
 	if err != nil {
 		// 工具调用失败
 		if agentContext.GetToolUsage() != nil {

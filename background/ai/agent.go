@@ -30,7 +30,7 @@ func LoadAgent(agentDir string) (messages.Agent, error) {
 	if err != nil {
 		return agent, err
 	}
-	// agent.Name = agentName
+	agent.Name = agentName
 	agent.SystemPrompt = string(roleContent)
 
 	return agent, nil
