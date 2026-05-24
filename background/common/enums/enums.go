@@ -10,8 +10,6 @@ const (
 	MessageRoleUser MessageRole = "user"
 	// MessageRoleAssistant 助手消息
 	MessageRoleAssistant MessageRole = "assistant"
-	// MessageRoleToolResult 工具消息结果
-	MessageRoleToolResult MessageRole = "tool_result"
 	// MessageRoleCommand 命令消息
 	MessageRoleCommand MessageRole = "command"
 	// MessageRoleError 错误消息
@@ -24,8 +22,6 @@ const (
 	MessageRoleUserAnswer MessageRole = "UserAnswer"
 	// MessageRoleAskAgent 智能体询问智能体的消息
 	MessageRoleAskAgent MessageRole = "AskAgent"
-	// MessageRoleTimer 定时器消息
-	MessageRoleTimer MessageRole = "timer"
 )
 
 // PreCallFunctionStatus 预处理函数调用状态

@@ -9,6 +9,7 @@ import (
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	"strings"
+	"time"
 
 	openai "github.com/sashabaranov/go-openai"
 )
@@ -201,9 +202,16 @@ func BuildMessages(
 		content := msg.Content
 
 		switch role {
-		case enums.MessageRoleUser, enums.MessageRoleTimer, enums.MessageRoleAskAgent:
+		case enums.MessageRoleUser, enums.MessageRoleAskAgent:
 			// 处理用户消息中的图片
 			if role == enums.MessageRoleUser {
+				t := time.Unix(msg.Timestamp, 0)
+				timeStr := t.Format("2006-01-02 15:04:05")
+				messages = append(messages, openai.ChatCompletionMessage{
+					Role:    openai.ChatMessageRoleUser,
+					Content: fmt.Sprintf("当前时间 : %s", timeStr),
+				})
+
 				shouldIncludeImages := false
 				switch imageStrategy {
 				case "all":
@@ -353,13 +361,14 @@ func BuildMessages(
 
 			messages = append(messages, oaiMsg)
 
-		case enums.MessageRoleToolResult:
-			toolCallID := msg.CallId
-			messages = append(messages, openai.ChatCompletionMessage{
-				Role:       openai.ChatMessageRoleTool,
-				Content:    content,
-				ToolCallID: toolCallID,
-			})
+			// 处理工具调用结果
+			for _, toolResult := range msg.ToolResults {
+				messages = append(messages, openai.ChatCompletionMessage{
+					Role:       openai.ChatMessageRoleTool,
+					Content:    toolResult.Content,
+					ToolCallID: toolResult.CallId,
+				})
+			}
 		}
 	}
 

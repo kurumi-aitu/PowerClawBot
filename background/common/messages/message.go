@@ -8,6 +8,15 @@ import (
 	"github.com/google/uuid"
 )
 
+type ToolResultMessage struct {
+	// 工具调用结果内容
+	Content string `json:"content"`
+	// 是否成功
+	Success bool `json:"success"`
+	// 工具调用ID
+	CallId string `json:"callId"`
+}
+
 // BaseMessage 基础消息结构
 type BaseMessage struct {
 	// 消息ID
@@ -28,6 +37,9 @@ type BaseMessage struct {
 	Usage * config.TokensUsage `json:"usage,omitempty"`
 	// 使用的模型ID
 	UseModelId string `json:"useModelId,omitempty"`
+
+	// 工具调用结果列表
+	ToolResults []ToolResultMessage `json:"toolResults,omitempty"`
 	// ----------------- 助手消息字段 -----------------
 
 	// ----------------- 用户消息字段 -----------------
@@ -44,12 +56,6 @@ type BaseMessage struct {
 	ToAgent string `json:"toAgent"`
 	// ----------------- 智能体间询问消息字段 -----------------
 
-	// ----------------- 工具调用结果消息字段 -----------------
-	// 工具消息函数调用ID
-	CallId string `json:"callId"`
-	// 是否成功
-	Success bool `json:"success"`
-	// ----------------- 工具调用结果消息字段 -----------------
 }
 
 func newBaseMessage(role enums.MessageRole, content string, reasonContent string) BaseMessage {
@@ -60,13 +66,6 @@ func newBaseMessage(role enums.MessageRole, content string, reasonContent string
 		ReasonContent: reasonContent,
 		Timestamp:     time.Now().UnixMilli(),
 	}
-}
-
-// NewTimerMessage 创建时间戳消息
-func NewTimerMessage() BaseMessage {
-	now := time.Now()
-	timeStr := now.Format("2006-01-02 15:04:05")
-	return newBaseMessage(enums.MessageRoleTimer, "当前最新时间: "+timeStr, "")
 }
 
 // CallFunction 函数调用信息
@@ -108,14 +107,6 @@ func NewAskAgentMessage(content string, fromAgent string, toAgent string) BaseMe
 	askAgentMessage.FromAgent = fromAgent
 	askAgentMessage.ToAgent = toAgent
 	return askAgentMessage
-}
-
-// NewToolResultMessage 创建工具结果消息
-func NewToolResultMessage(callId string, content string, success bool) BaseMessage {
-	toolResultMessage := newBaseMessage(enums.MessageRoleToolResult, content, "")
-	toolResultMessage.CallId = callId
-	toolResultMessage.Success = success
-	return toolResultMessage
 }
 
 // NewAskUserMessage 创建询问用户消息

@@ -67,6 +67,9 @@ type IAgentBuildMessageContext interface {
 	// AppendOptionMessage 追加选项消息
 	AppendOptionMessage(message string)
 
+	// AppendToolResultMessage 追加工具调用结果消息
+	AppendToolResultMessage(content string, success bool, toolCallId string)
+
 	// CallTool 调用工具
 	CallTool(stacks *[]messages.IWorkflowStack, toolName string, toolCallId string, args map[string]interface{}) (string, error)
 
@@ -99,9 +102,6 @@ type IAgentBuildMessageContext interface {
 
 	// AppendSkillUsage 追加技能调用统计情况
 	AppendSkillUsage(skillName string, success bool)
-
-	// FindToolResultMessage 查找工具调用结果消息
-	FindToolResultMessage(toolCallId string) *messages.BaseMessage
 
 	// DeleteMessage 根据消息ID删除消息
 	DeleteMessage(messageId string) error

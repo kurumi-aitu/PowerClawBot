@@ -96,50 +96,19 @@ func (c *AgentBuildMessageContext) CheckAssistantCallFunctionError() {
 			continue
 		}
 
-		if msg.Role != enums.MessageRoleToolResult {
+		if msg.Role != enums.MessageRoleAssistant {
 			filteredMessages = append(filteredMessages, msg)
 			continue
 		}
 
 		// 往上查找最近的 Assistant 消息
 		matched := false
-		for j := i - 1; j >= 0; j-- {
-			if c.Messages[j].Role == enums.MessageRoleAssistant {
-				// 检查 callId 是否匹配该 Assistant 的 ToolCalls
-				for _, tc := range c.Messages[j].ToolCalls {
-					if tc.Id == msg.CallId {
-						matched = true
-						break
-					}
-				}
-				break
-			}
-		}
 
 		if matched {
 			filteredMessages = append(filteredMessages, msg)
 		}
 	}
 	c.Messages = filteredMessages
-
-	// 第二步：删除 Assistant 消息中没有对应 ToolResult 的工具调用
-	for i := range c.Messages {
-		message := &c.Messages[i]
-		if message.Role != enums.MessageRoleAssistant || len(message.ToolCalls) == 0 {
-			continue
-		}
-
-		// 从当前 assistant 消息往后搜索对应的 ToolResult
-		tmpCalls := message.ToolCalls
-		for _, tc := range tmpCalls {
-			if c.FindToolResultMessageFrom(tc.Id, i) == nil {
-				// 从 message.toolCalls 中移除 tc
-				message.ToolCalls = utils.RemoveElementByPredicate(message.ToolCalls, func(tar messages.CallFunction) bool {
-					return tc.Id == tar.Id
-				})
-			}
-		}
-	}
 }
 
 // GetToolUsage 获取工具调用统计情况
@@ -199,13 +168,6 @@ func (c *AgentBuildMessageContext) GetUserSessionContext() interfaces.IUserWorkf
 
 // AppendMessage 追加消息
 func (c *AgentBuildMessageContext) AppendMessage(message messages.BaseMessage) {
-	c.messageMutex.Lock()
-	defer c.messageMutex.Unlock()
-
-	if message.Role == enums.MessageRoleUser {
-		timer := messages.NewTimerMessage()
-		c.Messages = append(c.Messages, timer)
-	}
 	c.Messages = append(c.Messages, message)
 }
 
@@ -219,6 +181,26 @@ func (c *AgentBuildMessageContext) AppendErrorMessage(message string) {
 func (c *AgentBuildMessageContext) AppendOptionMessage(message string) {
 	optMsg := messages.NewOptionMessage(message)
 	c.AppendMessage(optMsg)
+}
+
+// AppendToolResultMessage 追加工具调用结果消息
+func (c *AgentBuildMessageContext) AppendToolResultMessage(content string, success bool, toolCallId string) {
+	for i := len(c.Messages) - 1; i >= 0; i-- {
+		currentMessage := &c.Messages[i]
+		if currentMessage.Role == enums.MessageRoleAssistant && len(currentMessage.ToolCalls) > 0 {
+			// 查找匹配的工具调用
+			for _, toolCallItem := range currentMessage.ToolCalls {
+				if toolCallItem.Id == toolCallId {
+					currentMessage.ToolResults = append(currentMessage.ToolResults, messages.ToolResultMessage{
+						Content: content,
+						Success: success,
+						CallId:  toolCallId,
+					})
+					return
+				}
+			}
+		}
+	}
 }
 
 // AppendTokensUsage 追加令牌使用情况
@@ -239,7 +221,7 @@ func (c *AgentBuildMessageContext) AppendToolUsage(toolName string, success bool
 
 	if success {
 		if value, ok := c.ToolUsage.Success[toolName]; ok {
-		// key存在，增加调用次数
+			// key存在，增加调用次数
 			c.ToolUsage.Success[toolName] = value + 1
 		} else {
 			// key不存在，初始化调用次数为1
@@ -247,7 +229,7 @@ func (c *AgentBuildMessageContext) AppendToolUsage(toolName string, success bool
 		}
 	} else {
 		if value, ok := c.ToolUsage.Fail[toolName]; ok {
-		// key存在，增加调用次数
+			// key存在，增加调用次数
 			c.ToolUsage.Fail[toolName] = value + 1
 		} else {
 			// key不存在，初始化调用次数为1
@@ -262,7 +244,6 @@ func (c *AgentBuildMessageContext) AppendSkillUsage(skillName string, success bo
 	c.messageMutex.Lock()
 	defer c.messageMutex.Unlock()
 
-	
 }
 
 // CallTool 调用工具
@@ -517,17 +498,6 @@ func (c *AgentBuildMessageContext) LoadMemoryContent(indexes []string) (string, 
 	return result, nil
 }
 
-// FindToolResultMessage 从消息末尾反向查找工具调用结果消息
-func (c *AgentBuildMessageContext) FindToolResultMessage(toolCallId string) *messages.BaseMessage {
-	for i := len(c.Messages) - 1; i >= 0; i-- {
-		message := &c.Messages[i]
-		if message.Role == enums.MessageRoleToolResult && message.CallId == toolCallId {
-			return message
-		}
-	}
-	return nil
-}
-
 // DeleteMessage 根据消息ID删除消息（从末尾向前查找）
 // 若目标消息的前一条是 Timer 消息，则一并删除；
 // 若目标消息是 Assistant 且包含函数调用，则同步删除该消息之后所有 CallId 匹配的 ToolResult 消息
@@ -578,22 +548,6 @@ func (c *AgentBuildMessageContext) DeleteMessage(messageId string) error {
 	}
 
 	c.Messages = result
-	return nil
-}
-
-// FindToolResultMessageFrom 从指定 assistant 消息位置往后搜索对应的 ToolResult
-// 在 assistantIndex 到下一个 Assistant 消息之间的范围内查找
-func (c *AgentBuildMessageContext) FindToolResultMessageFrom(toolCallId string, assistantIndex int) *messages.BaseMessage {
-	for i := assistantIndex + 1; i < len(c.Messages); i++ {
-		message := c.Messages[i]
-		// 遇到下一个 Assistant 消息则停止
-		if message.Role == enums.MessageRoleAssistant {
-			break
-		}
-		if message.Role == enums.MessageRoleToolResult && message.CallId == toolCallId {
-			return &message
-		}
-	}
 	return nil
 }
 
