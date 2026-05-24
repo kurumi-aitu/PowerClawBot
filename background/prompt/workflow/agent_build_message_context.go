@@ -529,13 +529,19 @@ func (c *AgentBuildMessageContext) FindToolResultMessage(toolCallId string) *mes
 }
 
 // DeleteMessage 根据消息ID删除消息（从末尾向前查找）
+// 若目标消息的前一条是 Timer 消息，则一并删除
 func (c *AgentBuildMessageContext) DeleteMessage(messageId string) error {
 	c.messageMutex.Lock()
 	defer c.messageMutex.Unlock()
 
 	for i := len(c.Messages) - 1; i >= 0; i-- {
 		if c.Messages[i].Id == messageId {
-			c.Messages = append(c.Messages[:i], c.Messages[i+1:]...)
+			// 检查前一条是否为 Timer 消息，若是则一起删除
+			if i > 0 && c.Messages[i-1].Role == enums.MessageRoleTimer {
+				c.Messages = append(c.Messages[:i-1], c.Messages[i+1:]...)
+			} else {
+				c.Messages = append(c.Messages[:i], c.Messages[i+1:]...)
+			}
 			return nil
 		}
 	}
