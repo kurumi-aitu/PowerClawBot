@@ -15,7 +15,7 @@ import (
 )
 
 const maxMemoryItems = 200
-const currentMessageVersion = 1
+const CurrentMessageVersion = 1
 
 // AgentBuildMessageContext 智能体构建消息上下文实现
 type AgentBuildMessageContext struct {
@@ -60,7 +60,7 @@ func NewAgentBuildMessageContext() *AgentBuildMessageContext {
 		toolsManager:   toolsManager,
 		config:         config,
 		agentManager:   agentManager,
-		MessageVersion: currentMessageVersion,
+		MessageVersion: CurrentMessageVersion,
 	}
 }
 

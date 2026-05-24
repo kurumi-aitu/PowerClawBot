@@ -11,6 +11,7 @@ import (
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
+	promptutils "power-claw-bot/prompt/prompt_utils"
 	"regexp"
 	"sort"
 	"strconv"
@@ -158,12 +159,12 @@ func (m *WorkflowPromptContextManager) loadContext(sessionId string) (interfaces
 		}
 
 		var agentCtxData struct {
-			Messages     []messages.BaseMessage `json:"messages"`
-			Tokens       int                    `json:"tokens"`
-			StartTime    int64                  `json:"startTime"`
-			WorkspaceDir string                 `json:"workspaceDir"`
-			SkillName    string                `json:"skillName"`
-			TokensUsage  config.TokensUsage    `json:"tokensUsage"`
+			Messages     json.RawMessage    `json:"messages"`
+			Tokens       int                `json:"tokens"`
+			StartTime    int64              `json:"startTime"`
+			WorkspaceDir string             `json:"workspaceDir"`
+			SkillName    string             `json:"skillName"`
+			TokensUsage  config.TokensUsage `json:"tokensUsage"`
 			ToolUsage    struct {
 				Totals  int            `json:"totals"`
 				Success map[string]int `json:"success"`
@@ -186,19 +187,24 @@ func (m *WorkflowPromptContextManager) loadContext(sessionId string) (interfaces
 			continue
 		}
 
+		parsedMessages, err := promptutils.ParseMessages(agentCtxData.Messages, agentCtxData.MessageVersion)
+		if err != nil {
+			m.logger.Warn(fmt.Sprintf("[WorkflowPromptContextManager] 解析消息失败: %v", err))
+			continue
+		}
+
 		agentContext := NewAgentBuildMessageContext()
 		agentContext.Agent = agent
 		agentContext.UserSessionContext = buildContext
-		// 将 []messages.BaseMessage 转换为 []messages.BaseMessage
-		agentContext.Messages = make([]messages.BaseMessage, len(agentCtxData.Messages))
-		copy(agentContext.Messages, agentCtxData.Messages)
+		agentContext.Messages = parsedMessages
 		agentContext.Tokens = agentCtxData.Tokens
 		agentContext.StartTime = agentCtxData.StartTime
 		agentContext.WorkspaceDir = agentCtxData.WorkspaceDir
 		agentContext.TokensUsage = agentCtxData.TokensUsage
 		agentContext.ToolUsage = agentCtxData.ToolUsage
 		agentContext.SkillUsage = agentCtxData.SkillUsage
-		
+		agentContext.MessageVersion = CurrentMessageVersion
+
 		// 如果有技能名称，加载技能
 		skill, _ := m.skillManager.GetSkill(agentCtxData.SkillName)
 		if skill != nil {
