@@ -8,6 +8,7 @@ import (
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/common/utils"
+
 )
 
 // Runner 工作流执行引擎
@@ -414,9 +415,6 @@ func (r *Runner) handleAskForUserMessage(ask messages.WorkflowStackMessage, agen
 	agentContext.AppendMessage(askUserMessage)
 	r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), agentContext.GetAgent(), enums.ChannelMessageTypeAskUserMessage, ask)
 }
-
-func boolPtr(b bool) *bool          { return &b }
-func float64Ptr(f float64) *float64 { return &f }
 
 // truncateValue 截断任意值
 func truncateValue(value interface{}, maxChars int) string {

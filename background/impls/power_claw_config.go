@@ -5,25 +5,24 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
-
 	"power-claw-bot/common/config"
+	"runtime"
 )
 
 // PowerClawConfig implements interfaces.IPowerClawConfig，提供应用程序配置管理。
 type PowerClawConfig struct {
-	port                       int
-	host                       string
-	rootDir                    string
-	useModelContext            []config.UseModelContext
-	isLoaded                   bool
-	systemRuntimeInfo          config.RuntimeInfo
-	version                    string
-	knowledgeRagConfig         config.KnowledgeRagConfig
+	port                         int
+	host                         string
+	rootDir                      string
+	useModelContext              []config.UseModelContext
+	isLoaded                     bool
+	systemRuntimeInfo            config.RuntimeInfo
+	version                      string
+	knowledgeRagConfig           config.KnowledgeRagConfig
 	contextCompactStrategyConfig config.ContextCompactStrategyConfig
-	toolCallConfig             config.ToolCallConfig
-	chatSettings               config.ChatSettings
-	corsEnabled                bool
+	toolCallConfig               config.ToolCallConfig
+	chatSettings                 config.ChatSettings
+	corsEnabled                  bool
 }
 
 // NewPowerClawConfig 创建一个新的 PowerClawConfig 实例。
@@ -90,13 +89,13 @@ func NewPowerClawConfig(configPath string) *PowerClawConfig {
 // Getters / Setters
 // ---------------------------------------------------------------------------
 
-func (c *PowerClawConfig) GetPort() int                         { return c.port }
-func (c *PowerClawConfig) SetPort(port int)                     { c.port = port }
-func (c *PowerClawConfig) GetHost() string                      { return c.host }
-func (c *PowerClawConfig) SetHost(host string)                  { c.host = host }
-func (c *PowerClawConfig) GetRootDir() string                   { return c.rootDir }
-func (c *PowerClawConfig) SetRootDir(rootDir string)            { c.rootDir = rootDir }
-func (c *PowerClawConfig) GetUseModelContext() []config.UseModelContext { return c.useModelContext }
+func (c *PowerClawConfig) GetPort() int                                    { return c.port }
+func (c *PowerClawConfig) SetPort(port int)                                { c.port = port }
+func (c *PowerClawConfig) GetHost() string                                 { return c.host }
+func (c *PowerClawConfig) SetHost(host string)                             { c.host = host }
+func (c *PowerClawConfig) GetRootDir() string                              { return c.rootDir }
+func (c *PowerClawConfig) SetRootDir(rootDir string)                       { c.rootDir = rootDir }
+func (c *PowerClawConfig) GetUseModelContext() []config.UseModelContext    { return c.useModelContext }
 func (c *PowerClawConfig) SetUseModelContext(ctx []config.UseModelContext) { c.useModelContext = ctx }
 
 // AddModelContext 新增单个模型配置
@@ -170,22 +169,30 @@ func (c *PowerClawConfig) RemoveApiKey(modelId string, index int) error {
 	}
 	return fmt.Errorf("模型 %s 不存在", modelId)
 }
-func (c *PowerClawConfig) GetSystemRuntimeInfo() config.RuntimeInfo   { return c.systemRuntimeInfo }
+func (c *PowerClawConfig) GetSystemRuntimeInfo() config.RuntimeInfo     { return c.systemRuntimeInfo }
 func (c *PowerClawConfig) SetSystemRuntimeInfo(info config.RuntimeInfo) { c.systemRuntimeInfo = info }
-func (c *PowerClawConfig) GetVersion() string                   { return c.version }
-func (c *PowerClawConfig) SetVersion(version string)            { c.version = version }
-func (c *PowerClawConfig) GetIsLoaded() bool                    { return c.isLoaded }
-func (c *PowerClawConfig) SetIsLoaded(loaded bool)              { c.isLoaded = loaded }
-func (c *PowerClawConfig) GetKnowledgeRagConfig() config.KnowledgeRagConfig { return c.knowledgeRagConfig }
-func (c *PowerClawConfig) SetKnowledgeRagConfig(cfg config.KnowledgeRagConfig) { c.knowledgeRagConfig = cfg }
-func (c *PowerClawConfig) GetContextCompactStrategyConfig() config.ContextCompactStrategyConfig { return c.contextCompactStrategyConfig }
-func (c *PowerClawConfig) SetContextCompactStrategyConfig(cfg config.ContextCompactStrategyConfig) { c.contextCompactStrategyConfig = cfg }
-func (c *PowerClawConfig) GetToolCallConfig() config.ToolCallConfig { return c.toolCallConfig }
+func (c *PowerClawConfig) GetVersion() string                           { return c.version }
+func (c *PowerClawConfig) SetVersion(version string)                    { c.version = version }
+func (c *PowerClawConfig) GetIsLoaded() bool                            { return c.isLoaded }
+func (c *PowerClawConfig) SetIsLoaded(loaded bool)                      { c.isLoaded = loaded }
+func (c *PowerClawConfig) GetKnowledgeRagConfig() config.KnowledgeRagConfig {
+	return c.knowledgeRagConfig
+}
+func (c *PowerClawConfig) SetKnowledgeRagConfig(cfg config.KnowledgeRagConfig) {
+	c.knowledgeRagConfig = cfg
+}
+func (c *PowerClawConfig) GetContextCompactStrategyConfig() config.ContextCompactStrategyConfig {
+	return c.contextCompactStrategyConfig
+}
+func (c *PowerClawConfig) SetContextCompactStrategyConfig(cfg config.ContextCompactStrategyConfig) {
+	c.contextCompactStrategyConfig = cfg
+}
+func (c *PowerClawConfig) GetToolCallConfig() config.ToolCallConfig    { return c.toolCallConfig }
 func (c *PowerClawConfig) SetToolCallConfig(cfg config.ToolCallConfig) { c.toolCallConfig = cfg }
-func (c *PowerClawConfig) GetChatSettings() config.ChatSettings  { return c.chatSettings }
-func (c *PowerClawConfig) SetChatSettings(cfg config.ChatSettings) { c.chatSettings = cfg }
-func (c *PowerClawConfig) GetCorsEnabled() bool                  { return c.corsEnabled }
-func (c *PowerClawConfig) SetCorsEnabled(enabled bool)           { c.corsEnabled = enabled }
+func (c *PowerClawConfig) GetChatSettings() config.ChatSettings        { return c.chatSettings }
+func (c *PowerClawConfig) SetChatSettings(cfg config.ChatSettings)     { c.chatSettings = cfg }
+func (c *PowerClawConfig) GetCorsEnabled() bool                        { return c.corsEnabled }
+func (c *PowerClawConfig) SetCorsEnabled(enabled bool)                 { c.corsEnabled = enabled }
 
 // ---------------------------------------------------------------------------
 // 配置文件操作
@@ -202,49 +209,22 @@ func (c *PowerClawConfig) LoadConfig(configPath string) {
 	}
 
 	var fileCfg struct {
-		Port                       *int                              `json:"port"`
-		Host                       *string                           `json:"host"`
-		RootDir                    *string                           `json:"rootDir"`
-		CorsEnabled                *bool                             `json:"corsEnabled"`
-		UseModelContext            []config.UseModelContext           `json:"useModelContext"`
-		KnowledgeRagConfig         *config.KnowledgeRagConfig        `json:"knowledgeRagConfig"`
-		ContextCompactStrategyConfig *config.ContextCompactStrategyConfig `json:"contextCompactStrategyConfig"`
-		ToolCallConfig             *config.ToolCallConfig             `json:"toolCallConfig"`
-		ChatSettings               *config.ChatSettings               `json:"chatSettings"`
+		Port                         int                                 `json:"port"`
+		Host                         string                              `json:"host"`
+		RootDir                      string                              `json:"rootDir"`
+		CorsEnabled                  bool                                `json:"corsEnabled"`
+		UseModelContext              []config.UseModelContext            `json:"useModelContext"`
+		KnowledgeRagConfig           config.KnowledgeRagConfig           `json:"knowledgeRagConfig"`
+		ContextCompactStrategyConfig config.ContextCompactStrategyConfig `json:"contextCompactStrategyConfig"`
+		ToolCallConfig               config.ToolCallConfig               `json:"toolCallConfig"`
+		ChatSettings                 config.ChatSettings                 `json:"chatSettings"`
 	}
 
 	if err := json.Unmarshal(data, &fileCfg); err != nil {
 		return
 	}
 
-	if fileCfg.RootDir != nil {
-		c.rootDir = *fileCfg.RootDir
-	}
-	if fileCfg.UseModelContext != nil {
-		c.useModelContext = fileCfg.UseModelContext
-	}
-	if fileCfg.KnowledgeRagConfig != nil {
-		c.knowledgeRagConfig = *fileCfg.KnowledgeRagConfig
-	}
-	if fileCfg.ContextCompactStrategyConfig != nil {
-		c.contextCompactStrategyConfig = *fileCfg.ContextCompactStrategyConfig
-	}
-	if fileCfg.ToolCallConfig != nil {
-		c.toolCallConfig = *fileCfg.ToolCallConfig
-	}
-	if fileCfg.ChatSettings != nil {
-		c.chatSettings = *fileCfg.ChatSettings
-	}
-	if fileCfg.Port != nil {
-		c.port = *fileCfg.Port
-	}
-	if fileCfg.Host != nil {
-		c.host = *fileCfg.Host
-	}
-	if fileCfg.CorsEnabled != nil {
-		c.corsEnabled = *fileCfg.CorsEnabled
-	}
-	c.isLoaded = true
+
 }
 
 // SaveConfig 将当前配置写入磁盘。
@@ -338,12 +318,12 @@ func getHostname() string {
 // toJSON 用于 JSON 序列化的中间结构体。
 func (c *PowerClawConfig) toJSON() interface{} {
 	return struct {
-		Port                         int                                `json:"port"`
-		Host                         string                             `json:"host"`
-		RootDir                      string                             `json:"rootDir"`
-		CorsEnabled                  bool                               `json:"corsEnabled"`
-		UseModelContext              []config.UseModelContext             `json:"useModelContext"`
-		Version                      string                             `json:"version"`
+		Port                         int                                 `json:"port"`
+		Host                         string                              `json:"host"`
+		RootDir                      string                              `json:"rootDir"`
+		CorsEnabled                  bool                                `json:"corsEnabled"`
+		UseModelContext              []config.UseModelContext            `json:"useModelContext"`
+		Version                      string                              `json:"version"`
 		KnowledgeRagConfig           config.KnowledgeRagConfig           `json:"knowledgeRagConfig"`
 		ContextCompactStrategyConfig config.ContextCompactStrategyConfig `json:"contextCompactStrategyConfig"`
 		ToolCallConfig               config.ToolCallConfig               `json:"toolCallConfig"`

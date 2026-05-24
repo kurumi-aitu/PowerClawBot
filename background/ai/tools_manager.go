@@ -11,6 +11,7 @@ import (
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/mcps"
 	"sync"
+
 )
 
 // toolsConfig tools.json 配置文件结构
@@ -179,7 +180,7 @@ func (tm *ToolsManager) loadToolsConfig(toolsJsonPath string) {
 	for _, disabledName := range tm.disabledTools {
 		for i := range tm.tools {
 			if tm.tools[i].Name == disabledName {
-				tm.tools[i].IsEnabled = boolPtr(false)
+				tm.tools[i].IsEnabled = false
 				if tm.logger != nil {
 					tm.logger.Info(fmt.Sprintf("工具 %s 已被禁用", disabledName))
 				}
@@ -222,7 +223,7 @@ func (tm *ToolsManager) ExecuteTool(context *interfaces.ToolCallContext, args ma
 func (tm *ToolsManager) GetEnabledTools() []interfaces.ITools {
 	var result []interfaces.ITools
 	for _, tool := range tm.tools {
-		if tool.IsEnabled == nil || *tool.IsEnabled {
+		if tool.IsEnabled {
 			result = append(result, tool)
 		}
 	}
@@ -247,7 +248,7 @@ func (tm *ToolsManager) modifyToolState(toolName string, isEnabled bool) error {
 	found := false
 	for i := range tm.tools {
 		if tm.tools[i].Name == toolName {
-			tm.tools[i].IsEnabled = boolPtr(isEnabled)
+			tm.tools[i].IsEnabled = isEnabled
 			found = true
 			break
 		}

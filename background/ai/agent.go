@@ -56,4 +56,3 @@ func SaveAgentConfig(agentDir string, agent messages.Agent) error {
 	return os.WriteFile(roleMdPath, []byte(systemPrompt), 0644)
 }
 
-func boolPtr(b bool) *bool { return &b }

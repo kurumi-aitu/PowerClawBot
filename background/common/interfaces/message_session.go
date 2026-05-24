@@ -162,7 +162,7 @@ type IIssueBoardSessionMessage struct {
 	// 运行时间
 	RunTime int64 `json:"runTime"`
 	// 是否处理完成
-	IsHandled *bool `json:"isHandled,omitempty"`
+	IsHandled bool `json:"isHandled,omitempty"`
 	// 问题看板ID
 	IssueBoardId string `json:"issueBoardId"`
 }

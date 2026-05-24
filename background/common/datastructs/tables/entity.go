@@ -14,7 +14,7 @@ type DatabaseField struct {
 	// 数据库字段类型
 	Type string `json:"type"`
 	// 数据库字段是否可为 null
-	Nullable *bool `json:"nullable,omitempty"`
+	Nullable bool `json:"nullable,omitempty"`
 	// 数据库字段是否为主键
 	IsPrimaryKey bool `json:"isPrimaryKey,omitempty"`
 	// 数据库字段默认值
@@ -54,7 +54,7 @@ func (e *Entity) ToCreateTableSQL() string {
 			}
 		}
 
-		if field.Nullable != nil && !*field.Nullable {
+		if !field.Nullable {
 			def += " NOT NULL"
 		}
 
