@@ -174,6 +174,7 @@ func (m *WorkflowPromptContextManager) loadContext(sessionId string) (interfaces
 				Success map[string]int `json:"success"`
 				Fail    map[string]int `json:"fail"`
 			} `json:"skillUsage"`
+			MessageVersion int32 `json:"messageVersion"`
 		}
 
 		if err := json.Unmarshal(agentData, &agentCtxData); err != nil {

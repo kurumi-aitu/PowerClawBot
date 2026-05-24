@@ -12,10 +12,10 @@ import (
 	serverids "power-claw-bot/common/serverIds"
 	"strconv"
 	"sync"
-
 )
 
 const maxMemoryItems = 200
+const currentMessageVersion = 1
 
 // AgentBuildMessageContext 智能体构建消息上下文实现
 type AgentBuildMessageContext struct {
@@ -53,13 +53,14 @@ func NewAgentBuildMessageContext() *AgentBuildMessageContext {
 	skillUsage := messages.NewCallUsage()
 
 	return &AgentBuildMessageContext{
-		Messages:     make([]messages.BaseMessage, 0),
-		ToolUsage:    toolUsage,
-		SkillUsage:   skillUsage,
-		logger:       logger,
-		toolsManager: toolsManager,
-		config:       config,
-		agentManager: agentManager,
+		Messages:       make([]messages.BaseMessage, 0),
+		ToolUsage:      toolUsage,
+		SkillUsage:     skillUsage,
+		logger:         logger,
+		toolsManager:   toolsManager,
+		config:         config,
+		agentManager:   agentManager,
+		MessageVersion: currentMessageVersion,
 	}
 }
 
