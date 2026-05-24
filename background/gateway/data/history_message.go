@@ -14,11 +14,11 @@ type ToolCall struct {
 	// 执行状态
 	Status string `json:"status"` // 'pending' | 'success' | 'failed'
 	// 执行结果
-	Result *string `json:"result,omitempty"`
+	Result string `json:"result,omitempty"`
 	// 错误信息
-	Error *string `json:"error,omitempty"`
+	Error string `json:"error,omitempty"`
 	// 时间戳
-	Timestamp *int64 `json:"timestamp,omitempty"`
+	Timestamp int64 `json:"timestamp,omitempty"`
 }
 
 // HistoryMessage 历史消息/通用消息结构

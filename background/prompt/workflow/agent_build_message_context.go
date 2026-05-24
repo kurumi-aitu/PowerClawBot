@@ -34,6 +34,7 @@ type AgentBuildMessageContext struct {
 	UserSessionContext   interfaces.IUserWorkflowSessionContext
 	ToolUsage            messages.CallUsage
 	SkillUsage           messages.CallUsage
+	UpdateTime           int64   // 上次更新时间
 
 	logger       interfaces.ILogger
 	toolsManager interfaces.IToolsManager

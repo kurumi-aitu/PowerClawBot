@@ -34,7 +34,7 @@ type BaseMessage struct {
 	// 助手消息函数调用列表
 	ToolCalls []CallFunction `json:"toolCalls,omitempty"`
 	// Token 使用统计
-	Usage * config.TokensUsage `json:"usage,omitempty"`
+	Usage *config.TokensUsage `json:"usage,omitempty"`
 	// 使用的模型ID
 	UseModelId string `json:"useModelId,omitempty"`
 
@@ -138,4 +138,17 @@ func NewErrorMessage(content string) BaseMessage {
 func NewOptionMessage(content string) BaseMessage {
 	optionMessage := newBaseMessage(enums.MessageRoleOption, content, "")
 	return optionMessage
+}
+
+// FindToolResultByTooCall 根据函数调用ID查找工具调用结果
+func (assistant *BaseMessage) FindToolResultByTooCall(toolCall CallFunction) *ToolResultMessage {
+	if assistant.Role != enums.MessageRoleAssistant || len(assistant.ToolResults) == 0 || assistant.ToolResults == nil {
+		return nil
+	}
+	for _, result := range assistant.ToolResults {
+		if result.CallId == toolCall.Id {
+			return &result
+		}
+	}
+	return nil
 }

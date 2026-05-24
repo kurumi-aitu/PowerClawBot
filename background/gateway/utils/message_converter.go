@@ -8,45 +8,30 @@ import (
 	"power-claw-bot/gateway/data"
 )
 
-// mergeToolCallsWithResults 合并 assistant 的 toolCalls 与其内嵌的 toolResults
-func mergeToolCallsWithResults(
-	toolCalls []messages.CallFunction,
-	toolResults []messages.ToolResultMessage,
-	toolCallMaxChars int,
-) []data.ToolCall {
-	// 构建 callId -> ToolResultMessage 的索引
-	resultMap := make(map[string]messages.ToolResultMessage, len(toolResults))
-	for _, tr := range toolResults {
-		resultMap[tr.CallId] = tr
+// handleAssistantMessageToolCall 处理消息的工具调用
+func handleAssistantMessageToolCall(assistant messages.BaseMessage, historyMessage *data.HistoryMessage, toolCallMaxChars int) {
+	if assistant.Role != enums.MessageRoleAssistant || len(assistant.ToolCalls) == 0 || assistant.ToolCalls == nil {
+		return
 	}
-
-	toolCallsData := make([]data.ToolCall, 0, len(toolCalls))
-	for _, tc := range toolCalls {
-		status := "failed"
-		var result *string
-		var errMsg *string
-
-		if tr, found := resultMap[tc.Id]; found {
-			if tr.Success {
-				status = "success"
-				truncated := utils.TruncateText(tr.Content, toolCallMaxChars)
-				result = &truncated
-			} else {
-				status = "failed"
-				truncated := utils.TruncateText(tr.Content, toolCallMaxChars)
-				errMsg = &truncated
-			}
+	
+	for _, toolCall := range assistant.ToolCalls {
+		toolResult := assistant.FindToolResultByTooCall(toolCall)
+		toolCallItem := data.ToolCall {
+			ToolName: toolCall.Name,
+			Args:     utils.TruncateText(toolCall.Arguments, toolCallMaxChars),
+			Status:   "success",
+			Result:   toolResult.Content,
+			Error:    toolResult.Content,
 		}
 
-		toolCallsData = append(toolCallsData, data.ToolCall{
-			ToolName: tc.Name,
-			Args:     utils.TruncateText(tc.Arguments, toolCallMaxChars),
-			Status:   status,
-			Result:   result,
-			Error:    errMsg,
-		})
+		if toolResult.Success {
+			toolCallItem.Status = "success"
+		} else {
+			toolCallItem.Status = "failed"
+		}
+
+		historyMessage.ToolCalls = append(historyMessage.ToolCalls, toolCallItem)
 	}
-	return toolCallsData
 }
 
 // mergeConsecutiveAssistantMessages 合并连续的 assistant 消息（content 为空的消息会合并到第一条）
@@ -65,12 +50,8 @@ func mergeConsecutiveAssistantMessages(
 		ReasonContent: msg.ReasonContent,
 		Agent:         agentName,
 		Timestamp:     msg.Timestamp,
+		ToolCalls:     []data.ToolCall{},
 	}
-	mergedToolCalls := make([]messages.CallFunction, 0)
-	mergedToolCalls = append(mergedToolCalls, msg.ToolCalls...)
-	mergedToolResults := make([]messages.ToolResultMessage, 0)
-	mergedToolResults = append(mergedToolResults, msg.ToolResults...)
-	mergedReasonContent := msg.ReasonContent
 
 	// 检查后续连续的 assistant 消息，如果 content 为空则合并
 	j := currentIndex + 1
@@ -84,28 +65,19 @@ func mergeConsecutiveAssistantMessages(
 
 		// 合并思考内容
 		if nextMsg.ReasonContent != "" {
-			if mergedReasonContent == "" {
-				mergedReasonContent = nextMsg.ReasonContent
+			if historyMsg.ReasonContent == "" {
+				historyMsg.ReasonContent = nextMsg.ReasonContent
 			} else {
-				mergedReasonContent += "\n" + nextMsg.ReasonContent
+				historyMsg.ReasonContent += "\n" + nextMsg.ReasonContent
 			}
 		}
 
-		// 合并工具调用和工具结果
-		mergedToolCalls = append(mergedToolCalls, nextMsg.ToolCalls...)
-		mergedToolResults = append(mergedToolResults, nextMsg.ToolResults...)
+		// 处理工具调用
+		handleAssistantMessageToolCall(nextMsg, &historyMsg, toolCallMaxChars)
 	}
 
 	// 更新循环索引到最后一个合并的 assistant 消息
 	newIndex := j - 1
-
-	// 更新合并后的内容
-	historyMsg.ReasonContent = mergedReasonContent
-
-	// 如果有工具调用，合并 toolCalls 与内嵌的 toolResults
-	if len(mergedToolCalls) > 0 {
-		historyMsg.ToolCalls = mergeToolCallsWithResults(mergedToolCalls, mergedToolResults, toolCallMaxChars)
-	}
 
 	return historyMsg, newIndex
 }
