@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	openai "github.com/sashabaranov/go-openai"
+
 )
 
 // ModelAI 模型 AI 实现
@@ -108,11 +109,11 @@ func (m *ModelAI) Chat(context interfaces.IAgentBuildMessageContext) (messages.B
 	m.agentMemorySystem.ArchiveMemory(context)
 
 	// 统计 tokens 并累加到 context
-	context.AppendTokensUsage(*result.Usage)
+	context.AppendTokensUsage(result.Usage)
 	if result.UseModelId != "" {
-		context.GetUserSessionContext().AppendModelUsage(result.UseModelId, *result.Usage)
+		context.GetUserSessionContext().AppendModelUsage(result.UseModelId, result.Usage)
 		if m.config != nil {
-			m.config.AppendModelTokenUsage(result.UseModelId, *result.Usage)
+			m.config.AppendModelTokenUsage(result.UseModelId, result.Usage)
 		}
 	}
 
@@ -317,7 +318,7 @@ func (m *ModelAI) streamMessage(modelContext config.UseModelContext, context int
 
 		// 如果有 usage 信息，更新 assistant 使用的 usage 信息
 		if response.Usage != nil && response.Usage.TotalTokens > 0 {
-			assistant.Usage = &config.TokensUsage{
+			assistant.Usage = config.TokensUsage{
 				PromptTokens:     response.Usage.PromptTokens,
 				CompletionTokens: response.Usage.CompletionTokens,
 				TotalTokens:      response.Usage.TotalTokens,
@@ -376,10 +377,6 @@ func (m *ModelAI) streamMessage(modelContext config.UseModelContext, context int
 			}
 
 		}
-	}
-
-	if assistant.Usage == nil {
-		assistant.Usage = &config.TokensUsage{}
 	}
 
 	return &assistant, nil

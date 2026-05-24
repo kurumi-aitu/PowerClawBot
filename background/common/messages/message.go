@@ -34,7 +34,7 @@ type BaseMessage struct {
 	// 助手消息函数调用列表
 	ToolCalls []CallFunction `json:"toolCalls,omitempty"`
 	// Token 使用统计
-	Usage *config.TokensUsage `json:"usage,omitempty"`
+	Usage config.TokensUsage `json:"usage,omitempty"`
 	// 使用的模型ID
 	UseModelId string `json:"useModelId,omitempty"`
 
@@ -65,6 +65,7 @@ func newBaseMessage(role enums.MessageRole, content string, reasonContent string
 		Content:       content,
 		ReasonContent: reasonContent,
 		Timestamp:     time.Now().UnixMilli(),
+		Usage:         config.TokensUsage{},
 	}
 }
 

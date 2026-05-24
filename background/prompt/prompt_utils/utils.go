@@ -36,7 +36,11 @@ func ParseMessages(raw json.RawMessage, messageVersion int32) ([]messages.BaseMe
 	lastAssistantIdx := -1
 
 	for _, legacy := range legacyList {
-		if legacy.Role == "tool_result" {
+		switch legacy.Role {
+		case "timer":
+			// 老版本 timer 消息直接丢弃
+		case "tool_result":
+			// 合并到前一条 Assistant 消息的 ToolResults 中
 			if lastAssistantIdx >= 0 {
 				result[lastAssistantIdx].ToolResults = append(
 					result[lastAssistantIdx].ToolResults,
@@ -47,7 +51,7 @@ func ParseMessages(raw json.RawMessage, messageVersion int32) ([]messages.BaseMe
 					},
 				)
 			}
-		} else {
+		default:
 			result = append(result, legacy.BaseMessage)
 			if legacy.Role == "assistant" {
 				lastAssistantIdx = len(result) - 1
