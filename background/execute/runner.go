@@ -321,10 +321,7 @@ func (r *Runner) handleStackForFunctionCall(stack messages.IWorkflowStack, conte
 	}
 
 	if functionCallId != "" {
-		functionCallResult := fromAgentContext.FindToolResultMessage(functionCallId)
-		if functionCallResult != nil {
-			functionCallResult.Content = resultMessage
-		}
+		fromAgentContext.AppendToolResultMessage(resultMessage, true, functionCallId)
 	}
 }
 
@@ -376,9 +373,8 @@ func (r *Runner) callFunction(stacks *[]messages.IWorkflowStack, agentContext in
 			Error:     truncateValue(errorMessage, r.config.GetChatSettings().ToolCallEventMaxChars),
 		})
 
-		// 创建错误消息
-		toolMessage := messages.NewToolResultMessage(toolCall.Id, "Error: "+errorMessage, false)
-		agentContext.AppendMessage(toolMessage)
+		// 追加工具调用失败结果
+		agentContext.AppendToolResultMessage("Error: "+errorMessage, false, toolCall.Id)
 		agentContext.AppendErrorMessage(fmt.Sprintf("工具 %s 执行失败: %s", toolCall.Name, errorMessage))
 		return
 	}
@@ -395,9 +391,8 @@ func (r *Runner) callFunction(stacks *[]messages.IWorkflowStack, agentContext in
 		Result:    truncateValue(toolResult, r.config.GetChatSettings().ToolCallEventMaxChars),
 	})
 
-	// 创建工具结果消息
-	toolMessage := messages.NewToolResultMessage(toolCall.Id, toolResult, true)
-	agentContext.AppendMessage(toolMessage)
+	// 追加工具调用成功结果
+	agentContext.AppendToolResultMessage(toolResult, true, toolCall.Id)
 }
 
 // handleAskForUserMessage 处理询问用户的消息

@@ -10,7 +10,7 @@ import (
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
-"strconv"
+	"strconv"
 	"sync"
 
 )
@@ -525,35 +525,17 @@ func (c *AgentBuildMessageContext) LoadMemoryContent(indexes []string) (string, 
 }
 
 // DeleteMessage 根据消息ID删除消息（从末尾向前查找）
-// 若目标消息的前一条是 Timer 消息，则一并删除；
-// 若目标消息是 Assistant 且包含函数调用，则同步删除该消息之后所有 CallId 匹配的 ToolResult 消息
 func (c *AgentBuildMessageContext) DeleteMessage(messageId string) error {
 	c.messageMutex.Lock()
 	defer c.messageMutex.Unlock()
 
-	targetIdx := -1
 	for i := len(c.Messages) - 1; i >= 0; i-- {
 		if c.Messages[i].Id == messageId {
-			targetIdx = i
+			c.Messages = append(c.Messages[:i], c.Messages[i+1:]...)
 			break
 		}
 	}
 
-	if targetIdx == -1 {
-		return fmt.Errorf("消息不存在: %s", messageId)
-	}
-
-	// 构建新的消息列表，跳过目标消息
-	result := make([]messages.BaseMessage, 0, len(c.Messages))
-	for i, msg := range c.Messages {
-		// 跳过目标消息
-		if i == targetIdx {
-			continue
-		}
-		result = append(result, msg)
-	}
-
-	c.Messages = result
 	return nil
 }
 
