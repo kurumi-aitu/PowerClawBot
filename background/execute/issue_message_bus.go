@@ -317,7 +317,7 @@ func (bus *IssueMessageBus) boardConsumeLoop(issueBoardId string) {
 
 		// 处理消息
 		bus.handleBoardMessage(*board, message)
-		message.IsHandled = boolPtr(true)
+		message.IsHandled = true
 
 		bus.releaseLock(issueBoardId)
 	}
