@@ -34,7 +34,7 @@ export default function MessageBubble({ message, senderName, showToolCalls = tru
   const confirmDelete = async () => {
     setIsDeleting(true);
     try {
-      await deleteMessage(message.id);
+      await deleteMessage(message.id, message.agent ?? '');
       setShowDeleteConfirm(false);
     } catch (error) {
       console.error('删除消息失败:', error);

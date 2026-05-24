@@ -497,6 +497,20 @@ func (c *AgentBuildMessageContext) FindToolResultMessage(toolCallId string) *mes
 	return nil
 }
 
+// DeleteMessage 根据消息ID删除消息（从末尾向前查找）
+func (c *AgentBuildMessageContext) DeleteMessage(messageId string) error {
+	c.messageMutex.Lock()
+	defer c.messageMutex.Unlock()
+
+	for i := len(c.Messages) - 1; i >= 0; i-- {
+		if c.Messages[i].Id == messageId {
+			c.Messages = append(c.Messages[:i], c.Messages[i+1:]...)
+			return nil
+		}
+	}
+	return fmt.Errorf("消息不存在: %s", messageId)
+}
+
 // FindToolResultMessageFrom 从指定 assistant 消息位置往后搜索对应的 ToolResult
 // 在 assistantIndex 到下一个 Assistant 消息之间的范围内查找
 func (c *AgentBuildMessageContext) FindToolResultMessageFrom(toolCallId string, assistantIndex int) *messages.BaseMessage {

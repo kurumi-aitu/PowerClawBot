@@ -289,10 +289,19 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 删除指定会话中的某条消息
-		// DELETE /api/messages/:sessionId/:messageId
+		// DELETE /api/messages/:sessionId/:messageId?agentName=xxx
 		messageRouter.DELETE("/:sessionId/:messageId", middleware.AuthenticateToken(), func(c *gin.Context) {
 			sessionId := c.Param("sessionId")
 			messageId := c.Param("messageId")
+			agentName := c.Query("agentName")
+
+			if agentName == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "agentName 参数不能为空",
+				})
+				return
+			}
 
 			contextManager := serverids.GetWorkflowPromptContextManager()
 			if contextManager == nil {
@@ -312,34 +321,27 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return
 			}
 
-			// 在所有 agent 上下文中查找并删除该消息
-			messageFound := false
+			// 在指定 agent 上下文中删除该消息
+			var targetAgentContext interfaces.IAgentBuildMessageContext
 			agentContexts := sessionContext.GetAgentContexts()
-			for _, agentContext := range agentContexts {
-				messages := agentContext.GetMessages()
-				for i, msg := range messages {
-					if msg.Id == messageId {
-						// 删除消息
-						messages = append(messages[:i], messages[i+1:]...)
-						messageFound = true
-
-						agentName := "unknown"
-						if agent := agentContext.GetAgent(); agent != nil {
-							agentName = agent.Name
-						}
-
-						if logger != nil {
-							logger.Info("[MessagesRoute] Deleted message from agent:", agentName, "messageId:", messageId, "session:", sessionId)
-						}
-						break
-					}
-				}
-				if messageFound {
+			for _, agentCtx := range agentContexts {
+				agent := agentCtx.GetAgent()
+				if agent != nil && agent.Name == agentName {
+					targetAgentContext = agentCtx
 					break
 				}
 			}
 
-			if !messageFound {
+			if targetAgentContext == nil {
+				c.JSON(http.StatusNotFound, gin.H{
+					"success": false,
+					"error":   "Agent not found: " + agentName,
+				})
+				return
+			}
+
+			// 通过接口方法删除消息
+			if err := targetAgentContext.DeleteMessage(messageId); err != nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
 					"error":   "Message not found",
@@ -347,12 +349,12 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return
 			}
 
+			logger.Info("[MessagesRoute] Deleted message from agent:", agentName, "messageId:", messageId, "session:", sessionId)
+
 			// 保存更新后的上下文
-			saveErr := contextManager.SaveContext(sessionContext)
+			saveErr := contextManager.SaveAgentContext(targetAgentContext)
 			if saveErr != nil {
-				if logger != nil {
-					logger.Error("[MessagesRoute] Failed to save context after deleting message:", saveErr)
-				}
+				logger.Error("[MessagesRoute] Failed to save context after deleting message:", saveErr)
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
 					"error":   "Failed to save context",

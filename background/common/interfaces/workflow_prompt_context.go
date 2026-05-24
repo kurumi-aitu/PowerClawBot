@@ -96,6 +96,9 @@ type IAgentBuildMessageContext interface {
 
 	// FindToolResultMessage 查找工具调用结果消息
 	FindToolResultMessage(toolCallId string) *messages.BaseMessage
+
+	// DeleteMessage 根据消息ID删除消息
+	DeleteMessage(messageId string) error
 }
 
 // IUserWorkflowSessionContext 用户工作流会话上下文接口

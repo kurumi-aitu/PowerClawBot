@@ -80,7 +80,7 @@ interface ChatContextType {
   setSessionTitle: (title: string) => void;
   setCurrentMention: (mention: { type: 'agent' | 'group'; name: string } | null) => void;
   setSessionAgentGroups: (groups: string[]) => void;
-  deleteMessage: (messageId: string) => Promise<void>;
+  deleteMessage: (messageId: string, agentName: string) => Promise<void>;
 }
 
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
@@ -1208,15 +1208,15 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   // ------------------ 删除消息 ------------------
 
-  const deleteMessage = async (messageId: string) => {
+  const deleteMessage = async (messageId: string, agentName: string) => {
     if (!sessionId) {
       console.error('[Chat] 无法删除消息: 会话ID为空');
       throw new Error('会话ID为空');
     }
 
     try {
-      console.log('[Chat] 正在删除消息:', messageId);
-      const response = await messagesApi.deleteMessage(sessionId, messageId);
+      console.log('[Chat] 正在删除消息:', messageId, '智能体:', agentName);
+      const response = await messagesApi.deleteMessage(sessionId, messageId, agentName);
 
       if (response.success) {
         // 从本地状态中删除消息

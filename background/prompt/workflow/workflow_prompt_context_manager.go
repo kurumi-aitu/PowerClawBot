@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/firasdarwish/ore"
+
 )
 
 // WorkflowPromptContextManager 工作流上下文管理器，实现 IWorkflowPromptContextManager 接口
@@ -318,28 +319,12 @@ func (m *WorkflowPromptContextManager) SaveAgentContext(agentContext interfaces.
 		"startTime":    agentContext.GetStartTime(),
 		"workspaceDir": agentContext.GetWorkspaceDir(),
 		"tokensUsage":  agentContext.GetTokensUsage(),
-		"skillUsage":   agentContext.GetSkillUsage(),
+		"skillUsage":   *agentContext.GetSkillUsage(),
+		"toolUsage":    *agentContext.GetToolUsage(),
+		"skillName":    agentContext.GetSkill() == nil ? "" : agentContext.GetSkill().Name,
 	}
 
-	if agentContext.GetSkill() != nil {
-		agentData["skillName"] = agentContext.GetSkill().Name
-	}
 
-	if agentContext.GetToolUsage() != nil {
-		agentData["toolUsage"] = map[string]interface{}{
-			"totals":  agentContext.GetToolUsage().Totals,
-			"success": agentContext.GetToolUsage().Success,
-			"fail":    agentContext.GetToolUsage().Fail,
-		}
-	}
-
-	if agentContext.GetSkillUsage() != nil {
-		agentData["skillUsage"] = map[string]interface{}{
-			"totals":  agentContext.GetSkillUsage().Totals,
-			"success": agentContext.GetSkillUsage().Success,
-			"fail":    agentContext.GetSkillUsage().Fail,
-		}
-	}
 
 	data, _ := json.MarshalIndent(agentData, "", "  ")
 	return os.WriteFile(agentFile, data, 0644)

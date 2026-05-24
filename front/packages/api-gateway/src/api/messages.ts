@@ -57,8 +57,9 @@ export const messagesApi = {
      * 删除指定会话中的某条消息
      * @param sessionId 会话ID
      * @param messageId 消息ID
+     * @param agentName 消息所属智能体名称
      * @returns 删除结果
      */
-    deleteMessage: (sessionId: string, messageId: string) =>
-        getApiInstance().delete<any, ApiResponse<{ messageId: string }>>(`/messages/${sessionId}/${messageId}`)
+    deleteMessage: (sessionId: string, messageId: string, agentName: string) =>
+        getApiInstance().delete<any, ApiResponse<{ messageId: string }>>(`/messages/${sessionId}/${messageId}`, { params: { agentName } })
 };
