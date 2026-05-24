@@ -238,34 +238,12 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 
 				agentData["tokens"] = agentCtx.GetTokens()
-
-				if tokensUsage := agentCtx.GetTokensUsage(); tokensUsage != nil {
-					agentData["tokensUsage"] = map[string]interface{}{
-						"promptTokens":     tokensUsage.PromptTokens,
-						"completionTokens": tokensUsage.CompletionTokens,
-						"totalTokens":      tokensUsage.TotalTokens,
-						"cacheTokens":      tokensUsage.CacheTokens,
-					}
-				}
+				agentData["tokensUsage"] = agentCtx.GetTokensUsage()
 
 				agentData["startTime"] = agentCtx.GetStartTime()
 				agentData["messagesCount"] = len(agentCtx.GetMessages())
-
-				if toolUsage := agentCtx.GetToolUsage(); toolUsage != nil {
-					agentData["toolUsage"] = map[string]interface{}{
-						"totals":  toolUsage.Totals,
-						"success": toolUsage.Success,
-						"fail":    toolUsage.Fail,
-					}
-				}
-
-				if skillUsage := agentCtx.GetSkillUsage(); skillUsage != nil {
-					agentData["skillUsage"] = map[string]interface{}{
-						"totals":  skillUsage.Totals,
-						"success": skillUsage.Success,
-						"fail":    skillUsage.Fail,
-					}
-				}
+				agentData["toolUsage"] = agentCtx.GetToolUsage()
+				agentData["skillUsage"] = agentCtx.GetSkillUsage()
 
 				agentContextsData = append(agentContextsData, agentData)
 			}

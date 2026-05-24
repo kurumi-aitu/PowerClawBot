@@ -13,6 +13,7 @@ import (
 	"power-claw-bot/common/utils"
 	"strconv"
 	"sync"
+
 )
 
 const maxMemoryItems = 200
@@ -24,16 +25,16 @@ type AgentBuildMessageContext struct {
 	Messages             []messages.BaseMessage
 	Success              bool
 	Tokens               int
-	TokensUsage          *config.TokensUsage
+	TokensUsage          config.TokensUsage
 	StartTime            int64
 	EndTime              int64
-	UseModels            []interfaces.AgentUseModel
+	UseModels            []messages.AgentUseModel
 	WorkspaceDir         string
 	MessageChannel       interfaces.IMessageChannel
 	Skill                *messages.Skill
 	UserSessionContext   interfaces.IUserWorkflowSessionContext
-	ToolUsage            *interfaces.CallUsage
-	SkillUsage           *interfaces.CallUsage
+	ToolUsage            messages.CallUsage
+	SkillUsage           messages.CallUsage
 
 	logger       interfaces.ILogger
 	toolsManager interfaces.IToolsManager
@@ -48,13 +49,13 @@ func NewAgentBuildMessageContext() *AgentBuildMessageContext {
 	toolsManager := serverids.GetToolsManager()
 	config := serverids.GetPowerClawConfig()
 	agentManager := serverids.GetAgentManager()
-	toolUsage := interfaces.NewCallUsage()
-	skillUsage := interfaces.NewCallUsage()
+	toolUsage := messages.NewCallUsage()
+	skillUsage := messages.NewCallUsage()
 
 	return &AgentBuildMessageContext{
 		Messages:     make([]messages.BaseMessage, 0),
-		ToolUsage:    &toolUsage,
-		SkillUsage:   &skillUsage,
+		ToolUsage:    toolUsage,
+		SkillUsage:   skillUsage,
 		logger:       logger,
 		toolsManager: toolsManager,
 		config:       config,
@@ -142,12 +143,12 @@ func (c *AgentBuildMessageContext) CheckAssistantCallFunctionError() {
 }
 
 // GetToolUsage 获取工具调用统计情况
-func (c *AgentBuildMessageContext) GetToolUsage() *interfaces.CallUsage {
+func (c *AgentBuildMessageContext) GetToolUsage() messages.CallUsage {
 	return c.ToolUsage
 }
 
 // GetSkillUsage 获取技能调用统计情况
-func (c *AgentBuildMessageContext) GetSkillUsage() *interfaces.CallUsage {
+func (c *AgentBuildMessageContext) GetSkillUsage() messages.CallUsage {
 	return c.SkillUsage
 }
 
@@ -162,7 +163,7 @@ func (c *AgentBuildMessageContext) UpdateTokens(tokens int) {
 }
 
 // GetTokensUsage 获取 Token 使用统计
-func (c *AgentBuildMessageContext) GetTokensUsage() *config.TokensUsage {
+func (c *AgentBuildMessageContext) GetTokensUsage() config.TokensUsage {
 	return c.TokensUsage
 }
 
@@ -225,13 +226,43 @@ func (c *AgentBuildMessageContext) AppendTokensUsage(usage config.TokensUsage) {
 	c.messageMutex.Lock()
 	defer c.messageMutex.Unlock()
 
-	if c.TokensUsage == nil {
-		c.TokensUsage = &config.TokensUsage{}
-	}
 	c.TokensUsage.PromptTokens += usage.PromptTokens
 	c.TokensUsage.CompletionTokens += usage.CompletionTokens
 	c.TokensUsage.TotalTokens += usage.TotalTokens
 	c.TokensUsage.CacheTokens += usage.CacheTokens
+}
+
+// AppendToolUsage 追加工具调用统计情况
+func (c *AgentBuildMessageContext) AppendToolUsage(toolName string, success bool) {
+	c.messageMutex.Lock()
+	defer c.messageMutex.Unlock()
+
+	if success {
+		if value, ok := c.ToolUsage.Success[toolName]; ok {
+		// key存在，增加调用次数
+			c.ToolUsage.Success[toolName] = value + 1
+		} else {
+			// key不存在，初始化调用次数为1
+			c.ToolUsage.Success[toolName] = 1
+		}
+	} else {
+		if value, ok := c.ToolUsage.Fail[toolName]; ok {
+		// key存在，增加调用次数
+			c.ToolUsage.Fail[toolName] = value + 1
+		} else {
+			// key不存在，初始化调用次数为1
+			c.ToolUsage.Fail[toolName] = 1
+		}
+	}
+
+}
+
+// AppendSkillUsage 追加技能调用统计情况
+func (c *AgentBuildMessageContext) AppendSkillUsage(skillName string, success bool) {
+	c.messageMutex.Lock()
+	defer c.messageMutex.Unlock()
+
+	
 }
 
 // CallTool 调用工具

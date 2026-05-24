@@ -162,14 +162,14 @@ func (m *WorkflowPromptContextManager) loadContext(sessionId string) (interfaces
 			Tokens       int                    `json:"tokens"`
 			StartTime    int64                  `json:"startTime"`
 			WorkspaceDir string                 `json:"workspaceDir"`
-			SkillName    *string                `json:"skillName"`
-			TokensUsage  *config.TokensUsage    `json:"tokensUsage"`
-			ToolUsage    *struct {
+			SkillName    string                `json:"skillName"`
+			TokensUsage  config.TokensUsage    `json:"tokensUsage"`
+			ToolUsage    struct {
 				Totals  int            `json:"totals"`
 				Success map[string]int `json:"success"`
 				Fail    map[string]int `json:"fail"`
 			} `json:"toolUsage"`
-			SkillUsage *struct {
+			SkillUsage struct {
 				Totals  int            `json:"totals"`
 				Success map[string]int `json:"success"`
 				Fail    map[string]int `json:"fail"`
@@ -195,29 +195,13 @@ func (m *WorkflowPromptContextManager) loadContext(sessionId string) (interfaces
 		agentContext.StartTime = agentCtxData.StartTime
 		agentContext.WorkspaceDir = agentCtxData.WorkspaceDir
 		agentContext.TokensUsage = agentCtxData.TokensUsage
-
-		if agentCtxData.ToolUsage != nil {
-			toolUsage := interfaces.NewCallUsage()
-			toolUsage.Totals = agentCtxData.ToolUsage.Totals
-			toolUsage.Success = agentCtxData.ToolUsage.Success
-			toolUsage.Fail = agentCtxData.ToolUsage.Fail
-			agentContext.ToolUsage = &toolUsage
-		}
-
-		if agentCtxData.SkillUsage != nil {
-			skillUsage := interfaces.NewCallUsage()
-			skillUsage.Totals = agentCtxData.SkillUsage.Totals
-			skillUsage.Success = agentCtxData.SkillUsage.Success
-			skillUsage.Fail = agentCtxData.SkillUsage.Fail
-			agentContext.SkillUsage = &skillUsage
-		}
-
+		agentContext.ToolUsage = agentCtxData.ToolUsage
+		agentContext.SkillUsage = agentCtxData.SkillUsage
+		
 		// 如果有技能名称，加载技能
-		if agentCtxData.SkillName != nil && *agentCtxData.SkillName != "" {
-			skill, _ := m.skillManager.GetSkill(*agentCtxData.SkillName)
-			if skill != nil {
-				agentContext.Skill = skill
-			}
+		skill, _ := m.skillManager.GetSkill(agentCtxData.SkillName)
+		if skill != nil {
+			agentContext.Skill = skill
 		}
 
 		buildContext.AgentContexts = append(buildContext.AgentContexts, agentContext)
@@ -319,12 +303,14 @@ func (m *WorkflowPromptContextManager) SaveAgentContext(agentContext interfaces.
 		"startTime":    agentContext.GetStartTime(),
 		"workspaceDir": agentContext.GetWorkspaceDir(),
 		"tokensUsage":  agentContext.GetTokensUsage(),
-		"skillUsage":   *agentContext.GetSkillUsage(),
-		"toolUsage":    *agentContext.GetToolUsage(),
-		"skillName":    agentContext.GetSkill() == nil ? "" : agentContext.GetSkill().Name,
+		"skillUsage":   agentContext.GetSkillUsage(),
+		"toolUsage":    agentContext.GetToolUsage(),
+		"skillName":    "",
 	}
 
-
+	if agentContext.GetSkill() != nil {
+		agentData["skillName"] = agentContext.GetSkill().Name
+	}
 
 	data, _ := json.MarshalIndent(agentData, "", "  ")
 	return os.WriteFile(agentFile, data, 0644)
@@ -377,7 +363,7 @@ func (m *WorkflowPromptContextManager) GetUserLatestSession(username string) (*s
 }
 
 // GetUserHistorySessions 获取用户的会话历史记录
-func (m *WorkflowPromptContextManager) GetUserHistorySessions(username string) ([]interfaces.WorkflowContextHistoryHeader, error) {
+func (m *WorkflowPromptContextManager) GetUserHistorySessions(username string) ([]messages.WorkflowContextHistoryHeader, error) {
 	if m.logger != nil {
 		m.logger.Debug(fmt.Sprintf("[WorkflowPromptContextManager] 获取用户会话历史: %s", username))
 	}
@@ -393,7 +379,7 @@ func (m *WorkflowPromptContextManager) GetUserHistorySessions(username string) (
 		return nil, err
 	}
 
-	var historySessions []interfaces.WorkflowContextHistoryHeader
+	var historySessions []messages.WorkflowContextHistoryHeader
 
 	re := regexp.MustCompile(`^(.+?)(\d+)$`)
 
@@ -441,7 +427,7 @@ func (m *WorkflowPromptContextManager) GetUserHistorySessions(username string) (
 		}
 
 		if sessionUsername == username {
-			historySessions = append(historySessions, interfaces.WorkflowContextHistoryHeader{
+			historySessions = append(historySessions, messages.WorkflowContextHistoryHeader{
 				SessionId: sessionId,
 				Username:  sessionUsername,
 				Timestamp: timestamp,

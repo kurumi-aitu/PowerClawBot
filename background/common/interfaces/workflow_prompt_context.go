@@ -26,10 +26,10 @@ type IAgentBuildMessageContext interface {
 	CheckAssistantCallFunctionError()
 
 	// GetToolUsage 获取工具调用统计情况
-	GetToolUsage() *CallUsage
+	GetToolUsage() messages.CallUsage
 
 	// GetSkillUsage 获取技能调用统计情况
-	GetSkillUsage() *CallUsage
+	GetSkillUsage() messages.CallUsage
 
 	// GetTokens 获取令牌数
 	GetTokens() int
@@ -38,7 +38,7 @@ type IAgentBuildMessageContext interface {
 	UpdateTokens(tokens int)
 
 	// GetTokensUsage 获取 Token 使用统计
-	GetTokensUsage() *config.TokensUsage
+	GetTokensUsage() config.TokensUsage
 
 	// GetStartTime 获取开始时间
 	GetStartTime() int64
@@ -93,6 +93,12 @@ type IAgentBuildMessageContext interface {
 
 	// AppendTokensUsage 追加令牌使用情况
 	AppendTokensUsage(usage config.TokensUsage)
+
+	// AppendToolUsage 追加工具调用统计情况
+	AppendToolUsage(toolName string, success bool)
+
+	// AppendSkillUsage 追加技能调用统计情况
+	AppendSkillUsage(skillName string, success bool)
 
 	// FindToolResultMessage 查找工具调用结果消息
 	FindToolResultMessage(toolCallId string) *messages.BaseMessage
@@ -188,5 +194,5 @@ type IWorkflowPromptContextManager interface {
 	GetUserLatestSession(username string) (*string, error)
 
 	// GetUserHistorySessions 获取用户的会话历史记录
-	GetUserHistorySessions(username string) ([]WorkflowContextHistoryHeader, error)
+	GetUserHistorySessions(username string) ([]messages.WorkflowContextHistoryHeader, error)
 }

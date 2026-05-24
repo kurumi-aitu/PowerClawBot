@@ -364,9 +364,8 @@ func (r *Runner) callFunction(stacks *[]messages.IWorkflowStack, agentContext in
 	toolResult, err := agentContext.CallTool(stacks, toolCall.Name, toolCall.Id, args)
 	if err != nil {
 		// 工具调用失败
-		if agentContext.GetToolUsage() != nil {
-			agentContext.GetToolUsage().AddFail(toolCall.Name)
-		}
+		agentContext.AppendToolUsage(toolCall.Name, false)
+		
 		errorMessage := err.Error()
 		r.logger.Error(fmt.Sprintf("[Runner] 工具 %s 执行失败: %s", toolCall.Name, errorMessage), err)
 
@@ -385,9 +384,8 @@ func (r *Runner) callFunction(stacks *[]messages.IWorkflowStack, agentContext in
 	}
 
 	// 工具调用成功
-	if agentContext.GetToolUsage() != nil {
-		agentContext.GetToolUsage().AddSuccess(toolCall.Name)
-	}
+	agentContext.AppendToolUsage(toolCall.Name, true)
+
 	r.logger.Debug(fmt.Sprintf("[Runner] 工具调用成功，结果: %s", utils.TruncateText(toolResult, 100)))
 
 	// 推送"成功"事件

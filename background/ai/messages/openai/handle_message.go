@@ -120,7 +120,7 @@ func BuildTools(context interfaces.IAgentBuildMessageContext, toolsManager inter
 		}
 
 		// 处理参数
-		if params, ok := tool.Params.([]interfaces.IParamInfo); ok {
+		if params, ok := tool.Params.([]messages.IParamInfo); ok {
 			properties := make(map[string]interface{})
 			required := make([]string, 0)
 			for _, param := range params {

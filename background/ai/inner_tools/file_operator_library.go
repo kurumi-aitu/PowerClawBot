@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"power-claw-bot/common/interfaces"
+	"power-claw-bot/common/messages"
 )
 
 // resolvePath 路径处理通用函数
@@ -29,7 +30,7 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 	tools = append(tools, makeTool(
 		"createFile",
 		"创建文件，如果存在则覆盖，可以指定初始内容和编码",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "filePath", Type: "string", Description: "文件路径", Required: true},
 			{Name: "content", Type: "string", Description: "文件初始内容", Required: false, Default: ""},
 			{Name: "encoding", Type: "string", Description: "文件编码", Required: false, Default: "utf-8", Enum: []string{"utf-8", "ascii", "base64", "latin1"}},
@@ -56,7 +57,7 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 	tools = append(tools, makeTool(
 		"createDirectory",
 		"创建目录，支持递归创建父目录",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "dirPath", Type: "string", Description: "目录路径", Required: true},
 		}, nil,
 	))
@@ -76,7 +77,7 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 	tools = append(tools, makeTool(
 		"deleteFile",
 		"删除指定的文件",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "filePath", Type: "string", Description: "文件路径", Required: true},
 		}, nil,
 	))
@@ -96,7 +97,7 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 	tools = append(tools, makeTool(
 		"deleteDirectory",
 		"删除指定的目录及其所有内容",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "dirPath", Type: "string", Description: "目录路径", Required: true},
 		}, nil,
 	))
@@ -116,7 +117,7 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 	tools = append(tools, makeTool(
 		"pathExists",
 		"判断指定的文件或目录路径是否存在",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "targetPath", Type: "string", Description: "目标路径", Required: true},
 		}, nil,
 	))
@@ -135,7 +136,7 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 	tools = append(tools, makeTool(
 		"writeFile",
 		"写入内容到文件，可以指定编码",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "filePath", Type: "string", Description: "文件路径", Required: true},
 			{Name: "content", Type: "string", Description: "要写入的内容", Required: true},
 			{Name: "encoding", Type: "string", Description: "文件编码", Required: false, Default: "utf-8", Enum: []string{"utf-8", "ascii", "base64", "latin1"}},
@@ -161,7 +162,7 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 	tools = append(tools, makeTool(
 		"moveFile",
 		"将文件从路径A移动到路径B",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "sourcePath", Type: "string", Description: "源文件路径", Required: true},
 			{Name: "targetPath", Type: "string", Description: "目标文件路径", Required: true},
 		}, nil,
@@ -189,7 +190,7 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 	tools = append(tools, makeTool(
 		"copyFile",
 		"将文件从路径A复制到路径B",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "sourcePath", Type: "string", Description: "源文件路径", Required: true},
 			{Name: "targetPath", Type: "string", Description: "目标文件路径", Required: true},
 		}, nil,
@@ -221,7 +222,7 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 	tools = append(tools, makeTool(
 		"readFile",
 		"读取文件内容，可以指定编码",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "filePath", Type: "string", Description: "文件路径", Required: true},
 			{Name: "encoding", Type: "string", Description: "文件编码", Required: false, Default: "utf-8", Enum: []string{"utf-8", "ascii", "base64", "latin1"}},
 		}, nil,
@@ -243,7 +244,7 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 	tools = append(tools, makeTool(
 		"lsDir",
 		"列出目录下的所有文件和子目录",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "dirPath", Type: "string", Description: "目录路径", Required: true},
 		}, nil,
 	))

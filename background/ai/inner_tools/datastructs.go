@@ -3,6 +3,7 @@ package inner_tools
 import (
 	"fmt"
 	"power-claw-bot/common/interfaces"
+	"power-claw-bot/common/messages"
 )
 
 // ToolHandler 工具处理函数类型
@@ -63,7 +64,7 @@ func (l *SimpleToolsLibrary) Call(context *interfaces.ToolCallContext, args map[
 }
 
 // makeTool 创建工具实例
-func makeTool(name string, describe string, params []interfaces.IParamInfo, library interfaces.IToolsLibrary) interfaces.ITools {
+func makeTool(name string, describe string, params []messages.IParamInfo, library interfaces.IToolsLibrary) interfaces.ITools {
 	return interfaces.ITools{
 		Name:        name,
 		Describe:    describe,

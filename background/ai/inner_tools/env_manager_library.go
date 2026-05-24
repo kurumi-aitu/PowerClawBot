@@ -3,6 +3,7 @@ package inner_tools
 import (
 	"fmt"
 	"power-claw-bot/common/interfaces"
+	"power-claw-bot/common/messages"
 	"runtime"
 )
 
@@ -29,7 +30,7 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 	tools = append(tools, makeTool(
 		"runBashCommand",
 		fmt.Sprintf("在系统默认Shell中运行命令。当前平台: %s，支持标准Shell语法和管道操作, 需要进入某个目录操作需要设置`cwd`参数, pip需要改成 uv pip 安装", platformDesc),
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "command", Type: "string", Description: "要执行的Shell命令", Required: true},
 			{Name: "cwd", Type: "string", Description: "设置运行目录", Required: false},
 			{Name: "appendPythonVersionToEnv", Type: "string", Description: "在bash环境中添加指定python的环境，默认使用默认python版本", Required: false},
@@ -72,7 +73,7 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 	tools = append(tools, makeTool(
 		"listInstalledPythonVersions",
 		"列出所有已安装的Python版本",
-		[]interfaces.IParamInfo{}, nil,
+		[]messages.IParamInfo{}, nil,
 	))
 	handlers["listInstalledPythonVersions"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 		versions, err := envManager.ListInstalledPythonVersions()
@@ -80,10 +81,10 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 			return nil, err
 		}
 		return map[string]interface{}{
-			"success": true,
+			"success":  true,
 			"versions": versions,
-			"count":   len(versions),
-			"message": fmt.Sprintf("找到 %d 个已安装的Python版本", len(versions)),
+			"count":    len(versions),
+			"message":  fmt.Sprintf("找到 %d 个已安装的Python版本", len(versions)),
 		}, nil
 	}
 
@@ -91,7 +92,7 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 	tools = append(tools, makeTool(
 		"listInstalledNodeVersions",
 		"列出所有已安装的Node.js版本",
-		[]interfaces.IParamInfo{}, nil,
+		[]messages.IParamInfo{}, nil,
 	))
 	handlers["listInstalledNodeVersions"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 		versions, err := envManager.ListInstalledNodeVersions()
@@ -99,10 +100,10 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 			return nil, err
 		}
 		return map[string]interface{}{
-			"success": true,
+			"success":  true,
 			"versions": versions,
-			"count":   len(versions),
-			"message": fmt.Sprintf("找到 %d 个已安装的Node.js版本", len(versions)),
+			"count":    len(versions),
+			"message":  fmt.Sprintf("找到 %d 个已安装的Node.js版本", len(versions)),
 		}, nil
 	}
 

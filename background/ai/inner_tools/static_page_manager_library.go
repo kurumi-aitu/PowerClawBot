@@ -3,6 +3,7 @@ package inner_tools
 import (
 	"fmt"
 	"power-claw-bot/common/interfaces"
+	"power-claw-bot/common/messages"
 	"strings"
 )
 
@@ -15,7 +16,7 @@ func NewStaticPageManagerLibrary(pageRouterManager interfaces.IPageRouterManager
 	tools = append(tools, makeTool(
 		"addStaticPage",
 		"添加或更新一个静态页面路由，页面内容会从指定目录提供",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "pageId", Type: "string", Description: "页面唯一标识（如 xieyx1231231231231）", Required: true},
 			{Name: "dir", Type: "string", Description: "静态文件所在的绝对路径目录", Required: true},
 			{Name: "name", Type: "string", Description: "页面名称/标题", Required: true},
@@ -51,7 +52,7 @@ func NewStaticPageManagerLibrary(pageRouterManager interfaces.IPageRouterManager
 		}
 
 		pageConfig, err := pageRouterManager.SetPage(pageId, interfaces.ICustomPageConfig{
-			Name: name,
+			Name:  name,
 			Title: title,
 			Dir:   dir,
 		})
@@ -70,7 +71,7 @@ func NewStaticPageManagerLibrary(pageRouterManager interfaces.IPageRouterManager
 	tools = append(tools, makeTool(
 		"removeStaticPage",
 		"移除一个静态页面路由",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "pageId", Type: "string", Description: "要移除的页面唯一标识", Required: true},
 		}, nil,
 	))
@@ -104,7 +105,7 @@ func NewStaticPageManagerLibrary(pageRouterManager interfaces.IPageRouterManager
 	tools = append(tools, makeTool(
 		"listStaticPages",
 		"列出所有已配置的静态页面",
-		[]interfaces.IParamInfo{}, nil,
+		[]messages.IParamInfo{}, nil,
 	))
 	handlers["listStaticPages"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 		pages := pageRouterManager.GetPages()
@@ -130,7 +131,7 @@ func NewStaticPageManagerLibrary(pageRouterManager interfaces.IPageRouterManager
 	tools = append(tools, makeTool(
 		"reloadStaticPages",
 		"重新加载静态页面配置文件（从 index.json 刷新到内存）",
-		[]interfaces.IParamInfo{}, nil,
+		[]messages.IParamInfo{}, nil,
 	))
 	handlers["reloadStaticPages"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 		if err := pageRouterManager.ReloadPages(); err != nil {

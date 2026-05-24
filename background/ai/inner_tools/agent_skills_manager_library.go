@@ -11,6 +11,7 @@ import (
 	"power-claw-bot/common/utils"
 	"regexp"
 	"strings"
+
 )
 
 // AgentAndSkillsManagerLibrary 智能体和技能管理工具库
@@ -123,42 +124,42 @@ func (l *AgentAndSkillsManagerLibrary) getHandlers() map[string]ToolHandler {
 
 // initSpecialTools 初始化特殊工具
 func (l *AgentAndSkillsManagerLibrary) initSpecialTools() {
-	l.RunAgent = makeTool("runAgent", "根据智能体名称运行智能体代理，指定一个智能体代理来完成指定任务，返回智能体的回复", []interfaces.IParamInfo{
+	l.RunAgent = makeTool("runAgent", "根据智能体名称运行智能体代理，指定一个智能体代理来完成指定任务，返回智能体的回复", []messages.IParamInfo{
 		{Name: "agentName", Type: "string", Description: "要运行的智能体名称", Required: true},
 		{Name: "message", Type: "string", Description: "需要智能体执行的任务描述，要包含任务的所有必要信息", Required: true},
 	}, l)
-	l.LoadSkill = makeTool("loadSkill", "根据技能名称加载技能到当前上下文，使技能可用", []interfaces.IParamInfo{
+	l.LoadSkill = makeTool("loadSkill", "根据技能名称加载技能到当前上下文，使技能可用", []messages.IParamInfo{
 		{Name: "skillName", Type: "string", Description: "要加载的技能名称", Required: true},
 	}, l)
-	l.UnloadSkill = makeTool("unloadSkill", "卸载当前上下文中的技能，使技能不可用", []interfaces.IParamInfo{}, l)
-	l.LoadSkillResource = makeTool("loadSkillResource", "加载当前技能的资源文件内容", []interfaces.IParamInfo{
+	l.UnloadSkill = makeTool("unloadSkill", "卸载当前上下文中的技能，使技能不可用", []messages.IParamInfo{}, l)
+	l.LoadSkillResource = makeTool("loadSkillResource", "加载当前技能的资源文件内容", []messages.IParamInfo{
 		{Name: "resourcePath", Type: "string", Description: "资源文件的相对路径", Required: true},
 	}, l)
-	l.LoadSkillScript = makeTool("loadSkillScript", "获取当前技能的脚本绝对路径", []interfaces.IParamInfo{
+	l.LoadSkillScript = makeTool("loadSkillScript", "获取当前技能的脚本绝对路径", []messages.IParamInfo{
 		{Name: "scriptPath", Type: "string", Description: "脚本文件的相对路径", Required: true},
 	}, l)
-	l.LoadAgentKnowledge = makeTool("loadAgentKnowledge", "根据查询内容加载当前智能体可访问的知识库内容", []interfaces.IParamInfo{
+	l.LoadAgentKnowledge = makeTool("loadAgentKnowledge", "根据查询内容加载当前智能体可访问的知识库内容", []messages.IParamInfo{
 		{Name: "query", Type: "string", Description: "需要查询的内容，这个参数必须简洁明了包含关键内容的意图和关键词", Required: true},
 		{Name: "knowledgeIds", Type: "array", Description: "要查询的知识库ID列表", Required: false},
 	}, l)
-	l.SaveUserPreferenceMemory = makeTool("saveUserPreferenceMemory", "保存用户偏好相关内容", []interfaces.IParamInfo{
+	l.SaveUserPreferenceMemory = makeTool("saveUserPreferenceMemory", "保存用户偏好相关内容", []messages.IParamInfo{
 		{Name: "content", Type: "array", Description: "要记忆的内容", Required: true},
 		{Name: "islike", Type: "boolean", Description: "是否喜欢", Required: true},
 		{Name: "reason", Type: "string", Description: "记忆原因", Required: true},
 	}, l)
-	l.SaveNoteBook = makeTool("saveNoteBook", "保存符合当前智能体人设的需要记忆的内容到临时笔记", []interfaces.IParamInfo{
+	l.SaveNoteBook = makeTool("saveNoteBook", "保存符合当前智能体人设的需要记忆的内容到临时笔记", []messages.IParamInfo{
 		{Name: "index", Type: "number", Description: "记忆索引", Required: true},
 		{Name: "title", Type: "string", Description: "记忆标题", Required: true},
 		{Name: "content", Type: "string", Description: "要记忆的内容", Required: true},
 	}, l)
-	l.ReadNoteBook = makeTool("readNoteBook", "读取临时笔记内容", []interfaces.IParamInfo{
+	l.ReadNoteBook = makeTool("readNoteBook", "读取临时笔记内容", []messages.IParamInfo{
 		{Name: "indexes", Type: "array", Description: "要读取的笔记序号列表", Required: true},
 	}, l)
-	l.ReadNodeBookIndexContent = makeTool("readNodeBookIndexContent", "读取当前智能体临时笔记索引内容", []interfaces.IParamInfo{}, l)
-	l.ReadFactMemory = makeTool("readFactMemory", "查询用户长期实事记忆", []interfaces.IParamInfo{
+	l.ReadNodeBookIndexContent = makeTool("readNodeBookIndexContent", "读取当前智能体临时笔记索引内容", []messages.IParamInfo{}, l)
+	l.ReadFactMemory = makeTool("readFactMemory", "查询用户长期实事记忆", []messages.IParamInfo{
 		{Name: "query", Type: "string", Description: "查询用户长期记忆的相关内容,查询的问题", Required: true},
 	}, l)
-	l.SaveFactMemory = makeTool("saveFactMemory", "保存用户长期实事记忆", []interfaces.IParamInfo{
+	l.SaveFactMemory = makeTool("saveFactMemory", "保存用户长期实事记忆", []messages.IParamInfo{
 		{Name: "name", Type: "string", Description: "记忆名称", Required: true},
 		{Name: "describe", Type: "string", Description: "记忆描述", Required: true},
 		{Name: "fact", Type: "string", Description: "记忆内容", Required: true},
@@ -180,17 +181,17 @@ func (l *AgentAndSkillsManagerLibrary) initTools() {
 		l.ReadNodeBookIndexContent,
 		l.ReadFactMemory,
 		l.SaveFactMemory,
-		makeTool("askUserQuestion", "询问用户一些问题，等待用户根据问题提供反馈", []interfaces.IParamInfo{
+		makeTool("askUserQuestion", "询问用户一些问题，等待用户根据问题提供反馈", []messages.IParamInfo{
 			{Name: "question", Type: "string", Description: "要询问用户的问题", Required: true},
 			{Name: "items", Type: "array", Description: "提供给用户选择的方案/选项列表，或者给用户提供信息列表", Required: false},
 		}, l),
-		makeTool("createSkill", "创建一个新的技能(Skill)，需要提供技能名称、描述和提示词等必要信息", []interfaces.IParamInfo{
+		makeTool("createSkill", "创建一个新的技能(Skill)，需要提供技能名称、描述和提示词等必要信息", []messages.IParamInfo{
 			{Name: "name", Type: "string", Description: "技能名称，唯一标识符,只能包含中文、字母、数字、下划线和横线", Required: true},
 			{Name: "describe", Type: "string", Description: "技能描述，说明技能的用途", Required: true},
 			{Name: "prompt", Type: "string", Description: "技能提示词，定义技能的行为和能力", Required: true},
 			{Name: "isEnabled", Type: "boolean", Description: "是否启用该技能，默认true", Required: false},
 		}, l),
-		makeTool("createAgent", "创建一个新的智能体(Agent)，需要提供智能体名称、描述和系统提示词等必要信息", []interfaces.IParamInfo{
+		makeTool("createAgent", "创建一个新的智能体(Agent)，需要提供智能体名称、描述和系统提示词等必要信息", []messages.IParamInfo{
 			{Name: "name", Type: "string", Description: "智能体名称，唯一标识符,只能包含中文、字母、数字、下划线和横线", Required: true},
 			{Name: "describe", Type: "string", Description: "智能体描述，说明智能体的用途", Required: true},
 			{Name: "systemPrompt", Type: "string", Description: "系统提示词，定义智能体的角色和行为", Required: true},
@@ -203,14 +204,14 @@ func (l *AgentAndSkillsManagerLibrary) initTools() {
 			{Name: "knowledgeIds", Type: "array", Description: "智能体可访问的知识库ID列表", Required: false},
 			{Name: "isEnabled", Type: "boolean", Description: "是否启用该智能体，默认true", Required: false},
 		}, l),
-		makeTool("listAvailableTools", "查看当前系统中所有可用的工具，返回工具名称和描述的列表", []interfaces.IParamInfo{}, l),
-		makeTool("listAvailableSkills", "查看当前系统中所有可用的技能，返回技能名称和描述的列表", []interfaces.IParamInfo{}, l),
-		makeTool("listAvailableKnowledges", "查看当前系统中所有可用的知识库，返回知识库的描述和标签列表", []interfaces.IParamInfo{}, l),
-		makeTool("listAvailableAgents", "查看当前系统中所有可用的智能体，返回智能体名称和描述的列表", []interfaces.IParamInfo{}, l),
-		makeTool("getAgentInfo", "获取智能体的详细信息", []interfaces.IParamInfo{
+		makeTool("listAvailableTools", "查看当前系统中所有可用的工具，返回工具名称和描述的列表", []messages.IParamInfo{}, l),
+		makeTool("listAvailableSkills", "查看当前系统中所有可用的技能，返回技能名称和描述的列表", []messages.IParamInfo{}, l),
+		makeTool("listAvailableKnowledges", "查看当前系统中所有可用的知识库，返回知识库的描述和标签列表", []messages.IParamInfo{}, l),
+		makeTool("listAvailableAgents", "查看当前系统中所有可用的智能体，返回智能体名称和描述的列表", []messages.IParamInfo{}, l),
+		makeTool("getAgentInfo", "获取智能体的详细信息", []messages.IParamInfo{
 			{Name: "name", Type: "string", Description: "要获取的智能体名称", Required: true},
 		}, l),
-		makeTool("modifyAgent", "修改智能体的信息，根据name获取智能体并修改其他字段", []interfaces.IParamInfo{
+		makeTool("modifyAgent", "修改智能体的信息，根据name获取智能体并修改其他字段", []messages.IParamInfo{
 			{Name: "name", Type: "string", Description: "要修改的智能体名称", Required: true},
 			{Name: "describe", Type: "string", Description: "智能体描述", Required: true},
 			{Name: "systemPrompt", Type: "string", Description: "系统提示词", Required: true},
@@ -222,17 +223,17 @@ func (l *AgentAndSkillsManagerLibrary) initTools() {
 			{Name: "allowAllSkills", Type: "boolean", Description: "是否允许调用所有技能", Required: false},
 			{Name: "knowledgeIds", Type: "array", Description: "智能体可访问的知识库ID列表", Required: false},
 		}, l),
-		makeTool("modifySkill", "修改技能的信息，根据name获取技能并修改其他字段", []interfaces.IParamInfo{
+		makeTool("modifySkill", "修改技能的信息，根据name获取技能并修改其他字段", []messages.IParamInfo{
 			{Name: "name", Type: "string", Description: "要修改的技能名称", Required: true},
 			{Name: "describe", Type: "string", Description: "技能描述", Required: false},
 			{Name: "prompt", Type: "string", Description: "技能提示词", Required: false},
 		}, l),
-		makeTool("addSkillScript", "给指定技能添加脚本文件，会保存在技能的 scripts 目录下", []interfaces.IParamInfo{
+		makeTool("addSkillScript", "给指定技能添加脚本文件，会保存在技能的 scripts 目录下", []messages.IParamInfo{
 			{Name: "skillName", Type: "string", Description: "技能名称", Required: true},
 			{Name: "fileName", Type: "string", Description: "脚本文件名（如 test.js, utils.ts, test.py 等）", Required: true},
 			{Name: "content", Type: "string", Description: "脚本文件内容", Required: true},
 		}, l),
-		makeTool("addSkillResource", "给指定技能添加资源文件，会保存在技能的 resources 目录下", []interfaces.IParamInfo{
+		makeTool("addSkillResource", "给指定技能添加资源文件，会保存在技能的 resources 目录下", []messages.IParamInfo{
 			{Name: "skillName", Type: "string", Description: "技能名称", Required: true},
 			{Name: "fileName", Type: "string", Description: "资源文件名（如 data.json, template.txt 等）", Required: true},
 			{Name: "content", Type: "string", Description: "资源文件内容", Required: true},
@@ -280,14 +281,10 @@ func (l *AgentAndSkillsManagerLibrary) handleLoadSkill(ctx *interfaces.ToolCallC
 	}
 	skill, err := l.skillManager.GetSkill(skillName)
 	if err != nil || skill == nil {
-		if ctx.Context.GetSkillUsage() != nil {
-			ctx.Context.GetSkillUsage().AddFail(skillName)
-		}
+		ctx.Context.AppendSkillUsage(skillName, false)
 		return nil, fmt.Errorf("技能不存在: %s", skillName)
 	}
-	if ctx.Context.GetSkillUsage() != nil {
-		ctx.Context.GetSkillUsage().AddSuccess(skillName)
-	}
+	ctx.Context.AppendSkillUsage(skillName, true)
 	ctx.Context.SetSkill(skill)
 	return map[string]interface{}{"success": true, "message": fmt.Sprintf("技能加载成功: %s", skillName)}, nil
 }

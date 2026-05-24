@@ -3,6 +3,7 @@ package inner_tools
 import (
 	"fmt"
 	"power-claw-bot/common/interfaces"
+	"power-claw-bot/common/messages"
 	"strings"
 	"time"
 
@@ -19,7 +20,7 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 	tools = append(tools, makeTool(
 		"createCronTask",
 		"创建一个定时任务，支持周期性任务和单次任务。使用 cron 表达式指定执行时间。",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "name", Type: "string", Description: "任务名称", Required: true},
 			{Name: "content", Type: "string", Description: "任务内容，即要发送给智能体的消息", Required: true},
 			{Name: "cron", Type: "string", Description: "cron 表达式，格式：分 时 日 月 周。例如：'0 9 * * *' 表示每天早上9点", Required: true},
@@ -95,7 +96,7 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 	tools = append(tools, makeTool(
 		"listCronTasks",
 		"查询当前用户的所有定时任务列表",
-		[]interfaces.IParamInfo{}, nil,
+		[]messages.IParamInfo{}, nil,
 	))
 	handlers["listCronTasks"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 		username := context.Context.GetUserSessionContext().GetUsername()
@@ -131,7 +132,7 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 	tools = append(tools, makeTool(
 		"getCronTask",
 		"根据任务名称查询单个任务的详细信息",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "taskName", Type: "string", Description: "任务名称", Required: true},
 		}, nil,
 	))
@@ -167,7 +168,7 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 	tools = append(tools, makeTool(
 		"updateCronTask",
 		"更新现有任务的信息，可以修改名称、描述、内容、cron表达式、启用状态等",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "queryTaskName", Type: "string", Description: "要更新的任务名称", Required: true},
 			{Name: "name", Type: "string", Description: "任务名称", Required: false},
 			{Name: "describe", Type: "string", Description: "任务描述", Required: false},
@@ -221,7 +222,7 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 	tools = append(tools, makeTool(
 		"deleteCronTask",
 		"删除指定的定时任务",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "queryTaskName", Type: "string", Description: "任务名称", Required: true},
 		}, nil,
 	))
@@ -255,7 +256,7 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 	tools = append(tools, makeTool(
 		"toggleCronTask",
 		"启用或禁用指定的定时任务",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "queryTaskName", Type: "string", Description: "任务名称", Required: true},
 			{Name: "enabled", Type: "boolean", Description: "true 为启用，false 为禁用", Required: true},
 		}, nil,
@@ -302,7 +303,7 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 	tools = append(tools, makeTool(
 		"searchCronTasks",
 		"根据关键词搜索定时任务，支持精确匹配和模糊匹配",
-		[]interfaces.IParamInfo{
+		[]messages.IParamInfo{
 			{Name: "keyword", Type: "string", Description: "搜索关键词（任务名称或描述）", Required: true},
 			{Name: "exact", Type: "boolean", Description: "是否精确匹配，true 为精确匹配，false 为模糊匹配", Required: false, Default: false},
 		}, nil,
