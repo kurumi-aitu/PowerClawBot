@@ -10,8 +10,7 @@ import (
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
-	"power-claw-bot/common/utils"
-	"strconv"
+"strconv"
 	"sync"
 
 )
@@ -91,7 +90,7 @@ func (c *AgentBuildMessageContext) CheckAssistantCallFunctionError() {
 	// 第一步：删除没有对应工具调用的 ToolResult 消息
 	// 从 ToolResult 往上找最近的 Assistant 消息，检查 callId 是否匹配 ToolCalls 中的 id
 	var filteredMessages []messages.BaseMessage
-	for i, msg := range c.Messages {
+	for _, msg := range c.Messages {
 		if msg.Role == enums.MessageRoleAssistant && msg.Content == "" && len(msg.ToolCalls) == 0 {
 			continue
 		}
@@ -101,12 +100,39 @@ func (c *AgentBuildMessageContext) CheckAssistantCallFunctionError() {
 			continue
 		}
 
-		// 往上查找最近的 Assistant 消息
-		matched := false
-
-		if matched {
-			filteredMessages = append(filteredMessages, msg)
+		// 构建 ToolResults 中存在的 CallId 集合
+		existingCallIds := make(map[string]struct{})
+		for _, tr := range msg.ToolResults {
+			existingCallIds[tr.CallId] = struct{}{}
 		}
+
+		// 过滤 ToolCalls：删除在 ToolResults 中没有对应 CallId 的项
+		var validToolCalls []messages.CallFunction
+		validCallIds := make(map[string]struct{})
+		for _, tc := range msg.ToolCalls {
+			if _, ok := existingCallIds[tc.Id]; ok {
+				validToolCalls = append(validToolCalls, tc)
+				validCallIds[tc.Id] = struct{}{}
+			}
+		}
+
+		// 过滤 ToolResults：删除在 ToolCalls 中没有对应项的结果
+		var validToolResults []messages.ToolResultMessage
+		for _, tr := range msg.ToolResults {
+			if _, ok := validCallIds[tr.CallId]; ok {
+				validToolResults = append(validToolResults, tr)
+			}
+		}
+
+		msg.ToolCalls = validToolCalls
+		msg.ToolResults = validToolResults
+
+		// 如果过滤后 ToolCalls 和内容都为空则跳过该消息
+		if len(msg.ToolCalls) == 0 && msg.Content == "" {
+			continue
+		}
+
+		filteredMessages = append(filteredMessages, msg)
 	}
 	c.Messages = filteredMessages
 }
@@ -517,32 +543,12 @@ func (c *AgentBuildMessageContext) DeleteMessage(messageId string) error {
 		return fmt.Errorf("消息不存在: %s", messageId)
 	}
 
-	target := c.Messages[targetIdx]
-
-	// 若是 Assistant 消息且包含函数调用，收集所有需要删除的 ToolCallId
-	toolCallIds := make(map[string]struct{})
-	if target.Role == enums.MessageRoleAssistant && len(target.ToolCalls) > 0 {
-		for _, tc := range target.ToolCalls {
-			toolCallIds[tc.Id] = struct{}{}
-		}
-	}
-
-	// 构建新的消息列表，跳过目标消息、其前置 Timer 消息以及对应的 ToolResult 消息
+	// 构建新的消息列表，跳过目标消息
 	result := make([]messages.BaseMessage, 0, len(c.Messages))
 	for i, msg := range c.Messages {
 		// 跳过目标消息
 		if i == targetIdx {
 			continue
-		}
-		// 跳过目标消息前一条的 Timer 消息
-		if i == targetIdx-1 && msg.Role == enums.MessageRoleTimer {
-			continue
-		}
-		// 跳过目标消息之后、CallId 匹配的 ToolResult 消息
-		if i > targetIdx && msg.Role == enums.MessageRoleToolResult {
-			if _, ok := toolCallIds[msg.CallId]; ok {
-				continue
-			}
 		}
 		result = append(result, msg)
 	}

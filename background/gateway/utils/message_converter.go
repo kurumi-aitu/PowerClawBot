@@ -91,10 +91,6 @@ func mergeConsecutiveAssistantMessages(
 	for ; j < len(contextMessages); j++ {
 		nextMsg := contextMessages[j]
 
-		if nextMsg.Role == enums.MessageRoleToolResult || nextMsg.Role == enums.MessageRoleError {
-			continue
-		}
-
 		// 如果后续消息有 content，停止合并（新的一轮对话）
 		if nextMsg.Role != enums.MessageRoleAssistant || nextMsg.Content != "" {
 			break
@@ -158,9 +154,6 @@ func ConvertMessagesToHistory(
 				i = newIndex
 				allMessages = append(allMessages, historyMsg)
 
-			case enums.MessageRoleToolResult:
-				// tool_result 消息已合并到 assistant 消息中，跳过
-				continue
 
 			case enums.MessageRoleAskAgent:
 				allMessages = append(allMessages, data.HistoryMessage{
