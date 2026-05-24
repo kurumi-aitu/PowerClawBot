@@ -529,23 +529,56 @@ func (c *AgentBuildMessageContext) FindToolResultMessage(toolCallId string) *mes
 }
 
 // DeleteMessage 根据消息ID删除消息（从末尾向前查找）
-// 若目标消息的前一条是 Timer 消息，则一并删除
+// 若目标消息的前一条是 Timer 消息，则一并删除；
+// 若目标消息是 Assistant 且包含函数调用，则同步删除该消息之后所有 CallId 匹配的 ToolResult 消息
 func (c *AgentBuildMessageContext) DeleteMessage(messageId string) error {
 	c.messageMutex.Lock()
 	defer c.messageMutex.Unlock()
 
+	targetIdx := -1
 	for i := len(c.Messages) - 1; i >= 0; i-- {
 		if c.Messages[i].Id == messageId {
-			// 检查前一条是否为 Timer 消息，若是则一起删除
-			if i > 0 && c.Messages[i-1].Role == enums.MessageRoleTimer {
-				c.Messages = append(c.Messages[:i-1], c.Messages[i+1:]...)
-			} else {
-				c.Messages = append(c.Messages[:i], c.Messages[i+1:]...)
-			}
-			return nil
+			targetIdx = i
+			break
 		}
 	}
-	return fmt.Errorf("消息不存在: %s", messageId)
+
+	if targetIdx == -1 {
+		return fmt.Errorf("消息不存在: %s", messageId)
+	}
+
+	target := c.Messages[targetIdx]
+
+	// 若是 Assistant 消息且包含函数调用，收集所有需要删除的 ToolCallId
+	toolCallIds := make(map[string]struct{})
+	if target.Role == enums.MessageRoleAssistant && len(target.ToolCalls) > 0 {
+		for _, tc := range target.ToolCalls {
+			toolCallIds[tc.Id] = struct{}{}
+		}
+	}
+
+	// 构建新的消息列表，跳过目标消息、其前置 Timer 消息以及对应的 ToolResult 消息
+	result := make([]messages.BaseMessage, 0, len(c.Messages))
+	for i, msg := range c.Messages {
+		// 跳过目标消息
+		if i == targetIdx {
+			continue
+		}
+		// 跳过目标消息前一条的 Timer 消息
+		if i == targetIdx-1 && msg.Role == enums.MessageRoleTimer {
+			continue
+		}
+		// 跳过目标消息之后、CallId 匹配的 ToolResult 消息
+		if i > targetIdx && msg.Role == enums.MessageRoleToolResult {
+			if _, ok := toolCallIds[msg.CallId]; ok {
+				continue
+			}
+		}
+		result = append(result, msg)
+	}
+
+	c.Messages = result
+	return nil
 }
 
 // FindToolResultMessageFrom 从指定 assistant 消息位置往后搜索对应的 ToolResult
