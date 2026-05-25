@@ -258,13 +258,11 @@ func (am *AgentManager) EnableAgent(agentName string) error {
 
 // modifyState 修改智能体状态
 func (am *AgentManager) modifyState(agentName string, isEnabled bool) error {
-	am.mu.Lock()
-	defer am.mu.Unlock()
-
 	for i := range am.agents {
 		if am.agents[i].Name == agentName {
-			am.agents[i].IsEnabled = isEnabled
-			am.UpdateAgent(am.agents[i])
+			ag := am.agents[i]
+			ag.IsEnabled = isEnabled
+			am.UpdateAgent(ag)
 			return nil
 		}
 	}
