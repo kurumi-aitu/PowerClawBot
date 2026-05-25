@@ -305,14 +305,15 @@ func (m *WorkflowPromptContextManager) SaveAgentContext(agentContext interfaces.
 	agentFile := filepath.Join(contextDir, fmt.Sprintf("%s.json", agent.Name))
 
 	agentData := map[string]interface{}{
-		"messages":     agentContext.GetMessages(),
-		"tokens":       agentContext.GetTokens(),
-		"startTime":    agentContext.GetStartTime(),
-		"workspaceDir": agentContext.GetWorkspaceDir(),
-		"tokensUsage":  agentContext.GetTokensUsage(),
-		"skillUsage":   agentContext.GetSkillUsage(),
-		"toolUsage":    agentContext.GetToolUsage(),
-		"skillName":    "",
+		"messages":       agentContext.GetMessages(),
+		"tokens":         agentContext.GetTokens(),
+		"startTime":      agentContext.GetStartTime(),
+		"workspaceDir":   agentContext.GetWorkspaceDir(),
+		"tokensUsage":    agentContext.GetTokensUsage(),
+		"skillUsage":     agentContext.GetSkillUsage(),
+		"toolUsage":      agentContext.GetToolUsage(),
+		"skillName":      "",
+		"messageVersion": CurrentMessageVersion,
 	}
 
 	if agentContext.GetSkill() != nil {
