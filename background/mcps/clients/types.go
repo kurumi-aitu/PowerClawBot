@@ -53,18 +53,18 @@ type MCPCapabilities struct {
 
 // MCPToolsCapability MCP 工具能力
 type MCPToolsCapability struct {
-	ListChanged bool `json:"listChanged,omitempty"`
+	ListChanged bool `json:"listChanged"`
 }
 
 // MCPResourcesCapability MCP 资源能力
 type MCPResourcesCapability struct {
-	Subscribe   bool `json:"subscribe,omitempty"`
-	ListChanged bool `json:"listChanged,omitempty"`
+	Subscribe   bool `json:"subscribe"`
+	ListChanged bool `json:"listChanged"`
 }
 
 // MCPPromptsCapability MCP 提示能力
 type MCPPromptsCapability struct {
-	ListChanged bool `json:"listChanged,omitempty"`
+	ListChanged bool `json:"listChanged"`
 }
 
 // MCPClient MCP 客户端接口

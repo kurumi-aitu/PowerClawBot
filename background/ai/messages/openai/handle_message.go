@@ -42,7 +42,7 @@ func BuildSystemPrompt(
 	var sb strings.Builder
 
 	// 关键信息
-	sb.WriteString("\n# 关键信息\n")
+	sb.WriteString("# 关键信息\n")
 	sb.WriteString(fmt.Sprintf("- **系统平台**:%s\n", cfg.GetSystemRuntimeInfo().Platform))
 	sb.WriteString(fmt.Sprintf("- **默认用户工作目录**:%s\n", agentContext.GetUserSessionContext().GetWorkspaceDir()))
 	sb.WriteString(fmt.Sprintf("- **用户默认名称**:%s\n", agentContext.GetUserSessionContext().GetUsername()))

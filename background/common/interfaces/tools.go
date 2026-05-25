@@ -37,7 +37,7 @@ type McpServiceInfo = messages.McpServiceInfo
 // ITools 工具（保留在此包，因为引用了 IToolsLibrary 接口）
 type ITools struct {
 	// 工具是否启用 (如果为空则默认启用)
-	IsEnabled bool `json:"isEnabled,omitempty"`
+	IsEnabled bool `json:"isEnabled"`
 	// 工具名称
 	Name string `json:"name"`
 	// 工具描述
@@ -50,7 +50,7 @@ type ITools struct {
 
 // toolsJson 工具 JSON 序列化结构
 type toolsJson struct {
-	IsEnabled   bool           `json:"isEnabled,omitempty"`
+	IsEnabled   bool           `json:"isEnabled"`
 	Name        string          `json:"name"`
 	Describe    string          `json:"describe"`
 	Params      interface{}     `json:"params"`

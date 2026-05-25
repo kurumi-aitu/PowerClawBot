@@ -45,7 +45,7 @@ type MCPClientConfig struct {
 	// 超时时间
 	Timeout int `json:"timeout,omitempty"`
 	// 是否使用 shell
-	Shell bool `json:"shell,omitempty"`
+	Shell bool `json:"shell"`
 	// 客户端名称
 	Name string `json:"name"`
 	// 客户端描述
@@ -57,7 +57,7 @@ type MCPClientConfig struct {
 // Tools 工具
 type Tools struct {
 	// 工具是否启用 (如果为空则默认启用)
-	IsEnabled bool `json:"isEnabled,omitempty"`
+	IsEnabled bool `json:"isEnabled"`
 	// 工具名称
 	Name string `json:"name"`
 	// 工具描述

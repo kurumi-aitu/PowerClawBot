@@ -44,7 +44,7 @@ type HistoryMessage struct {
 	// 文件附件列表
 	Documents []messages.DocumentInfo `json:"documents,omitempty"`
 	// 仅用作前端判断使用
-	IsStreaming bool `json:"isStreaming,omitempty"`
+	IsStreaming bool `json:"isStreaming"`
 }
 
 // Pagination 分页信息

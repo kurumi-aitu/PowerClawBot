@@ -14,9 +14,9 @@ type DatabaseField struct {
 	// 数据库字段类型
 	Type string `json:"type"`
 	// 数据库字段是否可为 null
-	Nullable bool `json:"nullable,omitempty"`
+	Nullable bool `json:"nullable"`
 	// 数据库字段是否为主键
-	IsPrimaryKey bool `json:"isPrimaryKey,omitempty"`
+	IsPrimaryKey bool `json:"isPrimaryKey"`
 	// 数据库字段默认值
 	DefaultValue interface{} `json:"defaultValue,omitempty"`
 }

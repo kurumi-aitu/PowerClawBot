@@ -16,7 +16,7 @@ import (
 type ConflictInfo struct {
 	HasConflict       bool     `json:"hasConflict"`
 	GroupName         string   `json:"groupName,omitempty"`
-	GroupExists       bool     `json:"groupExists,omitempty"`
+	GroupExists       bool     `json:"groupExists"`
 	ConflictingAgents []string `json:"conflictingAgents"`
 	ConflictingSkills []string `json:"conflictingSkills"`
 }
