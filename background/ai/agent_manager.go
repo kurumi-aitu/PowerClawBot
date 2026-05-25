@@ -13,18 +13,16 @@ import (
 
 // agentsConfig agents.json 配置文件结构
 type agentsConfig struct {
-	DisabledAgents []string              `json:"disabledAgents,omitempty"`
-	Groups         []messages.AgentGroup `json:"groups,omitempty"`
+	Groups []messages.AgentGroup `json:"groups,omitempty"`
 }
 
 // AgentManager 智能体管理器实现
 type AgentManager struct {
-	agents         []messages.Agent
-	disabledAgents []string
-	groups         []messages.AgentGroup
-	config         interfaces.IPowerClawConfig
-	logger         interfaces.ILogger
-	mu             sync.Mutex
+	agents []messages.Agent
+	groups []messages.AgentGroup
+	config interfaces.IPowerClawConfig
+	logger interfaces.ILogger
+	mu     sync.Mutex
 }
 
 // NewAgentManager 创建智能体管理器
@@ -33,11 +31,10 @@ func NewAgentManager() *AgentManager {
 	logger := serverids.GetLogger()
 
 	return &AgentManager{
-		agents:         make([]messages.Agent, 0),
-		disabledAgents: make([]string, 0),
-		groups:         make([]messages.AgentGroup, 0),
-		config:         config,
-		logger:         logger,
+		agents: make([]messages.Agent, 0),
+		groups: make([]messages.AgentGroup, 0),
+		config: config,
+		logger: logger,
 	}
 }
 
@@ -95,15 +92,13 @@ func (am *AgentManager) loadAgentsConfig(agentsJsonPath string) {
 	if _, err := os.Stat(agentsJsonPath); os.IsNotExist(err) {
 		// 创建空配置
 		emptyConfig := agentsConfig{
-			DisabledAgents: []string{},
-			Groups:         []messages.AgentGroup{},
+			Groups: []messages.AgentGroup{},
 		}
 		data, _ := json.MarshalIndent(emptyConfig, "", "  ")
 		os.WriteFile(agentsJsonPath, data, 0644)
 		if am.logger != nil {
 			am.logger.Info(fmt.Sprintf("创建空配置文件: %s", agentsJsonPath))
 		}
-		am.disabledAgents = []string{}
 		am.groups = []messages.AgentGroup{}
 		return
 	}
@@ -113,7 +108,6 @@ func (am *AgentManager) loadAgentsConfig(agentsJsonPath string) {
 		if am.logger != nil {
 			am.logger.Info(fmt.Sprintf("无法读取 agents.json: %s", err))
 		}
-		am.disabledAgents = []string{}
 		am.groups = []messages.AgentGroup{}
 		return
 	}
@@ -123,27 +117,8 @@ func (am *AgentManager) loadAgentsConfig(agentsJsonPath string) {
 		if am.logger != nil {
 			am.logger.Info(fmt.Sprintf("无法解析 agents.json: %s", err))
 		}
-		am.disabledAgents = []string{}
 		am.groups = []messages.AgentGroup{}
 		return
-	}
-
-	am.disabledAgents = cfg.DisabledAgents
-	if am.disabledAgents == nil {
-		am.disabledAgents = []string{}
-	}
-
-	// 设置智能体的 isEnabled 状态
-	for _, disabledName := range am.disabledAgents {
-		for i := range am.agents {
-			if am.agents[i].Name == disabledName {
-				am.agents[i].IsEnabled = false
-				if am.logger != nil {
-					am.logger.Info(fmt.Sprintf("智能体 %s 已被禁用", disabledName))
-				}
-				break
-			}
-		}
 	}
 
 	am.groups = cfg.Groups
@@ -153,6 +128,17 @@ func (am *AgentManager) loadAgentsConfig(agentsJsonPath string) {
 	if am.logger != nil {
 		am.logger.Info(fmt.Sprintf("加载了 %d 个智能体组", len(am.groups)))
 	}
+}
+
+// saveAgentsConfig 保存智能体配置
+func (am *AgentManager) saveAgentsConfig() error {
+	agentsJsonPath := filepath.Join(am.config.GetRootDir(), "agents", "agents.json")
+	data, _ := json.MarshalIndent(agentsConfig{
+		Groups: am.groups,
+	}, "", "  ")
+	os.WriteFile(agentsJsonPath, data, 0644)
+	am.logger.Info(fmt.Sprintf("保存智能体配置: %s", agentsJsonPath))
+	return nil
 }
 
 // GetAgent 获取智能体
@@ -255,9 +241,7 @@ func (am *AgentManager) UpdateAgent(agent messages.Agent) error {
 		return err
 	}
 
-	if am.logger != nil {
-		am.logger.Info(fmt.Sprintf("智能体已更新: %s", agent.Name))
-	}
+	am.logger.Info(fmt.Sprintf("智能体已更新: %s", agent.Name))
 
 	return nil
 }
@@ -277,64 +261,15 @@ func (am *AgentManager) modifyState(agentName string, isEnabled bool) error {
 	am.mu.Lock()
 	defer am.mu.Unlock()
 
-	found := false
 	for i := range am.agents {
 		if am.agents[i].Name == agentName {
 			am.agents[i].IsEnabled = isEnabled
-			found = true
-			break
+			am.UpdateAgent(am.agents[i])
+			return nil
 		}
 	}
-	if !found {
-		return fmt.Errorf("智能体不存在: %s", agentName)
-	}
+	return fmt.Errorf("智能体不存在: %s", agentName)
 
-	// 更新禁用列表
-	if isEnabled {
-		for i, name := range am.disabledAgents {
-			if name == agentName {
-				am.disabledAgents = append(am.disabledAgents[:i], am.disabledAgents[i+1:]...)
-				break
-			}
-		}
-	} else {
-		has := false
-		for _, name := range am.disabledAgents {
-			if name == agentName {
-				has = true
-				break
-			}
-		}
-		if !has {
-			am.disabledAgents = append(am.disabledAgents, agentName)
-		}
-	}
-
-	// 更新配置文件
-	am.saveDisabledAgents()
-
-	if am.logger != nil {
-		am.logger.Info(fmt.Sprintf("智能体 %s 已被%s", agentName, map[bool]string{true: "启用", false: "禁用"}[isEnabled]))
-	}
-
-	return nil
-}
-
-// saveDisabledAgents 保存禁用的智能体列表到配置文件
-func (am *AgentManager) saveDisabledAgents() {
-	agentsDir := filepath.Join(am.config.GetRootDir(), "agents")
-	agentsJsonPath := filepath.Join(agentsDir, "agents.json")
-
-	// 读取现有配置
-	data, _ := os.ReadFile(agentsJsonPath)
-	var cfg agentsConfig
-	json.Unmarshal(data, &cfg)
-
-	cfg.DisabledAgents = am.disabledAgents
-	cfg.Groups = am.groups
-
-	newData, _ := json.MarshalIndent(cfg, "", "  ")
-	os.WriteFile(agentsJsonPath, newData, 0644)
 }
 
 // GetSubAgents 获取子代理
@@ -388,7 +323,7 @@ func (am *AgentManager) CreateGroup(name string, describe string, entryAgent str
 	}
 
 	am.groups = append(am.groups, group)
-	am.saveDisabledAgents()
+	am.saveAgentsConfig()
 
 	if am.logger != nil {
 		am.logger.Info(fmt.Sprintf("智能体组已创建: %s", name))
@@ -405,7 +340,7 @@ func (am *AgentManager) DeleteGroup(name string) error {
 	for i, g := range am.groups {
 		if g.Name == name {
 			am.groups = append(am.groups[:i], am.groups[i+1:]...)
-			am.saveDisabledAgents()
+			am.saveAgentsConfig()
 			if am.logger != nil {
 				am.logger.Info(fmt.Sprintf("智能体组已删除: %s", name))
 			}
@@ -431,7 +366,7 @@ func (am *AgentManager) RenameGroup(oldName string, newName string) (*messages.A
 				}
 			}
 			am.groups[i].Name = newName
-			am.saveDisabledAgents()
+			am.saveAgentsConfig()
 			if am.logger != nil {
 				am.logger.Info(fmt.Sprintf("智能体组已重命名: %s -> %s", oldName, newName))
 			}
@@ -463,7 +398,7 @@ func (am *AgentManager) UpdateGroup(name string, updates map[string]interface{})
 			if entryAgent, ok := updates["entryAgent"].(string); ok {
 				am.groups[i].EntryAgent = entryAgent
 			}
-			am.saveDisabledAgents()
+			am.saveAgentsConfig()
 			if am.logger != nil {
 				am.logger.Info(fmt.Sprintf("智能体组已更新: %s", name))
 			}
@@ -501,7 +436,7 @@ func (am *AgentManager) AddMemberToGroup(groupName string, agentName string) (*m
 			}
 
 			am.groups[i].Members = append(am.groups[i].Members, agentName)
-			am.saveDisabledAgents()
+			am.saveAgentsConfig()
 			if am.logger != nil {
 				am.logger.Info(fmt.Sprintf("智能体 %s 已添加到组 %s", agentName, groupName))
 			}
@@ -522,7 +457,7 @@ func (am *AgentManager) RemoveMemberFromGroup(groupName string, agentName string
 			for j, m := range g.Members {
 				if m == agentName {
 					am.groups[i].Members = append(g.Members[:j], g.Members[j+1:]...)
-					am.saveDisabledAgents()
+					am.saveAgentsConfig()
 					if am.logger != nil {
 						am.logger.Info(fmt.Sprintf("智能体 %s 已从组 %s 中移除", agentName, groupName))
 					}
