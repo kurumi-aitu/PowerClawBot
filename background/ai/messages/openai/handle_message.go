@@ -373,17 +373,17 @@ func BuildMessages(
 	}
 
 	// 插入技能消息到最后一条用户消息的上方
-	insertSkillMessageToUpUserMessage(messages, context.GetSkill())
+	messages = insertSkillMessageToUpUserMessage(messages, context.GetSkill())
 
 	return messages, nil
 }
 
 // insertSkillMessageToUpUserMessage 插入技能消息到用户消息
 // 插入技能的 prompt 消息到最后一条用户消息的上方
-func insertSkillMessageToUpUserMessage(messages []openai.ChatCompletionMessage, skill *messages.Skill) {
+func insertSkillMessageToUpUserMessage(messages []openai.ChatCompletionMessage, skill *messages.Skill) []openai.ChatCompletionMessage {
 	// 如果没有技能或者消息列表为空，直接返回
 	if skill == nil || len(messages) == 0 {
-		return
+		return messages
 	}
 
 	// 从后向前查找最后一条用户消息的索引
@@ -397,7 +397,7 @@ func insertSkillMessageToUpUserMessage(messages []openai.ChatCompletionMessage, 
 
 	// 如果没有找到用户消息，直接返回
 	if lastUserMessageIndex == -1 {
-		return
+		return messages
 	}
 
 	// 创建技能提示消息
@@ -412,6 +412,7 @@ func insertSkillMessageToUpUserMessage(messages []openai.ChatCompletionMessage, 
 
 	// 在最后一条用户消息的前面插入技能消息
 	messages = append(messages[:lastUserMessageIndex], append([]openai.ChatCompletionMessage{skillMessage}, messages[lastUserMessageIndex:]...)...)
+	return messages
 }
 
 // readImageAsBase64 读取图片文件并转换为 base64
