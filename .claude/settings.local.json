@@ -143,7 +143,10 @@
       "Bash(go vet *)",
       "Bash(go get:*)",
       "Bash(go mod:*)",
-      "Bash(grep:*)"
+      "Bash(grep:*)",
+      "Bash(python3 -c ':*)",
+      "Bash(wslpath -w \"F:/workspace/nodejs/power-claw-bot/front/packages/vibe-coding/package.json\")",
+      "Bash(xxd \"F:/workspace/nodejs/power-claw-bot/front/packages/vibe-coding/package.json\")"
     ]
   }
 }
