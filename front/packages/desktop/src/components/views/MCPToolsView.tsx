@@ -51,17 +51,6 @@ export default function MCPToolsView() {
 
   const totalPages = Math.ceil(filteredTools.length / pageSize);
 
-  const toggleToolEnabled = async (name: string, enabled: boolean) => {
-    try {
-      const res = await toolsApi.disable(name, !enabled);
-      if (res.success) {
-        await loadTools();
-      }
-    } catch (error) {
-      console.error('Failed to toggle tool:', error);
-    }
-  };
-
   const getToolIconColor = (library: IToolsLibrary) => {
     // 根据工具库类型返回图标颜色
     if (library.toolsLibraryType === 'system') {
@@ -143,9 +132,7 @@ export default function MCPToolsView() {
             {paginatedTools.map(tool => (
               <div
                 key={tool.name}
-                className={`bg-zinc-200/60 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg p-5 hover:border-green-500/50 transition-all relative ${
-                  tool.isEnabled === false ? 'opacity-50' : ''
-                }`}
+                className="bg-zinc-200/60 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg p-5 hover:border-green-500/50 transition-all relative"
               >
                 {/* 右上角类型标签 */}
                 {tool.toolLibrary && (
@@ -179,24 +166,11 @@ export default function MCPToolsView() {
                       </div>
                     )}
                     <div className="flex-1 min-w-0">
-                      <h4
-                        className={`text-base font-semibold text-zinc-800 dark:text-zinc-100 truncate ${
-                          tool.isEnabled === false ? 'line-through' : ''
-                        }`}
-                      >
+                      <h4 className="text-base font-semibold text-zinc-800 dark:text-zinc-100 truncate">
                         {tool.name}
                       </h4>
                     </div>
                   </div>
-                  <label className="relative inline-flex items-center cursor-pointer flex-shrink-0 ml-3">
-                    <input
-                      type="checkbox"
-                      checked={tool.isEnabled !== false}
-                      onChange={e => toggleToolEnabled(tool.name, e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-zinc-400 dark:bg-zinc-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-green-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-500"></div>
-                  </label>
                 </div>
                 <p className="text-sm text-zinc-600 dark:text-zinc-400 line-clamp-2">{tool.describe}</p>
               </div>

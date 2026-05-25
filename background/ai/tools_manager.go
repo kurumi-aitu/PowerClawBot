@@ -1,34 +1,22 @@
 package ai
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"power-claw-bot/ai/inner_tools"
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/mcps"
-	"sync"
-
 )
-
-// toolsConfig tools.json 配置文件结构
-type toolsConfig struct {
-	DisabledTools []string `json:"disabledTools,omitempty"`
-}
 
 // ToolsManager 工具管理器实现
 type ToolsManager struct {
 	tools             []interfaces.ITools
 	toolLibrarys      []interfaces.IToolsLibrary
-	disabledTools     []string
 	config            interfaces.IPowerClawConfig
 	logger            interfaces.ILogger
 	mcpManager        *mcps.McpManager
 	agentAndSkillsLib *inner_tools.AgentAndSkillsManagerLibrary
-	mu                sync.Mutex
 }
 
 // NewToolsManager 创建工具管理器
@@ -37,11 +25,10 @@ func NewToolsManager() *ToolsManager {
 	logger := serverids.GetLogger()
 
 	return &ToolsManager{
-		tools:         make([]interfaces.ITools, 0),
-		toolLibrarys:  make([]interfaces.IToolsLibrary, 0),
-		disabledTools: make([]string, 0),
-		config:        config,
-		logger:        logger,
+		tools:        make([]interfaces.ITools, 0),
+		toolLibrarys: make([]interfaces.IToolsLibrary, 0),
+		config:       config,
+		logger:       logger,
 	}
 }
 
@@ -138,56 +125,10 @@ func (tm *ToolsManager) LoadToolsToMemory() error {
 		tm.logger.Info(fmt.Sprintf("从 %d 个库中加载了 %d 个工具", len(tm.toolLibrarys), len(tm.tools)))
 	}
 
-	// 读取 tools.json 配置文件，处理禁用的工具
-	toolsDir := filepath.Join(tm.config.GetRootDir(), "tools")
-	toolsJsonPath := filepath.Join(toolsDir, "tools.json")
-	tm.loadToolsConfig(toolsJsonPath)
-
 	if tm.logger != nil {
 		tm.logger.Info(fmt.Sprintf("当前 %d 个工具", len(tm.tools)))
 	}
 	return nil
-}
-
-// loadToolsConfig 加载 tools.json 配置
-func (tm *ToolsManager) loadToolsConfig(toolsJsonPath string) {
-	if _, err := os.Stat(toolsJsonPath); os.IsNotExist(err) {
-		emptyConfig := toolsConfig{DisabledTools: []string{}}
-		data, _ := json.MarshalIndent(emptyConfig, "", "  ")
-		os.WriteFile(toolsJsonPath, data, 0644)
-		tm.disabledTools = []string{}
-		return
-	}
-
-	data, err := os.ReadFile(toolsJsonPath)
-	if err != nil {
-		tm.disabledTools = []string{}
-		return
-	}
-
-	var cfg toolsConfig
-	if err := json.Unmarshal(data, &cfg); err != nil {
-		tm.disabledTools = []string{}
-		return
-	}
-
-	tm.disabledTools = cfg.DisabledTools
-	if tm.disabledTools == nil {
-		tm.disabledTools = []string{}
-	}
-
-	// 设置工具的 isEnabled 状态
-	for _, disabledName := range tm.disabledTools {
-		for i := range tm.tools {
-			if tm.tools[i].Name == disabledName {
-				tm.tools[i].IsEnabled = false
-				if tm.logger != nil {
-					tm.logger.Info(fmt.Sprintf("工具 %s 已被禁用", disabledName))
-				}
-				break
-			}
-		}
-	}
 }
 
 // GetTool 获取工具
@@ -219,86 +160,13 @@ func (tm *ToolsManager) ExecuteTool(context *interfaces.ToolCallContext, args ma
 	return fmt.Sprintf("%v", result), nil
 }
 
-// GetEnabledTools 获取所有启用的工具
-func (tm *ToolsManager) GetEnabledTools() []interfaces.ITools {
-	var result []interfaces.ITools
-	for _, tool := range tm.tools {
-		if tool.IsEnabled {
-			result = append(result, tool)
-		}
-	}
-	return result
-}
-
-// DisableTool 禁用工具
-func (tm *ToolsManager) DisableTool(toolName string) error {
-	return tm.modifyToolState(toolName, false)
-}
-
-// EnableTool 启用工具
-func (tm *ToolsManager) EnableTool(toolName string) error {
-	return tm.modifyToolState(toolName, true)
-}
-
-// modifyToolState 修改工具状态
-func (tm *ToolsManager) modifyToolState(toolName string, isEnabled bool) error {
-	tm.mu.Lock()
-	defer tm.mu.Unlock()
-
-	found := false
-	for i := range tm.tools {
-		if tm.tools[i].Name == toolName {
-			tm.tools[i].IsEnabled = isEnabled
-			found = true
-			break
-		}
-	}
-	if !found {
-		return fmt.Errorf("工具不存在: %s", toolName)
-	}
-
-	// 更新禁用列表
-	if isEnabled {
-		for i, name := range tm.disabledTools {
-			if name == toolName {
-				tm.disabledTools = append(tm.disabledTools[:i], tm.disabledTools[i+1:]...)
-				break
-			}
-		}
-	} else {
-		has := false
-		for _, name := range tm.disabledTools {
-			if name == toolName {
-				has = true
-				break
-			}
-		}
-		if !has {
-			tm.disabledTools = append(tm.disabledTools, toolName)
-		}
-	}
-
-	// 更新配置文件
-	toolsDir := filepath.Join(tm.config.GetRootDir(), "tools")
-	toolsJsonPath := filepath.Join(toolsDir, "tools.json")
-	cfg := toolsConfig{DisabledTools: tm.disabledTools}
-	data, _ := json.MarshalIndent(cfg, "", "  ")
-	os.WriteFile(toolsJsonPath, data, 0644)
-
-	if tm.logger != nil {
-		tm.logger.Info(fmt.Sprintf("工具 %s 已被%s", toolName, map[bool]string{true: "启用", false: "禁用"}[isEnabled]))
-	}
-
-	return nil
-}
-
 // GetToolsForAgent 获取智能体工具
 func (tm *ToolsManager) GetToolsForAgent(agent messages.Agent) ([]interfaces.ITools, error) {
 	var targetTools []interfaces.ITools
 
-	// 如果允许调用所有工具，返回所有启用的工具
+	// 如果允许调用所有工具，返回所有工具
 	if agent.AllowAllTools {
-		targetTools = append(targetTools, tm.GetEnabledTools()...)
+		targetTools = append(targetTools, tm.GetTools()...)
 	}
 
 	// 如果有配置工具列表，添加到目标工具列表

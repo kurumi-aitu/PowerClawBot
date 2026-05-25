@@ -162,7 +162,6 @@ export interface IToolsLibrary {
  * 工具接口
  */
 export interface ITools {
-    isEnabled?: boolean;
     name: string;
     describe: string;
     params: any | IParamInfo[];

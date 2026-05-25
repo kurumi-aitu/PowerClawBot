@@ -13,7 +13,4 @@ export const toolsApi = {
     test: (toolName: string, params: any) =>
         getApiInstance().post<any, ApiResponse>(`/tools/${toolName}/test`, params),
 
-    // 禁用/启用工具
-    disable: (name: string, disabled: boolean) =>
-        getApiInstance().post<any, ApiResponse>(`/tools/${name}/disable`, { disabled })
 };

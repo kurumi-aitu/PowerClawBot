@@ -36,8 +36,6 @@ type McpServiceInfo = messages.McpServiceInfo
 
 // ITools 工具（保留在此包，因为引用了 IToolsLibrary 接口）
 type ITools struct {
-	// 工具是否启用 (如果为空则默认启用)
-	IsEnabled bool `json:"isEnabled"`
 	// 工具名称
 	Name string `json:"name"`
 	// 工具描述
@@ -50,7 +48,6 @@ type ITools struct {
 
 // toolsJson 工具 JSON 序列化结构
 type toolsJson struct {
-	IsEnabled   bool           `json:"isEnabled"`
 	Name        string          `json:"name"`
 	Describe    string          `json:"describe"`
 	Params      interface{}     `json:"params"`
@@ -74,7 +71,6 @@ func (t ITools) MarshalJSON() ([]byte, error) {
 	}
 
 	return json.Marshal(toolsJson{
-		IsEnabled:   t.IsEnabled,
 		Name:        t.Name,
 		Describe:    t.Describe,
 		Params:      t.Params,
@@ -136,15 +132,6 @@ type IToolsManager interface {
 
 	// ExecuteTool 执行工具
 	ExecuteTool(context *ToolCallContext, args map[string]interface{}) (string, error)
-
-	// GetEnabledTools 获取所有启用的工具
-	GetEnabledTools() []ITools
-
-	// DisableTool 禁用工具
-	DisableTool(toolName string) error
-
-	// EnableTool 启用工具
-	EnableTool(toolName string) error
 
 	// GetToolsForAgent 获取智能体工具
 	GetToolsForAgent(agent messages.Agent) ([]ITools, error)

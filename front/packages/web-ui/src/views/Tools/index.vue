@@ -32,7 +32,6 @@
           v-for="tool in paginatedTools"
           :key="tool.name"
           class="tool-card"
-          :class="{ 'is-disabled': tool.isEnabled === false }"
           shadow="hover"
         >
           <!-- 右上角类型标签 -->
@@ -59,12 +58,6 @@
                 <h4 class="card-title">{{ tool.name }}</h4>
                 <p class="card-description">{{ tool.describe }}</p>
               </div>
-            </div>
-            <div class="card-actions">
-              <el-switch
-                :model-value="tool.isEnabled !== false"
-                @change="(value: boolean) => toggleToolEnabled(tool.name, value)"
-              />
             </div>
           </div>
           <div class="card-footer">
@@ -163,19 +156,6 @@ const paginatedTools = computed(() => {
   return filteredTools.value.slice(start, end);
 });
 
-const toggleToolEnabled = async (name: string, enabled: boolean) => {
-  try {
-    const res = await toolsApi.disable(name, !enabled);
-    if (res.success) {
-      ElMessage.success(t(enabled ? 'tools.enabled_success' : 'tools.disabled_success'));
-      await loadTools();
-    }
-  } catch (error) {
-    console.error('Failed to toggle tool:', error);
-    ElMessage.error(t('common.error'));
-  }
-};
-
 const testTool = (tool: ITools) => {
   selectedTool.value = tool;
   testDialogVisible.value = true;
@@ -265,14 +245,6 @@ const handleMCPSuccess = async () => {
   transform: translateY(-2px);
 }
 
-.tool-card.is-disabled {
-  opacity: 0.5;
-}
-
-.tool-card.is-disabled .card-title {
-  text-decoration: line-through;
-}
-
 .card-header {
   display: flex;
   justify-content: space-between;
@@ -330,12 +302,6 @@ const handleMCPSuccess = async () => {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-
-.card-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .card-footer {
