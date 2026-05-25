@@ -8,7 +8,6 @@ import (
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/common/utils"
-
 )
 
 // Runner 工作流执行引擎
@@ -362,7 +361,7 @@ func (r *Runner) callFunction(stacks *[]messages.IWorkflowStack, agentContext in
 	if err != nil {
 		// 工具调用失败
 		agentContext.AppendToolUsage(toolCall.Name, false)
-		
+
 		errorMessage := err.Error()
 		r.logger.Error(fmt.Sprintf("[Runner] 工具 %s 执行失败: %s", toolCall.Name, errorMessage), err)
 
@@ -375,7 +374,7 @@ func (r *Runner) callFunction(stacks *[]messages.IWorkflowStack, agentContext in
 
 		// 追加工具调用失败结果
 		agentContext.AppendToolResultMessage("Error: "+errorMessage, false, toolCall.Id)
-		agentContext.AppendErrorMessage(fmt.Sprintf("工具 %s 执行失败: %s", toolCall.Name, errorMessage))
+		// agentContext.AppendErrorMessage(fmt.Sprintf("工具 %s 执行失败: %s", toolCall.Name, errorMessage))
 		return
 	}
 

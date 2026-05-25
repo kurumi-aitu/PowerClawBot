@@ -13,10 +13,10 @@ func handleAssistantMessageToolCall(assistant messages.BaseMessage, historyMessa
 	if assistant.Role != enums.MessageRoleAssistant || len(assistant.ToolCalls) == 0 || assistant.ToolCalls == nil {
 		return
 	}
-	
+
 	for _, toolCall := range assistant.ToolCalls {
 		toolResult := assistant.FindToolResultByTooCall(toolCall)
-		toolCallItem := data.ToolCall {
+		toolCallItem := data.ToolCall{
 			ToolName: toolCall.Name,
 			Args:     utils.TruncateText(toolCall.Arguments, toolCallMaxChars),
 			Status:   "success",
@@ -36,12 +36,13 @@ func handleAssistantMessageToolCall(assistant messages.BaseMessage, historyMessa
 
 // mergeConsecutiveAssistantMessages 合并连续的 assistant 消息（content 为空的消息会合并到第一条）
 func mergeConsecutiveAssistantMessages(
-	msg messages.BaseMessage,
 	contextMessages []messages.BaseMessage,
 	currentIndex int,
 	agentName string,
 	toolCallMaxChars int,
 ) (data.HistoryMessage, int) {
+	msg := contextMessages[currentIndex]
+
 	// 创建第一条 assistant 消息
 	historyMsg := data.HistoryMessage{
 		Id:            msg.Id,
@@ -52,6 +53,9 @@ func mergeConsecutiveAssistantMessages(
 		Timestamp:     msg.Timestamp,
 		ToolCalls:     []data.ToolCall{},
 	}
+
+	// 处理工具调用
+	handleAssistantMessageToolCall(msg, &historyMsg, toolCallMaxChars)
 
 	// 检查后续连续的 assistant 消息，如果 content 为空则合并
 	j := currentIndex + 1
@@ -96,7 +100,7 @@ func ConvertMessagesToHistory(
 		agents = append(agents, data.AgentInfo{
 			Agent:  *agent,
 			Tokens: agentContext.GetTokens(),
-		})	
+		})
 
 		contextMessages := agentContext.GetMessages()
 
@@ -108,11 +112,10 @@ func ConvertMessagesToHistory(
 			switch role {
 			case enums.MessageRoleAssistant:
 				// 合并连续的 assistant 消息
-				historyMsg, newIndex := mergeConsecutiveAssistantMessages(msg, contextMessages, i, agent.Name, toolCallMaxChars)
+				historyMsg, newIndex := mergeConsecutiveAssistantMessages(contextMessages, i, agent.Name, toolCallMaxChars)
 				historyMsg.Timestamp = msg.Timestamp
 				i = newIndex
 				allMessages = append(allMessages, historyMsg)
-
 
 			case enums.MessageRoleAskAgent:
 				allMessages = append(allMessages, data.HistoryMessage{

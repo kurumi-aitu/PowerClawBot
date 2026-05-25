@@ -38,7 +38,7 @@
 
     <!-- 工具调用日志 -->
     <div v-if="showToolCalls && message.toolCalls && message.toolCalls.length > 0" class="tool-calls-container">
-      <details v-for="(toolCall, index) in message.toolCalls" :key="index" class="tool-call-details">
+      <details v-for="(toolCall, index) in message.toolCalls" :key="index" :class="['tool-call-details', isUserBubble ? 'user-bubble' : '']">
         <summary class="tool-call-summary">
           <!-- 状态图标 -->
           <el-icon v-if="toolCall.status === 'pending'" class="tool-icon spinning">
@@ -50,25 +50,22 @@
           <el-icon v-else-if="toolCall.status === 'failed'" class="tool-icon failed">
             <CircleClose />
           </el-icon>
-          <el-icon v-else class="tool-icon">
-            <Tools />
-          </el-icon>
 
           <span>工具调用: {{ toolCall.toolName }}</span>
           <span class="tool-time">{{ toolCall.timestamp ? formatTime(toolCall.timestamp) : '' }}</span>
         </summary>
         <div class="tool-call-content">
-          <div class="tool-call-section">
+          <div v-if="toolCall.args" class="tool-call-section">
             <div class="tool-call-label">参数:</div>
-            <pre class="tool-call-data">{{ formatToolArgs(toolCall.args) }}</pre>
+            <pre :class="['tool-call-data', isUserBubble ? 'user-bubble' : '']">{{ formatToolArgs(toolCall.args) }}</pre>
           </div>
           <div v-if="toolCall.status === 'success' && toolCall.result" class="tool-call-section">
             <div class="tool-call-label">结果:</div>
-            <pre class="tool-call-data">{{ toolCall.result }}</pre>
+            <pre :class="['tool-call-data', isUserBubble ? 'user-bubble' : '']">{{ toolCall.result }}</pre>
           </div>
           <div v-if="toolCall.status === 'failed' && toolCall.error" class="tool-call-section error">
             <div class="tool-call-label">错误:</div>
-            <pre class="tool-call-data">{{ toolCall.error }}</pre>
+            <pre class="tool-call-data error">{{ toolCall.error }}</pre>
           </div>
           <div v-if="toolCall.status === 'pending'" class="tool-call-section">
             <div class="tool-call-label">执行中...</div>
@@ -87,7 +84,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Tools, Loading, CircleCheck, CircleClose, QuestionFilled, Check, Document, Picture, VideoCamera, Headset, Folder } from '@element-plus/icons-vue';
+import { Loading, CircleCheck, CircleClose, QuestionFilled, Check, Document, Picture, VideoCamera, Headset, Folder } from '@element-plus/icons-vue';
 import MarkdownIt from 'markdown-it';
 import { MessageRole, type DocumentInfo } from '@xyxandwxx/api-gateway';
 import type { HistoryMessage } from '@xyxandwxx/api-gateway';
@@ -128,6 +125,10 @@ const bubbleClass = computed(() => {
 
 const isAgentToAgentMessage = computed(() => {
   return props.message.role === MessageRole.AskAgent && props.message.fromAgent;
+});
+
+const isUserBubble = computed(() => {
+  return props.message.role === MessageRole.User;
 });
 
 const renderMarkdown = (content: string) => {
@@ -528,7 +529,7 @@ const getFileTypeClass = (doc: DocumentInfo): string => {
   padding: 6px 8px;
 }
 
-.message-bubble.user .tool-call-details {
+.tool-call-details.user-bubble {
   background-color: rgba(255, 255, 255, 0.15);
 }
 
@@ -570,12 +571,6 @@ const getFileTypeClass = (doc: DocumentInfo): string => {
   color: var(--el-color-error);
 }
 
-/* 错误信息样式 */
-.tool-call-section.error .tool-call-data {
-  color: var(--el-color-error);
-  background-color: var(--el-color-error-light-9);
-  border: 1px solid var(--el-color-error-light-5);
-}
 
 .tool-time {
   margin-left: auto;
@@ -620,8 +615,14 @@ const getFileTypeClass = (doc: DocumentInfo): string => {
   margin: 0;
 }
 
-.message-bubble.user .tool-call-data {
-  background-color: rgba(255, 255, 255, 0.15);
+.tool-call-data.user-bubble {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.tool-call-data.error {
+  color: var(--el-color-error);
+  background-color: var(--el-color-error-light-9);
+  border: 1px solid var(--el-color-error-light-5);
 }
 
 /* Streaming Indicator */
