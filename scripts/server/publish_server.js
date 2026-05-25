@@ -75,10 +75,6 @@ const platformMap = {
   darwin: 'mac',
 };
 
-// 反向映射（Go GOOS -> 目录名）
-const reversePlatformMap = Object.fromEntries(
-  Object.entries(platformMap).map(([k, v]) => [v, k])
-);
 
 // ---------- 命令行参数解析 ----------
 function parseArgs() {
@@ -195,32 +191,6 @@ function connectSSH(config) {
   });
 }
 
-// 执行远程命令（静默模式，不输出到控制台）
-function execRemoteSilent(conn, command) {
-  return new Promise((resolve, reject) => {
-    conn.exec(command, (err, stream) => {
-      if (err) {
-        reject(err);
-        return;
-      }
-
-      let stdout = '';
-      let stderr = '';
-
-      stream
-        .on('close', (code) => {
-          resolve({ code, stdout: stdout.trim(), stderr: stderr.trim() });
-        })
-        .on('data', (data) => {
-          stdout += data.toString();
-        })
-        .stderr.on('data', (data) => {
-          stderr += data.toString();
-        });
-    });
-  });
-}
-
 // 执行远程命令（输出到控制台）
 function execRemote(conn, command) {
   return new Promise((resolve, reject) => {
@@ -326,7 +296,7 @@ async function main() {
     // 步骤1: 获取服务器架构和平台信息
     step('获取服务器系统信息');
 
-    const unameResult = await execRemoteSilent(conn, 'uname -s');
+    const unameResult = await execRemote(conn, 'uname -s');
     if (unameResult.code !== 0) {
       error('无法获取服务器系统信息');
       process.exit(1);
@@ -340,7 +310,7 @@ async function main() {
     };
     const serverPlatform = platformMapReverse[osName] || 'linux';
 
-    const archResult = await execRemoteSilent(conn, 'uname -m');
+    const archResult = await execRemote(conn, 'uname -m');
     const archName = archResult.stdout.toLowerCase();
 
     // 映射架构名到 Go GOARCH
@@ -498,7 +468,7 @@ async function main() {
     const logPath = path.posix.join(config.serverDir, `${config.app}.log`);
 
     // 检测进程是否存在
-    const checkResult = await execRemoteSilent(conn, `pgrep -x "${config.app}"`);
+    const checkResult = await execRemote(conn, `pgrep -x "${config.app}"`);
 
     if (checkResult.code === 0 && checkResult.stdout) {
       // 进程存在，杀死进程
@@ -516,17 +486,18 @@ async function main() {
     await execRemote(conn, `chmod +x "${binaryPath}"`);
     ok('权限设置完成');
 
-    // 后台启动服务
+    // 后台启动服务（stdin 重定向到 /dev/null，避免 SSH channel 因继承 stdin 而无法关闭）
     step('启动服务');
-    const startCmd = `sh -c 'cd "${config.serverDir}" && nohup ./${config.app} > "${logPath}" 2>&1 &'`;
-    await execRemoteSilent(conn, startCmd);
+    const startCmd = `sh -c 'cd "${config.serverDir}" && nohup ./${config.app} > "${logPath}" 2>&1 </dev/null & disown'`;
+    console.log("执行命令 : ", startCmd);
+    await execRemote(conn, startCmd);
     log('启动命令已执行', colors.cyan);
 
     // 等待启动
     await new Promise(resolve => setTimeout(resolve, 2000));
 
     // 验证进程是否启动成功
-    const verifyResult = await execRemoteSilent(conn, `pgrep -x "${config.app}"`);
+    const verifyResult = await execRemote(conn, `pgrep -x "${config.app}"`);
     if (verifyResult.code === 0 && verifyResult.stdout) {
       ok(`服务启动成功 (PID: ${verifyResult.stdout})`);
       log(`日志文件: ${logPath}`, colors.cyan);
