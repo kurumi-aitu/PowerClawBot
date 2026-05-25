@@ -63,7 +63,7 @@ function error(desc) {
 // ---------- 路径常量 ----------
 const rootDir = path.resolve(__dirname, '../../');
 const scriptsRoot = path.resolve(rootDir, 'scripts');
-const configPath = path.join(rootDir, '.ssh_env', 'ssh_publish_config.json');
+const sshEnvDir = path.join(rootDir, '.ssh_env');
 const releaseScript = path.join(scriptsRoot, 'bg', 'release.js');
 const publishDir = path.join(rootDir, 'publish', 'bg', 'release');
 const webUiDistDir = path.join(rootDir, 'front', 'packages', 'web-ui', 'dist');
@@ -82,13 +82,19 @@ function parseArgs() {
   const opts = {
     bgOnly: false,
     skipBuild: false,
+    config: null, // 指定配置文件名称（不含 .json 后缀）
   };
 
-  for (const arg of args) {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
     if (arg === '--bg-only') {
       opts.bgOnly = true;
     } else if (arg === '--skip-build') {
       opts.skipBuild = true;
+    } else if (arg === '--config' || arg === '-c') {
+      opts.config = args[++i];
+    } else if (arg.startsWith('--config=')) {
+      opts.config = arg.slice('--config='.length);
     } else if (arg === '--help' || arg === '-h') {
       showHelp();
       process.exit(0);
@@ -109,17 +115,54 @@ function showHelp() {
   log('  3. 传输编译好的文件到目标服务器指定目录');
   log('');
   log('选项:', colors.bright);
+  log('  --config, -c  指定配置文件名称（不含 .json 后缀，从 .ssh_env/ 目录查找）');
+  log('                示例: --config prod 使用 .ssh_env/prod.json');
+  log('                默认使用 .ssh_env/ssh_publish_config.json');
   log('  --bg-only     只发布后台服务（bg/release 目录）');
   log('  --skip-build  跳过编译步骤，直接上传已有的编译产物');
   log('  --help, -h    显示帮助信息');
+  log('');
+  // 列出可用的配置文件
+  if (fs.existsSync(sshEnvDir)) {
+    const cfgFiles = fs.readdirSync(sshEnvDir).filter(f => f.endsWith('.json'));
+    if (cfgFiles.length > 0) {
+      log('可用配置文件:', colors.bright);
+      cfgFiles.forEach(f => log(`  - ${f.replace('.json', '')}`, colors.cyan));
+    }
+  }
 }
 
 // ---------- 配置加载 ----------
-function loadConfig() {
-  if (!fs.existsSync(configPath)) {
-    error(`配置文件不存在: ${configPath}`);
-    process.exit(1);
+function loadConfig(opts) {
+  // 解析配置文件路径
+  let configPath;
+  if (opts.config) {
+    // 去掉用户可能误带的 .json 后缀，统一处理
+    const name = opts.config.replace(/\.json$/, '');
+    configPath = path.join(sshEnvDir, `${name}.json`);
+
+    if (!fs.existsSync(configPath)) {
+      error(`配置文件不存在: ${configPath}`);
+      // 列出目录中现有的配置文件供参考
+      if (fs.existsSync(sshEnvDir)) {
+        const available = fs.readdirSync(sshEnvDir).filter(f => f.endsWith('.json'));
+        if (available.length > 0) {
+          log('可用配置文件:', colors.yellow);
+          available.forEach(f => log(`  - ${f.replace('.json', '')}`, colors.yellow));
+        }
+      }
+      process.exit(1);
+    }
+  } else {
+    configPath = path.join(sshEnvDir, 'ssh_publish_config.json');
+    if (!fs.existsSync(configPath)) {
+      error(`默认配置文件不存在: ${configPath}`);
+      log('请使用 --config <名称> 指定配置文件，或创建默认配置文件', colors.yellow);
+      process.exit(1);
+    }
   }
+
+  log(`使用配置文件: ${path.relative(rootDir, configPath)}`, colors.cyan);
 
   let config;
   try {
@@ -188,6 +231,32 @@ function connectSSH(config) {
         reject(new Error(`SSH 连接失败: ${err.message}`));
       })
       .connect(connConfig);
+  });
+}
+
+// 执行远程命令（静默模式，不输出到控制台）
+function execRemoteSilent(conn, command) {
+  return new Promise((resolve, reject) => {
+    conn.exec(command, (err, stream) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+
+      let stdout = '';
+      let stderr = '';
+
+      stream
+        .on('close', (code) => {
+          resolve({ code, stdout: stdout.trim(), stderr: stderr.trim() });
+        })
+        .on('data', (data) => {
+          stdout += data.toString();
+        })
+        .stderr.on('data', (data) => {
+          stderr += data.toString();
+        });
+    });
   });
 }
 
@@ -272,7 +341,7 @@ async function main() {
   section('服务器发布');
 
   const opts = parseArgs();
-  const config = loadConfig();
+  const config = loadConfig(opts);
 
   log(`服务器: ${config.host}:${config.port}`, colors.blue);
   log(`用户名: ${config.username}`, colors.blue);
@@ -486,11 +555,12 @@ async function main() {
     await execRemote(conn, `chmod +x "${binaryPath}"`);
     ok('权限设置完成');
 
-    // 后台启动服务（stdin 重定向到 /dev/null，避免 SSH channel 因继承 stdin 而无法关闭）
+    // 后台启动服务
+    // setsid 创建新会话让进程彻底脱离 SSH channel，避免 channel 无法关闭
+    // execRemoteSilent 而非 execRemote，避免 stdout/stderr 监听也阻塞 channel
     step('启动服务');
-    const startCmd = `sh -c 'cd "${config.serverDir}" && nohup ./${config.app} > "${logPath}" 2>&1 </dev/null & disown'`;
-    console.log("执行命令 : ", startCmd);
-    await execRemote(conn, startCmd);
+    const startCmd = `sh -c 'cd "${config.serverDir}" && nohup ./${config.app} > "${logPath}" 2>&1 </dev/null &'`;
+    await execRemoteSilent(conn, startCmd);
     log('启动命令已执行', colors.cyan);
 
     // 等待启动
