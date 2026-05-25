@@ -452,7 +452,7 @@ export const useChatStore = defineStore('chat', () => {
         });
 
         // 处理智能体上下文窗口 token 数量更新
-        transport.registerHandleMethod('onWeb/updateAgentTokens', (data: UpdateAgentTokensEventData) => {
+        transport.registerHandleMethod('onWeb/updateAgentTokens', function(data: UpdateAgentTokensEventData) {
             const { agentName, tokens } = data;
             agentTokens.value[agentName] = tokens;
         });
