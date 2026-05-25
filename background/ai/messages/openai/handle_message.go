@@ -205,7 +205,7 @@ func BuildMessages(
 		case enums.MessageRoleUser, enums.MessageRoleAskAgent:
 			// 处理用户消息中的图片
 			if role == enums.MessageRoleUser {
-				t := time.Unix(msg.Timestamp, 0)
+				t := time.UnixMilli(msg.Timestamp)
 				timeStr := t.Format("2006-01-02 15:04:05")
 				messages = append(messages, openai.ChatCompletionMessage{
 					Role:    openai.ChatMessageRoleUser,

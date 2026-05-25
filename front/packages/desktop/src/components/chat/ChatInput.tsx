@@ -138,6 +138,8 @@ export default function ChatInput({
         if (groupsRes.success && groupsRes.data) {
           setGroups(groupsRes.data);
         }
+        console.log('Loaded agents:', agentsRes);
+        console.log('Loaded groups:', groupsRes);
       } catch (error) {
         console.error('Failed to load agents/groups:', error);
       }
