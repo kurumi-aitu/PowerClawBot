@@ -25,7 +25,7 @@ export default function MockPreview() {
   }
 
   return (
-    <div className="min-h-full p-6 lg:p-10 flex flex-col items-center bg-gray-50">
+    <div className="w-full h-full p-6 lg:p-10 flex flex-col items-center bg-gray-50">
       <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
         <div className="flex items-center justify-between mb-8">
           <h1 className="text-2xl font-bold text-gray-800">任务清单</h1>
