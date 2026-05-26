@@ -40,7 +40,8 @@ export default {
         logs: 'Logs',
         useragentmapping: 'User-Agent Mapping',
         workspace: 'Workspace',
-        settings: 'Settings'
+        settings: 'Settings',
+        vibecoding: 'Vibe Coding'
     },
     chat: {
         title: 'Chat',

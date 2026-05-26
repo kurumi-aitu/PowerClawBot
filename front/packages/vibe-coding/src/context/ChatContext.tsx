@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useRef, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useState, useRef, useCallback, ReactNode } from 'react';
 import { WebSocketTransport } from '@xyxandwxx/transport';
 import { getWebSocketConfig } from '@xyxandwxx/api-gateway/config/websocket';
 import { messagesApi } from '@xyxandwxx/api-gateway';
@@ -635,7 +635,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
         // 将不在 agents 列表中的组也添加为虚拟 Agent
         for (const groupName of groupSet) {
-          if (!agentList.find(a => a.name === groupName)) {
+          if (!agentList.find((a: { name: unknown; }) => a.name === groupName)) {
             agentList.push({ name: groupName, description: '', type: RunAgentType.Group });
           }
         }

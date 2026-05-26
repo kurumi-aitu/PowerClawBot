@@ -66,6 +66,14 @@
                 <span class="status-text">{{ connectionStatus.text }}</span>
               </div>
             </el-tooltip>
+            <el-button
+              type="primary"
+              size="small"
+              plain
+              @click="openVibeCoding"
+            >
+              {{ t('menu.vibecoding') }}
+            </el-button>
             <span class="version-text">v{{ version }}</span>
             <div class="theme-toggle-wrapper" @click="handleThemeToggle">
               <span class="bulb-icon" :class="{ 'bulb-on': !isDark, 'bulb-off': isDark }">
@@ -203,6 +211,23 @@ const activeMenu = computed(() => route.path);
 const currentTitle = computed(() => {
   return route.meta?.title || '';
 });
+
+// 打开 Vibe Coding 页面，携带当前用户 token
+const openVibeCoding = () => {
+  const token = userStore.accessToken;
+  if (!token) return;
+
+  const isDev = import.meta.env.DEV;
+  let url: string;
+  if (isDev) {
+    // 开发环境跳转到 vibe-coding 的独立端口
+    url = `http://localhost:5174?token=${encodeURIComponent(token)}`;
+  } else {
+    // 生产环境使用同域路径
+    url = `/vibecoding?token=${encodeURIComponent(token)}`;
+  }
+  window.open(url, '_blank');
+};
 
 // 处理用户下拉菜单命令
 const handleUserCommand = async (command: string) => {

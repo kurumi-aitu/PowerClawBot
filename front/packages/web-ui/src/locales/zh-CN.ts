@@ -40,7 +40,8 @@ export default {
         logs: '日志管理',
         useragentmapping: '用户Agent匹配',
         workspace: '当前会话工作目录',
-        settings: '设置'
+        settings: '设置',
+        vibecoding: 'Vibe Coding'
     },
     chat: {
         title: '聊天',
