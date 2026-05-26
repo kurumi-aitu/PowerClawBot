@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useRef, useCallback, ReactNode } from 'react';
 import { WebSocketTransport } from '@xyxandwxx/transport';
 import { getWebSocketConfig } from '@xyxandwxx/api-gateway/config/websocket';
-import { messagesApi, usersApi } from '@xyxandwxx/api-gateway';
+import { messagesApi, usersApi } from '@/services';
 import { MessageRole } from '@xyxandwxx/api-gateway/enums';
 import type { HistoryMessage, Agent, SessionOverview, RunAgentInfo } from '@xyxandwxx/api-gateway';
 import {

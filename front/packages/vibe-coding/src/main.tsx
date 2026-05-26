@@ -1,6 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+// 必须在 App 之前导入，确保 setApiInstance 已执行，后续所有 API 调用都能正常工作
+import './services'
 import App from './App'
 
 // 从 URL 参数中读取 token 并持久化到 localStorage
