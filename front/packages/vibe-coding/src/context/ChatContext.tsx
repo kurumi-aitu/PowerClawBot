@@ -1,11 +1,11 @@
 import { createContext, useContext, useState, useRef, useCallback, ReactNode } from 'react';
 import { WebSocketTransport } from '@xyxandwxx/transport';
 import { getWebSocketConfig } from '@xyxandwxx/api-gateway/config/websocket';
-import { messagesApi } from '@xyxandwxx/api-gateway';
+import { messagesApi, usersApi } from '@xyxandwxx/api-gateway';
 import { MessageRole } from '@xyxandwxx/api-gateway/enums';
-import type { HistoryMessage, Agent, SessionOverview } from '@xyxandwxx/api-gateway';
+import type { HistoryMessage, Agent, SessionOverview, RunAgentInfo } from '@xyxandwxx/api-gateway';
 import {
-  DocumentInfo, UserMessage, RunAgentInfo, RunAgentType,
+  DocumentInfo, UserMessage, RunAgentType,
   AssistantMessageEventData, ErrorEventData, OnceDoneEventData,
   UserAnswerEventData, AskAgentMessageEventData,
   ToolCallBeforeEventData, ToolCallSuccessEventData, ToolCallFailedEventData,
@@ -63,7 +63,7 @@ interface ChatContextType {
   // 操作方法
   connect: (accessToken?: string) => Promise<void>;
   disconnect: () => void;
-  sendMessage: (content: string, documents?: DocumentInfo[], targetAgent?: string | RunAgentInfo) => Promise<void>;
+  sendMessage: (content: string, documents?: DocumentInfo[]) => Promise<void>;
   clearMessages: () => void;
   reloadHistory: () => Promise<void>;
   startNewSession: () => Promise<void>;
@@ -122,6 +122,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   // Refs
   const transportRef = useRef<WebSocketTransport | null>(null);
   const isAuthenticatedRef = useRef(false);
+  // 缓存用户绑定的默认智能体名称，认证成功后通过接口获取
+  const defaultAgentRef = useRef<string>('main');
   const currentAssistantMessageStateRef = useRef<Record<string, number | null>>({});
   const messageBatchTimersRef = useRef<Record<string, ReturnType<typeof setTimeout> | null>>({});
   const messageBatchQueueRef = useRef<Record<string, string>>({});
@@ -159,7 +161,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const getDefaultAgent = useCallback(() => {
-    return 'main';
+    return defaultAgentRef.current;
   }, []);
 
   // ------------------ Agent 管理 ------------------
@@ -216,6 +218,17 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         setAuthErrorCode(null);
         setSessionId(result.sessionId);
         setConnectionError(null);
+
+        // 获取当前用户绑定的默认智能体
+        try {
+          const userRes = await usersApi.getCurrentUser();
+          if (userRes.success && userRes.data?.agent) {
+            defaultAgentRef.current = userRes.data.agent;
+            console.log('[Chat] 用户默认智能体:', defaultAgentRef.current);
+          }
+        } catch {
+          console.warn('[Chat] 获取用户信息失败，使用默认智能体 main');
+        }
 
         await loadInitialHistory(result.sessionId);
 
@@ -724,10 +737,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   // ------------------ 发送消息 ------------------
 
-  const sendMessage = async (content: string, documents: DocumentInfo[] = [], targetAgent?: string | RunAgentInfo) => {
-    const agentName = typeof targetAgent === 'string'
-      ? targetAgent
-      : targetAgent?.name || getDefaultAgent();
+  const sendMessage = async (content: string, documents: DocumentInfo[] = []) => {
+    const agentName = getDefaultAgent();
 
     if (!isConnected || !isAuthenticatedRef.current) {
       console.error('[Chat] 未连接或未认证，请先登录');
@@ -740,7 +751,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      console.log('[Chat] 发送消息:', content.trim(), targetAgent, documents);
+      console.log('[Chat] 发送消息:', content.trim(), '智能体:', agentName);
       const userMessage: HistoryMessage = {
         id: `${sessionId}-${Date.now()}`,
         role: MessageRole.User,
@@ -754,7 +765,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       setIsLoading(true);
       setCurrentAgent(agentName);
 
-      await transportRef.current!.request('messageChannel/fromWebUserMessage', [content.trim(), targetAgent || getDefaultAgent(), documents]);
+      const runAgentInfo : RunAgentInfo = {
+        name: agentName,
+        type: RunAgentType.Agent
+      };
+      await transportRef.current!.request('messageChannel/fromWebUserMessage', [content.trim(), runAgentInfo, documents]);
     } catch (error) {
       console.error('[Chat] 发送消息失败:', error);
       setConnectionError('发送消息失败: ' + (error as Error).message);

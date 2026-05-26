@@ -1,4 +1,4 @@
-import type { Message, Version } from '@/types'
+import type { Version } from '@/types'
 
 // mock 代码示例
 export const MOCK_CODE = `import React, { useState } from 'react';
@@ -56,30 +56,6 @@ export default function TodoApp() {
     </div>
   );
 }`
-
-// 初始消息列表
-export const INITIAL_MESSAGES: Message[] = [
-  {
-    id: 1,
-    role: 'ai',
-    content: '你好！我是你的 AI 编程助手。想让我帮你构建什么应用？',
-    time: '10:00 AM'
-  },
-  {
-    id: 2,
-    role: 'user',
-    content: '帮我设计一个漂亮的待办事项 (Todo List) 网页界面，使用 Tailwind CSS，需要有添加、删除和完成状态的切换功能。',
-    time: '10:01 AM'
-  },
-  {
-    id: 3,
-    role: 'ai',
-    content: '没问题！我已经为您生成了一个现代化的待办事项应用界面。它包含了清晰的视觉层级、响应式设计以及您要求的所有交互功能。\n\n您可以在右侧实时查看预览，或者切换到"代码"标签页查看具体实现。',
-    time: '10:02 AM',
-    hasArtifact: true,
-    artifactTitle: 'TodoApp.jsx'
-  }
-]
 
 // 初始版本历史
 export const INITIAL_VERSIONS: Version[] = [
