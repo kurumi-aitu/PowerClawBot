@@ -189,8 +189,8 @@ func (mr *MessageRunner) RunSessionMessage(message interfaces.IMessageSession) e
 
 func (mr *MessageRunner) TerminalRunner(username string, sessionId string, messageType interfaces.MessageRunChannelType) error {
 	key := mr.getSessionKey(username, sessionId)
-	mr.acquireOperationLock(key)
-	defer mr.releaseOperationLock(key)
+	// mr.acquireOperationLock(key)
+	// defer mr.releaseOperationLock(key)
 
 	sessionRuntime, ok := mr.sessionRuntimes[key]
 	if !ok {

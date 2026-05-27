@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowRight, Bot, BrainCircuit, Check, ChevronRight, Code2,
+  ArrowRight, Bot, BrainCircuit, Check, ChevronRight,
   Copy, Cpu, FileEdit, FileText, Loader2, Paperclip,
-  Plus, RefreshCw, Send, Sparkles, TerminalSquare,
-  User, Wifi, WifiOff, Wrench, XCircle, BookOpen, Play
+  Plus, Send, Sparkles, TerminalSquare,
+  User, Wifi, WifiOff, Wrench, XCircle, BookOpen
 } from 'lucide-react'
 import { MessageRole } from '@xyxandwxx/api-gateway/enums'
 import type { HistoryMessage } from '@xyxandwxx/api-gateway'
@@ -288,8 +288,7 @@ export default function ChatPanel() {
                             <div key={i} className="flex items-center space-x-2 bg-[#0d1117] border border-gray-700 rounded-md px-2.5 py-1.5 text-xs cursor-pointer hover:border-gray-500 transition-colors">
                               <FileText size={12} className="text-blue-400" />
                               <div>
-                                <p className="text-gray-300 font-medium truncate max-w-[120px]">{doc.name}</p>
-                                {doc.size && <p className="text-[9px] text-gray-500">{doc.size}</p>}
+                                <p className="text-gray-300 font-medium truncate max-w-[120px]">{doc.fileName}</p>
                               </div>
                             </div>
                           ))}
