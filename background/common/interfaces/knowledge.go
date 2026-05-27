@@ -26,4 +26,19 @@ type IKnowledgeManager interface {
 
 	// QueryKnowledges 查询知识库
 	QueryKnowledges(query string, knowledgeIds []string) ([]mate.IKnowledgeMateSlice, error)
+
+	// GetKnowledgeGroup 获取知识库组
+	GetKnowledgeGroup(groupId string) (mate.IKnowledgeGroup, error)
+
+	// ListKnowledgeGroups 列出知识库组
+	ListKnowledgeGroups() ([]mate.IKnowledgeGroup, error)
+
+	// CreateKnowledgeGroup 创建知识库组
+	CreateKnowledgeGroup(group mate.IKnowledgeGroup) error
+
+	// DeleteKnowledgeGroup 删除知识库组
+	DeleteKnowledgeGroup(groupId string) error
+
+	// UpdateKnowledgeGroup 更新知识库组
+	UpdateKnowledgeGroup(group mate.IKnowledgeGroup) error
 }

@@ -42,3 +42,22 @@ type IKnowledgeMateSlice struct {
 	// 置信度
 	Confidence float64 `json:"confidence"`
 }
+
+
+// 知识库组
+type IKnowledgeGroup struct {
+	// 知识库组ID
+	Id string `json:"id"`
+	// 知识库组名称
+	Name string `json:"name"`
+	// 知识库组描述
+	Description string `json:"description"`
+	// 知识库组标签
+	Tags []string `json:"tags"`
+	// 知识库组创建时间
+	CreatedAt int64 `json:"createdAt"`
+	// 知识库组更新时间
+	UpdatedAt int64 `json:"updatedAt"`
+	// 知识库组包含的知识库ID列表
+	KnowledgeIds []string `json:"knowledgeIds"`
+}	

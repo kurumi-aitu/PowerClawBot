@@ -122,6 +122,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   // Refs
   const transportRef = useRef<WebSocketTransport | null>(null);
   const isAuthenticatedRef = useRef(false);
+  // 待连接成功后使用的 token（connect 传入的 accessToken 优先于 localStorage）
+  const pendingAuthTokenRef = useRef<string | null>(null);
   // 缓存用户绑定的默认智能体名称，认证成功后通过接口获取
   const defaultAgentRef = useRef<string>('main');
   const currentAssistantMessageStateRef = useRef<Record<string, number | null>>({});
@@ -574,8 +576,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       setIsConnected(true);
       setConnectionError(null);
 
-      if (token && !isAuthenticatedRef.current) {
-        authenticate(token);
+      // 优先使用 connect() 传入的 accessToken，否则用 localStorage 的 token
+      const authToken = pendingAuthTokenRef.current || token;
+      pendingAuthTokenRef.current = null;
+      if (authToken && !isAuthenticatedRef.current) {
+        authenticate(authToken);
       }
     };
 
@@ -588,8 +593,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     transport.onReconnectedEvent = () => {
       console.log('[Chat] WebSocket 已重连');
       isAuthenticatedRef.current = false;
-      if (token) {
-        authenticate(token);
+      const authToken = pendingAuthTokenRef.current || token;
+      pendingAuthTokenRef.current = null;
+      if (authToken) {
+        authenticate(authToken);
       }
     };
 
@@ -682,23 +689,39 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         initTransport();
       }
 
-      await transportRef.current!.start();
+      const transport = transportRef.current!;
 
-      const connected = await transportRef.current!.waitForConnect(5000);
-      if (!connected) {
-        console.error('[Chat] 连接失败，正在尝试重连...');
-        setConnectionError('连接失败，正在尝试重连...');
+      // 记录待认证 token，onConnectedEvent / onReconnectedEvent 触发时使用
+      if (accessToken) {
+        pendingAuthTokenRef.current = accessToken;
+      }
+
+      // 如果 WebSocket 已连接（OPEN 状态），直接认证
+      if (transport.isConnected()) {
+        setIsConnected(true);
+        const token = accessToken || localStorage.getItem(TOKEN_KEY) || undefined;
+        if (token && !isAuthenticatedRef.current) {
+          pendingAuthTokenRef.current = null;
+          await authenticate(token);
+        }
         return;
       }
 
-      setIsConnected(true);
-      console.log('[Chat] 已连接');
+      // start() 第一次调用时：内部循环直到 WebSocket onopen 触发后才返回，确保连接已就绪
+      // 后续调用（isStarting=true）直接返回，认证由 onConnectedEvent 回调处理
+      await transport.start();
 
-      // 优先使用传入的 token，否则从 localStorage 读取
-      const token = accessToken || localStorage.getItem(TOKEN_KEY) || undefined;
-      if (token) {
-        await authenticate(token);
+      // start() 首次完成时 WebSocket 一定已 OPEN，直接认证
+      if (transport.isConnected()) {
+        setIsConnected(true);
+        console.log('[Chat] 已连接');
+        const token = accessToken || localStorage.getItem(TOKEN_KEY) || undefined;
+        if (token && !isAuthenticatedRef.current) {
+          pendingAuthTokenRef.current = null;
+          await authenticate(token);
+        }
       }
+      // 否则说明正在重连中，等待 onConnectedEvent 触发认证
     } catch (error) {
       console.error('[Chat] 连接错误:', error);
       setConnectionError('连接错误: ' + (error as Error).message);
