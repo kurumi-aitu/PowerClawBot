@@ -12,6 +12,7 @@ import (
 	"power-claw-bot/common/interfaces"
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/env"
+	"strings"
 	"sync"
 	"time"
 
@@ -132,10 +133,14 @@ func (te *TextEmbedding) doInitialize() error {
 		"run", "python", "main.py",
 		"--embedding-mode", string(te.embeddConfig.EmbeddingMode),
 		"--root-dir", filepath.Join(te.config.GetRootDir(), "knowledge", ".cache"),
+		"--model-name", te.embeddConfig.ModelName,
+		"--api-key", te.embeddConfig.OpenAIAPIKey,
 	}
 
 	te.pythonProcess = exec.Command("uv", args...)
 	te.pythonProcess.Dir = filepath.Dir(executePath)
+
+	te.logger.Info(fmt.Sprintf("Python 进程命令: %s", strings.Join(args, " ")))
 
 	// 设置环境变量
 	env := os.Environ()
