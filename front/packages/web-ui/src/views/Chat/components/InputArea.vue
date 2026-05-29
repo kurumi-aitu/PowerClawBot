@@ -4,6 +4,21 @@
       <el-alert :title="connectionError" type="error" :closable="false" show-icon />
     </div>
 
+    <!-- 已选知识库 Tags（独立行） -->
+    <div v-if="selectedKnowledgeIds.length > 0" class="knowledge-tag-wrapper">
+      <span
+        v-for="kid in selectedKnowledgeIds"
+        :key="kid"
+        class="knowledge-tag"
+      >
+        <el-icon class="knowledge-tag__icon"><Collection /></el-icon>
+        <span>{{ knowledgeGroups.find(g => g.id === kid)?.name || kid }}</span>
+        <button class="knowledge-tag__close" @click="removeKnowledge(kid)">
+          <el-icon><CircleClose /></el-icon>
+        </button>
+      </span>
+    </div>
+
     <!-- Mention Tag -->
     <div class="mention-tag-wrapper">
       <span v-if="selectedMention"
@@ -41,6 +56,37 @@
         <span>{{ file.name }}</span>
         <span class="file-size">({{ formatFileSize(file.size) }})</span>
       </el-tag>
+    </div>
+
+    <!-- 知识库选择面板 -->
+    <div v-show="showKnowledgePanel" ref="knowledgePanelRef" class="knowledge-panel">
+      <div class="knowledge-panel__header">
+        <span>{{ t('knowledge.selectKnowledge') }}</span>
+        <span v-if="selectedKnowledgeIds.length > 0" class="knowledge-panel__count">
+          {{ t('knowledge.selected', { count: selectedKnowledgeIds.length }) }}
+        </span>
+      </div>
+      <div v-if="filteredKnowledgeGroups.length === 0" class="knowledge-panel__empty">
+        {{ t('knowledge.noKnowledgeAvailable') }}
+      </div>
+      <div v-else class="knowledge-panel__list">
+        <div
+          v-for="(group, index) in filteredKnowledgeGroups"
+          :key="group.id"
+          :class="['knowledge-panel__item', {
+            'knowledge-panel__item--active': index === selectedKnowledgeIndex
+          }]"
+          @click="selectKnowledge(group)"
+          @mouseenter="selectedKnowledgeIndex = index"
+        >
+          <el-icon class="knowledge-panel__item-icon"><Collection /></el-icon>
+          <div class="knowledge-panel__item-info">
+            <div class="knowledge-panel__item-name">{{ group.name }}</div>
+            <div v-if="group.description" class="knowledge-panel__item-desc">{{ group.description }}</div>
+          </div>
+          <span class="knowledge-panel__item-count">{{ group.doc_count }}</span>
+        </div>
+      </div>
     </div>
 
     <!-- Mention 面板 -->
@@ -135,9 +181,11 @@ import {
   Document,
   Avatar,
   UserFilled,
+  Collection,
 } from '@element-plus/icons-vue';
 import { ElMessage, type UploadFile, type InputInstance } from 'element-plus';
 import { uploadApi, agentsApi, agentGroupsApi } from '@/api/index.js';
+import { knowledgeApi, type KnowledgeGroup } from '@xyxandwxx/api-gateway';
 import { useUserStore } from '@/stores/index.js';
 import type { DocumentInfo } from '@xyxandwxx/api-gateway';
 import type { IAgent, AgentGroup } from '@xyxandwxx/api-gateway';
@@ -151,7 +199,7 @@ interface Props {
 defineProps<Props>();
 
 const emit = defineEmits<{
-  send: [message: string, documents: DocumentInfo[], mention?: { type: 'agent' | 'group'; name: string }];
+  send: [message: string, documents: DocumentInfo[], mention?: { type: 'agent' | 'group'; name: string }, knowledgeIds?: string[]];
   terminate: [];
 }>();
 
@@ -184,6 +232,15 @@ const selectedMentionIndex = ref(0);
 const selectedMention = ref<{ type: 'agent' | 'group'; name: string } | null>(null);
 const mentionPanelRef = ref<HTMLElement>();
 
+// 知识库相关状态
+const knowledgeGroups = ref<KnowledgeGroup[]>([]);
+const selectedKnowledgeIds = ref<string[]>([]);
+const showKnowledgePanel = ref(false);
+const knowledgeQuery = ref('');
+const knowledgeStartIndex = ref(-1);
+const selectedKnowledgeIndex = ref(0);
+const knowledgePanelRef = ref<HTMLElement>();
+
 // 最大文件大小：10MB
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
@@ -205,6 +262,23 @@ onMounted(async () => {
   } catch (error) {
     console.error('[InputArea] Failed to load agents/groups:', error);
   }
+
+  // 加载知识库组列表
+  try {
+    const configured = await knowledgeApi.isRagServerConfigured();
+    if (configured && userStore.user?.username) {
+      const userResult = await knowledgeApi.ensureRagUser(userStore.user.username);
+      if (userResult.success && userResult.token) {
+        const result = await knowledgeApi.listKnowledgeGroups(userResult.token);
+        if (result.success && result.groups) {
+          knowledgeGroups.value = result.groups;
+        }
+      }
+    }
+  } catch (error) {
+    console.error('[InputArea] Failed to load knowledge groups:', error);
+  }
+
   document.addEventListener('mousedown', handleClickOutside);
 });
 
@@ -213,7 +287,7 @@ onUnmounted(() => {
 });
 
 /**
- * 点击外部关闭 mention 面板
+ * 点击外部关闭 mention 面板和知识库面板
  */
 const handleClickOutside = (e: MouseEvent) => {
   if (
@@ -222,6 +296,13 @@ const handleClickOutside = (e: MouseEvent) => {
     inputRef.value?.textarea !== e.target
   ) {
     showMentionPanel.value = false;
+  }
+  if (
+    knowledgePanelRef.value &&
+    !knowledgePanelRef.value.contains(e.target as Node) &&
+    inputRef.value?.textarea !== e.target
+  ) {
+    showKnowledgePanel.value = false;
   }
 };
 
@@ -248,7 +329,19 @@ const filteredItems = computed(() => {
 });
 
 /**
- * 处理输入变化，检测 @ 触发
+ * 过滤知识库列表
+ */
+const filteredKnowledgeGroups = computed(() => {
+  const query = knowledgeQuery.value.toLowerCase();
+  return knowledgeGroups.value.filter(
+    (g) =>
+      g.name.toLowerCase().includes(query) ||
+      (g.description && g.description.toLowerCase().includes(query))
+  );
+});
+
+/**
+ * 处理输入变化，检测 @ 和 # 触发
  */
 const handleInput = () => {
   nextTick(() => {
@@ -259,8 +352,23 @@ const handleInput = () => {
     const value = inputMessage.value;
 
     const textBeforeCursor = value.slice(0, cursorPos);
-    const lastAtIndex = textBeforeCursor.lastIndexOf('@');
 
+    // 检测 # 触发知识库选择
+    const lastHashIndex = textBeforeCursor.lastIndexOf('#');
+    if (lastHashIndex !== -1) {
+      const textAfterHash = textBeforeCursor.slice(lastHashIndex + 1);
+      if (!textAfterHash.includes(' ') && !textAfterHash.includes('\n')) {
+        knowledgeQuery.value = textAfterHash;
+        knowledgeStartIndex.value = lastHashIndex;
+        showKnowledgePanel.value = true;
+        selectedKnowledgeIndex.value = 0;
+        showMentionPanel.value = false;
+        return;
+      }
+    }
+
+    // 检测 @ 触发智能体选择
+    const lastAtIndex = textBeforeCursor.lastIndexOf('@');
     if (lastAtIndex !== -1) {
       const textAfterAt = textBeforeCursor.slice(lastAtIndex + 1);
       if (!textAfterAt.includes(' ') && !textAfterAt.includes('\n')) {
@@ -269,6 +377,7 @@ const handleInput = () => {
         mentionStartIndex.value = lastAtIndex;
         showMentionPanel.value = true;
         selectedMentionIndex.value = 0;
+        showKnowledgePanel.value = false;
         return;
       }
     }
@@ -276,6 +385,9 @@ const handleInput = () => {
     showMentionPanel.value = false;
     mentionQuery.value = '';
     mentionStartIndex.value = -1;
+    showKnowledgePanel.value = false;
+    knowledgeQuery.value = '';
+    knowledgeStartIndex.value = -1;
   });
 };
 
@@ -310,9 +422,70 @@ const removeMention = () => {
 };
 
 /**
- * 键盘导航 mention 面板
+ * 选择知识库（单选，选中后立即关闭面板）
+ */
+const selectKnowledge = (group: KnowledgeGroup) => {
+  // 避免重复选择
+  if (!selectedKnowledgeIds.value.includes(group.id)) {
+    selectedKnowledgeIds.value.push(group.id);
+  }
+
+  // 移除输入中的 #query
+  if (knowledgeStartIndex.value !== -1) {
+    const before = inputMessage.value.slice(0, knowledgeStartIndex.value);
+    const after = inputMessage.value.slice(knowledgeStartIndex.value + 1 + knowledgeQuery.value.length);
+    inputMessage.value = before + after;
+  }
+  showKnowledgePanel.value = false;
+  knowledgeQuery.value = '';
+  knowledgeStartIndex.value = -1;
+
+  nextTick(() => {
+    const textarea = inputRef.value?.textarea as HTMLTextAreaElement | undefined;
+    if (textarea) {
+      textarea.focus();
+    }
+  });
+};
+
+/**
+ * 移除已选知识库
+ */
+const removeKnowledge = (id: string) => {
+  const index = selectedKnowledgeIds.value.indexOf(id);
+  if (index !== -1) {
+    selectedKnowledgeIds.value.splice(index, 1);
+  }
+};
+
+/**
+ * 键盘导航 mention 面板和知识库面板
  */
 const handleKeyDown = (e: KeyboardEvent) => {
+  // 知识库面板键盘导航
+  if (showKnowledgePanel.value && filteredKnowledgeGroups.value.length > 0) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      selectedKnowledgeIndex.value = (selectedKnowledgeIndex.value + 1) % filteredKnowledgeGroups.value.length;
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      selectedKnowledgeIndex.value = (selectedKnowledgeIndex.value - 1 + filteredKnowledgeGroups.value.length) % filteredKnowledgeGroups.value.length;
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      selectKnowledge(filteredKnowledgeGroups.value[selectedKnowledgeIndex.value]);
+      return;
+    }
+    if (e.key === 'Escape') {
+      showKnowledgePanel.value = false;
+      return;
+    }
+  }
+
+  // mention 面板键盘导航
   if (showMentionPanel.value && filteredItems.value.length > 0) {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -432,7 +605,7 @@ const handleSend = async () => {
   }
 
   // 发送消息
-  emit('send', inputMessage.value, documents, targetMention);
+  emit('send', inputMessage.value, documents, targetMention, selectedKnowledgeIds.value.length > 0 ? [...selectedKnowledgeIds.value] : undefined);
 
   // 清空输入框和文件列表，保留 mention（和 desktop 一致）
   inputMessage.value = '';
@@ -465,6 +638,141 @@ const handleTerminate = () => {
   flex-wrap: wrap;
   gap: 8px;
   padding: 0 4px;
+}
+
+.knowledge-tag-wrapper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.knowledge-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  border: 1px solid;
+  font-weight: 500;
+  background-color: rgba(16, 185, 129, 0.1);
+  color: #10b981;
+  border-color: rgba(16, 185, 129, 0.2);
+}
+
+.knowledge-tag__icon {
+  font-size: 14px;
+}
+
+.knowledge-tag__close {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  color: inherit;
+  opacity: 0.7;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  transition: opacity 0.2s;
+}
+
+.knowledge-tag__close:hover {
+  opacity: 1;
+}
+
+.knowledge-panel {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 20px;
+  width: 320px;
+  max-height: 320px;
+  background-color: #1a1a2e;
+  border: 1px solid #2d2d44;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+}
+
+.knowledge-panel__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid #2d2d44;
+  font-size: 13px;
+  font-weight: 500;
+  color: #e2e2f0;
+}
+
+.knowledge-panel__count {
+  font-size: 11px;
+  color: #10b981;
+}
+
+.knowledge-panel__empty {
+  padding: 16px;
+  color: #6b6b8a;
+  font-size: 13px;
+  text-align: center;
+}
+
+.knowledge-panel__list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.knowledge-panel__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.knowledge-panel__item:hover,
+.knowledge-panel__item--active {
+  background-color: rgba(16, 185, 129, 0.1);
+}
+
+.knowledge-panel__item-icon {
+  font-size: 18px;
+  color: #34d399;
+  flex-shrink: 0;
+}
+
+.knowledge-panel__item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.knowledge-panel__item-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #e2e2f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.knowledge-panel__item-desc {
+  font-size: 11px;
+  color: #6b6b8a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.knowledge-panel__item-count {
+  font-size: 11px;
+  color: #6b6b8a;
+  flex-shrink: 0;
 }
 
 .mention-tag {

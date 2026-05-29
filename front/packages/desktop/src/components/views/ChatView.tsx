@@ -228,7 +228,8 @@ export default function ChatView() {
   const handleSend = async (
     message: string,
     mention?: { type: 'agent' | 'group'; name: string },
-    documents?: DocumentInfo[]
+    documents?: DocumentInfo[],
+    knowledgeIds?: string[]
   ) => {
     if (!message.trim() && (!documents || documents.length === 0)) return;
     if (!isConnected) return;
@@ -250,7 +251,7 @@ export default function ChatView() {
       type: targetMention.type === 'group' ? RunAgentType.Group : RunAgentType.Agent
     };
 
-    await sendMessage(message.trim(), documents, targetAgent);
+    await sendMessage(message.trim(), documents, targetAgent, knowledgeIds);
   };
 
   const handleStopResponse = async() => {

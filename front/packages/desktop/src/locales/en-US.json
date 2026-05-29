@@ -574,7 +574,11 @@
     "userError": "User authentication failed",
     "retry": "Retry",
     "docCount": "{count} documents",
-    "createdAt": "Created at"
+    "createdAt": "Created at",
+    "selectKnowledge": "Select Knowledge",
+    "searchKnowledge": "Search knowledge...",
+    "noKnowledgeAvailable": "No knowledge available",
+    "selected": "{count} selected"
   },
   "inputWindow": {
     "placeholder": "Type a message...",

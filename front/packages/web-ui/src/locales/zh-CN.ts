@@ -387,7 +387,11 @@ export default {
         noDescription: '暂无描述',
         loadFailed: '加载知识库失败',
         userError: '用户认证失败',
-        retry: '重试'
+        retry: '重试',
+        selectKnowledge: '选择知识库',
+        searchKnowledge: '搜索知识库...',
+        noKnowledgeAvailable: '暂无可用知识库',
+        selected: '已选择 {count} 个知识库'
     },
     workspace: {
         title: '当前会话工作目录',

@@ -1,10 +1,13 @@
 import React, { useState, useRef, useEffect, useCallback, KeyboardEvent } from 'react';
 import {
   Paperclip, Send, Loader2, Sparkles, AtSign, X, Bot, Users,
-  Image, FileText, File, Table, Code, Package, Music, Video, Square
+  Image, FileText, File, Table, Code, Package, Music, Video, Square,
+  BookOpen
 } from 'lucide-react';
 import { useT } from '@/context/LanguageContext';
+import { useUser } from '@/context/UserContext';
 import { agentsApi, agentGroupsApi } from '@/services';
+import { knowledgeApi, type KnowledgeGroup } from '@xyxandwxx/api-gateway';
 import { getCurrentWindow } from '@/background/Window';
 import type { IAgent, DocumentInfo } from '@xyxandwxx/api-gateway';
 import type { AgentGroup } from '@xyxandwxx/api-gateway';
@@ -68,7 +71,7 @@ function getFileExt(path: string): string {
 }
 
 interface ChatInputProps {
-  onSend: (message: string, mention?: { type: 'agent' | 'group'; name: string }, documents?: DocumentInfo[]) => void;
+  onSend: (message: string, mention?: { type: 'agent' | 'group'; name: string }, documents?: DocumentInfo[], knowledgeIds?: string[]) => void;
   onStop?: () => void;
   disabled?: boolean;
   isLoading?: boolean;
@@ -105,6 +108,16 @@ export default function ChatInput({
   const mentionPanelRef = useRef<HTMLDivElement>(null);
   const selectedItemRef = useRef<HTMLButtonElement>(null);
   const t = useT();
+  const { user } = useUser();
+
+  // 知识库相关状态
+  const [knowledgeGroups, setKnowledgeGroups] = useState<KnowledgeGroup[]>([]);
+  const [selectedKnowledgeIds, setSelectedKnowledgeIds] = useState<string[]>([]);
+  const [showKnowledgePanel, setShowKnowledgePanel] = useState(false);
+  const [knowledgeQuery, setKnowledgeQuery] = useState('');
+  const [knowledgeStartIndex, setKnowledgeStartIndex] = useState(-1);
+  const [selectedKnowledgeIndex, setSelectedKnowledgeIndex] = useState(0);
+  const knowledgePanelRef = useRef<HTMLDivElement>(null);
 
   // 受控/非受控兼容：外部提供了 mention 就用外部的，否则用本地 state
   const isControlled = externalMention !== undefined;
@@ -138,14 +151,28 @@ export default function ChatInput({
         if (groupsRes.success && groupsRes.data) {
           setGroups(groupsRes.data);
         }
-        console.log('Loaded agents:', agentsRes);
-        console.log('Loaded groups:', groupsRes);
       } catch (error) {
         console.error('Failed to load agents/groups:', error);
       }
+
+      // 加载知识库组列表
+      try {
+        const configured = await knowledgeApi.isRagServerConfigured();
+        if (configured && user?.username) {
+          const userResult = await knowledgeApi.ensureRagUser(user.username);
+          if (userResult.success && userResult.token) {
+            const result = await knowledgeApi.listKnowledgeGroups(userResult.token);
+            if (result.success && result.groups) {
+              setKnowledgeGroups(result.groups);
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Failed to load knowledge groups:', error);
+      }
     };
     loadData();
-  }, []);
+  }, [user?.username]);
 
   // 自适应高度
   const adjustTextareaHeight = useCallback(() => {
@@ -180,24 +207,49 @@ export default function ChatInput({
     return [...filteredAgents, ...filteredGroups];
   })();
 
-  // 处理输入变化，检测 @ 触发
+  // 过滤知识库列表
+  const filteredKnowledgeGroups = (() => {
+    const query = knowledgeQuery.toLowerCase();
+    return knowledgeGroups.filter(
+      (g) =>
+        g.name.toLowerCase().includes(query) ||
+        (g.description && g.description.toLowerCase().includes(query))
+    );
+  })();
+
+  // 处理输入变化，检测 @ 和 # 触发
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value;
     const cursorPos = e.target.selectionStart;
     setInputText(value);
 
     const textBeforeCursor = value.slice(0, cursorPos);
-    const lastAtIndex = textBeforeCursor.lastIndexOf('@');
 
+    // 检测 # 触发知识库选择
+    const lastHashIndex = textBeforeCursor.lastIndexOf('#');
+    if (lastHashIndex !== -1) {
+      const textAfterHash = textBeforeCursor.slice(lastHashIndex + 1);
+      if (!textAfterHash.includes(' ') && !textAfterHash.includes('\n')) {
+        setKnowledgeQuery(textAfterHash);
+        setKnowledgeStartIndex(lastHashIndex);
+        setShowKnowledgePanel(true);
+        setSelectedKnowledgeIndex(0);
+        setShowMentionPanel(false);
+        return;
+      }
+    }
+
+    // 检测 @ 触发智能体选择
+    const lastAtIndex = textBeforeCursor.lastIndexOf('@');
     if (lastAtIndex !== -1) {
       const textAfterAt = textBeforeCursor.slice(lastAtIndex + 1);
       if (!textAfterAt.includes(' ') && !textAfterAt.includes('\n')) {
-        // 检测到新的 @，覆盖旧的 mention
         if (effectiveMention) setEffectiveMention(null);
         setMentionQuery(textAfterAt);
         setMentionStartIndex(lastAtIndex);
         setShowMentionPanel(true);
         setSelectedMentionIndex(0);
+        setShowKnowledgePanel(false);
         return;
       }
     }
@@ -205,6 +257,9 @@ export default function ChatInput({
     setShowMentionPanel(false);
     setMentionQuery('');
     setMentionStartIndex(-1);
+    setShowKnowledgePanel(false);
+    setKnowledgeQuery('');
+    setKnowledgeStartIndex(-1);
   };
 
   // 选择 mention（只保留 tag，不在 textarea 中插入文本）
@@ -234,6 +289,33 @@ export default function ChatInput({
     setEffectiveMention(null);
   };
 
+  // 选择知识库（单选，选中后立即关闭面板）
+  const selectKnowledge = (group: KnowledgeGroup) => {
+    // 避免重复选择
+    setSelectedKnowledgeIds((prev) => {
+      if (prev.includes(group.id)) return prev;
+      return [...prev, group.id];
+    });
+
+    // 移除输入中的 #query
+    if (knowledgeStartIndex !== -1) {
+      const before = inputText.slice(0, knowledgeStartIndex);
+      const after = inputText.slice(knowledgeStartIndex + 1 + knowledgeQuery.length);
+      setInputText(before + after);
+    }
+    setShowKnowledgePanel(false);
+    setKnowledgeQuery('');
+    setKnowledgeStartIndex(-1);
+    setTimeout(() => {
+      textareaRef.current?.focus();
+    }, 0);
+  };
+
+  // 移除已选知识库
+  const removeKnowledge = (id: string) => {
+    setSelectedKnowledgeIds((prev) => prev.filter((kId) => kId !== id));
+  };
+
   // 手动触发 mention 面板（已有 mention 则覆盖）
   const handleAtButtonClick = () => {
     if (effectiveMention) setEffectiveMention(null);
@@ -253,8 +335,32 @@ export default function ChatInput({
     }, 0);
   };
 
-  // 键盘导航 mention 面板
+  // 键盘导航知识库面板和 mention 面板
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    // 知识库面板键盘导航
+    if (showKnowledgePanel && filteredKnowledgeGroups.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedKnowledgeIndex((prev) => (prev + 1) % filteredKnowledgeGroups.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedKnowledgeIndex((prev) => (prev - 1 + filteredKnowledgeGroups.length) % filteredKnowledgeGroups.length);
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        selectKnowledge(filteredKnowledgeGroups[selectedKnowledgeIndex]);
+        return;
+      }
+      if (e.key === 'Escape') {
+        setShowKnowledgePanel(false);
+        return;
+      }
+    }
+
+    // mention 面板键盘导航
     if (showMentionPanel && filteredItems.length > 0) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -327,7 +433,7 @@ export default function ChatInput({
   const handleSend = () => {
     const message = composeMessage();
     if ((!message && !attachments.length) || disabled) return;
-    onSend(message, effectiveMention || undefined, getAttachments());
+    onSend(message, effectiveMention || undefined, getAttachments(), selectedKnowledgeIds.length > 0 ? [...selectedKnowledgeIds] : undefined);
     setInputText('');
     // 不清除 mention，保持选中状态
     // setMention(null);
@@ -362,7 +468,7 @@ export default function ChatInput({
     }
   }, [selectedMentionIndex, showMentionPanel]);
 
-  // 点击外部关闭 mention 面板
+  // 点击外部关闭 mention 面板和知识库面板
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (
@@ -372,6 +478,13 @@ export default function ChatInput({
       ) {
         setShowMentionPanel(false);
       }
+      if (
+        knowledgePanelRef.current &&
+        !knowledgePanelRef.current.contains(e.target as Node) &&
+        textareaRef.current !== e.target
+      ) {
+        setShowKnowledgePanel(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -379,6 +492,30 @@ export default function ChatInput({
 
   return (
     <div className="flex flex-col gap-2 w-full">
+      {/* 已选知识库 Tags（独立行） */}
+      {selectedKnowledgeIds.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 px-1">
+          {selectedKnowledgeIds.map((kid) => {
+            const group = knowledgeGroups.find((g) => g.id === kid);
+            return (
+              <span
+                key={kid}
+                className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+              >
+                <BookOpen className="w-3 h-3" />
+                <span>{group?.name || kid}</span>
+                <button
+                  onClick={() => removeKnowledge(kid)}
+                  className="hover:text-white transition-colors ml-0.5"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            );
+          })}
+        </div>
+      )}
+
       {/* 已选 Mention Tag 或绑定智能体 */}
       <div className="flex flex-wrap gap-1.5 px-1">
         {effectiveMention ? (
@@ -442,6 +579,50 @@ export default function ChatInput({
           size === 'large' ? 'bg-zinc-100 dark:bg-zinc-900/50' : 'bg-zinc-200 dark:bg-zinc-900'
         } border border-zinc-300 dark:border-zinc-800/80 rounded-2xl p-2 focus-within:border-indigo-400 dark:focus-within:border-indigo-500/50 focus-within:ring-1 focus-within:ring-indigo-500/20 transition-all shadow-xl shadow-black/20 backdrop-blur-md`}
       >
+        {/* 知识库选择面板 */}
+        {showKnowledgePanel && (
+          <div
+            ref={knowledgePanelRef}
+            className="absolute bottom-full left-0 mb-2 w-80 max-h-80 bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl z-50 flex flex-col custom-scrollbar"
+          >
+            <div className="flex items-center justify-between px-3 py-2 border-b border-zinc-700">
+              <span className="text-sm font-medium text-zinc-200">{t('knowledge.selectKnowledge')}</span>
+              {selectedKnowledgeIds.length > 0 && (
+                <span className="text-xs text-emerald-400">
+                  {t('knowledge.selected', { count: selectedKnowledgeIds.length })}
+                </span>
+              )}
+            </div>
+            {filteredKnowledgeGroups.length === 0 ? (
+              <div className="px-3 py-3 text-sm text-zinc-500 text-center">{t('knowledge.noKnowledgeAvailable')}</div>
+            ) : (
+              <div className="flex-1 overflow-y-auto py-1">
+                {filteredKnowledgeGroups.map((group, index) => (
+                  <button
+                    key={group.id}
+                    onClick={() => selectKnowledge(group)}
+                    className={`w-full text-left px-3 py-2 flex items-center gap-2 transition-colors ${
+                      index === selectedKnowledgeIndex
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'text-zinc-300 hover:bg-zinc-800'
+                    }`}
+                    onMouseEnter={() => setSelectedKnowledgeIndex(index)}
+                  >
+                    <BookOpen className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium truncate">{group.name}</div>
+                      {group.description && (
+                        <div className="text-xs text-zinc-500 truncate">{group.description}</div>
+                      )}
+                    </div>
+                    <span className="text-[10px] text-zinc-500 shrink-0">{group.doc_count}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Mention 选择面板 */}
         {showMentionPanel && (
           <div

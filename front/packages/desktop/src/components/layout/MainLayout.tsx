@@ -130,7 +130,8 @@ export default function MainLayout() {
   const handleSend = async (
     message: string,
     mention?: { type: 'agent' | 'group'; name: string },
-    documents?: any[]
+    documents?: any[],
+    knowledgeIds?: string[]
   ) => {
     if (!message.trim() || !isConnected) return;
 
@@ -143,7 +144,7 @@ export default function MainLayout() {
       };
     }
 
-    await sendMessage(message.trim(), documents, targetAgent);
+    await sendMessage(message.trim(), documents, targetAgent, knowledgeIds);
   };
 
   const renderView = () => {

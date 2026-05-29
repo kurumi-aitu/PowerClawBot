@@ -61,7 +61,7 @@ interface ChatContextType {
   // Actions
   connect: (accessToken?: string) => Promise<void>;
   disconnect: () => void;
-  sendMessage: (content: string, documents?: DocumentInfo[], targetAgent?: string | RunAgentInfo) => Promise<void>;
+  sendMessage: (content: string, documents?: DocumentInfo[], targetAgent?: string | RunAgentInfo, knowledgeIds?: string[]) => Promise<void>;
   clearMessages: () => void;
   reloadHistory: () => Promise<void>;
   startNewSession: () => Promise<void>;
@@ -864,7 +864,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   // ------------------ 发送消息 ------------------
 
-  const sendMessage = async (content: string, documents: DocumentInfo[] = [], targetAgent?: string | RunAgentInfo) => {
+  const sendMessage = async (content: string, documents: DocumentInfo[] = [], targetAgent?: string | RunAgentInfo, knowledgeIds?: string[]) => {
     // 确定显示用的 agent 名称
     const agentName = typeof targetAgent === 'string'
       ? targetAgent
@@ -908,8 +908,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       setIsLoading(true);
       setCurrentAgent(agentName);
 
-      // 传递 targetAgent（可能是 string 或 RunAgentInfo）
-      await transportRef.current!.request('messageChannel/fromWebUserMessage', [content.trim(), targetAgent || getDefaultAgent(), documents]);
+      // 传递 targetAgent（可能是 string 或 RunAgentInfo）和 knowledgeIds
+      await transportRef.current!.request('messageChannel/fromWebUserMessage', [content.trim(), targetAgent || getDefaultAgent(), documents, knowledgeIds]);
     } catch (error) {
       console.error('[Chat] 发送消息失败:', error);
       setConnectionError('发送消息失败: ' + (error as Error).message);

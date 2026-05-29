@@ -707,7 +707,7 @@ export const useChatStore = defineStore('chat', () => {
      * @param documents 附加文档列表
      * @param targetAgent 目标智能体名称，如果未指定则使用默认智能体
      */
-    const sendMessage = async (content: string, documents: DocumentInfo[] = [], targetAgent?: string | RunAgentInfo) => {
+    const sendMessage = async (content: string, documents: DocumentInfo[] = [], targetAgent?: string | RunAgentInfo, knowledgeIds?: string[]) => {
         const agentName = typeof targetAgent === 'string'
             ? targetAgent
             : targetAgent?.name || getDefaultAgent();
@@ -739,7 +739,7 @@ export const useChatStore = defineStore('chat', () => {
             isLoading.value = true;
             currentAgent.value = agentName;
 
-            await transport!.request('messageChannel/fromWebUserMessage', [content.trim(), targetAgent || getDefaultAgent(), documents]);
+            await transport!.request('messageChannel/fromWebUserMessage', [content.trim(), targetAgent || getDefaultAgent(), documents, knowledgeIds]);
 
             // console.log('[Chat] Message sent successfully to agent:', agent);
         } catch (error) {

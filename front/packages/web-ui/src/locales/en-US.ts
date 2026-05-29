@@ -387,7 +387,11 @@ export default {
         noDescription: 'No description',
         loadFailed: 'Failed to load knowledge base',
         userError: 'User authentication failed',
-        retry: 'Retry'
+        retry: 'Retry',
+        selectKnowledge: 'Select Knowledge',
+        searchKnowledge: 'Search knowledge...',
+        noKnowledgeAvailable: 'No knowledge available',
+        selected: '{count} selected'
     },
     workspace: {
         title: 'Workspace',
