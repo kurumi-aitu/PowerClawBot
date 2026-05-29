@@ -7,6 +7,7 @@ import (
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/mcps"
+
 )
 
 // ToolsManager 工具管理器实现
@@ -161,7 +162,7 @@ func (tm *ToolsManager) ExecuteTool(context *interfaces.ToolCallContext, args ma
 }
 
 // GetToolsForAgent 获取智能体工具
-func (tm *ToolsManager) GetToolsForAgent(agent messages.Agent) ([]interfaces.ITools, error) {
+func (tm *ToolsManager) GetToolsForAgent(agent messages.Agent, stack *messages.IWorkflowStack) ([]interfaces.ITools, error) {
 	var targetTools []interfaces.ITools
 
 	// 如果允许调用所有工具，返回所有工具
@@ -198,7 +199,7 @@ func (tm *ToolsManager) GetToolsForAgent(agent messages.Agent) ([]interfaces.ITo
 	}
 
 	// 如果有知识库，添加加载知识库的工具
-	if tm.agentAndSkillsLib != nil && len(agent.KnowledgeIds) > 0 {
+	if len(stack.Message.KnowledgeIds) > 0 {
 		targetTools = append(targetTools, tm.agentAndSkillsLib.LoadAgentKnowledge)
 	}
 

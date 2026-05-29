@@ -84,13 +84,13 @@ func BuildSystemPrompt(
 }
 
 // BuildTools 构建工具列表
-func BuildTools(context interfaces.IAgentBuildMessageContext, toolsManager interfaces.IToolsManager) ([]openai.Tool, error) {
+func BuildTools(context interfaces.IAgentBuildMessageContext, toolsManager interfaces.IToolsManager, stack *messages.IWorkflowStack) ([]openai.Tool, error) {
 	agent := context.GetAgent()
 	if agent == nil || agent.IsFake {
 		return nil, nil
 	}
 
-	tools, err := toolsManager.GetToolsForAgent(*agent)
+	tools, err := toolsManager.GetToolsForAgent(*agent, stack)
 	if err != nil {
 		return nil, err
 	}

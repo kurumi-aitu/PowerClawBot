@@ -102,9 +102,24 @@ func convertValue[T any](v interface{}, key string) (T, error) {
 	case reflect.Slice:
 		// 目标是切片类型
 		if sourceValue.Kind() == reflect.Slice {
-			// 尝试转换为目标切片类型
+			// 尝试直接转换
 			if sourceValue.Type().ConvertibleTo(targetType) {
 				return sourceValue.Convert(targetType).Interface().(T), nil
+			}
+			// 处理 []interface{} -> 具体类型切片（JSON 反序列化常见场景）
+			if sourceValue.Type() == reflect.TypeOf([]interface{}{}) {
+				elemType := targetType.Elem()
+				newSlice := reflect.MakeSlice(targetType, sourceValue.Len(), sourceValue.Cap())
+				for i := 0; i < sourceValue.Len(); i++ {
+					elem := sourceValue.Index(i).Interface()
+					converted := reflect.ValueOf(elem)
+					if converted.Type().ConvertibleTo(elemType) {
+						newSlice.Index(i).Set(converted.Convert(elemType))
+					} else {
+						return zero, fmt.Errorf("参数 %s 的第 %d 个元素无法从 %T 转换为 %s", key, i, elem, elemType.String())
+					}
+				}
+				return newSlice.Interface().(T), nil
 			}
 		}
 	}

@@ -134,7 +134,7 @@ type IToolsManager interface {
 	ExecuteTool(context *ToolCallContext, args map[string]interface{}) (string, error)
 
 	// GetToolsForAgent 获取智能体工具
-	GetToolsForAgent(agent messages.Agent) ([]ITools, error)
+	GetToolsForAgent(agent messages.Agent, stack *messages.IWorkflowStack) ([]ITools, error)
 
 	// GetMcpToolsLibrarys 获取 MCP 工具库
 	GetMcpToolsLibrarys() []IMcpToolsLibrary

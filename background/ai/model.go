@@ -210,7 +210,7 @@ func (m *ModelAI) streamMessage(modelContext config.UseModelContext, context int
 	}
 
 	// 构建工具列表
-	tools, err := openaiMessages.BuildTools(context, m.toolsManager)
+	tools, err := openaiMessages.BuildTools(context, m.toolsManager, stack)
 	if err != nil {
 		return nil, fmt.Errorf("构建工具列表失败: %w", err)
 	}
