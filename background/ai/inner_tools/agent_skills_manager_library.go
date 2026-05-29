@@ -346,9 +346,7 @@ func (l *AgentAndSkillsManagerLibrary) handleLoadAgentKnowledge(ctx *interfaces.
 		return nil, fmt.Errorf("当前智能体没有配置知识库访问权限")
 	}
 
-	if l.logger != nil {
-		l.logger.Info(fmt.Sprintf("查询: %s, 查询知识库: %s", query, strings.Join(knowledgeIds, ", ")))
-	}
+	l.logger.Info(fmt.Sprintf("查询: %s, 查询知识库: %s", query, strings.Join(knowledgeIds, ", ")))
 
 	username := ctx.Context.GetUserSessionContext().GetUsername()
 	result, err := l.knowledgeManager.Query(query, knowledgeIds, username)
@@ -360,9 +358,7 @@ func (l *AgentAndSkillsManagerLibrary) handleLoadAgentKnowledge(ctx *interfaces.
 		return nil, fmt.Errorf("未找到相关知识")
 	}
 
-	if l.logger != nil {
-		l.logger.Info("查询到知识库内容")
-	}
+	l.logger.Info("查询到知识库内容")
 
 	// 构建知识库内容
 	slicesForAnalysis := strings.Builder{}

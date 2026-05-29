@@ -8,11 +8,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"power-claw-bot/common/config"
 	"power-claw-bot/common/interfaces"
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/env"
 	"sync"
 	"time"
+
 )
 
 // jsonRpcRequest JSON-RPC 请求格式
@@ -59,6 +61,7 @@ type TextEmbedding struct {
 	config        interfaces.IPowerClawConfig
 	knowledgeDir  string
 	pythonDir     string
+	embeddConfig  config.EmbedConfig
 }
 
 // NewTextEmbedding 创建文本嵌入实例
@@ -85,6 +88,7 @@ func NewTextEmbedding() *TextEmbedding {
 		config:       config,
 		knowledgeDir: knowledgeDir,
 		pythonDir:    pythonDir,
+		embeddConfig: config.GetEmbedConfig(),
 	}
 }
 
@@ -112,7 +116,6 @@ func (te *TextEmbedding) ensureInitialized() error {
 
 // doInitialize 执行初始化
 func (te *TextEmbedding) doInitialize() error {
-	ragConfig := te.config.GetKnowledgeRagConfig()
 	executePath := filepath.Join(te.config.GetRootDir(), "knowledge", "python", "main.py")
 
 	if _, err := os.Stat(executePath); os.IsNotExist(err) {
@@ -127,14 +130,8 @@ func (te *TextEmbedding) doInitialize() error {
 	// 构建命令参数
 	args := []string{
 		"run", "python", "main.py",
-		"--embedding-mode", string(ragConfig.EmbeddingMode),
-		"--model-name", ragConfig.ModelName,
+		"--embedding-mode", string(te.embeddConfig.EmbeddingMode),
 		"--root-dir", filepath.Join(te.config.GetRootDir(), "knowledge", ".cache"),
-	}
-
-	// 如果是 OpenAI 模式，添加 API Key
-	if ragConfig.EmbeddingMode == "openai" && ragConfig.OpenAIAPIKey != "" {
-		args = append(args, "--api-key", ragConfig.OpenAIAPIKey)
 	}
 
 	te.pythonProcess = exec.Command("uv", args...)

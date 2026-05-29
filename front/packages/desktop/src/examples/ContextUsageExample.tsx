@@ -7,7 +7,6 @@
 import React, { useEffect } from 'react';
 import { useUser } from '../context/UserContext';
 import { useChat } from '../context/ChatContext';
-import { useKnowledge } from '../context/KnowledgeContext';
 
 // ==================== 用户管理示例 ====================
 
@@ -145,141 +144,6 @@ export function ChatExample() {
   );
 }
 
-// ==================== 知识库管理示例 ====================
-
-export function KnowledgeExample() {
-  const {
-    knowledges,
-    loading,
-    searchQuery,
-    filteredKnowledges,
-    allTags,
-    fetchKnowledges,
-    createKnowledge,
-    deleteKnowledge,
-    searchKnowledges,
-    semanticSearch
-  } = useKnowledge();
-
-  useEffect(() => {
-    // 组件挂载时加载知识库列表
-    fetchKnowledges();
-  }, []);
-
-  const handleCreateKnowledge = async () => {
-    try {
-      await createKnowledge({
-        name: '测试知识',
-        description: '这是一条测试知识',
-        tags: ['测试', 'demo'],
-        documentType: 'text',
-        content: '这是知识内容'
-      });
-      console.log('知识创建成功');
-    } catch (error) {
-      console.error('知识创建失败:', error);
-    }
-  };
-
-  const handleSearch = async () => {
-    try {
-      const results = await semanticSearch('如何使用 React Context?');
-      console.log('搜索结果:', results);
-    } catch (error) {
-      console.error('搜索失败:', error);
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    try {
-      await deleteKnowledge(id);
-      console.log('知识删除成功');
-    } catch (error) {
-      console.error('知识删除失败:', error);
-    }
-  };
-
-  return (
-    <div>
-      <h2>知识库管理示例</h2>
-
-      <div>
-        <p>加载状态: {loading ? '正在加载...' : '空闲'}</p>
-        <p>知识总数: {knowledges.length}</p>
-        <p>过滤后数量: {filteredKnowledges.length}</p>
-      </div>
-
-      <div>
-        <h3>标签列表:</h3>
-        <div>
-          {allTags.map(tag => (
-            <span
-              key={tag}
-              style={{
-                margin: '5px',
-                padding: '5px 10px',
-                backgroundColor: '#e0e0e0',
-                borderRadius: '3px'
-              }}
-            >
-              {tag}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <h3>搜索:</h3>
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => searchKnowledges(e.target.value)}
-          placeholder="搜索知识..."
-          style={{ padding: '5px', width: '300px' }}
-        />
-        <button onClick={handleSearch}>语义搜索</button>
-      </div>
-
-      <div>
-        <h3>知识列表:</h3>
-        <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
-          {filteredKnowledges.map(knowledge => (
-            <div key={knowledge.id} style={{ marginBottom: '10px', padding: '10px', border: '1px solid #ccc' }}>
-              <div><strong>{knowledge.name}</strong></div>
-              <div>{knowledge.description}</div>
-              <div>
-                {knowledge.tags.map(tag => (
-                  <span
-                    key={tag}
-                    style={{
-                      margin: '2px',
-                      padding: '2px 5px',
-                      backgroundColor: '#f0f0f0',
-                      fontSize: '12px'
-                    }}
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-              <button onClick={() => handleDelete(knowledge.id)}>删除</button>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <button onClick={handleCreateKnowledge} disabled={loading}>
-          创建测试知识
-        </button>
-        <button onClick={() => fetchKnowledges()} disabled={loading}>
-          刷新列表
-        </button>
-      </div>
-    </div>
-  );
-}
-
 // ==================== 综合示例 ====================
 
 export function CombinedExample() {
@@ -293,10 +157,6 @@ export function CombinedExample() {
 
       <div style={{ marginBottom: '40px' }}>
         <ChatExample />
-      </div>
-
-      <div style={{ marginBottom: '40px' }}>
-        <KnowledgeExample />
       </div>
     </div>
   );

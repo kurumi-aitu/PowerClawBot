@@ -81,70 +81,63 @@
           </el-form>
         </el-card>
 
-        <!-- 知识库 RAG 配置 -->
+        <!-- RAG 服务器配置 -->
         <el-card class="settings-card">
           <template #header>
             <div class="card-header">
-              <span class="card-title">{{ t('settings.knowledge_rag_title') }}</span>
-              <span class="card-subtitle">{{ t('settings.knowledge_rag_subtitle') }}</span>
+              <span class="card-title">{{ t('settings.rag_server_title') }}</span>
+              <span class="card-subtitle">{{ t('settings.rag_server_subtitle') }}</span>
             </div>
           </template>
 
-          <el-form :model="ragForm" label-width="160px" class="rag-form">
-            <el-form-item :label="t('settings.embedding_mode')">
-              <el-select v-model="ragForm.embeddingMode" style="width: 320px">
-                <el-option label="OpenAI" value="openai" />
-                <el-option label="Local" value="local" />
-                <el-option label="ModelScope" value="modelscope" />
-                <el-option label="HuggingFace" value="huggingface" />
-              </el-select>
-            </el-form-item>
-
-            <el-form-item :label="t('settings.model_name')">
-              <el-input v-model="ragForm.modelName" style="width: 320px" />
-            </el-form-item>
-
-            <el-form-item :label="t('settings.openai_api_key')">
+          <el-form :model="ragForm.powerClawRagServer" label-width="200px" class="rag-form">
+            <el-form-item :label="t('settings.rag_server_url')">
               <el-input
-                v-model="ragForm.openaiApiKey"
+                v-model="ragForm.powerClawRagServer.ragServerUrl"
+                placeholder="http://localhost:9621"
+                style="width: 400px"
+              />
+              <div class="form-tip">{{ t('settings.rag_server_url_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item :label="t('settings.rag_admin_username')">
+              <el-input
+                v-model="ragForm.powerClawRagServer.adminUsername"
+                placeholder="admin"
+                style="width: 320px"
+              />
+            </el-form-item>
+
+            <el-form-item :label="t('settings.rag_admin_password')">
+              <el-input
+                v-model="ragForm.powerClawRagServer.adminPassword"
                 type="password"
                 show-password
-                style="width: 320px"
-                :placeholder="t('settings.openai_api_key_placeholder')"
-              />
-              <div class="form-tip">{{ t('settings.openai_api_key_tip') }}</div>
-            </el-form-item>
-
-            <el-form-item :label="t('settings.top_k')">
-              <el-slider v-model="ragForm.topK" :min="1" :max="20" :step="1" show-input style="width: 320px" />
-            </el-form-item>
-
-            <el-form-item :label="t('settings.confidence_threshold')">
-              <el-slider
-                v-model="ragForm.confidenceThreshold"
-                :min="0"
-                :max="1"
-                :step="0.05"
-                show-input
+                placeholder="请输入管理员密码"
                 style="width: 320px"
               />
             </el-form-item>
 
-            <el-form-item :label="t('settings.chunk_size')">
-              <el-input-number v-model="ragForm.chunkSize" :min="100" :max="5000" :step="100" />
-            </el-form-item>
-
-            <el-form-item :label="t('settings.chunk_overlap')">
-              <el-input-number v-model="ragForm.chunkOverlap" :min="0" :max="1000" :step="50" />
-            </el-form-item>
-
-            <el-form-item :label="t('settings.execute_path')">
+            <el-form-item :label="t('settings.rag_admin_token')">
               <el-input
-                v-model="ragForm.executePath"
-                style="width: 320px"
-                :placeholder="t('settings.execute_path_placeholder')"
+                v-model="ragForm.powerClawRagServer.adminToken"
+                type="password"
+                show-password
+                placeholder="请输入管理员 Token"
+                style="width: 400px"
               />
-              <div class="form-tip">{{ t('settings.execute_path_tip') }}</div>
+              <div class="form-tip">{{ t('settings.rag_admin_token_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item :label="t('settings.rag_admin_api_key')">
+              <el-input
+                v-model="ragForm.powerClawRagServer.adminApiKey"
+                type="password"
+                show-password
+                placeholder="请输入管理员 API Key"
+                style="width: 400px"
+              />
+              <div class="form-tip">{{ t('settings.rag_admin_api_key_tip') }}</div>
             </el-form-item>
 
             <el-form-item>
@@ -268,17 +261,17 @@
 import { ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { configApi } from '../../api/index.js';
-import type { KnowledgeRagConfig, ContextCompactStrategyConfig, ContextCompactStrategy, ToolCallConfig, ChatSettings } from '@xyxandwxx/api-gateway';
+import type { ContextCompactStrategyConfig, ContextCompactStrategy, ToolCallConfig, ChatSettings, KnowledgeRagConfig } from '@xyxandwxx/api-gateway';
 import { ElMessage } from 'element-plus';
 import { Refresh } from '@element-plus/icons-vue';
 
 const { t } = useI18n();
 
 const loading = ref(false);
-const savingRag = ref(false);
 const savingCompact = ref(false);
 const savingToolCall = ref(false);
 const savingChat = ref(false);
+const savingRag = ref(false);
 
 // 上下文压缩策略配置表单
 interface CompactForm {
@@ -297,17 +290,6 @@ const compactForm = ref<CompactForm>({
   reserveRecentMessages: 4,
 });
 
-const ragForm = ref<KnowledgeRagConfig>({
-  embeddingMode: 'modelscope',
-  modelName: '',
-  openaiApiKey: '',
-  topK: 5,
-  confidenceThreshold: 0.7,
-  chunkSize: 1000,
-  chunkOverlap: 200,
-  executePath: ''
-});
-
 const toolCallForm = ref<ToolCallConfig>({
   enablePersistResults: false,
   persistResultSizeChars: 200
@@ -321,6 +303,16 @@ const chatSettingsForm = ref<ChatSettings>({
   imageStrategy: 'latest-only',
   imageRecentCount: 3,
   llmTtitle: false
+});
+
+const ragForm = ref<KnowledgeRagConfig>({
+  powerClawRagServer: {
+    ragServerUrl: '',
+    adminApiKey: '',
+    adminUsername: '',
+    adminPassword: '',
+    adminToken: ''
+  }
 });
 
 onMounted(() => {
@@ -344,21 +336,6 @@ const loadConfig = async () => {
         };
       }
 
-      // 加载知识检索配置
-      if (res.data?.knowledgeRagConfig) {
-        const config = res.data.knowledgeRagConfig;
-        ragForm.value = {
-          embeddingMode: config.embeddingMode || 'modelscope',
-          modelName: config.modelName || '',
-          openaiApiKey: config.openaiApiKey || '',
-          topK: config.topK ?? 5,
-          confidenceThreshold: config.confidenceThreshold ?? 0.7,
-          chunkSize: config.chunkSize ?? 1000,
-          chunkOverlap: config.chunkOverlap ?? 200,
-          executePath: config.executePath || ''
-        };
-      }
-
       // 加载工具调用配置
       if (res.data?.toolCallConfig) {
         const config = res.data.toolCallConfig;
@@ -379,6 +356,20 @@ const loadConfig = async () => {
           imageStrategy: config.imageStrategy ?? 'latest-only',
           imageRecentCount: config.imageRecentCount ?? 3,
           llmTtitle: config.llmTtitle ?? false
+        };
+      }
+
+      // 加载 RAG 服务器配置
+      if (res.data?.knowledgeRagConfig) {
+        const config = res.data.knowledgeRagConfig;
+        ragForm.value = {
+          powerClawRagServer: {
+            ragServerUrl: config.powerClawRagServer?.ragServerUrl ?? '',
+            adminApiKey: config.powerClawRagServer?.adminApiKey ?? '',
+            adminUsername: config.powerClawRagServer?.adminUsername ?? '',
+            adminPassword: config.powerClawRagServer?.adminPassword ?? '',
+            adminToken: config.powerClawRagServer?.adminToken ?? ''
+          }
         };
       }
     }
@@ -416,26 +407,6 @@ const saveCompactConfig = async () => {
     ElMessage.error(t('common.error'));
   } finally {
     savingCompact.value = false;
-  }
-};
-
-const saveRagConfig = async () => {
-  savingRag.value = true;
-  try {
-    const res = await configApi.update({
-      knowledgeRagConfig: { ...ragForm.value }
-    });
-    if (res.success) {
-      ElMessage.success(t('common.save_success'));
-      await loadConfig();
-    } else {
-      ElMessage.error(t('common.save_failed'));
-    }
-  } catch (error) {
-    console.error('Failed to save config:', error);
-    ElMessage.error(t('common.error'));
-  } finally {
-    savingRag.value = false;
   }
 };
 
@@ -478,6 +449,27 @@ const saveChatSettings = async () => {
     ElMessage.error(t('common.error'));
   } finally {
     savingChat.value = false;
+  }
+};
+
+// 保存 RAG 服务器配置
+const saveRagConfig = async () => {
+  savingRag.value = true;
+  try {
+    const res = await configApi.update({
+      knowledgeRagConfig: { ...ragForm.value }
+    });
+    if (res.success) {
+      ElMessage.success(t('common.save_success'));
+      await loadConfig();
+    } else {
+      ElMessage.error(t('common.save_failed'));
+    }
+  } catch (error) {
+    console.error('Failed to save RAG config:', error);
+    ElMessage.error(t('common.error'));
+  } finally {
+    savingRag.value = false;
   }
 };
 </script>
@@ -528,7 +520,6 @@ const saveChatSettings = async () => {
   color: var(--el-text-color-secondary);
 }
 
-.rag-form,
 .compact-form,
 .tool-call-form,
 .chat-settings-form {

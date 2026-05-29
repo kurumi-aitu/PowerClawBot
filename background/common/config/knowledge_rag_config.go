@@ -3,13 +3,6 @@ package config
 // EmbeddingMode 嵌入向量提供商类型
 type EmbeddingMode string
 
-const (
-	EmbeddingModeOpenAI      EmbeddingMode = "openai"
-	EmbeddingModeLocal       EmbeddingMode = "local"
-	EmbeddingModeModelScope  EmbeddingMode = "modelscope"
-	EmbeddingModeHuggingFace EmbeddingMode = "huggingface"
-)
-
 type PowerClawRagServer struct {
 	// RagServerUrl RAG 服务器 URL
 	RagServerUrl string `json:"ragServerUrl"`
@@ -29,9 +22,6 @@ type PowerClawRagServer struct {
 
 // KnowledgeRagConfig 知识库 RAG 检索配置
 type KnowledgeRagConfig struct {
-	// EmbeddingMode 嵌入向量提供商
-	EmbeddingMode EmbeddingMode `json:"embeddingMode"`
-
 	// PowerClawRagServer PowerClaw RAG 服务器配置
 	PowerClawRagServer PowerClawRagServer `json:"powerClawRagServer"`
 }

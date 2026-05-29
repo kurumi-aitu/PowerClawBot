@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  Bot, Search, Edit2, Trash2, X, Check, Wand2, Wrench, Brain, Users, BookOpen,
+  Bot, Search, Edit2, Trash2, X, Check, Wand2, Wrench, Brain, Users,
   FileText, Eye, Save, Loader2, Pencil, Plus
 } from 'lucide-react';
 import MarkdownIt from 'markdown-it';
 import { useT } from '@/context/LanguageContext';
-import { agentsApi, skillsApi, toolsApi, configApi, knowledgeApi } from '@/services';
-import type { IAgent, ISkill, ITools, UseModelContext, IKnowledgeMate } from '@xyxandwxx/api-gateway';
+import { agentsApi, skillsApi, toolsApi, configApi } from '@/services';
+import type { IAgent, ISkill, ITools, UseModelContext } from '@xyxandwxx/api-gateway';
 import { useToast } from '@/components/common/Toast/useToast';
 import { useModal } from '@/components/common/Modal/useModal';
 
@@ -75,7 +75,6 @@ const TAB_DEFS = [
   { key: 'tools', label: 'agents.tools_config', icon: Wrench },
   { key: 'models', label: 'agents.models_config', icon: Brain },
   { key: 'subAgents', label: 'agents.sub_agents_config', icon: Users },
-  { key: 'knowledge', label: 'agents.knowledge_config', icon: BookOpen },
   { key: 'overview', label: 'agents.overview', icon: Eye },
 ];
 
@@ -112,7 +111,6 @@ export default function AgentsView() {
     tools: [] as string[],
     models: [] as string[],
     subAgents: [] as string[],
-    knowledgeIds: [] as string[],
     allowAllAgents: false,
     allowAllTools: true,
     allowAllSkills: true,
@@ -122,7 +120,6 @@ export default function AgentsView() {
   const [availableSkills, setAvailableSkills] = useState<ISkill[]>([]);
   const [availableTools, setAvailableTools] = useState<ITools[]>([]);
   const [configuredModels, setConfiguredModels] = useState<UseModelContext[]>([]);
-  const [availableKnowledge, setAvailableKnowledge] = useState<IKnowledgeMate[]>([]);
   const [resourcesLoaded, setResourcesLoaded] = useState(false);
   const [loadingResources, setLoadingResources] = useState(false);
 
@@ -130,10 +127,6 @@ export default function AgentsView() {
   const [skillsSearch, setSkillsSearch] = useState('');
   // 工具搜索
   const [toolsSearch, setToolsSearch] = useState('');
-  // 知识库搜索
-  const [knowledgeSearch, setKnowledgeSearch] = useState('');
-  const [knowledgePage, setKnowledgePage] = useState(1);
-  const knowledgePageSize = 12;
 
   // 编辑面板分页
   const [skillsPage, setSkillsPage] = useState(1);
@@ -168,11 +161,10 @@ export default function AgentsView() {
     if (resourcesLoaded || loadingResources) return;
     setLoadingResources(true);
     try {
-      const [skillsRes, toolsRes, configRes, knowledgeRes] = await Promise.all([
+      const [skillsRes, toolsRes, configRes] = await Promise.all([
         skillsApi.getAll(),
         toolsApi.getAll(),
         configApi.get(),
-        knowledgeApi.getAll(),
       ]);
 
       if (skillsRes.success && skillsRes.data) {
@@ -183,9 +175,6 @@ export default function AgentsView() {
       }
       if (configRes.success && configRes.data?.useModelContext) {
         setConfiguredModels(configRes.data.useModelContext);
-      }
-      if (knowledgeRes.success && knowledgeRes.data) {
-        setAvailableKnowledge(knowledgeRes.data);
       }
       setResourcesLoaded(true);
     } catch (error) {
@@ -223,15 +212,12 @@ export default function AgentsView() {
         tools: [...(agent.tools || [])],
         models: [...(agent.models || [])],
         subAgents: [...(agent.subAgents || [])],
-        knowledgeIds: [...(agent.knowledgeIds || [])],
         allowAllAgents: agent.allowAllAgents ?? false,
         allowAllTools: agent.allowAllTools ?? true,
         allowAllSkills: agent.allowAllSkills ?? true,
       });
       setActiveTab('role');
       setRoleMode('preview');
-      setKnowledgeSearch('');
-      setKnowledgePage(1);
       setSkillsPage(1);
       setToolsPage(1);
       setModelsPage(1);
@@ -261,7 +247,6 @@ export default function AgentsView() {
         tools: editForm.tools,
         models: editForm.models,
         subAgents: editForm.subAgents,
-        knowledgeIds: editForm.knowledgeIds,
         allowAllAgents: editForm.allowAllAgents,
         allowAllTools: editForm.allowAllTools,
         allowAllSkills: editForm.allowAllSkills,
@@ -302,7 +287,6 @@ export default function AgentsView() {
         skills: [],
         models: [],
         subAgents: [],
-        knowledgeIds: [],
         allowAllAgents: false,
         allowAllTools: true,
         allowAllSkills: true,
@@ -459,25 +443,6 @@ export default function AgentsView() {
   }, [availableSubAgents, subAgentsPage]);
 
   const subAgentsTotalPages = Math.ceil(availableSubAgents.length / editPanelPageSize);
-
-  // ===== 知识库过滤 =====
-  const filteredKnowledge = useMemo(() => {
-    if (!knowledgeSearch.trim()) return availableKnowledge;
-    const query = knowledgeSearch.toLowerCase();
-    return availableKnowledge.filter(k => {
-      if (k.name.toLowerCase().includes(query)) return true;
-      if (k.description?.toLowerCase().includes(query)) return true;
-      if (k.tags?.some(tag => tag.toLowerCase().includes(query))) return true;
-      return false;
-    });
-  }, [availableKnowledge, knowledgeSearch]);
-
-  const paginatedKnowledge = useMemo(() => {
-    const start = (knowledgePage - 1) * knowledgePageSize;
-    return filteredKnowledge.slice(start, start + knowledgePageSize);
-  }, [filteredKnowledge, knowledgePage]);
-
-  const knowledgeTotalPages = Math.ceil(filteredKnowledge.length / knowledgePageSize);
 
   // 角色配置的 Markdown 预览
   const rolePreviewHtml = useMemo(() => {
@@ -865,89 +830,6 @@ export default function AgentsView() {
           </div>
         );
 
-      case 'knowledge':
-        return (
-          <div className="space-y-4">
-            {/* 搜索框 */}
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-              <input
-                type="text"
-                placeholder={t('agents.search_knowledge') || 'Search knowledge bases...'}
-                value={knowledgeSearch}
-                onChange={e => {
-                  setKnowledgeSearch(e.target.value);
-                  setKnowledgePage(1);
-                }}
-                className="w-full bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg pl-10 pr-4 py-2 text-sm text-zinc-800 dark:text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            {loadingResources ? (
-              <div className="text-center py-10 text-zinc-500">{t('common.loading')}</div>
-            ) : (
-              <>
-                <div className="grid grid-cols-1 gap-3">
-                  {paginatedKnowledge.map(knowledge => (
-                    <ConfigCard
-                      key={knowledge.id}
-                      title={knowledge.name}
-                      description={knowledge.description}
-                      enabled={editForm.knowledgeIds.includes(knowledge.id!)}
-                      onToggle={checked => toggleItem('knowledgeIds', knowledge.id!, checked)}
-                      tags={
-                        knowledge.tags && knowledge.tags.length > 0
-                          ? knowledge.tags.map(tag => (
-                              <span
-                                key={tag}
-                                className="px-1.5 py-0.5 text-[10px] rounded bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20"
-                              >
-                                {tag}
-                              </span>
-                            ))
-                          : undefined
-                      }
-                    />
-                  ))}
-                </div>
-
-                {/* 分页 */}
-                {knowledgeTotalPages > 1 && (
-                  <div className="flex items-center justify-center gap-2 pt-4">
-                    <button
-                      onClick={() => setKnowledgePage(p => Math.max(1, p - 1))}
-                      disabled={knowledgePage === 1}
-                      className="px-3 py-1 rounded bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
-                    >
-                      &lt;
-                    </button>
-                    {Array.from({ length: knowledgeTotalPages }, (_, i) => i + 1).map(page => (
-                      <button
-                        key={page}
-                        onClick={() => setKnowledgePage(page)}
-                        className={`px-3 py-1 rounded text-sm transition-colors ${
-                          knowledgePage === page
-                            ? 'bg-indigo-500 text-white'
-                            : 'bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700'
-                        }`}
-                      >
-                        {page}
-                      </button>
-                    ))}
-                    <button
-                      onClick={() => setKnowledgePage(p => Math.min(knowledgeTotalPages, p + 1))}
-                      disabled={knowledgePage === knowledgeTotalPages}
-                      className="px-3 py-1 rounded bg-zinc-300 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 hover:bg-zinc-400 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
-                    >
-                      &gt;
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        );
-
       case 'overview':
         return (
           <div className="space-y-6">
@@ -1031,25 +913,6 @@ export default function AgentsView() {
                       ))
                     ) : (
                       <span className="text-xs text-zinc-500">{t('agents.no_sub_agents')}</span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Knowledge */}
-                <div className="p-4 bg-zinc-200/60 dark:bg-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg">
-                  <h4 className="text-sm font-medium text-zinc-800 dark:text-zinc-200 mb-2">{t('agents.knowledge_config')}</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {editForm.knowledgeIds.length > 0 ? (
-                      editForm.knowledgeIds.map(id => {
-                        const knowledge = availableKnowledge.find(k => k.id === id);
-                        return (
-                          <span key={id} className="px-2 py-1 rounded text-xs bg-orange-500/10 text-orange-700 dark:text-orange-400 border border-orange-500/20">
-                            {knowledge?.name || id}
-                          </span>
-                        );
-                      })
-                    ) : (
-                      <span className="text-xs text-zinc-500">{t('agents.no_knowledge')}</span>
                     )}
                   </div>
                 </div>

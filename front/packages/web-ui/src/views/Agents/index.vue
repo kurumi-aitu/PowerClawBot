@@ -335,68 +335,7 @@
             </div>
           </el-tab-pane>
 
-          <!-- Tab 6: Knowledge Configuration -->
-          <el-tab-pane :label="t('agents.knowledge_config')" name="knowledge">
-            <div class="tab-content">
-              <!-- 搜索框 -->
-              <el-input
-                v-model="knowledgeSearch"
-                placeholder="搜索知识库（名称、标签、描述）"
-                clearable
-                class="tab-search"
-              >
-                <template #prefix>
-                  <el-icon><Search /></el-icon>
-                </template>
-              </el-input>
-
-              <el-skeleton :loading="loadingResources" animated :count="6">
-                <template #default>
-                  <!-- 知识库列表 -->
-                  <div v-if="paginatedKnowledge.length > 0" class="config-grid">
-                    <ConfigCard
-                      v-for="knowledge in paginatedKnowledge"
-                      :key="knowledge.id"
-                      :title="knowledge.name"
-                      :description="knowledge.description"
-                      :icon="Reading"
-                      v-model="knowledgeMap[knowledge.id!]"
-                      @update:model-value="toggleKnowledge(knowledge.id!, $event)"
-                    >
-                      <!-- 标签插槽 -->
-                      <template #tags v-if="knowledge.tags && knowledge.tags.length > 0">
-                        <el-tag
-                          v-for="tag in knowledge.tags"
-                          :key="tag"
-                          size="small"
-                          effect="dark"
-                          class="knowledge-tag"
-                        >
-                          {{ tag }}
-                        </el-tag>
-                      </template>
-                    </ConfigCard>
-                  </div>
-                  <div v-else class="empty-tab">
-                    没有找到知识库
-                  </div>
-
-                  <!-- 分页 -->
-                  <div v-if="knowledgeTotalPages > 1" class="tab-pagination">
-                    <el-pagination
-                      v-model:current-page="knowledgePage"
-                      :page-size="knowledgePageSize"
-                      :total="filteredKnowledge.length"
-                      layout="prev, pager, next, total"
-                      size="small"
-                    />
-                  </div>
-                </template>
-              </el-skeleton>
-            </div>
-          </el-tab-pane>
-
-          <!-- Tab 7: Overview -->
+          <!-- Tab 6: Overview -->
           <el-tab-pane :label="t('agents.overview')" name="overview">
             <div class="tab-content overview-content">
               <el-descriptions :column="1" border>
@@ -470,21 +409,6 @@
                     </span>
                   </div>
                 </el-descriptions-item>
-                <el-descriptions-item :label="t('agents.knowledge_config')">
-                  <div class="overview-tags">
-                    <el-tag
-                      v-for="knowledgeId in editForm.knowledgeIds"
-                      :key="knowledgeId"
-                      size="small"
-                      type="warning"
-                    >
-                      {{ availableKnowledge.find(k => k.id === knowledgeId)?.name || knowledgeId }}
-                    </el-tag>
-                    <span v-if="!editForm.knowledgeIds || editForm.knowledgeIds.length === 0" class="empty-text">
-                      {{ t('agents.no_knowledge') }}
-                    </span>
-                  </div>
-                </el-descriptions-item>
               </el-descriptions>
             </div>
           </el-tab-pane>
@@ -546,14 +470,13 @@ import { ref, onMounted, computed, watch, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Reading, Search, Avatar
+  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Search, Avatar
 } from '@element-plus/icons-vue';
 import { agentsApi } from '../../api/index.js';
 import { skillsApi } from '../../api/index.js';
 import { toolsApi } from '../../api/index.js';
 import { configApi } from '../../api/index.js';
-import { knowledgeApi } from '../../api/index.js';
-import type { IAgent, ISkill, ITools, UseModelContext, IKnowledgeMate } from '@xyxandwxx/api-gateway';
+import type { IAgent, ISkill, ITools, UseModelContext } from '@xyxandwxx/api-gateway';
 import ConfigCard from '../../components/ConfigCard.vue';
 import MarkdownEditor from '../../components/MarkdownEditor.vue';
 
@@ -589,7 +512,6 @@ const editForm = reactive({
   tools: [] as string[],
   models: [] as string[],
   subAgents: [] as string[],
-  knowledgeIds: [] as string[],
   allowAllAgents: false,
   allowAllTools: true,
   allowAllSkills: true
@@ -599,22 +521,18 @@ const editForm = reactive({
 const availableSkills = ref<ISkill[]>([]);
 const availableTools = ref<ITools[]>([]);
 const configuredModels = ref<UseModelContext[]>([]);
-const availableKnowledge = ref<IKnowledgeMate[]>([]);
 const loadingResources = ref(false);
 
 // 搜索
 const skillsSearch = ref('');
 const toolsSearch = ref('');
-const knowledgeSearch = ref('');
 
 // 分页
 const skillsPage = ref(1);
 const toolsPage = ref(1);
 const modelsPage = ref(1);
 const subAgentsPage = ref(1);
-const knowledgePage = ref(1);
 const editPanelPageSize = 6;
-const knowledgePageSize = 12;
 
 // 桌面端抽屉宽度
 const drawerSize = computed(() => {
@@ -664,11 +582,10 @@ const loadAllResources = async () => {
   loadingResources.value = true;
 
   try {
-    const [skillsRes, toolsRes, configRes, knowledgeRes] = await Promise.all([
+    const [skillsRes, toolsRes, configRes] = await Promise.all([
       skillsApi.getAll(),
       toolsApi.getAll(),
-      configApi.get(),
-      knowledgeApi.getAll()
+      configApi.get()
     ]);
 
     if (skillsRes.success && skillsRes.data) {
@@ -679,9 +596,6 @@ const loadAllResources = async () => {
     }
     if (configRes.success && configRes.data?.useModelContext) {
       configuredModels.value = configRes.data.useModelContext;
-    }
-    if (knowledgeRes.success && knowledgeRes.data) {
-      availableKnowledge.value = knowledgeRes.data;
     }
   } catch (error) {
     console.error('Failed to load resources:', error);
@@ -698,7 +612,6 @@ const openEditPanel = async (agent: IAgent) => {
   editForm.tools = [...(agent.tools || [])];
   editForm.models = [...(agent.models || [])];
   editForm.subAgents = [...(agent.subAgents || [])];
-  editForm.knowledgeIds = [...(agent.knowledgeIds || [])];
   editForm.allowAllAgents = agent.allowAllAgents ?? false;
   editForm.allowAllTools = agent.allowAllTools ?? true;
   editForm.allowAllSkills = agent.allowAllSkills ?? true;
@@ -706,12 +619,10 @@ const openEditPanel = async (agent: IAgent) => {
   // 重置搜索和分页
   skillsSearch.value = '';
   toolsSearch.value = '';
-  knowledgeSearch.value = '';
   skillsPage.value = 1;
   toolsPage.value = 1;
   modelsPage.value = 1;
   subAgentsPage.value = 1;
-  knowledgePage.value = 1;
 
   activeTab.value = 'role';
   await loadAllResources();
@@ -743,10 +654,6 @@ const updateMaps = () => {
   availableSubAgents.value.forEach(agent => {
     subAgentsMap[agent.name] = editForm.subAgents.includes(agent.name);
   });
-  // Knowledge map
-  availableKnowledge.value.forEach(knowledge => {
-    knowledgeMap[knowledge.id!] = editForm.knowledgeIds.includes(knowledge.id!);
-  });
 };
 
 // ===== 表单操作 =====
@@ -754,7 +661,6 @@ const skillsMap = reactive<Record<string, boolean>>({});
 const toolsMap = reactive<Record<string, boolean>>({});
 const modelsMap = reactive<Record<string, boolean>>({});
 const subAgentsMap = reactive<Record<string, boolean>>({});
-const knowledgeMap = reactive<Record<string, boolean>>({});
 
 const toggleSkill = (skillName: string, enabled: boolean) => {
   if (enabled && !editForm.skills.includes(skillName)) {
@@ -789,15 +695,6 @@ const toggleSubAgent = (agentName: string, enabled: boolean) => {
   } else if (!enabled) {
     const index = editForm.subAgents.indexOf(agentName);
     if (index > -1) editForm.subAgents.splice(index, 1);
-  }
-};
-
-const toggleKnowledge = (knowledgeId: string, enabled: boolean) => {
-  if (enabled && !editForm.knowledgeIds.includes(knowledgeId)) {
-    editForm.knowledgeIds.push(knowledgeId);
-  } else if (!enabled) {
-    const index = editForm.knowledgeIds.indexOf(knowledgeId);
-    if (index > -1) editForm.knowledgeIds.splice(index, 1);
   }
 };
 
@@ -842,17 +739,6 @@ const filteredTools = computed(() => {
   });
 });
 
-const filteredKnowledge = computed(() => {
-  if (!knowledgeSearch.value.trim()) return availableKnowledge.value;
-  const query = knowledgeSearch.value.toLowerCase();
-  return availableKnowledge.value.filter(k => {
-    if (k.name.toLowerCase().includes(query)) return true;
-    if (k.description?.toLowerCase().includes(query)) return true;
-    if (k.tags?.some(tag => tag.toLowerCase().includes(query))) return true;
-    return false;
-  });
-});
-
 const paginatedSkills = computed(() => {
   const start = (skillsPage.value - 1) * editPanelPageSize;
   return filteredSkills.value.slice(start, start + editPanelPageSize);
@@ -873,16 +759,10 @@ const paginatedSubAgents = computed(() => {
   return availableSubAgents.value.slice(start, start + editPanelPageSize);
 });
 
-const paginatedKnowledge = computed(() => {
-  const start = (knowledgePage.value - 1) * knowledgePageSize;
-  return filteredKnowledge.value.slice(start, start + knowledgePageSize);
-});
-
 const skillsTotalPages = computed(() => Math.ceil(filteredSkills.value.length / editPanelPageSize));
 const toolsTotalPages = computed(() => Math.ceil(filteredTools.value.length / editPanelPageSize));
 const modelsTotalPages = computed(() => Math.ceil(configuredModels.value.length / editPanelPageSize));
 const subAgentsTotalPages = computed(() => Math.ceil(availableSubAgents.value.length / editPanelPageSize));
-const knowledgeTotalPages = computed(() => Math.ceil(filteredKnowledge.value.length / knowledgePageSize));
 
 // ===== 保存操作 =====
 const saveAgent = async () => {
@@ -896,7 +776,6 @@ const saveAgent = async () => {
       tools: editForm.tools,
       models: editForm.models,
       subAgents: editForm.subAgents,
-      knowledgeIds: editForm.knowledgeIds,
       allowAllAgents: editForm.allowAllAgents,
       allowAllTools: editForm.allowAllTools,
       allowAllSkills: editForm.allowAllSkills
@@ -943,7 +822,6 @@ const createAgent = async () => {
       skills: [],
       models: [],
       subAgents: [],
-      knowledgeIds: [],
       allowAllAgents: false,
       allowAllTools: true,
       allowAllSkills: true,
@@ -1012,7 +890,7 @@ const toggleAgentEnabled = async (name: string, enabled: boolean) => {
 };
 
 // 监听资源加载完成后更新映射
-watch([availableSkills, availableTools, configuredModels, availableKnowledge, availableSubAgents], () => {
+watch([availableSkills, availableTools, configuredModels, availableSubAgents], () => {
   if (editingAgent.value) {
     updateMaps();
   }
@@ -1314,15 +1192,6 @@ watch([availableSkills, availableTools, configuredModels, availableKnowledge, av
 .empty-text {
   color: var(--el-text-color-secondary);
   font-size: 13px;
-}
-
-/* Knowledge tags */
-.knowledge-tag {
-  margin-right: 6px;
-  margin-bottom: 6px;
-  font-weight: 600;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  border: 1px solid rgba(64, 158, 255, 0.3);
 }
 
 /* Form hint */

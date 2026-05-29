@@ -39,22 +39,11 @@ func maskConfigApiKeys(cfg interfaces.IPowerClawConfig) gin.H {
 		})
 	}
 
-	// 知识检索配置脱敏
+	// 知识检索配置（不需要脱敏）
 	ragConfig := cfg.GetKnowledgeRagConfig()
-	maskedRagConfig := gin.H{
-		"embeddingMode":       ragConfig.EmbeddingMode,
-		"modelName":           ragConfig.ModelName,
-		"openaiApiKey":        maskApiKey(ragConfig.OpenAIAPIKey),
-		"topK":                ragConfig.TopK,
-		"confidenceThreshold": ragConfig.ConfidenceThreshold,
-		"chunkSize":           ragConfig.ChunkSize,
-		"chunkOverlap":        ragConfig.ChunkOverlap,
-		"uploadDir":           ragConfig.UploadDir,
-		"executePath":         ragConfig.ExecutePath,
-	}
 
 	return gin.H{
-		"knowledgeRagConfig":           maskedRagConfig,
+		"knowledgeRagConfig":           ragConfig,
 		"systemRuntimeInfo":            cfg.GetSystemRuntimeInfo(),
 		"useModelContext":              maskedModels,
 		"version":                      cfg.GetVersion(),
@@ -114,11 +103,6 @@ func RegisterConfigRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 			// 更新知识检索配置
 			if req.KnowledgeRagConfig != nil {
-				existing := cfg.GetKnowledgeRagConfig()
-				// 如果传入的 API Key 是脱敏的（包含 *），保留原值
-				if req.KnowledgeRagConfig.OpenAIAPIKey != "" && strings.Contains(req.KnowledgeRagConfig.OpenAIAPIKey, "*") {
-					req.KnowledgeRagConfig.OpenAIAPIKey = existing.OpenAIAPIKey
-				}
 				cfg.SetKnowledgeRagConfig(*req.KnowledgeRagConfig)
 			}
 

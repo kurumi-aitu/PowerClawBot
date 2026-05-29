@@ -45,6 +45,8 @@ type IPowerClawConfig interface {
 	GetKnowledgeRagConfig() config.KnowledgeRagConfig
 	SetKnowledgeRagConfig(cfg config.KnowledgeRagConfig)
 
+	GetEmbedConfig() config.EmbedConfig
+
 	GetContextCompactStrategyConfig() config.ContextCompactStrategyConfig
 	SetContextCompactStrategyConfig(cfg config.ContextCompactStrategyConfig)
 

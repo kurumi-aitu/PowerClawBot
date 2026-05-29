@@ -22,7 +22,8 @@ type PowerClawConfig struct {
 	ContextCompactStrategyConfig config.ContextCompactStrategyConfig `json:"contextCompactStrategyConfig"`
 	ToolCallConfig               config.ToolCallConfig               `json:"toolCallConfig"`
 	ChatSettings                 config.ChatSettings                 `json:"chatSettings"`
-	CorsEnabled                  bool                                `json:"corsEnabled"`
+	CorsEnabled                  bool     
+	EmbeddingConfig              config.EmbedConfig              `json:"embeddingConfig"`
 }
 
 // NewPowerClawConfig 创建一个新的 PowerClawConfig 实例。
@@ -33,14 +34,8 @@ func NewPowerClawConfig(configPath string) *PowerClawConfig {
 		Host:        "0.0.0.0",
 		CorsEnabled: true,
 		Version:     "2026.04.11",
-		KnowledgeRagConfig: config.KnowledgeRagConfig{
-			EmbeddingMode:       config.EmbeddingModeModelScope,
-			ModelName:           "damo/nlp_corom_sentence-embedding_chinese-base",
-			TopK:                5,
-			ConfidenceThreshold: 0.05,
-			ChunkSize:           1000,
-			ChunkOverlap:        200,
-		},
+		EmbeddingConfig: config.DefaultEmbedConfig,
+		KnowledgeRagConfig: config.KnowledgeRagConfig{},
 		ContextCompactStrategyConfig: config.DefaultContextCompactStrategyConfig(),
 		ToolCallConfig:               config.DefaultToolCallConfig(),
 		ChatSettings:                 config.DefaultChatSettings(),
@@ -66,10 +61,9 @@ func NewPowerClawConfig(configPath string) *PowerClawConfig {
 		Platform: runtime.GOOS,
 		Arch:     runtime.GOARCH,
 	}
-
-	// 初始化上传目录
-	if c.KnowledgeRagConfig.UploadDir == "" {
-		c.KnowledgeRagConfig.UploadDir = filepath.Join(c.RootDir, "knowledge", "uploads")
+	// 如果未指定嵌入模式，默认使用模型范围
+	if c.EmbeddingConfig.EmbeddingMode == "" {
+		c.EmbeddingConfig = config.DefaultEmbedConfig
 	}
 
 	// 如果配置未从文件加载，则保存一份默认配置
@@ -104,6 +98,9 @@ func (c *PowerClawConfig) AddModelContext(ctx config.UseModelContext) error {
 	c.UseModelContext = append(c.UseModelContext, ctx)
 	return nil
 }
+
+// GetEmbedConfig 获取嵌入配置
+func (c *PowerClawConfig) GetEmbedConfig() config.EmbedConfig { return c.EmbeddingConfig }
 
 // UpdateModelContextWithoutApiKeys 更新单个模型配置（不更新 APIKeys）
 func (c *PowerClawConfig) UpdateModelContextWithoutApiKeys(ctx config.UseModelContext) error {

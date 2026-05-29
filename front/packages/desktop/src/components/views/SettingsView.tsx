@@ -5,11 +5,11 @@ import { useTranslation, useT } from '@/context/LanguageContext';
 import { languages, type Language } from '@/locales';
 import { configApi } from '@/services';
 import {
-  KnowledgeRagConfig,
   ContextCompactStrategyConfig,
   ToolCallConfig,
   ChatSettings,
   ContextCompactStrategy,
+  KnowledgeRagConfig,
 } from '@xyxandwxx/api-gateway';
 import { useToast } from '@/components/common/Toast/useToast';
 
@@ -38,17 +38,6 @@ export default function SettingsView() {
     reserveRecentMessages: 4,
   });
 
-  const [ragForm, setRagForm] = useState<KnowledgeRagConfig>({
-    embeddingMode: 'modelscope',
-    modelName: '',
-    openaiApiKey: '',
-    topK: 5,
-    confidenceThreshold: 0.7,
-    chunkSize: 1000,
-    chunkOverlap: 200,
-    executePath: '',
-  });
-
   const [toolCallForm, setToolCallForm] = useState<ToolCallConfig>({
     enablePersistResults: false,
     persistResultSizeChars: 200,
@@ -62,6 +51,16 @@ export default function SettingsView() {
     imageStrategy: 'latest-only',
     imageRecentCount: 3,
     llmTtitle: false,
+  });
+
+  const [ragForm, setRagForm] = useState<KnowledgeRagConfig>({
+    powerClawRagServer: {
+      ragServerUrl: '',
+      adminApiKey: '',
+      adminUsername: '',
+      adminPassword: '',
+      adminToken: '',
+    },
   });
 
   useEffect(() => {
@@ -85,11 +84,6 @@ export default function SettingsView() {
           });
         }
 
-        // Load RAG config
-        if (res.data.knowledgeRagConfig) {
-          setRagForm(res.data.knowledgeRagConfig);
-        }
-
         // Load tool call config
         if (res.data.toolCallConfig) {
           setToolCallForm(res.data.toolCallConfig);
@@ -106,6 +100,20 @@ export default function SettingsView() {
             imageStrategy: config.imageStrategy ?? 'latest-only',
             imageRecentCount: config.imageRecentCount ?? 3,
             llmTtitle: config.llmTtitle ?? false,
+          });
+        }
+
+        // Load RAG server config
+        if (res.data.knowledgeRagConfig) {
+          const config = res.data.knowledgeRagConfig;
+          setRagForm({
+            powerClawRagServer: {
+              ragServerUrl: config.powerClawRagServer?.ragServerUrl ?? '',
+              adminApiKey: config.powerClawRagServer?.adminApiKey ?? '',
+              adminUsername: config.powerClawRagServer?.adminUsername ?? '',
+              adminPassword: config.powerClawRagServer?.adminPassword ?? '',
+              adminToken: config.powerClawRagServer?.adminToken ?? '',
+            },
           });
         }
       }
@@ -129,9 +137,9 @@ export default function SettingsView() {
 
       const res = await configApi.update({
         contextCompactStrategyConfig: configToSave,
-        knowledgeRagConfig: ragForm,
         toolCallConfig: toolCallForm,
         chatSettings: chatSettingsForm,
+        knowledgeRagConfig: ragForm,
       });
 
       if (res.success) {
@@ -285,43 +293,82 @@ export default function SettingsView() {
             </div>
           </section>
 
-          {/* Knowledge RAG Config */}
+          {/* RAG Server Config */}
           <section className="bg-zinc-200/60 dark:bg-zinc-900/40 border border-zinc-300 dark:border-zinc-800/50 rounded-2xl p-6">
             <h3 className="text-sm font-medium text-zinc-600 dark:text-zinc-400 uppercase tracking-wider mb-1">
-              {t('settings.knowledgeRagTitle')}
+              {t('settings.ragServerTitle')}
             </h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-500 mb-4">{t('settings.knowledgeRagSubtitle')}</p>
-            <div className="grid grid-cols-2 gap-4">
+            <p className="text-xs text-zinc-500 dark:text-zinc-500 mb-4">{t('settings.ragServerSubtitle')}</p>
+            <div className="space-y-4">
               <div>
-                <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">{t('settings.embeddingMode')}</label>
-                <select
-                  value={ragForm.embeddingMode}
-                  onChange={e => setRagForm({ ...ragForm, embeddingMode: e.target.value as any })}
-                  className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500"
-                >
-                  <option value="openai">OpenAI</option>
-                  <option value="local">Local</option>
-                  <option value="modelscope">ModelScope</option>
-                  <option value="huggingface">HuggingFace</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">{t('settings.modelName')}</label>
+                <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">{t('settings.ragServerUrl')}</label>
                 <input
                   type="text"
-                  value={ragForm.modelName}
-                  onChange={e => setRagForm({ ...ragForm, modelName: e.target.value })}
+                  value={ragForm.powerClawRagServer.ragServerUrl}
+                  onChange={e => setRagForm({
+                    ...ragForm,
+                    powerClawRagServer: { ...ragForm.powerClawRagServer, ragServerUrl: e.target.value }
+                  })}
+                  placeholder="http://localhost:9621"
                   className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500"
                 />
+                <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">{t('settings.ragServerUrlTip')}</p>
               </div>
-              <div className="col-span-2">
-                <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">{t('settings.openaiApiKey')}</label>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">{t('settings.ragAdminUsername')}</label>
+                  <input
+                    type="text"
+                    value={ragForm.powerClawRagServer.adminUsername}
+                    onChange={e => setRagForm({
+                      ...ragForm,
+                      powerClawRagServer: { ...ragForm.powerClawRagServer, adminUsername: e.target.value }
+                    })}
+                    placeholder="admin"
+                    className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">{t('settings.ragAdminPassword')}</label>
+                  <input
+                    type="password"
+                    value={ragForm.powerClawRagServer.adminPassword}
+                    onChange={e => setRagForm({
+                      ...ragForm,
+                      powerClawRagServer: { ...ragForm.powerClawRagServer, adminPassword: e.target.value }
+                    })}
+                    placeholder="••••••••"
+                    className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">{t('settings.ragAdminToken')}</label>
                 <input
                   type="password"
-                  value={ragForm.openaiApiKey}
-                  onChange={e => setRagForm({ ...ragForm, openaiApiKey: e.target.value })}
+                  value={ragForm.powerClawRagServer.adminToken}
+                  onChange={e => setRagForm({
+                    ...ragForm,
+                    powerClawRagServer: { ...ragForm.powerClawRagServer, adminToken: e.target.value }
+                  })}
+                  placeholder="••••••••"
                   className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500"
                 />
+                <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">{t('settings.ragAdminTokenTip')}</p>
+              </div>
+              <div>
+                <label className="text-sm text-zinc-800 dark:text-zinc-200 block mb-2">{t('settings.ragAdminApiKey')}</label>
+                <input
+                  type="password"
+                  value={ragForm.powerClawRagServer.adminApiKey}
+                  onChange={e => setRagForm({
+                    ...ragForm,
+                    powerClawRagServer: { ...ragForm.powerClawRagServer, adminApiKey: e.target.value }
+                  })}
+                  placeholder="••••••••"
+                  className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500"
+                />
+                <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">{t('settings.ragAdminApiKeyTip')}</p>
               </div>
             </div>
           </section>

@@ -67,7 +67,6 @@ export interface Agent {
   allowAllAgents?: boolean;
   allowAllTools?: boolean;
   allowAllSkills?: boolean;
-  knowledgeIds?: string[];
 }
 
 // 技能相关类型

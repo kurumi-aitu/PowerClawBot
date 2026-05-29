@@ -61,7 +61,6 @@ export interface IAgent {
     allowAllAgents?: boolean;
     allowAllTools?: boolean;
     allowAllSkills?: boolean;
-    knowledgeIds?: string[];
 }
 
 /**
@@ -242,46 +241,6 @@ export interface ITokenResponse {
 }
 
 /**
- * 知识库接口
- */
-export interface IKnowledgeMate {
-    id: string;
-    name: string;
-    description: string;
-    tags: string[];
-    createdAt: number;
-    updatedAt: number;
-    documentUrl: string;
-    documentType: 'url' | 'file' | 'text';
-    fileDownloadUrls?: string[];
-}
-
-export interface IKnowledgeMateSlice {
-    id: string;
-    knowledgeId: string;
-    content: string;
-    createdAt: number;
-    updatedAt: number;
-    tags: string[];
-    confidence: number;
-}
-
-/**
- * 知识检索配置
- */
-export interface KnowledgeRagConfig {
-    embeddingMode: 'openai' | 'local' | 'modelscope' | 'huggingface';
-    modelName: string;
-    openaiApiKey: string;
-    topK?: number;
-    confidenceThreshold?: number;
-    chunkSize?: number;
-    chunkOverlap?: number;
-    uploadDir?: string;
-    executePath?: string;
-}
-
-/**
  * 上下文压缩策略配置
  */
 export interface ContextCompactStrategyConfig {
@@ -352,6 +311,24 @@ export interface MCPClientConfig {
     name: string;
     describe: string;
     env?: Record<string, string>;
+}
+
+/**
+ * PowerClaw RAG 服务器配置
+ */
+export interface PowerClawRagServer {
+    ragServerUrl: string;
+    adminApiKey: string;
+    adminUsername: string;
+    adminPassword: string;
+    adminToken: string;
+}
+
+/**
+ * 知识检索配置
+ */
+export interface KnowledgeRagConfig {
+    powerClawRagServer: PowerClawRagServer;
 }
 
 /**

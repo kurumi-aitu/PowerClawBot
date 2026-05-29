@@ -128,7 +128,6 @@ export {
     agentsApi,
     agentGroupsApi,
     configApi,
-    knowledgeApi,
     modelsApi,
     skillsApi,
     toolsApi,
