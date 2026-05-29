@@ -20,7 +20,6 @@ func BuildSystemPrompt(
 	agentManager interfaces.IAgentManager,
 	skillManager interfaces.ISkillManager,
 	cfg interfaces.IPowerClawConfig,
-	knowledgeManager interfaces.IKnowledgeManager,
 	agentMemorySystem interfaces.IAgentMemorySystem,
 ) (string, error) {
 	agent := agentContext.GetAgent()
@@ -36,8 +35,6 @@ func BuildSystemPrompt(
 	agents := agentManager.GetSubAgents(*agent)
 	// 获取技能列表
 	skills := skillManager.GetSkillsForAgent(*agent)
-	// 获取知识库ID列表
-	knowledgeIds := agent.KnowledgeIds
 
 	var sb strings.Builder
 
@@ -76,19 +73,6 @@ func BuildSystemPrompt(
 		sb.WriteString("| --- | --- |\n")
 		for _, s := range skills {
 			sb.WriteString(fmt.Sprintf("| %s | %s |\n", s.Name, s.Describe))
-		}
-	}
-
-	// 知识库列表
-	if len(knowledgeIds) > 0 {
-		knowledgeInfos, err := knowledgeManager.GetKnowledges(knowledgeIds)
-		if err == nil && len(knowledgeInfos) > 0 {
-			sb.WriteString("\n## 知识库列表\n")
-			sb.WriteString("| 知识库ID | 知识库名称 | 知识库标签 |\n")
-			sb.WriteString("| --- | --- | --- |\n")
-			for _, info := range knowledgeInfos {
-				sb.WriteString(fmt.Sprintf("| %s | %s | %s |\n", info.Id, info.Name, strings.Join(info.Tags, ", ")))
-			}
 		}
 	}
 
@@ -161,14 +145,13 @@ func BuildMessages(
 	agentManager interfaces.IAgentManager,
 	skillManager interfaces.ISkillManager,
 	cfg interfaces.IPowerClawConfig,
-	knowledgeManager interfaces.IKnowledgeManager,
 	logger interfaces.ILogger,
 	agentMemorySystem interfaces.IAgentMemorySystem,
 ) ([]openai.ChatCompletionMessage, error) {
 	var messages []openai.ChatCompletionMessage
 
 	// 系统提示
-	systemPrompt, err := BuildSystemPrompt(context, agentManager, skillManager, cfg, knowledgeManager, agentMemorySystem)
+	systemPrompt, err := BuildSystemPrompt(context, agentManager, skillManager, cfg, agentMemorySystem)
 	if err != nil {
 		return nil, err
 	}

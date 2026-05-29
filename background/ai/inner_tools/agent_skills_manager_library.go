@@ -350,46 +350,23 @@ func (l *AgentAndSkillsManagerLibrary) handleLoadAgentKnowledge(ctx *interfaces.
 		l.logger.Info(fmt.Sprintf("查询: %s, 查询知识库: %s", query, strings.Join(knowledgeIds, ", ")))
 	}
 
-	knowledgeSlices, err := l.knowledgeManager.QueryKnowledges(query, knowledgeIds)
+	username := ctx.Context.GetUserSessionContext().GetUsername()
+	result, err := l.knowledgeManager.Query(query, knowledgeIds, username)
 	if err != nil {
 		return nil, err
 	}
 
-	// 首次查询未找到结果，尝试重新生成查询语句
-	if len(knowledgeSlices) == 0 {
-		if l.logger != nil {
-			l.logger.Info("首次查询未找到结果")
-		}
-		newQueries, regenErr := l.regenerateQueries(query, ctx.Context)
-		if regenErr == nil {
-			for _, newQuery := range newQueries {
-				newSlices, qErr := l.knowledgeManager.QueryKnowledges(newQuery, knowledgeIds)
-				if qErr == nil && len(newSlices) > 0 {
-					knowledgeSlices = newSlices
-					if l.logger != nil {
-						l.logger.Info(fmt.Sprintf("使用新查询语句 \"%s\" 找到了%d个片段", newQuery, len(newSlices)))
-					}
-					break
-				}
-			}
-		}
-		if len(knowledgeSlices) == 0 {
-			return nil, fmt.Errorf("未找到相关知识")
-		}
+	if !result.Success || result.Content == "" {
+		return nil, fmt.Errorf("未找到相关知识")
 	}
 
 	if l.logger != nil {
-		l.logger.Info(fmt.Sprintf("查询到%d个知识库片段", len(knowledgeSlices)))
+		l.logger.Info("查询到知识库内容")
 	}
 
 	// 构建知识库内容
-	var slicesForAnalysis strings.Builder
-	for i, slice := range knowledgeSlices {
-		if i > 0 {
-			slicesForAnalysis.WriteString("\n\n---\n\n")
-		}
-		slicesForAnalysis.WriteString(fmt.Sprintf("片段[%s]:\n%s", slice.Id, slice.Content))
-	}
+	slicesForAnalysis := strings.Builder{}
+	slicesForAnalysis.WriteString(result.Content)
 
 	knowledgeContent, err := utils.FakeAgentToAsk(
 		"你是一个精准的知识筛选助手。你的任务是分析用户查询和知识库片段，找出与查询真正相关的片段。\n规则：\n1. 仔细分析用户查询的意图和关键词\n2. 评估每个知识片段与查询的相关性\n3. 只保留直接相关或间接有用（提供背景信息）的片段\n4. 剔除完全无关的内容\n5. 尽量保留原文，不要改写",
@@ -705,20 +682,7 @@ func (l *AgentAndSkillsManagerLibrary) handleListAvailableSkills(ctx *interfaces
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleListAvailableKnowledges(ctx *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	knowledges, err := l.knowledgeManager.ListKnowledge()
-	if err != nil {
-		return nil, err
-	}
-	knowledgeList := make([]map[string]interface{}, 0, len(knowledges))
-	for _, k := range knowledges {
-		knowledgeList = append(knowledgeList, map[string]interface{}{
-			"id":          k.Id,
-			"name":        k.Name,
-			"description": k.Description,
-			"tags":        k.Tags,
-		})
-	}
-	return map[string]interface{}{"success": true, "count": len(knowledgeList), "knowledges": knowledgeList}, nil
+	return map[string]interface{}{"success": true, "count": 0, "knowledges": []interface{}{}}, nil
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleListAvailableAgents(ctx *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {

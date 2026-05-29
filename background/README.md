@@ -130,7 +130,6 @@ go run ./gateway/
 - `GET /api/tools` - 工具管理
 - `GET /api/skills` - 技能管理
 - `GET /api/models` - 模型管理
-- `GET /api/knowledge` - 知识库管理
 - `GET /api/mcps` - MCP 服务管理
 - `GET /api/session/history` - 会话历史
 - `GET /api/workspace/browse` - 工作目录浏览

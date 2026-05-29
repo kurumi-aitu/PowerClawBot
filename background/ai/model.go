@@ -26,8 +26,6 @@ type ModelAI struct {
 	agentManager interfaces.IAgentManager
 	// 技能管理器
 	skillManager interfaces.ISkillManager
-	// 知识库管理器
-	knowledgeManager interfaces.IKnowledgeManager
 	// 智能体记忆系统
 	agentMemorySystem interfaces.IAgentMemorySystem
 	// 消息中间件
@@ -49,7 +47,6 @@ func NewModelAI() *ModelAI {
 	toolsManager := serverids.GetToolsManager()
 	agentManager := serverids.GetAgentManager()
 	skillManager := serverids.GetSkillManager()
-	knowledgeManager := serverids.GetKnowledgeManager()
 	agentMemorySystem := serverids.GetAgentMemorySystem()
 	messageMiddleware := serverids.GetMessageOrientedMiddleware()
 	logger := serverids.GetLogger()
@@ -59,7 +56,6 @@ func NewModelAI() *ModelAI {
 		toolsManager:      toolsManager,
 		agentManager:      agentManager,
 		skillManager:      skillManager,
-		knowledgeManager:  knowledgeManager,
 		agentMemorySystem: agentMemorySystem,
 		messageMiddleware: messageMiddleware,
 		logger:            logger,
@@ -208,7 +204,7 @@ func (m *ModelAI) streamMessage(modelContext config.UseModelContext, context int
 	apiKey := modelContext.APIKeys[0]
 
 	// 构建消息
-	oaiMessages, err := openaiMessages.BuildMessages(context, m.agentManager, m.skillManager, m.config, m.knowledgeManager, m.logger, m.agentMemorySystem)
+	oaiMessages, err := openaiMessages.BuildMessages(context, m.agentManager, m.skillManager, m.config, m.logger, m.agentMemorySystem)
 	if err != nil {
 		return nil, fmt.Errorf("构建消息失败: %w", err)
 	}

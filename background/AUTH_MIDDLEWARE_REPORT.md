@@ -14,7 +14,6 @@
 | users.ts | 6 | ⚠️ 部分使用（/me, /admin等需要认证） |
 | agents.ts | 0 | ❌ 不需要认证 |
 | config.ts | 0 | ❌ 不需要认证 |
-| knowledge.ts | 0 | ❌ 不需要认证 |
 | logs.ts | 0 | ❌ 不需要认证 |
 | mcps.ts | 0 | ❌ 不需要认证 |
 | models.ts | 0 | ❌ 不需要认证 |
@@ -34,7 +33,6 @@
 | users.go | ❌ **未使用** | 需要部分添加 |
 | agents.go | ✅ 正确（不需要） | - |
 | config.go | ✅ 正确（不需要） | - |
-| knowledge.go | ✅ 正确（不需要） | - |
 | logs.go | ✅ 正确（不需要） | - |
 | mcps.go | ✅ 正确（不需要） | - |
 | models.go | ✅ 正确（不需要） | - |
