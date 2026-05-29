@@ -54,7 +54,11 @@
     "confirmPassword": "Confirm Password",
     "passwordMismatch": "Passwords do not match",
     "registerSuccess": "Registration successful, logged in automatically",
-    "rememberMe": "Remember me"
+    "rememberMe": "Remember me",
+    "tenantId": "Tenant ID",
+    "tenantIdPlaceholder": "Enter tenant ID",
+    "tenantIdTip": "A unique tenant identifier is required when creating a tenant",
+    "tenantIdRequired": "Tenant ID is required when creating a tenant"
   },
   "nav": {
     "workflow": "Workflow",

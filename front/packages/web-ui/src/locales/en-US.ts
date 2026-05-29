@@ -404,11 +404,16 @@ export default {
     user: {
         admin: 'Admin',
         user: 'User',
+        tenant: 'Tenant',
         logout: 'Logout',
         logoutTitle: 'Logout',
         logoutConfirm: 'Are you sure you want to logout?',
         logoutSuccess: 'Logged out successfully',
         confirm: 'Confirm',
-        cancel: 'Cancel'
+        cancel: 'Cancel',
+        tenantId: 'Tenant ID',
+        tenantIdPlaceholder: 'Enter tenant ID',
+        tenantIdTip: 'A unique tenant identifier is required when creating a tenant',
+        tenantIdRequired: 'Tenant ID is required when creating a tenant'
     }
 };

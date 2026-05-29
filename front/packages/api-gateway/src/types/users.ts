@@ -8,6 +8,8 @@ export interface User {
     agent?: string;
     createdAt?: number;
     lastLoginAt?: number;
+    /** 租户ID（仅当角色为 tenant 时使用） */
+    tenantId?: string;
 }
 
 /**
@@ -67,6 +69,8 @@ export interface RefreshTokenResponse {
 export interface TenantLoginRequest {
     tenantName: string;
     tenantSecret: string;
+    /** 租户ID（创建新租户时必填） */
+    tenantId: string;
 }
 
 /**
@@ -80,6 +84,8 @@ export interface UserListItem {
     agent?: string;
     createdAt: number;
     lastLoginAt?: number;
+    /** 租户ID（仅当角色为 tenant 时使用） */
+    tenantId?: string;
 }
 
 /**

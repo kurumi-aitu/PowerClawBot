@@ -54,7 +54,11 @@
     "confirmPassword": "确认密码",
     "passwordMismatch": "两次输入的密码不一致",
     "registerSuccess": "注册成功，已自动登录",
-    "rememberMe": "记住登录状态"
+    "rememberMe": "记住登录状态",
+    "tenantId": "租户ID",
+    "tenantIdPlaceholder": "请输入租户ID",
+    "tenantIdTip": "创建租户时必须提供唯一的租户标识",
+    "tenantIdRequired": "创建租户时必须提供租户ID"
   },
   "nav": {
     "workflow": "工作流",

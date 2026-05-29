@@ -205,6 +205,7 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			var req struct {
 				TenantName   string `json:"tenantName" binding:"required,min=3,max=30"`
 				TenantSecret string `json:"tenantSecret" binding:"required"`
+				TenantId     string `json:"tenantId"`
 			}
 
 			if err := c.ShouldBindJSON(&req); err != nil {
@@ -268,6 +269,15 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 				tenant = existingUser
 			} else {
+				// 创建新租户时必须提供租户ID
+				if req.TenantId == "" {
+					c.JSON(http.StatusBadRequest, gin.H{
+						"success": false,
+						"error":   "创建租户时必须提供租户ID",
+					})
+					return
+				}
+
 				// 自动创建租户
 				if logger != nil {
 					logger.Info("[UserRoute] 创建新租户: " + req.TenantName)
@@ -287,6 +297,7 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 					PasswordHash: passwordHash,
 					Role:         "tenant",
 					IsEnabled:    true,
+					TenantId:     req.TenantId,
 				})
 
 				if err != nil {
@@ -323,6 +334,7 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 						"username": tenant.Username,
 						"role":     tenant.Role,
 						"agent":    tenant.Agent,
+						"tenantId": tenant.TenantId,
 					},
 					"accessToken":  tokens.AccessToken,
 					"refreshToken": tokens.RefreshToken,

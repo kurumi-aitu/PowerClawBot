@@ -404,11 +404,16 @@ export default {
     user: {
         admin: '管理员',
         user: '普通用户',
+        tenant: '租户',
         logout: '退出登录',
         logoutTitle: '退出登录',
         logoutConfirm: '确定要退出登录吗？',
         logoutSuccess: '已退出登录',
         confirm: '确定',
-        cancel: '取消'
+        cancel: '取消',
+        tenantId: '租户ID',
+        tenantIdPlaceholder: '请输入租户ID',
+        tenantIdTip: '创建租户时必须提供唯一的租户标识',
+        tenantIdRequired: '创建租户时必须提供租户ID'
     }
 };
