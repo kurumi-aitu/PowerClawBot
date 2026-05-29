@@ -14,6 +14,7 @@ import {
   FolderOpen,
   ClipboardList,
   Sparkles,
+  BookOpen,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useUser } from '@/context';
@@ -49,6 +50,7 @@ const navGroups: NavGroup[] = [
       { id: 'skills', icon: Wrench, labelKey: 'nav.skills' },
       { id: 'mcp', icon: PlugZap, labelKey: 'nav.mcpTools' },
       { id: 'models', icon: Brain, labelKey: 'nav.models' },
+      { id: 'knowledge', icon: BookOpen, labelKey: 'nav.knowledge' },
       // Workspace 功能已移至聊天页面的侧边栏
       // { id: 'workspace', icon: FolderOpen, labelKey: 'nav.workspace' },
     ],

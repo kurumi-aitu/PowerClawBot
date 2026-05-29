@@ -22,6 +22,7 @@ import ModelsView from '../views/ModelsView';
 import WorkspaceView from '../views/WorkspaceView';
 import IssueBoardsView from '../views/IssueBoardsView';
 import CharacterView from '../views/CharacterView';
+import KnowledgeView from '../views/KnowledgeView';
 import ChatInput from '../chat/ChatInput';
 import MessageBubble from '../chat/MessageBubble';
 import AgentAvatar from '../chat/AgentAvatar';
@@ -171,6 +172,8 @@ export default function MainLayout() {
         return <ModelsView />;
       case 'character':
         return <CharacterView />;
+      case 'knowledge':
+        return <KnowledgeView />;
       // Workspace 功能已移至聊天页面的侧边栏
       // case 'workspace':
       //   return <WorkspaceView />;

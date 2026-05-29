@@ -34,7 +34,8 @@
     "createSuccess": "Created successfully",
     "createFailed": "Failed to create",
     "no_data": "No data",
-    "back": "Back"
+    "back": "Back",
+    "retry": "Retry"
   },
   "auth": {
     "welcomeTitle": "Welcome to PowerClawBot",
@@ -73,6 +74,7 @@
     "skills": "Skills",
     "mcpTools": "MCP Tools",
     "models": "AI Models",
+    "knowledge": "Knowledge",
     "workspace": "Workspace",
     "dashboard": "Dashboard",
     "logs": "Logs",
@@ -559,6 +561,20 @@
       "min": "Minimum scale reached (20%)",
       "max": "Maximum scale reached (200%)"
     }
+  },
+  "knowledge": {
+    "title": "Knowledge Base",
+    "subtitle": "View document groups in RAG knowledge base",
+    "notConfigured": "RAG server not configured",
+    "configureHint": "Please configure the RAG server URL in settings",
+    "loading": "Loading knowledge base...",
+    "noGroups": "No knowledge groups",
+    "noDescription": "No description",
+    "loadFailed": "Failed to load knowledge base",
+    "userError": "User authentication failed",
+    "retry": "Retry",
+    "docCount": "{count} documents",
+    "createdAt": "Created at"
   },
   "inputWindow": {
     "placeholder": "Type a message...",

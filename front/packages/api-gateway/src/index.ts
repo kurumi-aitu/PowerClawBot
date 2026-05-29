@@ -60,7 +60,12 @@ export {
     mcpsApi,
     issuesApi,
     tasksApi,
+    knowledgeApi,
 } from './api/index.js';
+
+export type {
+    KnowledgeGroup,
+} from './api/knowledge.js';
 
 export type {
     FileItem

@@ -85,6 +85,12 @@ const routes: RouteRecordRaw[] = [
             requiresAdmin: true  // 仅管理员可访问
         }
     },
+    {
+        path: '/knowledge',
+        name: 'Knowledge',
+        component: () => import('../views/Knowledge/index.vue'),
+        meta: { title: '知识库', icon: 'Collection', requiresAuth: true }
+    },
     // Workspace 功能已移至聊天页面的侧边栏
     // {
     //     path: '/workspace',

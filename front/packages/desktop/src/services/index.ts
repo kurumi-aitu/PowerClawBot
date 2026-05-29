@@ -138,7 +138,9 @@ export {
     issuesApi,
     type IssueBoardSummary,
     type IssueBoardDetail,
-    tasksApi
+    tasksApi,
+    knowledgeApi,
+    type KnowledgeGroup
 } from '@xyxandwxx/api-gateway';
 
 // 重新导出数据类型

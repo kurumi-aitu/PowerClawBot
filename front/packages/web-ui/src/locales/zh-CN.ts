@@ -20,7 +20,8 @@ export default {
         create_success: '创建成功',
         delete_success: '删除成功',
         actions: '操作',
-        no_data: '暂无数据'
+        no_data: '暂无数据',
+        retry: '重试'
     },
     status: {
         connected: '已连接',
@@ -38,6 +39,7 @@ export default {
         jobtimeline: '任务列表',
         logs: '日志管理',
         useragentmapping: '用户Agent匹配',
+        knowledge: '知识库',
         workspace: '当前会话工作目录',
         settings: '设置',
         vibecoding: 'Vibe Coding'
@@ -374,6 +376,18 @@ export default {
         rag_admin_token_tip: '用于认证的管理员令牌，与用户名密码二选一',
         rag_admin_api_key: '管理员 API Key',
         rag_admin_api_key_tip: '用于认证的 API 密钥，与用户名密码二选一'
+    },
+    knowledge: {
+        title: '知识库',
+        subtitle: '查看 RAG 知识库中的文档组',
+        notConfigured: 'RAG 服务器未配置，请在设置中配置 RAG 服务器地址',
+        configureHint: '请先在设置页面配置 RAG 服务器地址后再访问知识库',
+        loading: '加载知识库中...',
+        noGroups: '暂无知识库组',
+        noDescription: '暂无描述',
+        loadFailed: '加载知识库失败',
+        userError: '用户认证失败',
+        retry: '重试'
     },
     workspace: {
         title: '当前会话工作目录',

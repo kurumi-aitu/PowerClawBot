@@ -20,7 +20,8 @@ export default {
         create_success: 'Created successfully',
         delete_success: 'Deleted successfully',
         actions: 'Actions',
-        no_data: 'No data available'
+        no_data: 'No data available',
+        retry: 'Retry'
     },
     status: {
         connected: 'Connected',
@@ -38,6 +39,7 @@ export default {
         jobtimeline: 'Job Timeline',
         logs: 'Logs',
         useragentmapping: 'User-Agent Mapping',
+        knowledge: 'Knowledge',
         workspace: 'Workspace',
         settings: 'Settings',
         vibecoding: 'Vibe Coding'
@@ -374,6 +376,18 @@ export default {
         rag_admin_token_tip: 'Admin token for authentication, alternative to username/password',
         rag_admin_api_key: 'Admin API Key',
         rag_admin_api_key_tip: 'Admin API key for authentication, alternative to username/password'
+    },
+    knowledge: {
+        title: 'Knowledge Base',
+        subtitle: 'View document groups in RAG knowledge base',
+        notConfigured: 'RAG server not configured, please set the RAG server URL in settings',
+        configureHint: 'Please configure the RAG server URL in settings before accessing the knowledge base',
+        loading: 'Loading knowledge base...',
+        noGroups: 'No knowledge groups',
+        noDescription: 'No description',
+        loadFailed: 'Failed to load knowledge base',
+        userError: 'User authentication failed',
+        retry: 'Retry'
     },
     workspace: {
         title: 'Workspace',
