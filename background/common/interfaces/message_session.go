@@ -80,6 +80,8 @@ type IMessageSession interface {
 	GetCreateTime() int64
 	// 获取运行的智能体名称
 	GetRunAgentName(agentManager IAgentManager) string
+	// 获取知识库ID列表
+	GetKnowledgeIds() []string
 }
 
 // MessageSession 消息会话
@@ -100,6 +102,8 @@ type MessageSession struct {
 	User MessageSessionUser `json:"user"`
 	// 创建时间
 	CreateTime int64 `json:"createTime"`
+	// 知识库ID列表
+	KnowledgeIds []string `json:"knowledgeIds,omitempty"`
 }
 
 // GetSessionId 获取消息会话ID
@@ -140,6 +144,11 @@ func (m MessageSession) GetUser() MessageSessionUser {
 // GetCreateTime 获取创建时间
 func (m MessageSession) GetCreateTime() int64 {
 	return m.CreateTime
+}
+
+// GetKnowledgeIds 获取知识库ID列表
+func (m MessageSession) GetKnowledgeIds() []string {
+	return m.KnowledgeIds
 }
 
 // AgentOrGroupSessionMessage 运行智能体或群智能体的消息会话

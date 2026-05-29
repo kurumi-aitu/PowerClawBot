@@ -213,7 +213,7 @@ func (ch *WebSocketChannel) handleAuth(accessToken string) (interface{}, error) 
 }
 
 // handleFromWebUserMessage 处理用户消息
-func (ch *WebSocketChannel) handleFromWebUserMessage(message string, agent interfaces.RunAgentInfo, documents []messages.DocumentInfo) (interface{}, error) {
+func (ch *WebSocketChannel) handleFromWebUserMessage(message string, agent interfaces.RunAgentInfo, documents []messages.DocumentInfo, knowledgeIds []string) (interface{}, error) {
 	if ch.user == nil {
 		return nil, fmt.Errorf("未认证")
 	}
@@ -242,11 +242,12 @@ func (ch *WebSocketChannel) handleFromWebUserMessage(message string, agent inter
 	// 创建会话消息
 	session := interfaces.AgentOrGroupSessionMessage{
 		MessageSession: interfaces.MessageSession{
-			SessionId:  ch.sessionId,
-			NewMessage: message,
-			Documents:  documents,
-			From:       interfaces.MessageFromChannelTypeWeb,
-			MessageId:  fmt.Sprintf("%s-%d", ch.sessionId, time.Now().UnixMilli()),
+			SessionId:    ch.sessionId,
+			NewMessage:   message,
+			Documents:    documents,
+			From:         interfaces.MessageFromChannelTypeWeb,
+			MessageId:    fmt.Sprintf("%s-%d", ch.sessionId, time.Now().UnixMilli()),
+			KnowledgeIds: knowledgeIds,
 			User: interfaces.MessageSessionUser{
 				Id:       ch.user.Id,
 				Username: ch.user.Username,

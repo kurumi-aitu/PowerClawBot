@@ -7,3 +7,10 @@ type AskUserData struct {
 	// 询问用户输入的消息
 	AskMessage string `json:"askMessage"`
 }
+
+// SpecialChatOption 特殊聊天选项
+type SpecialChatOption struct {
+
+	// KnowledgeIds 知识库ID列表
+	KnowledgeIds []string `json:"knowledgeIds,omitempty"`
+}

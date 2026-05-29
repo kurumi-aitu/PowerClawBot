@@ -30,7 +30,8 @@ type WorkflowStackMessage struct {
 	Items []string `json:"items,omitempty"`
 
 	// ----------- 工作流堆栈用户消息 -----------
-
+	// 知识库ID列表
+	KnowledgeIds []string `json:"knowledgeIds,omitempty"`
 }
 
 // IWorkflowStack 当前工作流堆栈

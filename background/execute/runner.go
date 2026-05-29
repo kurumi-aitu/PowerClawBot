@@ -8,6 +8,7 @@ import (
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/common/utils"
+
 )
 
 // Runner 工作流执行引擎
@@ -102,13 +103,17 @@ func (r *Runner) Run(stacks *[]messages.IWorkflowStack, session interfaces.IMess
 
 	// 如果执行堆栈为空，则创建初始堆栈
 	if len(*stacks) == 0 {
-		messages.PushToWorkflowStackMessage(stacks, enums.WorkflowActionRunUser,
-			messages.WorkflowStackMessage{
-				Agent:          agentName,
-				FromStackIndex: 0,
-				Message:        session.GetNewMessage(),
-			},
-		)
+		// 构建工作流堆栈消息
+		stackMessage := messages.WorkflowStackMessage{
+			Agent:          agentName,
+			FromStackIndex: 0,
+			Message:        session.GetNewMessage(),
+		}
+		// 如果会话中包含知识库ID，则赋值给堆栈消息
+		if len(session.GetKnowledgeIds()) > 0 {
+			stackMessage.KnowledgeIds = session.GetKnowledgeIds()
+		}
+		messages.PushToWorkflowStackMessage(stacks, enums.WorkflowActionRunUser, stackMessage)
 		newUserMessage := messages.NewUserMessage(session.GetNewMessage(), agentContext.GetAgent().Name, session.GetDocuments())
 		agentContext.AppendMessage(newUserMessage)
 		// 发送用户消息到消息通道
@@ -230,7 +235,7 @@ func (r *Runner) runAgent(stacks *[]messages.IWorkflowStack, stack messages.IWor
 			loopCount++
 			r.logger.Debug(fmt.Sprintf("[Runner] 开始第 %d 次对话循环", loopCount))
 
-			assistant, err := r.model.Chat(agentContext)
+			assistant, err := r.model.Chat(agentContext, &stack)
 			if err != nil {
 				r.logger.Error("[Runner] 模型调用出错 %s", err)
 				agentContext.AppendErrorMessage(fmt.Sprintf("处理用户消息时出错: %s", err.Error()))

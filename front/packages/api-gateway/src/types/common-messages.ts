@@ -154,6 +154,8 @@ export interface MessageSession {
     messageId: string;
     user: IUser;
     createTime: number;
+    /** 知识库ID列表 */
+    knowledgeIds?: string[];
 }
 
 export interface AgentOrGroupSessionMessage extends MessageSession {
@@ -181,6 +183,8 @@ export interface IssureBoardStack {
 export interface WorkflowStackMessage {
     agent: string;
     fromStackIndex: number;
+    /** 知识库ID列表 */
+    knowledgeIds?: string[];
 }
 
 export interface WorkflowActionRunUserMessage extends WorkflowStackMessage {

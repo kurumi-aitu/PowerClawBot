@@ -12,6 +12,7 @@ import (
 	"time"
 
 	openai "github.com/sashabaranov/go-openai"
+
 )
 
 // BuildSystemPrompt 构建系统提示
@@ -142,6 +143,7 @@ func BuildTools(context interfaces.IAgentBuildMessageContext, toolsManager inter
 // BuildMessages 构建消息列表
 func BuildMessages(
 	context interfaces.IAgentBuildMessageContext,
+	stack *messages.IWorkflowStack,
 	agentManager interfaces.IAgentManager,
 	skillManager interfaces.ISkillManager,
 	cfg interfaces.IPowerClawConfig,
@@ -305,6 +307,11 @@ func BuildMessages(
 						Role:    openai.ChatMessageRoleUser,
 						Content: content,
 					})
+				}
+
+				// // 尝试添加知识库
+				if shouldIncludeImages && len(stack.Message.KnowledgeIds) > 0 {
+					messages[len(messages)-1].Content = fmt.Sprintf("\n当前拥有如下知识库ID: %s", strings.Join(stack.Message.KnowledgeIds, "\n"))
 				}
 			} else {
 				// 非用户消息，直接添加

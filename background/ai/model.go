@@ -81,17 +81,17 @@ func (m *ModelAI) Abort() {
 }
 
 // Chat 处理聊天消息 - 执行单次 API 调用
-func (m *ModelAI) Chat(context interfaces.IAgentBuildMessageContext) (messages.BaseMessage, error) {
+func (m *ModelAI) Chat(context interfaces.IAgentBuildMessageContext, stack *messages.IWorkflowStack) (messages.BaseMessage, error) {
 	m.aborted = false
 	m.currentCancel = nil
 
-	result, err := m.callAPIStream(context)
+	result, err := m.callAPIStream(context, stack)
 	// 处理助手调用工具异常
 	if err != nil {
 		// 检查是否是助手调用工具异常
 		if commonUtils.IsAssistantCallFunctionError(err) {
 			context.CheckAssistantCallFunctionError()
-			result, err = m.callAPIStream(context)
+			result, err = m.callAPIStream(context, stack)
 			if err != nil {
 				return messages.BaseMessage{}, err
 			}
@@ -151,7 +151,7 @@ func (m *ModelAI) getUseModelInfos(context interfaces.IAgentBuildMessageContext)
 }
 
 // callAPIStream 调用API流式处理
-func (m *ModelAI) callAPIStream(context interfaces.IAgentBuildMessageContext) (*messages.BaseMessage, error) {
+func (m *ModelAI) callAPIStream(context interfaces.IAgentBuildMessageContext, stack *messages.IWorkflowStack) (*messages.BaseMessage, error) {
 	modelsToUse := m.getUseModelInfos(context)
 
 	var errors []datastructs.ErrorInfo
@@ -162,7 +162,7 @@ func (m *ModelAI) callAPIStream(context interfaces.IAgentBuildMessageContext) (*
 				return nil, NewAbortError("")
 			}
 
-			result, err := m.streamMessage(modelContext, context)
+			result, err := m.streamMessage(modelContext, context, stack)
 			if err != nil {
 				errorMsg := err.Error()
 				errors = append(errors, datastructs.ErrorInfo{
@@ -191,7 +191,7 @@ func (m *ModelAI) callAPIStream(context interfaces.IAgentBuildMessageContext) (*
 }
 
 // streamMessage 执行单次模型对话的流式处理
-func (m *ModelAI) streamMessage(modelContext config.UseModelContext, context interfaces.IAgentBuildMessageContext) (*messages.BaseMessage, error) {
+func (m *ModelAI) streamMessage(modelContext config.UseModelContext, context interfaces.IAgentBuildMessageContext, stack *messages.IWorkflowStack) (*messages.BaseMessage, error) {
 	staticModelInfo := config.GetStaticModelInfo(modelContext.ID)
 	if staticModelInfo == nil {
 		return nil, fmt.Errorf("未找到模型信息: %s", modelContext.ID)
@@ -204,7 +204,7 @@ func (m *ModelAI) streamMessage(modelContext config.UseModelContext, context int
 	apiKey := modelContext.APIKeys[0]
 
 	// 构建消息
-	oaiMessages, err := openaiMessages.BuildMessages(context, m.agentManager, m.skillManager, m.config, m.logger, m.agentMemorySystem)
+	oaiMessages, err := openaiMessages.BuildMessages(context, stack, m.agentManager, m.skillManager, m.config, m.logger, m.agentMemorySystem)
 	if err != nil {
 		return nil, fmt.Errorf("构建消息失败: %w", err)
 	}

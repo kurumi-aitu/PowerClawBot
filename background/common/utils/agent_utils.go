@@ -5,6 +5,7 @@ import (
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
+
 )
 
 // fakeAgentToAsk 使用 LLM 代理进行问答
@@ -27,7 +28,10 @@ func FakeAgentToAsk(systemPrompt string, prompt string, agentCtx interfaces.IAge
 	tmpContext.AppendMessage(messages.NewUserMessage(prompt, agentName, nil))
 
 	// 调用模型
-	res, err := model.Chat(tmpContext)
+	var stack = messages.IWorkflowStack{
+		Message: messages.WorkflowStackMessage{},
+	}
+	res, err := model.Chat(tmpContext, &stack)
 	if err != nil {
 		return "", err
 	}
