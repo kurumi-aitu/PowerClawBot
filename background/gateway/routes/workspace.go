@@ -18,13 +18,6 @@ func RegisterWorkspaceRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 			dirPath := c.Query("path")
 			if dirPath == "" {
 				config := getConfig()
-				if config == nil {
-					c.JSON(http.StatusInternalServerError, gin.H{
-						"success": false,
-						"error":   "配置服务不可用",
-					})
-					return
-				}
 				dirPath = config.GetRootDir()
 			}
 

@@ -15,14 +15,6 @@ func RegisterMcpRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		// 获取所有 MCP 服务列表
 		mcpRouter.GET("", func(c *gin.Context) {
 			toolManager := serverids.GetToolsManager()
-			if toolManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "工具管理器服务不可用",
-				})
-				return
-			}
-
 			services, err := toolManager.GetAllMcpServices()
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
@@ -58,14 +50,6 @@ func RegisterMcpRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			toolManager := serverids.GetToolsManager()
-			if toolManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "工具管理器服务不可用",
-				})
-				return
-			}
-
 			library, err := toolManager.AppendMcpClient(req)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
@@ -95,14 +79,6 @@ func RegisterMcpRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			toolManager := serverids.GetToolsManager()
-			if toolManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "工具管理器服务不可用",
-				})
-				return
-			}
-
 			success, err := toolManager.UpdateMcpClient(name, req)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
@@ -130,14 +106,6 @@ func RegisterMcpRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		mcpRouter.DELETE("/:name", func(c *gin.Context) {
 			name := c.Param("name")
 			toolManager := serverids.GetToolsManager()
-			if toolManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "工具管理器服务不可用",
-				})
-				return
-			}
-
 			library, err := toolManager.RemoveMcpClient(name)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
@@ -165,14 +133,6 @@ func RegisterMcpRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		mcpRouter.GET("/:name/status", func(c *gin.Context) {
 			name := c.Param("name")
 			toolManager := serverids.GetToolsManager()
-			if toolManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "工具管理器服务不可用",
-				})
-				return
-			}
-
 			connected, err := toolManager.GetMcpClientStatus(name)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{

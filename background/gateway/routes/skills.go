@@ -27,17 +27,6 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			skillManager := serverids.GetSkillManager()
-			if skillManager == nil {
-				if logger != nil {
-					logger.Error("[SkillsRoute] Skill manager is nil - service not registered or initialized")
-				}
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "技能管理器服务不可用",
-				})
-				return
-			}
-
 			skills := skillManager.GetSkills()
 			if logger != nil {
 				logger.Info("[SkillsRoute] Found skills count: %d", len(skills))
@@ -88,23 +77,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			skillManager := serverids.GetSkillManager()
-			if skillManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "技能管理器服务不可用",
-				})
-				return
-			}
-
-			// 获取配置获取临时目录
 			config := serverids.GetPowerClawConfig()
-			if config == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "配置服务不可用",
-				})
-				return
-			}
 
 			// 创建临时目录
 			uploadDir := filepath.Join(config.GetRootDir(), ".tmp", "uploads")
@@ -240,14 +213,6 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		skillRouter.GET("/:name", func(c *gin.Context) {
 			name := c.Param("name")
 			skillManager := serverids.GetSkillManager()
-			if skillManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "技能管理器服务不可用",
-				})
-				return
-			}
-
 			skill, err := skillManager.GetSkill(name)
 			if err != nil || skill == nil {
 				c.JSON(http.StatusNotFound, gin.H{
@@ -289,14 +254,6 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			skillManager := serverids.GetSkillManager()
-			if skillManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "技能管理器服务不可用",
-				})
-				return
-			}
-
 			createdSkill, err := skillManager.CreateSkill(skillData)
 			if err != nil {
 				if logger != nil {
@@ -336,14 +293,6 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			skillManager := serverids.GetSkillManager()
-			if skillManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "技能管理器服务不可用",
-				})
-				return
-			}
-
 			// 先读取现有的技能
 			existingSkill, err := skillManager.GetSkill(name)
 			if err != nil || existingSkill == nil {
@@ -396,14 +345,6 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		skillRouter.DELETE("/:name", func(c *gin.Context) {
 			name := c.Param("name")
 			skillManager := serverids.GetSkillManager()
-			if skillManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "技能管理器服务不可用",
-				})
-				return
-			}
-
 			if err := skillManager.DeleteSkill(name); err != nil {
 				if logger != nil {
 					logger.Error("[SkillsRoute] Error deleting skill:", err)
@@ -437,14 +378,6 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			skillManager := serverids.GetSkillManager()
-			if skillManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "技能管理器服务不可用",
-				})
-				return
-			}
-
 			var err error
 			if req.Disabled {
 				err = skillManager.DisableSkill(name)

@@ -186,14 +186,6 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			sessionId := c.Param("sessionId")
 
 			contextManager := serverids.GetWorkflowPromptContextManager()
-			if contextManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "上下文管理器服务不可用",
-				})
-				return
-			}
-
 			sessionContext, getErr := contextManager.GetContext(sessionId)
 			if getErr != nil || sessionContext == nil {
 				if logger != nil {
@@ -282,14 +274,6 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			contextManager := serverids.GetWorkflowPromptContextManager()
-			if contextManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "上下文管理器服务不可用",
-				})
-				return
-			}
-
 			sessionContext, getErr := contextManager.GetContext(sessionId)
 			if getErr != nil || sessionContext == nil {
 				c.JSON(http.StatusNotFound, gin.H{

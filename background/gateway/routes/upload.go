@@ -36,14 +36,6 @@ func RegisterUploadRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			config := getConfig()
-			if config == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "配置服务不可用",
-				})
-				return
-			}
-
 			// 创建上传目录
 			uploadDir := filepath.Join(config.GetRootDir(), "uploads", fmt.Sprintf("%d", time.Now().UnixMilli()))
 			if err := os.MkdirAll(uploadDir, 0755); err != nil {
@@ -110,14 +102,6 @@ func RegisterUploadRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			config := getConfig()
-			if config == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "配置服务不可用",
-				})
-				return
-			}
-
 			// 创建头像目录
 			avatarDir := filepath.Join(config.GetRootDir(), "uploads", "avatars")
 			if err := os.MkdirAll(avatarDir, 0755); err != nil {

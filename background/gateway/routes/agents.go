@@ -21,14 +21,6 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		// 获取所有智能体列表
 		agentRouter.GET("", func(c *gin.Context) {
 			agentManager := getAgentManager()
-			if agentManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "智能体管理器服务不可用",
-				})
-				return
-			}
-
 			agents := agentManager.GetAgents()
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
@@ -57,14 +49,6 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			agentManager := getAgentManager()
-			if agentManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "智能体管理器服务不可用",
-				})
-				return
-			}
-
 			createdAgent, err := agentManager.CreateAgent(agentData)
 			if err != nil {
 				if strings.Contains(err.Error(), "已存在") {
@@ -92,14 +76,6 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		agentRouter.GET("/:name", func(c *gin.Context) {
 			name := c.Param("name")
 			agentManager := getAgentManager()
-			if agentManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "智能体管理器服务不可用",
-				})
-				return
-			}
-
 			agent := agentManager.GetAgent(name)
 			if agent == nil {
 				c.JSON(http.StatusNotFound, gin.H{
@@ -128,14 +104,6 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			agentManager := getAgentManager()
-			if agentManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "智能体管理器服务不可用",
-				})
-				return
-			}
-
 			// 先读取现有的智能体
 			existingAgent := agentManager.GetAgent(name)
 			if existingAgent == nil {
@@ -174,14 +142,6 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		agentRouter.DELETE("/:name", func(c *gin.Context) {
 			name := c.Param("name")
 			agentManager := getAgentManager()
-			if agentManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "智能体管理器服务不可用",
-				})
-				return
-			}
-
 			if err := agentManager.DeleteAgent(name); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
@@ -212,14 +172,6 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			agentManager := getAgentManager()
-			if agentManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "智能体管理器服务不可用",
-				})
-				return
-			}
-
 			if req.Disabled {
 				if err := agentManager.DisableAgent(name); err != nil {
 					c.JSON(http.StatusInternalServerError, gin.H{
@@ -260,14 +212,6 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			agentManager := getAgentManager()
-			if agentManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "智能体管理器服务不可用",
-				})
-				return
-			}
-
 			// 获取源智能体
 			sourceAgent := agentManager.GetAgent(name)
 			if sourceAgent == nil {
@@ -311,14 +255,6 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		// 获取所有智能体组
 		agentRouter.GET("/groups/list", func(c *gin.Context) {
 			agentManager := getAgentManager()
-			if agentManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "智能体管理器服务不可用",
-				})
-				return
-			}
-
 			groups := agentManager.GetGroups()
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
@@ -342,14 +278,6 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			agentManager := getAgentManager()
-			if agentManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "智能体管理器服务不可用",
-				})
-				return
-			}
-
 			group, err := agentManager.CreateGroup(req.Name, req.Describe, req.EntryAgent)
 			if err != nil {
 				if strings.Contains(err.Error(), "已存在") {
@@ -377,14 +305,6 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		agentRouter.DELETE("/groups/:name", func(c *gin.Context) {
 			name := c.Param("name")
 			agentManager := getAgentManager()
-			if agentManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "智能体管理器服务不可用",
-				})
-				return
-			}
-
 			if err := agentManager.DeleteGroup(name); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
@@ -404,14 +324,6 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		agentRouter.GET("/groups/:name/members", func(c *gin.Context) {
 			name := c.Param("name")
 			agentManager := getAgentManager()
-			if agentManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "智能体管理器服务不可用",
-				})
-				return
-			}
-
 			members, err := agentManager.GetGroupMembers(name)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
@@ -442,14 +354,6 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			agentManager := getAgentManager()
-			if agentManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "智能体管理器服务不可用",
-				})
-				return
-			}
-
 			group, err := agentManager.AddMemberToGroup(name, req.AgentName)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
@@ -471,14 +375,6 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			name := c.Param("name")
 			agentName := c.Param("agentName")
 			agentManager := getAgentManager()
-			if agentManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "智能体管理器服务不可用",
-				})
-				return
-			}
-
 			group, err := agentManager.RemoveMemberFromGroup(name, agentName)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{

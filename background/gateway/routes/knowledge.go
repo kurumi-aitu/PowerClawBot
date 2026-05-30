@@ -37,20 +37,12 @@ func RegisterKnowledgeRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 			if req.Query == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "query is required",
+					"error":   "查询内容为必填项",
 				})
 				return
 			}
 
 			knowledgeManager := getKnowledgeManager()
-			if knowledgeManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "知识库管理器服务不可用",
-				})
-				return
-			}
-
 			username := c.GetString("username")
 			result, err := knowledgeManager.Query(req.Query, req.KnowledgeIds, username)
 			if err != nil {
@@ -83,14 +75,6 @@ func RegisterKnowledgeRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 			}
 
 			knowledgeManager := getKnowledgeManager()
-			if knowledgeManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "知识库管理器服务不可用",
-				})
-				return
-			}
-
 			var knowledgeIds []string
 			if idsParam := c.Query("knowledgeIds"); idsParam != "" {
 				for _, id := range strings.Split(idsParam, ",") {

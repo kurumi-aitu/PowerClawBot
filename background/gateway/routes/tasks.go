@@ -27,14 +27,6 @@ func RegisterTaskRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			taskManager := serverids.GetTaskManager()
-			if taskManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "任务管理器服务不可用",
-				})
-				return
-			}
-
 			tasks := taskManager.GetTasks(user.Username)
 
 			if logger != nil {
@@ -61,14 +53,6 @@ func RegisterTaskRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			taskId := c.Param("taskId")
 
 			taskManager := serverids.GetTaskManager()
-			if taskManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "任务管理器服务不可用",
-				})
-				return
-			}
-
 			task := taskManager.GetTask(user.Username, taskId)
 			if task == nil {
 				c.JSON(http.StatusNotFound, gin.H{

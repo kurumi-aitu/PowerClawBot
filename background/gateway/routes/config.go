@@ -61,14 +61,6 @@ func RegisterConfigRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		// GET /api/config
 		configRouter.GET("", func(c *gin.Context) {
 			cfg := getConfig()
-			if cfg == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "配置服务不可用",
-				})
-				return
-			}
-
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
 				"data":    maskConfigApiKeys(cfg),
@@ -79,14 +71,6 @@ func RegisterConfigRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		// PUT /api/config
 		configRouter.PUT("", func(c *gin.Context) {
 			cfg := getConfig()
-			if cfg == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "配置服务不可用",
-				})
-				return
-			}
-
 			var req struct {
 				KnowledgeRagConfig           *config.KnowledgeRagConfig           `json:"knowledgeRagConfig"`
 				ContextCompactStrategyConfig *config.ContextCompactStrategyConfig `json:"contextCompactStrategyConfig"`

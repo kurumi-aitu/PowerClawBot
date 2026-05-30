@@ -56,14 +56,6 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 			// 获取用户管理器
 			userManager := serverids.GetUserManager()
-			if userManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "用户管理器服务不可用",
-				})
-				return
-			}
-
 			// 检查用户名是否已存在
 			existingUser, _ := userManager.GetUser(req.Username)
 			if existingUser != nil {
@@ -133,14 +125,6 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			userManager := serverids.GetUserManager()
-			if userManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "用户管理器服务不可用",
-				})
-				return
-			}
-
 			// 获取用户
 			user, _ := userManager.GetUser(req.Username)
 			if user == nil {
@@ -226,14 +210,6 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			userManager := serverids.GetUserManager()
-			if userManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "用户管理器服务不可用",
-				})
-				return
-			}
-
 			var tenant *interfaces.IUser
 
 			// 尝试获取已存在的租户
@@ -416,14 +392,6 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		// 获取当前用户信息
 		userRouter.GET("/me", middleware.AuthenticateToken(), func(c *gin.Context) {
 			userManager := serverids.GetUserManager()
-			if userManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "用户管理器服务不可用",
-				})
-				return
-			}
-
 			// 从中间件获取认证用户信息
 			authUser := middleware.GetAuthUser(c)
 			if authUser == nil {
@@ -480,14 +448,6 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			userManager := serverids.GetUserManager()
-			if userManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "用户管理器服务不可用",
-				})
-				return
-			}
-
 			// 从中间件获取认证用户信息
 			authUser := middleware.GetAuthUser(c)
 			if authUser == nil {
@@ -523,14 +483,6 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		// 获取所有用户列表（管理员权限）
 		userRouter.GET("/", middleware.AuthenticateToken(), middleware.RequireAdmin(), func(c *gin.Context) {
 			userManager := serverids.GetUserManager()
-			if userManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "用户管理器服务不可用",
-				})
-				return
-			}
-
 			users := userManager.GetUsers()
 			userList := make([]gin.H, 0, len(users))
 			for _, u := range users {
@@ -568,14 +520,6 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			userManager := serverids.GetUserManager()
-			if userManager == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "用户管理器服务不可用",
-				})
-				return
-			}
-
 			user, err := userManager.GetUserById(userId)
 			if err != nil || user == nil {
 				c.JSON(http.StatusNotFound, gin.H{

@@ -27,14 +27,6 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		// 获取当前使用的模型配置（API Key 脱敏）
 		modelRouter.GET("/context", func(c *gin.Context) {
 			cfg := getConfig()
-			if cfg == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "配置服务不可用",
-				})
-				return
-			}
-
 			modelContexts := cfg.GetUseModelContext()
 			maskedModels := make([]gin.H, 0, len(modelContexts))
 			for _, m := range modelContexts {
@@ -78,14 +70,6 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			cfg := getConfig()
-			if cfg == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "配置服务不可用",
-				})
-				return
-			}
-
 			// 清空 APIKeys，需通过专用接口添加
 			modelCtx.APIKeys = nil
 
@@ -131,14 +115,6 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			modelCtx.ID = modelId
 
 			cfg := getConfig()
-			if cfg == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "配置服务不可用",
-				})
-				return
-			}
-
 			if err := cfg.UpdateModelContextWithoutApiKeys(modelCtx); err != nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
@@ -168,14 +144,6 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			modelId := c.Param("id")
 
 			cfg := getConfig()
-			if cfg == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "配置服务不可用",
-				})
-				return
-			}
-
 			if err := cfg.RemoveModelContext(modelId); err != nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
@@ -224,14 +192,6 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			cfg := getConfig()
-			if cfg == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "配置服务不可用",
-				})
-				return
-			}
-
 			if err := cfg.AddApiKey(modelId, req.ApiKey); err != nil {
 				if strings.Contains(err.Error(), "已存在") {
 					c.JSON(http.StatusConflict, gin.H{
@@ -292,14 +252,6 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			cfg := getConfig()
-			if cfg == nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "配置服务不可用",
-				})
-				return
-			}
-
 			if err := cfg.RemoveApiKey(modelId, req.Index); err != nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
