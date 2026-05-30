@@ -21,7 +21,7 @@ export default function KnowledgeView() {
 
         try {
             // 检查 RAG 服务器是否配置
-            const configured = await knowledgeApi.isRagServerConfigured();
+            const configured = await knowledgeApi.isConfigured();
             setIsConfigured(configured);
 
             if (!configured) {
@@ -30,18 +30,10 @@ export default function KnowledgeView() {
                 return;
             }
 
-            // 确保用户存在并获取 token
-            const userResult = await knowledgeApi.ensureRagUser(user.username);
-            if (!userResult.success || !userResult.token) {
-                setError(userResult.error || t('knowledge.userError'));
-                setLoading(false);
-                return;
-            }
-
             // 获取知识库组列表
-            const result = await knowledgeApi.listKnowledgeGroups(userResult.token);
-            if (result.success && result.groups) {
-                setGroups(result.groups);
+            const result = await knowledgeApi.listGroups();
+            if (result.success && result.data?.groups) {
+                setGroups(result.data.groups);
             } else {
                 setError(result.error || t('knowledge.loadFailed'));
             }

@@ -265,15 +265,9 @@ onMounted(async () => {
 
   // 加载知识库组列表
   try {
-    const configured = await knowledgeApi.isRagServerConfigured();
-    if (configured && userStore.user?.username) {
-      const userResult = await knowledgeApi.ensureRagUser(userStore.user.username);
-      if (userResult.success && userResult.token) {
-        const result = await knowledgeApi.listKnowledgeGroups(userResult.token);
-        if (result.success && result.groups) {
-          knowledgeGroups.value = result.groups;
-        }
-      }
+    const result = await knowledgeApi.listGroups();
+    if (result.success && result.data?.groups) {
+      knowledgeGroups.value = result.data.groups;
     }
   } catch (error) {
     console.error('[InputArea] Failed to load knowledge groups:', error);

@@ -157,15 +157,9 @@ export default function ChatInput({
 
       // 加载知识库组列表
       try {
-        const configured = await knowledgeApi.isRagServerConfigured();
-        if (configured && user?.username) {
-          const userResult = await knowledgeApi.ensureRagUser(user.username);
-          if (userResult.success && userResult.token) {
-            const result = await knowledgeApi.listKnowledgeGroups(userResult.token);
-            if (result.success && result.groups) {
-              setKnowledgeGroups(result.groups);
-            }
-          }
+        const result = await knowledgeApi.listGroups();
+        if (result.success && result.data?.groups) {
+          setKnowledgeGroups(result.data.groups);
         }
       } catch (error) {
         console.error('Failed to load knowledge groups:', error);

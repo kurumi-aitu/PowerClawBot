@@ -123,7 +123,7 @@ const loadGroups = async () => {
 
     try {
         // 检查 RAG 服务器是否配置
-        const configured = await knowledgeApi.isRagServerConfigured();
+        const configured = await knowledgeApi.isConfigured();
         isConfigured.value = configured;
 
         if (!configured) {
@@ -132,18 +132,10 @@ const loadGroups = async () => {
             return;
         }
 
-        // 确保用户存在并获取 token
-        const userResult = await knowledgeApi.ensureRagUser(userStore.user.username);
-        if (!userResult.success || !userResult.token) {
-            error.value = userResult.error || t('knowledge.userError');
-            loading.value = false;
-            return;
-        }
-
         // 获取知识库组列表
-        const result = await knowledgeApi.listKnowledgeGroups(userResult.token);
-        if (result.success && result.groups) {
-            groups.value = result.groups;
+        const result = await knowledgeApi.listGroups();
+        if (result.success && result.data?.groups) {
+            groups.value = result.data.groups;
         } else {
             error.value = result.error || t('knowledge.loadFailed');
         }

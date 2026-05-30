@@ -21,6 +21,7 @@ func RegisterRoutes(router *gin.RouterGroup) {
 	RegisterLogRoutes(router, logger)
 	RegisterSessionRoutes(router, logger)
 	RegisterKnowledgeRoutes(router, logger)
+	RegisterKnowledgesRoutes(router, logger)
 	RegisterMessageRoutes(router, logger)
 	RegisterUploadRoutes(router, logger)
 	RegisterWorkspaceRoutes(router, logger)

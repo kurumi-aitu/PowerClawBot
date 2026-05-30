@@ -278,6 +278,69 @@ func (m *KnowledgeManager) Query(query string, knowledgeIds []string, username s
 	return m.queryKnowledge(cache, authType, query, knowledgeIds)
 }
 
+// ListGroups 列出知识库组
+func (m *KnowledgeManager) ListGroups(username string) (*interfaces.ListKnowledgeGroupsResult, error) {
+	if username == "" {
+		return nil, fmt.Errorf("用户名不能为空")
+	}
+
+	// 获取用户 token
+	cache, err := m.getUserToken(username)
+	if err != nil {
+		return nil, fmt.Errorf("获取用户 token 失败: %v", err)
+	}
+
+	// 确定认证类型
+	authType := AuthTypeToken
+	if cache.token == "" {
+		authType = AuthTypeApiKey
+	}
+
+	// 构建请求
+	url := fmt.Sprintf("%s/kb/groups", m.ragConfig.RagServerUrl)
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("创建请求失败: %v", err)
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+
+	// 根据认证类型设置认证头
+	switch authType {
+	case AuthTypeToken:
+		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", cache.token))
+	case AuthTypeApiKey:
+		req.Header.Set("X-API-Key", cache.apiKey)
+	}
+
+	client := &http.Client{Timeout: 60 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("请求失败: %v", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("读取响应失败: %v", err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("获取知识库组失败，状态码: %d, 响应: %s", resp.StatusCode, string(body))
+	}
+
+	var result interfaces.ListKnowledgeGroupsResult
+	if err := json.Unmarshal(body, &result); err != nil {
+		return nil, fmt.Errorf("解析响应失败: %v", err)
+	}
+
+	if m.logger != nil {
+		m.logger.Info(fmt.Sprintf("[KnowledgeManager] 用户 %s 获取知识库组列表成功，共 %d 个", username, result.Total))
+	}
+
+	return &result, nil
+}
+
 // Register 将 KnowledgeManager 注册为 ore 容器中的单例
 func Register() {
 	ore.RegisterFunc[interfaces.IKnowledgeManager](ore.Singleton, func(ctx context.Context) (interfaces.IKnowledgeManager, context.Context) {
