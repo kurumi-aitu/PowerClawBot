@@ -28,20 +28,7 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		modelRouter.GET("/context", func(c *gin.Context) {
 			cfg := getConfig()
 			modelContexts := cfg.GetUseModelContext()
-			maskedModels := make([]gin.H, 0, len(modelContexts))
-			for _, m := range modelContexts {
-				maskedKeys := make([]string, 0, len(m.APIKeys))
-				for _, key := range m.APIKeys {
-					maskedKeys = append(maskedKeys, maskApiKey(key))
-				}
-				maskedModels = append(maskedModels, gin.H{
-					"id":          m.ID,
-					"apiKeys":     maskedKeys,
-					"temperature": m.Temperature,
-					"tokenUsage":  m.TokenUsage,
-					"isEnable":    m.IsEnable,
-				})
-			}
+			maskedModels := maskModelContexts(modelContexts)
 
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,

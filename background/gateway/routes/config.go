@@ -20,10 +20,8 @@ func maskApiKey(apiKey string) string {
 	return start + masked + end
 }
 
-// maskConfigApiKeys 对配置中的所有 API Key 进行脱敏
-func maskConfigApiKeys(cfg interfaces.IPowerClawConfig) gin.H {
-	// 模型配置脱敏
-	modelContexts := cfg.GetUseModelContext()
+// maskModelContexts 对模型配置列表中的 API Key 进行脱敏
+func maskModelContexts(modelContexts []config.UseModelContext) []gin.H {
 	maskedModels := make([]gin.H, 0, len(modelContexts))
 	for _, m := range modelContexts {
 		maskedKeys := make([]string, 0, len(m.APIKeys))
@@ -38,6 +36,14 @@ func maskConfigApiKeys(cfg interfaces.IPowerClawConfig) gin.H {
 			"isEnable":    m.IsEnable,
 		})
 	}
+	return maskedModels
+}
+
+// maskConfigApiKeys 对配置中的所有 API Key 进行脱敏
+func maskConfigApiKeys(cfg interfaces.IPowerClawConfig) gin.H {
+	// 模型配置脱敏
+	modelContexts := cfg.GetUseModelContext()
+	maskedModels := maskModelContexts(modelContexts)
 
 	// 知识检索配置（不需要脱敏）
 	ragConfig := cfg.GetKnowledgeRagConfig()
