@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+
 )
 
 // RegisterAgentRoutes 注册智能体相关路由
@@ -432,16 +433,12 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			c.File(zipPath)
 
 			// 发送完成后删除临时文件
-			go func() {
-				os.Remove(zipPath)
-				if logger != nil {
-					logger.Info("[AgentsRoute] 临时导出文件已删除: " + zipPath)
-				}
-			}()
-
-			if logger != nil {
-				logger.Info("[AgentsRoute] 导出文件: " + zipPath + ", 大小: " + formatFileSize(info.Size()))
+			if err := os.Remove(zipPath); err != nil {
+				logger.Warn("[AgentsRoute] 删除临时导出文件失败: " + zipPath + ", 错误: " + err.Error())
+			} else {
+				logger.Info("[AgentsRoute] 临时导出文件已删除: " + zipPath)
 			}
+			logger.Info("[AgentsRoute] 导出文件: " + zipPath + ", 大小: " + formatFileSize(info.Size()))
 		})
 
 		// 导入智能体组
