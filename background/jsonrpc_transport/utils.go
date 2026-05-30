@@ -42,6 +42,12 @@ func prepareDefaultArgs(methodType reflect.Type, numIn int) []reflect.Value {
 // convertParamValue 转换参数值到目标类型
 // 当参数类型不匹配时，尝试使用 JSON 序列化/反序列化进行转换
 func convertParamValue(paramValue reflect.Value, targetType reflect.Type) (reflect.Value, error) {
+	// 处理零值（nil 参数）
+	if !paramValue.IsValid() {
+		// 返回目标类型的零值
+		return reflect.Zero(targetType), nil
+	}
+
 	// 如果类型直接匹配，直接返回
 	if paramValue.Type().AssignableTo(targetType) {
 		return paramValue, nil
