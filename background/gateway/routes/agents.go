@@ -9,6 +9,7 @@ import (
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/gateway/services"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -66,7 +67,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 			createdAgent, err := agentManager.CreateAgent(agentData)
 			if err != nil {
-				if contains(err.Error(), "已存在") {
+				if strings.Contains(err.Error(), "已存在") {
 					c.JSON(http.StatusConflict, gin.H{
 						"success": false,
 						"error":   err.Error(),
@@ -284,7 +285,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 			createdAgent, err := agentManager.CreateAgent(*clonedAgent)
 			if err != nil {
-				if contains(err.Error(), "已存在") {
+				if strings.Contains(err.Error(), "已存在") {
 					c.JSON(http.StatusConflict, gin.H{
 						"success": false,
 						"error":   err.Error(),
@@ -351,7 +352,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 			group, err := agentManager.CreateGroup(req.Name, req.Describe, req.EntryAgent)
 			if err != nil {
-				if contains(err.Error(), "已存在") {
+				if strings.Contains(err.Error(), "已存在") {
 					c.JSON(http.StatusConflict, gin.H{
 						"success": false,
 						"error":   err.Error(),
@@ -501,7 +502,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			exportService := services.NewGroupExportService()
 			zipPath, err := exportService.ExportGroup(name)
 			if err != nil {
-				if contains(err.Error(), "不存在") {
+				if strings.Contains(err.Error(), "不存在") {
 					c.JSON(http.StatusNotFound, gin.H{
 						"success": false,
 						"error":   err.Error(),
@@ -575,7 +576,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 			importService := services.NewGroupImportService()
 			if err := importService.ImportGroup(uploadPath, overwrite); err != nil {
-				if contains(err.Error(), "冲突") {
+				if strings.Contains(err.Error(), "冲突") {
 					c.JSON(http.StatusConflict, gin.H{
 						"success": false,
 						"error":   err.Error(),
@@ -605,11 +606,6 @@ func getAgentManager() interfaces.IAgentManager {
 // getConfig 获取配置
 func getConfig() interfaces.IPowerClawConfig {
 	return serverids.GetPowerClawConfig()
-}
-
-// contains 检查字符串是否包含子串
-func contains(s, substr string) bool {
-	return len(s) >= len(substr) && (s == substr || len(s) > 0 && (s[0:len(substr)] == substr || contains(s[1:], substr)))
 }
 
 // formatFileSize 格式化文件大小
