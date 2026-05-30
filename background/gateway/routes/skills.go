@@ -436,8 +436,9 @@ func unzipFile(zipPath, destDir string) error {
 		// 构建完整路径
 		fpath := filepath.Join(destDir, f.Name)
 
-		// 检查文件路径是否安全（防止路径遍历攻击）
-		if !strings.HasPrefix(fpath, filepath.Clean(destDir)+string(os.PathSeparator)) {
+		// 使用 filepath.Rel 检查路径是否安全（防止路径遍历攻击）
+		rel, err := filepath.Rel(destDir, fpath)
+		if err != nil || strings.HasPrefix(rel, "..") || strings.Contains(rel, `\..`) || strings.Contains(rel, `/..`) {
 			return fmt.Errorf("非法文件路径: %s", f.Name)
 		}
 
