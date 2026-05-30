@@ -133,10 +133,15 @@ func (am *AgentManager) loadAgentsConfig(agentsJsonPath string) {
 // saveAgentsConfig 保存智能体配置
 func (am *AgentManager) saveAgentsConfig() error {
 	agentsJsonPath := filepath.Join(am.config.GetRootDir(), "agents", "agents.json")
-	data, _ := json.MarshalIndent(agentsConfig{
+	data, err := json.MarshalIndent(agentsConfig{
 		Groups: am.groups,
 	}, "", "  ")
-	os.WriteFile(agentsJsonPath, data, 0644)
+	if err != nil {
+		return fmt.Errorf("序列化智能体配置失败: %w", err)
+	}
+	if err := os.WriteFile(agentsJsonPath, data, 0644); err != nil {
+		return fmt.Errorf("写入智能体配置文件失败: %w", err)
+	}
 	am.logger.Info(fmt.Sprintf("保存智能体配置: %s", agentsJsonPath))
 	return nil
 }
@@ -321,7 +326,9 @@ func (am *AgentManager) CreateGroup(name string, describe string, entryAgent str
 	}
 
 	am.groups = append(am.groups, group)
-	am.saveAgentsConfig()
+	if err := am.saveAgentsConfig(); err != nil {
+		return nil, err
+	}
 
 	if am.logger != nil {
 		am.logger.Info(fmt.Sprintf("智能体组已创建: %s", name))
@@ -338,7 +345,9 @@ func (am *AgentManager) DeleteGroup(name string) error {
 	for i, g := range am.groups {
 		if g.Name == name {
 			am.groups = append(am.groups[:i], am.groups[i+1:]...)
-			am.saveAgentsConfig()
+			if err := am.saveAgentsConfig(); err != nil {
+				return err
+			}
 			if am.logger != nil {
 				am.logger.Info(fmt.Sprintf("智能体组已删除: %s", name))
 			}
@@ -364,7 +373,9 @@ func (am *AgentManager) RenameGroup(oldName string, newName string) (*messages.A
 				}
 			}
 			am.groups[i].Name = newName
-			am.saveAgentsConfig()
+			if err := am.saveAgentsConfig(); err != nil {
+				return nil, err
+			}
 			if am.logger != nil {
 				am.logger.Info(fmt.Sprintf("智能体组已重命名: %s -> %s", oldName, newName))
 			}
@@ -396,7 +407,9 @@ func (am *AgentManager) UpdateGroup(name string, updates map[string]interface{})
 			if entryAgent, ok := updates["entryAgent"].(string); ok {
 				am.groups[i].EntryAgent = entryAgent
 			}
-			am.saveAgentsConfig()
+			if err := am.saveAgentsConfig(); err != nil {
+				return nil, err
+			}
 			if am.logger != nil {
 				am.logger.Info(fmt.Sprintf("智能体组已更新: %s", name))
 			}
@@ -434,7 +447,9 @@ func (am *AgentManager) AddMemberToGroup(groupName string, agentName string) (*m
 			}
 
 			am.groups[i].Members = append(am.groups[i].Members, agentName)
-			am.saveAgentsConfig()
+			if err := am.saveAgentsConfig(); err != nil {
+				return nil, err
+			}
 			if am.logger != nil {
 				am.logger.Info(fmt.Sprintf("智能体 %s 已添加到组 %s", agentName, groupName))
 			}
@@ -455,7 +470,9 @@ func (am *AgentManager) RemoveMemberFromGroup(groupName string, agentName string
 			for j, m := range g.Members {
 				if m == agentName {
 					am.groups[i].Members = append(g.Members[:j], g.Members[j+1:]...)
-					am.saveAgentsConfig()
+					if err := am.saveAgentsConfig(); err != nil {
+						return nil, err
+					}
 					if am.logger != nil {
 						am.logger.Info(fmt.Sprintf("智能体 %s 已从组 %s 中移除", agentName, groupName))
 					}
