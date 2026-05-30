@@ -8,6 +8,7 @@ import (
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
+	"strings"
 	"sync"
 )
 
@@ -204,17 +205,39 @@ func (am *AgentManager) DeleteAgent(agentName string) error {
 	am.mu.Lock()
 	defer am.mu.Unlock()
 
+	// 检查智能体是否被某个组引用
+	var refGroups []string
+	for _, g := range am.groups {
+		for _, member := range g.Members {
+			if member == agentName {
+				refGroups = append(refGroups, g.Name)
+				break
+			}
+		}
+	}
+	if len(refGroups) > 0 {
+		return fmt.Errorf("智能体 %s 被以下组引用，无法删除: %s", agentName, strings.Join(refGroups, ", "))
+	}
+
 	// 从内存中删除
+	found := false
 	for i, a := range am.agents {
 		if a.Name == agentName {
 			am.agents = append(am.agents[:i], am.agents[i+1:]...)
+			found = true
 			break
 		}
+	}
+	if !found {
+		return fmt.Errorf("智能体不存在: %s", agentName)
 	}
 
 	// 删除文件目录
 	agentDir := filepath.Join(am.config.GetRootDir(), "agents", agentName)
-	os.RemoveAll(agentDir)
+	if err := os.RemoveAll(agentDir); err != nil {
+		return fmt.Errorf("删除智能体目录失败: %w", err)
+	}
+
 	if am.logger != nil {
 		am.logger.Info(fmt.Sprintf("智能体已删除: %s", agentName))
 	}
