@@ -11,6 +11,7 @@ import (
 	"power-claw-bot/common/interfaces"
 	serverids "power-claw-bot/common/serverIds"
 	"sync"
+	"time"
 
 	"github.com/firasdarwish/ore"
 )
@@ -95,7 +96,7 @@ func (m *KnowledgeManager) loginAs(username string) (*tokenCache, error) {
 		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", m.ragConfig.AdminToken))
 	}
 
-	client := &http.Client{}
+	client := &http.Client{Timeout: 60 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("请求失败: %v", err)
@@ -208,7 +209,7 @@ func (m *KnowledgeManager) queryKnowledge(cache *tokenCache, authType AuthType, 
 		return nil, fmt.Errorf("不支持的认证类型: %s", authType)
 	}
 
-	client := &http.Client{}
+	client := &http.Client{Timeout: 60 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("请求失败: %v", err)
