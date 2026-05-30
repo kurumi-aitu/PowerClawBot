@@ -628,7 +628,7 @@ func (l *AgentAndSkillsManagerLibrary) handleCreateAgent(ctx *interfaces.ToolCal
 	allowAllAgents, _, _ := GetArg[bool](args, "allowAllAgents", false, false)
 	allowAllTools, _, _ := GetArg[bool](args, "allowAllTools", false, false)
 	allowAllSkills, _, _ := GetArg[bool](args, "allowAllSkills", false, false)
-	isEnabled, _, _ := GetArg[bool](args, "isEnabled", false, false)
+	isEnabled, _, _ := GetArg[bool](args, "isEnabled", false, true)
 
 	newAgent := messages.Agent{
 		Name:           name,
