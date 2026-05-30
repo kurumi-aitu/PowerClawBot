@@ -394,9 +394,6 @@ func (l *AgentAndSkillsManagerLibrary) handleSaveUserPreferenceMemory(ctx *inter
 	if len(content) == 0 {
 		return nil, fmt.Errorf("记忆内容(content)不能为空")
 	}
-	if !islike {
-		return nil, fmt.Errorf("是否喜欢(islike)不能为空")
-	}
 	if reason == "" {
 		return nil, fmt.Errorf("记忆原因(reason)不能为空")
 	}
