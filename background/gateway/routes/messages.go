@@ -27,7 +27,7 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if user == nil || user.Username == "" {
 				c.JSON(http.StatusUnauthorized, gin.H{
 					"success": false,
-					"error":   "User not authenticated",
+					"error":   "用户未认证",
 				})
 				return
 			}
@@ -40,7 +40,7 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Failed to retrieve history sessions",
+					"error":   "获取历史会话失败",
 				})
 				return
 			}
@@ -64,7 +64,7 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if limit < 1 || limit > 200 {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "Limit must be between 1 and 200",
+					"error":   "限制数量必须在 1 到 200 之间",
 				})
 				return
 			}
@@ -75,7 +75,7 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if offset < 0 {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "Offset must be a non-negative integer",
+					"error":   "偏移量必须是非负整数",
 				})
 				return
 			}
@@ -189,7 +189,7 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if contextManager == nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Context manager service not available",
+					"error":   "上下文管理器服务不可用",
 				})
 				return
 			}
@@ -202,7 +202,7 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				c.JSON(http.StatusOK, gin.H{
 					"success": true,
 					"data":    nil,
-					"message": "No active session",
+					"message": "没有活跃的会话",
 				})
 				return
 			}
@@ -285,7 +285,7 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if contextManager == nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Context manager service not available",
+					"error":   "上下文管理器服务不可用",
 				})
 				return
 			}
@@ -294,7 +294,7 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if getErr != nil || sessionContext == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Session not found",
+					"error":   "会话不存在",
 				})
 				return
 			}
@@ -313,7 +313,7 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if targetAgentContext == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Agent not found: " + agentName,
+					"error":   "智能体不存在: " + agentName,
 				})
 				return
 			}
@@ -322,7 +322,7 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if err := targetAgentContext.DeleteMessage(messageId); err != nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Message not found",
+					"error":   "消息不存在",
 				})
 				return
 			}
@@ -335,14 +335,14 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				logger.Error("[MessagesRoute] Failed to save context after deleting message:", saveErr)
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Failed to save context",
+					"error":   "保存上下文失败",
 				})
 				return
 			}
 
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
-				"message": "Message deleted successfully",
+				"message": "消息删除成功",
 				"data": gin.H{
 					"messageId": messageId,
 				},

@@ -98,7 +98,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if err != nil || sessionContext == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Session not found",
+					"error":   "会话不存在",
 				})
 				return
 			}
@@ -114,7 +114,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if board == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Issue board not found",
+					"error":   "问题看板不存在",
 				})
 				return
 			}
@@ -162,7 +162,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if err != nil || sessionContext == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Session not found",
+					"error":   "会话不存在",
 				})
 				return
 			}
@@ -190,7 +190,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Failed to save context",
+					"error":   "保存上下文失败",
 				})
 				return
 			}
@@ -228,7 +228,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if err != nil || sessionContext == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Session not found",
+					"error":   "会话不存在",
 				})
 				return
 			}
@@ -244,7 +244,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if boardIndex == -1 {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Issue board not found",
+					"error":   "问题看板不存在",
 				})
 				return
 			}
@@ -262,7 +262,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Failed to save context",
+					"error":   "保存上下文失败",
 				})
 				return
 			}
@@ -304,7 +304,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if err != nil || sessionContext == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Session not found",
+					"error":   "会话不存在",
 				})
 				return
 			}
@@ -324,7 +324,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Failed to save context",
+					"error":   "保存上下文失败",
 				})
 				return
 			}
@@ -332,7 +332,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			logger.Info(fmt.Sprintf("[IssuesRoute] Deleted board: %s", boardId))
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
-				"message": "Issue board deleted",
+				"message": "问题看板已删除",
 			})
 		})
 
@@ -358,7 +358,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if err != nil || sessionContext == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Session not found",
+					"error":   "会话不存在",
 				})
 				return
 			}
@@ -374,7 +374,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if board == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Issue board not found",
+					"error":   "问题看板不存在",
 				})
 				return
 			}
@@ -424,7 +424,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if err != nil || sessionContext == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Session not found",
+					"error":   "会话不存在",
 				})
 				return
 			}
@@ -440,7 +440,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if boardIndex == -1 {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Issue board not found",
+					"error":   "问题看板不存在",
 				})
 				return
 			}
@@ -454,7 +454,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				if s.Name == subscriber.Name && s.Type == subscriber.Type {
 					c.JSON(http.StatusConflict, gin.H{
 						"success": false,
-						"error":   "Already subscribed",
+						"error":   "已经订阅过了",
 					})
 					return
 				}
@@ -487,7 +487,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Failed to save context",
+					"error":   "保存上下文失败",
 				})
 				return
 			}
@@ -531,7 +531,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if err != nil || sessionContext == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Session not found",
+					"error":   "会话不存在",
 				})
 				return
 			}
@@ -547,7 +547,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if boardIndex == -1 {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Issue board not found",
+					"error":   "问题看板不存在",
 				})
 				return
 			}
@@ -563,7 +563,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if subIndex == -1 {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Subscriber not found",
+					"error":   "订阅者不存在",
 				})
 				return
 			}
@@ -594,7 +594,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Failed to save context",
+					"error":   "保存上下文失败",
 				})
 				return
 			}
@@ -604,7 +604,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
-				"message": "Subscriber removed",
+				"message": "订阅者已移除",
 			})
 		})
 
@@ -630,7 +630,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if err != nil || sessionContext == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Session not found",
+					"error":   "会话不存在",
 				})
 				return
 			}
@@ -646,7 +646,7 @@ func RegisterIssueRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if board == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Issue board not found",
+					"error":   "问题看板不存在",
 				})
 				return
 			}

@@ -128,14 +128,14 @@ func RegisterConfigRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Failed to save config",
+					"error":   "保存配置失败",
 				})
 				return
 			}
 
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
-				"message": "Config updated successfully",
+				"message": "配置更新成功",
 				"data":    maskConfigApiKeys(cfg),
 			})
 		})

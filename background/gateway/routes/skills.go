@@ -33,7 +33,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Skill manager service not available",
+					"error":   "技能管理器服务不可用",
 				})
 				return
 			}
@@ -68,7 +68,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "No file uploaded",
+					"error":   "未上传文件",
 				})
 				return
 			}
@@ -82,7 +82,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if ext != ".zip" {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "Only .zip files are supported",
+					"error":   "仅支持 .zip 格式的文件",
 				})
 				return
 			}
@@ -111,7 +111,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if err := os.MkdirAll(uploadDir, 0755); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Failed to create upload directory",
+					"error":   "创建上传目录失败",
 				})
 				return
 			}
@@ -121,7 +121,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if err := c.SaveUploadedFile(file, zipPath); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Failed to save uploaded file",
+					"error":   "保存上传文件失败",
 				})
 				return
 			}
@@ -144,7 +144,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				os.Remove(zipPath)
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "Failed to extract zip file: " + err.Error(),
+					"error":   "解压 ZIP 文件失败: " + err.Error(),
 				})
 				return
 			}
@@ -163,7 +163,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				os.Remove(zipPath)
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "Invalid skill package: skill.md not found",
+					"error":   "无效的技能包：未找到 skill.md 文件",
 				})
 				return
 			}
@@ -203,7 +203,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				os.Remove(zipPath)
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Failed to import skill: " + err.Error(),
+					"error":   "导入技能失败: " + err.Error(),
 				})
 				return
 			}
@@ -252,7 +252,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if err != nil || skill == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Skill not found",
+					"error":   "技能不存在",
 				})
 				return
 			}
@@ -283,7 +283,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if skillData.Name == "" || skillData.Describe == "" || skillData.Prompt == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "Name, describe and prompt are required",
+					"error":   "名称、描述和提示词为必填项",
 				})
 				return
 			}
@@ -311,14 +311,14 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Failed to create skill",
+					"error":   "创建技能失败",
 				})
 				return
 			}
 
 			c.JSON(http.StatusCreated, gin.H{
 				"success": true,
-				"message": "Skill created successfully",
+				"message": "技能创建成功",
 				"data":    createdSkill,
 			})
 		})
@@ -349,7 +349,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if err != nil || existingSkill == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Skill not found",
+					"error":   "技能不存在",
 				})
 				return
 			}
@@ -380,14 +380,14 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Failed to update skill",
+					"error":   "更新技能失败",
 				})
 				return
 			}
 
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
-				"message": "Skill updated successfully",
+				"message": "技能更新成功",
 				"data":    result,
 			})
 		})
@@ -410,14 +410,14 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Failed to delete skill",
+					"error":   "删除技能失败",
 				})
 				return
 			}
 
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
-				"message": "Skill deleted successfully",
+				"message": "技能删除成功",
 				"data":    gin.H{"name": name},
 			})
 		})
@@ -431,7 +431,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if err := c.ShouldBindJSON(&req); err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "disabled field must be a boolean",
+					"error":   "disabled 字段必须是布尔值",
 				})
 				return
 			}
@@ -465,7 +465,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "Failed to toggle skill",
+					"error":   "切换技能状态失败",
 				})
 				return
 			}

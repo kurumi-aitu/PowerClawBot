@@ -32,7 +32,7 @@ func RegisterRoutes(router *gin.RouterGroup) {
 	router.GET("/health", func(c *gin.Context) {
 		c.JSON(200, gin.H{
 			"success":   true,
-			"message":   "Gateway server is running",
+			"message":   "网关服务正在运行",
 			"timestamp": time.Now().Format(time.RFC3339),
 		})
 	})

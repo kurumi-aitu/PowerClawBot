@@ -27,7 +27,7 @@ func AuthenticateToken() gin.HandlerFunc {
 		if authHeader == "" {
 			c.JSON(http.StatusUnauthorized, gin.H{
 				"success": false,
-				"error":   "Access token required",
+				"error":   "需要访问令牌",
 			})
 			c.Abort()
 			return
@@ -38,7 +38,7 @@ func AuthenticateToken() gin.HandlerFunc {
 		if len(parts) != 2 || parts[0] != "Bearer" {
 			c.JSON(http.StatusUnauthorized, gin.H{
 				"success": false,
-				"error":   "Invalid authorization header format",
+				"error":   "授权头格式无效",
 			})
 			c.Abort()
 			return
@@ -49,7 +49,7 @@ func AuthenticateToken() gin.HandlerFunc {
 		if err != nil {
 			c.JSON(http.StatusForbidden, gin.H{
 				"success": false,
-				"error":   "Invalid or expired token",
+				"error":   "令牌无效或已过期",
 			})
 			c.Abort()
 			return
@@ -72,7 +72,7 @@ func RequireAdmin() gin.HandlerFunc {
 		if !exists {
 			c.JSON(http.StatusUnauthorized, gin.H{
 				"success": false,
-				"error":   "Authentication required",
+				"error":   "需要身份认证",
 			})
 			c.Abort()
 			return
@@ -82,7 +82,7 @@ func RequireAdmin() gin.HandlerFunc {
 		if !ok || authUser.Role != "admin" {
 			c.JSON(http.StatusForbidden, gin.H{
 				"success": false,
-				"error":   "Admin privileges required",
+				"error":   "需要管理员权限",
 			})
 			c.Abort()
 			return

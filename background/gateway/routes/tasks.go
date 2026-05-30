@@ -21,7 +21,7 @@ func RegisterTaskRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if user == nil || user.Username == "" {
 				c.JSON(http.StatusUnauthorized, gin.H{
 					"success": false,
-					"error":   "User not authenticated",
+					"error":   "用户未认证",
 				})
 				return
 			}
@@ -53,7 +53,7 @@ func RegisterTaskRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if user == nil || user.Username == "" {
 				c.JSON(http.StatusUnauthorized, gin.H{
 					"success": false,
-					"error":   "User not authenticated",
+					"error":   "用户未认证",
 				})
 				return
 			}
@@ -73,7 +73,7 @@ func RegisterTaskRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if task == nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
-					"error":   "Task not found",
+					"error":   "任务不存在",
 				})
 				return
 			}

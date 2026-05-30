@@ -77,7 +77,7 @@ func RegisterKnowledgeRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 			if query == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "Query is required",
+					"error":   "查询内容为必填项",
 				})
 				return
 			}
