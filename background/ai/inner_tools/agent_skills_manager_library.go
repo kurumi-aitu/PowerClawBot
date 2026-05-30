@@ -112,7 +112,6 @@ func (l *AgentAndSkillsManagerLibrary) getHandlers() map[string]ToolHandler {
 		"createAgent":              l.handleCreateAgent,
 		"listAvailableTools":       l.handleListAvailableTools,
 		"listAvailableSkills":      l.handleListAvailableSkills,
-		"listAvailableKnowledges":  l.handleListAvailableKnowledges,
 		"listAvailableAgents":      l.handleListAvailableAgents,
 		"getAgentInfo":             l.handleGetAgentInfo,
 		"modifyAgent":              l.handleModifyAgent,
@@ -675,10 +674,6 @@ func (l *AgentAndSkillsManagerLibrary) handleListAvailableSkills(ctx *interfaces
 		}
 	}
 	return map[string]interface{}{"success": true, "count": len(skillsList), "skills": skillsList}, nil
-}
-
-func (l *AgentAndSkillsManagerLibrary) handleListAvailableKnowledges(ctx *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-	return map[string]interface{}{"success": true, "count": 0, "knowledges": []interface{}{}}, nil
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleListAvailableAgents(ctx *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
