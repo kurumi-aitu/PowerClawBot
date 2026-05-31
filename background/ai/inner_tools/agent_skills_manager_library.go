@@ -11,7 +11,6 @@ import (
 	"power-claw-bot/common/utils"
 	"regexp"
 	"strings"
-
 )
 
 // AgentAndSkillsManagerLibrary 智能体和技能管理工具库
@@ -40,10 +39,12 @@ type AgentAndSkillsManagerLibrary struct {
 	toolsManager      interfaces.IToolsManager
 	logger            interfaces.ILogger
 	agentMemorySystem interfaces.IAgentMemorySystem
+	userManager       interfaces.IUserManager
 }
 
 // NewAgentAndSkillsManagerLibrary 创建智能体和技能管理工具库
 func NewAgentAndSkillsManagerLibrary(
+	userManager interfaces.IUserManager,
 	skillManager interfaces.ISkillManager,
 	agentManager interfaces.IAgentManager,
 	knowledgeManager interfaces.IKnowledgeManager,
@@ -60,6 +61,7 @@ func NewAgentAndSkillsManagerLibrary(
 		toolsManager:      toolsManager,
 		logger:            logger,
 		agentMemorySystem: agentMemorySystem,
+		userManager:       userManager,
 	}
 	lib.initSpecialTools()
 	lib.initTools()
@@ -118,6 +120,7 @@ func (l *AgentAndSkillsManagerLibrary) getHandlers() map[string]ToolHandler {
 		"modifySkill":              l.handleModifySkill,
 		"addSkillScript":           l.handleAddSkillScript,
 		"addSkillResource":         l.handleAddSkillResource,
+		"getUserInfo":              l.handleGetUserInfo,
 	}
 }
 
@@ -237,6 +240,7 @@ func (l *AgentAndSkillsManagerLibrary) initTools() {
 			{Name: "fileName", Type: "string", Description: "资源文件名（如 data.json, template.txt 等）", Required: true},
 			{Name: "content", Type: "string", Description: "资源文件内容", Required: true},
 		}, l),
+		makeTool("getUserInfo", "获取当前用户详细信息", []messages.IParamInfo{}, l),
 	}
 }
 
@@ -909,6 +913,14 @@ func (l *AgentAndSkillsManagerLibrary) regenerateQueries(originalQuery string, a
 		l.logger.Info(fmt.Sprintf("生成了%d个新查询语句: %s", len(newQueries), strings.Join(newQueries, ", ")))
 	}
 	return newQueries, nil
+}
+
+func (l *AgentAndSkillsManagerLibrary) handleGetUserInfo(ctx *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+	user, err := l.userManager.GetUser(ctx.Context.GetUserSessionContext().GetUsername())
+	if err != nil {
+		return nil, err
+	}
+	return *user, nil
 }
 
 // --- 辅助函数 ---

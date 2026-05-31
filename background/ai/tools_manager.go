@@ -7,7 +7,6 @@ import (
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/mcps"
-
 )
 
 // ToolsManager 工具管理器实现
@@ -91,7 +90,7 @@ func (tm *ToolsManager) LoadToolsToMemory() error {
 
 	// AgentAndSkillsManagerLibrary 特殊处理：需要保留引用
 	tm.agentAndSkillsLib = inner_tools.NewAgentAndSkillsManagerLibrary(
-		skillManager, agentManager, knowledgeManager, tm, tm.logger, agentMemorySystem,
+		serverids.GetUserManager(), skillManager, agentManager, knowledgeManager, tm, tm.logger, agentMemorySystem,
 	)
 	tm.tools = append(tm.tools, tm.agentAndSkillsLib.GetTools()...)
 

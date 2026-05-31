@@ -12,7 +12,6 @@ import (
 	"time"
 
 	openai "github.com/sashabaranov/go-openai"
-
 )
 
 // BuildSystemPrompt 构建系统提示
@@ -311,7 +310,7 @@ func BuildMessages(
 
 				// // 尝试添加知识库
 				if shouldIncludeImages && len(stack.Message.KnowledgeIds) > 0 {
-					messages[len(messages)-1].Content = fmt.Sprintf("%s\n当前拥有如下知识库ID: %s", messages[len(messages)-1].Content, strings.Join(stack.Message.KnowledgeIds, "\n"))
+					messages[len(messages)-1].Content = fmt.Sprintf("%s\n当前拥有如下知识库ID(注意：如果有引用的源文件必须保留源文件): %s", messages[len(messages)-1].Content, strings.Join(stack.Message.KnowledgeIds, "\n"))
 				}
 			} else {
 				// 非用户消息，直接添加
