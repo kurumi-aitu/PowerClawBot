@@ -252,6 +252,7 @@ export default {
         company_name: 'Company Name',
         vendor: 'Vendor',
         model_name: 'Model Name',
+        model_name_placeholder: 'Enter model name',
         description: 'Description',
         base_url: 'Base URL',
         supports: 'Supports',
@@ -273,7 +274,8 @@ export default {
         delete_success: 'Model deleted successfully',
         delete_failed: 'Failed to delete model',
         cannot_delete_builtin: 'Built-in models cannot be deleted',
-        enabled: 'Enable Model',
+        enabled: 'Enabled',
+        disabled: 'Disabled',
         enable_tip: 'When disabled, this model will be unavailable'
     },
     logs: {

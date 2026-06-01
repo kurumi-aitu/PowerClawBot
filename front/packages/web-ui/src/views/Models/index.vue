@@ -34,6 +34,14 @@
                 <span class="model-company">{{ model.companyName }}</span>
               </div>
               <div class="model-actions">
+                <!-- 启用/禁用开关 -->
+                <el-switch
+                  v-if="isConfigured(model.id)"
+                  :model-value="getModelConfig(model.id)?.isEnable !== false"
+                  @click.stop
+                  @change="(val: boolean) => handleToggleEnable(model.id, val)"
+                  class="enable-switch"
+                />
                 <el-tag v-if="isConfigured(model.id)" type="success" size="small">
                   {{ t('models.configured') }}
                 </el-tag>
@@ -79,6 +87,16 @@
     >
       <div v-if="selectedModel">
         <el-form :model="configForm" label-width="120px">
+          <!-- 模型名称 -->
+          <el-form-item :label="t('models.model_name')">
+            <el-input v-model="configForm.modelName" :placeholder="t('models.model_name_placeholder')" />
+          </el-form-item>
+
+          <!-- Base URL -->
+          <el-form-item label="Base URL">
+            <el-input v-model="configForm.baseUrl" placeholder="https://api.example.com" />
+          </el-form-item>
+
           <!-- API Keys Section -->
           <el-form-item :label="t('models.api_keys')">
             <div class="api-keys-section">
@@ -129,12 +147,6 @@
           <el-form-item :label="t('models.reasoning')">
             <el-switch v-model="configForm.reasoning" />
             <p class="form-tip">{{ t('models.reasoning_tip') }}</p>
-          </el-form-item>
-
-          <!-- Enable Section -->
-          <el-form-item :label="t('models.enabled')">
-            <el-switch v-model="configForm.isEnable" />
-            <p class="form-tip">{{ t('models.enable_tip') }}</p>
           </el-form-item>
         </el-form>
       </div>
@@ -278,10 +290,11 @@ const creating = ref(false);
 const createFormRef = ref();
 
 const configForm = ref({
+  modelName: '',
+  baseUrl: '',
   temperature: 0.7,
   reasoning: false,
   supports: ['text'] as ('text' | 'image' | 'document')[],
-  isEnable: true
 });
 
 const newKeyForm = ref({
@@ -371,10 +384,11 @@ const getModelConfig = (modelId: string): UseModelContext | undefined => {
 const selectModel = (model: ModelInfo) => {
   selectedModel.value = model;
   const existingConfig = getModelConfig(model.id);
+  configForm.value.modelName = model.modelName || '';
+  configForm.value.baseUrl = model.baseUrl || '';
   configForm.value.temperature = existingConfig?.temperature || 0.7;
   configForm.value.reasoning = model.reasoning || false;
   configForm.value.supports = model.supports || ['text'];
-  configForm.value.isEnable = existingConfig?.isEnable !== false;
   dialogVisible.value = true;
 };
 
@@ -440,18 +454,19 @@ const saveConfig = async () => {
 
   saving.value = true;
   try {
-    // 更新单个模型上下文配置（temperature、isEnable）
+    // 更新单个模型上下文配置（temperature）
     const contextRes = await modelsApi.updateContextById(selectedModel.value.id, {
-      temperature: configForm.value.temperature,
-      isEnable: configForm.value.isEnable
+      temperature: configForm.value.temperature
     });
     if (!contextRes.success) {
       ElMessage.error(t('common.save_failed'));
       return;
     }
 
-    // 再更新模型信息（reasoning、supports 等字段）
+    // 更新模型信息（modelName、baseUrl、reasoning、supports 等字段）
     const modelRes = await modelsApi.update(selectedModel.value.id, {
+      modelName: configForm.value.modelName,
+      baseUrl: configForm.value.baseUrl,
       reasoning: configForm.value.reasoning,
       supports: configForm.value.supports
     });
@@ -499,6 +514,23 @@ const handleCreate = async () => {
       creating.value = false;
     }
   });
+};
+
+const handleToggleEnable = async (modelId: string, enabled: boolean) => {
+  try {
+    const res = await modelsApi.updateContextById(modelId, {
+      isEnable: enabled
+    });
+    if (res.success) {
+      ElMessage.success(enabled ? t('models.enabled') : t('models.disabled'));
+      await loadData();
+    } else {
+      ElMessage.error(t('common.save_failed'));
+    }
+  } catch (error) {
+    console.error('Failed to toggle enable:', error);
+    ElMessage.error(t('common.error'));
+  }
 };
 
 const handleDelete = async (modelId: string) => {
@@ -679,5 +711,9 @@ const handleDelete = async (modelId: string) => {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.enable-switch {
+  margin-right: 4px;
 }
 </style>

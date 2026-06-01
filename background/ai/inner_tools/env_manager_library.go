@@ -28,7 +28,7 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 	}
 
 	tools = append(tools, makeTool(
-		"runBashCommand",
+		"bash",
 		fmt.Sprintf("在系统默认Shell中运行命令。当前平台: %s，支持标准Shell语法和管道操作, 需要进入某个目录操作需要设置`cwd`参数, pip需要改成 uv pip 安装", platformDesc),
 		[]messages.IParamInfo{
 			{Name: "command", Type: "string", Description: "要执行的Shell命令", Required: true},
@@ -38,7 +38,7 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 			{Name: "timeoutMs", Type: "number", Description: "超时时间（毫秒），默认15000，超出后强制终止并返回已收集的输出, 超时时间不要设置太久，最好不要超时30秒", Required: false},
 		}, nil,
 	))
-	handlers["runBashCommand"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+	handlers["bash"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 		command, _, err := GetArg[string](args, "command", true, "")
 		if err != nil {
 			return nil, err

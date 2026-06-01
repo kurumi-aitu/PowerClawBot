@@ -252,6 +252,7 @@ export default {
         company_name: '公司名称',
         vendor: '供应商',
         model_name: '模型名称',
+        model_name_placeholder: '请输入模型名称',
         description: '描述',
         base_url: 'Base URL',
         supports: '支持能力',
@@ -273,7 +274,8 @@ export default {
         delete_success: '模型删除成功',
         delete_failed: '模型删除失败',
         cannot_delete_builtin: '内置模型不能删除',
-        enabled: '启用模型',
+        enabled: '已启用',
+        disabled: '已禁用',
         enable_tip: '关闭后该模型将不可用'
     },
     logs: {
