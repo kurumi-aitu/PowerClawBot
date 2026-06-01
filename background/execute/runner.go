@@ -176,13 +176,13 @@ func (r *Runner) handleCommandMessage(userMessage string, agentContext interface
 
 // createTitleHandle 创建标题
 func (r *Runner) createTitleHandle(userMessage string, agentContext interfaces.IAgentBuildMessageContext) string {
-	if r.config.GetChatSettings().ShowThinking {
-		// 使用 LLM 创建标题
-		title, err := r.createTitleByLLM(userMessage, agentContext)
-		if err == nil && title != "" {
-			return title
-		}
-	}
+	// if r.config.GetChatSettings().ShowThinking {
+	// 	// 使用 LLM 创建标题
+	// 	title, err := r.createTitleByLLM(userMessage, agentContext)
+	// 	if err == nil && title != "" {
+	// 		return title
+	// 	}
+	// }
 	// 简单截断作为后备方案
 	runes := []rune(userMessage)
 	if len(runes) > 10 {

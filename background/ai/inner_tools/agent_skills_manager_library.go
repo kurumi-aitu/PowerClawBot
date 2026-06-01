@@ -11,6 +11,7 @@ import (
 	"power-claw-bot/common/utils"
 	"regexp"
 	"strings"
+
 )
 
 // AgentAndSkillsManagerLibrary 智能体和技能管理工具库
@@ -306,7 +307,11 @@ func (l *AgentAndSkillsManagerLibrary) handleLoadSkillResource(ctx *interfaces.T
 	if skill == nil {
 		return nil, fmt.Errorf("当前上下文中没有加载技能")
 	}
-	filePath := filepath.Join(skill.RootDir, "resources", resourcePath)
+	// 兼容 "resources/xxxx" 和 "xxxx" 两种格式，如果没有 resources 前缀则主动拼接
+	if !strings.HasPrefix(resourcePath, "resources/") && !strings.HasPrefix(resourcePath, "resources"+string(filepath.Separator)) {
+		resourcePath = filepath.Join("resources", resourcePath)
+	}
+	filePath := filepath.Join(skill.RootDir, resourcePath)
 	data, err := os.ReadFile(filePath)
 	if err != nil {
 		return nil, fmt.Errorf("加载技能资源失败: %s", err)
@@ -323,7 +328,11 @@ func (l *AgentAndSkillsManagerLibrary) handleLoadSkillScript(ctx *interfaces.Too
 	if skill == nil {
 		return nil, fmt.Errorf("当前上下文中没有加载技能")
 	}
-	filePath := filepath.Join(skill.RootDir, "scripts", scriptPath)
+	// 兼容 "scripts/xxxx" 和 "xxxx" 两种格式，如果没有 scripts 前缀则主动拼接
+	if !strings.HasPrefix(scriptPath, "scripts/") && !strings.HasPrefix(scriptPath, "scripts"+string(filepath.Separator)) {
+		scriptPath = filepath.Join("scripts", scriptPath)
+	}
+	filePath := filepath.Join(skill.RootDir, scriptPath)
 	data, err := os.ReadFile(filePath)
 	if err != nil {
 		return nil, fmt.Errorf("加载技能脚本失败: %s", err)
