@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"power-claw-bot/common/messages"
@@ -28,7 +29,10 @@ func LoadSkill(skillDir string) (messages.Skill, error) {
 		return skill, err
 	}
 
-	parseSkillContent(string(content), &skill)
+	// 解析技能文件内容
+	if !parseSkillContent(string(content), &skill) {
+		return skill, fmt.Errorf("技能文件内容格式错误")
+	}
 
 	if skill.Name == "" && skill.Describe == "" {
 		return skill, nil // 不报错，只是没有名称和描述
@@ -41,7 +45,7 @@ func LoadSkill(skillDir string) (messages.Skill, error) {
 }
 
 // parseSkillContent 解析技能文件内容（frontmatter 格式）
-func parseSkillContent(content string, skill *messages.Skill) {
+func parseSkillContent(content string, skill *messages.Skill) bool {
 	// 匹配 frontmatter: ---\n...\n---\n...
 	frontMatterRegex := regexp.MustCompile(`^---\s*\n([\s\S]*?)\n---\s*\n([\s\S]*)$`)
 	match := frontMatterRegex.FindStringSubmatch(content)
@@ -63,7 +67,9 @@ func parseSkillContent(content string, skill *messages.Skill) {
 		}
 
 		skill.Prompt = strings.TrimSpace(promptContent)
+		return true
 	}
+	return false
 }
 
 // findFirstExistingFile 按照优先级查找第一个存在的文件
