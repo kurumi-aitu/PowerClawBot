@@ -38,7 +38,7 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 			{Name: "timeoutMs", Type: "number", Description: "超时时间（毫秒），默认15000，超出后强制终止并返回已收集的输出, 超时时间不要设置太久，最好不要超时30秒", Required: false},
 		}, nil,
 	))
-	handlers["runBashCommand"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
+	handlers["bash"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
 		command, _, err := GetArg[string](args, "command", true, "")
 		if err != nil {
 			return nil, err

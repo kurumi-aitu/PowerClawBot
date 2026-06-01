@@ -10,6 +10,7 @@ import (
 	serverids "power-claw-bot/common/serverIds"
 	"strings"
 	"sync"
+
 )
 
 // agentsConfig agents.json 配置文件结构
@@ -251,15 +252,15 @@ func (am *AgentManager) UpdateAgent(agent messages.Agent) error {
 	defer am.mu.Unlock()
 
 	// 检查智能体是否存在
-	found := false
+	findIndex := -1
 	for i := range am.agents {
 		if am.agents[i].Name == agent.Name {
 			am.agents[i] = agent
-			found = true
+			findIndex = i
 			break
 		}
 	}
-	if !found {
+	if findIndex == -1 {
 		return fmt.Errorf("智能体不存在: %s", agent.Name)
 	}
 
@@ -270,7 +271,7 @@ func (am *AgentManager) UpdateAgent(agent messages.Agent) error {
 	}
 
 	am.logger.Info(fmt.Sprintf("智能体已更新: %s", agent.Name))
-
+	am.agents[findIndex] = agent
 	return nil
 }
 

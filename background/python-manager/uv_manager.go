@@ -253,13 +253,33 @@ func (m *UvManager) extractZip(zipPath string, targetDir string) error {
 	}
 	defer r.Close()
 
+	// 检测第一层目录名（如果有）
+	rootDir := ""
 	for _, f := range r.File {
-		// 跳过第一层目录
-		parts := strings.SplitN(f.Name, "/", 2)
-		if len(parts) < 2 {
-			continue
+		name := filepath.ToSlash(f.Name)
+		parts := strings.SplitN(name, "/", 2)
+		if len(parts) >= 2 {
+			rootDir = parts[0]
+			break
 		}
-		targetPath := filepath.Join(targetDir, parts[1])
+	}
+
+	for _, f := range r.File {
+		// 统一路径分隔符
+		name := filepath.ToSlash(f.Name)
+
+		var targetPath string
+		if rootDir != "" {
+			// 跳过第一层目录
+			parts := strings.SplitN(name, "/", 2)
+			if len(parts) < 2 {
+				continue
+			}
+			targetPath = filepath.Join(targetDir, parts[1])
+		} else {
+			// 没有第一层目录，直接解压到目标目录
+			targetPath = filepath.Join(targetDir, name)
+		}
 
 		if f.FileInfo().IsDir() {
 			os.MkdirAll(targetPath, 0755)
