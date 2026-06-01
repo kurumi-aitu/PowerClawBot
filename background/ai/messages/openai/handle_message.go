@@ -12,6 +12,7 @@ import (
 	"time"
 
 	openai "github.com/sashabaranov/go-openai"
+
 )
 
 // BuildSystemPrompt 构建系统提示
@@ -44,6 +45,8 @@ func BuildSystemPrompt(
 	sb.WriteString(fmt.Sprintf("- **默认用户工作目录**:%s\n", agentContext.GetUserSessionContext().GetWorkspaceDir()))
 	sb.WriteString(fmt.Sprintf("- **用户默认名称**:%s\n", agentContext.GetUserSessionContext().GetUsername()))
 	sb.WriteString(fmt.Sprintf("- **当前会话ID**:%s\n", agentContext.GetUserSessionContext().GetSessionId()))
+	sb.WriteString("- **加载技能脚本**:使用技能`loadSkillScript`工具\n")
+	sb.WriteString("- **加载技能资源**:使用技能`loadSkillResource`工具\n")
 
 	// 笔记工具
 	sb.WriteString("\n# 笔记工具\n")

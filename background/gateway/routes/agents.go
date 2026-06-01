@@ -30,7 +30,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 创建智能体
-		agentRouter.POST("/", func(c *gin.Context) {
+		agentRouter.POST("", func(c *gin.Context) {
 			var agentData messages.Agent
 			if err := c.ShouldBindJSON(&agentData); err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
