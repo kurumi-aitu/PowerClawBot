@@ -46,26 +46,5 @@
     "typescript": "^5.9.3"
   },
   "pnpm": {
-    "onlyBuiltDependencies": [
-      "electron"
-    ],
-    "overrides": {
-      "@pixi/core": "6.x",
-      "@pixi/display": "6.x",
-      "@pixi/sprite": "6.x",
-      "@pixi/graphics": "6.x",
-      "@pixi/math": "6.x",
-      "@pixi/utils": "6.x",
-      "@pixi/loaders": "6.x",
-      "@pixi/mesh": "6.x",
-      "@pixi/text": "6.x",
-      "@pixi/app": "6.x",
-      "@pixi/interaction": "6.x",
-      "@pixi/accessibility": "6.x",
-      "@pixi/runner": "6.x",
-      "@pixi/ticker": "6.x",
-      "@pixi/settings": "6.x",
-      "@pixi/constants": "6.x"
-    }
   }
 }

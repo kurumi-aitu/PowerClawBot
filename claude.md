@@ -57,20 +57,6 @@ power-claw-bot/
 │   │   │   │   └── api/      # API 调用层
 │   │   │   └── package.json
 │   │   │
-│   │   ├── desktop/          # 桌面客户端（React + Electron）
-│   │   │   ├── src/
-│   │   │   │   ├── components/
-│   │   │   │   │   ├── views/    # 页面组件
-│   │   │   │   │   ├── layout/   # 布局组件
-│   │   │   │   │   └── common/   # 通用组件
-│   │   │   │   ├── context/      # React Context
-│   │   │   │   ├── services/     # API 服务层
-│   │   │   │   ├── locales/      # 国际化文件
-│   │   │   │   ├── types/        # 类型定义
-│   │   │   │   └── styles/       # 样式文件
-│   │   │   ├── background/       # Electron 主进程
-│   │   │   └── package.json
-│   │   │
 │   │   └── vibe-coding/      # Vibe Coding 模块
 │   │
 │   ├── node_modules/
@@ -101,12 +87,6 @@ power-claw-bot/
 - **路由**: Vue Router
 - **国际化**: vue-i18n
 - **构建工具**: Vite
-
-### 前端 - Desktop（React + Electron）
-- **框架**: React 18 + TypeScript
-- **UI**: Tailwind CSS + Lucide Icons
-- **桌面框架**: Electron
-- **构建工具**: Vite + vite-plugin-electron
 
 ### 共享包（api-gateway）
 - **TypeScript**: 共享类型定义和 API 封装
@@ -177,21 +157,11 @@ const { t } = useI18n();
 const loading = ref(false);
 </script>
 
-// 4. Desktop 使用 React 函数组件
-export default function SettingsView() {
-    const t = useT();
-    const [loading, setLoading] = useState(false);
-    // ...
-}
 ```
 
 ---
 
 ## 关键约定
-
-### 桌面项目（@packages/desktop）
-- `前后端通信` 和 `多窗口之间通信` 都必须使用 `@packages/desktop/background/Window` 中的导出函数 `getCurrentWindow` 返回的接口
-- `前端` 和 `后端` 注册的函数名称格式必须是 `<controllName>/<methodName>`
 
 ### 后端模块引用
 - `common` 模块中定义的接口，在其他模块中使用必须从 `ore` 容器中进行获取
@@ -200,7 +170,7 @@ export default function SettingsView() {
 ### 前端包引用
 - 共享类型定义在 `@xyxandwxx/api-gateway/types` 中
 - API 请求封装在 `@xyxandwxx/api-gateway/api` 中
-- 国际化使用 `vue-i18n`（web-ui）或自定义 `LanguageContext`（desktop）
+- 国际化使用 `vue-i18n`
 
 ### 配置管理
 - 后端配置结构体定义在 `background/common/config/` 中
@@ -209,7 +179,6 @@ export default function SettingsView() {
 
 ### 国际化
 - Web UI: `src/locales/zh-CN.ts` 和 `src/locales/en-US.ts`
-- Desktop: `src/locales/zh-CN.json` 和 `src/locales/en-US.json`
 - 所有用户可见文本必须使用国际化 key
 
 ---
@@ -272,9 +241,6 @@ pnpm dev:web-ui
 
 # 构建
 pnpm build
-
-# 桌面客户端开发
-pnpm --filter desktop electron:dev
 ```
 
 ---
