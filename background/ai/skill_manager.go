@@ -9,6 +9,7 @@ import (
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
 	"sync"
+
 )
 
 // skillsConfig skills.json 配置文件结构
@@ -52,9 +53,7 @@ func (sm *SkillManager) LoadSkillsToMemory() error {
 		if err := os.MkdirAll(skillsDir, 0755); err != nil {
 			return err
 		}
-		if sm.logger != nil {
-			sm.logger.Info(fmt.Sprintf("创建技能目录: %s", skillsDir))
-		}
+		sm.logger.Info(fmt.Sprintf("创建技能目录: %s", skillsDir))
 	}
 
 	// 读取技能目录下的所有子目录
@@ -71,9 +70,7 @@ func (sm *SkillManager) LoadSkillsToMemory() error {
 		skillPath := filepath.Join(skillsDir, entry.Name())
 		skill, err := LoadSkill(skillPath)
 		if err != nil {
-			if sm.logger != nil {
-				sm.logger.Error(fmt.Sprintf("加载技能失败 %s", skillPath), err)
-			}
+			sm.logger.Error(fmt.Sprintf("加载技能失败 %s", skillPath), err)
 			continue
 		}
 		sm.skills = append(sm.skills, skill)
@@ -93,9 +90,7 @@ func (sm *SkillManager) loadSkillsConfig(skillsJsonPath string) {
 		emptyConfig := skillsConfig{DisabledSkills: []string{}}
 		data, _ := json.MarshalIndent(emptyConfig, "", "  ")
 		os.WriteFile(skillsJsonPath, data, 0644)
-		if sm.logger != nil {
-			sm.logger.Info(fmt.Sprintf("创建空配置文件: %s", skillsJsonPath))
-		}
+		sm.logger.Info(fmt.Sprintf("创建空配置文件: %s", skillsJsonPath))
 		sm.disabledSkills = []string{}
 		return
 	}
