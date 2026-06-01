@@ -16,6 +16,9 @@ func handleAssistantMessageToolCall(assistant messages.BaseMessage, historyMessa
 
 	for _, toolCall := range assistant.ToolCalls {
 		toolResult := assistant.FindToolResultByTooCall(toolCall)
+		if toolResult == nil {
+			continue
+		}
 		toolCallItem := data.ToolCall{
 			ToolName: toolCall.Name,
 			Args:     utils.TruncateText(toolCall.Arguments, toolCallMaxChars),

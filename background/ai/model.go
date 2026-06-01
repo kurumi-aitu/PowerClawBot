@@ -98,10 +98,12 @@ func (m *ModelAI) Chat(context interfaces.IAgentBuildMessageContext, stack *mess
 		}
 	}
 
-	if result != nil {
-		m.logger.Debug(fmt.Sprintf("[ModelAI] API 调用完成，助手响应长度: %d, 工具调用数: %d",
-			len(result.Content), len(result.ToolCalls)))
+	if result == nil {
+		return messages.BaseMessage{}, fmt.Errorf("运行终止...")
 	}
+
+	m.logger.Debug(fmt.Sprintf("[ModelAI] API 调用完成，助手响应长度: %d, 工具调用数: %d",
+		len(result.Content), len(result.ToolCalls)))
 
 	// 整理记忆
 	m.agentMemorySystem.ArchiveMemory(context)
