@@ -1,0 +1,42 @@
+package clients
+
+import (
+	"fmt"
+	"power-claw-bot/common/interfaces"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// HTTPMCPClient HTTP MCP 客户端
+// 使用官方 SDK 的 StreamableClientTransport 实现 HTTP 传输
+// HTTP 传输与 StreamableHTTP 本质相同，统一使用 StreamableClientTransport
+type HTTPMCPClient struct {
+	*sdkMCPClient
+}
+
+// NewHTTPMCPClient 创建 HTTP MCP 客户端
+func NewHTTPMCPClient(config interfaces.MCPClientConfig) (*HTTPMCPClient, error) {
+	if config.Url == "" {
+		return nil, fmt.Errorf("URL is required for HTTP transport")
+	}
+
+	httpClient := buildHTTPClient(config.Headers)
+	transport := &mcp.StreamableClientTransport{
+		Endpoint:   config.Url,
+		HTTPClient: httpClient,
+	}
+
+	return &HTTPMCPClient{
+		sdkMCPClient: newSDKMCPClient(config, transport),
+	}, nil
+}
+
+// Connect 连接
+func (c *HTTPMCPClient) Connect() error {
+	return c.sdkMCPClient.Connect()
+}
+
+// Disconnect 断开连接
+func (c *HTTPMCPClient) Disconnect() {
+	c.sdkMCPClient.Disconnect()
+}

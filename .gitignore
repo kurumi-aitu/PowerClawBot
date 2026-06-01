@@ -1,12 +1,5 @@
-node_modules/
-dist/
+.claude/
+.ssh_env/
 .vscode/
-test_data/
-.cache/
-__pycache__/
-.venv/
-.worktrees/
 publish/
-logs/
-publish.zip
-publish.7z
+tmp/

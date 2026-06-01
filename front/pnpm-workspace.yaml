@@ -1,0 +1,12 @@
+packages:
+  - 'packages/*'
+  - '!packages/desktop/release'
+  - '!packages/desktop/release/**'
+  - '!packages/desktop/release-gateway'
+  - '!packages/desktop/release-gateway/**'
+allowBuilds:
+  '@parcel/watcher': false
+  better-sqlite3: false
+  esbuild: false
+  protobufjs: false
+  sharp: false
