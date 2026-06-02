@@ -22,6 +22,10 @@ func GetArg[T any](args map[string]interface{}, key string, required bool, defau
 		return zero, false, nil
 	}
 
+	if v == nil {
+		return zero, true, nil
+	}
+
 	// 尝试直接类型断言
 	if result, ok := v.(T); ok {
 		return result, true, nil
@@ -39,6 +43,12 @@ func GetArg[T any](args map[string]interface{}, key string, required bool, defau
 // convertValue 处理特殊类型转换
 func convertValue[T any](v interface{}, key string) (T, error) {
 	var zero T
+
+	// 处理 nil 值的情况
+	if v == nil {
+		return zero, fmt.Errorf("参数 %s 的值为 nil，期望 %T", key, zero)
+	}
+
 	targetType := reflect.TypeOf(zero)
 	sourceValue := reflect.ValueOf(v)
 

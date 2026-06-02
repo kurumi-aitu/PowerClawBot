@@ -33,8 +33,8 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 		[]messages.IParamInfo{
 			{Name: "command", Type: "string", Description: "要执行的Shell命令", Required: true},
 			{Name: "cwd", Type: "string", Description: "设置运行目录", Required: false},
-			{Name: "appendPythonVersionToEnv", Type: "string", Description: "在bash环境中添加指定python的环境，默认使用默认python版本", Required: false},
-			{Name: "appendNodeVersionToEnv", Type: "string", Description: "在bash环境中添加指定node的环境，默认使用默认node版本", Required: false},
+			{Name: "pythonVersion", Type: "string", Description: "在bash环境中添加指定python的环境，默认使用默认python版本", Required: false},
+			{Name: "nodeVersion", Type: "string", Description: "在bash环境中添加指定node的环境，默认使用默认node版本", Required: false},
 			{Name: "timeoutMs", Type: "number", Description: "超时时间（毫秒），默认15000，超出后强制终止并返回已收集的输出, 超时时间不要设置太久，最好不要超时30秒", Required: false},
 		}, nil,
 	))
@@ -44,8 +44,8 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 			return nil, err
 		}
 		cwd, _, _ := GetArg[string](args, "cwd", false, "")
-		appendPython, _, _ := GetArg[string](args, "appendPythonVersionToEnv", false, "")
-		appendNode, _, _ := GetArg[string](args, "appendNodeVersionToEnv", false, "")
+		appendPython, _, _ := GetArg[string](args, "pythonVersion", false, "")
+		appendNode, _, _ := GetArg[string](args, "nodeVersion", false, "")
 		timeoutMs, exists, _ := GetArg[int](args, "timeoutMs", false, 15000)
 		if !exists || timeoutMs == 0 {
 			timeoutMs = 15000
