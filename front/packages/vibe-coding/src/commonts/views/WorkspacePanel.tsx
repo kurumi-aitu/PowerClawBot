@@ -13,7 +13,6 @@ import {
 } from 'lucide-react'
 import type { Version } from '@/types'
 import CodeEditor from '@/commonts/common/CodeEditor'
-import MockPreview from '@/commonts/common/MockPreview'
 import HistoryDrawer from '@/commonts/common/HistoryDrawer'
 import SaveSnapshotModal from '@/commonts/common/SaveSnapshotModal'
 import { MOCK_CODE } from '@/assist/mockData'
@@ -38,6 +37,9 @@ export default function WorkspacePanel({
   const [deviceView, setDeviceView] = useState<'desktop' | 'mobile'>('desktop')
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false)
+
+  // 预览 URL，从环境变量读取
+  const previewUrl = import.meta.env.VITE_PREVIEW_URL || ''
 
   // 当前激活版本的代码
   const currentCode = versions.find(v => v.active)?.code ?? MOCK_CODE
@@ -191,8 +193,19 @@ export default function WorkspacePanel({
                     </div>
                   </div>
                 )}
-                <div className="w-full h-full overflow-y-auto">
-                  <MockPreview />
+                <div className="w-full h-full overflow-hidden">
+                  {previewUrl ? (
+                    <iframe
+                      src={previewUrl}
+                      className="w-full h-full border-0"
+                      title="预览"
+                      sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-gray-500 text-sm">
+                      请配置 VITE_PREVIEW_URL 环境变量
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

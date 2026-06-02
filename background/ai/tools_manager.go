@@ -163,10 +163,21 @@ func (tm *ToolsManager) ExecuteTool(context *interfaces.ToolCallContext, args ma
 // GetToolsForAgent 获取智能体工具
 func (tm *ToolsManager) GetToolsForAgent(agent messages.Agent, stack *messages.IWorkflowStack) ([]interfaces.ITools, error) {
 	var targetTools []interfaces.ITools
+	addedTools := make(map[string]bool)
+
+	// 添加工具并去重
+	addTool := func(tool interfaces.ITools) {
+		if !addedTools[tool.Name] {
+			addedTools[tool.Name] = true
+			targetTools = append(targetTools, tool)
+		}
+	}
 
 	// 如果允许调用所有工具，返回所有工具
 	if agent.AllowAllTools {
-		targetTools = append(targetTools, tm.GetTools()...)
+		for _, tool := range tm.GetTools() {
+			addTool(tool)
+		}
 	}
 
 	// 如果有配置工具列表，添加到目标工具列表
@@ -176,16 +187,16 @@ func (tm *ToolsManager) GetToolsForAgent(agent messages.Agent, stack *messages.I
 			if err != nil {
 				continue
 			}
-			targetTools = append(targetTools, *tool)
+			addTool(*tool)
 		}
 	}
 
 	// 如果有技能列表，添加加载和卸载技能的工具
 	if tm.agentAndSkillsLib != nil && len(agent.Skills) > 0 {
-		targetTools = append(targetTools, tm.agentAndSkillsLib.LoadSkill)
-		targetTools = append(targetTools, tm.agentAndSkillsLib.UnloadSkill)
-		targetTools = append(targetTools, tm.agentAndSkillsLib.LoadSkillResource)
-		targetTools = append(targetTools, tm.agentAndSkillsLib.LoadSkillScript)
+		addTool(tm.agentAndSkillsLib.LoadSkill)
+		addTool(tm.agentAndSkillsLib.UnloadSkill)
+		addTool(tm.agentAndSkillsLib.LoadSkillResource)
+		addTool(tm.agentAndSkillsLib.LoadSkillScript)
 	}
 
 	// 如果有子智能体，添加运行子智能体的工具
@@ -193,24 +204,24 @@ func (tm *ToolsManager) GetToolsForAgent(agent messages.Agent, stack *messages.I
 		allowAllAgents := agent.AllowAllAgents
 		hasSubAgents := len(agent.SubAgents) > 0
 		if allowAllAgents || hasSubAgents {
-			targetTools = append(targetTools, tm.agentAndSkillsLib.RunAgent)
+			addTool(tm.agentAndSkillsLib.RunAgent)
 		}
 	}
 
 	// 如果有知识库，添加加载知识库的工具
 	if len(stack.Message.KnowledgeIds) > 0 {
-		targetTools = append(targetTools, tm.agentAndSkillsLib.LoadAgentKnowledge)
+		addTool(tm.agentAndSkillsLib.LoadAgentKnowledge)
 	}
 
-	// 添加通用记忆工具
-	if tm.agentAndSkillsLib != nil {
-		targetTools = append(targetTools, tm.agentAndSkillsLib.SaveNoteBook)
-		targetTools = append(targetTools, tm.agentAndSkillsLib.ReadNoteBook)
-		targetTools = append(targetTools, tm.agentAndSkillsLib.ReadNodeBookIndexContent)
-		targetTools = append(targetTools, tm.agentAndSkillsLib.SaveUserPreferenceMemory)
-		targetTools = append(targetTools, tm.agentAndSkillsLib.ReadFactMemory)
-		targetTools = append(targetTools, tm.agentAndSkillsLib.SaveFactMemory)
-	}
+	// // 添加通用记忆工具
+	// if tm.agentAndSkillsLib != nil {
+	// 	addTool(tm.agentAndSkillsLib.SaveNoteBook)
+	// 	addTool(tm.agentAndSkillsLib.ReadNoteBook)
+	// 	addTool(tm.agentAndSkillsLib.ReadNodeBookIndexContent)
+	// 	addTool(tm.agentAndSkillsLib.SaveUserPreferenceMemory)
+	// 	addTool(tm.agentAndSkillsLib.ReadFactMemory)
+	// 	addTool(tm.agentAndSkillsLib.SaveFactMemory)
+	// }
 
 	return targetTools, nil
 }
