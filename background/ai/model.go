@@ -95,6 +95,8 @@ func (m *ModelAI) Chat(context interfaces.IAgentBuildMessageContext, stack *mess
 			if err != nil {
 				return messages.BaseMessage{}, err
 			}
+		} else {
+			return messages.BaseMessage{}, err
 		}
 	}
 
