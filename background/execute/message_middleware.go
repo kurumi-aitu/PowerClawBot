@@ -39,7 +39,7 @@ type MessageOrientedMiddleware struct {
 func NewMessageOrientedMiddleware() *MessageOrientedMiddleware {
 	return &MessageOrientedMiddleware{
 		sessions:     make(map[string]*messagePoolState),
-		maxQueueSize: 50,
+		maxQueueSize: 500,
 		logger:       serverids.GetLogger(),
 	}
 }
@@ -67,9 +67,6 @@ func (m *MessageOrientedMiddleware) getOrCreatePool(sessionId string) *messagePo
 // startConsumerThread 启动消费线程
 func (m *MessageOrientedMiddleware) startConsumerThread(sessionId string, pool *messagePoolState) {
 	for pool.isRunning {
-		// 等待一小段时间，避免空转消耗CPU
-		time.Sleep(10 * time.Millisecond)
-
 		pool.mu.Lock()
 
 		// 检查是否应该清理消息池
@@ -87,6 +84,7 @@ func (m *MessageOrientedMiddleware) startConsumerThread(sessionId string, pool *
 		// 如果没有注册的通道，不分发消息但继续运行
 		if len(pool.channels) == 0 {
 			pool.mu.Unlock()
+			time.Sleep(10 * time.Millisecond)
 			continue
 		}
 
@@ -96,21 +94,24 @@ func (m *MessageOrientedMiddleware) startConsumerThread(sessionId string, pool *
 			event = &pool.messageQueue[0]
 			pool.messageQueue = pool.messageQueue[1:]
 		}
+
+		// 获取通道列表
+		channels := make([]interfaces.IMessageChannel, 0, len(pool.channels))
+		for _, ch := range pool.channels {
+			channels = append(channels, ch)
+		}
 		pool.mu.Unlock()
 
-		// 如果有消息且有通道，分发给所有通道
+		// 如果有消息，分发给所有通道，然后立即继续消费下一条
 		if event != nil {
-			pool.mu.Lock()
-			channels := make([]interfaces.IMessageChannel, 0, len(pool.channels))
-			for _, ch := range pool.channels {
-				channels = append(channels, ch)
-			}
-			pool.mu.Unlock()
-
 			for _, ch := range channels {
 				ch.OnEvent(*event)
 			}
+			continue
 		}
+
+		// 队列为空时等待 10ms，避免空转消耗 CPU
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 

@@ -124,11 +124,15 @@ func buildShellArgs(command string, args []string, shell string) []string {
 
 	switch {
 	case strings.Contains(shellLower, "powershell") || strings.Contains(shellLower, "pwsh"):
-		// PowerShell: 使用 -NoProfile -NonInteractive -Command
-		return append([]string{shell, "-NoProfile", "-NonInteractive", "-Command"}, fullArgs...)
+		// PowerShell: 注入 UTF-8 编码设置，解决中文乱码问题
+		utf8Prefix := "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
+		utf8Command := utf8Prefix + strings.Join(fullArgs, " ")
+		return []string{shell, "-NoProfile", "-NonInteractive", "-Command", utf8Command}
 	case strings.Contains(shellLower, "cmd"):
-		// CMD: 使用 /c
-		return append([]string{shell, "/c"}, fullArgs...)
+		// CMD: 使用 /c，并切换到 UTF-8 代码页
+		chcpPrefix := "chcp 65001 >nul & "
+		chcpCommand := chcpPrefix + strings.Join(fullArgs, " ")
+		return []string{shell, "/c", chcpCommand}
 	default:
 		// 其他 shell (bash 等): 使用 -c
 		return []string{shell, "-c", strings.Join(fullArgs, " ")}
