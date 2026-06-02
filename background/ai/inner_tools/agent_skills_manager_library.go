@@ -332,11 +332,7 @@ func (l *AgentAndSkillsManagerLibrary) handleLoadSkillScript(ctx *interfaces.Too
 		scriptPath = filepath.Join("scripts", scriptPath)
 	}
 	filePath := filepath.Join(skill.RootDir, scriptPath)
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		return nil, fmt.Errorf("加载技能脚本失败: %s", err)
-	}
-	return map[string]interface{}{"success": true, "content": string(data)}, nil
+	return map[string]interface{}{"success": true, "scriptPath": filePath}, nil
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleLoadAgentKnowledge(ctx *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
