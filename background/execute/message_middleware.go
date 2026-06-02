@@ -81,8 +81,9 @@ func (m *MessageOrientedMiddleware) startConsumerThread(sessionId string, pool *
 			return
 		}
 
-		// 如果没有注册的通道，不分发消息但继续运行
+		// 如果没有注册的通道，丢弃队列中的消息并等待
 		if len(pool.channels) == 0 {
+			pool.messageQueue = pool.messageQueue[:0]
 			pool.mu.Unlock()
 			time.Sleep(10 * time.Millisecond)
 			continue
