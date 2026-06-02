@@ -113,6 +113,8 @@ func (m *MessageOrientedMiddleware) startConsumerThread(sessionId string, pool *
 		// 队列为空时等待 10ms，避免空转消耗 CPU
 		time.Sleep(10 * time.Millisecond)
 	}
+
+	m.logger.Info(fmt.Sprintf("[MessageOrientedMiddleware] Session %s consumer thread stopped", sessionId))
 }
 
 // RegisterMessageChannel 注册消息通道
