@@ -3,7 +3,7 @@ import {
   ArrowRight, Bot, BrainCircuit, Check, ChevronRight,
   Copy, Cpu, FileEdit, FileText, Loader2, Paperclip,
   Plus, Send, Sparkles, TerminalSquare,
-  User, Wifi, WifiOff, Wrench, XCircle, BookOpen
+  User, Wrench, XCircle, BookOpen
 } from 'lucide-react'
 import { MessageRole } from '@xyxandwxx/api-gateway/enums'
 import type { HistoryMessage } from '@xyxandwxx/api-gateway'
@@ -231,10 +231,6 @@ export default function ChatPanel() {
           <h1 className="text-sm font-semibold text-gray-100">AI 编程助手</h1>
         </div>
         <div className="flex items-center space-x-2">
-          {isConnected
-            ? <Wifi size={14} className="text-green-500" />
-            : <WifiOff size={14} className="text-gray-500" />
-          }
           <button
             onClick={startNewSession}
             disabled={!isConnected}
