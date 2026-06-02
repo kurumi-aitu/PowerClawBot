@@ -454,9 +454,10 @@ const saveConfig = async () => {
 
   saving.value = true;
   try {
-    // 更新单个模型上下文配置（temperature）
+    // 更新单个模型上下文配置（temperature 和 isEnable）
     const contextRes = await modelsApi.updateContextById(selectedModel.value.id, {
-      temperature: configForm.value.temperature
+      temperature: configForm.value.temperature,
+      isEnable: modelConfig.value?.isEnable !== false
     });
     if (!contextRes.success) {
       ElMessage.error(t('common.save_failed'));
@@ -518,8 +519,10 @@ const handleCreate = async () => {
 
 const handleToggleEnable = async (modelId: string, enabled: boolean) => {
   try {
+    const currentConfig = getModelConfig(modelId);
     const res = await modelsApi.updateContextById(modelId, {
-      isEnable: enabled
+      isEnable: enabled,
+      temperature: currentConfig?.temperature ?? 0.7
     });
     if (res.success) {
       ElMessage.success(enabled ? t('models.enabled') : t('models.disabled'));
