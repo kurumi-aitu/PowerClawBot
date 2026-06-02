@@ -29,7 +29,7 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 
 	tools = append(tools, makeTool(
 		"bash",
-		fmt.Sprintf("在系统默认Shell中运行命令。当前平台: %s，支持标准Shell语法和管道操作, 需要进入某个目录操作需要设置`cwd`参数, pip需要改成 uv pip 安装", platformDesc),
+		fmt.Sprintf("在%s中运行命令。当前平台: %s，`cwd`参数设置运行目录，默认具有`uv`环境", shellName, platformDesc),
 		[]messages.IParamInfo{
 			{Name: "command", Type: "string", Description: "要执行的Shell命令", Required: true},
 			{Name: "cwd", Type: "string", Description: "设置运行目录", Required: false},
