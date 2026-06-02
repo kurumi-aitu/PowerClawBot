@@ -215,22 +215,29 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 删除指定模型的 API Key
-		// DELETE /api/models/context/:id/apikeys
+		// DELETE /api/models/context/:id/apikeys?index=0
 		modelRouter.DELETE("/context/:id/apikeys", func(c *gin.Context) {
 			modelId := c.Param("id")
 
-			var req struct {
-				Index int `json:"index" binding:"required"`
-			}
-			if err := c.ShouldBindJSON(&req); err != nil {
+			indexStr := c.Query("index")
+			if indexStr == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "参数无效: " + err.Error(),
+					"error":   "缺少必需参数 index",
 				})
 				return
 			}
 
-			if req.Index < 0 {
+			var index int
+			if _, err := fmt.Sscanf(indexStr, "%d", &index); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "index 必须是有效的整数",
+				})
+				return
+			}
+
+			if index < 0 {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
 					"error":   "index 不能小于 0",
@@ -239,7 +246,7 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			cfg := getConfig()
-			if err := cfg.RemoveApiKey(modelId, req.Index); err != nil {
+			if err := cfg.RemoveApiKey(modelId, index); err != nil {
 				c.JSON(http.StatusNotFound, gin.H{
 					"success": false,
 					"error":   err.Error(),
