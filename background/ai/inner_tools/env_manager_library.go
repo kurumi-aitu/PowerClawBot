@@ -18,9 +18,9 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 	shellName := "Shell"
 	switch runtime.GOOS {
 	case "windows":
-		platformDesc = "Windows (使用 CMD 语法，支持 && 和 || 操作符)"
-		shell = "cmd"
-		shellName = "CMD"
+		platformDesc = "Windows (使用 PowerShell 语法)"
+		shell = "powershell"
+		shellName = "PowerShell"
 	case "darwin":
 		platformDesc = "macOS (使用Bash/Zsh)"
 		shell = "bash"
