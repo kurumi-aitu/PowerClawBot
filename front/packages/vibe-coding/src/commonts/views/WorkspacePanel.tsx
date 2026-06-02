@@ -172,9 +172,9 @@ export default function WorkspacePanel({
         <div className="flex-1 h-full overflow-hidden">
           {/* 预览模式 */}
           {activeTab === 'preview' && (
-            <div className="w-full h-full bg-[#0E1117] flex items-center justify-center p-4 lg:p-8 overflow-y-auto">
+            <div className="w-full h-full bg-[#0E1117] flex items-stretch p-2 overflow-y-auto">
               <div className={`bg-white text-gray-900 rounded-xl shadow-2xl overflow-hidden transition-all duration-300 ${
-                deviceView === 'mobile' ? 'w-[375px] h-[812px]' : 'w-full max-w-4xl h-full'
+                deviceView === 'mobile' ? 'w-[375px] h-[812px] mx-auto my-auto' : 'w-full h-full'
               }`}>
                 {/* 桌面视图：模拟浏览器地址栏 */}
                 {deviceView === 'desktop' && (

@@ -57,7 +57,17 @@ power-claw-bot/
 │   │   │   │   └── api/      # API 调用层
 │   │   │   └── package.json
 │   │   │
-│   │   └── vibe-coding/      # Vibe Coding 模块
+│   │   └── vibe-coding/      # Vibe Coding 模块（AI 编程助手前端）
+│   │       ├── AGENTS.md     # 模块详细文档
+│   │       ├── src/
+│   │       │   ├── main.tsx          # 入口（URL token 提取 + 持久化）
+│   │       │   ├── App.tsx           # 根组件（ChatProvider + MainLayout）
+│   │       │   ├── services/         # API 服务层（axios + JWT 拦截器）
+│   │       │   ├── context/          # 核心状态管理（WebSocket + 消息 + 会话）
+│   │       │   ├── types/            # 本地类型定义
+│   │       │   ├── assist/           # Mock 数据
+│   │       │   └── commonts/         # 组件（layout / views / common）
+│   │       └── package.json
 │   │
 │   ├── node_modules/
 │   └── package.json          # monorepo 根配置
@@ -278,3 +288,73 @@ func getAgentManager() interfaces.IAgentManager {
 4. **类型共享**: 前后端共享的类型定义在 `api-gateway` 包中
 5. **国际化**: 所有用户可见文本必须使用国际化 key
 6. **错误处理**: 统一使用 `{ success: false, error: "..." }` 格式返回错误
+
+---
+
+## Vibe Coding 模块
+
+> 详细文档见 `front/packages/vibe-coding/AGENTS.md`
+
+### 模块概述
+
+`@xyxandwxx/vibe-coding` 是基于 React 18 的 AI 编程助手前端，提供对话式编程体验。用户通过自然语言描述需求，AI 智能体自动生成代码，右侧工作区实时预览和编辑。**完全依赖 `background/gateway` 作为后端服务**。
+
+### 技术栈
+
+| 技术 | 版本 | 用途 |
+|------|------|------|
+| React | ^18.3.1 | UI 框架 |
+| TypeScript | ~5.6.2 | 类型安全 |
+| Vite | ^8.0.1 | 构建工具（端口 5174） |
+| Tailwind CSS | CDN | 样式（通过 index.html 引入） |
+| Monaco Editor | ^4.6.0 | 代码编辑器 |
+| lucide-react | ^0.468.0 | 图标库 |
+| axios | ^1.7.9 | HTTP 请求 |
+| @xyxandwxx/api-gateway | workspace:* | 共享 API 层 |
+
+### 架构
+
+```
+MainLayout（左右两栏）
+├── ChatPanel（左侧聊天）── ChatContext（WebSocket + 消息管理）── services/（axios 实例）
+└── WorkspacePanel（右侧工作区）
+    ├── 预览 Tab ── MockPreview（当前为 Mock Todo 演示）
+    └── 代码 Tab ── CodeEditor（Monaco，VS Code 风格）
+```
+
+### 后端依赖（gateway）
+
+**REST API**: `GET /api/messages/:sessionId`、`GET /api/messages/:sessionId/overview`、`GET /api/users/me`、`POST /api/users/login`、`POST /api/users/refresh`、`DELETE /api/messages/:sessionId/:messageId`
+
+**WebSocket** (`ws://host:port/ws`，JSON-RPC 2.0):
+- 请求: `messageChannel/handleAuth`、`messageChannel/fromWebUserMessage`、`messageChannel/startNewSession`、`messageChannel/switchToHistory`、`onWeb/terminateSession`
+- 通知（后端→前端）: `onWeb/assistantMessage`（流式）、`onWeb/done`、`onWeb/error`、`onWeb/toolCallBefore`/`Success`/`Failed`、`onWeb/agentDone`、`onWeb/askAgentMessage`、`onWeb/askUserMessage`、`onWeb/updateAgentTokens`
+
+### 共享包依赖
+
+从 `@xyxandwxx/api-gateway` 获取: `HistoryMessage`、`Agent`、`SessionOverview`、`MessageRole`、`RunAgentType`、`DocumentInfo`、`usersApi`、`messagesApi`、`setApiInstance`、`getWebSocketConfig`
+
+从 `@xyxandwxx/transport` 获取: `WebSocketTransport`（JSON-RPC WebSocket 传输层）
+
+### 环境变量
+
+| 变量 | 默认值 | 说明 |
+|------|--------|------|
+| `VITE_API_BASE_URL` | `http://localhost:3000/api` | REST API 基础 URL |
+| `VITE_WS_BASE_URL` | `ws://localhost:3000/ws` | WebSocket 基础 URL |
+| `VITE_PREVIEW_URL` | `#` | 预览窗口打开地址 |
+
+### 开发命令
+
+```bash
+# 开发模式（端口 5174）
+cd front/packages/vibe-coding && pnpm dev
+
+# 构建
+pnpm build
+```
+
+### 当前状态
+
+- **已实现**: WebSocket 实时通信、多智能体消息展示、工具调用可视化、会话管理、消息分页、Monaco 编辑器、版本快照、JWT 认证
+- **Mock/待实现**: 预览区使用 MockPreview（静态 Todo 应用）、文件上传（UI 已有）、代码实际执行/热预览
