@@ -50,137 +50,99 @@
           <!-- 下层：时间线内容 -->
           <div class="msglist-body-row msglist-body-row--ai">
             <div class="msglist-timeline">
-              <!-- 内部步骤 -->
+              <!-- 内部步骤（按时间顺序穿插显示） -->
               <div v-for="(step, i) in turn.internalSteps" :key="`step-${i}`" class="msglist-step">
-                <!-- 简化节点（AskAgent / 非主智能体步骤） -->
-                <template v-if="step.type === 'ask' || !isMainAgentStep(step, turn)">
-                  <div class="msglist-step-dot-sm" />
+                <div class="msglist-step-dot" />
+
+                <!-- AskAgent：智能体调度（简略） -->
+                <template v-if="step.type === 'ask'">
                   <div class="msglist-step-simple">
-                    <!-- AskAgent -->
-                    <template v-if="step.type === 'ask'">
-                      <Bot :size="12" class="msglist-icon-dim" />
-                      <span class="msglist-step-mono">{{ (step.msg as any).fromAgent }}</span>
-                      <ArrowRight :size="10" class="msglist-icon-dim mx-0.5" />
-                      <span class="msglist-step-mono-light">唤起 {{ (step.msg as any).toAgent || step.msg.agent }}</span>
-                    </template>
-                    <!-- 非主智能体工具调用 -->
-                    <template v-else-if="step.type === 'tool' && step.tool">
-                      <div class="msglist-sub-tool">
-                        <Wrench :size="12" class="msglist-icon-dim" />
-                        <span class="msglist-step-mono truncate max-w-[220px]">
-                          执行 {{ step.tool.toolName }}
-                        </span>
-                        <Check v-if="step.tool.status === 'success'" :size="10" class="text-green-500" />
-                        <XCircle v-else-if="step.tool.status === 'failed'" :size="10" class="text-red-500" />
-                        <Loader2 v-else :size="10" class="text-blue-500 animate-spin" />
-                      </div>
-                    </template>
-                    <!-- 非主智能体推理 -->
-                    <template v-else-if="step.type === 'reason'">
-                      <BrainCircuit :size="12" class="msglist-icon-dim" />
-                      <span class="msglist-step-mono">{{ step.msg.agent }} 正在思考分析...</span>
-                    </template>
-                    <!-- 其他内部步骤（ToolResult, AskUser 等） -->
-                    <template v-else>
-                      <Cpu :size="12" class="msglist-icon-dim" />
-                      <span class="msglist-step-mono">{{ getStepLabel(step) }}</span>
-                    </template>
+                    <Cpu :size="12" class="msglist-icon-dim" />
+                    <span class="msglist-step-mono">{{ (step.msg as any).fromAgent }}</span>
+                    <ArrowRight :size="10" class="msglist-icon-dim mx-0.5" />
+                    <span class="msglist-step-mono-light">唤起 {{ (step.msg as any).toAgent || step.msg.agent }}</span>
                   </div>
                 </template>
 
-                <!-- 主智能体步骤 -->
+                <!-- 推理过程：智能体思考（卡片样式） -->
+                <template v-else-if="step.type === 'reason'">
+                  <details class="msglist-tool-card msglist-tool-think">
+                    <summary class="msglist-tool-summary-card">
+                      <div class="msglist-tool-card-inner">
+                        <div class="msglist-tool-icon-wrap msglist-tool-icon-emerald">
+                          <BrainCircuit :size="12" class="text-emerald-400" />
+                        </div>
+                        <span class="msglist-tool-label">
+                          智能体思考 <span class="text-emerald-400/60">· {{ step.msg.agent }}</span>
+                        </span>
+                      </div>
+                      <ChevronRight :size="12" class="msglist-chevron" />
+                    </summary>
+                    <div class="msglist-tool-detail-body">{{ (step.msg as any).reasonContent }}</div>
+                  </details>
+                </template>
+
+                <!-- 工具调用（卡片样式） -->
+                <template v-else-if="step.type === 'tool' && step.tool">
+                  <!-- 智能体调度 runAgent -->
+                  <div v-if="step.tool.toolName === 'runAgent'" class="msglist-tool-card msglist-tool-dispatch">
+                    <div class="msglist-tool-card-inner">
+                      <div class="msglist-tool-icon-wrap msglist-tool-icon-purple">
+                        <Cpu :size="12" class="text-purple-400" />
+                      </div>
+                      <span class="msglist-tool-label">
+                        智能体调度: <span class="msglist-tool-highlight-purple">{{ parseToolArg(step.tool, 'agentName') || parseToolArg(step.tool, 'agent') || 'Unknown' }}</span>
+                      </span>
+                    </div>
+                    <ToolStatusIcon :status="step.tool.status" />
+                  </div>
+                  <!-- 加载技能 loadSkill -->
+                  <div v-else-if="step.tool.toolName === 'loadSkill'" class="msglist-tool-card msglist-tool-skill">
+                    <div class="msglist-tool-card-inner">
+                      <div class="msglist-tool-icon-wrap msglist-tool-icon-amber">
+                        <BookOpen :size="12" class="text-amber-400" />
+                      </div>
+                      <span class="msglist-tool-label">
+                        加载技能: <span class="msglist-tool-highlight-amber">{{ parseToolArg(step.tool, 'skillName') || parseToolArg(step.tool, 'skill') || 'Unknown' }}</span>
+                      </span>
+                    </div>
+                    <ToolStatusIcon :status="step.tool.status" />
+                  </div>
+                  <!-- 通用工具调用（可折叠） -->
+                  <details v-else class="msglist-tool-card msglist-tool-generic">
+                    <summary class="msglist-tool-summary-card">
+                      <div class="msglist-tool-card-inner">
+                        <div class="msglist-tool-icon-wrap msglist-tool-icon-yellow">
+                          <Wrench :size="12" class="text-yellow-400" />
+                        </div>
+                        <span class="msglist-tool-label">
+                          工具调用: <span class="msglist-tool-highlight-yellow">{{ step.tool.toolName }}</span>
+                        </span>
+                      </div>
+                      <div class="msglist-tool-card-right">
+                        <ToolStatusIcon :status="step.tool.status" />
+                        <ChevronRight :size="12" class="msglist-chevron" />
+                      </div>
+                    </summary>
+                    <div class="msglist-tool-detail-body">
+                      <div v-if="step.tool.args" class="mb-1">
+                        <span class="text-purple-400/80">Args:</span> {{ step.tool.args }}
+                      </div>
+                      <div v-if="step.tool.status === 'success' && step.tool.result">
+                        <span class="text-green-400/80">Result:</span> {{ step.tool.result }}
+                      </div>
+                      <div v-if="step.tool.status === 'failed' && step.tool.error" class="text-red-400/80">
+                        Error: {{ step.tool.error }}
+                      </div>
+                    </div>
+                  </details>
+                </template>
+
+                <!-- 其他内部步骤（ToolResult, Command 等，简略显示） -->
                 <template v-else>
-                  <div class="msglist-step-dot" />
-                  <div class="msglist-step-main">
-                    <!-- 推理过程 -->
-                    <template v-if="step.type === 'reason'">
-                      <details class="msglist-details">
-                        <summary class="msglist-summary">
-                          <BrainCircuit :size="12" class="mr-2 text-emerald-500" />
-                          <span class="flex-1">主智能体的思考过程</span>
-                          <ChevronRight :size="12" class="ml-2 msglist-chevron" />
-                        </summary>
-                        <div class="msglist-details-body">{{ (step.msg as any).reasonContent }}</div>
-                      </details>
-                    </template>
-                    <!-- 工具调用 -->
-                    <template v-else-if="step.type === 'tool' && step.tool">
-                      <!-- runAgent 工具 -->
-                      <div v-if="step.tool.toolName === 'runAgent'" class="msglist-tool-card msglist-tool-agent">
-                        <div class="msglist-tool-card-inner">
-                          <div class="msglist-tool-icon-wrap msglist-tool-icon-purple">
-                            <Cpu :size="12" class="text-purple-400" />
-                          </div>
-                          <span class="msglist-tool-label">
-                            调用子智能体: <span class="msglist-tool-highlight-purple">{{ parseToolArg(step.tool, 'agentName') || parseToolArg(step.tool, 'agent') || 'Unknown' }}</span>
-                          </span>
-                        </div>
-                        <ToolStatusIcon :status="step.tool.status" />
-                      </div>
-                      <!-- loadSkill 工具 -->
-                      <div v-else-if="step.tool.toolName === 'loadSkill'" class="msglist-tool-card msglist-tool-skill">
-                        <div class="msglist-tool-card-inner">
-                          <div class="msglist-tool-icon-wrap msglist-tool-icon-amber">
-                            <BookOpen :size="12" class="text-amber-400" />
-                          </div>
-                          <span class="msglist-tool-label">
-                            加载核心技能: <span class="msglist-tool-highlight-amber">{{ parseToolArg(step.tool, 'skillName') || parseToolArg(step.tool, 'skill') || 'Unknown' }}</span>
-                          </span>
-                        </div>
-                        <ToolStatusIcon :status="step.tool.status" />
-                      </div>
-                      <!-- readFile 工具 -->
-                      <div v-else-if="step.tool.toolName === 'readFile'" class="msglist-tool-card msglist-tool-read">
-                        <div class="msglist-tool-card-inner">
-                          <div class="msglist-tool-icon-wrap msglist-tool-icon-blue">
-                            <FileText :size="12" class="text-blue-400" />
-                          </div>
-                          <span class="msglist-tool-label">
-                            读取文件: <span class="msglist-tool-filepath">{{ parseToolArg(step.tool, 'filepath') || parseToolArg(step.tool, 'file') || 'Unknown' }}</span>
-                          </span>
-                        </div>
-                        <ToolStatusIcon :status="step.tool.status" />
-                      </div>
-                      <!-- writeFile 工具 -->
-                      <div v-else-if="step.tool.toolName === 'writeFile'" class="msglist-tool-card msglist-tool-write">
-                        <div class="msglist-tool-card-inner">
-                          <div class="msglist-tool-icon-wrap msglist-tool-icon-emerald">
-                            <FileEdit :size="12" class="text-emerald-400" />
-                          </div>
-                          <span class="msglist-tool-label">
-                            写入文件: <span class="msglist-tool-filepath-emerald">{{ parseToolArg(step.tool, 'filepath') || parseToolArg(step.tool, 'file') || 'Unknown' }}</span>
-                          </span>
-                        </div>
-                        <ToolStatusIcon :status="step.tool.status" />
-                      </div>
-                      <!-- 其他工具（通用折叠卡片） -->
-                      <details v-else class="msglist-details">
-                        <summary class="msglist-summary">
-                          <Wrench :size="12" class="mr-2 text-yellow-500" />
-                          <span class="font-mono truncate flex-1">工具执行: {{ step.tool.toolName }}</span>
-                          <ToolStatusIcon :status="step.tool.status" />
-                          <ChevronRight :size="12" class="ml-2 msglist-chevron" />
-                        </summary>
-                        <div class="msglist-details-body">
-                          <div v-if="step.tool.args" class="mb-1">
-                            <span class="text-purple-400/80">Args:</span> {{ step.tool.args }}
-                          </div>
-                          <div v-if="step.tool.status === 'success' && step.tool.result">
-                            <span class="text-green-400/80">Result:</span> {{ step.tool.result }}
-                          </div>
-                          <div v-if="step.tool.status === 'failed' && step.tool.error" class="text-red-400/80">
-                            Error: {{ step.tool.error }}
-                          </div>
-                        </div>
-                      </details>
-                    </template>
-                    <!-- 其他主智能体内部步骤 -->
-                    <template v-else>
-                      <div class="msglist-step-simple">
-                        <Cpu :size="12" class="msglist-icon-dim" />
-                        <span class="msglist-step-mono">{{ getStepLabel(step) }}</span>
-                      </div>
-                    </template>
+                  <div class="msglist-step-simple">
+                    <Cpu :size="12" class="msglist-icon-dim" />
+                    <span class="msglist-step-mono">{{ getStepLabel(step) }}</span>
                   </div>
                 </template>
               </div>
@@ -261,8 +223,8 @@ import { ref, computed, watch, nextTick, h, defineComponent, type PropType } fro
 import { useI18n } from 'vue-i18n';
 import MarkdownIt from 'markdown-it';
 import {
-  User, Bot, BrainCircuit, Check, ChevronRight, Copy,
-  Cpu, FileEdit, FileText, Loader2, Wrench, XCircle,
+  User, BrainCircuit, Check, ChevronRight, Copy,
+  Cpu, FileText, Loader2, Wrench, XCircle,
   BookOpen, ArrowRight, AlertCircle
 } from '@lucide/vue';
 import { useChatStore } from '../stores/chat.js';
@@ -499,12 +461,6 @@ const getMainAgentName = (turn: Turn): string => {
   }
   const stepAgent = turn.internalSteps.find(s => s.msg.agent && s.type !== 'ask');
   return stepAgent?.msg.agent || 'AI';
-};
-
-/** 判断步骤是否属于主智能体 */
-const isMainAgentStep = (step: InternalStep, turn: Turn): boolean => {
-  const mainAgent = getMainAgentName(turn);
-  return step.msg.agent === mainAgent;
 };
 
 /** 获取步骤标签文本 */
@@ -877,80 +833,43 @@ defineExpose({
   opacity: 0.6;
 }
 
-/* 子智能体工具调用（简化） */
-.msglist-sub-tool {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* ==================== 主智能体步骤 ==================== */
-.msglist-step-main {
-  font-size: 12px;
-  color: #8b949e;
-}
-
-/* ==================== 折叠卡片 ==================== */
-.msglist-details {
-  border: 1px solid #444c56;
-  background-color: rgba(22, 27, 34, 0.4);
-  border-radius: 8px;
-  overflow: hidden;
-  width: 100%;
-  max-width: 95%;
-}
-
-.msglist-summary {
-  display: flex;
-  align-items: center;
-  padding: 8px 12px;
-  font-size: 12px;
-  font-weight: 500;
-  color: #8b949e;
-  cursor: pointer;
-  transition: background-color 0.15s, color 0.15s;
-  list-style: none;
-}
-
-.msglist-summary::-webkit-details-marker {
-  display: none;
-}
-
-.msglist-summary:hover {
-  background-color: rgba(110, 118, 129, 0.15);
-  color: #c9d1d9;
-}
-
-.msglist-chevron {
-  opacity: 0.5;
-  transition: transform 0.2s;
-}
-
-.msglist-details[open] .msglist-chevron {
-  transform: rotate(90deg);
-}
-
-.msglist-details-body {
-  padding: 4px 12px 12px;
-  border-top: 1px solid #444c56;
-  font-size: 11px;
-  color: #656d76;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  font-family: 'SF Mono', 'Fira Code', monospace;
-  background-color: rgba(13, 17, 23, 0.3);
-}
-
-/* ==================== 工具调用卡片 ==================== */
+/* ==================== 工具调用卡片（通用） ==================== */
 .msglist-tool-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   border-radius: 8px;
-  padding: 8px 12px;
   width: 100%;
   max-width: 95%;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+/* 非折叠卡片（div） */
+div.msglist-tool-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+}
+
+/* 折叠卡片（details） */
+details.msglist-tool-card {
+  overflow: hidden;
+}
+
+.msglist-tool-summary-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  cursor: pointer;
+  list-style: none;
+  transition: background-color 0.15s;
+}
+
+.msglist-tool-summary-card::-webkit-details-marker {
+  display: none;
+}
+
+.msglist-tool-summary-card:hover {
+  background-color: rgba(110, 118, 129, 0.1);
 }
 
 .msglist-tool-card-inner {
@@ -961,16 +880,18 @@ defineExpose({
   min-width: 0;
 }
 
+.msglist-tool-card-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .msglist-tool-icon-wrap {
   padding: 4px;
   border-radius: 4px;
   flex-shrink: 0;
 }
-
-.msglist-tool-icon-purple { background-color: rgba(168, 85, 247, 0.2); }
-.msglist-tool-icon-amber { background-color: rgba(245, 158, 11, 0.2); }
-.msglist-tool-icon-blue { background-color: rgba(59, 130, 246, 0.2); }
-.msglist-tool-icon-emerald { background-color: rgba(16, 185, 129, 0.2); }
 
 .msglist-tool-label {
   color: rgba(201, 209, 217, 0.8);
@@ -979,28 +900,44 @@ defineExpose({
   white-space: nowrap;
 }
 
-.msglist-tool-highlight-purple {
-  font-weight: 600;
-  color: #c4b5fd;
+.msglist-chevron {
+  opacity: 0.5;
+  transition: transform 0.2s;
 }
 
-.msglist-tool-highlight-amber {
-  font-weight: 600;
-  color: #fcd34d;
+details.msglist-tool-card[open] .msglist-chevron {
+  transform: rotate(90deg);
 }
 
-.msglist-tool-filepath {
+.msglist-tool-detail-body {
+  padding: 4px 12px 12px;
+  border-top: 1px solid #444c56;
+  font-size: 11px;
+  color: #656d76;
+  line-height: 1.6;
+  white-space: pre-wrap;
   font-family: 'SF Mono', 'Fira Code', monospace;
-  color: #93c5fd;
+  background-color: rgba(13, 17, 23, 0.3);
 }
 
-.msglist-tool-filepath-emerald {
-  font-family: 'SF Mono', 'Fira Code', monospace;
-  color: #6ee7b7;
+/* 图标背景色 */
+.msglist-tool-icon-purple { background-color: rgba(168, 85, 247, 0.2); }
+.msglist-tool-icon-amber { background-color: rgba(245, 158, 11, 0.2); }
+.msglist-tool-icon-yellow { background-color: rgba(234, 179, 8, 0.2); }
+.msglist-tool-icon-emerald { background-color: rgba(16, 185, 129, 0.2); }
+
+/* 高亮文字 */
+.msglist-tool-highlight-purple { font-weight: 600; color: #c4b5fd; }
+.msglist-tool-highlight-amber { font-weight: 600; color: #fcd34d; }
+.msglist-tool-highlight-yellow { font-weight: 600; color: #fde047; }
+
+/* 卡片变体边框 */
+.msglist-tool-think {
+  background-color: rgba(16, 185, 129, 0.05);
+  border: 1px solid rgba(16, 185, 129, 0.25);
 }
 
-/* 工具卡片变体边框 */
-.msglist-tool-agent {
+.msglist-tool-dispatch {
   background-color: rgba(168, 85, 247, 0.08);
   border: 1px solid rgba(168, 85, 247, 0.25);
 }
@@ -1010,15 +947,17 @@ defineExpose({
   border: 1px solid rgba(245, 158, 11, 0.25);
 }
 
-.msglist-tool-read {
-  background-color: rgba(59, 130, 246, 0.05);
-  border: 1px solid rgba(59, 130, 246, 0.25);
+.msglist-tool-generic {
+  background-color: rgba(234, 179, 8, 0.05);
+  border: 1px solid rgba(234, 179, 8, 0.25);
 }
 
-.msglist-tool-write {
-  background-color: rgba(16, 185, 129, 0.05);
-  border: 1px solid rgba(16, 185, 129, 0.25);
-}
+/* 颜色工具类 */
+.text-emerald-400\/60 { color: rgba(52, 211, 153, 0.6); }
+.text-emerald-400\/80 { color: rgba(52, 211, 153, 0.8); }
+.text-purple-400\/80 { color: rgba(192, 132, 252, 0.8); }
+.text-green-400\/80 { color: rgba(74, 222, 128, 0.8); }
+.text-red-400\/80 { color: rgba(248, 113, 113, 0.8); }
 
 /* ==================== 最终回复 ==================== */
 .msglist-final {
