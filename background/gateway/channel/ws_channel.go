@@ -13,7 +13,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-
 )
 
 // AuthError 认证错误
@@ -264,7 +263,10 @@ func (ch *WebSocketChannel) handleFromWebUserMessage(message string, agent inter
 		go func() {
 			if err := ch.messageRunner.RunSessionMessage(session); err != nil {
 				ch.logger.Error(fmt.Sprintf("[WebSocketChannel] 消息处理错误: %v", err))
-				ch.sendNotification("onWeb/error", "error", fmt.Sprintf("消息处理失败: %v", err))
+				ch.sendNotification("onWeb/error", messages.ErrorEventData{
+					Error:     fmt.Sprintf("消息处理失败: %v", err),
+					AgentName: agentName,
+				})
 			}
 		}()
 	}
