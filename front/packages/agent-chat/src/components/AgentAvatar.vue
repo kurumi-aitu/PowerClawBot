@@ -6,13 +6,7 @@
       isGroup ? 'group-style' : 'agent-style'
     ]"
   >
-    <img
-      v-if="avatarSrc?.trim()"
-      :src="avatarSrc"
-      :alt="agentName"
-      class="avatar-image"
-    />
-    <span v-else class="avatar-text">{{ avatarText }}</span>
+    <span class="avatar-text">{{ avatarText }}</span>
   </div>
 </template>
 
@@ -21,15 +15,13 @@ import { computed } from 'vue';
 
 interface Props {
   agentName: string;
-  avatarSrc?: string;
   size?: 'small' | 'medium' | 'large';
   isGroup?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   size: 'medium',
-  isGroup: false,
-  avatarSrc: ''
+  isGroup: false
 });
 
 const sizeClass = computed(() => `size-${props.size}`);
@@ -81,12 +73,6 @@ const avatarText = computed(() => {
 .group-style {
   background: linear-gradient(135deg, #f59e0b, #ea580c);
   box-shadow: 0 0 0 2px #fff, 0 0 0 4px #f59e0b;
-}
-
-.avatar-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 .avatar-text {

@@ -3,7 +3,7 @@ import { ref, computed } from 'vue';
 import { useUserStore } from './user.js';
 import { WebSocketTransport } from '@xyxandwxx/transport';
 import { MessageRole } from '@xyxandwxx/api-gateway/enums';
-import { getWebSocketConfig, type Agent, type HistoryMessage, type SessionOverview } from '@xyxandwxx/api-gateway';
+import { type Agent, type HistoryMessage, type SessionOverview } from '@xyxandwxx/api-gateway';
 import { messagesApi } from '@xyxandwxx/api-gateway/api';
 import type { DocumentInfo, UserMessage, RunAgentInfo } from '@xyxandwxx/api-gateway';
 import type {
@@ -12,6 +12,7 @@ import type {
     ToolCallBeforeEventData, ToolCallSuccessEventData, ToolCallFailedEventData,
     WorkflowActionRunAskUserMessage, UpdateAgentTokensEventData
 } from '@xyxandwxx/api-gateway';
+import { getWebSocketConfig as getLocalWebSocketConfig } from '../config.js';
 
 // ==================== 类型定义 ====================
 
@@ -143,14 +144,13 @@ export const useChatStore = defineStore('chat', () => {
 
         const userStore = useUserStore();
         const token = userStore.accessToken;
-        const wsConfig = getWebSocketConfig();
+        const wsConfig = getLocalWebSocketConfig();
 
         // 构建 WebSocket URL
         const wsPath = `${wsConfig.path}?token=${token}${sessionId.value ? '&sessionId=' + sessionId.value : ''}`;
-        const url = typeof window !== 'undefined' ? new URL(window.location.href) : { hostname: wsConfig.host };
         transport = new WebSocketTransport(
             'fromWeb',
-            url.hostname,
+            wsConfig.host,
             wsConfig.port,
             wsPath,
             wsConfig.reconnectDelay
@@ -961,45 +961,78 @@ export const useChatStore = defineStore('chat', () => {
         return transport;
     };
 
+    // ------------------ 会话管理（外部调用） ------------------
+
+    /**
+     * 新建会话（供外部组件调用）
+     * 创建新的会话并清空当前消息
+     */
+    const newSession = async (): Promise<void> => {
+        await startNewSession();
+    };
+
+    /**
+     * 切换会话历史（供外部组件调用）
+     * @param targetSessionId 目标会话 ID
+     */
+    const changeSession = async (targetSessionId: string): Promise<void> => {
+        if (!isConnected.value || !isAuthenticated) {
+            console.error('[Chat] Not connected or not authenticated');
+            throw new Error('未连接或未认证');
+        }
+
+        if (!targetSessionId) {
+            throw new Error('目标会话 ID 不能为空');
+        }
+
+        try {
+            console.log('[Chat] Switching to session:', targetSessionId);
+
+            // 更新 sessionId
+            sessionId.value = targetSessionId;
+
+            // 清空现有消息
+            clearMessages();
+
+            // 清空 agents 列表
+            clearAgents();
+
+            // 清空会话概览
+            clearSessionOverview();
+
+            // 重新加载历史消息
+            await loadInitialHistory();
+
+            console.log('[Chat] Session switched successfully to:', targetSessionId);
+        } catch (error) {
+            console.error('[Chat] Failed to switch session:', error);
+            throw error;
+        }
+    };
+
     // ------------------ 暴露的 API ------------------
 
     return {
-        // State
+        // State（只读状态，供外部观察）
         messages,
         isConnected,
         currentAgent,
         sessionId,
         isLoading,
         connectionError,
-        authErrorCode,
         agents,
         agentTokens,
-        sessionOverview,
-        sessionOverviewLoading,
         showToolCallLog,
-        messageLimit,
         hasMoreMessages,
         isLoadingMore,
 
-        // Computed
-        currentMessages,
-        isTokenExpired,
-
-        // Actions
+        // Actions（供外部调用的方法）
         connect,
         disconnect,
         sendMessage,
-        clearMessages,
-        reloadHistory,
-        startNewSession,
+        newSession,
+        changeSession,
         terminateSession,
-        addMessage,
-        addAgent,
-        setAgents,
-        clearAgents,
-        fetchSessionOverview,
-        clearSessionOverview,
-        loadMoreMessages,
-        getTransport
+        loadMoreMessages
     };
 });

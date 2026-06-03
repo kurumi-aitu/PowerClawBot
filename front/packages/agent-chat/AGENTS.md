@@ -16,8 +16,20 @@
 | @lucide/vue | ^1.17.0 | 图标库 |
 | markdown-it | ^14.1.0 | Markdown 渲染 |
 | vue-i18n | ^10.0.7 | 国际化 |
-| @xyxandwxx/api-gateway | workspace:* | 共享 API 类型和请求 |
+| @xyxandwxx/api-gateway | ^1.0.0 | 共享 API 类型和请求（peerDependencies） |
 | @xyxandwxx/transport | workspace:* | JSON-RPC WebSocket 传输层 |
+
+## 安装
+
+```bash
+# 安装组件库
+npm install @xyxandwxx/agent-chat
+
+# 安装 peerDependencies（如果尚未安装）
+npm install @xyxandwxx/api-gateway element-plus pinia vue vue-i18n
+```
+
+**注意**: `@xyxandwxx/api-gateway` 是必需的 peerDependency，需要确保它已发布到同一个 registry 或者通过其他方式安装。
 
 ## 目录结构
 
@@ -25,6 +37,7 @@
 agent-chat/
 ├── src/
 │   ├── index.ts                 # 入口（导出组件、Store、类型）
+│   ├── config.ts                # 模块配置接口
 │   ├── components/
 │   │   ├── index.ts             # 组件导出
 │   │   ├── AgentAvatar.vue      # 智能体头像组件
@@ -47,15 +60,29 @@ agent-chat/
 
 ```typescript
 // 组件
-export { AgentAvatar, InputArea, MessageBubble, MessageList }
+export { AgentAvatar, InputArea, MessageList }
 
 // Store
 export { useChatStore, useUserStore }
-export type { AuthErrorCode, AuthResult }
+
+// 配置
+export {
+  initAgentChatConfig,
+  getAgentChatConfig,
+  getTokenStorageConfig,
+  getApiConfig,
+  getWebSocketConfig
+}
+export type {
+  AgentChatConfig,
+  TokenStorageConfig,
+  ApiConfig,
+  WebSocketConfig
+}
 
 // 类型（从 api-gateway 重导出）
-export type { Agent, HistoryMessage, SessionOverview, DocumentInfo, UserMessage, RunAgentInfo, AgentGroup }
-export { MessageRole, RunAgentType }
+export type { Agent, HistoryMessage, SessionOverview, DocumentInfo, AgentGroup }
+export { MessageRole }
 ```
 
 ### 样式
@@ -63,6 +90,51 @@ export { MessageRole, RunAgentType }
 ```typescript
 import '@xyxandwxx/agent-chat/style.css'
 ```
+
+### 配置初始化
+
+使用模块前需要初始化配置，通常在应用入口处调用：
+
+```typescript
+import { initAgentChatConfig } from '@xyxandwxx/agent-chat'
+
+// 使用默认配置（localhost:3000）
+initAgentChatConfig({})
+
+// 完整配置示例
+initAgentChatConfig({
+  // API 配置
+  api: {
+    baseUrl: 'http://your-server:3000/api'
+  },
+  // WebSocket 配置
+  websocket: {
+    host: 'your-server',
+    port: 3000,
+    path: '/ws',
+    reconnectDelay: 3000
+  },
+  // Token 存储配置（可选，使用自定义 key）
+  tokenStorage: {
+    accessTokenKey: 'my_access_token',
+    refreshTokenKey: 'my_refresh_token',
+    userInfoKey: 'my_user_info'
+  }
+})
+```
+
+**配置说明：**
+
+| 配置项 | 说明 | 默认值 |
+|--------|------|--------|
+| `api.baseUrl` | REST API 基础 URL | `http://localhost:3000/api` |
+| `websocket.host` | WebSocket 主机地址 | `localhost` |
+| `websocket.port` | WebSocket 端口 | `3000` |
+| `websocket.path` | WebSocket 路径 | `/ws` |
+| `websocket.reconnectDelay` | 重连延迟（毫秒） | `3000` |
+| `tokenStorage.accessTokenKey` | Access Token 的 localStorage key | `power_claw_access_token` |
+| `tokenStorage.refreshTokenKey` | Refresh Token 的 localStorage key | `power_claw_refresh_token` |
+| `tokenStorage.userInfoKey` | 用户信息的 localStorage key | `power_claw_user_info` |
 
 ## 组件详解
 
@@ -142,14 +214,13 @@ interface InternalStep {
 
 ### AgentAvatar
 
-智能体头像组件。
+智能体头像组件，使用智能体名称前2个字符作为头像。
 
 **Props:**
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `agentName` | `string` | - | 智能体名称（用于生成文字头像） |
-| `avatarSrc` | `string` | `''` | 头像图片 URL |
 | `size` | `'small' \| 'medium' \| 'large'` | `'medium'` | 尺寸 |
 | `isGroup` | `boolean` | `false` | 是否为群组（使用 amber 渐变样式） |
 
@@ -180,24 +251,6 @@ interface InternalStep {
 - **# 知识库引用**: 输入 `#` 触发知识库选择面板，支持多选
 - **文件上传**: 通过 Element Plus Upload 组件，最大 10MB，上传后附带 DocumentInfo
 - **智能体绑定**: 未 @ 指定时使用用户绑定的默认智能体
-
----
-
-### MessageBubble
-
-单条消息气泡组件（备用/独立使用）。
-
-**Props:**
-
-| 属性 | 类型 | 说明 |
-|------|------|------|
-| `message` | `HistoryMessage` | 消息数据 |
-
-**Events:**
-
-| 事件 | 说明 |
-|------|------|
-| `select` | 点击气泡时触发 |
 
 ---
 
@@ -232,15 +285,10 @@ interface InternalStep {
 | `connect(accessToken?)` | 连接 WebSocket 并认证 |
 | `disconnect()` | 断开连接 |
 | `sendMessage(content, documents?, targetAgent?, knowledgeIds?)` | 发送消息 |
-| `clearMessages()` | 清空所有消息 |
-| `reloadHistory()` | 重新加载历史消息 |
-| `startNewSession()` | 开始新会话 |
+| `newSession()` | 新建会话（供外部调用） |
+| `changeSession(sessionId)` | 切换会话历史（供外部调用） |
 | `terminateSession()` | 终止当前会话 |
-| `fetchSessionOverview()` | 获取会话概览 |
 | `loadMoreMessages(agent?)` | 加载更多历史消息 |
-| `addAgent(agent)` | 添加智能体到列表 |
-| `setAgents(agents)` | 设置完整智能体列表 |
-| `getTransport()` | 获取 WebSocketTransport 实例 |
 
 **WebSocket 事件处理:**
 
@@ -298,7 +346,7 @@ interface InternalStep {
 | `refresh()` | 刷新访问令牌 |
 | `fetchCurrentUser()` | 获取当前用户信息 |
 
-**持久化:** Token 和用户信息存储在 `localStorage`，Key 为 `power_claw_access_token` / `power_claw_refresh_token` / `power_claw_user_info`。
+**持久化:** Token 和用户信息存储在 `localStorage`，Key 可通过 `initAgentChatConfig` 配置，默认为 `power_claw_access_token` / `power_claw_refresh_token` / `power_claw_user_info`。
 
 ---
 
@@ -320,7 +368,7 @@ interface InternalStep {
 
 ### WebSocket（JSON-RPC 2.0）
 
-**连接地址**: `ws://host:port/ws?token=<accessToken>&sessionId=<sessionId>`
+**连接地址**: 使用配置中的 `websocket.host`、`websocket.port`、`websocket.path` 构建
 
 **请求（前端→后端）:**
 
@@ -336,16 +384,8 @@ interface InternalStep {
 
 ## 共享包依赖
 
-从 `@xyxandwxx/api-gateway` 获取:
-
-- **类型**: `HistoryMessage`, `Agent`, `SessionOverview`, `MessageRole`, `RunAgentType`, `DocumentInfo`, `UserMessage`, `RunAgentInfo`, `AgentGroup`, `KnowledgeGroup`, `User`, `LoginRequest`, `RegisterRequest`, `TenantLoginRequest`
-- **API**: `messagesApi`, `usersApi`, `uploadApi`, `agentsApi`, `agentGroupsApi`, `knowledgeApi`
-- **配置**: `getWebSocketConfig`
-- **事件类型**: `AssistantMessageEventData`, `ErrorEventData`, `OnceDoneEventData`, `UserAnswerEventData`, `AskAgentMessageEventData`, `ToolCallBeforeEventData`, `ToolCallSuccessEventData`, `ToolCallFailedEventData`, `WorkflowActionRunAskUserMessage`, `UpdateAgentTokensEventData`
-
-从 `@xyxandwxx/transport` 获取:
-
-- `WebSocketTransport` — JSON-RPC WebSocket 传输层（内置自动重连）
+- `@xyxandwxx/api-gateway` — 共享类型和 API 封装（peerDependency，需要单独安装）
+- `@xyxandwxx/transport` — JSON-RPC WebSocket 传输层（内部依赖）
 
 ---
 
@@ -357,10 +397,14 @@ cd front/packages/agent-chat && pnpm build
 
 # 开发模式（监听文件变化自动构建）
 pnpm dev
+
+# 发布组件（需要设置 CNB_TOKEN 环境变量）
+pnpm publish
+```
 ```
 
 ## 构建产物
 
-- `dist/index.js` — 组件逻辑（~59 kB gzip ~17 kB）
-- `dist/index.css` — 样式（~25 kB gzip ~5 kB）
+- `dist/index.js` — 组件逻辑
+- `dist/index.css` — 样式
 - `dist/index.d.ts` — TypeScript 类型声明

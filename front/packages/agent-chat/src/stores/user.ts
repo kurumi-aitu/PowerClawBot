@@ -2,15 +2,18 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { usersApi } from '@xyxandwxx/api-gateway/api'
 import type { User, LoginRequest, RegisterRequest, TenantLoginRequest } from '@xyxandwxx/api-gateway';
-
-/**
- * Token存储键
- */
-const ACCESS_TOKEN_KEY = 'power_claw_access_token';
-const REFRESH_TOKEN_KEY = 'power_claw_refresh_token';
-const USER_INFO_KEY = 'power_claw_user_info';
+import { getTokenStorageConfig } from '../config.js';
 
 export const useUserStore = defineStore('user', () => {
+    // 获取 Token 存储配置
+    const getTokenKeys = () => {
+        const config = getTokenStorageConfig();
+        return {
+            accessTokenKey: config.accessTokenKey,
+            refreshTokenKey: config.refreshTokenKey,
+            userInfoKey: config.userInfoKey
+        };
+    };
     // 状态
     const user = ref<User | null>(null);
     const accessToken = ref<string | null>(null);
@@ -27,9 +30,10 @@ export const useUserStore = defineStore('user', () => {
      */
     const initFromStorage = () => {
         try {
-            const storedAccessToken = localStorage.getItem(ACCESS_TOKEN_KEY);
-            const storedRefreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
-            const storedUser = localStorage.getItem(USER_INFO_KEY);
+            const keys = getTokenKeys();
+            const storedAccessToken = localStorage.getItem(keys.accessTokenKey);
+            const storedRefreshToken = localStorage.getItem(keys.refreshTokenKey);
+            const storedUser = localStorage.getItem(keys.userInfoKey);
 
             if (storedAccessToken && storedRefreshToken && storedUser) {
                 accessToken.value = storedAccessToken;
@@ -47,9 +51,10 @@ export const useUserStore = defineStore('user', () => {
      */
     const saveToStorage = () => {
         if (accessToken.value && refreshToken.value && user.value) {
-            localStorage.setItem(ACCESS_TOKEN_KEY, accessToken.value);
-            localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken.value);
-            localStorage.setItem(USER_INFO_KEY, JSON.stringify(user.value));
+            const keys = getTokenKeys();
+            localStorage.setItem(keys.accessTokenKey, accessToken.value);
+            localStorage.setItem(keys.refreshTokenKey, refreshToken.value);
+            localStorage.setItem(keys.userInfoKey, JSON.stringify(user.value));
         }
     };
 
@@ -57,9 +62,10 @@ export const useUserStore = defineStore('user', () => {
      * 清除本地存储
      */
     const clearStorage = () => {
-        localStorage.removeItem(ACCESS_TOKEN_KEY);
-        localStorage.removeItem(REFRESH_TOKEN_KEY);
-        localStorage.removeItem(USER_INFO_KEY);
+        const keys = getTokenKeys();
+        localStorage.removeItem(keys.accessTokenKey);
+        localStorage.removeItem(keys.refreshTokenKey);
+        localStorage.removeItem(keys.userInfoKey);
     };
 
     /**

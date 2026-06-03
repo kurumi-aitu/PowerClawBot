@@ -40,7 +40,6 @@
             <div class="msglist-header-left">
               <AgentAvatar
                 :agent-name="getMainAgentName(turn)"
-                :avatar-src="getAgentAvatarSrc(getMainAgentName(turn))"
                 size="small"
               />
               <span class="msglist-header-name">{{ getMainAgentName(turn) }}</span>
@@ -530,12 +529,6 @@ const getDocName = (doc: any): string => {
     return doc.split('/').pop() || doc.split('\\').pop() || doc;
   }
   return doc.fileName || '';
-};
-
-/** 获取 agent 头像 URL */
-const getAgentAvatarSrc = (agentName: string): string => {
-  const agent = chatStore.agents.find(a => a.name === agentName);
-  return agent?.avatar?.trim() || '';
 };
 
 /** 复制文本到剪贴板 */

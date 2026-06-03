@@ -17,16 +17,14 @@
   },
   "scripts": {
     "build": "vue-tsc -b && vite build",
-    "dev": "vite build --watch"
+    "dev": "vite build --watch",
+    "publish": "node scripts/publish.js"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
     "@lucide/vue": "^1.17.0",
-    "@xyxandwxx/api-gateway": "workspace:*",
     "element-plus": "^2.10.3",
     "markdown-it": "^14.1.0",
-    "pinia": "^2.3.0",
-    "vue": "^3.5.30",
     "vue-i18n": "^10.0.7"
   },
   "devDependencies": {
@@ -40,6 +38,7 @@
     "vue-tsc": "^3.2.5"
   },
   "peerDependencies": {
+    "@xyxandwxx/api-gateway": "^1.0.0",
     "element-plus": "^2.10.0",
     "pinia": "^2.3.0",
     "vue": "^3.5.0"

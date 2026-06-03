@@ -10,7 +10,8 @@
     "test": "tsx src/index.ts",
     "test:chat": "tsx test/chat_test.ts",
     "server": "tsx src/server/index.ts",
-    "prepare": "pnpm run build"
+    "prepare": "pnpm run build",
+    "publish": "node scripts/publish.js"
   },
   "keywords": [],
   "author": "",
