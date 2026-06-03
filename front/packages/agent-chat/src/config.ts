@@ -3,8 +3,8 @@
  * 允许外部组件传入 API、WebSocket、Token 存储等配置
  */
 
-import { setApiInstance } from "@xyxandwxx/api-gateway";
-import axios from 'axios';
+import axios, { type AxiosInstance } from 'axios';
+import { ElMessage } from 'element-plus';
 
 /** Token 存储配置 */
 export interface TokenStorageConfig {
@@ -71,6 +71,75 @@ let globalConfig: AgentChatConfig = {
   websocket: DEFAULT_WEBSOCKET_CONFIG
 };
 
+/** 全局 axios 实例 */
+let apiInstance: AxiosInstance | null = null;
+
+/**
+ * 创建并配置 axios 实例
+ * 自动添加 token 拦截器和错误处理拦截器
+ */
+function createApiInstance(): AxiosInstance {
+  const instance = axios.create({
+    baseURL: globalConfig.api.baseUrl,
+    timeout: 30000,
+    headers: { 'Content-Type': 'application/json' }
+  });
+
+  // 请求拦截器：自动填入 token
+  instance.interceptors.request.use((config) => {
+    const token = localStorage.getItem(globalConfig.tokenStorage.accessTokenKey);
+    if (token && config.headers) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  });
+
+  // 响应拦截器：对非 200 返回进行全局弹窗提示
+  instance.interceptors.response.use(
+    (response) => response.data,
+    (error) => {
+      const status = error.response?.status;
+      const message = error.response?.data?.error || error.message || '请求失败';
+
+      // 对非 200 状态码进行弹窗提示
+      if (status && status !== 200) {
+        switch (status) {
+          case 401:
+            ElMessage.error('登录已过期，请重新登录');
+            break;
+          case 403:
+            ElMessage.error('没有权限访问该资源');
+            break;
+          case 404:
+            ElMessage.error('请求的资源不存在');
+            break;
+          case 500:
+            ElMessage.error('服务器内部错误');
+            break;
+          default:
+            ElMessage.error(`请求失败 (${status}): ${message}`);
+        }
+      } else {
+        ElMessage.error(message);
+      }
+
+      return Promise.reject(new Error(message));
+    }
+  );
+
+  return instance;
+}
+
+/**
+ * 获取 axios 实例
+ * 如果未初始化则自动创建
+ */
+export function getApiInstance(): AxiosInstance {
+  if (!apiInstance) {
+    apiInstance = createApiInstance();
+  }
+  return apiInstance;
+}
 
 /**
  * 初始化模块配置
@@ -95,19 +164,8 @@ export function initAgentChatConfig(config: Partial<AgentChatConfig>): void {
     }
   };
 
-  const instance = axios.create({
-    baseURL: globalConfig.api.baseUrl,
-    timeout: 10000
-  });
-  instance.interceptors.response.use(
-    
-  );
-
-  instance.interceptors.request.use(
-    
-  );
-
-  setApiInstance(instance);
+  // 重新创建 axios 实例以应用新配置
+  apiInstance = createApiInstance();
 }
 
 /**

@@ -15,7 +15,8 @@ export {
   getAgentChatConfig,
   getTokenStorageConfig,
   getApiConfig,
-  getWebSocketConfig
+  getWebSocketConfig,
+  getApiInstance
 } from './config.js';
 export type {
   AgentChatConfig,
