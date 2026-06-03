@@ -760,9 +760,9 @@ defineExpose({
   border-radius: 12px;
   border-top-right-radius: 4px;
   padding: 28px 14px 14px 14px;
-  padding-right: 0;
   box-shadow: 0 1px 2px var(--ml-scroll-shadow);
   position: relative;
+  min-width: 150px;
 }
 
 .msglist-user-docs {
