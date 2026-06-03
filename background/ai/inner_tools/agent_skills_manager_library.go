@@ -924,7 +924,12 @@ func (l *AgentAndSkillsManagerLibrary) handleGetUserInfo(ctx *interfaces.ToolCal
 	if err != nil {
 		return nil, err
 	}
-	return *user, nil
+	return map[string]interface{}{
+		"username":    user.Username,
+		"role":        user.Role,
+		"lastLoginAt": user.LastLoginAt,
+		"tenantId":    user.TenantId,
+	}, nil
 }
 
 // --- 辅助函数 ---
