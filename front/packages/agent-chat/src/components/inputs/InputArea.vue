@@ -1,5 +1,5 @@
 <template>
-  <div class="input-area">
+  <div :class="['input-area', theme === 'light' ? 'input-area--light' : '']">
     <div v-if="connectionError" class="error-banner">
       <el-alert :title="connectionError" type="error" :closable="false" show-icon />
     </div>
@@ -187,9 +187,13 @@ interface Props {
   isConnected: boolean;
   isLoading: boolean;
   connectionError?: string | null;
+  /** 主题：dark（默认）/ light */
+  theme?: 'dark' | 'light';
 }
 
-defineProps<Props>();
+withDefaults(defineProps<Props>(), {
+  theme: 'dark'
+});
 
 const emit = defineEmits<{
   send: [message: string, documents: DocumentInfo[], mention?: { type: 'agent' | 'group'; name: string }, knowledgeIds?: string[]];
@@ -605,13 +609,41 @@ const handleTerminate = () => {
 </script>
 
 <style scoped>
+/* ==================== CSS 变量（暗色主题 - 默认） ==================== */
+.input-area {
+  --ia-bg: var(--el-bg-color);
+  --ia-border: var(--el-border-color);
+  --ia-text: #c9d1d9;
+  --ia-text-secondary: #8b949e;
+  --ia-panel-bg: #1a1a2e;
+  --ia-panel-border: #2d2d44;
+  --ia-panel-text: #e2e2f0;
+  --ia-panel-text-secondary: #6b6b8a;
+  --ia-panel-hover: rgba(99, 102, 241, 0.15);
+  --ia-input-bg: linear-gradient(135deg, var(--el-fill-color-lighter) 0%, var(--el-bg-color) 100%);
+}
+
+/* ==================== 亮色主题 ==================== */
+.input-area.input-area--light {
+  --ia-bg: #ffffff;
+  --ia-border: #e5e7eb;
+  --ia-text: #1f2937;
+  --ia-text-secondary: #6b7280;
+  --ia-panel-bg: #ffffff;
+  --ia-panel-border: #e5e7eb;
+  --ia-panel-text: #1f2937;
+  --ia-panel-text-secondary: #9ca3af;
+  --ia-panel-hover: rgba(99, 102, 241, 0.1);
+  --ia-input-bg: linear-gradient(135deg, #f9fafb 0%, #ffffff 100%);
+}
+
 .input-area {
   padding: 20px;
-  border-top: 1px solid var(--el-border-color);
+  border-top: 1px solid var(--ia-border);
   display: flex;
   gap: 12px;
   flex-direction: column;
-  background-color: var(--el-bg-color);
+  background-color: var(--ia-bg);
   position: relative;
 }
 
@@ -675,8 +707,8 @@ const handleTerminate = () => {
   left: 20px;
   width: 320px;
   max-height: 320px;
-  background-color: #1a1a2e;
-  border: 1px solid #2d2d44;
+  background-color: var(--ia-panel-bg);
+  border: 1px solid var(--ia-panel-border);
   border-radius: 12px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
   z-index: 50;
@@ -689,10 +721,10 @@ const handleTerminate = () => {
   justify-content: space-between;
   align-items: center;
   padding: 10px 14px;
-  border-bottom: 1px solid #2d2d44;
+  border-bottom: 1px solid var(--ia-panel-border);
   font-size: 13px;
   font-weight: 500;
-  color: #e2e2f0;
+  color: var(--ia-panel-text);
 }
 
 .knowledge-panel__count {
@@ -702,7 +734,7 @@ const handleTerminate = () => {
 
 .knowledge-panel__empty {
   padding: 16px;
-  color: #6b6b8a;
+  color: var(--ia-panel-text-secondary);
   font-size: 13px;
   text-align: center;
 }
@@ -741,7 +773,7 @@ const handleTerminate = () => {
 .knowledge-panel__item-name {
   font-size: 13px;
   font-weight: 500;
-  color: #e2e2f0;
+  color: var(--ia-panel-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -749,7 +781,7 @@ const handleTerminate = () => {
 
 .knowledge-panel__item-desc {
   font-size: 11px;
-  color: #6b6b8a;
+  color: var(--ia-panel-text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -757,7 +789,7 @@ const handleTerminate = () => {
 
 .knowledge-panel__item-count {
   font-size: 11px;
-  color: #6b6b8a;
+  color: var(--ia-panel-text-secondary);
   flex-shrink: 0;
 }
 
@@ -847,8 +879,8 @@ const handleTerminate = () => {
   width: 288px;
   max-height: 260px;
   overflow-y: auto;
-  background-color: #1a1a2e;
-  border: 1px solid #2d2d44;
+  background-color: var(--ia-panel-bg);
+  border: 1px solid var(--ia-panel-border);
   border-radius: 12px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
   z-index: 50;
@@ -856,7 +888,7 @@ const handleTerminate = () => {
 
 .mention-empty {
   padding: 12px 16px;
-  color: #6b6b8a;
+  color: var(--ia-panel-text-secondary);
   font-size: 13px;
 }
 
@@ -892,7 +924,7 @@ const handleTerminate = () => {
 .mention-item__name {
   font-size: 13px;
   font-weight: 500;
-  color: #e2e2f0;
+  color: var(--ia-panel-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -900,7 +932,7 @@ const handleTerminate = () => {
 
 .mention-item__desc {
   font-size: 11px;
-  color: #6b6b8a;
+  color: var(--ia-panel-text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -928,7 +960,7 @@ const handleTerminate = () => {
   border-radius: 16px;
   border: 3px solid var(--el-border-color-darker);
   padding: 16px 20px;
-  background: linear-gradient(135deg, var(--el-fill-color-lighter) 0%, var(--el-bg-color) 100%);
+  background: var(--ia-input-bg);
   box-shadow:
     0 4px 6px rgba(0, 0, 0, 0.08),
     0 2px 4px rgba(0, 0, 0, 0.04),

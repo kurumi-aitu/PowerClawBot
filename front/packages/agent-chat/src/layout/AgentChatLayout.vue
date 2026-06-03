@@ -207,6 +207,7 @@ defineExpose({
         :is-connected="chatStore.isConnected"
         :is-loading="chatStore.isLoading"
         :connection-error="chatStore.connectionError"
+        :theme="theme"
         @send="sendMessage"
         @terminate="terminateConversation"
       />
