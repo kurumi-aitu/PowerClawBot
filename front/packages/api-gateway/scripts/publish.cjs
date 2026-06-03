@@ -197,17 +197,45 @@ async function main() {
     exec('npm run build');
     log.success('构建成功');
 
-    // 创建临时 .npmrc 文件
+    // 配置 registry 认证（写入用户主目录的 .npmrc）
     log.info('配置 registry...');
-    const npmrcContent = `registry=${REGISTRY_CONFIG.registry}
-always-auth=true
-//npm.cnb.cool/brain-cook/api-gateway/-/packages/:_authToken=${REGISTRY_CONFIG.authToken}
-git-checks=false`;
-    fs.writeFileSync(path.join(PACKAGE_DIR, '.npmrc'), npmrcContent);
+    const os = require('os');
+    const userNpmrcPath = path.join(os.homedir(), '.npmrc');
+    let npmrcContent = '';
+
+    // 读取现有的 .npmrc 内容
+    if (fs.existsSync(userNpmrcPath)) {
+      npmrcContent = fs.readFileSync(userNpmrcPath, 'utf-8');
+    }
+
+    // 添加或更新 registry 配置
+    const registryLine = `registry=${REGISTRY_CONFIG.registry}`;
+    const authTokenLine = `//npm.cnb.cool/brain-cook/api-gateway/-/packages/:_authToken=${REGISTRY_CONFIG.authToken}`;
+    const alwaysAuthLine = 'always-auth=true';
+
+    // 更新配置
+    if (npmrcContent.includes('registry=')) {
+      npmrcContent = npmrcContent.replace(/registry=.*/, registryLine);
+    } else {
+      npmrcContent = registryLine + '\n' + npmrcContent;
+    }
+
+    if (npmrcContent.includes('//npm.cnb.cool/brain-cook/api-gateway/-/packages/:_authToken=')) {
+      npmrcContent = npmrcContent.replace(/\/\/npm\.cnb\.cool\/brain-cook\/api-gateway\/-\/packages\/:_authToken=.*/, authTokenLine);
+    } else {
+      npmrcContent = authTokenLine + '\n' + npmrcContent;
+    }
+
+    if (!npmrcContent.includes('always-auth=true')) {
+      npmrcContent = alwaysAuthLine + '\n' + npmrcContent;
+    }
+
+    fs.writeFileSync(userNpmrcPath, npmrcContent);
+    log.success('Registry 配置完成');
 
     // 发布到 registry（跳过 prepare 脚本）
     log.info('发布到 registry...');
-    exec(`npm publish --no-git-checks --ignore-scripts --registry=${REGISTRY_CONFIG.registry}`);
+    exec(`npm publish --ignore-scripts`);
     log.success('发布成功');
 
     console.log('\n========================================');
@@ -233,12 +261,6 @@ git-checks=false`;
 
     process.exit(1);
   } finally {
-    // 清理临时 .npmrc 文件
-    const npmrcPath = path.join(PACKAGE_DIR, '.npmrc');
-    if (fs.existsSync(npmrcPath)) {
-      fs.unlinkSync(npmrcPath);
-      log.info('已清理临时 .npmrc 文件');
-    }
     rl.close();
   }
 }
