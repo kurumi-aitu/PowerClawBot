@@ -306,7 +306,7 @@ defineExpose({
 
 <style scoped>
 .messages-area {
-  flex: 1;
+  height: 100%;
   overflow-y: auto;
   padding: 0 20px 20px;
   background-color: var(--el-fill-color-lighter);
