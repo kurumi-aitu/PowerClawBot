@@ -1,5 +1,5 @@
 <template>
-  <div :class="['input-area', theme === 'light' ? 'input-area--light' : '']">
+  <div :class="['input-area', theme === 'light' ? 'input-area--light' : 'input-area--dark']">
     <div v-if="connectionError" class="error-banner">
       <el-alert :title="connectionError" type="error" :closable="false" show-icon />
     </div>
@@ -609,10 +609,10 @@ const handleTerminate = () => {
 </script>
 
 <style scoped>
-/* ==================== CSS 变量（暗色主题 - 默认） ==================== */
-.input-area {
-  --ia-bg: var(--el-bg-color);
-  --ia-border: var(--el-border-color);
+/* ==================== 暗色主题 ==================== */
+.input-area.input-area--dark {
+  --ia-bg: #0E1117;
+  --ia-border: rgba(255, 255, 255, 0.1);
   --ia-text: #c9d1d9;
   --ia-text-secondary: #8b949e;
   --ia-panel-bg: #1a1a2e;
@@ -620,7 +620,7 @@ const handleTerminate = () => {
   --ia-panel-text: #e2e2f0;
   --ia-panel-text-secondary: #6b6b8a;
   --ia-panel-hover: rgba(99, 102, 241, 0.15);
-  --ia-input-bg: linear-gradient(135deg, var(--el-fill-color-lighter) 0%, var(--el-bg-color) 100%);
+  --ia-input-bg: linear-gradient(135deg, #1a1a2e 0%, #0E1117 100%);
 }
 
 /* ==================== 亮色主题 ==================== */
@@ -855,7 +855,7 @@ const handleTerminate = () => {
   flex-wrap: wrap;
   gap: 8px;
   padding: 12px;
-  background-color: var(--el-fill-color-lighter);
+  background-color: var(--ia-panel-bg);
   border-radius: 8px;
 }
 
@@ -867,7 +867,7 @@ const handleTerminate = () => {
 }
 
 .file-size {
-  color: var(--el-text-color-secondary);
+  color: var(--ia-text-secondary);
   font-size: 12px;
   margin-left: 4px;
 }
@@ -958,7 +958,7 @@ const handleTerminate = () => {
 
 .chat-input :deep(.el-textarea__inner) {
   border-radius: 16px;
-  border: 3px solid var(--el-border-color-darker);
+  border: 3px solid var(--ia-panel-border);
   padding: 16px 20px;
   background: var(--ia-input-bg);
   box-shadow:
@@ -968,6 +968,7 @@ const handleTerminate = () => {
   transition: all 0.3s ease;
   font-size: 15px;
   line-height: 1.6;
+  color: var(--ia-text);
 }
 
 .chat-input:hover :deep(.el-textarea__inner) {
@@ -989,7 +990,7 @@ const handleTerminate = () => {
 }
 
 .chat-input :deep(.el-textarea__inner::placeholder) {
-  color: var(--el-text-color-placeholder);
+  color: var(--ia-text-secondary);
   font-size: 14px;
 }
 
