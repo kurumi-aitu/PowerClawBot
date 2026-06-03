@@ -15,7 +15,7 @@
 | Element Plus | ^2.10.3 | UI 组件库 |
 | @lucide/vue | ^1.17.0 | 图标库 |
 | markdown-it | ^14.1.0 | Markdown 渲染 |
-| vue-i18n | ^10.0.7 | 国际化 |
+| axios | ^1.7.9 | HTTP 请求 |
 | @xyxandwxx/api-gateway | ^1.0.0 | 共享 API 类型和请求（peerDependencies） |
 | @xyxandwxx/transport | workspace:* | JSON-RPC WebSocket 传输层 |
 
@@ -26,24 +26,24 @@
 npm install @xyxandwxx/agent-chat
 
 # 安装 peerDependencies（如果尚未安装）
-npm install @xyxandwxx/api-gateway element-plus pinia vue vue-i18n
+npm install @xyxandwxx/api-gateway element-plus pinia vue
 ```
-
-**注意**: `@xyxandwxx/api-gateway` 是必需的 peerDependency，需要确保它已发布到同一个 registry 或者通过其他方式安装。
 
 ## 目录结构
 
 ```
 agent-chat/
 ├── src/
-│   ├── index.ts                 # 入口（导出组件、Store、类型）
-│   ├── config.ts                # 模块配置接口
+│   ├── index.ts                 # 入口（导出组件、布局、配置）
+│   ├── config.ts                # 模块配置接口 + axios 实例
 │   ├── components/
 │   │   ├── index.ts             # 组件导出
 │   │   ├── AgentAvatar.vue      # 智能体头像组件
 │   │   ├── InputArea.vue        # 消息输入区域组件
-│   │   ├── MessageBubble.vue    # 单条消息气泡组件（备用）
+│   │   ├── MessageBubble.vue    # 单条消息气泡组件
 │   │   └── MessageList.vue      # 消息列表主组件（Turn-based 时间线）
+│   ├── layout/
+│   │   └── AgentChatLayout.vue  # 完整聊天布局组件
 │   └── stores/
 │       ├── index.ts             # Store 导出
 │       ├── chat.ts              # 聊天状态管理（WebSocket + 消息 + 会话）
@@ -60,29 +60,14 @@ agent-chat/
 
 ```typescript
 // 组件
-export { AgentAvatar, InputArea, MessageList }
+export { AgentAvatar, InputArea, MessageBubble, MessageList }
 
-// Store
-export { useChatStore, useUserStore }
+// 布局组件
+export { AgentChatLayout }
 
-// 配置
-export {
-  initAgentChatConfig,
-  getAgentChatConfig,
-  getTokenStorageConfig,
-  getApiConfig,
-  getWebSocketConfig
-}
-export type {
-  AgentChatConfig,
-  TokenStorageConfig,
-  ApiConfig,
-  WebSocketConfig
-}
-
-// 类型（从 api-gateway 重导出）
-export type { Agent, HistoryMessage, SessionOverview, DocumentInfo, AgentGroup }
-export { MessageRole }
+// 全局配置
+export { initAgentChatConfig }
+export type { AgentChatConfig }
 ```
 
 ### 样式
@@ -136,7 +121,80 @@ initAgentChatConfig({
 | `tokenStorage.refreshTokenKey` | Refresh Token 的 localStorage key | `power_claw_refresh_token` |
 | `tokenStorage.userInfoKey` | 用户信息的 localStorage key | `power_claw_user_info` |
 
+**axios 实例：**
+
+配置初始化时会自动创建 axios 实例，包含：
+- **请求拦截器**：自动从 localStorage 获取 token 并填入 `Authorization` header
+- **响应拦截器**：对非 200 状态码进行 Element Plus 弹窗提示
+  - 401 → 登录已过期，请重新登录
+  - 403 → 没有权限访问该资源
+  - 404 → 请求的资源不存在
+  - 500 → 服务器内部错误
+  - 其他 → 显示具体错误信息
+
+---
+
 ## 组件详解
+
+### AgentChatLayout
+
+完整聊天布局组件，集成了消息列表、输入区域、智能体切换等功能。
+
+**Props:**
+
+| 属性 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `theme` | `'dark' \| 'light'` | `'dark'` | 主题模式 |
+| `showToolbar` | `boolean` | `true` | 是否显示顶部工具栏 |
+| `showAgentTabs` | `boolean` | `true` | 是否显示智能体 Tab |
+
+**Events:**
+
+| 事件 | 说明 |
+|------|------|
+| `login` | 登录事件 |
+| `logout` | 登出事件 |
+| `newSession` | 新建会话事件 |
+
+**Methods (via ref):**
+
+| 方法 | 参数 | 说明 |
+|------|------|------|
+| `newSession()` | - | 新建会话 |
+| `changeSession(sessionId)` | `sessionId: string` | 切换到指定会话 |
+
+**使用示例：**
+
+```vue
+<template>
+  <AgentChatLayout
+    ref="chatLayoutRef"
+    theme="dark"
+    :show-toolbar="true"
+    :show-agent-tabs="true"
+    @logout="router.push('/login')"
+  />
+</template>
+
+<script setup>
+import { ref } from 'vue';
+import { AgentChatLayout } from '@xyxandwxx/agent-chat';
+
+const chatLayoutRef = ref();
+
+// 新建会话
+const handleNew = () => {
+  chatLayoutRef.value?.newSession();
+};
+
+// 切换会话
+const handleChange = (sessionId) => {
+  chatLayoutRef.value?.changeSession(sessionId);
+};
+</script>
+```
+
+---
 
 ### MessageList
 
@@ -254,6 +312,21 @@ interface InternalStep {
 
 ---
 
+### MessageBubble
+
+单条消息气泡组件（备用组件，MessageList 内部使用自己的渲染逻辑）。
+
+**Props:**
+
+| 属性 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `message` | `HistoryMessage` | - | 消息对象 |
+| `showToolCalls` | `boolean` | - | 是否展示工具调用 |
+| `selected` | `boolean` | `false` | 是否选中 |
+| `senderName` | `string` | - | 发送者名称 |
+
+---
+
 ## 状态管理
 
 ### useChatStore
@@ -273,7 +346,6 @@ interface InternalStep {
 | `authErrorCode` | `AuthErrorCode \| null` | 认证错误码 |
 | `agents` | `Agent[]` | 当前会话的智能体列表 |
 | `agentTokens` | `Record<string, number>` | 每个智能体的 token 数量 |
-| `sessionOverview` | `SessionOverview \| null` | 会话概览数据 |
 | `showToolCallLog` | `boolean` | 是否展示工具调用日志 |
 | `hasMoreMessages` | `Record<string, boolean>` | 是否有更多消息 |
 | `isLoadingMore` | `boolean` | 是否加载更多中 |
@@ -285,8 +357,8 @@ interface InternalStep {
 | `connect(accessToken?)` | 连接 WebSocket 并认证 |
 | `disconnect()` | 断开连接 |
 | `sendMessage(content, documents?, targetAgent?, knowledgeIds?)` | 发送消息 |
-| `newSession()` | 新建会话（供外部调用） |
-| `changeSession(sessionId)` | 切换会话历史（供外部调用） |
+| `newSession()` | 新建会话 |
+| `changeSession(sessionId)` | 切换会话历史 |
 | `terminateSession()` | 终止当前会话 |
 | `loadMoreMessages(agent?)` | 加载更多历史消息 |
 
@@ -346,7 +418,7 @@ interface InternalStep {
 | `refresh()` | 刷新访问令牌 |
 | `fetchCurrentUser()` | 获取当前用户信息 |
 
-**持久化:** Token 和用户信息存储在 `localStorage`，Key 可通过 `initAgentChatConfig` 配置，默认为 `power_claw_access_token` / `power_claw_refresh_token` / `power_claw_user_info`。
+**持久化:** Token 和用户信息存储在 `localStorage`，Key 可通过 `initAgentChatConfig` 配置。
 
 ---
 
@@ -399,8 +471,7 @@ cd front/packages/agent-chat && pnpm build
 pnpm dev
 
 # 发布组件（需要设置 CNB_TOKEN 环境变量）
-pnpm publish
-```
+pnpm pub
 ```
 
 ## 构建产物

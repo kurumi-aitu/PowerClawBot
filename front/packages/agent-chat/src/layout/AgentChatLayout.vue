@@ -11,19 +11,10 @@ import type { RunAgentInfo } from '@xyxandwxx/api-gateway';
 import { RunAgentType } from '@xyxandwxx/api-gateway';
 
 // Props
-interface Props {
-  /** 主题：dark（默认）/ light */
-  theme?: 'dark' | 'light';
-  /** 是否显示工具栏 */
-  showToolbar?: boolean;
-  /** 是否显示智能体 Tab */
-  showAgentTabs?: boolean;
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  theme: 'dark',
-  showToolbar: true,
-  showAgentTabs: true
+const props = defineProps({
+  theme: { type: String as () => 'dark' | 'light', default: 'dark' },
+  showToolbar: { type: Boolean, default: true },
+  showAgentTabs: { type: Boolean, default: true }
 });
 
 // Emits
