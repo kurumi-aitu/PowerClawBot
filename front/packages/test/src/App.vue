@@ -1,22 +1,6 @@
 <script setup lang="ts">
-import { watch, onMounted } from 'vue';
-import { useChatStore, useUserStore } from '@xyxandwxx/agent-chat';
-
-const chatStore = useChatStore();
-const userStore = useUserStore();
-
-// 监听登录状态，登录后连接 WebSocket，登出后断开
-watch(() => userStore.isLoggedIn, (loggedIn) => {
-  if (loggedIn) {
-    chatStore.connect(userStore.accessToken || undefined);
-  } else {
-    chatStore.disconnect();
-  }
-}, { immediate: true });
-
-onMounted(() => {
-  userStore.initFromStorage();
-});
+// AgentChatLayout 内部已处理 WebSocket 连接和用户状态管理
+// 无需在此处手动处理
 </script>
 
 <template>

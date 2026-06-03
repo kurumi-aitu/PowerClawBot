@@ -3,6 +3,7 @@
  * 允许外部组件传入 API、WebSocket、Token 存储等配置
  */
 
+import { setApiInstance } from '@xyxandwxx/api-gateway';
 import axios, { type AxiosInstance } from 'axios';
 import { ElMessage } from 'element-plus';
 
@@ -166,6 +167,7 @@ export function initAgentChatConfig(config: Partial<AgentChatConfig>): void {
 
   // 重新创建 axios 实例以应用新配置
   apiInstance = createApiInstance();
+  setApiInstance(apiInstance);
 }
 
 /**
