@@ -1,0 +1,366 @@
+# Agent Chat 模块文档
+
+## 模块概述
+
+`@xyxandwxx/agent-chat` 是基于 Vue 3 的聊天 UI 组件库，提供多智能体对话界面。支持 WebSocket 实时通信、流式消息展示、工具调用可视化、Turn-based 时间线布局、亮暗主题切换。作为可复用的组件库被上层应用引用，**完全依赖 `background/gateway` 作为后端服务**。
+
+## 技术栈
+
+| 技术 | 版本 | 用途 |
+|------|------|------|
+| Vue | ^3.5.30 | UI 框架（Composition API + `<script setup>`） |
+| TypeScript | ~5.9.3 | 类型安全 |
+| Vite | ^8.0.1 | 构建工具 |
+| Pinia | ^2.3.0 | 状态管理 |
+| Element Plus | ^2.10.3 | UI 组件库 |
+| @lucide/vue | ^1.17.0 | 图标库 |
+| markdown-it | ^14.1.0 | Markdown 渲染 |
+| vue-i18n | ^10.0.7 | 国际化 |
+| @xyxandwxx/api-gateway | workspace:* | 共享 API 类型和请求 |
+| @xyxandwxx/transport | workspace:* | JSON-RPC WebSocket 传输层 |
+
+## 目录结构
+
+```
+agent-chat/
+├── src/
+│   ├── index.ts                 # 入口（导出组件、Store、类型）
+│   ├── components/
+│   │   ├── index.ts             # 组件导出
+│   │   ├── AgentAvatar.vue      # 智能体头像组件
+│   │   ├── InputArea.vue        # 消息输入区域组件
+│   │   ├── MessageBubble.vue    # 单条消息气泡组件（备用）
+│   │   └── MessageList.vue      # 消息列表主组件（Turn-based 时间线）
+│   └── stores/
+│       ├── index.ts             # Store 导出
+│       ├── chat.ts              # 聊天状态管理（WebSocket + 消息 + 会话）
+│       └── user.ts              # 用户状态管理（认证 + Token）
+├── package.json
+├── tsconfig.json
+├── vite.config.ts
+└── dist/                        # 构建产物
+```
+
+## 导出接口
+
+### 入口 `@xyxandwxx/agent-chat`
+
+```typescript
+// 组件
+export { AgentAvatar, InputArea, MessageBubble, MessageList }
+
+// Store
+export { useChatStore, useUserStore }
+export type { AuthErrorCode, AuthResult }
+
+// 类型（从 api-gateway 重导出）
+export type { Agent, HistoryMessage, SessionOverview, DocumentInfo, UserMessage, RunAgentInfo, AgentGroup }
+export { MessageRole, RunAgentType }
+```
+
+### 样式
+
+```typescript
+import '@xyxandwxx/agent-chat/style.css'
+```
+
+## 组件详解
+
+### MessageList
+
+消息列表主组件，采用 Turn-based 时间线布局。
+
+**Props:**
+
+| 属性 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `messages` | `Record<string, HistoryMessage[]>` | - | 按智能体分组的消息记录 |
+| `currentAgent` | `string` | - | 当前选中的智能体名称 |
+| `isGroupChat` | `boolean` | - | 是否为群聊模式 |
+| `showToolCallLog` | `boolean` | - | 是否展示工具调用日志 |
+| `isLoading` | `boolean` | - | 是否正在等待 AI 回复 |
+| `entryAgent` | `string?` | - | 入口智能体名称 |
+| `groups` | `AgentGroup[]?` | - | 智能体分组列表 |
+| `theme` | `'dark' \| 'light'` | `'dark'` | 主题模式 |
+
+**Slots:**
+
+| 插槽 | 说明 |
+|------|------|
+| `sticky-header` | 吸顶头部区域（如 AgentTabs） |
+
+**Methods (via ref):**
+
+| 方法 | 说明 |
+|------|------|
+| `scrollToBottom()` | 滚动到底部 |
+
+**核心架构 — Turn-based 时间线:**
+
+消息通过 `turns` 计算属性聚合为对话回合：
+
+```typescript
+interface Turn {
+  userMsg: HistoryMessage | null;  // 用户消息
+  steps: InternalStep[];           // 所有步骤（按时间顺序）
+}
+
+interface InternalStep {
+  type: 'ask' | 'reason' | 'tool' | 'step' | 'content';
+  msg: HistoryMessage;
+  tool?: ToolCall;
+}
+```
+
+- **用户消息**: 右对齐气泡，时间显示在气泡内部右上角
+- **AI 消息**: 左对齐，Header（头像 + 智能体名称 + 时间）+ 时间线内容
+- **时间线步骤类型**:
+  - `ask` — 智能体调度（简略显示）
+  - `reason` — 智能体思考（可折叠卡片，BrainCircuit 图标）
+  - `tool` — 工具调用（根据 toolName 分为 4 类卡片）
+  - `content` — 正文内容（Markdown 渲染）
+  - `step` — 其他内部步骤（ToolResult, Command 等）
+
+**工具卡片分类:**
+
+| 类型 | 触发条件 | 图标 | 颜色 |
+|------|----------|------|------|
+| 智能体思考 | `type === 'reason'` | BrainCircuit | emerald |
+| 智能体调度 | `toolName === 'runAgent'` | Cpu | purple |
+| 加载技能 | `toolName === 'loadSkill'` | BookOpen | amber |
+| 工具调用 | 其他工具 | Wrench | yellow |
+
+**主题切换:**
+
+通过 CSS 变量实现，容器上设置 `--ml-*` 变量，`.msglist-theme-light` 类覆盖为亮色值。
+
+**分页加载:**
+
+滚动到顶部 50px 内自动触发 `loadMoreMessages`，通过 `hasMoreMessages` 记录是否还有更多。
+
+---
+
+### AgentAvatar
+
+智能体头像组件。
+
+**Props:**
+
+| 属性 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `agentName` | `string` | - | 智能体名称（用于生成文字头像） |
+| `avatarSrc` | `string` | `''` | 头像图片 URL |
+| `size` | `'small' \| 'medium' \| 'large'` | `'medium'` | 尺寸 |
+| `isGroup` | `boolean` | `false` | 是否为群组（使用 amber 渐变样式） |
+
+---
+
+### InputArea
+
+消息输入区域组件，支持 @ 智能体选择、# 知识库引用、文件上传。
+
+**Props:**
+
+| 属性 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `isConnected` | `boolean` | - | WebSocket 是否已连接 |
+| `isLoading` | `boolean` | - | 是否正在等待 AI 回复 |
+| `connectionError` | `string \| null` | `null` | 连接错误信息 |
+
+**Events:**
+
+| 事件 | 参数 | 说明 |
+|------|------|------|
+| `send` | `(message, documents, mention?, knowledgeIds?)` | 发送消息 |
+| `terminate` | - | 终止当前会话 |
+
+**功能特性:**
+
+- **@ 智能体选择**: 输入 `@` 触发面板，支持键盘导航（上下箭头 + Enter/Tab）
+- **# 知识库引用**: 输入 `#` 触发知识库选择面板，支持多选
+- **文件上传**: 通过 Element Plus Upload 组件，最大 10MB，上传后附带 DocumentInfo
+- **智能体绑定**: 未 @ 指定时使用用户绑定的默认智能体
+
+---
+
+### MessageBubble
+
+单条消息气泡组件（备用/独立使用）。
+
+**Props:**
+
+| 属性 | 类型 | 说明 |
+|------|------|------|
+| `message` | `HistoryMessage` | 消息数据 |
+
+**Events:**
+
+| 事件 | 说明 |
+|------|------|
+| `select` | 点击气泡时触发 |
+
+---
+
+## 状态管理
+
+### useChatStore
+
+聊天核心状态管理，负责 WebSocket 连接、消息收发、会话管理。
+
+**State:**
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `messages` | `Record<string, HistoryMessage[]>` | 按智能体分组的消息 |
+| `isConnected` | `boolean` | WebSocket 连接状态 |
+| `currentAgent` | `string` | 当前智能体 |
+| `sessionId` | `string` | 当前会话 ID |
+| `isLoading` | `boolean` | 是否等待 AI 回复 |
+| `connectionError` | `string \| null` | 连接错误信息 |
+| `authErrorCode` | `AuthErrorCode \| null` | 认证错误码 |
+| `agents` | `Agent[]` | 当前会话的智能体列表 |
+| `agentTokens` | `Record<string, number>` | 每个智能体的 token 数量 |
+| `sessionOverview` | `SessionOverview \| null` | 会话概览数据 |
+| `showToolCallLog` | `boolean` | 是否展示工具调用日志 |
+| `hasMoreMessages` | `Record<string, boolean>` | 是否有更多消息 |
+| `isLoadingMore` | `boolean` | 是否加载更多中 |
+
+**Actions:**
+
+| 方法 | 说明 |
+|------|------|
+| `connect(accessToken?)` | 连接 WebSocket 并认证 |
+| `disconnect()` | 断开连接 |
+| `sendMessage(content, documents?, targetAgent?, knowledgeIds?)` | 发送消息 |
+| `clearMessages()` | 清空所有消息 |
+| `reloadHistory()` | 重新加载历史消息 |
+| `startNewSession()` | 开始新会话 |
+| `terminateSession()` | 终止当前会话 |
+| `fetchSessionOverview()` | 获取会话概览 |
+| `loadMoreMessages(agent?)` | 加载更多历史消息 |
+| `addAgent(agent)` | 添加智能体到列表 |
+| `setAgents(agents)` | 设置完整智能体列表 |
+| `getTransport()` | 获取 WebSocketTransport 实例 |
+
+**WebSocket 事件处理:**
+
+| 事件 | 说明 |
+|------|------|
+| `onWeb/assistantMessage` | 流式接收 AI 消息（带批处理优化，50ms 间隔或 10 字符刷新） |
+| `onWeb/done` | 所有 AI 回答完成 |
+| `onWeb/error` | 错误消息 |
+| `onWeb/agentDone` | 特定智能体回答完成 |
+| `onWeb/askAgentMessage` | 智能体间消息 |
+| `onWeb/askUserMessage` | 智能体询问用户 |
+| `onWeb/userAnswer` | 用户回答智能体 |
+| `onWeb/toolCallBefore` | 工具调用开始 |
+| `onWeb/toolCallSuccess` | 工具调用成功 |
+| `onWeb/toolCallFailed` | 工具调用失败 |
+| `onWeb/updateAgentTokens` | 智能体 token 数量更新 |
+
+**认证流程:**
+
+1. `connect()` → 建立 WebSocket 连接
+2. `authenticate(token)` → 调用 `messageChannel/handleAuth`
+3. 认证成功 → 获取 `sessionId` → `loadInitialHistory()` → `startChannel()`
+4. 认证失败 → 根据错误码（TOKEN_EXPIRED / TOKEN_INVALID / TOKEN_MISSING）处理
+
+---
+
+### useUserStore
+
+用户认证状态管理。
+
+**State:**
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `user` | `User \| null` | 当前用户信息 |
+| `accessToken` | `string \| null` | 访问令牌 |
+| `refreshToken` | `string \| null` | 刷新令牌 |
+
+**Computed:**
+
+| 属性 | 说明 |
+|------|------|
+| `isLoggedIn` | 是否已登录 |
+| `isAdmin` | 是否管理员 |
+| `isTenant` | 是否租户 |
+
+**Actions:**
+
+| 方法 | 说明 |
+|------|------|
+| `login(data)` | 用户登录 |
+| `tenantLogin(data)` | 租户登录 |
+| `register(data)` | 用户注册 |
+| `logout()` | 用户登出 |
+| `refresh()` | 刷新访问令牌 |
+| `fetchCurrentUser()` | 获取当前用户信息 |
+
+**持久化:** Token 和用户信息存储在 `localStorage`，Key 为 `power_claw_access_token` / `power_claw_refresh_token` / `power_claw_user_info`。
+
+---
+
+## 后端依赖（gateway）
+
+### REST API
+
+| 接口 | 用途 |
+|------|------|
+| `GET /api/messages/:sessionId` | 获取历史消息（分页） |
+| `GET /api/messages/:sessionId/overview` | 获取会话概览 |
+| `POST /api/upload` | 文件上传 |
+| `GET /api/agents` | 获取所有智能体 |
+| `GET /api/agent-groups` | 获取智能体组 |
+| `GET /api/knowledge/groups` | 获取知识库组列表 |
+| `GET /api/users/me` | 获取当前用户 |
+| `POST /api/users/login` | 用户登录 |
+| `POST /api/users/refresh` | 刷新 Token |
+
+### WebSocket（JSON-RPC 2.0）
+
+**连接地址**: `ws://host:port/ws?token=<accessToken>&sessionId=<sessionId>`
+
+**请求（前端→后端）:**
+
+| 方法 | 说明 |
+|------|------|
+| `messageChannel/handleAuth` | 认证 |
+| `messageChannel/startChannel` | 启动消息通道 |
+| `messageChannel/fromWebUserMessage` | 发送用户消息 |
+| `messageChannel/startNewSession` | 开始新会话 |
+| `onWeb/terminateSession` | 终止会话 |
+
+---
+
+## 共享包依赖
+
+从 `@xyxandwxx/api-gateway` 获取:
+
+- **类型**: `HistoryMessage`, `Agent`, `SessionOverview`, `MessageRole`, `RunAgentType`, `DocumentInfo`, `UserMessage`, `RunAgentInfo`, `AgentGroup`, `KnowledgeGroup`, `User`, `LoginRequest`, `RegisterRequest`, `TenantLoginRequest`
+- **API**: `messagesApi`, `usersApi`, `uploadApi`, `agentsApi`, `agentGroupsApi`, `knowledgeApi`
+- **配置**: `getWebSocketConfig`
+- **事件类型**: `AssistantMessageEventData`, `ErrorEventData`, `OnceDoneEventData`, `UserAnswerEventData`, `AskAgentMessageEventData`, `ToolCallBeforeEventData`, `ToolCallSuccessEventData`, `ToolCallFailedEventData`, `WorkflowActionRunAskUserMessage`, `UpdateAgentTokensEventData`
+
+从 `@xyxandwxx/transport` 获取:
+
+- `WebSocketTransport` — JSON-RPC WebSocket 传输层（内置自动重连）
+
+---
+
+## 开发命令
+
+```bash
+# 构建
+cd front/packages/agent-chat && pnpm build
+
+# 开发模式（监听文件变化自动构建）
+pnpm dev
+```
+
+## 构建产物
+
+- `dist/index.js` — 组件逻辑（~59 kB gzip ~17 kB）
+- `dist/index.css` — 样式（~25 kB gzip ~5 kB）
+- `dist/index.d.ts` — TypeScript 类型声明

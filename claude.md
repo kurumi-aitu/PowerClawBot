@@ -58,6 +58,14 @@ power-claw-bot/
 │   │   │   │   └── api/      # API 调用层
 │   │   │   └── package.json
 │   │   │
+│   │   ├── agent-chat/        # Agent Chat UI 组件库（Vue 3 聊天组件）
+│   │   │   ├── AGENTS.md     # 模块详细文档
+│   │   │   ├── src/
+│   │   │   │   ├── index.ts          # 入口（导出组件、Store、类型）
+│   │   │   │   ├── components/       # 组件（MessageList, InputArea, AgentAvatar, MessageBubble）
+│   │   │   │   └── stores/           # Pinia 状态管理（chat, user）
+│   │   │   └── package.json
+│   │   │
 │   │   └── vibe-coding/      # Vibe Coding 模块（AI 编程助手前端）
 │   │       ├── AGENTS.md     # 模块详细文档
 │   │       ├── src/
@@ -400,3 +408,57 @@ pnpm build
 
 - **已实现**: WebSocket 实时通信、多智能体消息展示、工具调用可视化、会话管理、消息分页、Monaco 编辑器、版本快照、JWT 认证
 - **Mock/待实现**: 预览区使用 MockPreview（静态 Todo 应用）、文件上传（UI 已有）、代码实际执行/热预览
+
+---
+
+## Agent Chat 模块
+
+> 详细文档见 `front/packages/agent-chat/AGENTS.md`
+
+### 模块概述
+
+`@xyxandwxx/agent-chat` 是基于 Vue 3 的聊天 UI 组件库，提供多智能体对话界面。支持 WebSocket 实时通信、流式消息展示、工具调用可视化、Turn-based 时间线布局、亮暗主题切换。作为可复用的组件库被上层应用引用。**完全依赖 `background/gateway` 作为后端服务**。
+
+### 技术栈
+
+| 技术 | 版本 | 用途 |
+|------|------|------|
+| Vue | ^3.5.30 | UI 框架（Composition API） |
+| TypeScript | ~5.9.3 | 类型安全 |
+| Vite | ^8.0.1 | 构建工具 |
+| Pinia | ^2.3.0 | 状态管理 |
+| Element Plus | ^2.10.3 | UI 组件库 |
+| @lucide/vue | ^1.17.0 | 图标库 |
+| markdown-it | ^14.1.0 | Markdown 渲染 |
+| @xyxandwxx/api-gateway | workspace:* | 共享 API 层 |
+| @xyxandwxx/transport | workspace:* | WebSocket 传输层 |
+
+### 架构
+
+```
+组件层
+├── MessageList（主组件）── Turn-based 时间线 + 工具卡片 + 主题切换
+├── InputArea（输入区）── @ 智能体选择 + # 知识库引用 + 文件上传
+├── AgentAvatar（头像）── 文字/图片头像 + 群组样式
+└── MessageBubble（备用）── 单条气泡
+
+状态层
+├── useChatStore ── WebSocket 连接 + 消息管理 + 会话生命周期
+└── useUserStore ── JWT 认证 + Token 持久化
+```
+
+### 导出
+
+- **组件**: `MessageList`, `InputArea`, `AgentAvatar`, `MessageBubble`
+- **Store**: `useChatStore`, `useUserStore`
+- **类型**: `Agent`, `HistoryMessage`, `SessionOverview`, `MessageRole`, `DocumentInfo` 等
+
+### 开发命令
+
+```bash
+# 构建
+cd front/packages/agent-chat && pnpm build
+
+# 开发模式（监听文件变化）
+pnpm dev
+```
