@@ -34,7 +34,7 @@
         </div>
 
         <!-- ====== AI 消息（左侧） ====== -->
-        <div v-if="turn.internalSteps.length > 0 || turn.finalContent.length > 0" class="msglist-ai-block">
+        <div v-if="turn.steps.length > 0" class="msglist-ai-block">
           <!-- 上层：头像 + 智能体名称 + 时间 -->
           <div class="msglist-header-row msglist-header-row--ai">
             <div class="msglist-header-left">
@@ -50,9 +50,9 @@
           <!-- 下层：时间线内容 -->
           <div class="msglist-body-row msglist-body-row--ai">
             <div class="msglist-timeline">
-              <!-- 内部步骤（按时间顺序穿插显示） -->
-              <div v-for="(step, i) in turn.internalSteps" :key="`step-${i}`" class="msglist-step">
-                <div class="msglist-step-dot" />
+              <!-- 所有步骤按时间顺序穿插显示 -->
+              <div v-for="(step, i) in turn.steps" :key="`step-${i}`" class="msglist-step">
+                <div :class="step.type === 'content' ? 'msglist-final-dot' : 'msglist-step-dot'" />
 
                 <!-- AskAgent：智能体调度（简略） -->
                 <template v-if="step.type === 'ask'">
@@ -138,6 +138,31 @@
                   </details>
                 </template>
 
+                <!-- 正文内容（按时间顺序穿插） -->
+                <template v-else-if="step.type === 'content'">
+                  <div class="msglist-final-body">
+                    <div :class="['msglist-final-text', { 'msglist-final-error': isErrorMsg(step.msg) }]">
+                      <template v-if="isErrorMsg(step.msg)">
+                        <div class="msglist-error-inline">
+                          <AlertCircle :size="14" />
+                          <span>{{ step.msg.content }}</span>
+                        </div>
+                      </template>
+                      <template v-else>
+                        <div v-html="renderMarkdown(step.msg.content || '')"></div>
+                      </template>
+                      <span v-if="step.msg.isStreaming" class="msglist-cursor" />
+                    </div>
+                    <div v-if="!isErrorMsg(step.msg)" class="msglist-final-actions">
+                      <span class="msglist-final-time">{{ formatTime(step.msg.timestamp) }}</span>
+                      <button class="msglist-copy-btn" @click="handleCopy(step.msg.content || '')">
+                        <Copy :size="10" class="mr-1" />
+                        <span>{{ copiedId === step.msg.id ? '已复制' : '复制' }}</span>
+                      </button>
+                    </div>
+                  </div>
+                </template>
+
                 <!-- 其他内部步骤（ToolResult, Command 等，简略显示） -->
                 <template v-else>
                   <div class="msglist-step-simple">
@@ -147,38 +172,8 @@
                 </template>
               </div>
 
-              <!-- 最终回复 -->
-              <div v-for="(item, i) in turn.finalContent" :key="`final-${i}`" class="msglist-final">
-                <div class="msglist-final-dot" />
-                <div class="msglist-final-body">
-                  <div :class="['msglist-final-text', { 'msglist-final-error': isErrorMsg(item.msg) }]">
-                    <!-- 错误消息图标 -->
-                    <template v-if="isErrorMsg(item.msg)">
-                      <div class="msglist-error-inline">
-                        <AlertCircle :size="14" />
-                        <span>{{ item.msg.content }}</span>
-                      </div>
-                    </template>
-                    <template v-else>
-                      <div v-html="renderMarkdown(item.msg.content || '')"></div>
-                    </template>
-                    <!-- 流式输出光标 -->
-                    <span v-if="item.msg.isStreaming" class="msglist-cursor" />
-                  </div>
-
-                  <!-- AI 消息底部操作栏 -->
-                  <div v-if="!isErrorMsg(item.msg)" class="msglist-final-actions">
-                    <span class="msglist-final-time">{{ formatTime(item.msg.timestamp) }}</span>
-                    <button class="msglist-copy-btn" @click="handleCopy(item.msg.content || '')">
-                      <Copy :size="10" class="mr-1" />
-                      <span>{{ copiedId === item.msg.id ? '已复制' : '复制' }}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 加载中占位（最后一个 Turn 且无内容时） -->
-              <div v-if="tIdx === turns.length - 1 && isLoading && turn.finalContent.length === 0 && turn.internalSteps.length === 0" class="msglist-loading-step">
+              <!-- 加载中占位（最后一个 Turn 且无步骤时） -->
+              <div v-if="tIdx === turns.length - 1 && isLoading && turn.steps.length === 0" class="msglist-loading-step">
                 <div class="msglist-step-dot-sm" />
                 <div class="msglist-loading-dots">
                   <span class="msglist-dot msglist-dot-1" />
@@ -247,7 +242,7 @@ interface ToolCall {
 
 /** 内部步骤 */
 interface InternalStep {
-  type: 'ask' | 'reason' | 'tool' | 'step';
+  type: 'ask' | 'reason' | 'tool' | 'step' | 'content';
   msg: HistoryMessage;
   tool?: ToolCall;
 }
@@ -255,8 +250,7 @@ interface InternalStep {
 /** 对话回合 */
 interface Turn {
   userMsg: HistoryMessage | null;
-  internalSteps: InternalStep[];
-  finalContent: Array<{ type: 'content'; msg: HistoryMessage }>;
+  steps: InternalStep[];
 }
 
 // ==================== 工具状态图标组件 ====================
@@ -414,7 +408,7 @@ const isUserLike = (msg: HistoryMessage): boolean => {
   return msg.role === MessageRole.User || msg.role === MessageRole.AskUser;
 };
 
-/** 将扁平消息列表聚合为对话回合 */
+/** 将扁平消息列表聚合为对话回合（所有步骤按时间顺序排列） */
 const turns = computed(() => {
   const result: Turn[] = [];
   let current: Turn | null = null;
@@ -422,29 +416,29 @@ const turns = computed(() => {
   for (const msg of sortedMessages.value) {
     if (isUserLike(msg)) {
       if (current) result.push(current);
-      current = { userMsg: msg, internalSteps: [], finalContent: [] };
+      current = { userMsg: msg, steps: [] };
     } else {
-      if (!current) current = { userMsg: null, internalSteps: [], finalContent: [] };
+      if (!current) current = { userMsg: null, steps: [] };
 
       if (msg.role === MessageRole.AskAgent) {
-        current.internalSteps.push({ type: 'ask', msg });
+        current.steps.push({ type: 'ask', msg });
       } else if (msg.role === MessageRole.Assistant) {
         if ((msg as any).reasonContent) {
-          current.internalSteps.push({ type: 'reason', msg });
+          current.steps.push({ type: 'reason', msg });
         }
         if (msg.toolCalls && msg.toolCalls.length > 0) {
           for (const tool of msg.toolCalls) {
-            current.internalSteps.push({ type: 'tool', msg, tool });
+            current.steps.push({ type: 'tool', msg, tool });
           }
         }
         if (msg.content || msg.isStreaming) {
-          current.finalContent.push({ type: 'content', msg });
+          current.steps.push({ type: 'content', msg });
         }
       } else if (msg.role === MessageRole.Error) {
-        current.finalContent.push({ type: 'content', msg });
+        current.steps.push({ type: 'content', msg });
       } else {
         // ToolResult, Command, Option 等作为内部步骤
-        current.internalSteps.push({ type: 'step', msg });
+        current.steps.push({ type: 'step', msg });
       }
     }
   }
@@ -456,10 +450,11 @@ const turns = computed(() => {
 
 /** 获取 Turn 的主智能体名称 */
 const getMainAgentName = (turn: Turn): string => {
-  if (turn.finalContent.length > 0) {
-    return turn.finalContent[0].msg.agent || 'AI';
-  }
-  const stepAgent = turn.internalSteps.find(s => s.msg.agent && s.type !== 'ask');
+  // 优先从 content 步骤取
+  const contentStep = turn.steps.find(s => s.type === 'content');
+  if (contentStep) return contentStep.msg.agent || 'AI';
+  // 其次从非 ask 步骤取
+  const stepAgent = turn.steps.find(s => s.msg.agent && s.type !== 'ask');
   return stepAgent?.msg.agent || 'AI';
 };
 
@@ -513,15 +508,10 @@ const parseToolArg = (tool: ToolCall, key: string): string => {
   }
 };
 
-/** 获取 Turn 的时间戳（取最后一条消息的时间） */
+/** 获取 Turn 的时间戳（取最后一步的时间） */
 const getTurnTime = (turn: Turn): string => {
-  // 优先取最终回复的时间
-  if (turn.finalContent.length > 0) {
-    return formatTime(turn.finalContent[turn.finalContent.length - 1].msg.timestamp);
-  }
-  // 其次取最后一步的时间
-  if (turn.internalSteps.length > 0) {
-    return formatTime(turn.internalSteps[turn.internalSteps.length - 1].msg.timestamp);
+  if (turn.steps.length > 0) {
+    return formatTime(turn.steps[turn.steps.length - 1].msg.timestamp);
   }
   return '';
 };
@@ -544,7 +534,9 @@ const getAgentAvatarSrc = (agentName: string): string => {
 const handleCopy = async (content: string) => {
   try {
     await navigator.clipboard.writeText(content);
-    const item = turns.value.flatMap(t => t.finalContent).find(c => c.msg.content === content);
+    const item = turns.value
+      .flatMap(t => t.steps)
+      .find(s => s.type === 'content' && s.msg.content === content);
     if (item) {
       copiedId.value = item.msg.id;
       setTimeout(() => { copiedId.value = null; }, 2000);
