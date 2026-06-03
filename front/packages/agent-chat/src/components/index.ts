@@ -1,5 +1,5 @@
 // 聊天组件导出
-export { default as AgentAvatar } from './AgentAvatar.vue';
-export { default as InputArea } from './InputArea.vue';
-export { default as MessageBubble } from './MessageBubble.vue';
-export { default as MessageList } from './MessageList.vue';
+export { default as AgentAvatar } from './avatars/AgentAvatar.vue';
+export { default as InputArea } from './inputs/InputArea.vue';
+export { default as MessageBubble } from './messages/timeline/MessageBubble.vue';
+export { default as MessageList } from './messages/timeline/MessageList.vue';

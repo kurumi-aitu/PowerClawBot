@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import MessageList from '../components/MessageList.vue';
-import InputArea from '../components/InputArea.vue';
-import AgentAvatar from '../components/AgentAvatar.vue';
+import MessageList from '../components/messages/timeline/MessageList.vue';
+import InputArea from '../components/inputs/InputArea.vue';
+import AgentAvatar from '../components/avatars/AgentAvatar.vue';
 import { useChatStore } from '../stores/chat.js';
 import { useUserStore } from '../stores/user.js';
 import type { DocumentInfo } from '@xyxandwxx/api-gateway';

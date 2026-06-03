@@ -222,11 +222,11 @@ import {
   Cpu, FileText, Loader2, Wrench, XCircle,
   BookOpen, ArrowRight, AlertCircle
 } from '@lucide/vue';
-import { useChatStore } from '../stores/chat.js';
+import { useChatStore } from '../../../stores/chat.js';
 import { MessageRole } from '@xyxandwxx/api-gateway/enums';
 import type { HistoryMessage } from '@xyxandwxx/api-gateway';
 import type { AgentGroup } from '@xyxandwxx/api-gateway';
-import AgentAvatar from './AgentAvatar.vue';
+import AgentAvatar from '../../avatars/AgentAvatar.vue';
 
 // ==================== 类型定义 ====================
 

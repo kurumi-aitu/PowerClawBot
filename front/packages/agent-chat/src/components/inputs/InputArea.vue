@@ -185,7 +185,7 @@ import {
 import { ElMessage, type UploadFile, type InputInstance } from 'element-plus';
 import { uploadApi, agentsApi, agentGroupsApi, knowledgeApi } from '@xyxandwxx/api-gateway/api';
 import { type KnowledgeGroup } from '@xyxandwxx/api-gateway';
-import { useUserStore } from '../stores/user.js';
+import { useUserStore } from '../../stores/user.js';
 import type { DocumentInfo } from '@xyxandwxx/api-gateway';
 import type { IAgent, AgentGroup } from '@xyxandwxx/api-gateway';
 
