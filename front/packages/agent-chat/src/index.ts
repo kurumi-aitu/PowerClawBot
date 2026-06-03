@@ -5,6 +5,9 @@ export { AgentAvatar } from './components/index.js';
 export { InputArea } from './components/index.js';
 export { MessageList } from './components/index.js';
 
+// 导出布局组件
+export { default as AgentChatLayout } from './layout/AgentChatLayout.vue';
+
 // 导出 Store
 export { useChatStore } from './stores/index.js';
 export { useUserStore } from './stores/index.js';
