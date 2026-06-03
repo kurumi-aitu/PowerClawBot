@@ -34,9 +34,13 @@
 
         <!-- ====== AI 消息（左侧） ====== -->
         <div v-if="turn.steps.length > 0" class="sml-ai-block">
-          <!-- 智能体名称 + 时间 -->
+          <!-- 头像 + 智能体名称 + 时间 -->
           <div class="sml-header-row sml-header-row--ai">
             <div class="sml-header-left">
+              <AgentAvatar
+                :agent-name="getMainAgentName(turn)"
+                size="small"
+              />
               <span class="sml-header-name">{{ getMainAgentName(turn) }}</span>
             </div>
             <span class="sml-header-time">{{ getTurnTime(turn) }}</span>
@@ -148,6 +152,7 @@ import { useChatStore } from '../../../stores/chat.js';
 import { MessageRole } from '@xyxandwxx/api-gateway/enums';
 import type { HistoryMessage } from '@xyxandwxx/api-gateway';
 import type { AgentGroup } from '@xyxandwxx/api-gateway';
+import AgentAvatar from '../../avatars/AgentAvatar.vue';
 
 // ==================== 类型定义 ====================
 
@@ -387,13 +392,18 @@ const getLastContentMsg = (turn: Turn): HistoryMessage | null => {
 
 // ==================== 活动日志 ====================
 
-/** 获取活动日志条目（排除 content 类型） */
+/** 活动日志最大条目数 */
+const ACTIVITY_MAX_ENTRIES = 3;
+
+/**
+ * 获取活动日志条目（保留最后 N 条，FIFO 队列）
+ * - ask/reason/tool/step 各算 1 条
+ * - content 按行拆分，每行算 1 条
+ */
 const getActivityEntries = (turn: Turn): ActivityEntry[] => {
   const entries: ActivityEntry[] = [];
 
   for (const step of turn.steps) {
-    if (step.type === 'content') continue;
-
     if (step.type === 'ask') {
       entries.push({
         text: `${(step.msg as any).fromAgent} → 唤起 ${(step.msg as any).toAgent || step.msg.agent}`,
@@ -428,6 +438,17 @@ const getActivityEntries = (turn: Turn): ActivityEntry[] => {
         iconClass: step.tool.toolName === 'runAgent' ? 'sml-icon-purple' : step.tool.toolName === 'loadSkill' ? 'sml-icon-amber' : 'sml-icon-yellow',
         status: step.tool.status
       });
+    } else if (step.type === 'content' && step.msg.content) {
+      // content 按行拆分，每行算 1 条
+      const lines = step.msg.content.split('\n').filter(line => line.trim() !== '');
+      for (const line of lines) {
+        entries.push({
+          text: line.length > 60 ? line.slice(0, 60) + '...' : line,
+          timestamp: step.msg.timestamp,
+          icon: FileText,
+          iconClass: 'sml-icon-dim'
+        });
+      }
     } else if (step.type === 'step') {
       let label = step.msg.agent || '处理中...';
       if (step.msg.role === MessageRole.ToolResult) label = '工具返回结果';
@@ -441,7 +462,8 @@ const getActivityEntries = (turn: Turn): ActivityEntry[] => {
     }
   }
 
-  return entries;
+  // FIFO：只保留最后 N 条
+  return entries.slice(-ACTIVITY_MAX_ENTRIES);
 };
 
 // ==================== 辅助方法 ====================
