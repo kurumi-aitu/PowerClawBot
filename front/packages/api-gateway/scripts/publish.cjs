@@ -22,7 +22,8 @@ const colors = {
 // CNB Registry 配置
 const REGISTRY_CONFIG = {
   registry: 'https://npm.cnb.cool/brain-cook/api-gateway/-/packages/',
-  authToken: '3lay1064hJeRsIiLMeMK4H4TJWB'
+  registrySuffix: 'npm.cnb.cool/brain-cook/api-gateway/-/packages/',
+  authToken: 'dho8BuQ7wg1Bhr176cAt07fvaeE'
 };
 
 // 包目录
@@ -197,46 +198,27 @@ async function main() {
     exec('npm run build');
     log.success('构建成功');
 
-    // 配置 registry 认证（写入用户主目录的 .npmrc）
+    // 创建临时 .npmrc 文件用于认证（只配置 authToken，registry 通过命令行参数指定）
     log.info('配置 registry...');
-    const os = require('os');
-    const userNpmrcPath = path.join(os.homedir(), '.npmrc');
-    let npmrcContent = '';
-
-    // 读取现有的 .npmrc 内容
-    if (fs.existsSync(userNpmrcPath)) {
-      npmrcContent = fs.readFileSync(userNpmrcPath, 'utf-8');
-    }
-
-    // 添加或更新 registry 配置
-    const registryLine = `registry=${REGISTRY_CONFIG.registry}`;
-    const authTokenLine = `//npm.cnb.cool/brain-cook/api-gateway/-/packages/:_authToken=${REGISTRY_CONFIG.authToken}`;
-    const alwaysAuthLine = 'always-auth=true';
-
-    // 更新配置
-    if (npmrcContent.includes('registry=')) {
-      npmrcContent = npmrcContent.replace(/registry=.*/, registryLine);
-    } else {
-      npmrcContent = registryLine + '\n' + npmrcContent;
-    }
-
-    if (npmrcContent.includes('//npm.cnb.cool/brain-cook/api-gateway/-/packages/:_authToken=')) {
-      npmrcContent = npmrcContent.replace(/\/\/npm\.cnb\.cool\/brain-cook\/api-gateway\/-\/packages\/:_authToken=.*/, authTokenLine);
-    } else {
-      npmrcContent = authTokenLine + '\n' + npmrcContent;
-    }
-
-    if (!npmrcContent.includes('always-auth=true')) {
-      npmrcContent = alwaysAuthLine + '\n' + npmrcContent;
-    }
-
-    fs.writeFileSync(userNpmrcPath, npmrcContent);
+    const npmrcPath = path.join(PACKAGE_DIR, '.npmrc');
+    const npmrcContent = `always-auth=true
+//${REGISTRY_CONFIG.registrySuffix}:_authToken=${REGISTRY_CONFIG.authToken}
+`;
+    fs.writeFileSync(npmrcPath, npmrcContent);
     log.success('Registry 配置完成');
 
-    // 发布到 registry（跳过 prepare 脚本，明确指定 registry）
-    log.info('发布到 registry...');
-    exec(`npm publish --ignore-scripts --registry=${REGISTRY_CONFIG.registry}`);
-    log.success('发布成功');
+    try {
+      // 发布到 registry（跳过 prepare 脚本，使用 --registry 指定目标仓库，--userconfig 指定认证配置）
+      log.info('发布到 registry...');
+      exec(`npm publish --ignore-scripts --registry=${REGISTRY_CONFIG.registry} --userconfig="${npmrcPath}"`);
+      log.success('发布成功');
+    } finally {
+      // 发布完成后删除临时 .npmrc 文件
+      if (fs.existsSync(npmrcPath)) {
+        fs.unlinkSync(npmrcPath);
+        log.info('已清理临时 .npmrc 文件');
+      }
+    }
 
     console.log('\n========================================');
     console.log('  发布成功!');

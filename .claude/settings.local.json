@@ -146,7 +146,8 @@
       "Bash(grep:*)",
       "Bash(python3 -c ':*)",
       "Bash(wslpath -w \"F:/workspace/nodejs/power-claw-bot/front/packages/vibe-coding/package.json\")",
-      "Bash(xxd \"F:/workspace/nodejs/power-claw-bot/front/packages/vibe-coding/package.json\")"
+      "Bash(xxd \"F:/workspace/nodejs/power-claw-bot/front/packages/vibe-coding/package.json\")",
+      "WebFetch(domain:docs.cnb.build)"
     ]
   }
 }

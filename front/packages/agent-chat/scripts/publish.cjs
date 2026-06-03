@@ -22,7 +22,7 @@ const colors = {
 // CNB Registry 配置
 const REGISTRY_CONFIG = {
   registry: 'https://npm.cnb.cool/brain-cook/agent-chat/-/packages/',
-  authToken: '3lay1064hJeRsIiLMeMK4H4TJWB'
+  authToken: '5GULGc39c73VO89vJRHb4p2yaXD'
 };
 
 // 包目录
