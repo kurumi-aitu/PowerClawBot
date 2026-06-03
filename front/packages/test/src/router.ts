@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { getTokenStorageConfig } from '@xyxandwxx/agent-chat';
 
 const router = createRouter({
   history: createWebHistory(),
@@ -19,7 +20,8 @@ const router = createRouter({
 
 // 路由守卫：未登录跳转到登录页
 router.beforeEach((to) => {
-  const token = localStorage.getItem('power_claw_access_token');
+  const { accessTokenKey } = getTokenStorageConfig();
+  const token = localStorage.getItem(accessTokenKey);
   if (to.meta.requiresAuth && !token) {
     return { name: 'Login' };
   }

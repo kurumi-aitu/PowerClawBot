@@ -7,15 +7,32 @@ import '@xyxandwxx/agent-chat/style.css';
 import * as ElementPlusIconsVue from '@element-plus/icons-vue';
 import axios from 'axios';
 import { setApiInstance } from '@xyxandwxx/api-gateway/client';
-import { setWebSocketConfig, setNotifyHandler } from '@xyxandwxx/api-gateway';
+import { setNotifyHandler } from '@xyxandwxx/api-gateway';
+import { initAgentChatConfig } from '@xyxandwxx/agent-chat';
 import { ElMessage } from 'element-plus';
 import App from './App.vue';
 import router from './router.js';
 import zhCN from './locales/zh-CN.js';
 
-// ===== API 初始化（必须在 Store 评估之前完成） =====
-const ACCESS_TOKEN_KEY = 'power_claw_access_token';
+// ===== 初始化 agent-chat 配置（必须在 Store 评估之前完成） =====
+initAgentChatConfig({
+  tokenStorage: {
+    accessTokenKey: 'power_claw_access_token',
+    refreshTokenKey: 'power_claw_refresh_token',
+    userInfoKey: 'power_claw_user_info'
+  },
+  api: {
+    baseUrl: import.meta.env.VITE_API_BASE_URL || '/api'
+  },
+  websocket: {
+    host: import.meta.env.VITE_WS_HOST || 'localhost',
+    port: parseInt(import.meta.env.VITE_WS_PORT || '3000'),
+    path: import.meta.env.VITE_WS_PATH || 'ws',
+    reconnectDelay: 5000
+  }
+});
 
+// ===== API 实例初始化 =====
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
   timeout: 30000,
@@ -23,7 +40,7 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem(ACCESS_TOKEN_KEY);
+  const token = localStorage.getItem('power_claw_access_token');
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -45,14 +62,6 @@ setNotifyHandler({
   error: (msg) => ElMessage.error(msg),
   warning: (msg) => ElMessage.warning(msg),
   info: (msg) => ElMessage.info(msg)
-});
-
-setWebSocketConfig({
-  host: import.meta.env.VITE_WS_HOST || 'localhost',
-  port: parseInt(import.meta.env.VITE_WS_PORT || '3000'),
-  path: import.meta.env.VITE_WS_PATH || 'ws',
-  reconnectDelay: 5000,
-  healthCheckInterval: 10000
 });
 // ===== API 初始化结束 =====
 

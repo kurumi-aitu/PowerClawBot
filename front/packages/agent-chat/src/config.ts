@@ -3,6 +3,9 @@
  * 允许外部组件传入 API、WebSocket、Token 存储等配置
  */
 
+import { setApiInstance } from "@xyxandwxx/api-gateway";
+import axios from 'axios';
+
 /** Token 存储配置 */
 export interface TokenStorageConfig {
   /** Access Token 的 localStorage key */
@@ -68,6 +71,7 @@ let globalConfig: AgentChatConfig = {
   websocket: DEFAULT_WEBSOCKET_CONFIG
 };
 
+
 /**
  * 初始化模块配置
  * 应在使用模块前调用，通常在应用入口处
@@ -90,6 +94,20 @@ export function initAgentChatConfig(config: Partial<AgentChatConfig>): void {
       ...config.websocket
     }
   };
+
+  const instance = axios.create({
+    baseURL: globalConfig.api.baseUrl,
+    timeout: 10000
+  });
+  instance.interceptors.response.use(
+    
+  );
+
+  instance.interceptors.request.use(
+    
+  );
+
+  setApiInstance(instance);
 }
 
 /**

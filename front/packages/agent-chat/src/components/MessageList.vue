@@ -6,7 +6,7 @@
     </div>
 
     <div v-if="turns.length === 0 && !isLoading" class="msglist-empty">
-      <el-empty :description="t('chat.empty_message')" />
+      <el-empty description="开始一段新的对话吧" />
     </div>
 
     <div class="msglist-turns">
@@ -216,7 +216,6 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, h, defineComponent, type PropType } from 'vue';
-import { useI18n } from 'vue-i18n';
 import MarkdownIt from 'markdown-it';
 import {
   User, BrainCircuit, Check, ChevronRight, Copy,
@@ -300,7 +299,6 @@ const props = withDefaults(defineProps<Props>(), {
   theme: 'dark'
 });
 
-const { t } = useI18n();
 const chatStore = useChatStore();
 const messagesContainer = ref<HTMLElement | null>(null);
 const copiedId = ref<string | null>(null);

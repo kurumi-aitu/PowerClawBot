@@ -120,6 +120,7 @@ export const useUserStore = defineStore('user', () => {
                 saveToStorage();
                 return response.data;
             }
+            console.error('Tenant login failed:', response);
             throw new Error(response.error || 'Tenant login failed');
         } finally {
             isLoading.value = false;

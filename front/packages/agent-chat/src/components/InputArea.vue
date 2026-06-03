@@ -61,13 +61,13 @@
     <!-- 知识库选择面板 -->
     <div v-show="showKnowledgePanel" ref="knowledgePanelRef" class="knowledge-panel">
       <div class="knowledge-panel__header">
-        <span>{{ t('knowledge.selectKnowledge') }}</span>
+        <span>选择知识库</span>
         <span v-if="selectedKnowledgeIds.length > 0" class="knowledge-panel__count">
-          {{ t('knowledge.selected', { count: selectedKnowledgeIds.length }) }}
+          已选择 {{ selectedKnowledgeIds.length }} 个知识库
         </span>
       </div>
       <div v-if="filteredKnowledgeGroups.length === 0" class="knowledge-panel__empty">
-        {{ t('knowledge.noKnowledgeAvailable') }}
+        暂无可用知识库
       </div>
       <div v-else class="knowledge-panel__list">
         <div
@@ -92,7 +92,7 @@
     <!-- Mention 面板 -->
     <div v-show="showMentionPanel" ref="mentionPanelRef" class="mention-panel">
       <div v-if="filteredItems.length === 0" class="mention-empty">
-        {{ t('common.search') }}...
+        搜索...
       </div>
       <div v-else class="mention-list">
         <div
@@ -143,7 +143,7 @@
       >
         <el-button class="upload-btn" :disabled="!isConnected || uploading">
           <el-icon><Paperclip /></el-icon>
-          <span>{{ t('chat.attach_file') }}</span>
+          <span>附件</span>
         </el-button>
       </el-upload>
 
@@ -156,7 +156,7 @@
         :loading="uploading"
       >
         <el-icon><Promotion /></el-icon>
-        <span>{{ uploading ? t('chat.uploading') : t('chat.send') }}</span>
+        <span>{{ uploading ? '上传中...' : '发送' }}</span>
       </el-button>
       <el-button
         v-else
@@ -165,7 +165,7 @@
         @click="handleTerminate"
       >
         <el-icon><CircleClose /></el-icon>
-        <span>{{ t('chat.terminate') }}</span>
+        <span>终止对话</span>
       </el-button>
     </div>
   </div>
@@ -173,7 +173,6 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
-import { useI18n } from 'vue-i18n';
 import {
   Promotion,
   CircleClose,
@@ -203,7 +202,6 @@ const emit = defineEmits<{
   terminate: [];
 }>();
 
-const { t } = useI18n();
 const userStore = useUserStore();
 const inputMessage = ref('');
 const uploadedFiles = ref<Array<{ name: string; size: number; file: File }>>([]);
@@ -217,9 +215,9 @@ const boundAgent = computed(() => userStore.user?.agent || null);
 // 输入框占位符提示
 const inputPlaceholder = computed(() => {
   if (boundAgent.value) {
-    return `${t('chat.input_placeholder')} (默认发送给: ${boundAgent.value})`;
+    return `输入消息... (默认发送给: ${boundAgent.value})`;
   }
-  return t('chat.input_placeholder') + ' (请使用 @ 指定智能体)';
+  return '输入消息... (请使用 @ 指定智能体)';
 });
 
 // Mention 相关状态
@@ -522,7 +520,7 @@ const formatFileSize = (bytes: number): string => {
  */
 const beforeUpload = (file: File): boolean => {
   if (file.size > MAX_FILE_SIZE) {
-    ElMessage.error(t('chat.file_size_exceeded', { name: file.name }));
+    ElMessage.error(`文件 ${file.name} 大小超过 10MB 限制`);
     return false;
   }
   return true;
@@ -536,7 +534,7 @@ const handleFileChange = (file: UploadFile) => {
 
   // 检查文件大小
   if (file.raw.size > MAX_FILE_SIZE) {
-    ElMessage.error(t('chat.file_size_exceeded', { name: file.name }));
+    ElMessage.error(`文件 ${file.name} 大小超过 10MB 限制`);
     return;
   }
 
@@ -584,13 +582,13 @@ const handleSend = async () => {
         // 直接使用返回的 DocumentInfo 数组
         documents = result.data;
       } else {
-        ElMessage.error(t('chat.upload_failed') + ': ' + (result.message || t('common.error')));
+        ElMessage.error('文件上传失败: ' + (result.message || '操作失败'));
         uploading.value = false;
         return;
       }
     } catch (error) {
       console.error('[InputArea] 文件上传失败:', error);
-      ElMessage.error(t('chat.upload_failed') + ': ' + (error instanceof Error ? error.message : String(error)));
+      ElMessage.error('文件上传失败: ' + (error instanceof Error ? error.message : String(error)));
       uploading.value = false;
       return;
     } finally {
