@@ -18,7 +18,7 @@
   "scripts": {
     "build": "vue-tsc -b && vite build",
     "dev": "vite build --watch",
-    "publish": "node scripts/publish.js"
+    "pub": "node scripts/publish.cjs"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",

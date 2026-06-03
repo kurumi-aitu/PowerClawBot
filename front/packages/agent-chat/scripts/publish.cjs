@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * API Gateway 组件发布脚本
+ * Agent Chat 组件发布脚本
  * 跨平台支持，自动递增版本号并发布到 CNB registry
  */
 
@@ -17,6 +17,12 @@ const colors = {
   yellow: '\x1b[33m',
   blue: '\x1b[34m',
   reset: '\x1b[0m'
+};
+
+// CNB Registry 配置
+const REGISTRY_CONFIG = {
+  registry: 'https://npm.cnb.cool/brain-cook/agent-chat/-/packages/',
+  authToken: '3vse1098fLfAfjF31hjqOYrledTA'
 };
 
 // 包目录
@@ -117,7 +123,7 @@ function hasUncommittedChanges() {
 // 主函数
 async function main() {
   console.log('\n========================================');
-  console.log('  API Gateway 组件发布脚本');
+  console.log('  Agent Chat 组件发布脚本');
   console.log('========================================\n');
 
   // 切换到包目录
@@ -191,9 +197,17 @@ async function main() {
     exec('npm run build');
     log.success('构建成功');
 
+    // 创建临时 .npmrc 文件
+    log.info('配置 registry...');
+    const npmrcContent = `registry=${REGISTRY_CONFIG.registry}
+always-auth=true
+//npm.cnb.cool/brain-cook/agent-chat/-/packages/:_authToken=${REGISTRY_CONFIG.authToken}
+git-checks=false`;
+    fs.writeFileSync(path.join(PACKAGE_DIR, '.npmrc'), npmrcContent);
+
     // 发布到 registry
     log.info('发布到 registry...');
-    exec('npm publish --no-git-checks');
+    exec(`npm publish --no-git-checks --registry=${REGISTRY_CONFIG.registry}`);
     log.success('发布成功');
 
     console.log('\n========================================');
@@ -205,7 +219,7 @@ async function main() {
     const commitAnswer = await ask('是否提交版本更新到 git? (y/N): ');
     if (commitAnswer.toLowerCase() === 'y') {
       exec('git add package.json');
-      exec(`git commit -m "chore: bump api-gateway version to ${newVersion}"`);
+      exec(`git commit -m "chore: bump version to ${newVersion}"`);
       log.success('版本更新已提交');
     }
 
@@ -219,6 +233,12 @@ async function main() {
 
     process.exit(1);
   } finally {
+    // 清理临时 .npmrc 文件
+    const npmrcPath = path.join(PACKAGE_DIR, '.npmrc');
+    if (fs.existsSync(npmrcPath)) {
+      fs.unlinkSync(npmrcPath);
+      log.info('已清理临时 .npmrc 文件');
+    }
     rl.close();
   }
 }
