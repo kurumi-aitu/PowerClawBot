@@ -1,7 +1,7 @@
 // Agent Chat UI 组件库入口
 
 // 导出组件
-export { AgentAvatar, InputArea, MessageBubble, MessageList } from './components/index.js';
+export { AgentAvatar, InputArea, MessageBubble, MessageList, SampleMessageList } from './components/index.js';
 
 // 导出布局组件
 export { default as AgentChatLayout } from './layout/AgentChatLayout.vue';
