@@ -205,9 +205,9 @@ always-auth=true
 git-checks=false`;
     fs.writeFileSync(path.join(PACKAGE_DIR, '.npmrc'), npmrcContent);
 
-    // 发布到 registry
+    // 发布到 registry（跳过 prepare 脚本）
     log.info('发布到 registry...');
-    exec(`npm publish --no-git-checks --registry=${REGISTRY_CONFIG.registry}`);
+    exec(`npm publish --no-git-checks --ignore-scripts --registry=${REGISTRY_CONFIG.registry}`);
     log.success('发布成功');
 
     console.log('\n========================================');
