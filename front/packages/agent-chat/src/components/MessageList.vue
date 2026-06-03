@@ -53,7 +53,7 @@
               <!-- 所有步骤按时间顺序穿插显示 -->
               <div v-for="(step, i) in turn.steps" :key="`step-${i}`" class="msglist-step">
                 <div :class="step.type === 'content' ? 'msglist-final-dot' : 'msglist-step-dot'" />
-
+                <div class="msglist-step-inner">
                 <!-- AskAgent：智能体调度（简略） -->
                 <template v-if="step.type === 'ask'">
                   <div class="msglist-step-simple">
@@ -154,7 +154,6 @@
                       <span v-if="step.msg.isStreaming" class="msglist-cursor" />
                     </div>
                     <div v-if="!isErrorMsg(step.msg)" class="msglist-final-actions">
-                      <span class="msglist-final-time">{{ formatTime(step.msg.timestamp) }}</span>
                       <button class="msglist-copy-btn" @click="handleCopy(step.msg.content || '')">
                         <Copy :size="10" class="mr-1" />
                         <span>{{ copiedId === step.msg.id ? '已复制' : '复制' }}</span>
@@ -170,6 +169,9 @@
                     <span class="msglist-step-mono">{{ getStepLabel(step) }}</span>
                   </div>
                 </template>
+                <!-- 步骤时间 -->
+                <span v-if="step.msg.timestamp" class="msglist-step-time">{{ formatTime(step.msg.timestamp) }}</span>
+                </div><!-- /.msglist-step-inner -->
               </div>
 
               <!-- 加载中占位（最后一个 Turn 且无步骤时） -->
@@ -489,7 +491,9 @@ const isErrorMsg = (msg: HistoryMessage): boolean => {
 /** 格式化时间 */
 const formatTime = (timestamp: number | string): string => {
   if (!timestamp) return '';
-  return new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const d = new Date(timestamp);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 };
 
 /** 渲染 Markdown */
@@ -773,6 +777,23 @@ defineExpose({
 .msglist-step {
   position: relative;
   margin-top: 4px;
+  display: flex;
+  align-items: flex-start;
+}
+
+.msglist-step-inner {
+  flex: 1;
+  min-width: 0;
+}
+
+.msglist-step-time {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: #484f58;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  padding-left: 12px;
+  white-space: nowrap;
+  margin-top: 2px;
 }
 
 /* 大圆点（主智能体步骤） */
@@ -1061,12 +1082,6 @@ details.msglist-tool-card[open] .msglist-chevron {
 
 .msglist-ai-block:hover .msglist-final-actions {
   opacity: 1;
-}
-
-.msglist-final-time {
-  font-size: 10px;
-  color: #484f58;
-  font-family: 'SF Mono', 'Fira Code', monospace;
 }
 
 .msglist-copy-btn {
