@@ -3,7 +3,6 @@ import { computed, ref, watch, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import MessageList from '../components/messages/timeline/MessageList.vue';
 import InputArea from '../components/inputs/InputArea.vue';
-import AgentAvatar from '../components/avatars/AgentAvatar.vue';
 import { useChatStore } from '../stores/chat.js';
 import { useUserStore } from '../stores/user.js';
 import type { DocumentInfo } from '@xyxandwxx/api-gateway';
@@ -13,8 +12,7 @@ import { RunAgentType } from '@xyxandwxx/api-gateway';
 // Props
 const props = defineProps({
   theme: { type: String as () => 'dark' | 'light', default: 'dark' },
-  showToolbar: { type: Boolean, default: true },
-  showAgentTabs: { type: Boolean, default: true }
+  showToolbar: { type: Boolean, default: true }
 });
 
 // Emits
@@ -168,25 +166,6 @@ defineExpose({
       </div>
     </div>
 
-    <!-- 智能体 Tab 切换 -->
-    <div v-if="showAgentTabs && chatStore.agents.length > 0" class="layout-agent-tabs">
-      <div
-        :class="['agent-tab', { 'agent-tab--active': selectedAgent === 'group-chat' }]"
-        @click="selectedAgent = 'group-chat'"
-      >
-        <span>群聊</span>
-      </div>
-      <div
-        v-for="agent in chatStore.agents"
-        :key="agent.name"
-        :class="['agent-tab', { 'agent-tab--active': selectedAgent === agent.name }]"
-        @click="selectedAgent = agent.name"
-      >
-        <AgentAvatar :agent-name="agent.name" size="small" />
-        <span>{{ agent.name }}</span>
-      </div>
-    </div>
-
     <!-- 消息列表 -->
     <div class="layout-messages">
       <MessageList
@@ -274,52 +253,6 @@ defineExpose({
 .toolbar-right {
   display: flex;
   gap: 8px;
-}
-
-/* 智能体 Tab */
-.layout-agent-tabs {
-  display: flex;
-  gap: 4px;
-  padding: 8px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  overflow-x: auto;
-  flex-shrink: 0;
-}
-
-.theme-light .layout-agent-tabs {
-  border-bottom: 1px solid #e5e7eb;
-  background-color: #f9fafb;
-}
-
-.agent-tab {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 16px;
-  border-radius: 20px;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 500;
-  transition: all 0.2s ease;
-  white-space: nowrap;
-}
-
-.agent-tab:hover {
-  background-color: rgba(255, 255, 255, 0.1);
-}
-
-.theme-light .agent-tab:hover {
-  background-color: rgba(0, 0, 0, 0.05);
-}
-
-.agent-tab--active {
-  background-color: rgba(59, 130, 246, 0.2);
-  color: #60a5fa;
-}
-
-.theme-light .agent-tab--active {
-  background-color: rgba(59, 130, 246, 0.1);
-  color: #2563eb;
 }
 
 /* 消息列表 */
