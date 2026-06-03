@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 /**
- * Agent Chat 组件发布脚本
- * 跨平台支持，自动递增版本号并发布到 CNB registry
+ * API Gateway 组件发布脚本
+ * 跨平台支持，自动递增版本号并发布到 npm 官方平台
  */
 
 const { execSync } = require('child_process');
@@ -19,11 +19,9 @@ const colors = {
   reset: '\x1b[0m'
 };
 
-// CNB Registry 配置
-const REGISTRY_CONFIG = {
-  registry: 'https://npm.cnb.cool/brain-cook/agent-chat/-/packages/',
-  authToken: '5GULGc39c73VO89vJRHb4p2yaXD'
-};
+// npm 发布配置
+const access = '--access public';
+const authToken = `//npm.cnb.cool/brain-cook/agent-chat/-/packages/:_authToken=dho8BuQ7wg1Bhr176cAt07fvaeE`
 
 // 包目录
 const PACKAGE_DIR = path.resolve(__dirname, '..');
@@ -123,7 +121,7 @@ function hasUncommittedChanges() {
 // 主函数
 async function main() {
   console.log('\n========================================');
-  console.log('  Agent Chat 组件发布脚本');
+  console.log('  API Gateway 组件发布脚本');
   console.log('========================================\n');
 
   // 切换到包目录
@@ -197,46 +195,24 @@ async function main() {
     exec('npm run build');
     log.success('构建成功');
 
-    // 配置 registry 认证（写入用户主目录的 .npmrc）
-    log.info('配置 registry...');
-    const os = require('os');
-    const userNpmrcPath = path.join(os.homedir(), '.npmrc');
-    let npmrcContent = '';
+    // 创建临时 .npmrc 文件用于认证
+    log.info('配置 npm 认证...');
+    const npmrcPath = path.join(PACKAGE_DIR, '.npmrc');
+    fs.writeFileSync(npmrcPath, authToken + '\n');
+    log.success('认证配置完成');
 
-    // 读取现有的 .npmrc 内容
-    if (fs.existsSync(userNpmrcPath)) {
-      npmrcContent = fs.readFileSync(userNpmrcPath, 'utf-8');
+    try {
+      // 发布到 npm 官方平台（使用 --userconfig 指定临时认证配置）
+      log.info('发布到 npm...');
+      exec(`npm publish --ignore-scripts ${access} --userconfig="${npmrcPath}"`);
+      log.success('发布成功');
+    } finally {
+      // 清理临时 .npmrc 文件
+      if (fs.existsSync(npmrcPath)) {
+        fs.unlinkSync(npmrcPath);
+        log.info('已清理临时 .npmrc 文件');
+      }
     }
-
-    // 添加或更新 registry 配置
-    const registryLine = `registry=${REGISTRY_CONFIG.registry}`;
-    const authTokenLine = `//npm.cnb.cool/brain-cook/agent-chat/-/packages/:_authToken=${REGISTRY_CONFIG.authToken}`;
-    const alwaysAuthLine = 'always-auth=true';
-
-    // 更新配置
-    if (npmrcContent.includes('registry=')) {
-      npmrcContent = npmrcContent.replace(/registry=.*/, registryLine);
-    } else {
-      npmrcContent = registryLine + '\n' + npmrcContent;
-    }
-
-    if (npmrcContent.includes('//npm.cnb.cool/brain-cook/agent-chat/-/packages/:_authToken=')) {
-      npmrcContent = npmrcContent.replace(/\/\/npm\.cnb\.cool\/brain-cook\/agent-chat\/-\/packages\/:_authToken=.*/, authTokenLine);
-    } else {
-      npmrcContent = authTokenLine + '\n' + npmrcContent;
-    }
-
-    if (!npmrcContent.includes('always-auth=true')) {
-      npmrcContent = alwaysAuthLine + '\n' + npmrcContent;
-    }
-
-    fs.writeFileSync(userNpmrcPath, npmrcContent);
-    log.success('Registry 配置完成');
-
-    // 发布到 registry（跳过 prepare 脚本，明确指定 registry）
-    log.info('发布到 registry...');
-    exec(`npm publish --ignore-scripts --registry=${REGISTRY_CONFIG.registry}`);
-    log.success('发布成功');
 
     console.log('\n========================================');
     console.log('  发布成功!');
@@ -247,7 +223,7 @@ async function main() {
     const commitAnswer = await ask('是否提交版本更新到 git? (y/N): ');
     if (commitAnswer.toLowerCase() === 'y') {
       exec('git add package.json');
-      exec(`git commit -m "chore: bump version to ${newVersion}"`);
+      exec(`git commit -m "chore: bump api-gateway version to ${newVersion}"`);
       log.success('版本更新已提交');
     }
 

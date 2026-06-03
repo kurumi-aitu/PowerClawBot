@@ -1,6 +1,6 @@
 {
   "name": "@xyxandwxx/api-gateway",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "API网关接口",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -12,6 +12,10 @@
     "server": "tsx src/server/index.ts",
     "prepare": "pnpm run build",
     "pub": "node scripts/publish.cjs"
+  },
+  "publishConfig": {
+    "registry": "https://npm.cnb.cool/brain-cook/agent-chat/-/packages/",
+    "access": "public"
   },
   "keywords": [],
   "author": "",

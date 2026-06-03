@@ -2,7 +2,7 @@
 
 /**
  * API Gateway 组件发布脚本
- * 跨平台支持，自动递增版本号并发布到 CNB registry
+ * 跨平台支持，自动递增版本号并发布到 npm 官方平台
  */
 
 const { execSync } = require('child_process');
@@ -19,12 +19,9 @@ const colors = {
   reset: '\x1b[0m'
 };
 
-// CNB Registry 配置
-const REGISTRY_CONFIG = {
-  registry: 'https://npm.cnb.cool/brain-cook/api-gateway/-/packages/',
-  registrySuffix: 'npm.cnb.cool/brain-cook/api-gateway/-/packages/',
-  authToken: 'dho8BuQ7wg1Bhr176cAt07fvaeE'
-};
+// npm 发布配置
+const access = '--access public';
+const authToken = `//npm.cnb.cool/brain-cook/agent-chat/-/packages/:_authToken=dho8BuQ7wg1Bhr176cAt07fvaeE`
 
 // 包目录
 const PACKAGE_DIR = path.resolve(__dirname, '..');
@@ -198,22 +195,19 @@ async function main() {
     exec('npm run build');
     log.success('构建成功');
 
-    // 创建临时 .npmrc 文件用于认证（只配置 authToken，registry 通过命令行参数指定）
-    log.info('配置 registry...');
+    // 创建临时 .npmrc 文件用于认证
+    log.info('配置 npm 认证...');
     const npmrcPath = path.join(PACKAGE_DIR, '.npmrc');
-    const npmrcContent = `always-auth=true
-//${REGISTRY_CONFIG.registrySuffix}:_authToken=${REGISTRY_CONFIG.authToken}
-`;
-    fs.writeFileSync(npmrcPath, npmrcContent);
-    log.success('Registry 配置完成');
+    fs.writeFileSync(npmrcPath, authToken + '\n');
+    log.success('认证配置完成');
 
     try {
-      // 发布到 registry（跳过 prepare 脚本，使用 --registry 指定目标仓库，--userconfig 指定认证配置）
-      log.info('发布到 registry...');
-      exec(`npm publish --ignore-scripts --registry=${REGISTRY_CONFIG.registry} --userconfig="${npmrcPath}"`);
+      // 发布到 npm 官方平台（使用 --userconfig 指定临时认证配置）
+      log.info('发布到 npm...');
+      exec(`npm publish --ignore-scripts ${access} --userconfig="${npmrcPath}"`);
       log.success('发布成功');
     } finally {
-      // 发布完成后删除临时 .npmrc 文件
+      // 清理临时 .npmrc 文件
       if (fs.existsSync(npmrcPath)) {
         fs.unlinkSync(npmrcPath);
         log.info('已清理临时 .npmrc 文件');
