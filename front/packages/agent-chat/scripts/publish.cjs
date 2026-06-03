@@ -22,7 +22,7 @@ const colors = {
 // CNB Registry 配置
 const REGISTRY_CONFIG = {
   registry: 'https://npm.cnb.cool/brain-cook/agent-chat/-/packages/',
-  authToken: '3vse1098fLfAfjF31hjqOYrledTA'
+  authToken: '3lay1064hJeRsIiLMeMK4H4TJWB'
 };
 
 // 包目录
@@ -233,9 +233,9 @@ async function main() {
     fs.writeFileSync(userNpmrcPath, npmrcContent);
     log.success('Registry 配置完成');
 
-    // 发布到 registry（跳过 prepare 脚本）
+    // 发布到 registry（跳过 prepare 脚本，明确指定 registry）
     log.info('发布到 registry...');
-    exec(`npm publish --ignore-scripts`);
+    exec(`npm publish --ignore-scripts --registry=${REGISTRY_CONFIG.registry}`);
     log.success('发布成功');
 
     console.log('\n========================================');
