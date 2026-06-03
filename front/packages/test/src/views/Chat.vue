@@ -13,6 +13,7 @@ const handleLogout = () => {
 <template>
   <AgentChatLayout
     theme="dark"
+    message-list-type="sample"
     :show-toolbar="true"
     :show-agent-tabs="true"
     @logout="handleLogout"
