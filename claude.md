@@ -35,6 +35,7 @@ power-claw-bot/
 │   ├── python-manager/       # Python 进程管理
 │   ├── rag/                   # RAG 知识检索模块
 │   ├── tasks/                 # 任务调度模块
+│   ├── AGENTS.md              # 后端模块详细文档
 │   └── go.work               # Go workspace 配置
 │
 ├── front/                      # 前端项目（pnpm monorepo）
@@ -173,6 +174,8 @@ const loading = ref(false);
 
 ## 关键约定
 
+> 后端模块详细文档见 `background/AGENTS.md`
+
 ### 后端模块引用
 - `common` 模块中定义的接口，在其他模块中使用必须从 `ore` 容器中进行获取
 - 使用 `serverids.GetXxx()` 方法获取容器中的服务实例
@@ -288,6 +291,45 @@ func getAgentManager() interfaces.IAgentManager {
 4. **类型共享**: 前后端共享的类型定义在 `api-gateway` 包中
 5. **国际化**: 所有用户可见文本必须使用国际化 key
 6. **错误处理**: 统一使用 `{ success: false, error: "..." }` 格式返回错误
+
+---
+
+## Background 后端服务
+
+> 详细文档见 `background/AGENTS.md`
+
+### 模块概述
+
+`background` 是 Go 后端服务，采用模块化架构设计。核心是基于 `ore` 依赖注入容器管理所有服务，通过 `gateway` 模块提供 HTTP/WebSocket 网关服务。
+
+### 核心模块
+
+| 模块 | 用途 |
+|------|------|
+| `gateway` | HTTP 网关入口（gin 框架） |
+| `common` | 公共模块（接口定义、消息类型、配置结构体） |
+| `ai` | AI 模型调用、智能体/技能/工具管理 |
+| `execute` | 消息执行引擎（消息中间件、运行器、消息总线） |
+| `prompt` | 提示词工作流管理 |
+| `memory` | 记忆系统（上下文自动压缩） |
+| `rag` | RAG 知识检索模块 |
+| `embed` | 文本嵌入向量模块 |
+| `mcps` | MCP 工具协议客户端 |
+| `tasks` | 定时任务调度 |
+| `env` | 环境变量管理 |
+| `logger` | 日志实现 |
+| `impls` | 接口实现（配置等） |
+| `jsonrpc_transport` | JSON-RPC WebSocket 传输层 |
+
+### 启动流程
+
+入口文件：`gateway/main.go`
+
+1. **注册服务** — 按依赖顺序将所有接口实现注入 ore 容器
+2. **初始化模块** — 加载工具、智能体、技能、用户、知识库等资源
+3. **创建网关服务器** — 初始化 Gin 引擎、WebSocket、中间件
+4. **注册路由** — API 路由挂载到 `/api` 前缀
+5. **启动服务器** — 监听 HTTP/WebSocket 请求
 
 ---
 
