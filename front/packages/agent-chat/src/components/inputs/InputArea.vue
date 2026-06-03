@@ -11,10 +11,10 @@
         :key="kid"
         class="knowledge-tag"
       >
-        <el-icon class="knowledge-tag__icon"><Collection /></el-icon>
+        <FolderOpen :size="14" class="knowledge-tag__icon" />
         <span>{{ knowledgeGroups.find(g => g.id === kid)?.name || kid }}</span>
         <button class="knowledge-tag__close" @click="removeKnowledge(kid)">
-          <el-icon><CircleClose /></el-icon>
+          <XCircle :size="14" />
         </button>
       </span>
     </div>
@@ -25,19 +25,15 @@
         class="mention-tag"
         :class="selectedMention.type === 'agent' ? 'mention-tag--agent' : 'mention-tag--group'"
       >
-        <el-icon class="mention-tag__icon">
-          <Avatar v-if="selectedMention.type === 'agent'" />
-          <UserFilled v-else />
-        </el-icon>
+        <User v-if="selectedMention.type === 'agent'" :size="14" class="mention-tag__icon" />
+        <Users v-else :size="14" class="mention-tag__icon" />
         <span>{{ selectedMention.name }}</span>
         <button class="mention-tag__close" @click="removeMention">
-          <el-icon><CircleClose /></el-icon>
+          <XCircle :size="14" />
         </button>
       </span>
       <span v-else-if="boundAgent" class="mention-tag mention-tag--bound">
-        <el-icon class="mention-tag__icon">
-          <Avatar />
-        </el-icon>
+        <User :size="14" class="mention-tag__icon" />
         <span>{{ boundAgent }}</span>
         <span class="mention-tag__label">默认</span>
       </span>
@@ -52,7 +48,7 @@
         @close="removeFile(index)"
         class="file-tag"
       >
-        <el-icon><Document /></el-icon>
+        <FileText :size="14" />
         <span>{{ file.name }}</span>
         <span class="file-size">({{ formatFileSize(file.size) }})</span>
       </el-tag>
@@ -79,7 +75,7 @@
           @click="selectKnowledge(group)"
           @mouseenter="selectedKnowledgeIndex = index"
         >
-          <el-icon class="knowledge-panel__item-icon"><Collection /></el-icon>
+          <FolderOpen :size="18" class="knowledge-panel__item-icon" />
           <div class="knowledge-panel__item-info">
             <div class="knowledge-panel__item-name">{{ group.name }}</div>
             <div v-if="group.description" class="knowledge-panel__item-desc">{{ group.description }}</div>
@@ -102,10 +98,8 @@
           @click="selectMention(item)"
           @mouseenter="selectedMentionIndex = index"
         >
-          <el-icon class="mention-item__icon">
-            <Avatar v-if="item.type === 'agent'" />
-            <UserFilled v-else />
-          </el-icon>
+          <User v-if="item.type === 'agent'" :size="18" class="mention-item__icon" />
+          <Users v-else :size="18" class="mention-item__icon" />
           <div class="mention-item__info">
             <div class="mention-item__name">{{ item.name }}</div>
             <div v-if="item.describe" class="mention-item__desc">{{ item.describe }}</div>
@@ -142,7 +136,7 @@
         multiple
       >
         <el-button class="upload-btn" :disabled="!isConnected || uploading">
-          <el-icon><Paperclip /></el-icon>
+          <Paperclip :size="16" />
           <span>附件</span>
         </el-button>
       </el-upload>
@@ -155,7 +149,7 @@
         :disabled="!isConnected || (!inputMessage.trim() && uploadedFiles.length === 0) || uploading"
         :loading="uploading"
       >
-        <el-icon><Promotion /></el-icon>
+        <Send :size="16" />
         <span>{{ uploading ? '上传中...' : '发送' }}</span>
       </el-button>
       <el-button
@@ -164,7 +158,7 @@
         class="send-btn"
         @click="handleTerminate"
       >
-        <el-icon><CircleClose /></el-icon>
+        <XCircle :size="16" />
         <span>终止对话</span>
       </el-button>
     </div>
@@ -174,14 +168,14 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import {
-  Promotion,
-  CircleClose,
+  Send,
+  XCircle,
   Paperclip,
-  Document,
-  Avatar,
-  UserFilled,
-  Collection,
-} from '@element-plus/icons-vue';
+  FileText,
+  User,
+  Users,
+  FolderOpen,
+} from '@lucide/vue';
 import { ElMessage, type UploadFile, type InputInstance } from 'element-plus';
 import { uploadApi, agentsApi, agentGroupsApi, knowledgeApi } from '@xyxandwxx/api-gateway/api';
 import { type KnowledgeGroup } from '@xyxandwxx/api-gateway';
