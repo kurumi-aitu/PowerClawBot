@@ -1,5 +1,5 @@
 <template>
-  <div class="msglist-container" ref="messagesContainer" @scroll="onScroll">
+  <div :class="['msglist-container', theme === 'light' ? 'msglist-theme-light' : '']" ref="messagesContainer" @scroll="onScroll">
     <!-- Sticky Header Slot for AgentTabs -->
     <div class="msglist-sticky-header">
       <slot name="sticky-header" />
@@ -293,9 +293,13 @@ interface Props {
   isLoading: boolean;
   entryAgent?: string;
   groups?: AgentGroup[];
+  /** 主题：dark（默认）/ light */
+  theme?: 'dark' | 'light';
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  theme: 'dark'
+});
 
 const { t } = useI18n();
 const chatStore = useChatStore();
@@ -574,19 +578,91 @@ defineExpose({
 </script>
 
 <style scoped>
+/* ==================== CSS 变量（暗色主题 - 默认） ==================== */
+.msglist-container {
+  --ml-bg: #0E1117;
+  --ml-text: #c9d1d9;
+  --ml-text-secondary: #8b949e;
+  --ml-text-muted: #656d76;
+  --ml-text-time: #768390;
+  --ml-border: #444c56;
+  --ml-border-light: #30363d;
+  --ml-code-bg: rgba(13, 17, 23, 0.6);
+  --ml-card-hover: rgba(110, 118, 129, 0.1);
+  --ml-user-bg: rgba(37, 99, 235, 0.15);
+  --ml-user-border: rgba(37, 99, 235, 0.3);
+  --ml-user-avatar-bg: #2D333B;
+  --ml-user-avatar-border: #444c56;
+  --ml-user-avatar-color: #adbac7;
+  --ml-user-time: rgba(255, 255, 255, 0.5);
+  --ml-doc-bg: #0d1117;
+  --ml-error-bg: rgba(239, 68, 68, 0.08);
+  --ml-error-border: rgba(239, 68, 68, 0.3);
+  --ml-error-text: #fca5a5;
+  --ml-dot-bg: rgba(59, 130, 246, 0.5);
+  --ml-dot-shadow: #0E1117;
+  --ml-loading-dot: #656d76;
+  --ml-step-text: #656d76;
+  --ml-step-text-light: #8b949e;
+  --ml-tool-label: rgba(201, 209, 217, 0.8);
+  --ml-tool-detail-bg: rgba(13, 17, 23, 0.3);
+  --ml-tool-detail-text: #656d76;
+  --ml-cursor: #8b949e;
+  --ml-action-color: #656d76;
+  --ml-action-hover: #c9d1d9;
+  --ml-code-inline-bg: rgba(110, 118, 129, 0.2);
+  --ml-scroll-shadow: rgba(0, 0, 0, 0.2);
+}
+
+/* ==================== 亮色主题 ==================== */
+.msglist-container.msglist-theme-light {
+  --ml-bg: #ffffff;
+  --ml-text: #1f2937;
+  --ml-text-secondary: #6b7280;
+  --ml-text-muted: #9ca3af;
+  --ml-text-time: #9ca3af;
+  --ml-border: #e5e7eb;
+  --ml-border-light: #d1d5db;
+  --ml-code-bg: #f3f4f6;
+  --ml-card-hover: rgba(0, 0, 0, 0.04);
+  --ml-user-bg: rgba(59, 130, 246, 0.1);
+  --ml-user-border: rgba(59, 130, 246, 0.25);
+  --ml-user-avatar-bg: #e5e7eb;
+  --ml-user-avatar-border: #d1d5db;
+  --ml-user-avatar-color: #4b5563;
+  --ml-user-time: rgba(0, 0, 0, 0.45);
+  --ml-doc-bg: #f9fafb;
+  --ml-error-bg: rgba(239, 68, 68, 0.06);
+  --ml-error-border: rgba(239, 68, 68, 0.2);
+  --ml-error-text: #dc2626;
+  --ml-dot-bg: rgba(59, 130, 246, 0.6);
+  --ml-dot-shadow: #ffffff;
+  --ml-loading-dot: #9ca3af;
+  --ml-step-text: #9ca3af;
+  --ml-step-text-light: #6b7280;
+  --ml-tool-label: rgba(31, 41, 55, 0.85);
+  --ml-tool-detail-bg: #f9fafb;
+  --ml-tool-detail-text: #6b7280;
+  --ml-cursor: #6b7280;
+  --ml-action-color: #9ca3af;
+  --ml-action-hover: #374151;
+  --ml-code-inline-bg: rgba(0, 0, 0, 0.06);
+  --ml-scroll-shadow: rgba(0, 0, 0, 0.08);
+}
+
 /* ==================== 容器 ==================== */
 .msglist-container {
   height: 100%;
   overflow-y: auto;
   padding: 0;
-  background-color: #0E1117;
+  background-color: var(--ml-bg);
 }
 
 .msglist-sticky-header {
   position: sticky;
   top: 0;
   z-index: 10;
-  background-color: #0E1117;
+  background-color: var(--ml-bg);
   padding: 12px 20px;
 }
 
@@ -637,12 +713,12 @@ defineExpose({
 .msglist-header-name {
   font-size: 13px;
   font-weight: 600;
-  color: #c9d1d9;
+  color: var(--ml-text);
 }
 
 .msglist-header-time {
   font-size: 11px;
-  color: #484f58;
+  color: var(--ml-text-time);
 }
 
 /* ==================== Body 行（消息内容） ==================== */
@@ -669,24 +745,26 @@ defineExpose({
   height: 28px;
   margin-top: 4px;
   border-radius: 4px;
-  background-color: #2D333B;
-  border: 1px solid #444c56;
+  background-color: var(--ml-user-avatar-bg);
+  border: 1px solid var(--ml-user-avatar-border);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #adbac7;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  color: var(--ml-user-avatar-color);
+  box-shadow: 0 1px 2px var(--ml-scroll-shadow);
 }
 
 .msglist-user-bubble {
-  background-color: rgba(37, 99, 235, 0.15);
-  border: 1px solid rgba(37, 99, 235, 0.3);
+  background-color: var(--ml-user-bg);
+  border: 1px solid var(--ml-user-border);
   border-radius: 12px;
   border-top-right-radius: 4px;
   padding: 14px;
   padding-top: 28px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  padding-right: 120px;
+  box-shadow: 0 1px 2px var(--ml-scroll-shadow);
   position: relative;
+  min-width: 180px;
 }
 
 .msglist-user-docs {
@@ -700,8 +778,8 @@ defineExpose({
   display: flex;
   align-items: center;
   gap: 8px;
-  background-color: #0d1117;
-  border: 1px solid #444c56;
+  background-color: var(--ml-doc-bg);
+  border: 1px solid var(--ml-border);
   border-radius: 6px;
   padding: 6px 10px;
   font-size: 12px;
@@ -710,11 +788,11 @@ defineExpose({
 }
 
 .msglist-doc-item:hover {
-  border-color: #768390;
+  border-color: var(--ml-text-secondary);
 }
 
 .msglist-doc-name {
-  color: #adbac7;
+  color: var(--ml-text);
   font-weight: 500;
   max-width: 120px;
   overflow: hidden;
@@ -724,7 +802,7 @@ defineExpose({
 
 .msglist-user-text {
   font-size: 13px;
-  color: #c9d1d9;
+  color: var(--ml-text);
   line-height: 1.6;
   white-space: pre-wrap;
 }
@@ -734,7 +812,8 @@ defineExpose({
   right: 12px;
   top: 8px;
   font-size: 10px;
-  color: rgba(255, 255, 255, 0.35);
+  color: var(--ml-user-time);
+  font-family: 'SF Mono', 'Fira Code', monospace;
 }
 
 /* ==================== AI 消息块（左侧） ==================== */
@@ -770,7 +849,7 @@ defineExpose({
   bottom: 8px;
   left: 4px;
   width: 1px;
-  background-color: #444c56;
+  background-color: var(--ml-border);
 }
 
 /* ==================== 步骤节点 ==================== */
@@ -789,7 +868,7 @@ defineExpose({
 .msglist-step-time {
   flex-shrink: 0;
   font-size: 10px;
-  color: #484f58;
+  color: var(--ml-text-time);
   font-family: 'SF Mono', 'Fira Code', monospace;
   padding-left: 12px;
   white-space: nowrap;
@@ -804,8 +883,8 @@ defineExpose({
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background-color: rgba(59, 130, 246, 0.5);
-  box-shadow: 0 0 0 4px #0E1117;
+  background-color: var(--ml-dot-bg);
+  box-shadow: 0 0 0 4px var(--ml-dot-shadow);
   z-index: 5;
 }
 
@@ -817,8 +896,8 @@ defineExpose({
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background-color: #656d76;
-  box-shadow: 0 0 0 4px #0E1117;
+  background-color: var(--ml-loading-dot);
+  box-shadow: 0 0 0 4px var(--ml-dot-shadow);
   z-index: 5;
 }
 
@@ -828,18 +907,18 @@ defineExpose({
   align-items: center;
   gap: 8px;
   font-size: 11px;
-  color: #656d76;
+  color: var(--ml-step-text);
   padding: 2px 0 2px 4px;
 }
 
 .msglist-step-mono {
   font-family: 'SF Mono', 'Fira Code', monospace;
-  color: #656d76;
+  color: var(--ml-step-text);
 }
 
 .msglist-step-mono-light {
   font-family: 'SF Mono', 'Fira Code', monospace;
-  color: #8b949e;
+  color: var(--ml-step-text-light);
 }
 
 .msglist-icon-dim {
@@ -851,7 +930,7 @@ defineExpose({
   border-radius: 8px;
   width: 100%;
   max-width: 95%;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 1px 2px var(--ml-scroll-shadow);
 }
 
 /* 非折叠卡片（div） */
@@ -882,7 +961,7 @@ details.msglist-tool-card {
 }
 
 .msglist-tool-summary-card:hover {
-  background-color: rgba(110, 118, 129, 0.1);
+  background-color: var(--ml-card-hover);
 }
 
 .msglist-tool-card-inner {
@@ -907,7 +986,7 @@ details.msglist-tool-card {
 }
 
 .msglist-tool-label {
-  color: rgba(201, 209, 217, 0.8);
+  color: var(--ml-tool-label);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -924,27 +1003,32 @@ details.msglist-tool-card[open] .msglist-chevron {
 
 .msglist-tool-detail-body {
   padding: 4px 12px 12px;
-  border-top: 1px solid #444c56;
+  border-top: 1px solid var(--ml-border);
   font-size: 11px;
-  color: #656d76;
+  color: var(--ml-tool-detail-text);
   line-height: 1.6;
   white-space: pre-wrap;
   font-family: 'SF Mono', 'Fira Code', monospace;
-  background-color: rgba(13, 17, 23, 0.3);
+  background-color: var(--ml-tool-detail-bg);
 }
 
-/* 图标背景色 */
+/* 图标背景色（主题无关，保持统一） */
 .msglist-tool-icon-purple { background-color: rgba(168, 85, 247, 0.2); }
 .msglist-tool-icon-amber { background-color: rgba(245, 158, 11, 0.2); }
 .msglist-tool-icon-yellow { background-color: rgba(234, 179, 8, 0.2); }
 .msglist-tool-icon-emerald { background-color: rgba(16, 185, 129, 0.2); }
 
-/* 高亮文字 */
+/* 高亮文字（主题无关） */
 .msglist-tool-highlight-purple { font-weight: 600; color: #c4b5fd; }
 .msglist-tool-highlight-amber { font-weight: 600; color: #fcd34d; }
 .msglist-tool-highlight-yellow { font-weight: 600; color: #fde047; }
 
-/* 卡片变体边框 */
+/* 亮色主题下调整高亮文字对比度 */
+.msglist-theme-light .msglist-tool-highlight-purple { color: #7c3aed; }
+.msglist-theme-light .msglist-tool-highlight-amber { color: #d97706; }
+.msglist-theme-light .msglist-tool-highlight-yellow { color: #ca8a04; }
+
+/* 卡片变体边框（主题无关） */
 .msglist-tool-think {
   background-color: rgba(16, 185, 129, 0.05);
   border: 1px solid rgba(16, 185, 129, 0.25);
@@ -964,6 +1048,12 @@ details.msglist-tool-card[open] .msglist-chevron {
   background-color: rgba(234, 179, 8, 0.05);
   border: 1px solid rgba(234, 179, 8, 0.25);
 }
+
+/* 亮色主题下卡片背景加深 */
+.msglist-theme-light .msglist-tool-think { background-color: rgba(16, 185, 129, 0.08); }
+.msglist-theme-light .msglist-tool-dispatch { background-color: rgba(168, 85, 247, 0.1); }
+.msglist-theme-light .msglist-tool-skill { background-color: rgba(245, 158, 11, 0.08); }
+.msglist-theme-light .msglist-tool-generic { background-color: rgba(234, 179, 8, 0.08); }
 
 /* 颜色工具类 */
 .text-emerald-400\/60 { color: rgba(52, 211, 153, 0.6); }
@@ -986,7 +1076,7 @@ details.msglist-tool-card[open] .msglist-chevron {
   height: 10px;
   border-radius: 50%;
   background-color: #3b82f6;
-  box-shadow: 0 0 0 4px #0E1117;
+  box-shadow: 0 0 0 4px var(--ml-dot-shadow);
   z-index: 5;
 }
 
@@ -999,7 +1089,7 @@ details.msglist-tool-card[open] .msglist-chevron {
   font-size: 13px;
   line-height: 1.6;
   white-space: pre-wrap;
-  color: #c9d1d9;
+  color: var(--ml-text);
 }
 
 /* Markdown 渲染样式 */
@@ -1012,7 +1102,7 @@ details.msglist-tool-card[open] .msglist-chevron {
 }
 
 .msglist-final-text :deep(code) {
-  background-color: rgba(110, 118, 129, 0.2);
+  background-color: var(--ml-code-inline-bg);
   padding: 2px 6px;
   border-radius: 4px;
   font-family: 'SF Mono', 'Fira Code', monospace;
@@ -1020,12 +1110,12 @@ details.msglist-tool-card[open] .msglist-chevron {
 }
 
 .msglist-final-text :deep(pre) {
-  background-color: rgba(13, 17, 23, 0.6);
+  background-color: var(--ml-code-bg);
   padding: 12px;
   border-radius: 8px;
   overflow-x: auto;
   margin: 8px 0;
-  border: 1px solid #444c56;
+  border: 1px solid var(--ml-border);
 }
 
 .msglist-final-text :deep(pre code) {
@@ -1042,11 +1132,11 @@ details.msglist-tool-card[open] .msglist-chevron {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  background-color: rgba(239, 68, 68, 0.08);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background-color: var(--ml-error-bg);
+  border: 1px solid var(--ml-error-border);
   border-radius: 8px;
   padding: 10px 14px;
-  color: #fca5a5;
+  color: var(--ml-error-text);
 }
 
 .msglist-error-inline svg {
@@ -1060,7 +1150,7 @@ details.msglist-tool-card[open] .msglist-chevron {
   width: 6px;
   height: 14px;
   margin-left: 4px;
-  background-color: #8b949e;
+  background-color: var(--ml-cursor);
   animation: cursor-blink 1s step-end infinite;
   vertical-align: middle;
 }
@@ -1088,7 +1178,7 @@ details.msglist-tool-card[open] .msglist-chevron {
   display: flex;
   align-items: center;
   font-size: 10px;
-  color: #656d76;
+  color: var(--ml-action-color);
   background: none;
   border: none;
   padding: 0;
@@ -1097,7 +1187,7 @@ details.msglist-tool-card[open] .msglist-chevron {
 }
 
 .msglist-copy-btn:hover {
-  color: #c9d1d9;
+  color: var(--ml-action-hover);
 }
 
 /* ==================== 加载动画 ==================== */
@@ -1117,7 +1207,7 @@ details.msglist-tool-card[open] .msglist-chevron {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background-color: #656d76;
+  background-color: var(--ml-loading-dot);
   animation: dot-bounce 1.4s ease-in-out infinite;
 }
 
