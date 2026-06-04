@@ -225,7 +225,6 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, h, defineComponent, type PropType } from 'vue';
-import MarkdownIt from 'markdown-it';
 import {
   User, BrainCircuit, Check, ChevronRight,
   Cpu, FileText, Loader2, Wrench, XCircle,
@@ -236,6 +235,7 @@ import { MessageRole } from '@xyxandwxx/api-gateway/enums';
 import type { HistoryMessage } from '@xyxandwxx/api-gateway';
 import type { AgentGroup } from '@xyxandwxx/api-gateway';
 import AgentAvatar from '../../avatars/AgentAvatar.vue';
+import { renderMarkdown } from '../../../utils/markdown.js';
 
 // ==================== 类型定义 ====================
 
@@ -280,14 +280,6 @@ const ToolStatusIcon = defineComponent({
       return h(Loader2, { size: 12, class: 'text-blue-500 animate-spin' });
     };
   }
-});
-
-// ==================== Markdown 渲染 ====================
-
-const md = new MarkdownIt({
-  html: true,
-  linkify: true,
-  typographer: true
 });
 
 // ==================== Props / Emits ====================
@@ -510,12 +502,6 @@ const formatTime = (timestamp: number | string): string => {
   const d = new Date(timestamp);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-};
-
-/** 渲染 Markdown */
-const renderMarkdown = (content: string): string => {
-  if (!content) return '';
-  return md.render(content);
 };
 
 /** 解析工具参数 */

@@ -91,15 +91,9 @@ import {
   User, Bot, AlertCircle, Loader2, Check, XCircle,
   CircleHelp, ArrowRight, FileText, Image, Video, Headphones, Archive
 } from '@lucide/vue';
-import MarkdownIt from 'markdown-it';
 import { MessageRole, type DocumentInfo } from '@xyxandwxx/api-gateway';
 import type { HistoryMessage } from '@xyxandwxx/api-gateway';
-
-const md = new MarkdownIt({
-  html: true,
-  linkify: true,
-  typographer: true
-});
+import { renderMarkdown } from '../../../utils/markdown.js';
 
 interface Props {
   message: HistoryMessage;
@@ -141,10 +135,7 @@ const bubbleClass = computed(() => {
   return 'mb-bub-assistant';
 });
 
-const renderMarkdown = (content: string) => {
-  if (!content) return '';
-  return md.render(content);
-};
+// renderMarkdown 已从 utils/markdown.ts 导入
 
 const formatTime = (timestamp: number | string) => {
   if (!timestamp) return '';

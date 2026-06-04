@@ -151,7 +151,6 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue';
-import MarkdownIt from 'markdown-it';
 import {
   User, BrainCircuit, Check, ChevronDown,
   Cpu, FileText, Loader2, Wrench, XCircle,
@@ -162,6 +161,7 @@ import { MessageRole } from '@xyxandwxx/api-gateway/enums';
 import type { HistoryMessage } from '@xyxandwxx/api-gateway';
 import type { AgentGroup } from '@xyxandwxx/api-gateway';
 import AgentAvatar from '../../avatars/AgentAvatar.vue';
+import { renderMarkdown } from '../../../utils/markdown.js';
 
 // ==================== 类型定义 ====================
 
@@ -196,14 +196,6 @@ interface ActivityEntry {
   iconClass: string;
   status?: 'pending' | 'success' | 'failed';
 }
-
-// ==================== Markdown 渲染 ====================
-
-const md = new MarkdownIt({
-  html: true,
-  linkify: true,
-  typographer: true
-});
 
 // ==================== Props ====================
 
@@ -503,11 +495,6 @@ const formatTimeShort = (timestamp: number): string => {
   const d = new Date(timestamp);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-};
-
-const renderMarkdown = (content: string): string => {
-  if (!content) return '';
-  return md.render(content);
 };
 
 const getDocName = (doc: any): string => {
