@@ -1,18 +1,14 @@
 import { createApp } from 'vue';
 import { createPinia } from 'pinia';
-import { createI18n } from 'vue-i18n';
 import ElementPlus from 'element-plus';
 import 'element-plus/dist/index.css';
 import '@xyxandwxx/agent-chat/style.css';
 import * as ElementPlusIconsVue from '@element-plus/icons-vue';
-import axios from 'axios';
-import { setApiInstance } from '@xyxandwxx/api-gateway/client';
 import { setNotifyHandler } from '@xyxandwxx/api-gateway';
 import { initAgentChatConfig } from '@xyxandwxx/agent-chat';
 import { ElMessage } from 'element-plus';
 import App from './App.vue';
 import router from './router.js';
-import zhCN from './locales/zh-CN.js';
 
 // ===== 初始化 agent-chat 配置（必须在 Store 评估之前完成） =====
 initAgentChatConfig({
@@ -40,13 +36,6 @@ setNotifyHandler({
 });
 // ===== API 初始化结束 =====
 
-const i18n = createI18n({
-  legacy: false,
-  locale: 'zh-CN',
-  fallbackLocale: 'zh-CN',
-  messages: { 'zh-CN': zhCN }
-});
-
 const app = createApp(App);
 
 // 注册图标
@@ -56,7 +45,6 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 
 app.use(createPinia());
 app.use(router);
-app.use(i18n);
 app.use(ElementPlus);
 
 app.mount('#app');

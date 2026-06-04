@@ -164,7 +164,11 @@ func (ch *WebSocketChannel) OnEvent(event messages.ChannelMessageEvent) error {
 // handleAuth 处理认证请求
 func (ch *WebSocketChannel) handleAuth(accessToken string) (interface{}, error) {
 	if accessToken == "" {
-		return nil, &AuthError{Code: "TOKEN_MISSING", Message: "必须传入访问令牌"}
+		return map[string]interface{}{
+			"success": false,
+			"code":    "TOKEN_MISSING",
+			"message": "必须传入访问令牌",
+		}, nil
 	}
 
 	// 验证 JWT token
@@ -180,25 +184,41 @@ func (ch *WebSocketChannel) handleAuth(accessToken string) (interface{}, error) 
 			code = "TOKEN_INVALID"
 			message = "令牌无效，请重新登录"
 		}
-		return nil, &AuthError{Code: code, Message: message}
+		return map[string]interface{}{
+			"success": false,
+			"code":    code,
+			"message": message,
+		}, nil
 	}
 
 	// 获取用户信息
 	user, err := ch.userManager.GetUser(payload.Username)
 	if err != nil || user == nil {
-		return nil, &AuthError{Code: "USER_NOT_FOUND", Message: "用户不存在"}
+		return map[string]interface{}{
+			"success": false,
+			"code":    "USER_NOT_FOUND",
+			"message": "用户不存在",
+		}, nil
 	}
 	ch.user = user
 
 	// 获取或创建工作流会话
 	if err := ch.getOrCreateWorkflowSession(); err != nil {
-		return nil, &AuthError{Code: "SESSION_ERROR", Message: "创建会话失败: " + err.Error()}
+		return map[string]interface{}{
+			"success": false,
+			"code":    "SESSION_ERROR",
+			"message": "创建会话失败: " + err.Error(),
+		}, nil
 	}
 
 	// 启动会话服务
 	if ch.messageRunner != nil {
 		if err := ch.messageRunner.StartSessionService(ch.user.Username, ch.sessionId); err != nil {
-			return nil, &AuthError{Code: "SERVICE_ERROR", Message: "启动会话服务失败: " + err.Error()}
+			return map[string]interface{}{
+				"success": false,
+				"code":    "SERVICE_ERROR",
+				"message": "启动会话服务失败: " + err.Error(),
+			}, nil
 		}
 	}
 

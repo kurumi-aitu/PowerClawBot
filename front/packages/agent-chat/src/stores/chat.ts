@@ -13,10 +13,11 @@ import type {
     WorkflowActionRunAskUserMessage, UpdateAgentTokensEventData
 } from '@xyxandwxx/api-gateway';
 import { getWebSocketConfig as getLocalWebSocketConfig } from '../config.js';
+import { sleep } from '@/utils/index.js';
 
 // ==================== 类型定义 ====================
 
-export type AuthErrorCode = 'TOKEN_EXPIRED' | 'TOKEN_INVALID' | 'TOKEN_MISSING' | 'AUTH_FAILED';
+export type AuthErrorCode = 'TOKEN_EXPIRED' | 'TOKEN_INVALID' | 'TOKEN_MISSING' | 'AUTH_FAILED' | 'USER_NOT_FOUND' | 'SESSION_ERROR' | 'SERVICE_ERROR';
 
 export interface AuthResult {
     success: boolean;
@@ -59,6 +60,18 @@ export const useChatStore = defineStore('chat', () => {
 
     // 是否已认证
     let isAuthenticated = false;
+
+    // Token 过期/无效回调
+    let onTokenExpiredCallback: ((code: AuthErrorCode) => void) | null = null;
+
+    /**
+     * 设置 Token 过期/无效时的回调
+     * 当认证失败且错误码为 TOKEN_EXPIRED 或 TOKEN_INVALID 时触发
+     * @param callback 回调函数
+     */
+    const setOnTokenExpired = (callback: (code: AuthErrorCode) => void) => {
+        onTokenExpiredCallback = callback;
+    };
 
     // 当前正在接收的AI消息索引
     let currentAssistantMessageState: Record<string, number | null> = {};
@@ -647,7 +660,6 @@ export const useChatStore = defineStore('chat', () => {
         try {
             // 调用 handleAuth 进行认证（后端会自动获取或创建会话）
             const result = await transport.request<AuthResult>('messageChannel/handleAuth', [accessToken]);
-
             if (result.success) {
                 isAuthenticated = true;
                 authErrorCode.value = null;
@@ -681,12 +693,24 @@ export const useChatStore = defineStore('chat', () => {
                         connectionError.value = '认证失败: ' + (result.message || '未知错误');
                 }
 
+                // Token 过期或无效时触发回调
+                if ((result.code === 'TOKEN_EXPIRED' || result.code === 'TOKEN_INVALID') && onTokenExpiredCallback) {
+                    onTokenExpiredCallback(result.code);
+                }
+
                 console.error('[Chat] Authentication failed:', result.code, result.message);
             }
         } catch (error) {
+            if(error instanceof Error) {
+                const errorMessage = error.message;
+                if (errorMessage.includes('还未开始，无法进行请求')) {
+                    await sleep(200);
+                    await authenticate(accessToken);
+                    return;
+                }
+            }
             console.error('[Chat] 认证错误:', error);
             authErrorCode.value = 'AUTH_FAILED';
-            connectionError.value = '认证错误: ' + (error as Error).message;
         }
     };
 
@@ -1033,6 +1057,7 @@ export const useChatStore = defineStore('chat', () => {
         newSession,
         changeSession,
         terminateSession,
-        loadMoreMessages
+        loadMoreMessages,
+        setOnTokenExpired
     };
 });
