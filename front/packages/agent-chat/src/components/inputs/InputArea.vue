@@ -20,7 +20,7 @@
     </div>
 
     <!-- Mention Tag -->
-    <div class="mention-tag-wrapper">
+    <div v-if="showAgentInfo && currentChatTarget" class="mention-tag-wrapper">
       <span v-if="selectedMention"
         class="mention-tag"
         :class="selectedMention.type === 'agent' ? 'mention-tag--agent' : 'mention-tag--group'"
