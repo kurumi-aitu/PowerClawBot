@@ -14,7 +14,7 @@ const props = defineProps({
   theme: { type: String as () => 'dark' | 'light', default: 'dark' },
   showToolbar: { type: Boolean, default: true },
   /** 思考中...区域最大显示条数 */
-  activityMaxEntries: { type: Number, default: 3 }
+  activityMaxEntries: { type: Number, default: 5 }
 });
 
 // Emits

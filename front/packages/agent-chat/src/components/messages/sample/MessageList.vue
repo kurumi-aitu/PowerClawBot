@@ -213,7 +213,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   theme: 'dark',
-  activityMaxEntries: 3
+  activityMaxEntries: 5
 });
 
 const chatStore = useChatStore();
@@ -398,7 +398,7 @@ const getLastContentMsg = (turn: Turn): HistoryMessage | null => {
  * 获取思考中...条目（保留最后 N 条，FIFO 队列）
  * - ask/reason/tool/step 各算 1 条
  * - content 按行拆分，每行算 1 条
- * - N 由 activityMaxEntries prop 控制，默认 3
+ * - N 由 activityMaxEntries prop 控制，默认 5
  */
 const getActivityEntries = (turn: Turn): ActivityEntry[] => {
   const entries: ActivityEntry[] = [];
