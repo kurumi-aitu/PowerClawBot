@@ -487,6 +487,68 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			})
 		})
 
+		// 更新当前用户的默认智能体
+		userRouter.PUT("/me/agent", middleware.AuthenticateToken(), func(c *gin.Context) {
+			var req struct {
+				Agent string `json:"agent"`
+			}
+
+			if err := c.ShouldBindJSON(&req); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "参数无效",
+				})
+				return
+			}
+
+			userManager := serverids.GetUserManager()
+			// 从中间件获取认证用户信息
+			authUser := middleware.GetAuthUser(c)
+			if authUser == nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "未授权",
+				})
+				return
+			}
+
+			// 获取用户信息
+			user, err := userManager.GetUserById(authUser.UserId)
+			if err != nil || user == nil {
+				c.JSON(http.StatusNotFound, gin.H{
+					"success": false,
+					"error":   "用户不存在",
+				})
+				return
+			}
+
+			// 更新 agent 字段
+			user.Agent = req.Agent
+			updatedUser, err := userManager.UpdateUser(*user)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "更新默认智能体失败",
+				})
+				return
+			}
+
+			if logger != nil {
+				logger.Info("[UserRoute] 用户 " + user.Username + " 更新默认智能体: " + req.Agent)
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"message": "默认智能体更新成功",
+				"data": gin.H{
+					"id":       updatedUser.Id,
+					"username": updatedUser.Username,
+					"role":     updatedUser.Role,
+					"agent":    updatedUser.Agent,
+				},
+			})
+		})
+
 		// 获取所有用户列表（管理员权限）
 		userRouter.GET("/", middleware.AuthenticateToken(), middleware.RequireAdmin(), func(c *gin.Context) {
 			userManager := serverids.GetUserManager()

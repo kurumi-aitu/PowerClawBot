@@ -72,5 +72,13 @@ export const usersApi = {
      * @returns 更新后的用户信息
      */
     updateUserAgent: (userId: string, data: UpdateUserAgentRequest) =>
-        getApiInstance().put<any, ApiResponse<UserListItem>>(`/users/${userId}/agent`, data)
+        getApiInstance().put<any, ApiResponse<UserListItem>>(`/users/${userId}/agent`, data),
+
+    /**
+     * 更新当前用户的默认智能体
+     * @param data Agent信息
+     * @returns 更新后的用户信息
+     */
+    updateMyAgent: (data: UpdateUserAgentRequest) =>
+        getApiInstance().put<any, ApiResponse<User>>(`/users/me/agent`, data)
 };
