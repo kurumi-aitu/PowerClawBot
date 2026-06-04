@@ -114,53 +114,51 @@
       </div>
     </div>
 
-    <el-input
-      ref="inputRef"
-      v-model="inputMessage"
-      type="textarea"
-      :rows="3"
-      class="chat-input"
-      :placeholder="inputPlaceholder"
-      @input="handleInput"
-      @keydown="handleKeyDown"
-      :disabled="!isConnected"
-    />
-    <div class="button-group">
-      <!-- 文件上传按钮 -->
-      <el-upload
-        ref="uploadRef"
-        :auto-upload="false"
-        :show-file-list="false"
-        :on-change="handleFileChange"
-        :before-upload="beforeUpload"
-        multiple
-      >
-        <el-button class="upload-btn" :disabled="!isConnected || uploading">
-          <Paperclip :size="16" />
-          <span>附件</span>
-        </el-button>
-      </el-upload>
+    <!-- 输入框容器：文本区域 + 底部图标行 -->
+    <div class="input-container">
+      <textarea
+        ref="textareaRef"
+        v-model="inputMessage"
+        class="input-textarea"
+        :placeholder="inputPlaceholder"
+        @input="handleAutoResize"
+        @keydown="handleKeyDown"
+        :disabled="!isConnected"
+      />
+      <!-- 底部图标行 -->
+      <div class="input-toolbar">
+        <el-upload
+          ref="uploadRef"
+          :auto-upload="false"
+          :show-file-list="false"
+          :on-change="handleFileChange"
+          :before-upload="beforeUpload"
+          multiple
+          class="upload-trigger"
+        >
+          <button class="toolbar-btn toolbar-btn--attach" :disabled="!isConnected || uploading" title="添加附件">
+            <Plus :size="16" />
+          </button>
+        </el-upload>
 
-      <el-button
-        v-if="!isLoading"
-        type="primary"
-        class="send-btn"
-        @click="handleSend"
-        :disabled="!isConnected || (!inputMessage.trim() && uploadedFiles.length === 0) || uploading"
-        :loading="uploading"
-      >
-        <Send :size="16" />
-        <span>{{ uploading ? '上传中...' : '发送' }}</span>
-      </el-button>
-      <el-button
-        v-else
-        type="danger"
-        class="send-btn"
-        @click="handleTerminate"
-      >
-        <XCircle :size="16" />
-        <span>终止对话</span>
-      </el-button>
+        <button
+          v-if="!isLoading"
+          class="toolbar-btn toolbar-btn--send"
+          :disabled="!isConnected || (!inputMessage.trim() && uploadedFiles.length === 0) || uploading"
+          @click="handleSend"
+          title="发送"
+        >
+          <ArrowUp :size="16" />
+        </button>
+        <button
+          v-else
+          class="toolbar-btn toolbar-btn--stop"
+          @click="handleTerminate"
+          title="终止对话"
+        >
+          <X :size="16" />
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -168,15 +166,16 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import {
-  Send,
+  ArrowUp,
+  Plus,
+  X,
   XCircle,
-  Paperclip,
   FileText,
   User,
   Users,
   FolderOpen,
 } from '@lucide/vue';
-import { ElMessage, type UploadFile, type InputInstance } from 'element-plus';
+import { ElMessage, type UploadFile } from 'element-plus';
 import { uploadApi, agentsApi, agentGroupsApi, knowledgeApi } from '@xyxandwxx/api-gateway/api';
 import { type KnowledgeGroup } from '@xyxandwxx/api-gateway';
 import { useUserStore } from '../../stores/user.js';
@@ -205,7 +204,7 @@ const inputMessage = ref('');
 const uploadedFiles = ref<Array<{ name: string; size: number; file: File }>>([]);
 const uploading = ref(false);
 const uploadRef = ref();
-const inputRef = ref<InputInstance>();
+const textareaRef = ref<HTMLTextAreaElement>();
 
 // 当前用户绑定的智能体
 const boundAgent = computed(() => userStore.user?.agent || null);
@@ -283,14 +282,14 @@ const handleClickOutside = (e: MouseEvent) => {
   if (
     mentionPanelRef.value &&
     !mentionPanelRef.value.contains(e.target as Node) &&
-    inputRef.value?.textarea !== e.target
+    textareaRef.value !== e.target
   ) {
     showMentionPanel.value = false;
   }
   if (
     knowledgePanelRef.value &&
     !knowledgePanelRef.value.contains(e.target as Node) &&
-    inputRef.value?.textarea !== e.target
+    textareaRef.value !== e.target
   ) {
     showKnowledgePanel.value = false;
   }
@@ -331,11 +330,20 @@ const filteredKnowledgeGroups = computed(() => {
 });
 
 /**
+ * 自动调整 textarea 高度（纯 CSS 驱动，无需 JS 计算）
+ * textarea 的 height: auto + fieldSizing: content 让浏览器自动撑高
+ * max-height 限制上限，overflow-y: auto 负责到达上限后滚动
+ */
+const handleAutoResize = () => {
+  handleInput();
+};
+
+/**
  * 处理输入变化，检测 @ 和 # 触发
  */
 const handleInput = () => {
   nextTick(() => {
-    const textarea = inputRef.value?.textarea as HTMLTextAreaElement | undefined;
+    const textarea = textareaRef.value;
     if (!textarea) return;
 
     const cursorPos = textarea.selectionStart || 0;
@@ -395,7 +403,7 @@ const selectMention = (item: { type: 'agent' | 'group'; name: string }) => {
   mentionStartIndex.value = -1;
 
   nextTick(() => {
-    const textarea = inputRef.value?.textarea as HTMLTextAreaElement | undefined;
+    const textarea = textareaRef.value;
     if (textarea) {
       const newCursorPos = before.length;
       textarea.setSelectionRange(newCursorPos, newCursorPos);
@@ -431,7 +439,7 @@ const selectKnowledge = (group: KnowledgeGroup) => {
   knowledgeStartIndex.value = -1;
 
   nextTick(() => {
-    const textarea = inputRef.value?.textarea as HTMLTextAreaElement | undefined;
+    const textarea = textareaRef.value;
     if (textarea) {
       textarea.focus();
     }
@@ -956,78 +964,130 @@ const handleTerminate = () => {
   color: #34d399;
 }
 
-.chat-input :deep(.el-textarea__inner) {
+/* ==================== 输入框容器 ==================== */
+.input-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 50px;
+  max-height: 200px;
   border-radius: 16px;
-  border: 3px solid var(--ia-panel-border);
-  padding: 16px 20px;
+  border: 2px solid var(--ia-panel-border);
   background: var(--ia-input-bg);
   box-shadow:
     0 4px 6px rgba(0, 0, 0, 0.08),
     0 2px 4px rgba(0, 0, 0, 0.04),
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
   transition: all 0.3s ease;
-  font-size: 15px;
-  line-height: 1.6;
-  color: var(--ia-text);
+  overflow: hidden;
 }
 
-.chat-input:hover :deep(.el-textarea__inner) {
+.input-container:hover {
   border-color: var(--el-color-primary-light-5);
   box-shadow:
     0 8px 12px rgba(0, 0, 0, 0.12),
     0 4px 6px rgba(0, 0, 0, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  transform: translateY(-1px);
 }
 
-.chat-input:focus-within :deep(.el-textarea__inner) {
+.input-container:focus-within {
   border-color: var(--el-color-primary);
   box-shadow:
     0 0 0 3px var(--el-color-primary-light-8),
     0 8px 16px rgba(64, 158, 255, 0.2),
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  transform: translateY(-1px);
 }
 
-.chat-input :deep(.el-textarea__inner::placeholder) {
+/* ==================== 文本输入区域 ==================== */
+.input-textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 30px;
+  max-height: 170px;
+  padding: 10px 16px 2px;
+  border: none;
+  outline: none;
+  background: transparent;
+  resize: none;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ia-text);
+  font-family: inherit;
+  overflow-y: auto;
+  field-sizing: content;
+}
+
+.input-textarea::placeholder {
   color: var(--ia-text-secondary);
   font-size: 14px;
 }
 
-.button-group {
+.input-textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ==================== 底部图标行 ==================== */
+.input-toolbar {
   display: flex;
-  gap: 12px;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 2px 8px;
+  flex-shrink: 0;
 }
 
-.send-btn {
-  height: 48px;
-  border-radius: 8px;
-  font-size: 15px;
-  padding: 0 32px;
-  transition: all 0.3s ease;
-  font-weight: 500;
+.upload-trigger {
+  display: inline-flex;
 }
 
-.send-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(64, 158, 255, 0.4);
+.toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  padding: 0;
+  background: transparent;
+  color: var(--ia-text-secondary);
 }
 
-.send-btn:active:not(:disabled) {
-  transform: translateY(0);
+.toolbar-btn:hover:not(:disabled) {
+  background: rgba(99, 102, 241, 0.15);
+  color: #818cf8;
 }
 
-.upload-btn {
-  height: 48px;
-  border-radius: 8px;
-  font-size: 15px;
-  padding: 0 24px;
-  transition: all 0.3s ease;
+.toolbar-btn:active:not(:disabled) {
+  transform: scale(0.92);
 }
 
-.upload-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+.toolbar-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.toolbar-btn--send {
+  background: var(--el-color-primary);
+  color: #fff;
+}
+
+.toolbar-btn--send:hover:not(:disabled) {
+  background: var(--el-color-primary-light-3);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.4);
+}
+
+.toolbar-btn--stop {
+  background: var(--el-color-danger);
+  color: #fff;
+}
+
+.toolbar-btn--stop:hover:not(:disabled) {
+  background: var(--el-color-danger-light-3);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(245, 108, 108, 0.4);
 }
 </style>
