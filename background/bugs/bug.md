@@ -1,251 +1,212 @@
-# 两个连接使用同一 SessionId 的风险分析报告
+# 双连接共享 SessionId 风险分析
 
-## 架构概述
+## 问题场景
 
-```
-WebSocketChannel (连接A) ──┐
-                          ├──→ MessageMiddleware (消息池) ──→ 消息分发
-WebSocketChannel (连接B) ──┘           ↑
-                                       │
-                          MessageRunner (会话运行时)
-```
-
-**关键数据结构：**
-- `MessageMiddleware.sessions`: `map[sessionId]*messagePoolState`
-- `messagePoolState.channels`: `map[channelId]IMessageChannel`（按 channelId 区分）
-- `MessageRunner.sessionRuntimes`: `map[username:sessionId]ISessionRuntime`（按 username+sessionId 区分）
+当两个 WebSocket 连接使用相同的 `sessionId` 连接时，由于系统设计中 `MessageRunner` 使用 `username:sessionId` 作为唯一键，会导致多个严重问题。
 
 ---
 
-## 问题1: 消息重复分发
+## 1. 连接注册覆盖问题
 
-**位置**: `execute/message_middleware.go:100-111`
+### 风险描述
+`WebsocketChannel` 注册时使用 `connectionId` 作为唯一标识，但 `MessageOrientedMiddleware` 的 `RegisterMessageChannel` 方法会将同一个 `sessionId` 的多个通道注册到同一个 `pool.channels` 映射表中。
 
 ```go
-// 获取通道列表
-channels := make([]interfaces.IMessageChannel, 0, len(pool.channels))
-for _, ch := range pool.channels {
-    channels = append(channels, ch)
-}
+// ws_channel.go:120-129
+pool.channels[messageChannel.GetId()] = messageChannel
+```
 
-// 如果有消息，分发给所有通道
-if event != nil {
-    for _, ch := range channels {
-        ch.OnEvent(*event)  // ← 两个连接都会收到
+### 潜在问题
+- 虽然 `connectionId` 不同，但两个连接共享同一个消息池
+- 当一个连接发送消息时，两个连接都会收到响应
+- **消息泄露风险**：用户 A 的消息可能被用户 B 的连接接收到
+
+---
+
+## 2. 会话状态竞争条件
+
+### 风险描述
+`SessionRuntime` 中的 `isMessageRunning` 标志使用 `sync.Mutex` 保护，但两个连接可以同时调用 `Run` 方法：
+
+```go
+// session_runtime.go:156-164
+sr.mu.Lock()
+if sr.isMessageRunning {
+    sr.mu.Unlock()
+    return fmt.Errorf("会话 %s 正在运行中...")
+}
+sr.isMessageRunning = true
+sr.mu.Unlock()
+```
+
+### 潜在问题
+- **并发执行**：两个连接可能同时触发智能体运行
+- **状态不一致**：一个连接终止会话，另一个连接仍在运行
+- **资源竞争**：共享的 `workflowContext` 可能被并发修改
+
+---
+
+## 3. 会话终止不完整
+
+### 风险描述
+当一个连接调用 `onWeb/terminateSession` 时，只会停止 `SessionRuntime`，但不会清理另一个连接：
+
+```go
+// ws_channel.go:407-417
+case "onWeb/terminateSession":
+    messageRunner := serverids.GetMessageRunner()
+    if sessionRuntime != nil {
+        sessionRuntime.StopSession()
     }
-}
 ```
 
-**问题**：当两个连接注册到同一个 sessionId 时，消息池中的 `channels` map 会包含两个通道。每条消息都会被分发到**两个连接**，导致：
-- 前端收到重复的消息
-- 流式消息被重复拼接
-- UI 显示异常
+### 潜在问题
+- **残留连接**：连接 A 终止会话后，连接 B 仍然存在
+- **消息黑洞**：连接 B 继续发送消息到已终止的会话
+- **资源泄漏**：`pool.channels` 中的连接未被清理
 
 ---
 
-## 问题2: UnregisterMessageChannel 清空所有通道
+## 4. 认证状态混乱
 
-**位置**: `execute/message_middleware.go:132-146`
+### 风险描述
+`authUserId` 使用 `atomic.Value` 存储，但两个连接共享同一个 `WebsocketChannel` 实例：
 
 ```go
-func (m *MessageOrientedMiddleware) UnregisterMessageChannel(sessionId string) {
+// ws_channel.go:111
+authUserId atomic.Value
+```
+
+### 潜在问题
+- **认证覆盖**：连接 A 认证后，连接 B 的认证状态被覆盖
+- **权限混乱**：不同用户使用同一个 `sessionId` 可能导致权限错误
+- **注销不完整**：注销时只清理 `authUserId`，不清理消息池
+
+---
+
+## 5. 消息广播重复
+
+### 风险描述
+`MessageOrientedMiddleware` 的消费线程会将消息广播给所有注册的通道：
+
+```go
+// message_middleware.go:107-111
+for _, ch := range channels {
+    ch.OnEvent(*event)
+}
+```
+
+### 潜在问题
+- **重复消息**：两个连接都收到相同的消息
+- **消息顺序混乱**：两个连接可能以不同顺序处理消息
+- **带宽浪费**：相同消息被发送两次
+
+---
+
+## 6. 工作流上下文共享冲突
+
+### 风险描述
+`SessionRuntime` 中的 `workflowContext` 是共享的：
+
+```go
+// session_runtime.go:21
+workflowContext interfaces.IUserWorkflowSessionContext
+```
+
+### 潜在问题
+- **并发修改**：两个连接可能同时修改上下文
+- **状态不一致**：一个连接的修改可能被另一个连接覆盖
+- **数据丢失**：未同步的修改可能丢失
+
+---
+
+## 7. 问题看板 Runner 泄漏
+
+### 风险描述
+`issueBoardRunners` 映射表存储多个 Runner 实例：
+
+```go
+// session_runtime.go:42
+issueBoardRunners map[string][]*Runner
+```
+
+### 潜在问题
+- **Runner 泄漏**：终止会话时可能遗漏某些 Runner
+- **重复注册**：两个连接可能注册同一个问题看板的多个 Runner
+- **终止不完整**：只终止部分 Runner，其他继续运行
+
+---
+
+## 建议修复方案
+
+### 方案一：连接级别隔离
+```go
+// 使用 connectionId 而非 sessionId 作为唯一键
+func (mr *MessageRunner) getSessionKey(connectionId string) string {
+    return connectionId
+}
+```
+
+### 方案二：会话所有权验证
+```go
+// 在运行消息前验证连接所有权
+func (sr *SessionRuntime) Run(message interfaces.IMessageSession) error {
+    if message.GetConnectionId() != sr.ownerConnectionId {
+        return fmt.Errorf("连接无权操作此会话")
+    }
+    // ...
+}
+```
+
+### 方案三：连接互斥
+```go
+// 同一 sessionId 只允许一个活跃连接
+func (m *MessageOrientedMiddleware) RegisterMessageChannel(sessionId string, channel interfaces.IMessageChannel) error {
+    pool := m.getOrCreatePool(sessionId)
     pool.mu.Lock()
     defer pool.mu.Unlock()
 
-    pool.channels = make(map[string]IMessageChannel)  // ← 清空所有通道！
-}
-```
-
-**问题**：当连接 A 断开时，调用 `UnregisterMessageChannel(sessionId)` 会**清空该 sessionId 下的所有通道**，包括连接 B 的通道。导致：
-- 连接 B 无法再收到任何消息
-- 连接 B 成为"僵尸连接"
-
----
-
-## 问题3: 会话运行时竞争
-
-**位置**: `execute/message_runner.go:72-116`
-
-```go
-func (mr *MessageRunner) StartSessionService(username string, sessionId string) error {
-    key := mr.getSessionKey(username, sessionId)
-    mr.acquireOperationLock(key)
-    defer mr.releaseOperationLock(key)
-
-    if _, ok := mr.sessionRuntimes[key]; ok {
-        // 会话服务已存在，直接返回
-        return nil
-    }
-    // ...
-}
-```
-
-**问题**：两个连接使用同一个 sessionId 时，`MessageRunner` 的 key 相同（`username:sessionId`）。第二个连接调用 `StartSessionService` 时会发现已存在，直接返回。这意味着：
-- 两个连接共享同一个 `SessionRuntime`
-- 两个连接共享同一个 `Runner` 实例
-- 状态管理混乱
-
----
-
-## 问题4: 消息发送竞争条件
-
-**位置**: `gateway/channel/ws_channel.go:234-297`
-
-```go
-func (ch *WebSocketChannel) handleFromWebUserMessage(...) {
-    // ...
-    go func() {
-        if err := ch.messageRunner.RunSessionMessage(session); err != nil {
-            // ...
+    // 断开旧连接
+    for id, ch := range pool.channels {
+        if id != channel.GetId() {
+            ch.Disconnect()
+            delete(pool.channels, id)
         }
-    }()
+    }
+
+    pool.channels[channel.GetId()] = channel
+    return nil
 }
 ```
 
-**问题**：如果两个连接同时发送消息，两个 goroutine 会并发调用 `RunSessionMessage`。虽然有操作锁，但：
-- 消息会被排队处理，可能打乱顺序
-- 两个消息可能交错执行，导致上下文混乱
-
----
-
-## 问题5: 终止操作影响双方
-
-**位置**: `gateway/channel/ws_channel.go:430-435`
-
+### 方案四：会话状态同步
 ```go
-func (ch *WebSocketChannel) handleTerminateSession() {
-    ch.messageRunner.TerminalRunner(ch.user.Username, ch.sessionId, ...)
-}
-```
-
-**问题**：当连接 A 发送终止请求时，会影响共享的 `SessionRuntime`，导致：
-- 连接 B 正在进行的对话被中断
-- 连接 B 收不到 done 信号（因为 Runner 已被终止）
-
----
-
-## 问题6: 新建会话导致连接 B 失效
-
-**位置**: `gateway/channel/ws_channel.go:352-415`
-
-```go
-func (ch *WebSocketChannel) handleStartNewSession() {
-    // 创建新会话上下文
-    ch.sessionId = ctx.GetSessionId()
-
-    // 注册新会话消息通道
-    ch.messageMiddleware.RegisterMessageChannel(ch.sessionId, ch)
-
-    // 注销旧会话消息通道
-    ch.messageMiddleware.UnregisterMessageChannel(oldSessionId)  // ← 连接 B 的通道也被注销！
-}
-```
-
-**问题**：当连接 A 创建新会话时，会注销旧 sessionId 的所有通道，导致连接 B 失效。
-
----
-
-## 问题7: 连接关闭时的状态不一致
-
-**位置**: `gateway/channel/ws_channel.go:529-545`
-
-```go
-func (ch *WebSocketChannel) onClose() {
-    // 注销消息通道
-    ch.messageMiddleware.UnregisterMessageChannel(ch.sessionId)
-}
-```
-
-**问题**：连接 A 关闭时，会注销 sessionId 下的所有通道，影响连接 B。
-
----
-
-## 问题8: 消息队列中的消息丢失风险
-
-**位置**: `execute/message_middleware.go:84-90`
-
-```go
-// 如果没有注册的通道，丢弃队列中的消息并等待
-if len(pool.channels) == 0 {
-    pool.messageQueue = pool.messageQueue[:0]  // ← 丢弃所有消息
+// 使用原子操作同步会话状态
+type SessionRuntime struct {
+    state atomic.Int32  // 使用原子操作而非普通字段
     // ...
 }
 ```
 
-**问题**：在连接 A 断开到连接 B 重新注册的间隙，如果有消息到达，消息会被丢弃。
+---
+
+## 优先级排序
+
+| 优先级 | 问题 | 影响 | 修复难度 |
+|--------|------|------|----------|
+| P0 | 消息泄露 | 高 | 中 |
+| P0 | 并发执行 | 高 | 中 |
+| P1 | 会话终止不完整 | 中 | 低 |
+| P1 | 认证状态混乱 | 中 | 低 |
+| P2 | 消息重复 | 低 | 低 |
+| P2 | 上下文共享冲突 | 中 | 高 |
+| P3 | Runner 泄漏 | 低 | 中 |
 
 ---
 
-## 总结
+## 测试建议
 
-| 问题 | 影响 | 严重程度 |
-|------|------|----------|
-| 消息重复分发 | 前端收到重复消息，UI 异常 | 高 |
-| Unregister 清空所有通道 | 连接 B 变成僵尸连接 | **严重** |
-| 会话运行时共享 | 状态混乱，消息交错 | 高 |
-| 消息发送竞争 | 消息顺序打乱 | 中 |
-| 终止操作影响双方 | 连接 B 被意外中断 | 高 |
-| 新建会话导致失效 | 连接 B 失去消息通道 | **严重** |
-| 连接关闭影响对方 | 连接 B 失去消息通道 | **严重** |
-| 消息丢失风险 | 部分消息可能丢失 | 中 |
-
----
-
-## 根本原因
-
-`UnregisterMessageChannel` 的实现有问题，它清空了整个 sessionId 下的所有通道，而不是只注销指定的通道。
-
-**当前实现**：
-```go
-pool.channels = make(map[string]IMessageChannel)  // 清空所有
-```
-
-**应该改为**：
-```go
-delete(pool.channels, channelId)  // 只删除指定通道
-```
-
-但这需要修改接口定义，将 `UnregisterMessageChannel(sessionId)` 改为 `UnregisterMessageChannel(sessionId, channelId)`。
-
----
-
-## 修复建议
-
-### 1. 修改 UnregisterMessageChannel 接口
-
-```go
-// 修改前
-UnregisterMessageChannel(sessionId string)
-
-// 修改后
-UnregisterMessageChannel(sessionId string, channelId string)
-```
-
-### 2. 修改实现
-
-```go
-func (m *MessageOrientedMiddleware) UnregisterMessageChannel(sessionId string, channelId string) {
-    m.mu.RLock()
-    pool, ok := m.sessions[sessionId]
-    m.mu.RUnlock()
-
-    if !ok {
-        return
-    }
-
-    pool.mu.Lock()
-    defer pool.mu.Unlock()
-
-    delete(pool.channels, channelId)  // 只删除指定通道
-}
-```
-
-### 3. 修改调用方
-
-在 `WebSocketChannel.onClose()` 中传递 channelId：
-
-```go
-func (ch *WebSocketChannel) onClose() {
-    ch.messageMiddleware.UnregisterMessageChannel(ch.sessionId, ch.id)
-}
-```
+1. **并发测试**：同时打开两个连接使用相同 `sessionId`
+2. **终止测试**：一个连接终止会话，观察另一个连接的行为
+3. **认证测试**：两个不同用户使用相同 `sessionId`
+4. **消息隔离测试**：验证消息是否正确隔离
