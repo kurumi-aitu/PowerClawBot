@@ -894,6 +894,22 @@ const handleTerminate = () => {
   align-items: center;
   gap: 4px;
   font-size: 13px;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+/* 确保 el-tag 内部元素对齐 */
+.file-tag :deep(.el-tag__content) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.file-tag :deep(.el-tag__close) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 2px;
 }
 
 .file-size {
