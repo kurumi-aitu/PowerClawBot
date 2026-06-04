@@ -10,6 +10,8 @@ Agent Chat UI 组件库，基于 Vue 3 + Element Plus 构建，提供多智能�
   - [AgentAvatar](#agentavatar)
   - [InputArea](#inputarea)
   - [MessageList](#messagelist)
+  - [SampleMessageList](#samplemessagelist)
+  - [AgentChatLayout](#agentchatlayout)
 - [状态管理](#状态管理)
   - [useChatStore](#usechatstore)
   - [useUserStore](#useuserstore)
@@ -30,7 +32,7 @@ pnpm add @xyxandwxx/agent-chat
 
 ```typescript
 // 引入组件
-import { AgentAvatar, InputArea, MessageList, useChatStore, useUserStore, initAgentChatConfig } from '@xyxandwxx/agent-chat'
+import { AgentAvatar, InputArea, MessageList, SampleMessageList, AgentChatLayout, useChatStore, useUserStore, initAgentChatConfig } from '@xyxandwxx/agent-chat'
 
 // 引入样式（必须）
 import '@xyxandwxx/agent-chat/style.css'
@@ -274,6 +276,107 @@ const scrollToBottom = () => {
   - 工具调用（Tool）：显示工具名称、状态、参数和结果
   - 正文内容（Content）：支持 Markdown 渲染
 - **错误消息**：红色内联错误提示
+
+---
+
+### SampleMessageList
+
+简洁模式消息列表组件，与 `MessageList` 功能相同但智能体消息展示更精简。
+
+**核心差异：**
+- **流式接收中**：显示可折叠的活动日志栏（最多 3 条，FIFO 队列），工具调用、思考过程、正文每行各算 1 条
+- **流式完成 / 历史消息**：只展示最终完整的 Markdown 消息，中间步骤全部隐藏
+
+**Props：** 与 `MessageList` 完全一致。
+
+**示例：**
+
+```vue
+<template>
+  <SampleMessageList
+    :messages="chatStore.messages"
+    :current-agent="chatStore.currentAgent"
+    :is-group-chat="false"
+    :show-tool-call-log="true"
+    :is-loading="chatStore.isLoading"
+    theme="dark"
+  />
+</template>
+
+<script setup lang="ts">
+import { SampleMessageList, useChatStore } from '@xyxandwxx/agent-chat'
+
+const chatStore = useChatStore()
+</script>
+```
+
+**活动日志说明：**
+
+| 步骤类型 | 计数 | 展示内容 |
+|----------|------|----------|
+| 智能体调度（AskAgent） | 1 条 | `fromAgent → 唤起 toAgent` |
+| 智能体思考（Reason） | 1 条 | `智能体思考 · agent` |
+| 工具调用（Tool） | 1 条 | `执行 toolName`（含状态图标） |
+| 正文内容（Content） | 每行 1 条 | 截取前 60 字符 |
+| 内部步骤（Step） | 1 条 | 工具返回结果 / 执行命令 |
+
+---
+
+### AgentChatLayout
+
+一体化布局组件，集成消息列表、输入区域、工具栏，开箱即用。
+
+**Props：**
+
+| 属性 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `theme` | `'dark' \| 'light'` | `'dark'` | 主题模式 |
+| `showToolbar` | `boolean` | `true` | 是否显示顶部工具栏 |
+| `messageListType` | `'timeline' \| 'sample'` | `'timeline'` | 消息列表模式 |
+
+**Events：**
+
+| 事件名 | 说明 |
+|--------|------|
+| `login` | 登录事件 |
+| `logout` | 登出事件 |
+| `newSession` | 新建会话事件 |
+
+**Methods（通过 ref 调用）：**
+
+| 方法名 | 参数 | 说明 |
+|--------|------|------|
+| `newSession` | - | 创建新会话 |
+| `changeSession` | `sessionId: string` | 切换到指定会话 |
+
+**示例：**
+
+```vue
+<template>
+  <!-- 时间线模式（默认） -->
+  <AgentChatLayout
+    theme="dark"
+    :show-toolbar="true"
+    @logout="handleLogout"
+  />
+
+  <!-- 简洁模式 -->
+  <AgentChatLayout
+    theme="dark"
+    message-list-type="sample"
+    :show-toolbar="true"
+    @logout="handleLogout"
+  />
+</template>
+
+<script setup lang="ts">
+import { AgentChatLayout } from '@xyxandwxx/agent-chat'
+
+const handleLogout = () => {
+  // 处理登出逻辑
+}
+</script>
+```
 
 ---
 
@@ -607,7 +710,26 @@ initAgentChatConfig({
 })
 ```
 
-### 5. 如何处理连接断开？
+### 5. 如何切换消息列表模式？
+
+使用 `AgentChatLayout` 的 `messageListType` prop：
+
+```vue
+<!-- 时间线模式：展示完整步骤（工具调用、思考过程等） -->
+<AgentChatLayout message-list-type="timeline" />
+
+<!-- 简洁模式：流式时显示活动日志，完成后只显示最终消息 -->
+<AgentChatLayout message-list-type="sample" />
+```
+
+也可以直接使用对应的组件：
+
+```vue
+import { MessageList } from '@xyxandwxx/agent-chat'       // 时间线模式
+import { SampleMessageList } from '@xyxandwxx/agent-chat'  // 简洁模式
+```
+
+### 6. 如何处理连接断开？
 
 监听 `chatStore.isConnected` 和 `chatStore.connectionError` 状态：
 
