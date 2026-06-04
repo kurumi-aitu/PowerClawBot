@@ -49,18 +49,18 @@
           <!-- 内容区域 -->
           <div class="sml-body-row sml-body-row--ai">
 
-            <!-- 模式 A：流式接收中 — 活动日志 -->
+            <!-- 模式 A：流式接收中 — 思考中... -->
             <div v-if="isTurnStreaming(turn)" class="sml-activity-card">
               <details open class="sml-activity-details">
                 <summary class="sml-activity-summary">
                   <div class="sml-activity-summary-left">
                     <Loader2 :size="12" class="sml-activity-spinner" />
-                    <span class="sml-activity-label">活动日志</span>
+                    <span class="sml-activity-label">思考中...</span>
                     <span class="sml-activity-count">({{ getActivityEntries(turn).length }})</span>
                   </div>
                   <ChevronDown :size="12" class="sml-chevron" />
                 </summary>
-                <div class="sml-activity-body" ref="activityBodyRef">
+                <div class="sml-activity-body">
                   <div
                     v-for="(entry, eIdx) in getActivityEntries(turn)"
                     :key="`act-${eIdx}`"
@@ -144,7 +144,7 @@
 import { ref, computed, watch, nextTick } from 'vue';
 import MarkdownIt from 'markdown-it';
 import {
-  User, BrainCircuit, Check, ChevronDown, Copy, ChevronRight,
+  User, BrainCircuit, Check, ChevronDown, Copy,
   Cpu, FileText, Loader2, Wrench, XCircle,
   BookOpen, ArrowRight, AlertCircle
 } from '@lucide/vue';
@@ -179,7 +179,7 @@ interface Turn {
   steps: InternalStep[];
 }
 
-/** 活动日志条目 */
+/** 思考中...条目 */
 interface ActivityEntry {
   text: string;
   timestamp: number;
@@ -215,7 +215,6 @@ const props = withDefaults(defineProps<Props>(), {
 
 const chatStore = useChatStore();
 const messagesContainer = ref<HTMLElement | null>(null);
-const activityBodyRef = ref<HTMLElement | null>(null);
 const copiedTurnIdx = ref<number | null>(null);
 
 // ==================== 分页加载 ====================
@@ -390,13 +389,13 @@ const getLastContentMsg = (turn: Turn): HistoryMessage | null => {
   return null;
 };
 
-// ==================== 活动日志 ====================
+// ==================== 思考中... ====================
 
-/** 活动日志最大条目数 */
+/** 思考中...最大条目数 */
 const ACTIVITY_MAX_ENTRIES = 3;
 
 /**
- * 获取活动日志条目（保留最后 N 条，FIFO 队列）
+ * 获取思考中...条目（保留最后 N 条，FIFO 队列）
  * - ask/reason/tool/step 各算 1 条
  * - content 按行拆分，每行算 1 条
  */
@@ -792,7 +791,7 @@ defineExpose({
   justify-content: center;
 }
 
-/* ==================== 活动日志卡片 ==================== */
+/* ==================== 思考中...卡片 ==================== */
 .sml-activity-card {
   width: 100%;
 }
