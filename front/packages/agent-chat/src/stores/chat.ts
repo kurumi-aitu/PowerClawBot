@@ -11,7 +11,8 @@ import type {
     AssistantMessageEventData, ErrorEventData, OnceDoneEventData,
     UserAnswerEventData, AskAgentMessageEventData,
     ToolCallBeforeEventData, ToolCallSuccessEventData, ToolCallFailedEventData,
-    WorkflowActionRunAskUserMessage, UpdateAgentTokensEventData
+    WorkflowActionRunAskUserMessage, UpdateAgentTokensEventData,
+    IssueBoardRelpyMessageEventData
 } from '@xyxandwxx/api-gateway';
 import { getWebSocketConfig as getLocalWebSocketConfig, setOnTokenExpired as setApiTokenExpired } from '../config.js';
 import { sleep } from '@/utils/index.js';
@@ -65,6 +66,9 @@ export const useChatStore = defineStore('chat', () => {
     // Token 异常回调
     let onTokenExpiredCallback: ((code: AuthErrorCode, message: string) => void) | null = null;
 
+    // 问题看板回复消息回调
+    let onIssueBoardReplyCallback: ((data: IssueBoardRelpyMessageEventData) => void) | null = null;
+
     /**
      * 设置 Token 异常时的回调
      * 当认证失败且错误与 token 相关时触发（排除 USER_NOT_FOUND、SESSION_ERROR、SERVICE_ERROR）
@@ -75,6 +79,15 @@ export const useChatStore = defineStore('chat', () => {
         onTokenExpiredCallback = callback;
         // 同步注册到 HTTP API 拦截器
         setApiTokenExpired(() => callback('TOKEN_EXPIRED', '登录已过期'));
+    };
+
+    /**
+     * 设置问题看板回复消息回调
+     * 当后端推送 onWeb/issueBoardReplyMessage 事件时触发
+     * @param callback 回调函数
+     */
+    const setOnIssueBoardReply = (callback: (data: IssueBoardRelpyMessageEventData) => void) => {
+        onIssueBoardReplyCallback = callback;
     };
 
     // 当前正在接收的AI消息索引
@@ -473,6 +486,12 @@ export const useChatStore = defineStore('chat', () => {
             agentTokens.value[agentName] = tokens;
         });
 
+        // 处理问题看板回复消息
+        transport.registerHandleMethod('onWeb/issueBoardReplyMessage', (data: IssueBoardRelpyMessageEventData) => {
+            if (onIssueBoardReplyCallback) {
+                onIssueBoardReplyCallback(data);
+            }
+        });
 
         return transport;
     };
@@ -971,14 +990,6 @@ export const useChatStore = defineStore('chat', () => {
         }
     };
 
-    /**
-     * 获取 Transport 实例
-     * 用于子组件直接调用 transport 方法
-     */
-    const getTransport = () => {
-        return transport;
-    };
-
     // ------------------ 会话管理（外部调用） ------------------
 
     /**
@@ -1006,8 +1017,14 @@ export const useChatStore = defineStore('chat', () => {
         try {
             console.log('[Chat] Switching to session:', targetSessionId);
 
+            // 调用后端切换会话
+            const result = await switchToHistory(targetSessionId);
+            if (!result.success) {
+                throw new Error(result.message || '切换会话失败');
+            }
+
             // 更新 sessionId
-            sessionId.value = targetSessionId;
+            sessionId.value = result.sessionId || targetSessionId;
 
             // 清空现有消息
             clearMessages();
@@ -1026,6 +1043,21 @@ export const useChatStore = defineStore('chat', () => {
             console.error('[Chat] Failed to switch session:', error);
             throw error;
         }
+    };
+
+    /**
+     * 切换到历史会话（调用后端接口）
+     * @param targetSessionId 目标会话 ID
+     * @returns 后端返回结果
+     */
+    const switchToHistory = async (targetSessionId: string): Promise<{ success: boolean; sessionId?: string; message?: string }> => {
+        if (!transport) {
+            throw new Error('Transport 未初始化');
+        }
+        return await transport.request<{ success: boolean; sessionId?: string; message?: string }>(
+            'messageChannel/switchToHistory',
+            [targetSessionId]
+        );
     };
 
     // ------------------ 暴露的 API ------------------
@@ -1050,8 +1082,10 @@ export const useChatStore = defineStore('chat', () => {
         sendMessage,
         newSession,
         changeSession,
+        switchToHistory,
         terminateSession,
         loadMoreMessages,
-        setOnTokenExpired
+        setOnTokenExpired,
+        setOnIssueBoardReply
     };
 });
