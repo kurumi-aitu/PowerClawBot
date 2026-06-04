@@ -104,24 +104,26 @@ function createApiInstance(): AxiosInstance {
 
       // 对非 200 状态码进行弹窗提示
       if (status && status !== 200) {
-        switch (status) {
-          case 401:
-            ElMessage.error('登录已过期，请重新登录');
-            break;
-          case 403:
-            ElMessage.error('没有权限访问该资源');
-            break;
-          case 404:
-            ElMessage.error('请求的资源不存在');
-            break;
-          case 500:
-            ElMessage.error('服务器内部错误');
-            break;
-          default:
-            ElMessage.error(`请求失败 (${status}): ${message}`);
-        }
+        // switch (status) {
+        //   case 401:
+        //     ElMessage.error('登录已过期，请重新登录');
+        //     break;
+        //   case 403:
+        //     ElMessage.error('没有权限访问该资源');
+        //     break;
+        //   case 404:
+        //     ElMessage.error('请求的资源不存在');
+        //     break;
+        //   case 500:
+        //     ElMessage.error('服务器内部错误');
+        //     break;
+        //   default:
+        //     ElMessage.error(`请求失败 (${status}): ${message}`);
+        // }
+        console.error(error);
       } else {
-        ElMessage.error(message);
+        // ElMessage.error(message);
+        console.error(error);
       }
 
       return Promise.reject(new Error(message));

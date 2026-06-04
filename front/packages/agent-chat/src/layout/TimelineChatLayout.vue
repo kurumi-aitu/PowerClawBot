@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessage } from 'element-plus';
 import MessageList from '../components/messages/timeline/MessageList.vue';
 import InputArea from '../components/inputs/InputArea.vue';
 import { useChatStore } from '../stores/chat.js';
@@ -11,16 +11,8 @@ import { RunAgentType } from '@xyxandwxx/api-gateway';
 
 // Props
 const props = defineProps({
-  theme: { type: String as () => 'dark' | 'light', default: 'dark' },
-  showToolbar: { type: Boolean, default: true }
+  theme: { type: String as () => 'dark' | 'light', default: 'dark' }
 });
-
-// Emits
-const emit = defineEmits<{
-  login: [];
-  logout: [];
-  newSession: [];
-}>();
 
 const chatStore = useChatStore();
 const userStore = useUserStore();
@@ -32,13 +24,6 @@ const isGroupChat = computed(() => selectedAgent.value === 'group-chat');
 
 // 入口智能体
 const entryAgent = computed(() => userStore.user?.agent);
-
-// 连接状态文本
-const connectionStatusText = computed(() => {
-  if (chatStore.isConnected) return '已连接';
-  if (chatStore.connectionError) return '连接失败';
-  return '未连接';
-});
 
 // 监听登录状态，登录后连接 WebSocket，登出后断开
 watch(() => userStore.isLoggedIn, (loggedIn) => {
@@ -99,36 +84,6 @@ const terminateConversation = async () => {
   }
 };
 
-// 新建会话
-const startNewConversation = async () => {
-  const hasMessages = Object.values(chatStore.messages).some(msgs => msgs.length > 0);
-  if (!hasMessages) {
-    ElMessage.info('当前已是空会话');
-    return;
-  }
-
-  try {
-    await ElMessageBox.confirm('确定要开始新的会话吗？当前消息将被清空。', '提示', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
-    });
-    await chatStore.newSession();
-    selectedAgent.value = 'group-chat';
-    ElMessage.success('新会话已创建');
-    emit('newSession');
-    messageListRef.value?.scrollToBottom();
-  } catch {
-    // 用户取消
-  }
-};
-
-// 登出
-const handleLogout = async () => {
-  await userStore.logout();
-  emit('logout');
-};
-
 // 新建会话（供外部调用）
 const newSession = async () => {
   await chatStore.newSession();
@@ -152,20 +107,6 @@ defineExpose({
 
 <template>
   <div :class="['agent-chat-layout', theme === 'light' ? 'theme-light' : 'theme-dark']">
-    <!-- 顶部工具栏 -->
-    <div v-if="showToolbar" class="layout-toolbar">
-      <div class="toolbar-left">
-        <span class="toolbar-title">Agent Chat</span>
-        <span :class="['toolbar-status', { 'status-connected': chatStore.isConnected }]">
-          {{ connectionStatusText }}
-        </span>
-      </div>
-      <div class="toolbar-right">
-        <el-button size="small" @click="startNewConversation">新会话</el-button>
-        <el-button size="small" type="danger" plain @click="handleLogout">登出</el-button>
-      </div>
-    </div>
-
     <!-- 消息列表 -->
     <div class="layout-messages">
       <MessageList
@@ -213,46 +154,6 @@ defineExpose({
 .theme-light {
   background-color: #ffffff;
   color: #1f2937;
-}
-
-/* 顶部工具栏 */
-.layout-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  flex-shrink: 0;
-}
-
-.theme-light .layout-toolbar {
-  border-bottom: 1px solid #e5e7eb;
-  background-color: #ffffff;
-}
-
-.toolbar-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.toolbar-title {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.toolbar-status {
-  font-size: 12px;
-  color: #ef4444;
-}
-
-.toolbar-status.status-connected {
-  color: #10b981;
-}
-
-.toolbar-right {
-  display: flex;
-  gap: 8px;
 }
 
 /* 消息列表 */

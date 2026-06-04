@@ -4,7 +4,7 @@
 export { AgentAvatar, InputArea, MessageBubble, MessageList, SampleMessageList } from './components/index.js';
 
 // 导出布局组件
-export { default as AgentChatLayout } from './layout/AgentChatLayout.vue';
+export { default as TimelineChatLayout } from './layout/TimelineChatLayout.vue';
 export { default as SampleChatLayout } from './layout/SampleChatLayout.vue';
 
 // 导出全局配置
