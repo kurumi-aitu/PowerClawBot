@@ -678,8 +678,15 @@ export const useChatStore = defineStore('chat', () => {
                 authErrorCode.value = result.code || 'AUTH_FAILED';
                 isAuthenticated = false;
                 connectionError.value = result.message || '认证失败';
-                
-                if (result.code && result.code.includes('TOKEN') && onTokenExpiredCallback) {
+
+                // Token 相关错误时触发回调（排除 USER_NOT_FOUND、SESSION_ERROR、SERVICE_ERROR）
+                if (result.code && 
+                    (
+                        result.code.includes(result.code) ||
+                        result.code === 'AUTH_FAILED' ||
+                        result.code === 'USER_NOT_FOUND'
+                    )
+                    && onTokenExpiredCallback) {
                     onTokenExpiredCallback(result.code, result.message || '认证失败');
                 }
 
