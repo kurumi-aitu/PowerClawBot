@@ -15,7 +15,9 @@ const props = defineProps({
   theme: { type: String as () => 'dark' | 'light', default: 'dark' },
   showToolbar: { type: Boolean, default: true },
   /** 消息列表模式：timeline（默认时间线）/ sample（简洁模式） */
-  messageListType: { type: String as () => 'timeline' | 'sample', default: 'timeline' }
+  messageListType: { type: String as () => 'timeline' | 'sample', default: 'timeline' },
+  /** 思考中...区域最大显示条数（仅 sample 模式生效） */
+  activityMaxEntries: { type: Number, default: 3 }
 });
 
 /** 当前使用的消息列表组件 */
@@ -186,6 +188,7 @@ defineExpose({
         :is-loading="chatStore.isLoading"
         :entry-agent="entryAgent"
         :theme="theme"
+        :activity-max-entries="activityMaxEntries"
       />
     </div>
 

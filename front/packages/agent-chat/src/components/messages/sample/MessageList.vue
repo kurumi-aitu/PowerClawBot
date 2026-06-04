@@ -207,10 +207,13 @@ interface Props {
   entryAgent?: string;
   groups?: AgentGroup[];
   theme?: 'dark' | 'light';
+  /** 思考中...区域最大显示条数 */
+  activityMaxEntries?: number;
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  theme: 'dark'
+  theme: 'dark',
+  activityMaxEntries: 3
 });
 
 const chatStore = useChatStore();
@@ -391,13 +394,11 @@ const getLastContentMsg = (turn: Turn): HistoryMessage | null => {
 
 // ==================== 思考中... ====================
 
-/** 思考中...最大条目数 */
-const ACTIVITY_MAX_ENTRIES = 3;
-
 /**
  * 获取思考中...条目（保留最后 N 条，FIFO 队列）
  * - ask/reason/tool/step 各算 1 条
  * - content 按行拆分，每行算 1 条
+ * - N 由 activityMaxEntries prop 控制，默认 3
  */
 const getActivityEntries = (turn: Turn): ActivityEntry[] => {
   const entries: ActivityEntry[] = [];
@@ -462,7 +463,7 @@ const getActivityEntries = (turn: Turn): ActivityEntry[] => {
   }
 
   // FIFO：只保留最后 N 条
-  return entries.slice(-ACTIVITY_MAX_ENTRIES);
+  return entries.slice(-props.activityMaxEntries);
 };
 
 // ==================== 辅助方法 ====================
