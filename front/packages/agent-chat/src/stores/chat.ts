@@ -6,6 +6,7 @@ import { MessageRole } from '@xyxandwxx/api-gateway/enums';
 import { type Agent, type HistoryMessage, type SessionOverview } from '@xyxandwxx/api-gateway';
 import { messagesApi } from '@xyxandwxx/api-gateway/api';
 import type { DocumentInfo, UserMessage, RunAgentInfo } from '@xyxandwxx/api-gateway';
+import { RunAgentType } from '@xyxandwxx/api-gateway';
 import type {
     AssistantMessageEventData, ErrorEventData, OnceDoneEventData,
     UserAnswerEventData, AskAgentMessageEventData,
@@ -723,12 +724,10 @@ export const useChatStore = defineStore('chat', () => {
      * 发送消息到指定的 agent
      * @param content 消息内容
      * @param documents 附加文档列表
-     * @param targetAgent 目标智能体名称，如果未指定则使用默认智能体
+     * @param targetAgent 目标智能体信息
      */
-    const sendMessage = async (content: string, documents: DocumentInfo[] = [], targetAgent?: string | RunAgentInfo, knowledgeIds?: string[]) => {
-        const agentName = typeof targetAgent === 'string'
-            ? targetAgent
-            : targetAgent?.name || getDefaultAgent();
+    const sendMessage = async (content: string, documents: DocumentInfo[] = [], targetAgent?: RunAgentInfo, knowledgeIds?: string[]) => {
+        const agentName = targetAgent?.name || getDefaultAgent();
         if (!isConnected.value || !isAuthenticated) {
             console.error('[Chat] Not connected or not authenticated');
             connectionError.value = '未连接或未认证，请先登录';
@@ -757,7 +756,7 @@ export const useChatStore = defineStore('chat', () => {
             isLoading.value = true;
             currentAgent.value = agentName;
 
-            await transport!.request('messageChannel/fromWebUserMessage', [content.trim(), targetAgent || getDefaultAgent(), documents, knowledgeIds]);
+            await transport!.request('messageChannel/fromWebUserMessage', [content.trim(), targetAgent || { name: getDefaultAgent(), type: RunAgentType.Agent }, documents, knowledgeIds]);
 
             // console.log('[Chat] Message sent successfully to agent:', agent);
         } catch (error) {

@@ -6,7 +6,22 @@
     </div>
 
     <div v-if="turns.length === 0 && !isLoading" class="sml-empty">
-      <el-empty description="开始一段新的对话吧" />
+      <!-- 默认查询卡片 -->
+      <div v-if="defaultQuerys.length > 0" class="sml-default-queries">
+        <div class="sml-default-queries__title">试试问问这些问题</div>
+        <div class="sml-default-queries__list">
+          <div
+            v-for="(query, index) in defaultQuerys"
+            :key="index"
+            class="sml-default-query-card"
+            @click="emit('select-query', query)"
+          >
+            <MessageSquare :size="16" class="sml-default-query-icon" />
+            <span>{{ query }}</span>
+          </div>
+        </div>
+      </div>
+      <el-empty v-else description="开始一段新的对话吧" />
     </div>
 
     <div class="sml-turns">
@@ -140,7 +155,7 @@ import MarkdownIt from 'markdown-it';
 import {
   User, BrainCircuit, Check, ChevronDown,
   Cpu, FileText, Loader2, Wrench, XCircle,
-  BookOpen, ArrowRight, AlertCircle
+  BookOpen, ArrowRight, AlertCircle, MessageSquare
 } from '@lucide/vue';
 import { useChatStore } from '../../../stores/chat.js';
 import { MessageRole } from '@xyxandwxx/api-gateway/enums';
@@ -203,12 +218,19 @@ interface Props {
   theme?: 'dark' | 'light';
   /** 思考中...区域最大显示条数 */
   activityMaxEntries?: number;
+  /** 默认查询列表（消息为空时显示） */
+  defaultQuerys?: string[];
 }
 
 const props = withDefaults(defineProps<Props>(), {
   theme: 'dark',
-  activityMaxEntries: 5
+  activityMaxEntries: 5,
+  defaultQuerys: () => []
 });
+
+const emit = defineEmits<{
+  'select-query': [query: string];
+}>();
 
 const chatStore = useChatStore();
 const messagesContainer = ref<HTMLElement | null>(null);
@@ -620,6 +642,53 @@ defineExpose({
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* ==================== 默认查询 ==================== */
+.sml-default-queries {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 20px;
+}
+
+.sml-default-queries__title {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ml-text-secondary);
+}
+
+.sml-default-queries__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 400px;
+}
+
+.sml-default-query-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background-color: var(--ml-card-hover);
+  border: 1px solid var(--ml-border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 13px;
+  color: var(--ml-text);
+}
+
+.sml-default-query-card:hover {
+  background-color: var(--ml-user-bg);
+  border-color: var(--ml-user-border);
+}
+
+.sml-default-query-icon {
+  flex-shrink: 0;
+  color: var(--ml-text-secondary);
 }
 
 .sml-turns {

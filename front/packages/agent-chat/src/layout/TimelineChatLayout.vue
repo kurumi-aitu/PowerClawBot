@@ -59,16 +59,22 @@ const sendMessage = (
     return;
   }
 
-  let targetAgent: string | RunAgentInfo;
+  let targetAgent: RunAgentInfo;
   if (mention) {
     targetAgent = {
       name: mention.name,
       type: mention.type === 'group' ? RunAgentType.Group : RunAgentType.Agent
     };
   } else if (isGroupChat.value) {
-    targetAgent = entryAgent.value || 'main';
+    targetAgent = {
+      name: entryAgent.value || 'main',
+      type: RunAgentType.Group
+    };
   } else {
-    targetAgent = selectedAgent.value;
+    targetAgent = {
+      name: selectedAgent.value,
+      type: RunAgentType.Agent
+    };
   }
 
   chatStore.sendMessage(content, documents, targetAgent, knowledgeIds);

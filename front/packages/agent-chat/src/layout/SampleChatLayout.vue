@@ -19,7 +19,9 @@ const props = defineProps({
   /** 是否启用文件上传功能 */
   isEnableFile: { type: Boolean, default: true },
   /** 自定义占位符文本，支持打字机效果 */
-  placeholder: { type: String, default: '' }
+  placeholder: { type: String, default: '' },
+  /** 默认查询列表（消息为空时显示） */
+  defaultQuerys: { type: Array as () => string[], default: () => [] }
 });
 
 const chatStore = useChatStore();
@@ -65,20 +67,30 @@ const sendMessage = (
     return;
   }
 
-  let targetAgent: string | RunAgentInfo;
+  let targetAgent: RunAgentInfo;
   if (mention) {
     targetAgent = {
       name: mention.name,
       type: mention.type === 'group' ? RunAgentType.Group : RunAgentType.Agent
     };
   } else if (isGroupChat.value) {
-    targetAgent = entryAgent.value || 'main';
+    targetAgent = {
+      name: entryAgent.value || 'main',
+      type: RunAgentType.Group
+    };
   } else {
-    targetAgent = selectedAgent.value;
+    targetAgent = {
+      name: selectedAgent.value,
+      type: RunAgentType.Agent
+    };
   }
-
   chatStore.sendMessage(content, documents, targetAgent, knowledgeIds);
   setTimeout(() => messageListRef.value?.scrollToBottom(), 100);
+};
+
+// 处理默认查询选择
+const handleSelectQuery = (query: string) => {
+  sendMessage(query);
 };
 
 // 终止对话
@@ -127,6 +139,8 @@ defineExpose({
         :entry-agent="entryAgent"
         :theme="theme"
         :activity-max-entries="activityMaxEntries"
+        :default-querys="defaultQuerys"
+        @select-query="handleSelectQuery"
       />
     </div>
 
