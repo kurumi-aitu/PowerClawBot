@@ -6,7 +6,7 @@ import InputArea from '../components/inputs/InputArea.vue';
 import { useChatStore } from '../stores/chat.js';
 import { useUserStore } from '../stores/user.js';
 import type { DocumentInfo } from '@xyxandwxx/api-gateway';
-import type { RunAgentInfo } from '@xyxandwxx/api-gateway';
+import type { RunAgentInfo, AgentGroup } from '@xyxandwxx/api-gateway';
 import { RunAgentType } from '@xyxandwxx/api-gateway';
 
 // Props
@@ -21,7 +21,9 @@ const props = defineProps({
   /** 自定义占位符文本，支持打字机效果 */
   placeholder: { type: String, default: '' },
   /** 默认查询列表（消息为空时显示） */
-  defaultQuerys: { type: Array as () => string[], default: () => [] }
+  defaultQuerys: { type: Array as () => string[], default: () => [] },
+  /** 智能体分组列表（用于判断目标是 agent 还是 group） */
+  groups: { type: Array as () => AgentGroup[], default: () => [] }
 });
 
 const chatStore = useChatStore();
@@ -73,15 +75,13 @@ const sendMessage = (
       name: mention.name,
       type: mention.type === 'group' ? RunAgentType.Group : RunAgentType.Agent
     };
-  } else if (isGroupChat.value) {
-    targetAgent = {
-      name: entryAgent.value || 'main',
-      type: RunAgentType.Group
-    };
   } else {
+    // 无 @ 指定时，使用入口智能体，根据 groups 列表判断真实类型
+    const agentName = entryAgent.value || 'main';
+    const isGroup = props.groups.some(g => g.name === agentName);
     targetAgent = {
-      name: selectedAgent.value,
-      type: RunAgentType.Agent
+      name: agentName,
+      type: isGroup ? RunAgentType.Group : RunAgentType.Agent
     };
   }
   chatStore.sendMessage(content, documents, targetAgent, knowledgeIds);
