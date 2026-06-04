@@ -188,7 +188,7 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		userRouter.POST("/tenant-login", func(c *gin.Context) {
 			var req struct {
 				TenantName   string `json:"tenantName" binding:"required,min=3,max=30"`
-				TenantSecret string `json:"tenantSecret" binding:"required"`
+				TenantSecret string `json:"tenantSecret"`
 				TenantId     string `json:"tenantId"`
 			}
 
@@ -200,11 +200,11 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return
 			}
 
-			// 验证租户名格式
-			if !isValidUsername(req.TenantName) {
+			// 验证租户名格式（支持中文、字母、数字、下划线）
+			if !isValidTenantName(req.TenantName) {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "租户名只能包含字母、数字、下划线和连字符",
+					"error":   "租户名只能包含中文、字母、数字和下划线",
 				})
 				return
 			}
@@ -233,14 +233,16 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 					return
 				}
 
-				// 验证密码
-				valid, _ := userManager.VerifyPassword(req.TenantName, req.TenantSecret)
-				if !valid {
-					c.JSON(http.StatusUnauthorized, gin.H{
-						"success": false,
-						"error":   "租户凭据无效",
-					})
-					return
+				// 验证密码（如果提供了密码）
+				if req.TenantSecret != "" {
+					valid, _ := userManager.VerifyPassword(req.TenantName, req.TenantSecret)
+					if !valid {
+						c.JSON(http.StatusUnauthorized, gin.H{
+							"success": false,
+							"error":   "租户凭据无效",
+						})
+						return
+					}
 				}
 
 				tenant = existingUser
@@ -259,13 +261,18 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 					logger.Info("[UserRoute] 创建新租户: " + req.TenantName)
 				}
 
-				passwordHash, err := utils.HashPassword(req.TenantSecret)
-				if err != nil {
-					c.JSON(http.StatusInternalServerError, gin.H{
-						"success": false,
-						"error":   "密码哈希失败",
-					})
-					return
+				// 处理密码（允许为空）
+				var passwordHash string
+				if req.TenantSecret != "" {
+					var err error
+					passwordHash, err = utils.HashPassword(req.TenantSecret)
+					if err != nil {
+						c.JSON(http.StatusInternalServerError, gin.H{
+							"success": false,
+							"error":   "密码哈希失败",
+						})
+						return
+					}
 				}
 
 				newTenant, err := userManager.CreateUser(interfaces.IUser{
@@ -565,6 +572,20 @@ func isValidUsername(username string) bool {
 	}
 	for _, c := range username {
 		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+// isValidTenantName 验证租户名格式（支持中文、字母、数字、下划线）
+func isValidTenantName(name string) bool {
+	if len(name) < 3 || len(name) > 30 {
+		return false
+	}
+	for _, c := range name {
+		// 允许中文、字母、数字、下划线
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c >= 0x4E00 && c <= 0x9FFF) {
 			return false
 		}
 	}
