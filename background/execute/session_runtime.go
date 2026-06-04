@@ -40,7 +40,9 @@ type SessionRuntime struct {
 	mainRunner *Runner
 	// 问题看板 Runner 映射表
 	issueBoardRunners map[string][]*Runner
-	mu                sync.Mutex
+	// 是否正在运行消息（用于防止并发运行）
+	isMessageRunning bool
+	mu               sync.Mutex
 }
 
 // NewSessionRuntime 创建会话运行时
@@ -139,6 +141,7 @@ func (sr *SessionRuntime) StopSession() error {
 
 	// 停止所有问题看板执行
 	sr.mu.Lock()
+	sr.isMessageRunning = false
 	for _, runners := range sr.issueBoardRunners {
 		for _, runner := range runners {
 			runner.Terminate()
@@ -151,6 +154,22 @@ func (sr *SessionRuntime) StopSession() error {
 
 // Run 追加消息到会话
 func (sr *SessionRuntime) Run(message interfaces.IMessageSession) error {
+	// 检查是否有消息正在运行
+	sr.mu.Lock()
+	if sr.isMessageRunning {
+		sr.mu.Unlock()
+		return fmt.Errorf("会话 %s 正在运行中，请等待当前会话运行结束或先终止当前会话", sr.sessionId)
+	}
+	sr.isMessageRunning = true
+	sr.mu.Unlock()
+
+	// 运行结束后重置标志
+	defer func() {
+		sr.mu.Lock()
+		sr.isMessageRunning = false
+		sr.mu.Unlock()
+	}()
+
 	// 如果是问题看板消息，发布到消息总线
 	if message.GetFrom() == interfaces.MessageFromChannelTypeMessageBoard {
 		issueBoardMessage := message.(interfaces.IIssueBoardSessionMessage)
