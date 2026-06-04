@@ -114,6 +114,14 @@
       </div>
     </div>
 
+    <!-- 当前聊天智能体/组信息 -->
+    <div v-if="showAgentInfo && currentChatTarget" class="agent-info-bar">
+      <User v-if="currentChatTarget.type === 'agent'" :size="14" class="agent-info-bar__icon" />
+      <Users v-else :size="14" class="agent-info-bar__icon" />
+      <span class="agent-info-bar__name">{{ currentChatTarget.name }}</span>
+      <span class="agent-info-bar__type">{{ currentChatTarget.type === 'agent' ? 'Agent' : 'Group' }}</span>
+    </div>
+
     <!-- 输入框容器：文本区域 + 底部图标行 -->
     <div class="input-container">
       <textarea
@@ -188,10 +196,13 @@ interface Props {
   connectionError?: string | null;
   /** 主题：dark（默认）/ light */
   theme?: 'dark' | 'light';
+  /** 是否显示当前聊天智能体/组信息 */
+  showAgentInfo?: boolean;
 }
 
 withDefaults(defineProps<Props>(), {
-  theme: 'dark'
+  theme: 'dark',
+  showAgentInfo: false
 });
 
 const emit = defineEmits<{
@@ -215,6 +226,17 @@ const inputPlaceholder = computed(() => {
     return `输入消息... (默认发送给: ${boundAgent.value})`;
   }
   return '输入消息... (请使用 @ 指定智能体)';
+});
+
+// 当前聊天目标（用于顶部显示）
+const currentChatTarget = computed(() => {
+  if (selectedMention.value) {
+    return { type: selectedMention.value.type, name: selectedMention.value.name };
+  }
+  if (boundAgent.value) {
+    return { type: 'agent' as const, name: boundAgent.value };
+  }
+  return null;
 });
 
 // Mention 相关状态
@@ -962,6 +984,34 @@ const handleTerminate = () => {
 .mention-type-badge--group {
   background-color: rgba(16, 185, 129, 0.15);
   color: #34d399;
+}
+
+/* ==================== 聊天目标信息栏 ==================== */
+.agent-info-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 13px;
+  color: var(--ia-text-secondary);
+}
+
+.agent-info-bar__icon {
+  color: #818cf8;
+  flex-shrink: 0;
+}
+
+.agent-info-bar__name {
+  font-weight: 500;
+  color: var(--ia-text);
+}
+
+.agent-info-bar__type {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background-color: rgba(99, 102, 241, 0.12);
+  color: #818cf8;
 }
 
 /* ==================== 输入框容器 ==================== */

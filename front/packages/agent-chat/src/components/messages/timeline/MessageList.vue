@@ -152,12 +152,6 @@
                       </template>
                       <span v-if="step.msg.isStreaming" class="msglist-cursor" />
                     </div>
-                    <div v-if="!isErrorMsg(step.msg)" class="msglist-final-actions">
-                      <button class="msglist-copy-btn" @click="handleCopy(step.msg.content || '')">
-                        <Copy :size="10" class="mr-1" />
-                        <span>{{ copiedId === step.msg.id ? '已复制' : '复制' }}</span>
-                      </button>
-                    </div>
                   </div>
                 </template>
 
@@ -218,7 +212,7 @@
 import { ref, computed, watch, nextTick, h, defineComponent, type PropType } from 'vue';
 import MarkdownIt from 'markdown-it';
 import {
-  User, BrainCircuit, Check, ChevronRight, Copy,
+  User, BrainCircuit, Check, ChevronRight,
   Cpu, FileText, Loader2, Wrench, XCircle,
   BookOpen, ArrowRight, AlertCircle
 } from '@lucide/vue';
@@ -301,7 +295,6 @@ const props = withDefaults(defineProps<Props>(), {
 
 const chatStore = useChatStore();
 const messagesContainer = ref<HTMLElement | null>(null);
-const copiedId = ref<string | null>(null);
 
 // ==================== 分页加载 ====================
 
@@ -527,22 +520,6 @@ const getDocName = (doc: any): string => {
     return doc.split('/').pop() || doc.split('\\').pop() || doc;
   }
   return doc.fileName || '';
-};
-
-/** 复制文本到剪贴板 */
-const handleCopy = async (content: string) => {
-  try {
-    await navigator.clipboard.writeText(content);
-    const item = turns.value
-      .flatMap(t => t.steps)
-      .find(s => s.type === 'content' && s.msg.content === content);
-    if (item) {
-      copiedId.value = item.msg.id;
-      setTimeout(() => { copiedId.value = null; }, 2000);
-    }
-  } catch (err) {
-    console.error('复制失败:', err);
-  }
 };
 
 // ==================== 滚动控制 ====================
@@ -1161,22 +1138,6 @@ details.msglist-tool-card[open] .msglist-chevron {
 
 .msglist-ai-block:hover .msglist-final-actions {
   opacity: 1;
-}
-
-.msglist-copy-btn {
-  display: flex;
-  align-items: center;
-  font-size: 10px;
-  color: var(--ml-action-color);
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  transition: color 0.15s;
-}
-
-.msglist-copy-btn:hover {
-  color: var(--ml-action-hover);
 }
 
 /* ==================== 加载动画 ==================== */

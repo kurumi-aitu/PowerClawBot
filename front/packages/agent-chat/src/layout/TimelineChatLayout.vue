@@ -11,7 +11,9 @@ import { RunAgentType } from '@xyxandwxx/api-gateway';
 
 // Props
 const props = defineProps({
-  theme: { type: String as () => 'dark' | 'light', default: 'dark' }
+  theme: { type: String as () => 'dark' | 'light', default: 'dark' },
+  /** 是否显示当前聊天智能体/组信息 */
+  showAgentInfo: { type: Boolean, default: false }
 });
 
 const chatStore = useChatStore();
@@ -128,6 +130,7 @@ defineExpose({
         :is-loading="chatStore.isLoading"
         :connection-error="chatStore.connectionError"
         :theme="theme"
+        :show-agent-info="showAgentInfo"
         @send="sendMessage"
         @terminate="terminateConversation"
       />

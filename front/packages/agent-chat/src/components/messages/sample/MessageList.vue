@@ -100,12 +100,6 @@
                 <div class="sml-final-text">
                   <div v-html="renderMarkdown(getLastContentMsg(turn)?.content || '')"></div>
                 </div>
-                <div class="sml-final-actions">
-                  <button class="sml-copy-btn" @click="handleCopy(getLastContentMsg(turn)?.content || '', tIdx)">
-                    <Copy :size="10" class="mr-1" />
-                    <span>{{ copiedTurnIdx === tIdx ? '已复制' : '复制' }}</span>
-                  </button>
-                </div>
               </div>
             </div>
 
@@ -144,7 +138,7 @@
 import { ref, computed, watch, nextTick } from 'vue';
 import MarkdownIt from 'markdown-it';
 import {
-  User, BrainCircuit, Check, ChevronDown, Copy,
+  User, BrainCircuit, Check, ChevronDown,
   Cpu, FileText, Loader2, Wrench, XCircle,
   BookOpen, ArrowRight, AlertCircle
 } from '@lucide/vue';
@@ -218,7 +212,6 @@ const props = withDefaults(defineProps<Props>(), {
 
 const chatStore = useChatStore();
 const messagesContainer = ref<HTMLElement | null>(null);
-const copiedTurnIdx = ref<number | null>(null);
 
 // ==================== 分页加载 ====================
 
@@ -507,16 +500,6 @@ const getTurnTime = (turn: Turn): string => {
     return formatTime(turn.steps[turn.steps.length - 1].msg.timestamp);
   }
   return '';
-};
-
-const handleCopy = async (content: string, turnIdx: number) => {
-  try {
-    await navigator.clipboard.writeText(content);
-    copiedTurnIdx.value = turnIdx;
-    setTimeout(() => { copiedTurnIdx.value = null; }, 2000);
-  } catch (err) {
-    console.error('复制失败:', err);
-  }
 };
 
 // ==================== 滚动控制 ====================
@@ -993,22 +976,6 @@ defineExpose({
 
 .sml-ai-block:hover .sml-final-actions {
   opacity: 1;
-}
-
-.sml-copy-btn {
-  display: flex;
-  align-items: center;
-  font-size: 10px;
-  color: var(--ml-action-color);
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  transition: color 0.15s;
-}
-
-.sml-copy-btn:hover {
-  color: var(--ml-action-hover);
 }
 
 /* ==================== 加载动画 ==================== */

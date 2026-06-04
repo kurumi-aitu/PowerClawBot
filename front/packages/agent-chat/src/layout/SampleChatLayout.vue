@@ -13,7 +13,9 @@ import { RunAgentType } from '@xyxandwxx/api-gateway';
 const props = defineProps({
   theme: { type: String as () => 'dark' | 'light', default: 'dark' },
   /** 思考中...区域最大显示条数 */
-  activityMaxEntries: { type: Number, default: 5 }
+  activityMaxEntries: { type: Number, default: 5 },
+  /** 是否显示当前聊天智能体/组信息 */
+  showAgentInfo: { type: Boolean, default: false }
 });
 
 const chatStore = useChatStore();
@@ -131,6 +133,7 @@ defineExpose({
         :is-loading="chatStore.isLoading"
         :connection-error="chatStore.connectionError"
         :theme="theme"
+        :show-agent-info="showAgentInfo"
         @send="sendMessage"
         @terminate="terminateConversation"
       />
