@@ -86,8 +86,8 @@ const loginRules: FormRules = {
             trigger: 'blur'
         },
         {
-            pattern: /^[a-zA-Z0-9_-]+$/,
-            message: '用户名只能包含字母、数字、下划线和连字符',
+            pattern: /^[一-龥a-zA-Z0-9_-]+$/,
+            message: '用户名只能包含中文、字母、数字、下划线和连字符',
             trigger: 'blur'
         }
     ],
