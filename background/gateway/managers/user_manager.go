@@ -155,6 +155,7 @@ func (m *UserManager) CreateUser(user interfaces.IUser) (*interfaces.IUser, erro
 		IsEnabled:    user.IsEnabled,
 		Role:         user.Role,
 		Agent:        user.Agent,
+		TenantId:     user.TenantId,
 		CreatedAt:    now,
 		UpdatedAt:    now,
 	}
