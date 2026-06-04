@@ -88,7 +88,7 @@ function createApiInstance(): AxiosInstance {
 
   // 请求拦截器：自动填入 token
   instance.interceptors.request.use((config) => {
-    const token = localStorage.getItem(globalConfig.tokenStorage.accessTokenKey);
+    const token = globalConfig.tokenStorage.accessTokenKey || localStorage.getItem(globalConfig.tokenStorage.userInfoKey);
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -166,8 +166,10 @@ export function initAgentChatConfig(config: Partial<AgentChatConfig>): void {
   };
 
   // 重新创建 axios 实例以应用新配置
-  apiInstance = createApiInstance();
-  setApiInstance(apiInstance);
+  if(globalConfig.api && globalConfig.api.baseUrl) {
+    apiInstance = createApiInstance();
+    setApiInstance(apiInstance);
+  }
 }
 
 /**
