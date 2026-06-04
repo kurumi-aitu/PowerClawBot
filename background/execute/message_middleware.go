@@ -146,14 +146,14 @@ func (m *MessageOrientedMiddleware) UnregisterMessageChannel(sessionId string) {
 }
 
 // SendMessageEvent 向指定会话发送消息事件
-func (m *MessageOrientedMiddleware) SendMessageEvent(sessionId string, agent *messages.Agent, messageType enums.ChannelMessageType, messageEvent interface{}) error {
+func (m *MessageOrientedMiddleware) SendMessageEvent(sessionId string, agent *messages.Agent, messageType enums.ChannelMessageType, messageEvent interface{}) {
 	// 如果是假智能体，直接返回，不需要分发消息
 	if agent != nil && agent.IsFake {
-		return nil
+		return
 	}
 
 	if sessionId == "" {
-		return nil
+		return
 	}
 
 	pool := m.getOrCreatePool(sessionId)
@@ -173,8 +173,6 @@ func (m *MessageOrientedMiddleware) SendMessageEvent(sessionId string, agent *me
 		pool.messageQueue = pool.messageQueue[1:]
 	}
 	pool.messageQueue = append(pool.messageQueue, event)
-
-	return nil
 }
 
 // StartSession 启动或恢复会话消息池
