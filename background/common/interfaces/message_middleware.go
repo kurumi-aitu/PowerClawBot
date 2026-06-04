@@ -10,8 +10,11 @@ type IMessageOrientedMiddleware interface {
 	// RegisterMessageChannel 注册消息通道
 	RegisterMessageChannel(sessionId string, messageChannel IMessageChannel) (int, error)
 
-	// UnregisterMessageChannel 注销消息通道
+	// UnregisterMessageChannel 注销指定会话的所有消息通道
 	UnregisterMessageChannel(sessionId string)
+
+	// UnregisterSingleChannel 注销指定会话中的单个消息通道
+	UnregisterSingleChannel(sessionId string, channelId string)
 
 	// SendMessageEvent 向指定会话发送消息事件
 	SendMessageEvent(sessionId string, agent *messages.Agent, messageType enums.ChannelMessageType, messageEvent interface{})

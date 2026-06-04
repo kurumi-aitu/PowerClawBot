@@ -386,9 +386,9 @@ func (ch *WebSocketChannel) handleStartNewSession() (interface{}, error) {
 		ch.messageMiddleware.RegisterMessageChannel(ch.sessionId, ch)
 	}
 
-	// 注销旧会话消息通道
+	// 只注销当前通道在旧会话中的注册，不影响其他连接
 	if oldSessionId != "" && ch.messageMiddleware != nil {
-		ch.messageMiddleware.UnregisterMessageChannel(oldSessionId)
+		ch.messageMiddleware.UnregisterSingleChannel(oldSessionId, ch.id)
 	}
 
 	// 停止旧会话服务
@@ -459,9 +459,9 @@ func (ch *WebSocketChannel) handleSwitchToHistory(targetSessionId string) (inter
 
 	oldSessionId := ch.sessionId
 
-	// 注销旧会话消息通道
+	// 只注销当前通道在旧会话中的注册，不影响其他连接
 	if oldSessionId != "" && ch.messageMiddleware != nil {
-		ch.messageMiddleware.UnregisterMessageChannel(oldSessionId)
+		ch.messageMiddleware.UnregisterSingleChannel(oldSessionId, ch.id)
 	}
 
 	// 更新当前 sessionId
@@ -538,9 +538,9 @@ func (ch *WebSocketChannel) onClose() {
 
 	ch.logger.Info(fmt.Sprintf("[WebSocketChannel] %s 连接关闭", ch.id))
 
-	// 注销消息通道
+	// 只注销当前通道，不影响同一会话的其他连接
 	if ch.sessionId != "" && ch.messageMiddleware != nil {
-		ch.messageMiddleware.UnregisterMessageChannel(ch.sessionId)
+		ch.messageMiddleware.UnregisterSingleChannel(ch.sessionId, ch.id)
 	}
 }
 

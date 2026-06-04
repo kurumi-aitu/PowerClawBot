@@ -129,7 +129,7 @@ func (m *MessageOrientedMiddleware) RegisterMessageChannel(sessionId string, mes
 	return 0, nil
 }
 
-// UnregisterMessageChannel 注销消息通道
+// UnregisterMessageChannel 注销指定会话的所有消息通道
 func (m *MessageOrientedMiddleware) UnregisterMessageChannel(sessionId string) {
 	m.mu.RLock()
 	pool, ok := m.sessions[sessionId]
@@ -143,6 +143,23 @@ func (m *MessageOrientedMiddleware) UnregisterMessageChannel(sessionId string) {
 	defer pool.mu.Unlock()
 
 	pool.channels = make(map[string]interfaces.IMessageChannel)
+}
+
+// UnregisterSingleChannel 注销指定会话中的单个消息通道
+func (m *MessageOrientedMiddleware) UnregisterSingleChannel(sessionId string, channelId string) {
+	m.mu.RLock()
+	pool, ok := m.sessions[sessionId]
+	m.mu.RUnlock()
+
+	if !ok {
+		return
+	}
+
+	pool.mu.Lock()
+	defer pool.mu.Unlock()
+
+	delete(pool.channels, channelId)
+	m.logger.Info(fmt.Sprintf("[MessageOrientedMiddleware] Channel %s unregistered from session %s, remaining: %d", channelId, sessionId, len(pool.channels)))
 }
 
 // SendMessageEvent 向指定会话发送消息事件
