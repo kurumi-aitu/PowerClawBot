@@ -17,7 +17,8 @@ chatStore.setOnTokenExpired((code, message) => {
 </script>
 
 <template>
-  <SampleChatLayout theme="dark" />
+  <SampleChatLayout theme="dark" 
+  :show-agent-info="false" />
 </template>
 
 <style scoped>
