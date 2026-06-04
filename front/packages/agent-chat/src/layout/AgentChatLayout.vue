@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import TimelineMessageList from '../components/messages/timeline/MessageList.vue';
-import SampleMessageList from '../components/messages/sample/MessageList.vue';
+import MessageList from '../components/messages/timeline/MessageList.vue';
 import InputArea from '../components/inputs/InputArea.vue';
 import { useChatStore } from '../stores/chat.js';
 import { useUserStore } from '../stores/user.js';
@@ -13,17 +12,8 @@ import { RunAgentType } from '@xyxandwxx/api-gateway';
 // Props
 const props = defineProps({
   theme: { type: String as () => 'dark' | 'light', default: 'dark' },
-  showToolbar: { type: Boolean, default: true },
-  /** 消息列表模式：timeline（默认时间线）/ sample（简洁模式） */
-  messageListType: { type: String as () => 'timeline' | 'sample', default: 'timeline' },
-  /** 思考中...区域最大显示条数（仅 sample 模式生效） */
-  activityMaxEntries: { type: Number, default: 3 }
+  showToolbar: { type: Boolean, default: true }
 });
-
-/** 当前使用的消息列表组件 */
-const currentMessageList = computed(() =>
-  props.messageListType === 'sample' ? SampleMessageList : TimelineMessageList
-);
 
 // Emits
 const emit = defineEmits<{
@@ -34,7 +24,7 @@ const emit = defineEmits<{
 
 const chatStore = useChatStore();
 const userStore = useUserStore();
-const messageListRef = ref<InstanceType<typeof TimelineMessageList> | null>(null);
+const messageListRef = ref<InstanceType<typeof MessageList> | null>(null);
 
 // 当前选择的智能体
 const selectedAgent = ref<string>('group-chat');
@@ -178,8 +168,7 @@ defineExpose({
 
     <!-- 消息列表 -->
     <div class="layout-messages">
-      <component
-        :is="currentMessageList"
+      <MessageList
         ref="messageListRef"
         :messages="chatStore.messages"
         :current-agent="selectedAgent"
@@ -188,7 +177,6 @@ defineExpose({
         :is-loading="chatStore.isLoading"
         :entry-agent="entryAgent"
         :theme="theme"
-        :activity-max-entries="activityMaxEntries"
       />
     </div>
 

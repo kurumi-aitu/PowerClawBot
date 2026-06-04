@@ -12,6 +12,7 @@ Agent Chat UI 组件库，基于 Vue 3 + Element Plus 构建，提供多智能�
   - [MessageList](#messagelist)
   - [SampleMessageList](#samplemessagelist)
   - [AgentChatLayout](#agentchatlayout)
+  - [SampleChatLayout](#samplechatlayout)
 - [状态管理](#状态管理)
   - [useChatStore](#usechatstore)
   - [useUserStore](#useuserstore)
@@ -32,7 +33,7 @@ pnpm add @xyxandwxx/agent-chat
 
 ```typescript
 // 引入组件
-import { AgentAvatar, InputArea, MessageList, SampleMessageList, AgentChatLayout, useChatStore, useUserStore, initAgentChatConfig } from '@xyxandwxx/agent-chat'
+import { AgentAvatar, InputArea, MessageList, SampleMessageList, AgentChatLayout, SampleChatLayout, useChatStore, useUserStore, initAgentChatConfig } from '@xyxandwxx/agent-chat'
 
 // 引入样式（必须）
 import '@xyxandwxx/agent-chat/style.css'
@@ -324,7 +325,7 @@ const chatStore = useChatStore()
 
 ### AgentChatLayout
 
-一体化布局组件，集成消息列表、输入区域、工具栏，开箱即用。
+时间线模式布局组件，集成 `MessageList` + `InputArea` + 工具栏，展示完整的步骤时间线。
 
 **Props：**
 
@@ -332,7 +333,6 @@ const chatStore = useChatStore()
 |------|------|--------|------|
 | `theme` | `'dark' \| 'light'` | `'dark'` | 主题模式 |
 | `showToolbar` | `boolean` | `true` | 是否显示顶部工具栏 |
-| `messageListType` | `'timeline' \| 'sample'` | `'timeline'` | 消息列表模式 |
 
 **Events：**
 
@@ -353,17 +353,8 @@ const chatStore = useChatStore()
 
 ```vue
 <template>
-  <!-- 时间线模式（默认） -->
   <AgentChatLayout
     theme="dark"
-    :show-toolbar="true"
-    @logout="handleLogout"
-  />
-
-  <!-- 简洁模式 -->
-  <AgentChatLayout
-    theme="dark"
-    message-list-type="sample"
     :show-toolbar="true"
     @logout="handleLogout"
   />
@@ -371,6 +362,43 @@ const chatStore = useChatStore()
 
 <script setup lang="ts">
 import { AgentChatLayout } from '@xyxandwxx/agent-chat'
+
+const handleLogout = () => {
+  // 处理登出逻辑
+}
+</script>
+```
+
+---
+
+### SampleChatLayout
+
+简洁模式布局组件，集成 `SampleMessageList` + `InputArea` + 工具栏。流式接收时显示活动日志，完成后只展示最终消息。
+
+**Props：**
+
+| 属性 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `theme` | `'dark' \| 'light'` | `'dark'` | 主题模式 |
+| `showToolbar` | `boolean` | `true` | 是否显示顶部工具栏 |
+| `activityMaxEntries` | `number` | `3` | 思考中...区域最大显示条数 |
+
+**Events / Methods：** 与 `AgentChatLayout` 一致。
+
+**示例：**
+
+```vue
+<template>
+  <SampleChatLayout
+    theme="dark"
+    :show-toolbar="true"
+    :activity-max-entries="5"
+    @logout="handleLogout"
+  />
+</template>
+
+<script setup lang="ts">
+import { SampleChatLayout } from '@xyxandwxx/agent-chat'
 
 const handleLogout = () => {
   // 处理登出逻辑
@@ -712,17 +740,17 @@ initAgentChatConfig({
 
 ### 5. 如何切换消息列表模式？
 
-使用 `AgentChatLayout` 的 `messageListType` prop：
+使用不同的布局组件：
 
 ```vue
 <!-- 时间线模式：展示完整步骤（工具调用、思考过程等） -->
-<AgentChatLayout message-list-type="timeline" />
+import { AgentChatLayout } from '@xyxandwxx/agent-chat'
 
 <!-- 简洁模式：流式时显示活动日志，完成后只显示最终消息 -->
-<AgentChatLayout message-list-type="sample" />
+import { SampleChatLayout } from '@xyxandwxx/agent-chat'
 ```
 
-也可以直接使用对应的组件：
+也可以直接使用消息列表组件自行组合：
 
 ```vue
 import { MessageList } from '@xyxandwxx/agent-chat'       // 时间线模式

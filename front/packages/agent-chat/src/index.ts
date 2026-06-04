@@ -5,6 +5,7 @@ export { AgentAvatar, InputArea, MessageBubble, MessageList, SampleMessageList }
 
 // 导出布局组件
 export { default as AgentChatLayout } from './layout/AgentChatLayout.vue';
+export { default as SampleChatLayout } from './layout/SampleChatLayout.vue';
 
 // 导出全局配置
 export { initAgentChatConfig, getTokenStorageConfig } from './config.js';
