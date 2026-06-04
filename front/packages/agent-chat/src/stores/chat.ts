@@ -21,7 +21,7 @@ export type AuthErrorCode = 'TOKEN_EXPIRED' | 'TOKEN_INVALID' | 'TOKEN_MISSING' 
 
 export interface AuthResult {
     success: boolean;
-    sessionId: string;
+    sessionId?: string;  // 认证成功时返回，失败时可能不存在
     message?: string;
     code?: AuthErrorCode;
 }
@@ -61,15 +61,15 @@ export const useChatStore = defineStore('chat', () => {
     // 是否已认证
     let isAuthenticated = false;
 
-    // Token 过期/无效回调
-    let onTokenExpiredCallback: ((code: AuthErrorCode) => void) | null = null;
+    // Token 异常回调
+    let onTokenExpiredCallback: ((code: AuthErrorCode, message: string) => void) | null = null;
 
     /**
-     * 设置 Token 过期/无效时的回调
-     * 当认证失败且错误码为 TOKEN_EXPIRED 或 TOKEN_INVALID 时触发
-     * @param callback 回调函数
+     * 设置 Token 异常时的回调
+     * 当认证失败且错误与 token 相关时触发（排除 USER_NOT_FOUND、SESSION_ERROR、SERVICE_ERROR）
+     * @param callback 回调函数，接收错误码和错误信息
      */
-    const setOnTokenExpired = (callback: (code: AuthErrorCode) => void) => {
+    const setOnTokenExpired = (callback: (code: AuthErrorCode, message: string) => void) => {
         onTokenExpiredCallback = callback;
     };
 
@@ -660,7 +660,7 @@ export const useChatStore = defineStore('chat', () => {
         try {
             // 调用 handleAuth 进行认证（后端会自动获取或创建会话）
             const result = await transport.request<AuthResult>('messageChannel/handleAuth', [accessToken]);
-            if (result.success) {
+            if (result.success && result.sessionId) {
                 isAuthenticated = true;
                 authErrorCode.value = null;
                 // 更新 sessionId（使用后端返回的 sessionId）
@@ -677,25 +677,10 @@ export const useChatStore = defineStore('chat', () => {
                 // 认证失败，记录错误码
                 authErrorCode.value = result.code || 'AUTH_FAILED';
                 isAuthenticated = false;
-
-                // 根据错误码处理
-                switch (result.code) {
-                    case 'TOKEN_EXPIRED':
-                        connectionError.value = '登录已过期，请重新登录';
-                        break;
-                    case 'TOKEN_INVALID':
-                        connectionError.value = '登录凭证无效，请重新登录';
-                        break;
-                    case 'TOKEN_MISSING':
-                        connectionError.value = '缺少登录凭证，请重新登录';
-                        break;
-                    default:
-                        connectionError.value = '认证失败: ' + (result.message || '未知错误');
-                }
-
-                // Token 过期或无效时触发回调
-                if ((result.code === 'TOKEN_EXPIRED' || result.code === 'TOKEN_INVALID') && onTokenExpiredCallback) {
-                    onTokenExpiredCallback(result.code);
+                connectionError.value = result.message || '认证失败';
+                
+                if (result.code && result.code.includes('TOKEN') && onTokenExpiredCallback) {
+                    onTokenExpiredCallback(result.code, result.message || '认证失败');
                 }
 
                 console.error('[Chat] Authentication failed:', result.code, result.message);
