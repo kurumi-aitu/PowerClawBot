@@ -39,7 +39,7 @@ const handleNewSession = async () => {
       <SampleChatLayout theme="dark" 
       :show-agent-info="false"
       :is-enable-file="false"
-      :placeholder="请输入需要查询的问题"
+      placeholder="请输入需要查询的问题"
       />
     </div>
   </div>

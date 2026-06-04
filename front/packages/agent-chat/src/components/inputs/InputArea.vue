@@ -244,7 +244,7 @@ const fullPlaceholderText = computed(() => {
   return '输入消息... (请使用 @ 指定智能体)';
 });
 
-// 输入框占位符提示（打字机效果）
+// 输入框占位符提示（始终使用打字机效果）
 const inputPlaceholder = computed(() => {
   // 如果用户正在输入，不显示 placeholder
   if (inputMessage.value) {
@@ -1185,7 +1185,6 @@ defineExpose({
 .input-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   height: 28px;
   padding: 2px 8px;
   flex-shrink: 0;
@@ -1208,6 +1207,11 @@ defineExpose({
   padding: 0;
   background: transparent;
   color: var(--ia-text-secondary);
+}
+
+.toolbar-btn--send,
+.toolbar-btn--stop {
+  margin-left: auto;
 }
 
 .toolbar-btn:hover:not(:disabled) {
