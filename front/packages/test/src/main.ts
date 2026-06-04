@@ -13,8 +13,8 @@ import router from './router.js';
 // ===== 初始化 agent-chat 配置（必须在 Store 评估之前完成） =====
 initAgentChatConfig({
   tokenStorage: {
+    accessToken: '',
     accessTokenKey: 'power_claw_access_token',
-    refreshTokenKey: 'power_claw_refresh_token',
     userInfoKey: 'power_claw_user_info'
   },
   api: {

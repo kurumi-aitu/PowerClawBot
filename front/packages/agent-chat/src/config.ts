@@ -9,10 +9,10 @@ import { ElMessage } from 'element-plus';
 
 /** Token 存储配置 */
 export interface TokenStorageConfig {
+  /** 当前登录用户的 Access Token */
+  accessToken: string;
   /** Access Token 的 localStorage key */
   accessTokenKey: string;
-  /** Refresh Token 的 localStorage key */
-  refreshTokenKey: string;
   /** 用户信息的 localStorage key */
   userInfoKey: string;
 }
@@ -47,8 +47,8 @@ export interface AgentChatConfig {
 
 /** 默认 Token 存储配置 */
 const DEFAULT_TOKEN_STORAGE: TokenStorageConfig = {
+  accessToken: '',
   accessTokenKey: 'power_claw_access_token',
-  refreshTokenKey: 'power_claw_refresh_token',
   userInfoKey: 'power_claw_user_info'
 };
 
@@ -75,6 +75,35 @@ let globalConfig: AgentChatConfig = {
 /** 全局 axios 实例 */
 let apiInstance: AxiosInstance | null = null;
 
+/** Token 异常回调（401/403 时触发） */
+let onTokenExpiredCallback: (() => void) | null = null;
+
+/**
+ * 设置 Token 异常回调
+ * 当 HTTP 请求返回 401 或 403 时触发
+ * @param callback 回调函数
+ */
+export function setOnTokenExpired(callback: () => void): void {
+  onTokenExpiredCallback = callback;
+}
+
+/**
+ * 设置当前 Access Token
+ * 登录成功后调用，使请求拦截器立即生效
+ * @param token 访问令牌
+ */
+export function setAccessToken(token: string): void {
+  globalConfig.tokenStorage.accessToken = token;
+}
+
+/**
+ * 清除当前 Access Token
+ * 登出时调用
+ */
+export function clearAccessToken(): void {
+  globalConfig.tokenStorage.accessToken = '';
+}
+
 /**
  * 创建并配置 axios 实例
  * 自动添加 token 拦截器和错误处理拦截器
@@ -86,44 +115,30 @@ function createApiInstance(): AxiosInstance {
     headers: { 'Content-Type': 'application/json' }
   });
 
-  // 请求拦截器：自动填入 token
+  // 请求拦截器：自动填入 token（优先使用内存中的 accessToken，其次读 localStorage）
   instance.interceptors.request.use((config) => {
-    const token = globalConfig.tokenStorage.accessTokenKey || localStorage.getItem(globalConfig.tokenStorage.userInfoKey);
+    const token = globalConfig.tokenStorage.accessToken || localStorage.getItem(globalConfig.tokenStorage.accessTokenKey);
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
   });
 
-  // 响应拦截器：对非 200 返回进行全局弹窗提示
+  // 响应拦截器：对非 200 返回进行处理
   instance.interceptors.response.use(
     (response) => response.data,
     (error) => {
       const status = error.response?.status;
       const message = error.response?.data?.error || error.message || '请求失败';
 
-      // 对非 200 状态码进行弹窗提示
-      if (status && status !== 200) {
-        // switch (status) {
-        //   case 401:
-        //     ElMessage.error('登录已过期，请重新登录');
-        //     break;
-        //   case 403:
-        //     ElMessage.error('没有权限访问该资源');
-        //     break;
-        //   case 404:
-        //     ElMessage.error('请求的资源不存在');
-        //     break;
-        //   case 500:
-        //     ElMessage.error('服务器内部错误');
-        //     break;
-        //   default:
-        //     ElMessage.error(`请求失败 (${status}): ${message}`);
-        // }
-        console.error(error);
+      // Token 异常（401 未授权 / 403 禁止访问）触发回调
+      if (status === 401 || status === 403) {
+        console.error(`[API] Token 异常 (${status}):`, message);
+        if (onTokenExpiredCallback) {
+          onTokenExpiredCallback();
+        }
       } else {
-        // ElMessage.error(message);
-        console.error(error);
+        console.error(`[API] 请求失败 (${status}):`, message);
       }
 
       return Promise.reject(new Error(message));

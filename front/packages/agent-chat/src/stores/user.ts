@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { usersApi } from '@xyxandwxx/api-gateway/api'
 import type { User, LoginRequest, RegisterRequest, TenantLoginRequest } from '@xyxandwxx/api-gateway';
-import { getTokenStorageConfig } from '../config.js';
+import { getTokenStorageConfig, setAccessToken, clearAccessToken } from '../config.js';
 
 export const useUserStore = defineStore('user', () => {
     // 获取 Token 存储配置
@@ -10,14 +10,12 @@ export const useUserStore = defineStore('user', () => {
         const config = getTokenStorageConfig();
         return {
             accessTokenKey: config.accessTokenKey,
-            refreshTokenKey: config.refreshTokenKey,
             userInfoKey: config.userInfoKey
         };
     };
     // 状态
     const user = ref<User | null>(null);
     const accessToken = ref<string | null>(null);
-    const refreshToken = ref<string | null>(null);
     const isLoading = ref(false);
 
     // 计算属性
@@ -32,13 +30,13 @@ export const useUserStore = defineStore('user', () => {
         try {
             const keys = getTokenKeys();
             const storedAccessToken = localStorage.getItem(keys.accessTokenKey);
-            const storedRefreshToken = localStorage.getItem(keys.refreshTokenKey);
             const storedUser = localStorage.getItem(keys.userInfoKey);
 
-            if (storedAccessToken && storedRefreshToken && storedUser) {
+            if (storedAccessToken && storedUser) {
                 accessToken.value = storedAccessToken;
-                refreshToken.value = storedRefreshToken;
                 user.value = JSON.parse(storedUser);
+                // 同步到全局配置，使请求拦截器立即生效
+                setAccessToken(storedAccessToken);
             }
         } catch (error) {
             console.error('Failed to init from storage:', error);
@@ -50,10 +48,9 @@ export const useUserStore = defineStore('user', () => {
      * 保存到本地存储
      */
     const saveToStorage = () => {
-        if (accessToken.value && refreshToken.value && user.value) {
+        if (accessToken.value && user.value) {
             const keys = getTokenKeys();
             localStorage.setItem(keys.accessTokenKey, accessToken.value);
-            localStorage.setItem(keys.refreshTokenKey, refreshToken.value);
             localStorage.setItem(keys.userInfoKey, JSON.stringify(user.value));
         }
     };
@@ -64,7 +61,6 @@ export const useUserStore = defineStore('user', () => {
     const clearStorage = () => {
         const keys = getTokenKeys();
         localStorage.removeItem(keys.accessTokenKey);
-        localStorage.removeItem(keys.refreshTokenKey);
         localStorage.removeItem(keys.userInfoKey);
     };
 
@@ -95,8 +91,9 @@ export const useUserStore = defineStore('user', () => {
             if (response.success && response.data) {
                 user.value = response.data.user;
                 accessToken.value = response.data.accessToken;
-                refreshToken.value = response.data.refreshToken;
                 saveToStorage();
+                // 同步到全局配置，使请求拦截器立即生效
+                setAccessToken(response.data.accessToken);
                 return response.data;
             }
             throw new Error(response.error || 'Login failed');
@@ -116,8 +113,9 @@ export const useUserStore = defineStore('user', () => {
             if (response.success && response.data) {
                 user.value = response.data.user;
                 accessToken.value = response.data.accessToken;
-                refreshToken.value = response.data.refreshToken;
                 saveToStorage();
+                // 同步到全局配置，使请求拦截器立即生效
+                setAccessToken(response.data.accessToken);
                 return response.data;
             }
             console.error('Tenant login failed:', response);
@@ -141,37 +139,19 @@ export const useUserStore = defineStore('user', () => {
             // 无论后端是否成功，都清除前端状态
             user.value = null;
             accessToken.value = null;
-            refreshToken.value = null;
             clearStorage();
+            // 清除全局配置中的 token
+            clearAccessToken();
             isLoading.value = false;
         }
     };
 
     /**
-     * 刷新访问令牌
+     * 刷新访问令牌（当前未启用，需重新登录）
      */
     const refresh = async () => {
-        if (!refreshToken.value) {
-            throw new Error('No refresh token available');
-        }
-
-        try {
-            const response = await usersApi.refreshToken({
-                refreshToken: refreshToken.value
-            });
-
-            if (response.success && response.data) {
-                accessToken.value = response.data.accessToken;
-                refreshToken.value = response.data.refreshToken;
-                saveToStorage();
-                return response.data;
-            }
-            throw new Error(response.error || 'Token refresh failed');
-        } catch (error) {
-            // 刷新失败，清除登录状态
-            await logout();
-            throw error;
-        }
+        await logout();
+        throw new Error('Token 已过期，请重新登录');
     };
 
     /**
@@ -200,7 +180,6 @@ export const useUserStore = defineStore('user', () => {
         // 状态
         user,
         accessToken,
-        refreshToken,
         isLoading,
         // 计算属性
         isLoggedIn,

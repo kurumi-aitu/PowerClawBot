@@ -12,7 +12,7 @@ import type {
     ToolCallBeforeEventData, ToolCallSuccessEventData, ToolCallFailedEventData,
     WorkflowActionRunAskUserMessage, UpdateAgentTokensEventData
 } from '@xyxandwxx/api-gateway';
-import { getWebSocketConfig as getLocalWebSocketConfig } from '../config.js';
+import { getWebSocketConfig as getLocalWebSocketConfig, setOnTokenExpired as setApiTokenExpired } from '../config.js';
 import { sleep } from '@/utils/index.js';
 
 // ==================== 类型定义 ====================
@@ -67,10 +67,13 @@ export const useChatStore = defineStore('chat', () => {
     /**
      * 设置 Token 异常时的回调
      * 当认证失败且错误与 token 相关时触发（排除 USER_NOT_FOUND、SESSION_ERROR、SERVICE_ERROR）
+     * 同时注册到 HTTP API 拦截器，处理 401/403 响应
      * @param callback 回调函数，接收错误码和错误信息
      */
     const setOnTokenExpired = (callback: (code: AuthErrorCode, message: string) => void) => {
         onTokenExpiredCallback = callback;
+        // 同步注册到 HTTP API 拦截器
+        setApiTokenExpired(() => callback('TOKEN_EXPIRED', '登录已过期'));
     };
 
     // 当前正在接收的AI消息索引

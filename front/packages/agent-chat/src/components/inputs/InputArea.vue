@@ -136,6 +136,7 @@
       <!-- 底部图标行 -->
       <div class="input-toolbar">
         <el-upload
+          v-if="isEnableFile"
           ref="uploadRef"
           :auto-upload="false"
           :show-file-list="false"
@@ -172,7 +173,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import {
   ArrowUp,
   Plus,
@@ -198,11 +199,17 @@ interface Props {
   theme?: 'dark' | 'light';
   /** 是否显示当前聊天智能体/组信息 */
   showAgentInfo?: boolean;
+  /** 是否启用文件上传功能 */
+  isEnableFile?: boolean;
+  /** 自定义占位符文本，支持打字机效果 */
+  placeholder?: string;
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   theme: 'dark',
-  showAgentInfo: false
+  showAgentInfo: false,
+  isEnableFile: true,
+  placeholder: ''
 });
 
 const emit = defineEmits<{
@@ -220,13 +227,73 @@ const textareaRef = ref<HTMLTextAreaElement>();
 // 当前用户绑定的智能体
 const boundAgent = computed(() => userStore.user?.agent || null);
 
-// 输入框占位符提示
-const inputPlaceholder = computed(() => {
+// 打字机效果相关状态
+const typewriterText = ref('');
+const typewriterIndex = ref(0);
+const typewriterTimer = ref<ReturnType<typeof setTimeout> | null>(null);
+const isTyping = ref(false);
+
+// 获取完整的 placeholder 文本
+const fullPlaceholderText = computed(() => {
+  if (props.placeholder) {
+    return props.placeholder;
+  }
   if (boundAgent.value) {
     return `输入消息... (默认发送给: ${boundAgent.value})`;
   }
   return '输入消息... (请使用 @ 指定智能体)';
 });
+
+// 输入框占位符提示（打字机效果）
+const inputPlaceholder = computed(() => {
+  // 如果用户正在输入，不显示 placeholder
+  if (inputMessage.value) {
+    return '';
+  }
+  return typewriterText.value;
+});
+
+/**
+ * 启动打字机效果
+ */
+const startTypewriter = () => {
+  // 清除之前的定时器
+  if (typewriterTimer.value) {
+    clearTimeout(typewriterTimer.value);
+    typewriterTimer.value = null;
+  }
+
+  typewriterText.value = '';
+  typewriterIndex.value = 0;
+  isTyping.value = true;
+
+  const type = () => {
+    if (typewriterIndex.value < fullPlaceholderText.value.length) {
+      typewriterText.value += fullPlaceholderText.value[typewriterIndex.value];
+      typewriterIndex.value++;
+      typewriterTimer.value = setTimeout(type, 80); // 每个字符间隔 80ms
+    } else {
+      // 打字完成后，等待一段时间后重新开始
+      isTyping.value = false;
+      typewriterTimer.value = setTimeout(() => {
+        startTypewriter();
+      }, 3000); // 完成后等待 3 秒重新开始
+    }
+  };
+
+  type();
+};
+
+/**
+ * 停止打字机效果
+ */
+const stopTypewriter = () => {
+  if (typewriterTimer.value) {
+    clearTimeout(typewriterTimer.value);
+    typewriterTimer.value = null;
+  }
+  isTyping.value = false;
+};
 
 // 当前聊天目标（用于顶部显示）
 const currentChatTarget = computed(() => {
@@ -291,10 +358,14 @@ onMounted(async () => {
   }
 
   document.addEventListener('mousedown', handleClickOutside);
+
+  // 启动打字机效果
+  startTypewriter();
 });
 
 onUnmounted(() => {
   document.removeEventListener('mousedown', handleClickOutside);
+  stopTypewriter();
 });
 
 /**
@@ -357,6 +428,12 @@ const filteredKnowledgeGroups = computed(() => {
  * max-height 限制上限，overflow-y: auto 负责到达上限后滚动
  */
 const handleAutoResize = () => {
+  // 根据输入内容控制打字机效果
+  if (inputMessage.value) {
+    stopTypewriter();
+  } else {
+    startTypewriter();
+  }
   handleInput();
 };
 
@@ -636,6 +713,18 @@ const handleSend = async () => {
 const handleTerminate = () => {
   emit('terminate');
 };
+
+// 监听 placeholder 属性变化，重启打字机效果
+watch(() => props.placeholder, () => {
+  if (!inputMessage.value) {
+    startTypewriter();
+  }
+});
+
+// 暴露属性给父组件
+defineExpose({
+  placeholder: fullPlaceholderText
+});
 </script>
 
 <style scoped>

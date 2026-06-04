@@ -15,7 +15,11 @@ const props = defineProps({
   /** 思考中...区域最大显示条数 */
   activityMaxEntries: { type: Number, default: 5 },
   /** 是否显示当前聊天智能体/组信息 */
-  showAgentInfo: { type: Boolean, default: false }
+  showAgentInfo: { type: Boolean, default: false },
+  /** 是否启用文件上传功能 */
+  isEnableFile: { type: Boolean, default: true },
+  /** 自定义占位符文本，支持打字机效果 */
+  placeholder: { type: String, default: '' }
 });
 
 const chatStore = useChatStore();
@@ -134,6 +138,8 @@ defineExpose({
         :connection-error="chatStore.connectionError"
         :theme="theme"
         :show-agent-info="showAgentInfo"
+        :is-enable-file="isEnableFile"
+        :placeholder="placeholder"
         @send="sendMessage"
         @terminate="terminateConversation"
       />

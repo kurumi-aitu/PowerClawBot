@@ -8,9 +8,8 @@ const chatStore = useChatStore();
 
 // 注册 Token 过期/无效回调，跳转登录页
 chatStore.setOnTokenExpired((code, message) => {
-  const { accessTokenKey, refreshTokenKey, userInfoKey } = getTokenStorageConfig();
+  const { accessTokenKey, userInfoKey } = getTokenStorageConfig();
   localStorage.removeItem(accessTokenKey);
-  localStorage.removeItem(refreshTokenKey);
   localStorage.removeItem(userInfoKey);
   console.log('Token 过期或无效，跳转登录页', code, message);
   router.push({ name: 'Login' });
@@ -37,7 +36,11 @@ const handleNewSession = async () => {
     </div>
     <!-- 聊天布局 -->
     <div class="chat-content">
-      <SampleChatLayout theme="dark" :show-agent-info="false" />
+      <SampleChatLayout theme="dark" 
+      :show-agent-info="false"
+      :is-enable-file="false"
+      :placeholder="请输入需要查询的问题"
+      />
     </div>
   </div>
 </template>
