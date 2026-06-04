@@ -13,7 +13,9 @@ import { RunAgentType } from '@xyxandwxx/api-gateway';
 const props = defineProps({
   theme: { type: String as () => 'dark' | 'light', default: 'dark' },
   /** 是否显示当前聊天智能体/组信息 */
-  showAgentInfo: { type: Boolean, default: false }
+  showAgentInfo: { type: Boolean, default: false },
+  /** 默认查询列表（消息为空时显示） */
+  defaultQuerys: { type: Array as () => string[], default: () => [] }
 });
 
 const chatStore = useChatStore();
@@ -81,6 +83,11 @@ const sendMessage = (
   setTimeout(() => messageListRef.value?.scrollToBottom(), 100);
 };
 
+// 处理默认查询选择
+const handleSelectQuery = (query: string) => {
+  sendMessage(query);
+};
+
 // 终止对话
 const terminateConversation = async () => {
   if (!chatStore.isConnected || !chatStore.isLoading) return;
@@ -125,7 +132,9 @@ defineExpose({
         :show-tool-call-log="chatStore.showToolCallLog"
         :is-loading="chatStore.isLoading"
         :entry-agent="entryAgent"
+        :default-querys="defaultQuerys"
         :theme="theme"
+        @select-query="handleSelectQuery"
       />
     </div>
 

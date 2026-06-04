@@ -703,11 +703,12 @@ export const useChatStore = defineStore('chat', () => {
                 connectionError.value = result.message || '认证失败';
 
                 // Token 相关错误时触发回调（排除 USER_NOT_FOUND、SESSION_ERROR、SERVICE_ERROR）
-                if (result.code && 
+                if (result.code &&
                     (
-                        result.code.includes(result.code) ||
-                        result.code === 'AUTH_FAILED' ||
-                        result.code === 'USER_NOT_FOUND'
+                        result.code === 'TOKEN_EXPIRED' ||
+                        result.code === 'TOKEN_INVALID' ||
+                        result.code === 'TOKEN_MISSING' ||
+                        result.code === 'AUTH_FAILED'
                     )
                     && onTokenExpiredCallback) {
                     onTokenExpiredCallback(result.code, result.message || '认证失败');
