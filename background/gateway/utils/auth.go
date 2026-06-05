@@ -4,9 +4,10 @@ import (
 	"os"
 	"time"
 
+	"power-claw-bot/common/interfaces"
+
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
-	"power-claw-bot/common/interfaces"
 )
 
 // JWT 密钥（生产环境应使用环境变量）
@@ -19,7 +20,7 @@ var jwtSecret = func() []byte {
 }()
 
 // 访问令牌有效期
-const accessTokenExpiry = 15 * time.Hour
+const accessTokenExpiry = 15 * 24 * time.Hour
 
 // 刷新令牌有效期
 const refreshTokenExpiry = 7 * 24 * time.Hour
@@ -75,7 +76,7 @@ func GenerateTokenPair(userId, username, role string) (*interfaces.ITokenRespons
 	return &interfaces.ITokenResponse{
 		AccessToken:  accessToken,
 		RefreshToken: refreshToken,
-		ExpiresIn:    15 * 60, // 15分钟，单位：秒
+		ExpiresIn:    int(accessTokenExpiry.Seconds()),
 	}, nil
 }
 

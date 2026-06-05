@@ -150,43 +150,20 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick } from 'vue';
+import { toRef } from 'vue';
 import {
-  User, BrainCircuit, Check, ChevronDown,
+  BrainCircuit, Check, ChevronDown,
   Cpu, FileText, Loader2, Wrench, XCircle,
   BookOpen, ArrowRight, AlertCircle, MessageSquare
 } from '@lucide/vue';
-import { useChatStore } from '../../../stores/chat.js';
 import { MessageRole } from '@xyxandwxx/api-gateway/enums';
 import type { HistoryMessage } from '@xyxandwxx/api-gateway';
 import type { AgentGroup } from '@xyxandwxx/api-gateway';
 import AgentAvatar from '../../avatars/AgentAvatar.vue';
 import { renderMarkdown } from '../../../utils/markdown.js';
+import { useMessageList, type Turn } from '../../../composables/useMessageList.js';
 
-// ==================== 类型定义 ====================
-
-/** 工具调用信息 */
-interface ToolCall {
-  toolName: string;
-  args: string;
-  status: 'pending' | 'success' | 'failed';
-  result?: string;
-  error?: string;
-  timestamp?: number;
-}
-
-/** 内部步骤 */
-interface InternalStep {
-  type: 'ask' | 'reason' | 'tool' | 'step' | 'content';
-  msg: HistoryMessage;
-  tool?: ToolCall;
-}
-
-/** 对话回合 */
-interface Turn {
-  userMsg: HistoryMessage | null;
-  steps: InternalStep[];
-}
+// ==================== 思考中...条目类型 ====================
 
 /** 思考中...条目 */
 interface ActivityEntry {
@@ -224,162 +201,37 @@ const emit = defineEmits<{
   'select-query': [query: string];
 }>();
 
-const chatStore = useChatStore();
-const messagesContainer = ref<HTMLElement | null>(null);
+// ==================== 使用共享 Composable ====================
 
-// ==================== 分页加载 ====================
-
-const canLoadMore = computed(() => {
-  if (props.isGroupChat) {
-    return chatStore.hasMoreMessages['__global__'] !== false;
-  }
-  const actualAgent = getActualAgentName(props.currentAgent);
-  return chatStore.hasMoreMessages[actualAgent] !== false;
+const {
+  messagesContainer,
+  turns,
+  isLoadingMore,
+  onScroll,
+  scrollToBottom,
+  getMainAgentName,
+  formatTime,
+  formatTimeShort,
+  getDocName,
+  getTurnTime,
+} = useMessageList({
+  messages: toRef(props, 'messages'),
+  currentAgent: toRef(props, 'currentAgent'),
+  isGroupChat: toRef(props, 'isGroupChat'),
+  isLoading: toRef(props, 'isLoading'),
+  entryAgent: toRef(props, 'entryAgent'),
+  groups: toRef(props, 'groups'),
 });
 
-const onScroll = () => {
-  if (!messagesContainer.value) return;
-  const { scrollTop } = messagesContainer.value;
-  if (scrollTop < 50 && canLoadMore.value && !chatStore.isLoadingMore) {
-    handleLoadMore();
-  }
-};
-
-const handleLoadMore = async () => {
-  const scrollHeightBefore = messagesContainer.value?.scrollHeight || 0;
-  const scrollTopBefore = messagesContainer.value?.scrollTop || 0;
-
-  const success = await chatStore.loadMoreMessages(
-    props.isGroupChat ? undefined : getActualAgentName(props.currentAgent)
-  );
-
-  if (success) {
-    nextTick(() => {
-      if (messagesContainer.value) {
-        const scrollHeightAfter = messagesContainer.value.scrollHeight;
-        messagesContainer.value.scrollTop = scrollTopBefore + (scrollHeightAfter - scrollHeightBefore);
-      }
-    });
-  }
-};
-
-const isLoadingMore = computed(() => chatStore.isLoadingMore);
-
-// ==================== 消息过滤与排序 ====================
-
-const getActualAgentName = (agentName: string): string => {
-  if (agentName === 'entry-agent' && props.entryAgent) {
-    return props.entryAgent;
-  }
-  return agentName;
-};
-
-/** 获取排序后的消息列表 */
-const sortedMessages = computed(() => {
-  const allowedRoles = new Set([
-    MessageRole.Assistant, MessageRole.User, MessageRole.AskAgent,
-    MessageRole.AskUser, MessageRole.UserAnswer, MessageRole.ToolResult,
-    MessageRole.Command, MessageRole.Option, MessageRole.Error
-  ]);
-
-  if (props.isGroupChat) {
-    const allMsgs: HistoryMessage[] = [];
-    for (const agentName in props.messages) {
-      allMsgs.push(...props.messages[agentName].filter(msg =>
-        allowedRoles.has(msg.role) && msg.content !== undefined
-      ));
-    }
-    const seenIds = new Set<string>();
-    const uniqueMsgs = allMsgs.filter(msg => {
-      if (seenIds.has(msg.id)) return false;
-      seenIds.add(msg.id);
-      return true;
-    });
-    uniqueMsgs.sort((a, b) => a.timestamp - b.timestamp);
-    return uniqueMsgs;
-  }
-
-  const group = props.groups?.find(g => g.name === props.currentAgent);
-  if (group) {
-    const keys = [props.currentAgent, ...group.members];
-    const allMsgs: HistoryMessage[] = [];
-    for (const key of keys) {
-      const agentMessages = props.messages[key] || [];
-      allMsgs.push(...agentMessages.filter(msg =>
-        allowedRoles.has(msg.role) && msg.content !== undefined
-      ));
-    }
-    const seenIds = new Set<string>();
-    const uniqueMsgs = allMsgs.filter(msg => {
-      if (seenIds.has(msg.id)) return false;
-      seenIds.add(msg.id);
-      return true;
-    });
-    uniqueMsgs.sort((a, b) => a.timestamp - b.timestamp);
-    return uniqueMsgs;
-  }
-
-  const actualAgent = getActualAgentName(props.currentAgent);
-  const agentMessages = props.messages[actualAgent] || [];
-  return [...agentMessages]
-    .filter(msg => allowedRoles.has(msg.role) && msg.content !== undefined)
-    .sort((a, b) => a.timestamp - b.timestamp);
-});
-
-// ==================== Turn 构建 ====================
-
-const isUserLike = (msg: HistoryMessage): boolean => {
-  return msg.role === MessageRole.User || msg.role === MessageRole.AskUser;
-};
-
-/** 将扁平消息列表聚合为对话回合 */
-const turns = computed(() => {
-  const result: Turn[] = [];
-  let current: Turn | null = null;
-
-  for (const msg of sortedMessages.value) {
-    if (isUserLike(msg)) {
-      if (current) result.push(current);
-      current = { userMsg: msg, steps: [] };
-    } else {
-      if (!current) current = { userMsg: null, steps: [] };
-
-      if (msg.role === MessageRole.AskAgent) {
-        current.steps.push({ type: 'ask', msg });
-      } else if (msg.role === MessageRole.Assistant) {
-        if (msg.reasonContent) {
-          current.steps.push({ type: 'reason', msg });
-        }
-        if (msg.toolCalls && msg.toolCalls.length > 0) {
-          for (const tool of msg.toolCalls) {
-            current.steps.push({ type: 'tool', msg, tool });
-          }
-        }
-        if (msg.content || msg.isStreaming) {
-          current.steps.push({ type: 'content', msg });
-        }
-      } else if (msg.role === MessageRole.Error) {
-        current.steps.push({ type: 'content', msg });
-      } else {
-        current.steps.push({ type: 'step', msg });
-      }
-    }
-  }
-  if (current) result.push(current);
-  return result;
-});
-
-// ==================== 流式状态判断 ====================
+// ==================== 流式状态判断（组件独有） ====================
 
 /** 判断 Turn 是否正在流式接收 */
 const isTurnStreaming = (turn: Turn): boolean => {
-  // 找到最后一条 content 步骤
   for (let i = turn.steps.length - 1; i >= 0; i--) {
     if (turn.steps[i].type === 'content') {
       return turn.steps[i].msg.isStreaming === true;
     }
   }
-  // 没有 content 步骤但有其他步骤，说明还在接收中
   return turn.steps.length > 0;
 };
 
@@ -399,13 +251,10 @@ const getLastContentMsg = (turn: Turn): HistoryMessage | null => {
   return null;
 };
 
-// ==================== 思考中... ====================
+// ==================== 思考中...（组件独有） ====================
 
 /**
  * 获取思考中...条目（保留最后 N 条，FIFO 队列）
- * - ask/reason/tool/step 各算 1 条
- * - content 按行拆分，每行算 1 条
- * - N 由 activityMaxEntries prop 控制，默认 5
  */
 const getActivityEntries = (turn: Turn): ActivityEntry[] => {
   const entries: ActivityEntry[] = [];
@@ -446,7 +295,6 @@ const getActivityEntries = (turn: Turn): ActivityEntry[] => {
         status: step.tool.status
       });
     } else if (step.type === 'content' && step.msg.content) {
-      // content 按行拆分，每行算 1 条
       const lines = step.msg.content.split('\n').filter(line => line.trim() !== '');
       for (const line of lines) {
         entries.push({
@@ -469,64 +317,7 @@ const getActivityEntries = (turn: Turn): ActivityEntry[] => {
     }
   }
 
-  // FIFO：只保留最后 N 条
   return entries.slice(-props.activityMaxEntries);
-};
-
-// ==================== 辅助方法 ====================
-
-const getMainAgentName = (turn: Turn): string => {
-  const contentStep = turn.steps.find(s => s.type === 'content');
-  if (contentStep) return contentStep.msg.agent || 'AI';
-  const stepAgent = turn.steps.find(s => s.msg.agent && s.type !== 'ask');
-  return stepAgent?.msg.agent || 'AI';
-};
-
-const formatTime = (timestamp: number | string): string => {
-  if (!timestamp) return '';
-  const d = new Date(timestamp);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-};
-
-/** 短时间格式（仅时:分:秒） */
-const formatTimeShort = (timestamp: number): string => {
-  if (!timestamp) return '';
-  const d = new Date(timestamp);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-};
-
-const getDocName = (doc: any): string => {
-  if (typeof doc === 'string') {
-    return doc.split('/').pop() || doc.split('\\').pop() || doc;
-  }
-  return doc.fileName || '';
-};
-
-const getTurnTime = (turn: Turn): string => {
-  if (turn.steps.length > 0) {
-    return formatTime(turn.steps[turn.steps.length - 1].msg.timestamp);
-  }
-  return '';
-};
-
-// ==================== 滚动控制 ====================
-
-watch(sortedMessages, () => {
-  scrollToBottom();
-}, { deep: true });
-
-watch(() => props.currentAgent, () => {
-  scrollToBottom();
-});
-
-const scrollToBottom = () => {
-  nextTick(() => {
-    if (messagesContainer.value) {
-      messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
-    }
-  });
 };
 
 defineExpose({

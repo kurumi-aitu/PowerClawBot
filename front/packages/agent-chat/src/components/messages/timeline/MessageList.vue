@@ -224,43 +224,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, h, defineComponent, type PropType } from 'vue';
+import { computed, toRef, h, defineComponent, type PropType } from 'vue';
 import {
   User, BrainCircuit, Check, ChevronRight,
   Cpu, FileText, Loader2, Wrench, XCircle,
   BookOpen, ArrowRight, AlertCircle, MessageSquare
 } from '@lucide/vue';
-import { useChatStore } from '../../../stores/chat.js';
-import { MessageRole } from '@xyxandwxx/api-gateway/enums';
 import type { HistoryMessage } from '@xyxandwxx/api-gateway';
 import type { AgentGroup } from '@xyxandwxx/api-gateway';
 import AgentAvatar from '../../avatars/AgentAvatar.vue';
 import { renderMarkdown } from '../../../utils/markdown.js';
-
-// ==================== 类型定义 ====================
-
-/** 工具调用信息 */
-interface ToolCall {
-  toolName: string;
-  args: string;
-  status: 'pending' | 'success' | 'failed';
-  result?: string;
-  error?: string;
-  timestamp?: number;
-}
-
-/** 内部步骤 */
-interface InternalStep {
-  type: 'ask' | 'reason' | 'tool' | 'step' | 'content';
-  msg: HistoryMessage;
-  tool?: ToolCall;
-}
-
-/** 对话回合 */
-interface Turn {
-  userMsg: HistoryMessage | null;
-  steps: InternalStep[];
-}
+import { useMessageList, type ToolCall, type InternalStep, type Turn } from '../../../composables/useMessageList.js';
 
 // ==================== 工具状态图标组件 ====================
 
@@ -307,246 +281,30 @@ const emit = defineEmits<{
   'select-query': [query: string];
 }>();
 
-const chatStore = useChatStore();
-const messagesContainer = ref<HTMLElement | null>(null);
+// ==================== 使用共享 Composable ====================
 
-// ==================== 分页加载 ====================
-
-const canLoadMore = computed(() => {
-  if (props.isGroupChat) {
-    return chatStore.hasMoreMessages['__global__'] !== false;
-  } else {
-    const actualAgent = getActualAgentName(props.currentAgent);
-    return chatStore.hasMoreMessages[actualAgent] !== false;
-  }
+const {
+  messagesContainer,
+  sortedMessages,
+  turns,
+  isLoadingMore,
+  onScroll,
+  scrollToBottom,
+  getMainAgentName,
+  getStepLabel,
+  isErrorMsg,
+  formatTime,
+  parseToolArg,
+  getTurnTime,
+  getDocName,
+} = useMessageList({
+  messages: toRef(props, 'messages'),
+  currentAgent: toRef(props, 'currentAgent'),
+  isGroupChat: toRef(props, 'isGroupChat'),
+  isLoading: toRef(props, 'isLoading'),
+  entryAgent: toRef(props, 'entryAgent'),
+  groups: toRef(props, 'groups'),
 });
-
-const onScroll = () => {
-  if (!messagesContainer.value) return;
-  const { scrollTop } = messagesContainer.value;
-  if (scrollTop < 50 && canLoadMore.value && !chatStore.isLoadingMore) {
-    handleLoadMore();
-  }
-};
-
-const handleLoadMore = async () => {
-  const scrollHeightBefore = messagesContainer.value?.scrollHeight || 0;
-  const scrollTopBefore = messagesContainer.value?.scrollTop || 0;
-
-  const success = await chatStore.loadMoreMessages(
-    props.isGroupChat ? undefined : getActualAgentName(props.currentAgent)
-  );
-
-  if (success) {
-    nextTick(() => {
-      if (messagesContainer.value) {
-        const scrollHeightAfter = messagesContainer.value.scrollHeight;
-        const heightDiff = scrollHeightAfter - scrollHeightBefore;
-        messagesContainer.value.scrollTop = scrollTopBefore + heightDiff;
-      }
-    });
-  }
-};
-
-const isLoadingMore = computed(() => chatStore.isLoadingMore);
-
-// ==================== 消息过滤与排序 ====================
-
-const getActualAgentName = (agentName: string): string => {
-  if (agentName === 'entry-agent' && props.entryAgent) {
-    return props.entryAgent;
-  }
-  return agentName;
-};
-
-/** 获取排序后的消息列表（复用原有过滤逻辑） */
-const sortedMessages = computed(() => {
-  const allowedRoles = new Set([
-    MessageRole.Assistant, MessageRole.User, MessageRole.AskAgent,
-    MessageRole.AskUser, MessageRole.UserAnswer, MessageRole.ToolResult,
-    MessageRole.Command, MessageRole.Option, MessageRole.Error
-  ]);
-
-  if (props.isGroupChat) {
-    const allMsgs: HistoryMessage[] = [];
-    for (const agentName in props.messages) {
-      allMsgs.push(...props.messages[agentName].filter(msg =>
-        allowedRoles.has(msg.role) && msg.content !== undefined
-      ));
-    }
-    const seenIds = new Set<string>();
-    const uniqueMsgs = allMsgs.filter(msg => {
-      if (seenIds.has(msg.id)) return false;
-      seenIds.add(msg.id);
-      return true;
-    });
-    uniqueMsgs.sort((a, b) => a.timestamp - b.timestamp);
-    return uniqueMsgs;
-  }
-
-  const group = props.groups?.find(g => g.name === props.currentAgent);
-  if (group) {
-    const keys = [props.currentAgent, ...group.members];
-    const allMsgs: HistoryMessage[] = [];
-    for (const key of keys) {
-      const agentMessages = props.messages[key] || [];
-      allMsgs.push(...agentMessages.filter(msg =>
-        allowedRoles.has(msg.role) && msg.content !== undefined
-      ));
-    }
-    const seenIds = new Set<string>();
-    const uniqueMsgs = allMsgs.filter(msg => {
-      if (seenIds.has(msg.id)) return false;
-      seenIds.add(msg.id);
-      return true;
-    });
-    uniqueMsgs.sort((a, b) => a.timestamp - b.timestamp);
-    return uniqueMsgs;
-  }
-
-  const actualAgent = getActualAgentName(props.currentAgent);
-  const agentMessages = props.messages[actualAgent] || [];
-  return [...agentMessages]
-    .filter(msg => allowedRoles.has(msg.role) && msg.content !== undefined)
-    .sort((a, b) => a.timestamp - b.timestamp);
-});
-
-// ==================== Turn 构建 ====================
-
-/** 是否为用户消息（标记新 Turn 开始） */
-const isUserLike = (msg: HistoryMessage): boolean => {
-  return msg.role === MessageRole.User || msg.role === MessageRole.AskUser;
-};
-
-/** 将扁平消息列表聚合为对话回合（所有步骤按时间顺序排列） */
-const turns = computed(() => {
-  const result: Turn[] = [];
-  let current: Turn | null = null;
-
-  for (const msg of sortedMessages.value) {
-    if (isUserLike(msg)) {
-      if (current) result.push(current);
-      current = { userMsg: msg, steps: [] };
-    } else {
-      if (!current) current = { userMsg: null, steps: [] };
-
-      if (msg.role === MessageRole.AskAgent) {
-        current.steps.push({ type: 'ask', msg });
-      } else if (msg.role === MessageRole.Assistant) {
-        if (msg.reasonContent) {
-          current.steps.push({ type: 'reason', msg });
-        }
-        if (msg.toolCalls && msg.toolCalls.length > 0) {
-          for (const tool of msg.toolCalls) {
-            current.steps.push({ type: 'tool', msg, tool });
-          }
-        }
-        if (msg.content || msg.isStreaming) {
-          current.steps.push({ type: 'content', msg });
-        }
-      } else if (msg.role === MessageRole.Error) {
-        current.steps.push({ type: 'content', msg });
-      } else {
-        // ToolResult, Command, Option 等作为内部步骤
-        current.steps.push({ type: 'step', msg });
-      }
-    }
-  }
-  if (current) result.push(current);
-  return result;
-});
-
-// ==================== 辅助方法 ====================
-
-/** 获取 Turn 的主智能体名称 */
-const getMainAgentName = (turn: Turn): string => {
-  // 优先从 content 步骤取
-  const contentStep = turn.steps.find(s => s.type === 'content');
-  if (contentStep) return contentStep.msg.agent || 'AI';
-  // 其次从非 ask 步骤取
-  const stepAgent = turn.steps.find(s => s.msg.agent && s.type !== 'ask');
-  return stepAgent?.msg.agent || 'AI';
-};
-
-/** 获取步骤标签文本 */
-const getStepLabel = (step: InternalStep): string => {
-  if (step.type === 'ask') {
-    return `${step.msg.fromAgent} → ${step.msg.toAgent || step.msg.agent}`;
-  }
-  if (step.type === 'reason') {
-    return `${step.msg.agent} 正在思考分析...`;
-  }
-  if (step.type === 'tool' && step.tool) {
-    return `执行 ${step.tool.toolName}`;
-  }
-  if (step.msg.role === MessageRole.ToolResult) {
-    return '工具返回结果';
-  }
-  if (step.msg.role === MessageRole.Command) {
-    return '执行命令';
-  }
-  if (step.msg.role === MessageRole.Option) {
-    return '选项';
-  }
-  return step.msg.agent || '处理中...';
-};
-
-/** 判断是否为错误消息 */
-const isErrorMsg = (msg: HistoryMessage): boolean => {
-  return msg.role === MessageRole.Error;
-};
-
-/** 格式化时间 */
-const formatTime = (timestamp: number | string): string => {
-  if (!timestamp) return '';
-  const d = new Date(timestamp);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-};
-
-/** 解析工具参数 */
-const parseToolArg = (tool: ToolCall, key: string): string => {
-  try {
-    const parsed = JSON.parse(tool.args);
-    return parsed[key] || '';
-  } catch {
-    return '';
-  }
-};
-
-/** 获取 Turn 的时间戳（取最后一步的时间） */
-const getTurnTime = (turn: Turn): string => {
-  if (turn.steps.length > 0) {
-    return formatTime(turn.steps[turn.steps.length - 1].msg.timestamp);
-  }
-  return '';
-};
-
-/** 获取文档名称 */
-const getDocName = (doc: any): string => {
-  if (typeof doc === 'string') {
-    return doc.split('/').pop() || doc.split('\\').pop() || doc;
-  }
-  return doc.fileName || '';
-};
-
-// ==================== 滚动控制 ====================
-
-watch(sortedMessages, () => {
-  scrollToBottom();
-}, { deep: true });
-
-watch(() => props.currentAgent, () => {
-  scrollToBottom();
-});
-
-const scrollToBottom = () => {
-  nextTick(() => {
-    if (messagesContainer.value) {
-      messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
-    }
-  });
-};
 
 defineExpose({
   scrollToBottom
