@@ -63,6 +63,9 @@ export const useChatStore = defineStore('chat', () => {
     // 是否已认证
     let isAuthenticated = false;
 
+    // 是否正在连接中（防止重复调用 connect）
+    let isConnecting = false;
+
     // Token 异常回调
     let onTokenExpiredCallback: ((code: AuthErrorCode, message: string) => void) | null = null;
 
@@ -218,7 +221,16 @@ export const useChatStore = defineStore('chat', () => {
         // ------------------ 注册消息处理器 ------------------
         transport.registerHandleMethod('onWeb/userMessage', (userMessage: UserMessage) => {
             console.log('[Chat] UserMessage:', userMessage);
-            // addMessage(userMessage);
+            
+             // 先添加用户消息到列表
+            const userMessageHistory: HistoryMessage = {
+                id: userMessage.id,
+                role: MessageRole.User,
+                content: userMessage.content,
+                agent: userMessage.agent,
+                timestamp: userMessage.timestamp
+            };
+            addMessage(userMessageHistory);
         });
 
         // 处理智能体间消息
@@ -530,8 +542,9 @@ export const useChatStore = defineStore('chat', () => {
      */
     const connect = async (accessToken?: string) => {
         // 避免重复连接
-        if (isConnected.value && isAuthenticated) return;
+        if ((isConnected.value && isAuthenticated) || isConnecting) return;
 
+        isConnecting = true;
         console.log('[Chat] Connecting...');
         connectionError.value = null;
         authErrorCode.value = null;
@@ -564,6 +577,8 @@ export const useChatStore = defineStore('chat', () => {
         } catch (error) {
             console.error('[Chat] Connection error:', error);
             connectionError.value = '连接错误: ' + (error as Error).message;
+        } finally {
+            isConnecting = false;
         }
     };
 
@@ -760,16 +775,6 @@ export const useChatStore = defineStore('chat', () => {
         }
 
         try {
-            // 先添加用户消息到列表
-            const userMessage: HistoryMessage = {
-                id: `${sessionId.value}-${Date.now()}`,
-                role: MessageRole.User,
-                content: content.trim(),
-                agent: agentName,
-                timestamp: Date.now()
-            };
-            addMessage(userMessage);
-
             // 确保该 agent 已添加到列表中
             addAgent({ name: agentName, description: '' });
 
