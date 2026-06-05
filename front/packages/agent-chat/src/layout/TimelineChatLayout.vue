@@ -10,14 +10,21 @@ import type { RunAgentInfo, AgentGroup } from '@xyxandwxx/api-gateway';
 import { RunAgentType } from '@xyxandwxx/api-gateway';
 
 // Props
-const props = defineProps({
-  theme: { type: String as () => 'dark' | 'light', default: 'dark' },
+interface Props {
+  theme?: 'dark' | 'light';
   /** 是否显示当前聊天智能体/组信息 */
-  showAgentInfo: { type: Boolean, default: false },
+  showAgentInfo?: boolean;
   /** 默认查询列表（消息为空时显示） */
-  defaultQuerys: { type: Array as () => string[], default: () => [] },
+  defaultQuerys?: string[];
   /** 智能体分组列表（用于判断目标是 agent 还是 group） */
-  groups: { type: Array as () => AgentGroup[], default: () => [] }
+  groups?: AgentGroup[];
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  theme: 'dark',
+  showAgentInfo: false,
+  defaultQuerys: () => [],
+  groups: () => []
 });
 
 const chatStore = useChatStore();

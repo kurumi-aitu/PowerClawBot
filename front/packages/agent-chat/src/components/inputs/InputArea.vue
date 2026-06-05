@@ -1186,7 +1186,7 @@ defineExpose({
   display: flex;
   align-items: center;
   height: 28px;
-  padding: 2px 8px;
+  margin: 3px;
   flex-shrink: 0;
 }
 

@@ -10,20 +10,30 @@ import type { RunAgentInfo, AgentGroup } from '@xyxandwxx/api-gateway';
 import { RunAgentType } from '@xyxandwxx/api-gateway';
 
 // Props
-const props = defineProps({
-  theme: { type: String as () => 'dark' | 'light', default: 'dark' },
+interface Props {
+  theme?: 'dark' | 'light';
   /** 思考中...区域最大显示条数 */
-  activityMaxEntries: { type: Number, default: 5 },
+  activityMaxEntries?: number;
   /** 是否显示当前聊天智能体/组信息 */
-  showAgentInfo: { type: Boolean, default: false },
+  showAgentInfo?: boolean;
   /** 是否启用文件上传功能 */
-  isEnableFile: { type: Boolean, default: true },
+  isEnableFile?: boolean;
   /** 自定义占位符文本，支持打字机效果 */
-  placeholder: { type: String, default: '' },
+  placeholder?: string;
   /** 默认查询列表（消息为空时显示） */
-  defaultQuerys: { type: Array as () => string[], default: () => [] },
+  defaultQuerys?: string[];
   /** 智能体分组列表（用于判断目标是 agent 还是 group） */
-  groups: { type: Array as () => AgentGroup[], default: () => [] }
+  groups?: AgentGroup[];
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  theme: 'dark',
+  activityMaxEntries: 5,
+  showAgentInfo: false,
+  isEnableFile: true,
+  placeholder: '',
+  defaultQuerys: () => [],
+  groups: () => []
 });
 
 const chatStore = useChatStore();
