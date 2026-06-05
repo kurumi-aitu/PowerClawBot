@@ -281,7 +281,7 @@ export const useChatStore = defineStore('chat', () => {
         // 处理助手消息（流式接收）
         transport.registerHandleMethod('onWeb/assistantMessage', (data: AssistantMessageEventData) => {
             const { message, agentName } = data;
-            console.log(`[Chat] Assistant message chunk: ${message} agent : ${agentName}`);
+            // console.log(`[Chat] Assistant message chunk: ${message} agent : ${agentName}`);
             const agent = agentName || currentAgent.value;
 
             // 确保该 agent 的消息数组存在
