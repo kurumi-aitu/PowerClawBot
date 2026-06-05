@@ -44,6 +44,15 @@ export interface UseMessageListOptions {
   groups?: Ref<AgentGroup[] | undefined>;
 }
 
+// ==================== 模块常量 ====================
+
+/** 允许显示的消息角色（模块级常量，避免重复创建） */
+const ALLOWED_ROLES = new Set([
+  MessageRole.Assistant, MessageRole.User, MessageRole.AskAgent,
+  MessageRole.AskUser, MessageRole.UserAnswer, MessageRole.ToolResult,
+  MessageRole.Command, MessageRole.Option, MessageRole.Error
+]);
+
 // ==================== Composable ====================
 
 export function useMessageList(options: UseMessageListOptions) {
@@ -102,58 +111,65 @@ export function useMessageList(options: UseMessageListOptions) {
 
   // ==================== 消息过滤与排序 ====================
 
-  /** 允许显示的消息角色 */
-  const allowedRoles = new Set([
-    MessageRole.Assistant, MessageRole.User, MessageRole.AskAgent,
-    MessageRole.AskUser, MessageRole.UserAnswer, MessageRole.ToolResult,
-    MessageRole.Command, MessageRole.Option, MessageRole.Error
-  ]);
+  /** 收集并去重所有消息 */
+  const collectAllMessages = (): HistoryMessage[] => {
+    const allMsgs: HistoryMessage[] = [];
 
-  /** 获取排序后的消息列表 */
-  const sortedMessages = computed(() => {
     if (isGroupChat.value) {
-      const allMsgs: HistoryMessage[] = [];
       for (const agentName in messages.value) {
-        allMsgs.push(...messages.value[agentName].filter(msg =>
-          allowedRoles.has(msg.role) && msg.content !== undefined
-        ));
+        for (const msg of messages.value[agentName]) {
+          if (ALLOWED_ROLES.has(msg.role) && msg.content !== undefined) {
+            allMsgs.push(msg);
+          }
+        }
       }
-      const seenIds = new Set<string>();
-      const uniqueMsgs = allMsgs.filter(msg => {
-        if (seenIds.has(msg.id)) return false;
-        seenIds.add(msg.id);
-        return true;
-      });
-      uniqueMsgs.sort((a, b) => a.timestamp - b.timestamp);
-      return uniqueMsgs;
+    } else {
+      const group = groups?.value?.find(g => g.name === currentAgent.value);
+      if (group) {
+        const keys = [currentAgent.value, ...group.members];
+        for (const key of keys) {
+          const agentMessages = messages.value[key] || [];
+          for (const msg of agentMessages) {
+            if (ALLOWED_ROLES.has(msg.role) && msg.content !== undefined) {
+              allMsgs.push(msg);
+            }
+          }
+        }
+      } else {
+        const actualAgent = getActualAgentName(currentAgent.value);
+        const agentMessages = messages.value[actualAgent] || [];
+        for (const msg of agentMessages) {
+          if (ALLOWED_ROLES.has(msg.role) && msg.content !== undefined) {
+            allMsgs.push(msg);
+          }
+        }
+      }
     }
 
-    const group = groups?.value?.find(g => g.name === currentAgent.value);
-    if (group) {
-      const keys = [currentAgent.value, ...group.members];
-      const allMsgs: HistoryMessage[] = [];
-      for (const key of keys) {
-        const agentMessages = messages.value[key] || [];
-        allMsgs.push(...agentMessages.filter(msg =>
-          allowedRoles.has(msg.role) && msg.content !== undefined
-        ));
-      }
-      const seenIds = new Set<string>();
-      const uniqueMsgs = allMsgs.filter(msg => {
-        if (seenIds.has(msg.id)) return false;
+    // 去重
+    const seenIds = new Set<string>();
+    const uniqueMsgs: HistoryMessage[] = [];
+    for (const msg of allMsgs) {
+      if (!seenIds.has(msg.id)) {
         seenIds.add(msg.id);
-        return true;
-      });
-      uniqueMsgs.sort((a, b) => a.timestamp - b.timestamp);
-      return uniqueMsgs;
+        uniqueMsgs.push(msg);
+      }
     }
 
-    const actualAgent = getActualAgentName(currentAgent.value);
-    const agentMessages = messages.value[actualAgent] || [];
-    return [...agentMessages]
-      .filter(msg => allowedRoles.has(msg.role) && msg.content !== undefined)
-      .sort((a, b) => a.timestamp - b.timestamp);
-  });
+    // 按时间排序
+    uniqueMsgs.sort((a, b) => a.timestamp - b.timestamp);
+    return uniqueMsgs;
+  };
+
+  /** 缓存的消息列表（watch 驱动，避免 computed 每次分配新数组） */
+  const sortedMessages = ref<HistoryMessage[]>([]);
+
+  /** 监听源数据变化，仅在变化时重新计算 */
+  watch(
+    [messages, currentAgent, isGroupChat],
+    () => { sortedMessages.value = collectAllMessages(); },
+    { immediate: true, deep: true }
+  );
 
   // ==================== Turn 构建 ====================
 
