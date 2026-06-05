@@ -31,6 +31,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
 import { useChatStore } from '@xyxandwxx/agent-chat';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -45,6 +46,7 @@ import { agentGroupsApi } from '@/api/index.js';
 import type { AgentGroup } from '@xyxandwxx/api-gateway';
 
 const { t } = useI18n();
+const router = useRouter();
 const chatStore = useChatStore();
 const timelineRef = ref<InstanceType<typeof TimelineChatLayout> | null>(null);
 const chatContainerRef = ref<HTMLElement | null>(null);
@@ -56,6 +58,13 @@ const isWorkspaceSidebarOpen = ref(false);
 const groups = ref<AgentGroup[]>([]);
 
 onMounted(async () => {
+  // 监听 token 异常，跳转登录页
+  chatStore.setOnTokenExpired((code, message) => {
+    console.warn('[Chat] Token expired:', code, message);
+    ElMessage.error(message || t('chat.session_expired'));
+    router.push('/login');
+  });
+
   // 加载智能体组列表（传给 TimelineChatLayout 用于判断 agent/group 类型）
   try {
     const groupsRes = await agentGroupsApi.getAll();
