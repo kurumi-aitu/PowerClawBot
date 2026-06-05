@@ -39,6 +39,7 @@ const handleNewSession = async () => {
       <SampleChatLayout theme="dark" 
       :show-agent-info="false"
       :is-enable-file="false"
+      :show-tokens-bar="true"
       placeholder="请输入需要查询的问题"
       :default-querys="['帮我查询爱尔相关的企业', '帮我查询马桶相关的产品', '帮我查询锤子产品']"
       />

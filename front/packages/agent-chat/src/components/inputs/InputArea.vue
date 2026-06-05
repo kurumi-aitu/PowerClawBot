@@ -169,6 +169,13 @@
         </button>
       </div>
     </div>
+
+    <!-- 上下文窗口能量条 -->
+    <TokensBar
+      v-if="showTokensBar && tokensBarAgentName"
+      :agent-name="tokensBarAgentName"
+      :tokens="tokensBarValue"
+    />
   </div>
 </template>
 
@@ -190,6 +197,7 @@ import { type KnowledgeGroup } from '@xyxandwxx/api-gateway';
 import { useUserStore } from '../../stores/user.js';
 import type { DocumentInfo } from '@xyxandwxx/api-gateway';
 import type { IAgent, AgentGroup } from '@xyxandwxx/api-gateway';
+import TokensBar from '../common/TokensBar.vue';
 
 interface Props {
   isConnected: boolean;
@@ -203,13 +211,22 @@ interface Props {
   isEnableFile?: boolean;
   /** 自定义占位符文本，支持打字机效果 */
   placeholder?: string;
+  /** 是否显示上下文窗口能量条 */
+  showTokensBar?: boolean;
+  /** 当前智能体名称（用于能量条显示） */
+  currentAgentName?: string;
+  /** 各智能体的 token 数量映射 */
+  agentTokens?: Record<string, number>;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   theme: 'dark',
   showAgentInfo: false,
   isEnableFile: true,
-  placeholder: ''
+  placeholder: '',
+  showTokensBar: false,
+  currentAgentName: '',
+  agentTokens: () => ({})
 });
 
 const emit = defineEmits<{
@@ -221,6 +238,15 @@ const userStore = useUserStore();
 const inputMessage = ref('');
 const uploadedFiles = ref<Array<{ name: string; size: number; file: File }>>([]);
 const uploading = ref(false);
+
+/** 能量条显示的智能体名称 */
+const tokensBarAgentName = computed(() => props.currentAgentName || boundAgent.value || '');
+
+/** 能量条显示的 token 数量 */
+const tokensBarValue = computed(() => {
+  const name = tokensBarAgentName.value;
+  return name ? (props.agentTokens[name] ?? 0) : 0;
+});
 const uploadRef = ref();
 const textareaRef = ref<HTMLTextAreaElement>();
 

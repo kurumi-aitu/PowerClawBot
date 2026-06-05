@@ -18,13 +18,16 @@ interface Props {
   defaultQuerys?: string[];
   /** 智能体分组列表（用于判断目标是 agent 还是 group） */
   groups?: AgentGroup[];
+  /** 是否显示上下文窗口能量条 */
+  showTokensBar?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   theme: 'dark',
   showAgentInfo: false,
   defaultQuerys: () => [],
-  groups: () => []
+  groups: () => [],
+  showTokensBar: false
 });
 
 const chatStore = useChatStore();
@@ -153,6 +156,9 @@ defineExpose({
         :connection-error="chatStore.connectionError"
         :theme="theme"
         :show-agent-info="showAgentInfo"
+        :show-tokens-bar="showTokensBar"
+        :current-agent-name="selectedAgent === 'group-chat' ? (entryAgent || '') : selectedAgent"
+        :agent-tokens="chatStore.agentTokens"
         @send="sendMessage"
         @terminate="terminateConversation"
       />

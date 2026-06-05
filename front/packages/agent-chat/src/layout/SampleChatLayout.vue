@@ -24,6 +24,8 @@ interface Props {
   defaultQuerys?: string[];
   /** 智能体分组列表（用于判断目标是 agent 还是 group） */
   groups?: AgentGroup[];
+  /** 是否显示上下文窗口能量条 */
+  showTokensBar?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -33,7 +35,8 @@ const props = withDefaults(defineProps<Props>(), {
   isEnableFile: true,
   placeholder: '',
   defaultQuerys: () => [],
-  groups: () => []
+  groups: () => [],
+  showTokensBar: false
 });
 
 const chatStore = useChatStore();
@@ -164,6 +167,9 @@ defineExpose({
         :show-agent-info="showAgentInfo"
         :is-enable-file="isEnableFile"
         :placeholder="placeholder"
+        :show-tokens-bar="showTokensBar"
+        :current-agent-name="selectedAgent === 'group-chat' ? (entryAgent || '') : selectedAgent"
+        :agent-tokens="chatStore.agentTokens"
         @send="sendMessage"
         @terminate="terminateConversation"
       />
