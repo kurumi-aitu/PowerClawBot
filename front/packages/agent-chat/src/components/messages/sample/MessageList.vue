@@ -8,7 +8,7 @@
     <div v-if="turns.length === 0 && !isLoading" class="sml-empty">
       <!-- 默认查询卡片 -->
       <div v-if="defaultQuerys.length > 0" class="sml-default-queries">
-        <div class="sml-default-queries__title">试试问问这些问题</div>
+        <div class="sml-default-queries__title">有什么可以帮您的？</div>
         <div class="sml-default-queries__list">
           <div
             v-for="(query, index) in defaultQuerys"
