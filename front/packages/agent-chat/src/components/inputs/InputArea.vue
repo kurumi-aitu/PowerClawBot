@@ -19,20 +19,9 @@
       </span>
     </div>
 
-    <!-- Mention Tag -->
-    <div v-if="showAgentInfo && currentChatTarget" class="mention-tag-wrapper">
-      <span v-if="selectedMention"
-        class="mention-tag"
-        :class="selectedMention.type === 'agent' ? 'mention-tag--agent' : 'mention-tag--group'"
-      >
-        <User v-if="selectedMention.type === 'agent'" :size="14" class="mention-tag__icon" />
-        <Users v-else :size="14" class="mention-tag__icon" />
-        <span>{{ selectedMention.name }}</span>
-        <button class="mention-tag__close" @click="removeMention">
-          <XCircle :size="14" />
-        </button>
-      </span>
-      <span v-else-if="boundAgent" class="mention-tag mention-tag--bound">
+    <!-- 默认智能体标签（未 @ 时显示） -->
+    <div v-if="showAgentInfo && !selectedMention && boundAgent" class="mention-tag-wrapper">
+      <span class="mention-tag mention-tag--bound">
         <User :size="14" class="mention-tag__icon" />
         <span>{{ boundAgent }}</span>
         <span class="mention-tag__label">默认</span>
@@ -114,12 +103,15 @@
       </div>
     </div>
 
-    <!-- 当前聊天智能体/组信息 -->
-    <div v-if="showAgentInfo && currentChatTarget" class="agent-info-bar">
-      <User v-if="currentChatTarget.type === 'agent'" :size="14" class="agent-info-bar__icon" />
+    <!-- @ 指定的聊天目标（@ 时显示） -->
+    <div v-if="showAgentInfo && selectedMention" class="agent-info-bar">
+      <User v-if="selectedMention.type === 'agent'" :size="14" class="agent-info-bar__icon" />
       <Users v-else :size="14" class="agent-info-bar__icon" />
-      <span class="agent-info-bar__name">{{ currentChatTarget.name }}</span>
-      <span class="agent-info-bar__type">{{ currentChatTarget.type === 'agent' ? 'Agent' : 'Group' }}</span>
+      <span class="agent-info-bar__name">{{ selectedMention.name }}</span>
+      <span class="agent-info-bar__type">{{ selectedMention.type === 'agent' ? '智能体' : '智能体组' }}</span>
+      <button class="agent-info-bar__close" @click="removeMention">
+        <XCircle :size="12" />
+      </button>
     </div>
 
     <!-- 输入框容器：文本区域 + 底部图标行 -->
@@ -320,17 +312,6 @@ const stopTypewriter = () => {
   }
   isTyping.value = false;
 };
-
-// 当前聊天目标（用于顶部显示）
-const currentChatTarget = computed(() => {
-  if (selectedMention.value) {
-    return { type: selectedMention.value.type, name: selectedMention.value.name };
-  }
-  if (boundAgent.value) {
-    return { type: 'agent' as const, name: boundAgent.value };
-  }
-  return null;
-});
 
 // Mention 相关状态
 const agents = ref<IAgent[]>([]);
@@ -1142,6 +1123,24 @@ defineExpose({
   border-radius: 4px;
   background-color: rgba(99, 102, 241, 0.12);
   color: #818cf8;
+}
+
+.agent-info-bar__close {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  color: var(--ia-text-secondary);
+  opacity: 0.6;
+  display: flex;
+  align-items: center;
+  transition: opacity 0.2s;
+  margin-left: 4px;
+}
+
+.agent-info-bar__close:hover {
+  opacity: 1;
 }
 
 /* ==================== 输入框容器 ==================== */
