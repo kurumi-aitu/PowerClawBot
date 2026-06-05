@@ -194,6 +194,7 @@
 import { ref, onMounted, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useChatStore } from '../../stores/index.js';
+import { messagesApi } from '@xyxandwxx/api-gateway/api';
 import { ElMessage } from 'element-plus';
 import {
   Refresh,
@@ -215,16 +216,17 @@ const { t } = useI18n();
 const chatStore = useChatStore();
 
 // 从 store 获取响应式数据
-const { sessionOverview, sessionOverviewLoading, isConnected } = storeToRefs(chatStore);
+const { isConnected } = storeToRefs(chatStore);
 
 // 本地状态
-const loading = computed(() => sessionOverviewLoading.value);
+const loading = ref(false);
+const sessionOverview = ref<any>(null);
 const sessionData = computed(() => sessionOverview.value);
 
 // 计算总 tokens
 const totalTokens = computed(() => {
   if (!sessionData.value?.agentContexts) return 0;
-  return sessionData.value.agentContexts.reduce((sum, agent) => {
+  return sessionData.value.agentContexts.reduce((sum: number, agent: any) => {
     return sum + (agent.tokensUsage?.totalTokens || 0);
   }, 0);
 });
@@ -232,7 +234,7 @@ const totalTokens = computed(() => {
 // 计算 prompt tokens
 const totalPromptTokens = computed(() => {
   if (!sessionData.value?.agentContexts) return 0;
-  return sessionData.value.agentContexts.reduce((sum, agent) => {
+  return sessionData.value.agentContexts.reduce((sum: number, agent: any) => {
     return sum + (agent.tokensUsage?.promptTokens || 0);
   }, 0);
 });
@@ -240,7 +242,7 @@ const totalPromptTokens = computed(() => {
 // 计算 completion tokens
 const totalCompletionTokens = computed(() => {
   if (!sessionData.value?.agentContexts) return 0;
-  return sessionData.value.agentContexts.reduce((sum, agent) => {
+  return sessionData.value.agentContexts.reduce((sum: number, agent: any) => {
     return sum + (agent.tokensUsage?.completionTokens || 0);
   }, 0);
 });
@@ -248,7 +250,7 @@ const totalCompletionTokens = computed(() => {
 // 计算总消息数
 const totalMessages = computed(() => {
   if (!sessionData.value?.agentContexts) return 0;
-  return sessionData.value.agentContexts.reduce((sum, agent) => {
+  return sessionData.value.agentContexts.reduce((sum: number, agent: any) => {
     return sum + (agent.messagesCount || 0);
   }, 0);
 });
@@ -256,7 +258,7 @@ const totalMessages = computed(() => {
 // 计算总工具调用次数
 const totalToolCalls = computed(() => {
   if (!sessionData.value?.agentContexts) return 0;
-  return sessionData.value.agentContexts.reduce((sum, agent) => {
+  return sessionData.value.agentContexts.reduce((sum: number, agent: any) => {
     return sum + (agent.toolUsage?.totals || 0);
   }, 0);
 });
@@ -264,25 +266,25 @@ const totalToolCalls = computed(() => {
 // 计算工具调用成功次数
 const totalToolSuccess = computed(() => {
   if (!sessionData.value?.agentContexts) return 0;
-  return sessionData.value.agentContexts.reduce((sum, agent) => {
+  return sessionData.value.agentContexts.reduce((sum: number, agent: any) => {
     if (!agent.toolUsage?.success) return sum;
-    return sum + Object.values(agent.toolUsage.success).reduce((a, b) => a + b, 0);
+    return sum + (Object.values(agent.toolUsage.success) as number[]).reduce((a: number, b: number) => a + b, 0);
   }, 0);
 });
 
 // 计算工具调用失败次数
 const totalToolFail = computed(() => {
   if (!sessionData.value?.agentContexts) return 0;
-  return sessionData.value.agentContexts.reduce((sum, agent) => {
+  return sessionData.value.agentContexts.reduce((sum: number, agent: any) => {
     if (!agent.toolUsage?.fail) return sum;
-    return sum + Object.values(agent.toolUsage.fail).reduce((a, b) => a + b, 0);
+    return sum + (Object.values(agent.toolUsage.fail) as number[]).reduce((a: number, b: number) => a + b, 0);
   }, 0);
 });
 
 // 计算总技能调用次数
 const totalSkillCalls = computed(() => {
   if (!sessionData.value?.agentContexts) return 0;
-  return sessionData.value.agentContexts.reduce((sum, agent) => {
+  return sessionData.value.agentContexts.reduce((sum: number, agent: any) => {
     return sum + (agent.skillUsage?.totals || 0);
   }, 0);
 });
@@ -290,18 +292,18 @@ const totalSkillCalls = computed(() => {
 // 计算技能调用成功次数
 const totalSkillSuccess = computed(() => {
   if (!sessionData.value?.agentContexts) return 0;
-  return sessionData.value.agentContexts.reduce((sum, agent) => {
+  return sessionData.value.agentContexts.reduce((sum: number, agent: any) => {
     if (!agent.skillUsage?.success) return sum;
-    return sum + Object.values(agent.skillUsage.success).reduce((a, b) => a + b, 0);
+    return sum + (Object.values(agent.skillUsage.success) as number[]).reduce((a: number, b: number) => a + b, 0);
   }, 0);
 });
 
 // 计算技能调用失败次数
 const totalSkillFail = computed(() => {
   if (!sessionData.value?.agentContexts) return 0;
-  return sessionData.value.agentContexts.reduce((sum, agent) => {
+  return sessionData.value.agentContexts.reduce((sum: number, agent: any) => {
     if (!agent.skillUsage?.fail) return sum;
-    return sum + Object.values(agent.skillUsage.fail).reduce((a, b) => a + b, 0);
+    return sum + (Object.values(agent.skillUsage.fail) as number[]).reduce((a: number, b: number) => a + b, 0);
   }, 0);
 });
 
@@ -329,7 +331,7 @@ const sessionDuration = computed(() => {
 const allModels = computed(() => {
   if (!sessionData.value?.usedModels) return [];
 
-  return sessionData.value.usedModels.map(model => ({
+  return sessionData.value.usedModels.map((model: any) => ({
     id: model.modelId,
     tokens: model.tokensUsage.totalTokens,
     promptTokens: model.tokensUsage.promptTokens,
@@ -344,9 +346,9 @@ const colors = [
   '#00CED1', '#FF69B4', '#9370DB', '#20B2AA', '#F4A460'
 ];
 
-const getModelColor = (index: number) => colors[index % colors.length];
-const getAgentColor = (index: number) => {
-  const hue = (index * 137) % 360;
+const getModelColor = (index: number | string) => colors[(index as number) % colors.length];
+const getAgentColor = (index: number | string) => {
+  const hue = ((index as number) * 137) % 360;
   return `linear-gradient(135deg, hsl(${hue}, 70%, 60%), hsl(${hue}, 70%, 45%))`;
 };
 
@@ -375,14 +377,24 @@ onMounted(() => {
 
 // 刷新按钮 - 主动更新数据
 const loadData = async () => {
-  if (!isConnected.value) {
-    console.warn('[Dashboard] Not connected, skipping data load');
+  if (!isConnected.value || !chatStore.sessionId) {
+    console.warn('[Dashboard] Not connected or no session, skipping data load');
     return;
   }
 
-  const success = await chatStore.fetchSessionOverview();
-  if (!success) {
+  loading.value = true;
+  try {
+    const result = await messagesApi.getSessionOverview(chatStore.sessionId);
+    if (result.success) {
+      sessionOverview.value = result.data || null;
+    } else {
+      ElMessage.error(t('common.error'));
+    }
+  } catch (error) {
+    console.error('[Dashboard] Failed to load session overview:', error);
     ElMessage.error(t('common.error'));
+  } finally {
+    loading.value = false;
   }
 };
 
@@ -390,7 +402,7 @@ const formatNumber = (num: number): string => {
   return num.toLocaleString();
 };
 
-const formatTime = (timestamp: number): string => {
+const formatTime = (timestamp: number | string): string => {
   if (!timestamp) return '-';
   return new Date(timestamp).toLocaleString();
 };

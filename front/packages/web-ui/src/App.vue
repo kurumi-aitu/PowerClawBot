@@ -1,14 +1,43 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, watch } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import MainLayout from './layouts/MainLayout.vue';
-import { useChatStore } from './stores/index.js';
-import { useUserStore } from './stores/index.js';
+import { useChatStore, useUserStore } from '@xyxandwxx/agent-chat';
+import { initAgentChatConfig, setAccessToken, clearAccessToken } from '@xyxandwxx/agent-chat';
 import { configApi } from './api/index.js';
 
 const route = useRoute();
 const chatStore = useChatStore();
 const userStore = useUserStore();
+
+// 初始化 agent-chat 配置
+// 开发模式下 WebSocket 连接后端 3000 端口，生产模式下使用当前页面的 host/port
+const isDev = import.meta.env.DEV;
+initAgentChatConfig({
+  api: {
+    baseUrl: import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api'
+  },
+  websocket: {
+    host: import.meta.env.VITE_WS_HOST || 'localhost',
+    port: isDev
+      ? parseInt(import.meta.env.VITE_WS_PORT || '3000')
+      : parseInt(window.location.port || '3000'),
+    path: import.meta.env.VITE_WS_PATH || '/ws'
+  },
+  tokenStorage: {
+    accessToken: '',
+    refreshToken: '',
+    accessTokenKey: 'power_claw_access_token',
+    refreshTokenKey: 'power_claw_refresh_token',
+    userInfoKey: 'power_claw_user_info'
+  }
+});
+
+// 设置 Token 异常回调（使用 chat store 的方法）
+chatStore.setOnTokenExpired((code, message) => {
+  console.error('[App] Token expired:', code, message);
+  userStore.logout();
+});
 
 // 判断是否需要布局（登录和注册页面不需要）
 const needsLayout = computed(() => {
@@ -30,10 +59,16 @@ const loadChatSettings = async () => {
 // 监听登录状态，登录后连接 WebSocket，登出后断开
 watch(() => userStore.isLoggedIn, (loggedIn) => {
   if (loggedIn) {
+    // 同步 token 到 agent-chat 配置
+    if (userStore.accessToken) {
+      setAccessToken(userStore.accessToken);
+    }
     chatStore.connect(userStore.accessToken || undefined);
     // 加载聊天设置
     loadChatSettings();
   } else {
+    // 清除 token
+    clearAccessToken();
     chatStore.disconnect();
   }
 }, { immediate: true });
