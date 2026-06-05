@@ -11,8 +11,12 @@ import { ElMessage } from 'element-plus';
 export interface TokenStorageConfig {
   /** 当前登录用户的 Access Token */
   accessToken: string;
+  /** 当前登录用户的 Refresh Token */
+  refreshToken: string;
   /** Access Token 的 localStorage key */
   accessTokenKey: string;
+  /** Refresh Token 的 localStorage key */
+  refreshTokenKey: string;
   /** 用户信息的 localStorage key */
   userInfoKey: string;
 }
@@ -48,7 +52,9 @@ export interface AgentChatConfig {
 /** 默认 Token 存储配置 */
 const DEFAULT_TOKEN_STORAGE: TokenStorageConfig = {
   accessToken: '',
+  refreshToken: '',
   accessTokenKey: 'power_claw_access_token',
+  refreshTokenKey: 'power_claw_refresh_token',
   userInfoKey: 'power_claw_user_info'
 };
 
@@ -102,6 +108,23 @@ export function setAccessToken(token: string): void {
  */
 export function clearAccessToken(): void {
   globalConfig.tokenStorage.accessToken = '';
+}
+
+/**
+ * 设置当前 Refresh Token
+ * 登录成功后调用，使刷新逻辑立即生效
+ * @param token 刷新令牌
+ */
+export function setRefreshToken(token: string): void {
+  globalConfig.tokenStorage.refreshToken = token;
+}
+
+/**
+ * 清除当前 Refresh Token
+ * 登出时调用
+ */
+export function clearRefreshToken(): void {
+  globalConfig.tokenStorage.refreshToken = '';
 }
 
 /**
