@@ -757,8 +757,7 @@ defineExpose({
 }
 
 .input-area {
-  padding: 20px;
-  border-top: 1px solid var(--ia-border);
+  padding: 20px 10px 20px 20px;
   display: flex;
   gap: 12px;
   flex-direction: column;
