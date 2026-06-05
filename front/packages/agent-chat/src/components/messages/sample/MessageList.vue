@@ -42,7 +42,7 @@
               <div class="sml-user-time">{{ formatTime(turn.userMsg.timestamp) }}</div>
             </div>
             <div class="sml-user-avatar">
-              <User :size="14" />
+              {{ userDisplayName }}
             </div>
           </div>
         </div>
@@ -150,7 +150,7 @@
 </template>
 
 <script setup lang="ts">
-import { toRef } from 'vue';
+import { computed, toRef } from 'vue';
 import {
   BrainCircuit, Check, ChevronDown,
   Cpu, FileText, Loader2, Wrench, XCircle,
@@ -162,6 +162,7 @@ import type { AgentGroup } from '@xyxandwxx/api-gateway';
 import AgentAvatar from '../../avatars/AgentAvatar.vue';
 import { renderMarkdown } from '../../../utils/markdown.js';
 import { useMessageList, type Turn } from '../../../composables/useMessageList.js';
+import { useUserStore } from '../../../stores/user.js';
 
 // ==================== 思考中...条目类型 ====================
 
@@ -319,6 +320,14 @@ const getActivityEntries = (turn: Turn): ActivityEntry[] => {
 
   return entries.slice(-props.activityMaxEntries);
 };
+
+// ==================== 用户头像 ====================
+
+const userStore = useUserStore();
+const userDisplayName = computed(() => {
+  const name = userStore.user?.username || '';
+  return name ? name.slice(0, 2) : '';
+});
 
 defineExpose({
   scrollToBottom

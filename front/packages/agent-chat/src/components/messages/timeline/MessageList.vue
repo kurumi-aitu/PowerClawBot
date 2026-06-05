@@ -43,7 +43,7 @@
               <div class="msglist-user-time">{{ formatTime(turn.userMsg.timestamp) }}</div>
             </div>
             <div class="msglist-user-avatar">
-              <User :size="14" />
+              {{ userDisplayName }}
             </div>
           </div>
         </div>
@@ -226,7 +226,7 @@
 <script setup lang="ts">
 import { computed, toRef, h, defineComponent, type PropType } from 'vue';
 import {
-  User, BrainCircuit, Check, ChevronRight,
+  BrainCircuit, Check, ChevronRight,
   Cpu, FileText, Loader2, Wrench, XCircle,
   BookOpen, ArrowRight, AlertCircle, MessageSquare
 } from '@lucide/vue';
@@ -235,6 +235,7 @@ import type { AgentGroup } from '@xyxandwxx/api-gateway';
 import AgentAvatar from '../../avatars/AgentAvatar.vue';
 import { renderMarkdown } from '../../../utils/markdown.js';
 import { useMessageList, type ToolCall, type InternalStep, type Turn } from '../../../composables/useMessageList.js';
+import { useUserStore } from '../../../stores/user.js';
 
 // ==================== 工具状态图标组件 ====================
 
@@ -304,6 +305,14 @@ const {
   isLoading: toRef(props, 'isLoading'),
   entryAgent: toRef(props, 'entryAgent'),
   groups: toRef(props, 'groups'),
+});
+
+// ==================== 用户头像 ====================
+
+const userStore = useUserStore();
+const userDisplayName = computed(() => {
+  const name = userStore.user?.username || '';
+  return name ? name.slice(0, 2) : '';
 });
 
 defineExpose({
