@@ -26,6 +26,8 @@ interface Props {
   groups?: AgentGroup[];
   /** 是否显示上下文窗口能量条 */
   showTokensBar?: boolean;
+  /** 用户是否使用默认头像（true 时显示通用图标，false 时显示用户名前2字符） */
+  isUserDefaultAvatar?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -36,7 +38,8 @@ const props = withDefaults(defineProps<Props>(), {
   placeholder: '',
   defaultQuerys: () => [],
   groups: () => [],
-  showTokensBar: false
+  showTokensBar: false,
+  isUserDefaultAvatar: true
 });
 
 const chatStore = useChatStore();
@@ -153,6 +156,7 @@ defineExpose({
         :theme="theme"
         :activity-max-entries="activityMaxEntries"
         :default-querys="defaultQuerys"
+        :is-user-default-avatar="isUserDefaultAvatar"
         @select-query="handleSelectQuery"
       />
     </div>

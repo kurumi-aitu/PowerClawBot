@@ -42,7 +42,8 @@
               <div class="sml-user-time">{{ formatTime(turn.userMsg.timestamp) }}</div>
             </div>
             <div class="sml-user-avatar">
-              {{ userDisplayName }}
+              <User v-if="props.isUserDefaultAvatar" :size="14" />
+              <template v-else>{{ userDisplayName }}</template>
             </div>
           </div>
         </div>
@@ -154,7 +155,8 @@ import { computed, toRef } from 'vue';
 import {
   BrainCircuit, Check, ChevronDown,
   Cpu, FileText, Loader2, Wrench, XCircle,
-  BookOpen, ArrowRight, AlertCircle, MessageSquare
+  BookOpen, ArrowRight, AlertCircle, MessageSquare,
+  User
 } from '@lucide/vue';
 import { MessageRole } from '@xyxandwxx/api-gateway/enums';
 import type { HistoryMessage } from '@xyxandwxx/api-gateway';
@@ -190,12 +192,15 @@ interface Props {
   activityMaxEntries?: number;
   /** 默认查询列表（消息为空时显示） */
   defaultQuerys?: string[];
+  /** 用户是否使用默认头像（true 时显示通用图标，false 时显示用户名前2字符） */
+  isUserDefaultAvatar?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   theme: 'dark',
   activityMaxEntries: 5,
-  defaultQuerys: () => []
+  defaultQuerys: () => [],
+  isUserDefaultAvatar: true
 });
 
 const emit = defineEmits<{
