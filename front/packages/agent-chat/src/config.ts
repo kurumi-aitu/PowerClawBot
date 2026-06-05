@@ -142,6 +142,7 @@ function createApiInstance(): AxiosInstance {
   instance.interceptors.request.use((config) => {
     const token = globalConfig.tokenStorage.accessToken || localStorage.getItem(globalConfig.tokenStorage.accessTokenKey);
     if (token && config.headers) {
+      // console.log(`[API] 添加 token 到请求头: ${token}`);
       config.headers.Authorization = `Bearer ${token}`;
     }
     return config;

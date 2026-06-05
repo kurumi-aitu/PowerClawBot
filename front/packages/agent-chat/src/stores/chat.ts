@@ -682,6 +682,7 @@ export const useChatStore = defineStore('chat', () => {
 
         try {
             // 调用 handleAuth 进行认证（后端会自动获取或创建会话）
+            // console.log('[Chat] Authenticating with token:', accessToken);
             const result = await transport.request<AuthResult>('messageChannel/handleAuth', [accessToken]);
             if (result.success && result.sessionId) {
                 isAuthenticated = true;
