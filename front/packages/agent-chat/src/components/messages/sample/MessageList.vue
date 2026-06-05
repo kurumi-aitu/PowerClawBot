@@ -347,7 +347,7 @@ const turns = computed(() => {
       if (msg.role === MessageRole.AskAgent) {
         current.steps.push({ type: 'ask', msg });
       } else if (msg.role === MessageRole.Assistant) {
-        if ((msg as any).reasonContent) {
+        if (msg.reasonContent) {
           current.steps.push({ type: 'reason', msg });
         }
         if (msg.toolCalls && msg.toolCalls.length > 0) {
@@ -413,7 +413,7 @@ const getActivityEntries = (turn: Turn): ActivityEntry[] => {
   for (const step of turn.steps) {
     if (step.type === 'ask') {
       entries.push({
-        text: `${(step.msg as any).fromAgent} → 唤起 ${(step.msg as any).toAgent || step.msg.agent}`,
+        text: `${step.msg.fromAgent} → 唤起 ${step.msg.toAgent || step.msg.agent}`,
         timestamp: step.msg.timestamp,
         icon: ArrowRight,
         iconClass: 'sml-icon-blue'

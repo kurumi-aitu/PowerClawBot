@@ -147,20 +147,14 @@ const formatTime = (timestamp: number | string) => {
 // 文件相关的计算属性和方法
 const hasDocuments = computed(() => {
   return props.message.role === MessageRole.User &&
-    (props.message as any).documents &&
-    (props.message as any).documents.length > 0;
+    !!props.message.documents &&
+    props.message.documents.length > 0;
 });
 
 const messageDocuments = computed(() => {
   if (!hasDocuments.value) return [];
-  const docs = (props.message as any).documents || [];
-  return docs.map((doc: any) => {
-    if (typeof doc === 'string') {
-      const fileName = doc.split('/').pop() || doc.split('\\').pop() || doc;
-      return { fileName, localPath: doc, url: '' } as DocumentInfo;
-    }
-    return doc as DocumentInfo;
-  });
+  const docs = props.message.documents || [];
+  return docs.map((doc) => doc);
 });
 
 const getFileName = (doc: DocumentInfo): string => {

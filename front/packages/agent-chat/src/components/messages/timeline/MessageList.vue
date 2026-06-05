@@ -72,9 +72,9 @@
                 <template v-if="step.type === 'ask'">
                   <div class="msglist-step-simple">
                     <Cpu :size="12" class="msglist-icon-dim" />
-                    <span class="msglist-step-mono">{{ (step.msg as any).fromAgent }}</span>
+                    <span class="msglist-step-mono">{{ step.msg.fromAgent }}</span>
                     <ArrowRight :size="10" class="msglist-icon-dim mx-0.5" />
-                    <span class="msglist-step-mono-light">唤起 {{ (step.msg as any).toAgent || step.msg.agent }}</span>
+                    <span class="msglist-step-mono-light">唤起 {{ step.msg.toAgent || step.msg.agent }}</span>
                   </div>
                 </template>
 
@@ -92,7 +92,7 @@
                       </div>
                       <ChevronRight :size="12" class="msglist-chevron" />
                     </summary>
-                    <div class="msglist-tool-detail-body">{{ (step.msg as any).reasonContent }}</div>
+                    <div class="msglist-tool-detail-body">{{ step.msg.reasonContent }}</div>
                   </details>
                 </template>
 
@@ -433,7 +433,7 @@ const turns = computed(() => {
       if (msg.role === MessageRole.AskAgent) {
         current.steps.push({ type: 'ask', msg });
       } else if (msg.role === MessageRole.Assistant) {
-        if ((msg as any).reasonContent) {
+        if (msg.reasonContent) {
           current.steps.push({ type: 'reason', msg });
         }
         if (msg.toolCalls && msg.toolCalls.length > 0) {
@@ -471,7 +471,7 @@ const getMainAgentName = (turn: Turn): string => {
 /** 获取步骤标签文本 */
 const getStepLabel = (step: InternalStep): string => {
   if (step.type === 'ask') {
-    return `${(step.msg as any).fromAgent} → ${(step.msg as any).toAgent || step.msg.agent}`;
+    return `${step.msg.fromAgent} → ${step.msg.toAgent || step.msg.agent}`;
   }
   if (step.type === 'reason') {
     return `${step.msg.agent} 正在思考分析...`;
