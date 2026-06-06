@@ -1,0 +1,535 @@
+<template>
+  <div class="settings-container">
+    <div class="settings-header">
+      <div>
+        <h2>{{ t('settings.title') }}</h2>
+        <p class="subtitle">{{ t('settings.subtitle') }}</p>
+      </div>
+      <el-button @click="loadConfig" :loading="loading">
+        <el-icon><Refresh /></el-icon>
+        {{ t('common.refresh') }}
+      </el-button>
+    </div>
+
+    <el-skeleton :loading="loading" animated :count="3">
+      <template #default>
+        <!-- 上下文压缩策略配置 -->
+        <el-card class="settings-card">
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">{{ t('settings.context_compact_title') }}</span>
+              <span class="card-subtitle">{{ t('settings.context_compact_subtitle') }}</span>
+            </div>
+          </template>
+
+          <el-form :model="compactForm" label-width="200px" class="compact-form">
+            <el-form-item :label="t('settings.compact_enabled')">
+              <el-switch v-model="compactForm.enabled" />
+            </el-form-item>
+
+            <el-form-item :label="t('settings.compact_strategy')">
+              <el-select v-model="compactForm.strategy" style="width: 320px">
+                <el-option :label="t('settings.strategy_summarize')" value="summarize" />
+                <el-option :label="t('settings.strategy_truncate')" value="truncate" />
+                <el-option :label="t('settings.strategy_sliding_window')" value="slidingWindow" />
+              </el-select>
+            </el-form-item>
+
+            <el-form-item :label="t('settings.percentage_threshold')">
+              <el-slider
+                v-model="compactForm.percentageThreshold"
+                :min="0.1"
+                :max="1"
+                :step="0.05"
+                show-input
+                :format-tooltip="(v: number) => `${Math.round(v * 100)}%`"
+                style="width: 320px"
+              />
+              <div class="form-tip">{{ t('settings.percentage_threshold_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item :label="t('settings.target_percentage')">
+              <el-slider
+                v-model="compactForm.targetPercentage"
+                :min="0.1"
+                :max="0.8"
+                :step="0.05"
+                show-input
+                :format-tooltip="(v: number) => `${Math.round(v * 100)}%`"
+                style="width: 320px"
+              />
+              <div class="form-tip">{{ t('settings.target_percentage_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item :label="t('settings.reserve_recent_messages')">
+              <el-slider
+                v-model="compactForm.reserveRecentMessages"
+                :min="2"
+                :max="20"
+                :step="1"
+                show-input
+                style="width: 320px"
+              />
+              <div class="form-tip">{{ t('settings.reserve_recent_messages_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item>
+              <el-button type="primary" @click="saveCompactConfig" :loading="savingCompact">
+                {{ t('common.save') }}
+              </el-button>
+            </el-form-item>
+          </el-form>
+        </el-card>
+
+        <!-- RAG 服务器配置 -->
+        <el-card class="settings-card">
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">{{ t('settings.rag_server_title') }}</span>
+              <span class="card-subtitle">{{ t('settings.rag_server_subtitle') }}</span>
+            </div>
+          </template>
+
+          <el-form :model="ragForm.powerClawRagServer" label-width="200px" class="rag-form">
+            <el-form-item :label="t('settings.rag_server_url')">
+              <el-input
+                v-model="ragForm.powerClawRagServer.ragServerUrl"
+                placeholder="http://localhost:9621"
+                style="width: 400px"
+              />
+              <div class="form-tip">{{ t('settings.rag_server_url_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item :label="t('settings.rag_admin_username')">
+              <el-input
+                v-model="ragForm.powerClawRagServer.adminUsername"
+                placeholder="admin"
+                style="width: 320px"
+              />
+            </el-form-item>
+
+            <el-form-item :label="t('settings.rag_admin_password')">
+              <el-input
+                v-model="ragForm.powerClawRagServer.adminPassword"
+                type="password"
+                show-password
+                placeholder="请输入管理员密码"
+                style="width: 320px"
+              />
+            </el-form-item>
+
+            <el-form-item :label="t('settings.rag_admin_token')">
+              <el-input
+                v-model="ragForm.powerClawRagServer.adminToken"
+                type="password"
+                show-password
+                placeholder="请输入管理员 Token"
+                style="width: 400px"
+              />
+              <div class="form-tip">{{ t('settings.rag_admin_token_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item :label="t('settings.rag_admin_api_key')">
+              <el-input
+                v-model="ragForm.powerClawRagServer.adminApiKey"
+                type="password"
+                show-password
+                placeholder="请输入管理员 API Key"
+                style="width: 400px"
+              />
+              <div class="form-tip">{{ t('settings.rag_admin_api_key_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item>
+              <el-button type="primary" @click="saveRagConfig" :loading="savingRag">
+                {{ t('common.save') }}
+              </el-button>
+            </el-form-item>
+          </el-form>
+        </el-card>
+
+        <!-- 工具调用配置 -->
+        <el-card class="settings-card">
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">{{ t('settings.tool_call_title') }}</span>
+              <span class="card-subtitle">{{ t('settings.tool_call_subtitle') }}</span>
+            </div>
+          </template>
+
+          <el-form :model="toolCallForm" label-width="200px" class="tool-call-form">
+            <el-form-item :label="t('settings.enable_persist_results')">
+              <el-switch v-model="toolCallForm.enablePersistResults" />
+              <div class="form-tip">{{ t('settings.enable_persist_results_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item :label="t('settings.persist_result_size_chars')">
+              <el-input-number
+                v-model="toolCallForm.persistResultSizeChars"
+                :min="100"
+                :max="10000"
+                :step="100"
+                :disabled="!toolCallForm.enablePersistResults"
+              />
+              <div class="form-tip">{{ t('settings.persist_result_size_chars_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item>
+              <el-button type="primary" @click="saveToolCallConfig" :loading="savingToolCall">
+                {{ t('common.save') }}
+              </el-button>
+            </el-form-item>
+          </el-form>
+        </el-card>
+
+        <!-- 聊天设置配置 -->
+        <el-card class="settings-card">
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">{{ t('settings.chat_settings_title') }}</span>
+              <span class="card-subtitle">{{ t('settings.chat_settings_subtitle') }}</span>
+            </div>
+          </template>
+
+          <el-form :model="chatSettingsForm" label-width="200px" class="chat-settings-form">
+            <el-form-item :label="t('settings.show_tool_call_log')">
+              <el-switch v-model="chatSettingsForm.showToolCallLog" />
+              <div class="form-tip">{{ t('settings.show_tool_call_log_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item label="工具调用显示字符限制">
+              <el-input-number
+                v-model="chatSettingsForm.toolCallEventMaxChars"
+                :min="100"
+                :max="5000"
+                :step="100"
+                placeholder="500"
+              />
+              <div class="form-tip">
+                工具调用参数和结果超过此字符数将被截断（默认500字符）
+              </div>
+            </el-form-item>
+
+            <el-form-item label="默认加载消息数量">
+              <el-input-number
+                v-model="chatSettingsForm.defaultMessageLimit"
+                :min="1"
+                :max="200"
+                :step="10"
+                placeholder="50"
+              />
+              <div class="form-tip">
+                聊天界面默认加载的历史消息数量，减少此值可以提升加载速度（默认50条）
+              </div>
+            </el-form-item>
+
+            <el-form-item :label="t('settings.image_strategy')">
+              <el-select v-model="chatSettingsForm.imageStrategy" style="width: 320px">
+                <el-option :label="t('settings.image_strategy_latest_only')" value="latest-only" />
+                <el-option :label="t('settings.image_strategy_all')" value="all" />
+                <el-option :label="t('settings.image_strategy_recent_n')" value="recent-n" />
+              </el-select>
+              <div class="form-tip">{{ t('settings.image_strategy_tip') }}</div>
+            </el-form-item>
+
+            <el-form-item
+              v-if="chatSettingsForm.imageStrategy === 'recent-n'"
+              :label="t('settings.image_recent_count')"
+            >
+              <el-input-number
+                v-model="chatSettingsForm.imageRecentCount"
+                :min="1"
+                :max="20"
+                :step="1"
+                placeholder="3"
+              />
+            </el-form-item>
+
+            <el-form-item>
+              <el-button type="primary" @click="saveChatSettings" :loading="savingChat">
+                {{ t('common.save') }}
+              </el-button>
+            </el-form-item>
+          </el-form>
+        </el-card>
+      </template>
+    </el-skeleton>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { configApi } from '../../api/index.js';
+import type { ContextCompactStrategyConfig, ContextCompactStrategy, ToolCallConfig, ChatSettings, KnowledgeRagConfig } from '@xyxandwxx/api-gateway';
+import { ElMessage } from 'element-plus';
+import { Refresh } from '@element-plus/icons-vue';
+
+const { t } = useI18n();
+
+const loading = ref(false);
+const savingCompact = ref(false);
+const savingToolCall = ref(false);
+const savingChat = ref(false);
+const savingRag = ref(false);
+
+// 上下文压缩策略配置表单
+interface CompactForm {
+  enabled: boolean;
+  percentageThreshold: number;
+  targetPercentage: number;
+  strategy: 'summarize' | 'truncate' | 'slidingWindow';
+  reserveRecentMessages: number;
+}
+
+const compactForm = ref<CompactForm>({
+  enabled: true,
+  percentageThreshold: 0.85,
+  targetPercentage: 0.2,
+  strategy: 'summarize',
+  reserveRecentMessages: 4,
+});
+
+const toolCallForm = ref<ToolCallConfig>({
+  enablePersistResults: false,
+  persistResultSizeChars: 200
+});
+
+const chatSettingsForm = ref<ChatSettings>({
+  showToolCallLog: true,
+  showThinking: true,
+  toolCallEventMaxChars: 500,
+  defaultMessageLimit: 50,
+  imageStrategy: 'latest-only',
+  imageRecentCount: 3,
+  llmTtitle: false
+});
+
+const ragForm = ref<KnowledgeRagConfig>({
+  powerClawRagServer: {
+    ragServerUrl: '',
+    adminApiKey: '',
+    adminUsername: '',
+    adminPassword: '',
+    adminToken: ''
+  }
+});
+
+onMounted(() => {
+  loadConfig();
+});
+
+const loadConfig = async () => {
+  loading.value = true;
+  try {
+    const res = await configApi.get();
+    if (res.success) {
+      // 加载上下文压缩配置
+      if (res.data?.contextCompactStrategyConfig) {
+        const compactConfig = res.data.contextCompactStrategyConfig;
+        compactForm.value = {
+          enabled: compactConfig.enabled ?? true,
+          percentageThreshold: compactConfig.percentageThreshold ?? 0.85,
+          targetPercentage: compactConfig.targetPercentage ?? 0.2,
+          strategy: compactConfig.strategy ?? 'summarize',
+          reserveRecentMessages: compactConfig.reserveRecentMessages ?? 4,
+        };
+      }
+
+      // 加载工具调用配置
+      if (res.data?.toolCallConfig) {
+        const config = res.data.toolCallConfig;
+        toolCallForm.value = {
+          enablePersistResults: config.enablePersistResults ?? false,
+          persistResultSizeChars: config.persistResultSizeChars ?? 200
+        };
+      }
+
+      // 加载聊天设置配置
+      if (res.data?.chatSettings) {
+        const config = res.data.chatSettings;
+        chatSettingsForm.value = {
+          showThinking: config.showThinking ?? true,
+          showToolCallLog: config.showToolCallLog ?? true,
+          toolCallEventMaxChars: config.toolCallEventMaxChars ?? 500,
+          defaultMessageLimit: config.defaultMessageLimit ?? 50,
+          imageStrategy: config.imageStrategy ?? 'latest-only',
+          imageRecentCount: config.imageRecentCount ?? 3,
+          llmTtitle: config.llmTtitle ?? false
+        };
+      }
+
+      // 加载 RAG 服务器配置
+      if (res.data?.knowledgeRagConfig) {
+        const config = res.data.knowledgeRagConfig;
+        ragForm.value = {
+          powerClawRagServer: {
+            ragServerUrl: config.powerClawRagServer?.ragServerUrl ?? '',
+            adminApiKey: config.powerClawRagServer?.adminApiKey ?? '',
+            adminUsername: config.powerClawRagServer?.adminUsername ?? '',
+            adminPassword: config.powerClawRagServer?.adminPassword ?? '',
+            adminToken: config.powerClawRagServer?.adminToken ?? ''
+          }
+        };
+      }
+    }
+  } catch (error) {
+    console.error('Failed to load config:', error);
+    ElMessage.error(t('common.error'));
+  } finally {
+    loading.value = false;
+  }
+};
+
+// 保存上下文压缩配置
+const saveCompactConfig = async () => {
+  savingCompact.value = true;
+  try {
+    const configToSave: ContextCompactStrategyConfig = {
+      enabled: compactForm.value.enabled,
+      strategy: compactForm.value.strategy as ContextCompactStrategy,
+      percentageThreshold: compactForm.value.percentageThreshold,
+      targetPercentage: compactForm.value.targetPercentage,
+      reserveRecentMessages: compactForm.value.reserveRecentMessages,
+    };
+
+    const res = await configApi.update({
+      contextCompactStrategyConfig: configToSave
+    });
+    if (res.success) {
+      ElMessage.success(t('common.save_success'));
+      await loadConfig();
+    } else {
+      ElMessage.error(t('common.save_failed'));
+    }
+  } catch (error) {
+    console.error('Failed to save compact config:', error);
+    ElMessage.error(t('common.error'));
+  } finally {
+    savingCompact.value = false;
+  }
+};
+
+// 保存工具调用配置
+const saveToolCallConfig = async () => {
+  savingToolCall.value = true;
+  try {
+    const res = await configApi.update({
+      toolCallConfig: { ...toolCallForm.value }
+    });
+    if (res.success) {
+      ElMessage.success(t('common.save_success'));
+      await loadConfig();
+    } else {
+      ElMessage.error(t('common.save_failed'));
+    }
+  } catch (error) {
+    console.error('Failed to save tool call config:', error);
+    ElMessage.error(t('common.error'));
+  } finally {
+    savingToolCall.value = false;
+  }
+};
+
+// 保存聊天设置配置
+const saveChatSettings = async () => {
+  savingChat.value = true;
+  try {
+    const res = await configApi.update({
+      chatSettings: { ...chatSettingsForm.value }
+    });
+    if (res.success) {
+      ElMessage.success(t('common.save_success'));
+      await loadConfig();
+    } else {
+      ElMessage.error(t('common.save_failed'));
+    }
+  } catch (error) {
+    console.error('Failed to save chat settings:', error);
+    ElMessage.error(t('common.error'));
+  } finally {
+    savingChat.value = false;
+  }
+};
+
+// 保存 RAG 服务器配置
+const saveRagConfig = async () => {
+  savingRag.value = true;
+  try {
+    const res = await configApi.update({
+      knowledgeRagConfig: { ...ragForm.value }
+    });
+    if (res.success) {
+      ElMessage.success(t('common.save_success'));
+      await loadConfig();
+    } else {
+      ElMessage.error(t('common.save_failed'));
+    }
+  } catch (error) {
+    console.error('Failed to save RAG config:', error);
+    ElMessage.error(t('common.error'));
+  } finally {
+    savingRag.value = false;
+  }
+};
+</script>
+
+<style scoped>
+.settings-container {
+  padding: 24px;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.settings-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 24px;
+}
+
+.settings-header h2 {
+  margin: 0 0 8px 0;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 14px;
+  color: var(--el-text-color-secondary);
+}
+
+.settings-card {
+  margin-bottom: 24px;
+}
+
+.card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.card-subtitle {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.compact-form,
+.tool-call-form,
+.chat-settings-form {
+  padding: 8px 0;
+}
+
+.form-tip {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.4;
+}
+</style>

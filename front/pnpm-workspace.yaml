@@ -1,0 +1,18 @@
+packages:
+  - 'packages/*'
+  - '!packages/desktop/release'
+  - '!packages/desktop/release/**'
+  - '!packages/desktop/release-gateway'
+  - '!packages/desktop/release-gateway/**'
+allowBuilds:
+  '@parcel/watcher': false
+  better-sqlite3: false
+  cpu-features: true
+  esbuild: false
+  protobufjs: false
+  sass-embedded: true
+  sharp: false
+  ssh2: true
+  vue-demi: true
+minimumReleaseAgeExclude:
+  - '@xyxandwxx/api-gateway@1.0.2'

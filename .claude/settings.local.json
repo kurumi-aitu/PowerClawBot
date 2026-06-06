@@ -129,7 +129,26 @@
       "Bash(tasklist)",
       "Bash(echo \"exit:$?\")",
       "Bash(grep -l \"ContextAutoCompact\" packages/memory/dist/*.d.ts)",
-      "Bash(sed:*)"
+      "Bash(sed:*)",
+      "Bash(go build:*)",
+      "Bash(powershell.exe -NoProfile -Command \"Push-Location '.\\\\background'; go build ./common/...; Pop-Location\")",
+      "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File \".\\\\scripts\\\\bg\\\\windows\\\\install.ps1\" build)",
+      "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"& './scripts/bg/windows/install.ps1' build\")",
+      "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File \".\\\\scripts\\\\bg\\\\windows\\\\install.ps1\" install)",
+      "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File \".\\\\scripts\\\\bg\\\\windows\\\\release.ps1\" -Version \"v1.0.0-test\")",
+      "Bash(netstat -ano)",
+      "Bash(findstr :3000)",
+      "Bash(findstr \":3000.*LISTENING\")",
+      "Bash(go run *)",
+      "Bash(go vet *)",
+      "Bash(go get:*)",
+      "Bash(go mod:*)",
+      "Bash(grep:*)",
+      "Bash(python3 -c ':*)",
+      "Bash(wslpath -w \"F:/workspace/nodejs/power-claw-bot/front/packages/vibe-coding/package.json\")",
+      "Bash(xxd \"F:/workspace/nodejs/power-claw-bot/front/packages/vibe-coding/package.json\")",
+      "WebFetch(domain:docs.cnb.build)",
+      "Bash(npm whoami:*)"
     ]
   }
 }

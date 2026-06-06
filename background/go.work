@@ -1,0 +1,20 @@
+go 1.25.0
+
+use (
+	./ai
+	./common
+	./embed
+	./env
+	./execute
+	./gateway
+	./impls
+	./jsonrpc_transport
+	./logger
+	./mcps
+	./memory
+	./node-manager
+	./prompt
+	./python-manager
+	./rag
+	./tasks
+)

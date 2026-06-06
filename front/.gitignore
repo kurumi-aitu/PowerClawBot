@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.vscode/
+test_data/
+.cache/
+__pycache__/
+.venv/
+.worktrees/
+publish/
+logs/
+publish.zip
+publish.7z
+.claude/
+.ssh_env/
+# 技能上传临时目录
+packages/gateway/uploads/
+.tmp/
