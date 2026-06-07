@@ -248,47 +248,80 @@
                 </el-alert>
               </div>
 
-              <!-- 工具搜索 -->
-              <el-input
-                v-model="toolsSearch"
-                :placeholder="t('common.search')"
-                clearable
-                class="tab-search"
-              >
-                <template #prefix>
-                  <el-icon><Search /></el-icon>
-                </template>
-              </el-input>
-
-              <el-skeleton :loading="loadingResources" animated :count="6">
-                <template #default>
-                  <div class="config-grid">
-                    <ConfigCard
-                      v-for="tool in paginatedTools"
+              <!-- 工具搜索输入框（带实时检索下拉框） -->
+              <div class="skill-search-wrapper" ref="toolSearchWrapperRef">
+                <el-input
+                  v-model="toolsSearchQuery"
+                  :placeholder="t('agents.tools_search_placeholder')"
+                  clearable
+                  class="skill-search-input"
+                  @input="handleToolsSearchInput"
+                  @focus="showToolsDropdown = true"
+                  @blur="handleToolsSearchBlur"
+                  @keydown.enter.prevent="handleToolEnterSelect"
+                  @keydown.up.prevent="navigateToolDropdown(-1)"
+                  @keydown.down.prevent="navigateToolDropdown(1)"
+                  @keydown.escape="showToolsDropdown = false"
+                >
+                  <template #prefix>
+                    <el-icon><Search /></el-icon>
+                  </template>
+                </el-input>
+                <!-- 检索下拉框 -->
+                <div v-show="showToolsDropdown && filteredToolOptions.length > 0" class="skill-dropdown">
+                  <div class="skill-dropdown__list">
+                    <div
+                      v-for="(tool, index) in filteredToolOptions"
                       :key="tool.name"
-                      :title="tool.name"
-                      :description="tool.describe"
-                      :icon="Tools"
-                      v-model="toolsMap[tool.name]"
-                      :disabled="editForm.allowAllTools"
-                      @update:model-value="toggleTool(tool.name, $event)"
-                    />
+                      :class="['skill-dropdown__item', { 'skill-dropdown__item--active': index === toolDropdownIndex }]"
+                      @click="handleToolOptionClick(tool)"
+                      @mouseenter="toolDropdownIndex = index"
+                    >
+                      <div class="skill-dropdown__item-info">
+                        <span class="skill-dropdown__item-name">{{ tool.name }}</span>
+                        <span class="skill-dropdown__item-desc">{{ tool.describe }}</span>
+                      </div>
+                      <el-tag
+                        :type="isToolConfigured(tool.name) ? 'success' : 'info'"
+                        size="small"
+                      >
+                        {{ isToolConfigured(tool.name) ? t('agents.tool_configured') : t('agents.tool_not_configured') }}
+                      </el-tag>
+                    </div>
                   </div>
-                  <div v-if="paginatedTools.length === 0" class="empty-tab">
-                    {{ t('common.no_data') }}
-                  </div>
-                  <!-- 分页 -->
-                  <div v-if="toolsTotalPages > 1" class="tab-pagination">
-                    <el-pagination
-                      v-model:current-page="toolsPage"
-                      :page-size="editPanelPageSize"
-                      :total="filteredTools.length"
-                      layout="prev, pager, next"
+                </div>
+              </div>
+
+              <!-- 已配置的工具列表 -->
+              <div class="configured-skills-section">
+                <h4 class="section-label">{{ t('agents.configured_tools') }} ({{ editForm.tools.length }})</h4>
+                <div v-if="editForm.tools.length > 0" class="configured-skills-list">
+                  <div
+                    v-for="toolName in editForm.tools"
+                    :key="toolName"
+                    class="configured-skill-item"
+                  >
+                    <div class="configured-skill-info">
+                      <el-icon class="configured-skill-icon"><Tools /></el-icon>
+                      <span class="configured-skill-name">{{ toolName }}</span>
+                      <span class="configured-skill-desc">{{ getToolDescription(toolName) }}</span>
+                    </div>
+                    <el-button
+                      type="danger"
                       size="small"
-                    />
+                      link
+                      @click="removeTool(toolName)"
+                      :disabled="editForm.allowAllTools"
+                    >
+                      <el-icon><Delete /></el-icon>
+                      {{ t('common.remove') }}
+                    </el-button>
                   </div>
-                </template>
-              </el-skeleton>
+                </div>
+                <div v-else class="empty-tab">
+                  {{ t('agents.no_tools_configured') }}
+                </div>
+              </div>
             </div>
           </el-tab-pane>
 
@@ -566,6 +599,12 @@ const showSkillsDropdown = ref(false);
 const skillDropdownIndex = ref(0);
 const skillSearchWrapperRef = ref<HTMLElement>();
 
+// 工具搜索下拉框状态
+const toolsSearchQuery = ref('');
+const showToolsDropdown = ref(false);
+const toolDropdownIndex = ref(0);
+const toolSearchWrapperRef = ref<HTMLElement>();
+
 // 分页
 const skillsPage = ref(1);
 const toolsPage = ref(1);
@@ -585,6 +624,9 @@ onMounted(async () => {
   document.addEventListener('click', (e) => {
     if (skillSearchWrapperRef.value && !skillSearchWrapperRef.value.contains(e.target as Node)) {
       showSkillsDropdown.value = false;
+    }
+    if (toolSearchWrapperRef.value && !toolSearchWrapperRef.value.contains(e.target as Node)) {
+      showToolsDropdown.value = false;
     }
   });
 });
@@ -668,6 +710,9 @@ const openEditPanel = async (agent: IAgent) => {
   skillsSearchQuery.value = '';
   showSkillsDropdown.value = false;
   skillDropdownIndex.value = 0;
+  toolsSearchQuery.value = '';
+  showToolsDropdown.value = false;
+  toolDropdownIndex.value = 0;
   skillsPage.value = 1;
   toolsPage.value = 1;
   modelsPage.value = 1;
@@ -797,6 +842,86 @@ const removeSkill = (skillName: string) => {
   const index = editForm.skills.indexOf(skillName);
   if (index > -1) {
     editForm.skills.splice(index, 1);
+  }
+};
+
+// ===== 工具搜索下拉框方法 =====
+
+// 过滤后的工具选项（根据搜索查询）
+const filteredToolOptions = computed(() => {
+  const query = toolsSearchQuery.value.toLowerCase().trim();
+  if (!query) {
+    // 无搜索时显示所有工具
+    return availableTools.value;
+  }
+  // 模糊匹配名称和描述
+  return availableTools.value.filter(tool => {
+    const nameMatch = tool.name.toLowerCase().includes(query);
+    const descMatch = tool.describe?.toLowerCase().includes(query);
+    return nameMatch || descMatch;
+  });
+});
+
+// 检查工具是否已配置
+const isToolConfigured = (toolName: string) => {
+  return editForm.tools.includes(toolName);
+};
+
+// 获取工具描述
+const getToolDescription = (toolName: string) => {
+  const tool = availableTools.value.find(t => t.name === toolName);
+  return tool?.describe || '';
+};
+
+// 搜索输入处理
+const handleToolsSearchInput = () => {
+  showToolsDropdown.value = true;
+  toolDropdownIndex.value = 0;
+};
+
+// 失去焦点时隐藏下拉框（延迟处理，避免点击选项时无法触发）
+const handleToolsSearchBlur = () => {
+  setTimeout(() => {
+    showToolsDropdown.value = false;
+  }, 200);
+};
+
+// 键盘导航下拉框
+const navigateToolDropdown = (direction: number) => {
+  const options = filteredToolOptions.value;
+  if (options.length === 0) return;
+
+  toolDropdownIndex.value = (toolDropdownIndex.value + direction + options.length) % options.length;
+};
+
+// 回车选中工具
+const handleToolEnterSelect = () => {
+  const options = filteredToolOptions.value;
+  if (options.length === 0) return;
+
+  const selectedTool = options[toolDropdownIndex.value];
+  if (selectedTool && !isToolConfigured(selectedTool.name)) {
+    // 添加到配置列表
+    editForm.tools.push(selectedTool.name);
+    toolsSearchQuery.value = '';
+    showToolsDropdown.value = false;
+  }
+};
+
+// 点击下拉选项
+const handleToolOptionClick = (tool: ITools) => {
+  if (!isToolConfigured(tool.name)) {
+    editForm.tools.push(tool.name);
+    toolsSearchQuery.value = '';
+    showToolsDropdown.value = false;
+  }
+};
+
+// 移除已配置的工具
+const removeTool = (toolName: string) => {
+  const index = editForm.tools.indexOf(toolName);
+  if (index > -1) {
+    editForm.tools.splice(index, 1);
   }
 };
 
