@@ -29,7 +29,9 @@ setNotifyHandler({
   info: (msg) => ElMessage.info(msg)
 })
 
-// 初始化 agent-chat 配置
+// 初始化 agent-chat 配置（对接主 gateway，端口 3000）
+// 开发环境：通过 vite proxy 转发 /gateway/api -> localhost:3000/api, /ws -> localhost:3000
+// 生产环境：同域访问
 const localUrl = new URL(window.location.href)
 initAgentChatConfig({
   tokenStorage: {
@@ -40,15 +42,15 @@ initAgentChatConfig({
     userInfoKey: 'power_claw_user_info'
   },
   api: {
-    baseUrl: import.meta.env.VITE_API_BASE_URL
+    baseUrl: import.meta.env.VITE_GATEWAY_API_URL
       || (import.meta.env.DEV
-        ? `${localUrl.protocol}//${localUrl.hostname}:3001/api`
+        ? `${localUrl.protocol}//${localUrl.hostname}:${localUrl.port}/gateway/api`
         : `${localUrl.origin}/api`)
   },
   websocket: {
     host: import.meta.env.VITE_WS_HOST || localUrl.hostname,
     port: import.meta.env.DEV
-      ? parseInt(import.meta.env.VITE_WS_PORT || '3001')
+      ? parseInt(import.meta.env.VITE_WS_PORT || localUrl.port)
       : parseInt(localUrl.port || (localUrl.protocol === 'https:' ? '443' : '80')),
     path: import.meta.env.VITE_WS_PATH || '/ws',
     reconnectDelay: 5000

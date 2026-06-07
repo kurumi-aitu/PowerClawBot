@@ -1,31 +1,42 @@
 <script setup lang="ts">
-import type { Snapshot } from '../stores/snapshot'
+import { ref } from 'vue'
+import type { Snapshot, CommitHistory } from '../api/codingAgent'
 
 defineProps<{
   isOpen: boolean
   snapshots: Snapshot[]
-  loading: boolean
+  commitHistory: CommitHistory[]
+  isLoadingSnapshots: boolean
+  isLoadingHistory: boolean
+  formatTime: (iso: string) => string
 }>()
 
 const emit = defineEmits<{
   close: []
-  restore: [name: string]
-  delete: [name: string]
+  refresh: []
+  deleteSnapshot: [name: string]
+  commit: [message: string]
 }>()
 
-// 格式化时间
-const formatTime = (dateStr: string) => {
-  try {
-    const date = new Date(dateStr)
-    return date.toLocaleString('zh-CN', {
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
-  } catch {
-    return dateStr
-  }
+// 当前 Tab
+const activeTab = ref<'snapshots' | 'history'>('snapshots')
+
+// 提交对话框状态
+const isCommitDialogOpen = ref(false)
+const commitMessage = ref('')
+
+// 打开提交对话框
+const handleOpenCommit = () => {
+  commitMessage.value = ''
+  isCommitDialogOpen.value = true
+}
+
+// 提交
+const handleCommit = () => {
+  if (!commitMessage.value.trim()) return
+  emit('commit', commitMessage.value.trim())
+  isCommitDialogOpen.value = false
+  commitMessage.value = ''
 }
 </script>
 
@@ -46,85 +57,187 @@ const formatTime = (dateStr: string) => {
       <div class="history-drawer__header">
         <div class="history-drawer__header-left">
           <el-icon><Clock /></el-icon>
-          <h3>快照列表</h3>
+          <h3>版本管理</h3>
         </div>
-        <el-button text @click="emit('close')">
-          <el-icon><Close /></el-icon>
-        </el-button>
+        <div class="history-drawer__header-right">
+          <el-button text size="small" @click="emit('refresh')" title="刷新">
+            <el-icon><Refresh /></el-icon>
+          </el-button>
+          <el-button text @click="emit('close')">
+            <el-icon><Close /></el-icon>
+          </el-button>
+        </div>
       </div>
 
-      <!-- 加载状态 -->
-      <div v-if="loading" class="history-drawer__loading">
-        <el-icon class="is-loading"><Loading /></el-icon>
-        <span>加载中...</span>
-      </div>
+      <!-- Tab 切换 -->
+      <el-tabs v-model="activeTab" class="history-drawer__tabs">
+        <!-- 快照 Tab -->
+        <el-tab-pane label="快照" name="snapshots">
+          <template #label>
+            <span class="history-drawer__tab-label">
+              <el-icon><FolderChecked /></el-icon> 快照
+            </span>
+          </template>
 
-      <!-- 空状态 -->
-      <div v-else-if="snapshots.length === 0" class="history-drawer__empty">
-        <el-icon :size="32"><FolderOpened /></el-icon>
-        <p>暂无快照</p>
-        <p class="history-drawer__empty-hint">点击"保存快照"创建第一个版本</p>
-      </div>
+          <div class="history-drawer__body custom-scrollbar">
+            <!-- 加载中 -->
+            <div v-if="isLoadingSnapshots" class="history-drawer__loading">
+              <el-icon class="is-loading"><Loading /></el-icon>
+              <span>加载中...</span>
+            </div>
 
-      <!-- Timeline 列表 -->
-      <div v-else class="history-drawer__body custom-scrollbar">
-        <div class="history-drawer__timeline">
-          <div
-            v-for="item in snapshots"
-            :key="item.name"
-            class="history-drawer__item"
-          >
-            <!-- Timeline 圆点 -->
-            <div class="history-drawer__dot" />
+            <!-- 空状态 -->
+            <div v-else-if="snapshots.length === 0" class="history-drawer__empty">
+              <el-icon :size="32"><FolderChecked /></el-icon>
+              <p>暂无快照</p>
+            </div>
 
-            <!-- 版本卡片 -->
-            <div class="history-drawer__card">
-              <div class="history-drawer__card-header">
-                <span class="history-drawer__card-name">
-                  {{ item.name }}
-                </span>
-              </div>
+            <!-- 快照列表 -->
+            <div v-else class="history-drawer__timeline">
+              <div
+                v-for="item in snapshots"
+                :key="item.name"
+                class="history-drawer__item"
+              >
+                <div class="history-drawer__dot" />
 
-              <p class="history-drawer__card-desc">
-                {{ item.message || '没有提供版本描述' }}
-              </p>
+                <div class="history-drawer__card">
+                  <div class="history-drawer__card-header">
+                    <span class="history-drawer__card-name">
+                      {{ item.name }}
+                    </span>
+                    <el-button
+                      type="danger"
+                      text
+                      size="small"
+                      @click="emit('deleteSnapshot', item.name)"
+                      title="删除快照"
+                    >
+                      <el-icon><Delete /></el-icon>
+                    </el-button>
+                  </div>
 
-              <div class="history-drawer__card-meta">
-                <span>
-                  <el-icon :size="10"><Clock /></el-icon>
-                  {{ formatTime(item.createdAt) }}
-                </span>
-                <span>
-                  <el-icon :size="10"><Link /></el-icon>
-                  {{ item.commitHash }}
-                </span>
-              </div>
+                  <p class="history-drawer__card-desc">
+                    {{ item.message || '没有提供描述' }}
+                  </p>
 
-              <!-- 操作按钮 -->
-              <div class="history-drawer__card-actions">
-                <el-button
-                  type="primary"
-                  text
-                  size="small"
-                  @click="emit('restore', item.name)"
-                >
-                  切换此快照
-                </el-button>
-                <el-button
-                  type="danger"
-                  text
-                  size="small"
-                  @click="emit('delete', item.name)"
-                >
-                  删除
-                </el-button>
+                  <div class="history-drawer__card-meta">
+                    <span>
+                      <el-icon :size="10"><Clock /></el-icon>
+                      {{ formatTime(item.createdAt) }}
+                    </span>
+                    <span>
+                      <el-icon :size="10"><Link /></el-icon>
+                      {{ item.commitHash }}
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
+        </el-tab-pane>
+
+        <!-- 提交历史 Tab -->
+        <el-tab-pane label="提交历史" name="history">
+          <template #label>
+            <span class="history-drawer__tab-label">
+              <el-icon><Clock /></el-icon> 提交历史
+            </span>
+          </template>
+
+          <!-- 提交按钮 -->
+          <div class="history-drawer__commit-bar">
+            <el-button
+              type="primary"
+              size="small"
+              @click="handleOpenCommit"
+              style="width: 100%"
+            >
+              <el-icon><Upload /></el-icon>
+              <span>提交并推送</span>
+            </el-button>
+          </div>
+
+          <div class="history-drawer__body custom-scrollbar">
+            <!-- 加载中 -->
+            <div v-if="isLoadingHistory" class="history-drawer__loading">
+              <el-icon class="is-loading"><Loading /></el-icon>
+              <span>加载中...</span>
+            </div>
+
+            <!-- 空状态 -->
+            <div v-else-if="commitHistory.length === 0" class="history-drawer__empty">
+              <el-icon :size="32"><Clock /></el-icon>
+              <p>暂无提交记录</p>
+            </div>
+
+            <!-- 历史列表 -->
+            <div v-else class="history-drawer__timeline">
+              <div
+                v-for="item in commitHistory"
+                :key="item.hash"
+                class="history-drawer__item"
+              >
+                <div class="history-drawer__dot" />
+
+                <div class="history-drawer__card">
+                  <div class="history-drawer__card-header">
+                    <span class="history-drawer__card-name history-drawer__card-name--mono">
+                      {{ item.hash }}
+                    </span>
+                  </div>
+
+                  <p class="history-drawer__card-desc">
+                    {{ item.message }}
+                  </p>
+
+                  <div class="history-drawer__card-meta">
+                    <span>
+                      <el-icon :size="10"><User /></el-icon>
+                      {{ item.author }}
+                    </span>
+                    <span>
+                      <el-icon :size="10"><Clock /></el-icon>
+                      {{ formatTime(item.createdAt) }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </el-tab-pane>
+      </el-tabs>
     </div>
   </Transition>
+
+  <!-- 提交对话框 -->
+  <el-dialog
+    v-model="isCommitDialogOpen"
+    title="提交并推送"
+    width="400px"
+    :close-on-click-modal="false"
+  >
+    <el-form @submit.prevent="handleCommit" label-position="top">
+      <el-form-item label="提交说明" required>
+        <el-input
+          v-model="commitMessage"
+          placeholder="feat: 新增用户登录功能"
+          autofocus
+          @keydown.enter="handleCommit"
+        />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="isCommitDialogOpen = false">取消</el-button>
+      <el-button
+        type="primary"
+        :disabled="!commitMessage.trim()"
+        @click="handleCommit"
+      >
+        提交并推送
+      </el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <style scoped>
@@ -141,7 +254,7 @@ const formatTime = (dateStr: string) => {
   position: absolute;
   top: 0;
   right: 0;
-  width: 320px;
+  width: 360px;
   height: 100%;
   background-color: #161B22;
   border-left: 1px solid #30363d;
@@ -156,7 +269,7 @@ const formatTime = (dateStr: string) => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px;
+  padding: 12px 16px;
   border-bottom: 1px solid #30363d;
   flex-shrink: 0;
 }
@@ -175,37 +288,64 @@ const formatTime = (dateStr: string) => {
   margin: 0;
 }
 
-/* 加载状态 */
-.history-drawer__loading {
+.history-drawer__header-right {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+/* Tabs */
+.history-drawer__tabs {
   flex: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: #8b949e;
-  font-size: 14px;
+  overflow: hidden;
 }
 
-/* 空状态 */
-.history-drawer__empty {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: #8b949e;
-}
-
-.history-drawer__empty p {
+.history-drawer__tabs :deep(.el-tabs__header) {
   margin: 0;
-  font-size: 14px;
+  padding: 0 16px;
+  background-color: #161B22;
 }
 
-.history-drawer__empty-hint {
-  font-size: 12px !important;
-  color: #6b7280;
+.history-drawer__tabs :deep(.el-tabs__nav-wrap::after) {
+  background-color: #30363d;
+}
+
+.history-drawer__tabs :deep(.el-tabs__item) {
+  color: #8b949e;
+}
+
+.history-drawer__tabs :deep(.el-tabs__item.is-active) {
+  color: #e6edf3;
+}
+
+.history-drawer__tabs :deep(.el-tabs__active-bar) {
+  background-color: #3b82f6;
+}
+
+.history-drawer__tabs :deep(.el-tabs__content) {
+  flex: 1;
+  overflow: hidden;
+}
+
+.history-drawer__tabs :deep(.el-tab-pane) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.history-drawer__tab-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 提交按钮栏 */
+.history-drawer__commit-bar {
+  padding: 12px 16px;
+  border-bottom: 1px solid #30363d;
+  flex-shrink: 0;
 }
 
 /* 列表区域 */
@@ -215,6 +355,34 @@ const formatTime = (dateStr: string) => {
   padding: 16px;
 }
 
+/* 加载状态 */
+.history-drawer__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 0;
+  color: #8b949e;
+  font-size: 13px;
+}
+
+/* 空状态 */
+.history-drawer__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 48px 0;
+  color: #4B5563;
+}
+
+.history-drawer__empty p {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* Timeline */
 .history-drawer__timeline {
   position: relative;
   border-left: 2px solid #374151;
@@ -222,7 +390,7 @@ const formatTime = (dateStr: string) => {
   padding-left: 24px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
   padding-bottom: 16px;
 }
 
@@ -240,7 +408,7 @@ const formatTime = (dateStr: string) => {
   height: 16px;
   border-radius: 50%;
   border: 4px solid #161B22;
-  background-color: #3b82f6;
+  background-color: #4B5563;
 }
 
 /* 版本卡片 */
@@ -249,7 +417,7 @@ const formatTime = (dateStr: string) => {
   border-radius: 8px;
   border: 1px solid #30363d;
   background-color: #0d1117;
-  transition: all 0.2s;
+  transition: border-color 0.2s;
 }
 
 .history-drawer__item:hover .history-drawer__card {
@@ -266,18 +434,25 @@ const formatTime = (dateStr: string) => {
 .history-drawer__card-name {
   font-size: 14px;
   font-weight: 500;
+  color: #c9d1d9;
+}
+
+.history-drawer__card-name--mono {
+  font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
+  font-size: 12px;
   color: #60a5fa;
 }
 
 .history-drawer__card-desc {
   font-size: 12px;
-  color: #6b7280;
+  color: #8b949e;
   margin-bottom: 8px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   line-height: 1.5;
+  margin-top: 0;
 }
 
 .history-drawer__card-meta {
@@ -292,14 +467,6 @@ const formatTime = (dateStr: string) => {
   display: flex;
   align-items: center;
   gap: 4px;
-}
-
-.history-drawer__card-actions {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid #30363d;
-  display: flex;
-  gap: 8px;
 }
 
 /* 过渡动画 */

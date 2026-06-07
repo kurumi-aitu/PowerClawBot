@@ -22,9 +22,12 @@ src/
 ├── style.css                        # 全局样式（滚动条等）
 ├── views/
 │   ├── LoginPage.vue                # 登录页面
-│   └── MainLayout.vue               # 主布局（聊天面板）
+│   └── MainLayout.vue               # 主布局（左右两栏）
 └── components/
-    └── ChatPanel.vue                # 聊天面板（包装 TimelineChatLayout）
+    ├── ChatPanel.vue                # 左侧聊天面板（包装 TimelineChatLayout）
+    ├── WorkspacePanel.vue           # 右侧工作区（预览 + 工具栏）
+    ├── HistoryDrawer.vue            # 版本历史抽屉
+    └── SaveSnapshotModal.vue        # 保存快照弹窗
 ```
 
 ## 核心功能
@@ -33,6 +36,8 @@ src/
 |------|------|
 | **用户登录** | 调用 `useUserStore().login()` 进行认证，token 失效自动回到登录页 |
 | **AI 对话** | 通过 `TimelineChatLayout` 组件实现，支持流式输出、工具调用可视化、思考过程展示 |
+| **实时预览** | iframe 嵌入预览 URL，支持桌面/移动端视图切换 |
+| **版本快照** | 保存/恢复版本快照，Timeline 样式的历史记录 |
 | **WebSocket 通信** | 复用 agent-chat 的 WebSocketTransport，支持自动重连 |
 
 ## 状态管理
@@ -46,10 +51,13 @@ src/
 
 | 变量 | 说明 | 默认值 |
 |------|------|--------|
-| `VITE_API_BASE_URL` | REST API 基础 URL | `http://localhost:3000/api` |
-| `VITE_WS_HOST` | WebSocket 主机 | `localhost` |
-| `VITE_WS_PORT` | WebSocket 端口 | `3000` |
+| `VITE_API_BASE_URL` | Coding Agent API 基础 URL（coding_agent_gateway:3001） | `http://localhost:3001/api` |
+| `VITE_GATEWAY_API_URL` | 主 Gateway API 基础 URL（agent-chat 对接，:3000） | `/gateway/api` |
+| `VITE_WS_HOST` | WebSocket 主机 | 当前页面 hostname |
+| `VITE_WS_PORT` | WebSocket 端口 | 当前页面端口 |
 | `VITE_WS_PATH` | WebSocket 路径 | `/ws` |
+| `VITE_PREVIEW_URL` | 预览页面 URL | 空（需配置） |
+| `VITE_WORKSPACE_PATH` | 工作目录路径（快照/历史功能依赖） | 空（需配置） |
 
 ## 开发命令
 
