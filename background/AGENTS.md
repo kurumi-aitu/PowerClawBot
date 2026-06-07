@@ -8,23 +8,31 @@
 
 ```
 background/
-├── gateway/         # HTTP 网关入口（gin 框架）
-├── common/          # 公共模块（接口定义、消息类型、配置结构体）
-├── ai/              # AI 模型调用、智能体/技能/工具管理
-├── execute/         # 消息执行引擎（消息中间件、运行器、消息总线）
-├── prompt/          # 提示词工作流管理
-├── memory/          # 记忆系统（上下文自动压缩）
-├── rag/             # RAG 知识检索模块
-├── embed/           # 文本嵌入向量模块
-├── mcps/            # MCP 工具协议客户端
-├── tasks/           # 定时任务调度
-├── env/             # 环境变量管理（Node.js/Python 进程）
-├── logger/          # 日志实现
-├── impls/           # 接口实现（配置等）
-├── jsonrpc_transport/ # JSON-RPC WebSocket 传输层
-├── node-manager/    # Node.js 进程管理
-├── python-manager/  # Python 进程管理（uv 包管理器）
-└── go.work          # Go workspace 配置
+├── gateway/              # HTTP 网关入口（gin 框架）
+├── common/               # 公共模块（接口定义、消息类型、配置结构体）
+├── ai/                   # AI 模型调用、智能体/技能/工具管理
+│   ├── inner_tools/      #   内置工具库
+│   │   └── files/        #     文件操作工具（read/write/grep/glob/editor）
+│   └── messages/openai/  #   OpenAI 消息处理
+├── execute/              # 消息执行引擎（消息中间件、运行器、消息总线）
+├── prompt/               # 提示词工作流管理
+│   ├── workflow/          #   工作流上下文
+│   └── prompt_utils/     #   工具函数
+├── memory/               # 记忆系统（上下文自动压缩）
+│   └── utils/            #   文件/Token/向量工具
+├── rag/                  # RAG 知识检索模块
+├── embed/                # 文本嵌入向量模块
+├── mcps/                 # MCP 工具协议客户端
+│   └── clients/          #   多种传输方式客户端
+├── tasks/                # 定时任务调度
+├── env/                  # 环境变量管理（Node.js/Python 进程）
+├── logger/               # 日志实现
+├── impls/                # 接口实现（配置等）
+├── jsonrpc_transport/    # JSON-RPC WebSocket 传输层
+├── node-manager/         # Node.js 进程管理
+├── python-manager/       # Python 进程管理（uv 包管理器）
+├── docs/                 # 文档（API、迁移指南、PRD 等）
+└── go.work               # Go workspace 配置
 ```
 
 ---
@@ -33,10 +41,10 @@ background/
 
 入口文件：`gateway/main.go`
 
-1. **注册服务** (`registerServices()`) — 按依赖顺序将所有接口实现注入 ore 容器
-2. **初始化模块** (`initializeModules()`) — 加载工具、智能体、技能、用户、知识库等资源
-3. **创建网关服务器** — 初始化 Gin 引擎、WebSocket、中间件、静态文件服务
-4. **注册路由** — API 路由挂载到 `/api` 前缀
+1. **注册服务** (`inject.go` — `registerServices()`) — 按依赖顺序将所有接口实现注入 ore 容器
+2. **初始化模块** (`initializer.go` — `initializeModules()`) — 加载工具、智能体、技能、用户、知识库等资源
+3. **创建网关服务器** (`server.go`) — 初始化 Gin 引擎、WebSocket、中间件、静态文件服务
+4. **注册路由** (`routes/index.go`) — API 路由挂载到 `/api` 前缀
 5. **启动服务器** — 监听 HTTP/WebSocket 请求
 6. **优雅关闭** — 监听 SIGINT/SIGTERM 信号
 
@@ -75,6 +83,8 @@ impls (IPowerClawConfig)
 | `auth.go` | `IJwtPayload`, `ITokenResponse` | JWT 认证类型别名 |
 | `command.go` | `IHandleCommandMessage` | 命令消息处理 |
 | `database.go` | `IDataBase` | 数据库 CRUD 接口 |
+| `database_option.go` | — | 数据库配置选项 |
+| `data_types.go` | — | 数据类型定义 |
 | `ilogger.go` | `ILogger` | 日志接口（Debug/Info/Warn/Error） |
 | `input_scheme.go` | — | 工具输入参数 Schema 定义 |
 | `knowledge.go` | `IKnowledgeManager` | 知识库查询和组管理 |
@@ -93,7 +103,6 @@ impls (IPowerClawConfig)
 | `tools.go` | `IToolsManager`, `IToolsLibrary`, `IMcpToolsLibrary` | 工具管理和 MCP 工具库 |
 | `user.go` | `IUserManager` | 用户 CRUD、密码验证 |
 | `workflow_prompt_context.go` | `IAgentBuildMessageContext`, `IUserWorkflowSessionContext`, `IWorkflowPromptContextManager` | 工作流上下文管理 |
-| `database_option.go` | — | 数据库配置选项 |
 
 #### serverIds/index.go — 服务获取
 
@@ -112,11 +121,11 @@ func GetAgentManager() interfaces.IAgentManager {
 
 | 目录 | 用途 |
 |------|------|
-| `config/` | 配置结构体（模型信息、RAG 配置、Token 统计、工具调用配置等） |
-| `messages/` | 消息类型定义（智能体、用户、工具、技能、工作流消息等） |
+| `config/` | 配置结构体（模型信息、RAG 配置、Token 统计、工具调用配置、聊天设置、文件访问、上下文压缩策略等） |
+| `messages/` | 消息类型定义（智能体、用户、工具、技能、工作流、认证、内存、页面路由等） |
 | `enums/` | 枚举类型（ChannelMessageType、WorkflowState 等） |
 | `exceptions/` | 自定义异常 |
-| `datastructs/tables/` | 数据库表结构体和查询构建器 |
+| `datastructs/tables/` | 数据库表结构体（Entity、User、Linq 查询构建器） |
 | `databaseid/` | 数据库配置 |
 | `mate/` | 知识库元数据 |
 | `utils/` | 工具函数（智能体、消息、字符串、sleep） |
@@ -208,6 +217,8 @@ func GetAgentManager() interfaces.IAgentManager {
 | `skill_manager.go` | 技能管理器 |
 | `tools_manager.go` | 工具管理器（内置工具 + MCP 工具） |
 | `abort_error.go` | 流式回复中止错误 |
+| `datastructs/` | AI 数据结构定义 |
+| `utils/` | AI 工具函数 |
 
 #### inner_tools/ — 内置工具库
 
@@ -221,6 +232,16 @@ func GetAgentManager() interfaces.IAgentManager {
 | `tool_utils.go` | — | 工具调用上下文工具 |
 | `datastructs.go` | — | 工具数据结构 |
 
+#### inner_tools/files/ — 文件操作工具
+
+| 文件 | 用途 |
+|------|------|
+| `file_read.go` | 文件读取 |
+| `file_write.go` | 文件写入 |
+| `file_editor.go` | 文件编辑（精确替换） |
+| `file_glob.go` | 文件模式匹配（Glob） |
+| `file_grep.go` | 文件内容搜索（Grep） |
+
 #### messages/openai/ — OpenAI 消息处理
 
 `handle_message.go` — 处理 OpenAI API 响应消息。
@@ -231,15 +252,15 @@ func GetAgentManager() interfaces.IAgentManager {
 
 消息执行引擎，负责会话管理和消息处理。
 
-| 文件 | 接口 | 用途 |
-|------|------|------|
-| `register.go` | — | 注册 IMessageOrientedMiddleware、IMessageRunner、IMessageBusManager |
-| `message_runner.go` | `IMessageRunner` | 消息运行器（启动/停止会话、运行消息） |
-| `message_middleware.go` | `IMessageOrientedMiddleware` | 消息中间件（通道注册、事件发送） |
-| `session_runtime.go` | `ISessionRuntime` | 会话运行时（运行智能体、会话服务） |
-| `issue_message_bus.go` | `IMessageBusManager` | 问题看板消息总线 |
-| `runner.go` | — | 消息执行核心逻辑 |
-| `utils.go` | — | 执行工具函数 |
+| 文件 | 用途 |
+|------|------|
+| `register.go` | 注册 IMessageOrientedMiddleware、IMessageRunner、IMessageBusManager |
+| `message_runner.go` | 消息运行器（启动/停止会话、运行消息） |
+| `message_middleware.go` | 消息中间件（通道注册、事件发送） |
+| `session_runtime.go` | 会话运行时（运行智能体、会话服务） |
+| `issue_message_bus.go` | 问题看板消息总线 |
+| `runner.go` | 消息执行核心逻辑 |
+| `utils.go` | 执行工具函数 |
 
 ---
 
@@ -288,6 +309,7 @@ func GetAgentManager() interfaces.IAgentManager {
 | `register.go` | 注册 ITextEmbedding |
 | `text_embedding.go` | 文本嵌入实现 |
 | `chunk_splice.go` | 文本分块处理 |
+| `python/` | Python 嵌入服务（sentence-transformers） |
 
 ---
 
@@ -407,7 +429,7 @@ Model Context Protocol 客户端，支持多种传输方式。
 
 ### 工具系统
 
-- **内置工具**: 文件操作、环境管理、定时任务、技能管理、静态页面管理
+- **内置工具**: 文件操作（read/write/grep/glob/editor）、环境管理、定时任务、技能管理、静态页面管理
 - **MCP 工具**: 通过 MCP 协议接入外部工具（支持 STDIO/HTTP/SSE/WebSocket/Streamable HTTP）
 - **工具库类型**: System（系统内置）、Mcp（MCP 协议）
 
