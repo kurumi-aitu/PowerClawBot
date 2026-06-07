@@ -3,7 +3,7 @@ import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   DArrowLeft, DArrowRight,
-  Monitor as MonitorIcon, Iphone, FolderChecked, Clock, Link, FullScreen, WarningFilled
+  Monitor as MonitorIcon, Iphone, FolderChecked, Clock, Link, FullScreen, WarningFilled, SwitchButton
 } from '@element-plus/icons-vue'
 import { useChatStore, useUserStore } from '@xyxandwxx/agent-chat'
 import {
@@ -165,6 +165,14 @@ const handleOpenInNewWindow = () => {
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
+// 用户下拉菜单命令
+const handleUserCommand = (command: string) => {
+  if (command === 'logout') {
+    userStore.logout()
+    chatStore.disconnect()
+  }
+}
+
 // 就绪后自动加载快照
 watch(isReady, (ready) => {
   if (ready) {
@@ -264,6 +272,29 @@ watch(isReady, (ready) => {
         >
           <el-icon><FullScreen /></el-icon>
         </el-button>
+
+        <el-divider direction="vertical" />
+
+        <!-- 用户头像下拉 -->
+        <el-dropdown trigger="hover" @command="handleUserCommand">
+          <div class="workspace__avatar">
+            {{ userStore.user?.username?.slice(0, 2)?.toUpperCase() || 'U' }}
+          </div>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item disabled>
+                <span class="workspace__user-info">
+                  {{ userStore.user?.username }}
+                  <el-tag size="small" type="info">{{ userStore.user?.role }}</el-tag>
+                </span>
+              </el-dropdown-item>
+              <el-dropdown-item divided command="logout">
+                <el-icon><SwitchButton /></el-icon>
+                退出登录
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </div>
     </header>
 
@@ -463,6 +494,34 @@ watch(isReady, (ready) => {
   justify-content: center;
   color: #6b7280;
   font-size: 14px;
+}
+
+/* 用户头像 */
+.workspace__avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: box-shadow 0.2s;
+  user-select: none;
+}
+
+.workspace__avatar:hover {
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.5);
+}
+
+.workspace__user-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
 }
 
 /* 未绑定智能体提示 */
