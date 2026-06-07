@@ -36,6 +36,7 @@ power-claw-bot/
 | **agent-chat**  | Vue 3 聊天 UI 组件库，支持多智能体对话、WebSocket 实时通信、工具调用可视化                              | [front/packages/agent-chat/AGENTS.md](front/packages/agent-chat/AGENTS.md)   |
 | **vibe-coding** | React 18 AI 编程助手前端，对话式编程 + Monaco 编辑器 + 实时预览                                         | [front/packages/vibe-coding/AGENTS.md](front/packages/vibe-coding/AGENTS.md) |
 | **coding-agent** | Vue 3 AI 编程助手前端，对话式编程 + Monaco 编辑器 + 实时预览（Vue 版）                                | [front/packages/coding-agent/AGENTS.md](front/packages/coding-agent/AGENTS.md) |
+| **coding_agent_gateway** | Go 后端网关，为 coding-agent 提供会话管理、消息发送、心跳保活、快照和提交历史 | [background/coding_agent_gateway/AGENTS.md](background/coding_agent_gateway/AGENTS.md) |
 
 ---
 
@@ -120,3 +121,4 @@ const loadConfig = async () => { ... }
 | agent-chat  | [front/packages/agent-chat/AGENTS.md](front/packages/agent-chat/AGENTS.md)   |
 | vibe-coding | [front/packages/vibe-coding/AGENTS.md](front/packages/vibe-coding/AGENTS.md) |
 | coding-agent | [front/packages/coding-agent/AGENTS.md](front/packages/coding-agent/AGENTS.md) |
+| coding_agent_gateway | [background/coding_agent_gateway/AGENTS.md](background/coding_agent_gateway/AGENTS.md) |

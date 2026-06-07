@@ -180,6 +180,31 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			})
 		})
 
+		// 根据 sessionId 获取会话的工作目录
+		// GET /api/messages/:sessionId/workspace
+		messageRouter.GET("/:sessionId/workspace", middleware.AuthenticateToken(), func(c *gin.Context) {
+			sessionId := c.Param("sessionId")
+
+			contextManager := serverids.GetWorkflowPromptContextManager()
+			sessionContext, getErr := contextManager.GetContext(sessionId)
+			if getErr != nil || sessionContext == nil {
+				c.JSON(http.StatusNotFound, gin.H{
+					"success": false,
+					"error":   "会话不存在",
+				})
+				return
+			}
+
+			workspaceDir := sessionContext.GetWorkspaceDir()
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data": gin.H{
+					"workspaceDir": workspaceDir,
+				},
+			})
+		})
+
 		// 获取会话概览数据
 		// GET /api/messages/:sessionId/overview
 		messageRouter.GET("/:sessionId/overview", middleware.AuthenticateToken(), func(c *gin.Context) {
