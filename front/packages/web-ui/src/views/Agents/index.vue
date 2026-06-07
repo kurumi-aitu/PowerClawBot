@@ -156,47 +156,80 @@
                 </el-alert>
               </div>
 
-              <!-- 技能搜索 -->
-              <el-input
-                v-model="skillsSearch"
-                :placeholder="t('common.search')"
-                clearable
-                class="tab-search"
-              >
-                <template #prefix>
-                  <el-icon><Search /></el-icon>
-                </template>
-              </el-input>
-
-              <el-skeleton :loading="loadingResources" animated :count="6">
-                <template #default>
-                  <div class="config-grid">
-                    <ConfigCard
-                      v-for="skill in paginatedSkills"
+              <!-- 技能搜索输入框（带实时检索下拉框） -->
+              <div class="skill-search-wrapper" ref="skillSearchWrapperRef">
+                <el-input
+                  v-model="skillsSearchQuery"
+                  :placeholder="t('agents.skills_search_placeholder')"
+                  clearable
+                  class="skill-search-input"
+                  @input="handleSkillsSearchInput"
+                  @focus="showSkillsDropdown = true"
+                  @blur="handleSkillsSearchBlur"
+                  @keydown.enter.prevent="handleSkillEnterSelect"
+                  @keydown.up.prevent="navigateSkillDropdown(-1)"
+                  @keydown.down.prevent="navigateSkillDropdown(1)"
+                  @keydown.escape="showSkillsDropdown = false"
+                >
+                  <template #prefix>
+                    <el-icon><Search /></el-icon>
+                  </template>
+                </el-input>
+                <!-- 检索下拉框 -->
+                <div v-show="showSkillsDropdown && filteredSkillOptions.length > 0" class="skill-dropdown">
+                  <div class="skill-dropdown__list">
+                    <div
+                      v-for="(skill, index) in filteredSkillOptions"
                       :key="skill.name"
-                      :title="skill.name"
-                      :description="skill.describe"
-                      :icon="MagicStick"
-                      v-model="skillsMap[skill.name]"
-                      :disabled="editForm.allowAllSkills"
-                      @update:model-value="toggleSkill(skill.name, $event)"
-                    />
+                      :class="['skill-dropdown__item', { 'skill-dropdown__item--active': index === skillDropdownIndex }]"
+                      @click="handleSkillOptionClick(skill)"
+                      @mouseenter="skillDropdownIndex = index"
+                    >
+                      <div class="skill-dropdown__item-info">
+                        <span class="skill-dropdown__item-name">{{ skill.name }}</span>
+                        <span class="skill-dropdown__item-desc">{{ skill.describe }}</span>
+                      </div>
+                      <el-tag
+                        :type="isSkillConfigured(skill.name) ? 'success' : 'info'"
+                        size="small"
+                      >
+                        {{ isSkillConfigured(skill.name) ? t('agents.skill_configured') : t('agents.skill_not_configured') }}
+                      </el-tag>
+                    </div>
                   </div>
-                  <div v-if="paginatedSkills.length === 0" class="empty-tab">
-                    {{ t('common.no_data') }}
-                  </div>
-                  <!-- 分页 -->
-                  <div v-if="skillsTotalPages > 1" class="tab-pagination">
-                    <el-pagination
-                      v-model:current-page="skillsPage"
-                      :page-size="editPanelPageSize"
-                      :total="filteredSkills.length"
-                      layout="prev, pager, next"
+                </div>
+              </div>
+
+              <!-- 已配置的技能列表 -->
+              <div class="configured-skills-section">
+                <h4 class="section-label">{{ t('agents.configured_skills') }} ({{ editForm.skills.length }})</h4>
+                <div v-if="editForm.skills.length > 0" class="configured-skills-list">
+                  <div
+                    v-for="skillName in editForm.skills"
+                    :key="skillName"
+                    class="configured-skill-item"
+                  >
+                    <div class="configured-skill-info">
+                      <el-icon class="configured-skill-icon"><MagicStick /></el-icon>
+                      <span class="configured-skill-name">{{ skillName }}</span>
+                      <span class="configured-skill-desc">{{ getSkillDescription(skillName) }}</span>
+                    </div>
+                    <el-button
+                      type="danger"
                       size="small"
-                    />
+                      link
+                      @click="removeSkill(skillName)"
+                      :disabled="editForm.allowAllSkills"
+                    >
+                      <el-icon><Delete /></el-icon>
+                      {{ t('common.remove') }}
+                    </el-button>
                   </div>
-                </template>
-              </el-skeleton>
+                </div>
+                <div v-else class="empty-tab">
+                  {{ t('agents.no_skills_configured') }}
+                </div>
+              </div>
             </div>
           </el-tab-pane>
 
@@ -527,6 +560,12 @@ const loadingResources = ref(false);
 const skillsSearch = ref('');
 const toolsSearch = ref('');
 
+// 技能搜索下拉框状态
+const skillsSearchQuery = ref('');
+const showSkillsDropdown = ref(false);
+const skillDropdownIndex = ref(0);
+const skillSearchWrapperRef = ref<HTMLElement>();
+
 // 分页
 const skillsPage = ref(1);
 const toolsPage = ref(1);
@@ -541,6 +580,13 @@ const drawerSize = computed(() => {
 
 onMounted(async () => {
   await loadAgents();
+
+  // 点击外部关闭技能搜索下拉框
+  document.addEventListener('click', (e) => {
+    if (skillSearchWrapperRef.value && !skillSearchWrapperRef.value.contains(e.target as Node)) {
+      showSkillsDropdown.value = false;
+    }
+  });
 });
 
 // ===== 列表计算 =====
@@ -619,6 +665,9 @@ const openEditPanel = async (agent: IAgent) => {
   // 重置搜索和分页
   skillsSearch.value = '';
   toolsSearch.value = '';
+  skillsSearchQuery.value = '';
+  showSkillsDropdown.value = false;
+  skillDropdownIndex.value = 0;
   skillsPage.value = 1;
   toolsPage.value = 1;
   modelsPage.value = 1;
@@ -668,6 +717,86 @@ const toggleSkill = (skillName: string, enabled: boolean) => {
   } else if (!enabled) {
     const index = editForm.skills.indexOf(skillName);
     if (index > -1) editForm.skills.splice(index, 1);
+  }
+};
+
+// ===== 技能搜索下拉框方法 =====
+
+// 过滤后的技能选项（根据搜索查询）
+const filteredSkillOptions = computed(() => {
+  const query = skillsSearchQuery.value.toLowerCase().trim();
+  if (!query) {
+    // 无搜索时显示所有技能
+    return availableSkills.value;
+  }
+  // 模糊匹配名称和描述
+  return availableSkills.value.filter(skill => {
+    const nameMatch = skill.name.toLowerCase().includes(query);
+    const descMatch = skill.describe?.toLowerCase().includes(query);
+    return nameMatch || descMatch;
+  });
+});
+
+// 检查技能是否已配置
+const isSkillConfigured = (skillName: string) => {
+  return editForm.skills.includes(skillName);
+};
+
+// 获取技能描述
+const getSkillDescription = (skillName: string) => {
+  const skill = availableSkills.value.find(s => s.name === skillName);
+  return skill?.describe || '';
+};
+
+// 搜索输入处理
+const handleSkillsSearchInput = () => {
+  showSkillsDropdown.value = true;
+  skillDropdownIndex.value = 0;
+};
+
+// 失去焦点时隐藏下拉框（延迟处理，避免点击选项时无法触发）
+const handleSkillsSearchBlur = () => {
+  setTimeout(() => {
+    showSkillsDropdown.value = false;
+  }, 200);
+};
+
+// 键盘导航下拉框
+const navigateSkillDropdown = (direction: number) => {
+  const options = filteredSkillOptions.value;
+  if (options.length === 0) return;
+
+  skillDropdownIndex.value = (skillDropdownIndex.value + direction + options.length) % options.length;
+};
+
+// 回车选中技能
+const handleSkillEnterSelect = () => {
+  const options = filteredSkillOptions.value;
+  if (options.length === 0) return;
+
+  const selectedSkill = options[skillDropdownIndex.value];
+  if (selectedSkill && !isSkillConfigured(selectedSkill.name)) {
+    // 添加到配置列表
+    editForm.skills.push(selectedSkill.name);
+    skillsSearchQuery.value = '';
+    showSkillsDropdown.value = false;
+  }
+};
+
+// 点击下拉选项
+const handleSkillOptionClick = (skill: ISkill) => {
+  if (!isSkillConfigured(skill.name)) {
+    editForm.skills.push(skill.name);
+    skillsSearchQuery.value = '';
+    showSkillsDropdown.value = false;
+  }
+};
+
+// 移除已配置的技能
+const removeSkill = (skillName: string) => {
+  const index = editForm.skills.indexOf(skillName);
+  if (index > -1) {
+    editForm.skills.splice(index, 1);
   }
 };
 
@@ -1203,5 +1332,138 @@ watch([availableSkills, availableTools, configuredModels, availableSubAgents], (
 
 .create-note {
   margin-top: 16px;
+}
+
+/* ===== 技能搜索下拉框样式 ===== */
+.skill-search-wrapper {
+  position: relative;
+  margin-bottom: 20px;
+}
+
+.skill-search-input {
+  width: 100%;
+}
+
+.skill-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background-color: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  margin-top: 4px;
+  max-height: 300px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.skill-dropdown__list {
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.skill-dropdown__item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background-color 0.2s;
+}
+
+.skill-dropdown__item:hover,
+.skill-dropdown__item--active {
+  background-color: var(--el-fill-color-light);
+}
+
+.skill-dropdown__item-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.skill-dropdown__item-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+
+.skill-dropdown__item-desc {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ===== 已配置技能列表样式 ===== */
+.configured-skills-section {
+  flex: 1;
+  min-height: 0;
+}
+
+.section-label {
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.configured-skills-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 400px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.configured-skill-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background-color: var(--el-fill-color-lighter);
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+
+.configured-skill-item:hover {
+  background-color: var(--el-fill-color-light);
+}
+
+.configured-skill-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.configured-skill-icon {
+  font-size: 18px;
+  color: var(--el-color-primary);
+  flex-shrink: 0;
+}
+
+.configured-skill-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+
+.configured-skill-desc {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>
