@@ -1,7 +1,6 @@
 package inner_tools
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -871,52 +870,6 @@ func (l *AgentAndSkillsManagerLibrary) addSkillFile(ctx *interfaces.ToolCallCont
 		"message": fmt.Sprintf("文件 '%s' 已添加到技能 '%s'", fileName, skillName),
 		"path":    fmt.Sprintf("%s/%s", subdir, fileName),
 	}, nil
-}
-
-// regenerateQueries 使用大模型重新生成查询语句
-func (l *AgentAndSkillsManagerLibrary) regenerateQueries(originalQuery string, agentCtx interfaces.IAgentBuildMessageContext) ([]string, error) {
-	if l.logger != nil {
-		l.logger.Info("尝试使用大模型重新生成查询语句")
-	}
-
-	newQueriesResponse, err := utils.FakeAgentToAsk(
-		"你是一个专业的查询优化助手。你的任务是根据用户的原始查询生成3个不同写法但意图相同的查询语句。",
-		fmt.Sprintf(`原始查询主题: "%s"
-
-请基于这个查询主题，生成3个字数相近但表述不同的查询语句。这些语句应该：
-1. 保持与原查询相同的核心意图和主题
-2. 使用不同的表达方式和关键词
-3. 适合用于向量数据库检索
-
-严格按照以下JSON格式返回，不要添加任何其他说明文字：
-["查询语句1", "查询语句2", "查询语句3"]`, originalQuery),
-		agentCtx,
-		"query_regenerator",
-		"重新生成知识库查询语句",
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	startIndex := strings.Index(newQueriesResponse, "[")
-	endIndex := strings.LastIndex(newQueriesResponse, "]")
-	if startIndex == -1 || endIndex == -1 || startIndex >= endIndex {
-		return nil, fmt.Errorf("大模型返回的内容中未找到有效的 JSON 数组")
-	}
-
-	jsonContent := newQueriesResponse[startIndex : endIndex+1]
-	var newQueries []string
-	if err := json.Unmarshal([]byte(jsonContent), &newQueries); err != nil {
-		return nil, fmt.Errorf("解析查询语句失败: %s", err)
-	}
-	if len(newQueries) == 0 {
-		return nil, fmt.Errorf("无法生成有效的查询语句")
-	}
-
-	if l.logger != nil {
-		l.logger.Info(fmt.Sprintf("生成了%d个新查询语句: %s", len(newQueries), strings.Join(newQueries, ", ")))
-	}
-	return newQueries, nil
 }
 
 func (l *AgentAndSkillsManagerLibrary) handleGetUserInfo(ctx *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
