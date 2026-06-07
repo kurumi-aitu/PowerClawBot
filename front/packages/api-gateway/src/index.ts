@@ -147,6 +147,8 @@ export {
     type UserAnswerEventData,
     type IssueBoardRelpyMessageEventData,
     type UpdateAgentTokensEventData,
+    type ThinkingMessageEventData,
+    type ThinkingDoneEventData,
     type ChannelMessageDataType,
     type ChannelMessageEvent
 } from './types/common-messages.js';

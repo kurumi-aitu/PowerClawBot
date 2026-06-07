@@ -157,6 +157,10 @@ func (ch *WebSocketChannel) OnEvent(event messages.ChannelMessageEvent) error {
 		return ch.sendNotification("onWeb/toolCallSuccess", event.Data)
 	case enums.ChannelMessageTypeUpdateAgentTokens:
 		return ch.sendNotification("onWeb/updateAgentTokens", event.Data)
+	case enums.ChannelMessageTypeThinkingType:
+		return ch.sendNotification("onWeb/thinkingMessage", event.Data)
+	case enums.ChannelMessageTypeThinkingDone:
+		return ch.sendNotification("onWeb/thinkingDone", event.Data)
 	}
 	return nil
 }

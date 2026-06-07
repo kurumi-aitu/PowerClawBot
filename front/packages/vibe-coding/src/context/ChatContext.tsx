@@ -9,7 +9,8 @@ import {
   AssistantMessageEventData, ErrorEventData, OnceDoneEventData,
   UserAnswerEventData, AskAgentMessageEventData,
   ToolCallBeforeEventData, ToolCallSuccessEventData, ToolCallFailedEventData,
-  WorkflowActionRunAskUserMessage, UpdateAgentTokensEventData
+  WorkflowActionRunAskUserMessage, UpdateAgentTokensEventData,
+  ThinkingMessageEventData, ThinkingDoneEventData
 } from '@xyxandwxx/api-gateway';
 
 // ==================== 类型定义 ====================
@@ -130,6 +131,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const messageBatchTimersRef = useRef<Record<string, ReturnType<typeof setTimeout> | null>>({});
   const messageBatchQueueRef = useRef<Record<string, string>>({});
 
+  // 思考消息状态
+  const currentThinkingMessageStateRef = useRef<Record<string, number | null>>({});
+  const thinkingBatchTimersRef = useRef<Record<string, ReturnType<typeof setTimeout> | null>>({});
+  const thinkingBatchQueueRef = useRef<Record<string, string>>({});
+
   // ------------------ 计算属性 ------------------
   const currentMessages = messages[currentAgent] || [];
   const isTokenExpired = authErrorCode === 'TOKEN_EXPIRED' || authErrorCode === 'TOKEN_INVALID';
@@ -159,6 +165,32 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     if (messageBatchTimersRef.current[agent]) {
       clearTimeout(messageBatchTimersRef.current[agent]!);
       messageBatchTimersRef.current[agent] = null;
+    }
+  }, []);
+
+  const flushThinkingBatch = useCallback((agent: string) => {
+    const batchContent = thinkingBatchQueueRef.current[agent];
+    if (batchContent) {
+      const msgIndex = currentThinkingMessageStateRef.current[agent];
+      if (msgIndex !== null && msgIndex !== undefined) {
+        setMessages(prev => {
+          const agentMessages = [...(prev[agent] || [])];
+          if (agentMessages[msgIndex]) {
+            const oldReasonContent = agentMessages[msgIndex].reasonContent || '';
+            agentMessages[msgIndex] = {
+              ...agentMessages[msgIndex],
+              reasonContent: oldReasonContent + batchContent
+            };
+            return { ...prev, [agent]: agentMessages };
+          }
+          return prev;
+        });
+      }
+      thinkingBatchQueueRef.current[agent] = '';
+    }
+    if (thinkingBatchTimersRef.current[agent]) {
+      clearTimeout(thinkingBatchTimersRef.current[agent]!);
+      thinkingBatchTimersRef.current[agent] = null;
     }
   }, []);
 
@@ -203,6 +235,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     currentAssistantMessageStateRef.current = {};
     messageBatchTimersRef.current = {};
     messageBatchQueueRef.current = {};
+    currentThinkingMessageStateRef.current = {};
+    thinkingBatchTimersRef.current = {};
+    thinkingBatchQueueRef.current = {};
     messageBoundariesRef.current = {};
     setAgentTokens({});
   }, []);
@@ -547,6 +582,74 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       const { agentName, tokens } = data;
       setAgentTokens(prev => ({ ...prev, [agentName]: tokens }));
     });
+
+    // 处理智能体思考消息（流式接收）
+    transport.registerHandleMethod('onWeb/thinkingMessage', (data: ThinkingMessageEventData) => {
+      const { message, agentName } = data;
+      const agent = agentName || currentAgent;
+
+      addAgent({ name: agent, description: '' });
+
+      if (currentThinkingMessageStateRef.current[agent] !== null && currentThinkingMessageStateRef.current[agent] !== undefined) {
+        // 批处理后续思考内容
+        thinkingBatchQueueRef.current[agent] = (thinkingBatchQueueRef.current[agent] || '') + message;
+
+        if (thinkingBatchQueueRef.current[agent].length >= MESSAGE_BATCH_CONFIG.MAX_BATCH_SIZE) {
+          flushThinkingBatch(agent);
+        } else {
+          if (thinkingBatchTimersRef.current[agent]) {
+            clearTimeout(thinkingBatchTimersRef.current[agent]!);
+          }
+          thinkingBatchTimersRef.current[agent] = setTimeout(() => {
+            flushThinkingBatch(agent);
+          }, MESSAGE_BATCH_CONFIG.BATCH_INTERVAL);
+        }
+        return;
+      }
+
+      // 开始新的思考消息
+      setMessages(prev => {
+        const agentMessages = [...(prev[agent] || [])];
+        const newMessage: HistoryMessage = {
+          id: `${sessionId}-${Date.now()}-think`,
+          role: MessageRole.Assistant,
+          content: '',
+          reasonContent: message,
+          agent: agent,
+          timestamp: Date.now(),
+          isStreaming: true
+        };
+        agentMessages.push(newMessage);
+        currentThinkingMessageStateRef.current[agent] = agentMessages.length - 1;
+        thinkingBatchQueueRef.current[agent] = '';
+        return { ...prev, [agent]: agentMessages };
+      });
+    });
+
+    // 处理智能体思考结束
+    transport.registerHandleMethod('onWeb/thinkingDone', (data: ThinkingDoneEventData) => {
+      const { agentName } = data;
+      const agent = agentName || currentAgent;
+      console.log(`[Chat] Thinking done for agent: ${agent}`);
+
+      // 刷新剩余的批处理内容
+      flushThinkingBatch(agent);
+
+      // 标记思考消息完成
+      const msgIndex = currentThinkingMessageStateRef.current[agent];
+      if (msgIndex !== null && msgIndex !== undefined) {
+        setMessages(prev => {
+          const agentMessages = [...(prev[agent] || [])];
+          if (agentMessages[msgIndex]) {
+            agentMessages[msgIndex] = { ...agentMessages[msgIndex], isStreaming: false };
+          }
+          return { ...prev, [agent]: agentMessages };
+        });
+      }
+
+      // 重置思考消息状态
+      currentThinkingMessageStateRef.current[agent] = null;
+    });
   };
 
   const initTransport = useCallback(() => {
@@ -736,6 +839,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
     messageBatchTimersRef.current = {};
     messageBatchQueueRef.current = {};
+
+    for (const agent in thinkingBatchTimersRef.current) {
+      if (thinkingBatchTimersRef.current[agent]) {
+        clearTimeout(thinkingBatchTimersRef.current[agent]!);
+      }
+    }
+    thinkingBatchTimersRef.current = {};
+    thinkingBatchQueueRef.current = {};
 
     if (transportRef.current) {
       transportRef.current.dispose();
