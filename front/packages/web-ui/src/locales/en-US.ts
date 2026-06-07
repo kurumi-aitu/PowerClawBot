@@ -211,7 +211,11 @@ export default {
         global: 'Global Skill',
         upload_resource: 'Upload Resource',
         enabled_success: 'Skill enabled',
-        disabled_success: 'Skill disabled'
+        disabled_success: 'Skill disabled',
+        view: 'View',
+        edit: 'Edit',
+        describe_placeholder: 'Enter skill description',
+        prompt_placeholder: 'Enter skill prompt (Markdown supported)'
     },
     tools: {
         title: 'Tool Management',

@@ -211,7 +211,11 @@ export default {
         global: '全局技能',
         upload_resource: '上传资源',
         enabled_success: '技能已启用',
-        disabled_success: '技能已禁用'
+        disabled_success: '技能已禁用',
+        view: '查看',
+        edit: '编辑',
+        describe_placeholder: '请输入技能描述',
+        prompt_placeholder: '请输入技能提示词（支持 Markdown）'
     },
     tools: {
         title: '工具管理',
