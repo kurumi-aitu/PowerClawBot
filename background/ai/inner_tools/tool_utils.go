@@ -2,8 +2,61 @@ package inner_tools
 
 import (
 	"fmt"
+	"path/filepath"
+	"power-claw-bot/common/interfaces"
+	serverids "power-claw-bot/common/serverIds"
 	"reflect"
+	"strings"
 )
+
+// ValidateWritePath 校验写入路径是否合法
+// 规则：路径必须在工作空间目录或白名单路径下，且不能包含路径逃逸（如 ../）
+// 返回：解析后的绝对路径、是否合法、错误信息
+func ValidateWritePath(context *interfaces.ToolCallContext, inputPath string) (string, bool, string) {
+	// 检测路径逃逸：不允许包含 ..
+	if strings.Contains(inputPath, "..") {
+		return "", false, "路径中不允许包含 '..'，禁止路径逃逸操作"
+	}
+
+	// 解析为绝对路径
+	resolvedPath := ResolvePath(context, inputPath)
+	resolvedPath = filepath.Clean(resolvedPath)
+
+	// 获取工作空间目录
+	workspaceDir := context.Context.GetWorkspaceDir()
+	if workspaceDir != "" {
+		absWorkspace, _ := filepath.Abs(workspaceDir)
+		if strings.HasPrefix(resolvedPath, absWorkspace+string(filepath.Separator)) || resolvedPath == absWorkspace {
+			return resolvedPath, true, ""
+		}
+	}
+
+	// 检查白名单路径
+	config := serverids.GetPowerClawConfig()
+	if config != nil {
+		fileAccessCfg := config.GetFileAccessConfig()
+		for _, whitelistPath := range fileAccessCfg.WriteWhitelist {
+			absWhitelist, _ := filepath.Abs(whitelistPath)
+			if strings.HasPrefix(resolvedPath, absWhitelist+string(filepath.Separator)) || resolvedPath == absWhitelist {
+				return resolvedPath, true, ""
+			}
+		}
+	}
+
+	return resolvedPath, false, "路径不在允许的范围内，只能写入工作空间目录或白名单路径"
+}
+
+// ResolvePath 路径解析：相对路径基于工作空间目录，绝对路径原样返回
+func ResolvePath(context *interfaces.ToolCallContext, inputPath string) string {
+	if filepath.IsAbs(inputPath) {
+		return inputPath
+	}
+	workspaceDir := context.Context.GetWorkspaceDir()
+	if workspaceDir != "" {
+		return filepath.Join(workspaceDir, inputPath)
+	}
+	return inputPath
+}
 
 // GetArg 泛型参数获取函数（用于自定义类型转换）
 // args: 参数 map

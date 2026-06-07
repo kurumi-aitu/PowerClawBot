@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
+
 )
 
 // resolvePath 路径处理通用函数
@@ -25,33 +26,6 @@ func resolvePath(context *interfaces.ToolCallContext, inputPath string) string {
 func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 	tools := make([]interfaces.ITools, 0, 10)
 	handlers := make(map[string]ToolHandler)
-
-	// 1. 创建文件
-	tools = append(tools, makeTool(
-		"createFile",
-		"创建文件，如果存在则覆盖，可以指定初始内容和编码",
-		[]messages.IParamInfo{
-			{Name: "filePath", Type: "string", Description: "文件路径", Required: true},
-			{Name: "content", Type: "string", Description: "文件初始内容", Required: false, Default: ""},
-			{Name: "encoding", Type: "string", Description: "文件编码", Required: false, Default: "utf-8", Enum: []string{"utf-8", "ascii", "base64", "latin1"}},
-		}, nil,
-	))
-	handlers["createFile"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		filePathArg, _, err := GetArg[string](args, "filePath", true, "")
-		if err != nil {
-			return nil, err
-		}
-		filePath := resolvePath(context, filePathArg)
-		content, _, _ := GetArg[string](args, "content", false, "")
-		dir := filepath.Dir(filePath)
-		if err := os.MkdirAll(dir, 0755); err != nil {
-			return map[string]interface{}{"success": false, "message": fmt.Sprintf("文件创建失败: %s", err)}, nil
-		}
-		if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
-			return map[string]interface{}{"success": false, "message": fmt.Sprintf("文件创建失败: %s", err)}, nil
-		}
-		return map[string]interface{}{"success": true, "message": fmt.Sprintf("文件创建成功: %s", filePath)}, nil
-	}
 
 	// 2. 创建目录
 	tools = append(tools, makeTool(
@@ -132,31 +106,6 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 		return map[string]interface{}{"exists": exists, "path": targetPath}, nil
 	}
 
-	// 6. 写入内容到文件
-	tools = append(tools, makeTool(
-		"writeFile",
-		"写入内容到文件，可以指定编码",
-		[]messages.IParamInfo{
-			{Name: "filePath", Type: "string", Description: "文件路径", Required: true},
-			{Name: "content", Type: "string", Description: "要写入的内容", Required: true},
-			{Name: "encoding", Type: "string", Description: "文件编码", Required: false, Default: "utf-8", Enum: []string{"utf-8", "ascii", "base64", "latin1"}},
-		}, nil,
-	))
-	handlers["writeFile"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		filePathArg, _, err := GetArg[string](args, "filePath", true, "")
-		if err != nil {
-			return nil, err
-		}
-		filePath := resolvePath(context, filePathArg)
-		content, _, err := GetArg[string](args, "content", true, "")
-		if err != nil {
-			return nil, err
-		}
-		if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
-			return map[string]interface{}{"success": false, "message": fmt.Sprintf("文件写入失败: %s", err)}, nil
-		}
-		return map[string]interface{}{"success": true, "message": fmt.Sprintf("文件写入成功: %s", filePath)}, nil
-	}
 
 	// 7. 移动文件
 	tools = append(tools, makeTool(
@@ -218,28 +167,6 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 		return map[string]interface{}{"success": true, "message": fmt.Sprintf("文件复制成功: %s -> %s", sourcePath, targetPath)}, nil
 	}
 
-	// 9. 读取文件
-	tools = append(tools, makeTool(
-		"readFile",
-		"读取文件内容，可以指定编码",
-		[]messages.IParamInfo{
-			{Name: "filePath", Type: "string", Description: "文件路径", Required: true},
-			{Name: "encoding", Type: "string", Description: "文件编码", Required: false, Default: "utf-8", Enum: []string{"utf-8", "ascii", "base64", "latin1"}},
-		}, nil,
-	))
-	handlers["readFile"] = func(context *interfaces.ToolCallContext, args map[string]interface{}) (interface{}, error) {
-		filePathArg, _, err := GetArg[string](args, "filePath", true, "")
-		if err != nil {
-			return nil, err
-		}
-		filePath := resolvePath(context, filePathArg)
-		data, err := os.ReadFile(filePath)
-		if err != nil {
-			return nil, fmt.Errorf("文件读取失败: %s", err)
-		}
-		return map[string]interface{}{"success": true, "message": fmt.Sprintf("文件读取成功: %s", filePath), "content": string(data)}, nil
-	}
-
 	// 10. 列出目录
 	tools = append(tools, makeTool(
 		"lsDir",
@@ -270,5 +197,6 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 	for i := range lib.tools {
 		lib.tools[i].ToolLibrary = lib
 	}
+
 	return lib
 }

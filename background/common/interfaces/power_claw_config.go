@@ -56,6 +56,9 @@ type IPowerClawConfig interface {
 	GetChatSettings() config.ChatSettings
 	SetChatSettings(cfg config.ChatSettings)
 
+	GetFileAccessConfig() config.FileAccessConfig
+	SetFileAccessConfig(cfg config.FileAccessConfig)
+
 	GetCorsEnabled() bool
 	SetCorsEnabled(enabled bool)
 
