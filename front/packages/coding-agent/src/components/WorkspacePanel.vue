@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   DArrowLeft, DArrowRight,
@@ -97,6 +97,10 @@ const handleToggleHistory = () => {
 
 // 保存快照
 const handleSaveSnapshot = async (name: string, desc: string) => {
+  if (!isReady.value) {
+    ElMessage.warning('请先连接服务器')
+    return
+  }
   if (!workspacePath.value) {
     ElMessage.error('未配置工作目录路径')
     return
@@ -127,6 +131,10 @@ const handleDeleteSnapshot = async (name: string) => {
 
 // 提交并推送
 const handleCommit = async (message: string) => {
+  if (!isReady.value) {
+    ElMessage.warning('请先连接服务器')
+    return
+  }
   if (!workspacePath.value) {
     ElMessage.error('未配置工作目录路径')
     return
@@ -146,10 +154,12 @@ const handleOpenInNewWindow = () => {
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
-onMounted(() => {
-  // 初始加载快照
-  loadSnapshots()
-})
+// 就绪后自动加载快照
+watch(isReady, (ready) => {
+  if (ready) {
+    loadSnapshots()
+  }
+}, { immediate: true })
 </script>
 
 <template>
@@ -191,26 +201,40 @@ onMounted(() => {
 
       <!-- 右区：功能按钮 -->
       <div class="workspace__toolbar-right">
-        <el-button
-          type="primary"
-          size="small"
-          text
-          @click="isSaveModalOpen = true"
-          title="保存当前快照"
+        <el-tooltip
+          :disabled="isReady"
+          content="请先连接服务器"
+          placement="bottom"
         >
-          <el-icon><FolderChecked /></el-icon>
-          <span class="workspace__btn-text">保存快照</span>
-        </el-button>
-        <el-button
-          size="small"
-          text
-          :type="isHistoryOpen ? 'primary' : 'default'"
-          @click="handleToggleHistory"
-          title="查看历史版本"
+          <el-button
+            type="primary"
+            size="small"
+            text
+            :disabled="!isReady"
+            @click="isSaveModalOpen = true"
+            title="保存当前快照"
+          >
+            <el-icon><FolderChecked /></el-icon>
+            <span class="workspace__btn-text">保存快照</span>
+          </el-button>
+        </el-tooltip>
+        <el-tooltip
+          :disabled="isReady"
+          content="请先连接服务器"
+          placement="bottom"
         >
-          <el-icon><Clock /></el-icon>
-          <span class="workspace__btn-text">历史</span>
-        </el-button>
+          <el-button
+            size="small"
+            text
+            :disabled="!isReady"
+            :type="isHistoryOpen ? 'primary' : 'default'"
+            @click="handleToggleHistory"
+            title="查看历史版本"
+          >
+            <el-icon><Clock /></el-icon>
+            <span class="workspace__btn-text">历史</span>
+          </el-button>
+        </el-tooltip>
 
         <el-divider direction="vertical" />
 
