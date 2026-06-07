@@ -14,7 +14,7 @@
             <el-icon><Search /></el-icon>
           </template>
         </el-input>
-        <el-button type="primary" size="default">
+        <el-button type="primary" size="default" @click="showCreateDialog">
           <el-icon><Plus /></el-icon>
           {{ t('skills.create') }}
         </el-button>
@@ -70,10 +70,42 @@
       </div>
     </el-scrollbar>
 
+    <!-- 创建技能弹窗 -->
+    <el-dialog
+      v-model="createDialogVisible"
+      :title="t('skills.create')"
+      width="500px"
+      :close-on-click-modal="false"
+    >
+      <el-form :model="createForm" label-width="80px">
+        <el-form-item :label="t('skills.name')" required>
+          <el-input
+            v-model="createForm.name"
+            :placeholder="t('skills.name_placeholder')"
+            autofocus
+          />
+          <p class="form-hint">{{ t('skills.name_hint') }}</p>
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="createDialogVisible = false">
+          {{ t('common.cancel') }}
+        </el-button>
+        <el-button
+          type="primary"
+          @click="confirmCreate"
+          :disabled="!createForm.name.trim()"
+        >
+          {{ t('common.confirm') }}
+        </el-button>
+      </template>
+    </el-dialog>
+
     <!-- 技能查看/编辑面板 -->
     <el-drawer
       v-model="drawerVisible"
-      :title="editingSkill?.name"
+      :title="isNewSkill ? t('skills.create') : editingSkill?.name"
       :size="drawerSize"
       direction="rtl"
       :before-close="closeDrawer"
@@ -85,14 +117,17 @@
               <el-icon><MagicStick /></el-icon>
             </div>
             <div>
-              <h3 class="drawer-title">{{ editingSkill?.name }}</h3>
-              <el-tag v-if="editingSkill?.global" size="small" type="success">
+              <h3 class="drawer-title">{{ isNewSkill ? createForm.name : editingSkill?.name }}</h3>
+              <el-tag v-if="!isNewSkill && editingSkill?.global" size="small" type="success">
                 {{ t('skills.global') }}
+              </el-tag>
+              <el-tag v-if="isNewSkill" size="small" type="warning">
+                {{ t('skills.new_skill') }}
               </el-tag>
             </div>
           </div>
           <div class="drawer-header-actions">
-            <template v-if="!isEditing">
+            <template v-if="!isEditing && !isNewSkill">
               <el-button type="primary" @click="enterEditMode">
                 <el-icon><Edit /></el-icon>
                 {{ t('skills.edit') }}
@@ -104,20 +139,20 @@
               </el-button>
               <el-button type="primary" @click="saveSkill" :loading="saving">
                 <el-icon><Check /></el-icon>
-                {{ t('common.save') }}
+                {{ isNewSkill ? t('common.create') : t('common.save') }}
               </el-button>
             </template>
           </div>
         </div>
       </template>
 
-      <template v-if="editingSkill">
-        <!-- 预览模式 -->
-        <div v-if="!isEditing" class="skill-preview">
+      <template v-if="editingSkill || isNewSkill">
+        <!-- 预览模式（仅编辑已有技能时） -->
+        <div v-if="!isEditing && !isNewSkill" class="skill-preview">
           <div class="preview-section">
             <h4 class="section-title">{{ t('skills.describe') }}</h4>
             <div class="section-content description-content">
-              {{ editingSkill.describe || '-' }}
+              {{ editingSkill?.describe || '-' }}
             </div>
           </div>
           <div class="preview-section">
@@ -166,9 +201,16 @@ const searchQuery = ref('');
 const currentPage = ref(1);
 const pageSize = ref(12);
 
+// ===== 创建技能弹窗状态 =====
+const createDialogVisible = ref(false);
+const createForm = ref({
+  name: ''
+});
+
 // ===== 查看/编辑面板状态 =====
 const drawerVisible = ref(false);
 const editingSkill = ref<ISkill | null>(null);
+const isNewSkill = ref(false);
 const isEditing = ref(false);
 const saving = ref(false);
 const editForm = reactive({
@@ -233,9 +275,35 @@ const toggleSkillEnabled = async (name: string, enabled: boolean) => {
   }
 };
 
+// ===== 创建技能操作 =====
+const showCreateDialog = () => {
+  createForm.value.name = '';
+  createDialogVisible.value = true;
+};
+
+const confirmCreate = () => {
+  const name = createForm.value.name.trim();
+  if (!name) return;
+
+  // 检查名称是否已存在
+  if (skills.value.some(s => s.name === name)) {
+    ElMessage.warning(t('skills.name_exists'));
+    return;
+  }
+
+  createDialogVisible.value = false;
+  isNewSkill.value = true;
+  editingSkill.value = null;
+  editForm.describe = '';
+  editForm.prompt = '';
+  isEditing.value = true; // 新建时直接进入编辑模式
+  drawerVisible.value = true;
+};
+
 // ===== 查看/编辑面板操作 =====
 const openViewPanel = (skill: ISkill) => {
   editingSkill.value = skill;
+  isNewSkill.value = false;
   editForm.describe = skill.describe || '';
   editForm.prompt = skill.prompt || '';
   isEditing.value = false;
@@ -246,6 +314,7 @@ const closeDrawer = () => {
   drawerVisible.value = false;
   setTimeout(() => {
     editingSkill.value = null;
+    isNewSkill.value = false;
     isEditing.value = false;
   }, 300);
 };
@@ -255,7 +324,12 @@ const enterEditMode = () => {
 };
 
 const cancelEdit = () => {
-  // 取消编辑，恢复原始数据
+  if (isNewSkill.value) {
+    // 新建技能时取消，直接关闭面板
+    closeDrawer();
+    return;
+  }
+  // 编辑已有技能时取消，恢复原始数据
   if (editingSkill.value) {
     editForm.describe = editingSkill.value.describe || '';
     editForm.prompt = editingSkill.value.prompt || '';
@@ -264,23 +338,47 @@ const cancelEdit = () => {
 };
 
 const saveSkill = async () => {
-  if (!editingSkill.value) return;
-
   saving.value = true;
   try {
-    const res = await skillsApi.update(editingSkill.value.name, {
-      describe: editForm.describe,
-      prompt: editForm.prompt
-    });
-    if (res.success) {
-      ElMessage.success(t('common.save_success'));
-      // 更新本地数据
-      editingSkill.value.describe = editForm.describe;
-      editingSkill.value.prompt = editForm.prompt;
-      isEditing.value = false;
-      await loadSkills();
-    } else {
-      ElMessage.error(t('common.save_failed'));
+    if (isNewSkill.value) {
+      // 新建技能
+      const res = await skillsApi.create({
+        name: createForm.value.name.trim(),
+        describe: editForm.describe,
+        prompt: editForm.prompt,
+        global: false
+      });
+      if (res.success) {
+        ElMessage.success(t('common.create_success'));
+        isNewSkill.value = false;
+        isEditing.value = false;
+        // 更新 editingSkill 为新创建的技能
+        editingSkill.value = res.data || {
+          name: createForm.value.name.trim(),
+          describe: editForm.describe,
+          prompt: editForm.prompt,
+          global: false
+        };
+        await loadSkills();
+      } else {
+        ElMessage.error(t('common.create_failed'));
+      }
+    } else if (editingSkill.value) {
+      // 更新已有技能
+      const res = await skillsApi.update(editingSkill.value.name, {
+        describe: editForm.describe,
+        prompt: editForm.prompt
+      });
+      if (res.success) {
+        ElMessage.success(t('common.save_success'));
+        // 更新本地数据
+        editingSkill.value.describe = editForm.describe;
+        editingSkill.value.prompt = editForm.prompt;
+        isEditing.value = false;
+        await loadSkills();
+      } else {
+        ElMessage.error(t('common.save_failed'));
+      }
     }
   } catch (error) {
     console.error('Failed to save skill:', error);
@@ -547,5 +645,11 @@ const saveSkill = async () => {
 .edit-prompt-section :deep(.markdown-editor) {
   flex: 1;
   min-height: 400px;
+}
+
+.form-hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 </style>

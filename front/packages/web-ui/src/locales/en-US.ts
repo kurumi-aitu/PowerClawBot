@@ -18,6 +18,7 @@ export default {
         save_success: 'Saved successfully',
         save_failed: 'Failed to save',
         create_success: 'Created successfully',
+        create_failed: 'Failed to create',
         delete_success: 'Deleted successfully',
         actions: 'Actions',
         no_data: 'No data available',
@@ -214,6 +215,10 @@ export default {
         disabled_success: 'Skill disabled',
         view: 'View',
         edit: 'Edit',
+        new_skill: 'New Skill',
+        name_placeholder: 'Enter skill name',
+        name_hint: 'Skill name will be used as a unique identifier and cannot be changed after creation',
+        name_exists: 'Skill name already exists',
         describe_placeholder: 'Enter skill description',
         prompt_placeholder: 'Enter skill prompt (Markdown supported)'
     },

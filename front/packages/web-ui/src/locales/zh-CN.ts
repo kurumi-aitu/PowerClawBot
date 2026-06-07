@@ -18,6 +18,7 @@ export default {
         save_success: '保存成功',
         save_failed: '保存失败',
         create_success: '创建成功',
+        create_failed: '创建失败',
         delete_success: '删除成功',
         actions: '操作',
         no_data: '暂无数据',
@@ -214,6 +215,10 @@ export default {
         disabled_success: '技能已禁用',
         view: '查看',
         edit: '编辑',
+        new_skill: '新技能',
+        name_placeholder: '请输入技能名称',
+        name_hint: '技能名称将作为唯一标识符，创建后不可修改',
+        name_exists: '该技能名称已存在',
         describe_placeholder: '请输入技能描述',
         prompt_placeholder: '请输入技能提示词（支持 Markdown）'
     },
