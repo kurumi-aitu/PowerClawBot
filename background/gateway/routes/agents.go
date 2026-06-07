@@ -123,6 +123,10 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if agentData.SystemPrompt == "" {
 				agentData.SystemPrompt = existingAgent.SystemPrompt
 			}
+			// 保留原有的 IsEnabled 状态（前端更新时通常不传此字段）
+			// 注意：Go 的 bool 零值是 false，如果前端不传 isEnabled，会默认为 false
+			// 因此需要从现有智能体保留此字段
+			agentData.IsEnabled = existingAgent.IsEnabled
 
 			if err := agentManager.UpdateAgent(agentData); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
