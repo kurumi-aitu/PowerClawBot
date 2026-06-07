@@ -104,6 +104,7 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 					"username":  newUser.Username,
 					"role":      newUser.Role,
 					"agent":     newUser.Agent,
+					"agentType": getAgentTypeWithDefault(newUser.AgentType),
 					"createdAt": newUser.CreatedAt,
 				},
 			})
@@ -175,10 +176,11 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				"message": "用户登录成功",
 				"data": gin.H{
 					"user": gin.H{
-						"id":       user.Id,
-						"username": user.Username,
-						"role":     user.Role,
-						"agent":    user.Agent,
+						"id":        user.Id,
+						"username":  user.Username,
+						"role":      user.Role,
+						"agent":     user.Agent,
+						"agentType": getAgentTypeWithDefault(user.AgentType),
 					},
 					"accessToken":  tokens.AccessToken,
 					"refreshToken": tokens.RefreshToken,
@@ -315,11 +317,12 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				"message": "租户登录成功",
 				"data": gin.H{
 					"user": gin.H{
-						"id":       tenant.Id,
-						"username": tenant.Username,
-						"role":     tenant.Role,
-						"agent":    tenant.Agent,
-						"tenantId": tenant.TenantId,
+						"id":        tenant.Id,
+						"username":  tenant.Username,
+						"role":      tenant.Role,
+						"agent":     tenant.Agent,
+						"agentType": getAgentTypeWithDefault(tenant.AgentType),
+						"tenantId":  tenant.TenantId,
 					},
 					"accessToken":  tokens.AccessToken,
 					"refreshToken": tokens.RefreshToken,
@@ -427,6 +430,7 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 					"username":  user.Username,
 					"role":      user.Role,
 					"agent":     user.Agent,
+					"agentType": getAgentTypeWithDefault(user.AgentType),
 					"isEnabled": user.IsEnabled,
 					"createdAt": user.CreatedAt,
 					"updatedAt": user.UpdatedAt,
@@ -492,13 +496,23 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		// 更新当前用户的默认智能体
 		userRouter.PUT("/me/agent", middleware.AuthenticateToken(), func(c *gin.Context) {
 			var req struct {
-				Agent string `json:"agent"`
+				Agent     string `json:"agent"`
+				AgentType string `json:"agentType"`
 			}
 
 			if err := c.ShouldBindJSON(&req); err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
 					"error":   "参数无效",
+				})
+				return
+			}
+
+			// 验证 agentType
+			if req.AgentType != "" && req.AgentType != "agent" && req.AgentType != "group" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "agentType 必须是 agent 或 group",
 				})
 				return
 			}
@@ -524,8 +538,14 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return
 			}
 
-			// 更新 agent 字段
+			// 更新 agent 和 agentType 字段
 			user.Agent = req.Agent
+			if req.AgentType != "" {
+				user.AgentType = req.AgentType
+			} else if req.Agent != "" && user.AgentType == "" {
+				// 如果设置了 agent 但没有 agentType，默认使用 "agent"
+				user.AgentType = "agent"
+			}
 			updatedUser, err := userManager.UpdateUser(*user)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
@@ -536,17 +556,18 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			if logger != nil {
-				logger.Info("[UserRoute] 用户 " + user.Username + " 更新默认智能体: " + req.Agent)
+				logger.Info("[UserRoute] 用户 " + user.Username + " 更新默认智能体: " + req.Agent + " (类型: " + getAgentTypeWithDefault(updatedUser.AgentType) + ")")
 			}
 
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
 				"message": "默认智能体更新成功",
 				"data": gin.H{
-					"id":       updatedUser.Id,
-					"username": updatedUser.Username,
-					"role":     updatedUser.Role,
-					"agent":    updatedUser.Agent,
+					"id":        updatedUser.Id,
+					"username":  updatedUser.Username,
+					"role":      updatedUser.Role,
+					"agent":     updatedUser.Agent,
+					"agentType": getAgentTypeWithDefault(updatedUser.AgentType),
 				},
 			})
 		})
@@ -563,6 +584,7 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 					"role":      u.Role,
 					"isEnabled": u.IsEnabled,
 					"agent":     u.Agent,
+					"agentType": getAgentTypeWithDefault(u.AgentType),
 					"createdAt": u.CreatedAt,
 					"updatedAt": u.UpdatedAt,
 				})
@@ -579,13 +601,23 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			userId := c.Param("userId")
 
 			var req struct {
-				Agent string `json:"agent"`
+				Agent     string `json:"agent"`
+				AgentType string `json:"agentType"`
 			}
 
 			if err := c.ShouldBindJSON(&req); err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
 					"error":   "参数无效",
+				})
+				return
+			}
+
+			// 验证 agentType
+			if req.AgentType != "" && req.AgentType != "agent" && req.AgentType != "group" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "agentType 必须是 agent 或 group",
 				})
 				return
 			}
@@ -600,8 +632,14 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return
 			}
 
-			// 更新 agent 字段
+			// 更新 agent 和 agentType 字段
 			user.Agent = req.Agent
+			if req.AgentType != "" {
+				user.AgentType = req.AgentType
+			} else if req.Agent != "" && user.AgentType == "" {
+				// 如果设置了 agent 但没有 agentType，默认使用 "agent"
+				user.AgentType = "agent"
+			}
 			updatedUser, err := userManager.UpdateUser(*user)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
@@ -612,21 +650,30 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			if logger != nil {
-				logger.Info("[UserRoute] 已更新用户 " + user.Username + " 的 Agent 绑定: " + req.Agent)
+				logger.Info("[UserRoute] 已更新用户 " + user.Username + " 的 Agent 绑定: " + req.Agent + " (类型: " + getAgentTypeWithDefault(updatedUser.AgentType) + ")")
 			}
 
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
 				"message": "用户 Agent 绑定更新成功",
 				"data": gin.H{
-					"id":       updatedUser.Id,
-					"username": updatedUser.Username,
-					"role":     updatedUser.Role,
-					"agent":    updatedUser.Agent,
+					"id":        updatedUser.Id,
+					"username":  updatedUser.Username,
+					"role":      updatedUser.Role,
+					"agent":     updatedUser.Agent,
+					"agentType": getAgentTypeWithDefault(updatedUser.AgentType),
 				},
 			})
 		})
 	}
+}
+
+// getAgentTypeWithDefault 获取绑定类型，如果为空则返回默认值 "agent"
+func getAgentTypeWithDefault(agentType string) string {
+	if agentType == "" {
+		return "agent"
+	}
+	return agentType
 }
 
 // isValidUsername 验证用户名格式

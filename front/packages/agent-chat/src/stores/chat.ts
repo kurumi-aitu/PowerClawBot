@@ -168,7 +168,7 @@ export const useChatStore = defineStore('chat', () => {
 
     /**
      * 清空 agents 列表
-     * 如果用户绑定了智能体，则初始化为绑定的智能体；否则为空数组
+     * 如果用户绑定了智能体或智能体组，则初始化为绑定的智能体；否则为空数组
      */
     const clearAgents = () => {
         const user = useUserStore().user;

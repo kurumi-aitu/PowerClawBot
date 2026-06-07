@@ -122,7 +122,7 @@ func GetAgentManager() interfaces.IAgentManager {
 | 目录 | 用途 |
 |------|------|
 | `config/` | 配置结构体（模型信息、RAG 配置、Token 统计、工具调用配置、聊天设置、文件访问、上下文压缩策略等） |
-| `messages/` | 消息类型定义（智能体、用户、工具、技能、工作流、认证、内存、页面路由等） |
+| `messages/` | 消息类型定义（智能体、用户、工具、技能、工作流、认证、内存、页面路由等）。用户类型包含 `AgentType` 字段支持绑定智能体或智能体组 |
 | `enums/` | 枚举类型（ChannelMessageType、WorkflowState 等） |
 | `exceptions/` | 自定义异常 |
 | `datastructs/tables/` | 数据库表结构体（Entity、User、Linq 查询构建器） |
@@ -161,7 +161,7 @@ func GetAgentManager() interfaces.IAgentManager {
 | `tasks.go` | `/api/tasks` | 定时任务管理 |
 | `tools.go` | `/api/tools` | 工具管理 |
 | `upload.go` | `/api/upload` | 文件上传 |
-| `users.go` | `/api/users` | 用户管理、登录/刷新 Token |
+| `users.go` | `/api/users` | 用户管理、登录/刷新 Token、用户智能体绑定（支持 agent/group 类型） |
 | `workspace.go` | `/api/workspace` | 工作空间管理 |
 | `issues.go` | `/api/issues` | 问题看板 |
 | `logs.go` | `/api/logs` | 日志查询 |

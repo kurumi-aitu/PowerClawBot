@@ -6,6 +6,8 @@ export interface User {
     username: string;
     role: 'admin' | 'user' | 'tenant';
     agent?: string;
+    /** 绑定类型：agent（智能体）或 group（智能体组） */
+    agentType?: 'agent' | 'group';
     createdAt?: number;
     lastLoginAt?: number;
     /** 租户ID（仅当角色为 tenant 时使用） */
@@ -82,6 +84,8 @@ export interface UserListItem {
     role: 'admin' | 'user' | 'tenant';
     isEnabled: boolean;
     agent?: string;
+    /** 绑定类型：agent（智能体）或 group（智能体组） */
+    agentType?: 'agent' | 'group';
     createdAt: number;
     lastLoginAt?: number;
     /** 租户ID（仅当角色为 tenant 时使用） */
@@ -93,4 +97,6 @@ export interface UserListItem {
  */
 export interface UpdateUserAgentRequest {
     agent?: string;
+    /** 绑定类型：agent（智能体）或 group（智能体组） */
+    agentType?: 'agent' | 'group';
 }
