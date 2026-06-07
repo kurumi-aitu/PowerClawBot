@@ -373,30 +373,80 @@
                   </div>
                 </el-alert>
               </div>
-              <div class="config-grid">
-                <ConfigCard
-                  v-for="agent in paginatedSubAgents"
-                  :key="agent.name"
-                  :title="agent.name"
-                  :description="agent.describe"
-                  :icon="Connection"
-                  v-model="subAgentsMap[agent.name]"
-                  :disabled="editForm.allowAllAgents"
-                  @update:model-value="toggleSubAgent(agent.name, $event)"
-                />
+
+              <!-- 子智能体搜索输入框（带实时检索下拉框） -->
+              <div class="skill-search-wrapper" ref="subAgentSearchWrapperRef">
+                <el-input
+                  v-model="subAgentsSearchQuery"
+                  :placeholder="t('agents.sub_agents_search_placeholder')"
+                  clearable
+                  class="skill-search-input"
+                  @input="handleSubAgentsSearchInput"
+                  @focus="showSubAgentsDropdown = true"
+                  @blur="handleSubAgentsSearchBlur"
+                  @keydown.enter.prevent="handleSubAgentEnterSelect"
+                  @keydown.up.prevent="navigateSubAgentDropdown(-1)"
+                  @keydown.down.prevent="navigateSubAgentDropdown(1)"
+                  @keydown.escape="showSubAgentsDropdown = false"
+                >
+                  <template #prefix>
+                    <el-icon><Search /></el-icon>
+                  </template>
+                </el-input>
+                <!-- 检索下拉框 -->
+                <div v-show="showSubAgentsDropdown && filteredSubAgentOptions.length > 0" class="skill-dropdown">
+                  <div class="skill-dropdown__list">
+                    <div
+                      v-for="(agent, index) in filteredSubAgentOptions"
+                      :key="agent.name"
+                      :class="['skill-dropdown__item', { 'skill-dropdown__item--active': index === subAgentDropdownIndex }]"
+                      @click="handleSubAgentOptionClick(agent)"
+                      @mouseenter="subAgentDropdownIndex = index"
+                    >
+                      <div class="skill-dropdown__item-info">
+                        <span class="skill-dropdown__item-name">{{ agent.name }}</span>
+                        <span class="skill-dropdown__item-desc">{{ agent.describe }}</span>
+                      </div>
+                      <el-tag
+                        :type="isSubAgentConfigured(agent.name) ? 'success' : 'info'"
+                        size="small"
+                      >
+                        {{ isSubAgentConfigured(agent.name) ? t('agents.sub_agent_configured') : t('agents.sub_agent_not_configured') }}
+                      </el-tag>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div v-if="paginatedSubAgents.length === 0" class="empty-tab">
-                {{ t('agents.no_sub_agents') }}
-              </div>
-              <!-- 分页 -->
-              <div v-if="subAgentsTotalPages > 1" class="tab-pagination">
-                <el-pagination
-                  v-model:current-page="subAgentsPage"
-                  :page-size="editPanelPageSize"
-                  :total="availableSubAgents.length"
-                  layout="prev, pager, next"
-                  size="small"
-                />
+
+              <!-- 已配置的子智能体列表 -->
+              <div class="configured-skills-section">
+                <h4 class="section-label">{{ t('agents.configured_sub_agents') }} ({{ editForm.subAgents.length }})</h4>
+                <div v-if="editForm.subAgents.length > 0" class="configured-skills-list">
+                  <div
+                    v-for="agentName in editForm.subAgents"
+                    :key="agentName"
+                    class="configured-skill-item"
+                  >
+                    <div class="configured-skill-info">
+                      <el-icon class="configured-skill-icon"><Connection /></el-icon>
+                      <span class="configured-skill-name">{{ agentName }}</span>
+                      <span class="configured-skill-desc">{{ getSubAgentDescription(agentName) }}</span>
+                    </div>
+                    <el-button
+                      type="danger"
+                      size="small"
+                      link
+                      @click="removeSubAgent(agentName)"
+                      :disabled="editForm.allowAllAgents"
+                    >
+                      <el-icon><Delete /></el-icon>
+                      {{ t('common.remove') }}
+                    </el-button>
+                  </div>
+                </div>
+                <div v-else class="empty-tab">
+                  {{ t('agents.no_sub_agents_configured') }}
+                </div>
               </div>
             </div>
           </el-tab-pane>
@@ -605,6 +655,12 @@ const showToolsDropdown = ref(false);
 const toolDropdownIndex = ref(0);
 const toolSearchWrapperRef = ref<HTMLElement>();
 
+// 子智能体搜索下拉框状态
+const subAgentsSearchQuery = ref('');
+const showSubAgentsDropdown = ref(false);
+const subAgentDropdownIndex = ref(0);
+const subAgentSearchWrapperRef = ref<HTMLElement>();
+
 // 分页
 const skillsPage = ref(1);
 const toolsPage = ref(1);
@@ -620,13 +676,16 @@ const drawerSize = computed(() => {
 onMounted(async () => {
   await loadAgents();
 
-  // 点击外部关闭技能搜索下拉框
+  // 点击外部关闭搜索下拉框
   document.addEventListener('click', (e) => {
     if (skillSearchWrapperRef.value && !skillSearchWrapperRef.value.contains(e.target as Node)) {
       showSkillsDropdown.value = false;
     }
     if (toolSearchWrapperRef.value && !toolSearchWrapperRef.value.contains(e.target as Node)) {
       showToolsDropdown.value = false;
+    }
+    if (subAgentSearchWrapperRef.value && !subAgentSearchWrapperRef.value.contains(e.target as Node)) {
+      showSubAgentsDropdown.value = false;
     }
   });
 });
@@ -713,6 +772,9 @@ const openEditPanel = async (agent: IAgent) => {
   toolsSearchQuery.value = '';
   showToolsDropdown.value = false;
   toolDropdownIndex.value = 0;
+  subAgentsSearchQuery.value = '';
+  showSubAgentsDropdown.value = false;
+  subAgentDropdownIndex.value = 0;
   skillsPage.value = 1;
   toolsPage.value = 1;
   modelsPage.value = 1;
@@ -922,6 +984,88 @@ const removeTool = (toolName: string) => {
   const index = editForm.tools.indexOf(toolName);
   if (index > -1) {
     editForm.tools.splice(index, 1);
+  }
+};
+
+// ===== 子智能体搜索下拉框方法 =====
+
+// 过滤后的子智能体选项（根据搜索查询，排除当前编辑的智能体）
+const filteredSubAgentOptions = computed(() => {
+  const query = subAgentsSearchQuery.value.toLowerCase().trim();
+  // 排除当前编辑的智能体
+  const availableAgents = agents.value.filter(a => a.name !== editingAgent.value?.name);
+
+  if (!query) {
+    return availableAgents;
+  }
+  // 模糊匹配名称和描述
+  return availableAgents.filter(agent => {
+    const nameMatch = agent.name.toLowerCase().includes(query);
+    const descMatch = agent.describe?.toLowerCase().includes(query);
+    return nameMatch || descMatch;
+  });
+});
+
+// 检查子智能体是否已配置
+const isSubAgentConfigured = (agentName: string) => {
+  return editForm.subAgents.includes(agentName);
+};
+
+// 获取子智能体描述
+const getSubAgentDescription = (agentName: string) => {
+  const agent = agents.value.find(a => a.name === agentName);
+  return agent?.describe || '';
+};
+
+// 搜索输入处理
+const handleSubAgentsSearchInput = () => {
+  showSubAgentsDropdown.value = true;
+  subAgentDropdownIndex.value = 0;
+};
+
+// 失去焦点时隐藏下拉框（延迟处理，避免点击选项时无法触发）
+const handleSubAgentsSearchBlur = () => {
+  setTimeout(() => {
+    showSubAgentsDropdown.value = false;
+  }, 200);
+};
+
+// 键盘导航下拉框
+const navigateSubAgentDropdown = (direction: number) => {
+  const options = filteredSubAgentOptions.value;
+  if (options.length === 0) return;
+
+  subAgentDropdownIndex.value = (subAgentDropdownIndex.value + direction + options.length) % options.length;
+};
+
+// 回车选中子智能体
+const handleSubAgentEnterSelect = () => {
+  const options = filteredSubAgentOptions.value;
+  if (options.length === 0) return;
+
+  const selectedAgent = options[subAgentDropdownIndex.value];
+  if (selectedAgent && !isSubAgentConfigured(selectedAgent.name)) {
+    // 添加到配置列表
+    editForm.subAgents.push(selectedAgent.name);
+    subAgentsSearchQuery.value = '';
+    showSubAgentsDropdown.value = false;
+  }
+};
+
+// 点击下拉选项
+const handleSubAgentOptionClick = (agent: IAgent) => {
+  if (!isSubAgentConfigured(agent.name)) {
+    editForm.subAgents.push(agent.name);
+    subAgentsSearchQuery.value = '';
+    showSubAgentsDropdown.value = false;
+  }
+};
+
+// 移除已配置的子智能体
+const removeSubAgent = (agentName: string) => {
+  const index = editForm.subAgents.indexOf(agentName);
+  if (index > -1) {
+    editForm.subAgents.splice(index, 1);
   }
 };
 
