@@ -3,9 +3,9 @@ import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   DArrowLeft, DArrowRight,
-  Monitor as MonitorIcon, Iphone, FolderChecked, Clock, Link, FullScreen
+  Monitor as MonitorIcon, Iphone, FolderChecked, Clock, Link, FullScreen, WarningFilled
 } from '@element-plus/icons-vue'
-import { useChatStore } from '@xyxandwxx/agent-chat'
+import { useChatStore, useUserStore } from '@xyxandwxx/agent-chat'
 import {
   getSnapshots, createSnapshot, deleteSnapshot,
   getHistory, commitAndPush,
@@ -23,6 +23,7 @@ const emit = defineEmits<{
 }>()
 
 const chatStore = useChatStore()
+const userStore = useUserStore()
 
 // 状态
 const deviceView = ref<'desktop' | 'mobile'>('desktop')
@@ -43,8 +44,18 @@ const previewUrl = import.meta.env.VITE_PREVIEW_URL || ''
 // 工作目录路径（从环境变量获取）
 const workspacePath = computed(() => import.meta.env.VITE_WORKSPACE_PATH || '')
 
-// 是否已就绪（已连接且 sessionId 已获取）
-const isReady = computed(() => chatStore.isConnected && !!chatStore.sessionId)
+// 用户是否绑定了智能体
+const hasAgent = computed(() => !!userStore.user?.agent)
+
+// 是否已就绪（已连接、sessionId 已获取、用户已绑定智能体）
+const isReady = computed(() => chatStore.isConnected && !!chatStore.sessionId && hasAgent.value)
+
+// 未绑定智能体时显示提示
+watch(hasAgent, (bound) => {
+  if (!bound && userStore.isLoggedIn) {
+    ElMessage.error('当前用户未绑定智能体，请联系管理员配置')
+  }
+}, { immediate: true })
 
 // 格式化时间
 const formatTime = (isoStr: string) => {
@@ -203,7 +214,7 @@ watch(isReady, (ready) => {
       <div class="workspace__toolbar-right">
         <el-tooltip
           :disabled="isReady"
-          content="请先连接服务器"
+          :content="!hasAgent ? '请先联系管理员绑定智能体' : '请先连接服务器'"
           placement="bottom"
         >
           <el-button
@@ -220,7 +231,7 @@ watch(isReady, (ready) => {
         </el-tooltip>
         <el-tooltip
           :disabled="isReady"
-          content="请先连接服务器"
+          :content="!hasAgent ? '请先联系管理员绑定智能体' : '请先连接服务器'"
           placement="bottom"
         >
           <el-button
@@ -258,8 +269,16 @@ watch(isReady, (ready) => {
 
     <!-- 内容区 -->
     <div class="workspace__content">
+      <!-- 未绑定智能体提示 -->
+      <div v-if="!hasAgent" class="workspace__no-agent">
+        <el-icon :size="48" color="#f59e0b"><WarningFilled /></el-icon>
+        <h3>未绑定智能体</h3>
+        <p>当前用户尚未绑定智能体，无法使用快照和历史功能。</p>
+        <p>请联系管理员为您配置绑定智能体后再试。</p>
+      </div>
+
       <!-- 主工作区：预览 -->
-      <div class="workspace__preview">
+      <div v-else class="workspace__preview">
         <div
           class="workspace__preview-frame"
           :class="{ 'workspace__preview-frame--mobile': deviceView === 'mobile' }"
@@ -444,5 +463,30 @@ watch(isReady, (ready) => {
   justify-content: center;
   color: #6b7280;
   font-size: 14px;
+}
+
+/* 未绑定智能体提示 */
+.workspace__no-agent {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #8b949e;
+}
+
+.workspace__no-agent h3 {
+  margin: 8px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #f59e0b;
+}
+
+.workspace__no-agent p {
+  margin: 0;
+  font-size: 13px;
+  color: #8b949e;
 }
 </style>
