@@ -134,10 +134,39 @@
           <!-- Tab 1: Role Configuration -->
           <el-tab-pane :label="t('agents.role_config')" name="role">
             <div class="tab-content">
-              <MarkdownEditor
-                v-model="editForm.systemPrompt"
-                :placeholder="t('agents.role_placeholder')"
-              />
+              <!-- 预览模式 -->
+              <div v-if="!isEditingRole" class="role-preview-mode">
+                <div class="role-preview-header">
+                  <h4>{{ t('agents.role_preview') }}</h4>
+                  <el-button type="primary" size="small" @click="enterRoleEditMode">
+                    <el-icon><Edit /></el-icon>
+                    {{ t('agents.edit_role') }}
+                  </el-button>
+                </div>
+                <div class="role-preview-content">
+                  <div v-if="editForm.systemPrompt" class="markdown-preview" v-html="renderedSystemPrompt"></div>
+                  <div v-else class="empty-role">{{ t('agents.no_role') }}</div>
+                </div>
+              </div>
+              <!-- 编辑模式 -->
+              <div v-else class="role-edit-mode">
+                <div class="role-edit-header">
+                  <h4>{{ t('agents.role_edit') }}</h4>
+                  <div class="role-edit-actions">
+                    <el-button size="small" @click="cancelRoleEdit">
+                      {{ t('common.cancel') }}
+                    </el-button>
+                    <el-button type="primary" size="small" @click="saveRoleEdit">
+                      <el-icon><Check /></el-icon>
+                      {{ t('common.confirm') }}
+                    </el-button>
+                  </div>
+                </div>
+                <MarkdownEditor
+                  v-model="roleEditContent"
+                  :placeholder="t('agents.role_placeholder')"
+                />
+              </div>
             </div>
           </el-tab-pane>
 
@@ -593,6 +622,7 @@ import { skillsApi } from '../../api/index.js';
 import { toolsApi } from '../../api/index.js';
 import { configApi } from '../../api/index.js';
 import type { IAgent, ISkill, ITools, UseModelContext } from '@xyxandwxx/api-gateway';
+import MarkdownIt from 'markdown-it';
 import ConfigCard from '../../components/ConfigCard.vue';
 import MarkdownEditor from '../../components/MarkdownEditor.vue';
 
@@ -612,6 +642,16 @@ const editPanelOpen = ref(false);
 const editingAgent = ref<IAgent | null>(null);
 const activeTab = ref('role');
 const saving = ref(false);
+
+// ===== 角色编辑状态 =====
+const isEditingRole = ref(false);
+const roleEditContent = ref('');
+const md = new MarkdownIt();
+
+// 渲染系统提示词为 HTML
+const renderedSystemPrompt = computed(() => {
+  return md.render(editForm.systemPrompt || '');
+});
 
 // ===== 创建智能体状态 =====
 const createDialogVisible = ref(false);
@@ -780,6 +820,10 @@ const openEditPanel = async (agent: IAgent) => {
   modelsPage.value = 1;
   subAgentsPage.value = 1;
 
+  // 重置角色编辑状态
+  isEditingRole.value = false;
+  roleEditContent.value = '';
+
   activeTab.value = 'role';
   await loadAllResources();
   updateMaps();
@@ -790,7 +834,26 @@ const closeEditPanel = () => {
   editPanelOpen.value = false;
   setTimeout(() => {
     editingAgent.value = null;
+    isEditingRole.value = false;
+    roleEditContent.value = '';
   }, 300);
+};
+
+// ===== 角色编辑操作 =====
+const enterRoleEditMode = () => {
+  roleEditContent.value = editForm.systemPrompt;
+  isEditingRole.value = true;
+};
+
+const cancelRoleEdit = () => {
+  isEditingRole.value = false;
+  roleEditContent.value = '';
+};
+
+const saveRoleEdit = () => {
+  editForm.systemPrompt = roleEditContent.value;
+  isEditingRole.value = false;
+  roleEditContent.value = '';
 };
 
 const updateMaps = () => {
@@ -1603,6 +1666,107 @@ watch([availableSkills, availableTools, configuredModels, availableSubAgents], (
   margin-top: 16px;
 }
 
+/* ===== 角色预览/编辑模式样式 ===== */
+.role-preview-mode,
+.role-edit-mode {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.role-preview-header,
+.role-edit-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.role-preview-header h4,
+.role-edit-header h4 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.role-edit-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.role-preview-content {
+  flex: 1;
+  overflow-y: auto;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  padding: 16px;
+  background-color: var(--el-fill-color-lighter);
+}
+
+.markdown-preview {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+}
+
+.markdown-preview :deep(h1),
+.markdown-preview :deep(h2),
+.markdown-preview :deep(h3),
+.markdown-preview :deep(h4),
+.markdown-preview :deep(h5),
+.markdown-preview :deep(h6) {
+  margin: 16px 0 8px 0;
+  font-weight: 600;
+}
+
+.markdown-preview :deep(p) {
+  margin: 8px 0;
+}
+
+.markdown-preview :deep(code) {
+  background-color: var(--el-fill-color-light);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 0.9em;
+}
+
+.markdown-preview :deep(pre) {
+  background-color: var(--el-fill-color-light);
+  padding: 12px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 12px 0;
+}
+
+.markdown-preview :deep(pre code) {
+  background: none;
+  padding: 0;
+}
+
+.markdown-preview :deep(ul),
+.markdown-preview :deep(ol) {
+  padding-left: 24px;
+  margin: 8px 0;
+}
+
+.markdown-preview :deep(blockquote) {
+  border-left: 4px solid var(--el-color-primary);
+  padding-left: 16px;
+  margin: 12px 0;
+  color: var(--el-text-color-secondary);
+}
+
+.empty-role {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 200px;
+  color: var(--el-text-color-secondary);
+  font-size: 14px;
+}
+
 /* ===== 技能搜索下拉框样式 ===== */
 .skill-search-wrapper {
   position: relative;
@@ -1624,7 +1788,7 @@ watch([availableSkills, availableTools, configuredModels, availableSubAgents], (
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   margin-top: 4px;
-  max-height: 300px;
+  max-height: 400px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -1689,7 +1853,7 @@ watch([availableSkills, availableTools, configuredModels, availableSubAgents], (
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 400px;
+  max-height: 600px;
   overflow-y: auto;
   padding: 4px;
 }
