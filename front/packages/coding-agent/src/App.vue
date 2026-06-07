@@ -1,7 +1,14 @@
 <script setup lang="ts">
-import HelloWorld from './components/HelloWorld.vue'
+import { computed } from 'vue'
+import { useUserStore } from '@xyxandwxx/agent-chat'
+import LoginPage from './views/LoginPage.vue'
+import MainLayout from './views/MainLayout.vue'
+
+const userStore = useUserStore()
+const isLoggedIn = computed(() => userStore.isLoggedIn)
 </script>
 
 <template>
-  <HelloWorld />
+  <LoginPage v-if="!isLoggedIn" />
+  <MainLayout v-else />
 </template>

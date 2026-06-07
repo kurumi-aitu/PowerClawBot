@@ -35,6 +35,7 @@ power-claw-bot/
 | **web-ui**      | Vue 3 + Element Plus 管理界面，提供配置管理、智能体/技能/工具的可视化操作                               | —                                                                        |
 | **agent-chat**  | Vue 3 聊天 UI 组件库，支持多智能体对话、WebSocket 实时通信、工具调用可视化                              | [front/packages/agent-chat/AGENTS.md](front/packages/agent-chat/AGENTS.md)   |
 | **vibe-coding** | React 18 AI 编程助手前端，对话式编程 + Monaco 编辑器 + 实时预览                                         | [front/packages/vibe-coding/AGENTS.md](front/packages/vibe-coding/AGENTS.md) |
+| **coding-agent** | Vue 3 AI 编程助手前端，对话式编程 + Monaco 编辑器 + 实时预览（Vue 版）                                | [front/packages/coding-agent/AGENTS.md](front/packages/coding-agent/AGENTS.md) |
 
 ---
 
@@ -49,6 +50,7 @@ power-claw-bot/
 - **Web UI**: Vue 3 + TypeScript + Element Plus + Pinia
 - **Vibe Coding**: React 18 + TypeScript + Tailwind CSS + Monaco Editor
 - **Agent Chat**: Vue 3 + TypeScript + Pinia + Element Plus
+- **Coding Agent**: Vue 3 + TypeScript + Pinia + Element Plus + Monaco Editor
 - **共享包**: `@xyxandwxx/api-gateway`（类型 + API）、`@xyxandwxx/transport`（WebSocket 传输层）
 - **构建工具**: Vite
 
@@ -117,3 +119,4 @@ const loadConfig = async () => { ... }
 | background  | [background/AGENTS.md](background/AGENTS.md)                                 |
 | agent-chat  | [front/packages/agent-chat/AGENTS.md](front/packages/agent-chat/AGENTS.md)   |
 | vibe-coding | [front/packages/vibe-coding/AGENTS.md](front/packages/vibe-coding/AGENTS.md) |
+| coding-agent | [front/packages/coding-agent/AGENTS.md](front/packages/coding-agent/AGENTS.md) |
