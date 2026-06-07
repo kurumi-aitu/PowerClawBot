@@ -9,7 +9,7 @@ Coding Agent 是一个基于 Vue 3 的 AI 编程助手前端模块，提供对�
 - **框架**: Vue 3 + TypeScript（Composition API / `<script setup>`）
 - **UI 组件库**: Element Plus
 - **状态管理**: Pinia（复用 agent-chat 的 `useChatStore` / `useUserStore`）
-- **代码编辑器**: Monaco Editor
+- **代码编辑器**: monaco-editor-vue3（Vue 3 封装）
 - **构建工具**: Vite
 - **聊天组件**: `@xyxandwxx/agent-chat`（TimelineChatLayout）
 - **API 层**: `@xyxandwxx/api-gateway`
@@ -83,5 +83,5 @@ pnpm preview
 | `@xyxandwxx/api-gateway` | 共享 API 类型和请求封装 |
 | `element-plus` | UI 组件库 |
 | `pinia` | 状态管理 |
-| `monaco-editor` | 代码编辑器 |
+| `monaco-editor-vue3` | 代码编辑器（Vue 3 封装） |
 | `axios` | HTTP 客户端 |

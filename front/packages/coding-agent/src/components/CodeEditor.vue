@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
-import * as monaco from 'monaco-editor'
+import { ref } from 'vue'
+import MonacoEditor from 'monaco-editor-vue3'
 
 const props = withDefaults(defineProps<{
   code: string
@@ -9,42 +9,20 @@ const props = withDefaults(defineProps<{
   fileName: 'TodoApp.jsx'
 })
 
-const editorContainerRef = ref<HTMLDivElement | null>(null)
 const copied = ref(false)
-let editor: monaco.editor.IStandaloneCodeEditor | null = null
 
-// 初始化编辑器
-onMounted(() => {
-  if (!editorContainerRef.value) return
-
-  editor = monaco.editor.create(editorContainerRef.value, {
-    value: props.code,
-    language: 'javascript',
-    theme: 'vs-dark',
-    readOnly: false,
-    minimap: { enabled: true },
-    fontSize: 13,
-    lineHeight: 22,
-    fontFamily: "'Cascadia Code', 'Fira Code', 'Consolas', monospace",
-    scrollBeyondLastLine: false,
-    wordWrap: 'on',
-    tabSize: 2,
-    automaticLayout: true
-  })
-})
-
-// 监听代码变化
-watch(() => props.code, (newCode) => {
-  if (editor && editor.getValue() !== newCode) {
-    editor.setValue(newCode)
-  }
-})
-
-// 销毁编辑器
-onBeforeUnmount(() => {
-  editor?.dispose()
-  editor = null
-})
+// Monaco 编辑器配置
+const editorOptions = {
+  readOnly: false,
+  minimap: { enabled: true },
+  fontSize: 13,
+  lineHeight: 22,
+  fontFamily: "'Cascadia Code', 'Fira Code', 'Consolas', monospace",
+  scrollBeyondLastLine: false,
+  wordWrap: 'on',
+  tabSize: 2,
+  automaticLayout: true
+}
 
 // 复制代码
 const handleCopy = () => {
@@ -112,8 +90,16 @@ const handleCopy = () => {
           <span class="code-editor__breadcrumb-item">{{ fileName }}</span>
         </div>
 
-        <!-- Monaco 编辑器容器 -->
-        <div ref="editorContainerRef" class="code-editor__monaco" />
+        <!-- Monaco 编辑器 -->
+        <div class="code-editor__monaco">
+          <MonacoEditor
+            :value="code"
+            language="javascript"
+            theme="vs-dark"
+            :options="editorOptions"
+            style="width: 100%; height: 100%"
+          />
+        </div>
       </div>
     </div>
 
