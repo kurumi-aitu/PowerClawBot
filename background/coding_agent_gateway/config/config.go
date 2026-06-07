@@ -1,0 +1,79 @@
+package config
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+)
+
+// Config coding_agent_gateway 全局配置
+type Config struct {
+	// 服务端口
+	Port int
+	// 服务主机
+	Host string
+	// CORS 是否启用
+	CorsEnabled bool
+	// 主 gateway 服务地址
+	GatewayBaseURL string
+}
+
+// 全局配置实例
+var globalConfig *Config
+
+// Load 从环境变量加载配置
+func Load() *Config {
+	cfg := &Config{
+		Port:           getEnvInt("CODING_AGENT_PORT", 3001),
+		Host:           getEnvStr("CODING_AGENT_HOST", "0.0.0.0"),
+		CorsEnabled:    getEnvBool("CODING_AGENT_CORS_ENABLED", true),
+		GatewayBaseURL: getEnvStr("GATEWAY_BASE_URL", "http://localhost:3000/api"),
+	}
+
+	globalConfig = cfg
+	return cfg
+}
+
+// Get 获取全局配置实例
+func Get() *Config {
+	if globalConfig == nil {
+		return Load()
+	}
+	return globalConfig
+}
+
+// String 返回配置的字符串表示（用于日志）
+func (c *Config) String() string {
+	return fmt.Sprintf(
+		"Port=%d, Host=%s, CorsEnabled=%v, GatewayBaseURL=%s",
+		c.Port, c.Host, c.CorsEnabled, c.GatewayBaseURL,
+	)
+}
+
+// getEnvStr 从环境变量获取字符串值，如果不存在返回默认值
+func getEnvStr(key, defaultVal string) string {
+	if val := os.Getenv(key); val != "" {
+		return val
+	}
+	return defaultVal
+}
+
+// getEnvInt 从环境变量获取整数值，如果不存在或解析失败返回默认值
+func getEnvInt(key string, defaultVal int) int {
+	if val := os.Getenv(key); val != "" {
+		if intVal, err := strconv.Atoi(val); err == nil {
+			return intVal
+		}
+	}
+	return defaultVal
+}
+
+// getEnvBool 从环境变量获取布尔值，如果不存在或解析失败返回默认值
+func getEnvBool(key string, defaultVal bool) bool {
+	if val := os.Getenv(key); val != "" {
+		if boolVal, err := strconv.ParseBool(val); err == nil {
+			return boolVal
+		}
+	}
+	return defaultVal
+}

@@ -17,9 +17,11 @@
 coding_agent_gateway/
 ├── main.go                     # 入口：注册服务 → 初始化 → 启动服务器
 ├── server.go                   # GatewayServer：gin 引擎、中间件、CORS
-├── inject.go                   # ore 依赖注入注册（GitService）
+├── inject.go                   # 服务注册（配置加载、GitService）
 ├── initializer.go              # 模块初始化（git 环境检测）
 ├── go.mod                      # 模块定义
+├── config/
+│   └── config.go               # 全局配置（环境变量读取）
 ├── gateway/
 │   └── coding_agent_routes.go  # HTTP 路由处理器
 ├── service/
@@ -93,7 +95,12 @@ type CommitHistory struct {
 
 | 变量 | 说明 | 默认值 |
 |------|------|--------|
-| `VITE_CODING_AGENT_API_URL` | 前端调用地址 | `http://localhost:3001/api` |
+| `CODING_AGENT_PORT` | 服务端口 | `3001` |
+| `CODING_AGENT_HOST` | 服务主机 | `0.0.0.0` |
+| `CODING_AGENT_CORS_ENABLED` | 是否启用 CORS | `true` |
+| `GATEWAY_BASE_URL` | 主 gateway 服务地址 | `http://localhost:3000/api` |
+
+配置通过 `config/config.go` 从环境变量加载，启动时打印完整配置信息。
 
 ## 依赖模块
 

@@ -18,15 +18,10 @@ type GatewayServer struct {
 	engine *gin.Engine
 	// HTTP 服务器
 	httpServer *http.Server
-	// 配置
-	config interfaces.IPowerClawConfig
-	// 日志记录器
-	logger interfaces.ILogger
 }
 
 // NewGatewayServer 创建网关服务器实例
 func NewGatewayServer() *GatewayServer {
-	config := serverids.GetPowerClawConfig()
 	logger := serverids.GetLogger()
 
 	// 设置 Gin 模式
@@ -39,32 +34,30 @@ func NewGatewayServer() *GatewayServer {
 
 	server := &GatewayServer{
 		engine: engine,
-		config: config,
-		logger: logger,
 	}
 
 	// 设置中间件
-	server.setupMiddlewares()
+	server.setupMiddlewares(logger)
 
 	return server
 }
 
 // setupMiddlewares 设置中间件
-func (s *GatewayServer) setupMiddlewares() {
+func (s *GatewayServer) setupMiddlewares(logger interfaces.ILogger) {
 	// 错误恢复 - 必须最先注册
 	s.engine.Use(gin.Recovery())
 
 	// 请求日志
 	s.engine.Use(func(c *gin.Context) {
-		if s.logger != nil {
-			s.logger.Debug(fmt.Sprintf("[CodingAgentGateway] %s %s", c.Request.Method, c.Request.URL.Path))
+		if logger != nil {
+			logger.Debug(fmt.Sprintf("[CodingAgentGateway] %s %s", c.Request.Method, c.Request.URL.Path))
 		}
 		c.Next()
 	})
 
 	// CORS 跨域支持
-	if s.config.GetCorsEnabled() {
-		s.logger.Info("[CodingAgentGateway] CORS 跨域支持已启用")
+	if appConfig.CorsEnabled {
+		logger.Info("[CodingAgentGateway] CORS 跨域支持已启用")
 		s.engine.Use(cors.New(cors.Config{
 			AllowAllOrigins: true,
 			AllowMethods:    []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
@@ -77,8 +70,10 @@ func (s *GatewayServer) setupMiddlewares() {
 
 // RegisterRoutes 注册 API 路由
 func (s *GatewayServer) RegisterRoutes() {
+	logger := serverids.GetLogger()
+
 	apiRouter := s.engine.Group("/api")
-	gateway.RegisterCodingAgentRoutes(apiRouter, s.logger, gitService)
+	gateway.RegisterCodingAgentRoutes(apiRouter, logger, gitService)
 
 	// 健康检查端点
 	apiRouter.GET("/health", func(c *gin.Context) {
@@ -97,22 +92,21 @@ func (s *GatewayServer) GetEngine() *gin.Engine {
 
 // Start 启动服务器
 func (s *GatewayServer) Start() error {
-	host := s.config.GetHost()
-	port := s.config.GetPort()
-
-	addr := fmt.Sprintf("%s:%d", host, port)
+	addr := fmt.Sprintf("%s:%d", appConfig.Host, appConfig.Port)
 	s.httpServer = &http.Server{
 		Addr:    addr,
 		Handler: s.engine,
 	}
 
-	s.logger.Info(fmt.Sprintf("[CodingAgentGateway] HTTP 服务器已启动: http://%s", addr))
+	logger := serverids.GetLogger()
+	logger.Info(fmt.Sprintf("[CodingAgentGateway] HTTP 服务器已启动: http://%s", addr))
 
 	return s.httpServer.ListenAndServe()
 }
 
 // Stop 停止服务器
 func (s *GatewayServer) Stop() error {
-	s.logger.Info("[CodingAgentGateway] 正在停止服务器...")
+	logger := serverids.GetLogger()
+	logger.Info("[CodingAgentGateway] 正在停止服务器...")
 	return s.httpServer.Close()
 }

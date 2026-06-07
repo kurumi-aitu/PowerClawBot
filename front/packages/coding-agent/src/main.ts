@@ -40,13 +40,16 @@ initAgentChatConfig({
     userInfoKey: 'power_claw_user_info'
   },
   api: {
-    baseUrl: import.meta.env.VITE_API_BASE_URL || `${localUrl.protocol}//${localUrl.hostname}:3000/api`
+    baseUrl: import.meta.env.VITE_API_BASE_URL
+      || (import.meta.env.DEV
+        ? `${localUrl.protocol}//${localUrl.hostname}:3001/api`
+        : `${localUrl.origin}/api`)
   },
   websocket: {
     host: import.meta.env.VITE_WS_HOST || localUrl.hostname,
     port: import.meta.env.DEV
-      ? parseInt(import.meta.env.VITE_WS_PORT || '3000')
-      : parseInt(localUrl.port || '3000'),
+      ? parseInt(import.meta.env.VITE_WS_PORT || '3001')
+      : parseInt(localUrl.port || (localUrl.protocol === 'https:' ? '443' : '80')),
     path: import.meta.env.VITE_WS_PATH || '/ws',
     reconnectDelay: 5000
   }
