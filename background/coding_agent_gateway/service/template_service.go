@@ -246,40 +246,51 @@ func (t *TemplateService) runInitTask(sessionId, userId, workspacePath string) {
 	// 1. 解压模板到工作空间
 	templatePath := t.GetTemplatePath(userId)
 	if templatePath == "" {
-		t.logger.Error("[TemplateService] 步骤 1/3 失败: 未找到模板文件")
+		t.logger.Error("[TemplateService] 步骤 1/4 失败: 未找到模板文件")
 		t.failTask(sessionId, "未找到模板文件")
 		return
 	}
-	t.logger.Info("[TemplateService] 步骤 1/3: 解压模板文件: " + templatePath)
+	t.logger.Info("[TemplateService] 步骤 1/4: 解压模板文件: " + templatePath)
 
 	if err := t.extractTemplate(templatePath, workspacePath); err != nil {
-		t.logger.Error("[TemplateService] 步骤 1/3 失败: " + err.Error())
+		t.logger.Error("[TemplateService] 步骤 1/4 失败: " + err.Error())
 		t.failTask(sessionId, fmt.Sprintf("解压模板失败: %v", err))
 		return
 	}
-	t.logger.Info("[TemplateService] 步骤 1/3 完成: 模板解压成功")
+	t.logger.Info("[TemplateService] 步骤 1/4 完成: 模板解压成功")
 
 	// 2. 运行 bun install
-	t.logger.Info("[TemplateService] 步骤 2/3: 运行 bun install 安装依赖")
+	t.logger.Info("[TemplateService] 步骤 2/4: 运行 bun install 安装依赖")
 
 	if err := t.runBunInstall(workspacePath); err != nil {
-		t.logger.Error("[TemplateService] 步骤 2/3 失败: " + err.Error())
+		t.logger.Error("[TemplateService] 步骤 2/4 失败: " + err.Error())
 		// 安装失败，删除解压的内容
 		t.cleanWorkspace(workspacePath)
 		t.failTask(sessionId, fmt.Sprintf("安装依赖失败: %v", err))
 		return
 	}
-	t.logger.Info("[TemplateService] 步骤 2/3 完成: 依赖安装成功")
+	t.logger.Info("[TemplateService] 步骤 2/4 完成: 依赖安装成功")
 
-	// 3. 创建 .inited 文件
-	t.logger.Info("[TemplateService] 步骤 3/3: 创建初始化标记文件")
+	// 3. 初始化 git 仓库
+	t.logger.Info("[TemplateService] 步骤 3/4: 初始化 git 仓库")
+
+	if err := t.initGitRepo(workspacePath); err != nil {
+		t.logger.Error("[TemplateService] 步骤 3/4 失败: " + err.Error())
+		// git 初始化失败不是致命错误，继续执行
+		t.logger.Warn("[TemplateService] git 初始化失败，但继续执行: " + err.Error())
+	} else {
+		t.logger.Info("[TemplateService] 步骤 3/4 完成: git 仓库初始化成功")
+	}
+
+	// 4. 创建 .inited 文件
+	t.logger.Info("[TemplateService] 步骤 4/4: 创建初始化标记文件")
 
 	if err := t.createInitedFile(workspacePath); err != nil {
-		t.logger.Error("[TemplateService] 步骤 3/3 失败: " + err.Error())
+		t.logger.Error("[TemplateService] 步骤 4/4 失败: " + err.Error())
 		t.failTask(sessionId, fmt.Sprintf("创建初始化标记失败: %v", err))
 		return
 	}
-	t.logger.Info("[TemplateService] 步骤 3/3 完成: 初始化标记创建成功")
+	t.logger.Info("[TemplateService] 步骤 4/4 完成: 初始化标记创建成功")
 
 	// 任务完成
 	t.completeTask(sessionId)
@@ -436,6 +447,22 @@ func (t *TemplateService) runBunInstall(workspacePath string) error {
 	if len(output) > 0 {
 		t.logger.Debug(fmt.Sprintf("[TemplateService] bun install 输出: %s", string(output)))
 	}
+	return nil
+}
+
+// initGitRepo 初始化 git 仓库
+func (t *TemplateService) initGitRepo(workspacePath string) error {
+	t.logger.Info("[TemplateService] 初始化 git 仓库: " + workspacePath)
+
+	// 执行 git init
+	cmd := exec.Command("git", "init")
+	cmd.Dir = workspacePath
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("git init 失败: %s", string(output))
+	}
+
+	t.logger.Info("[TemplateService] git 仓库初始化成功")
 	return nil
 }
 
