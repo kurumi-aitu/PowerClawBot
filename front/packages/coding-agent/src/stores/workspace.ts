@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useChatStore } from '@xyxandwxx/agent-chat'
-import { initSession } from '../api/codingAgent'
+import { initSession, getWorkspaceInitStatus } from '../api/codingAgent'
 import { ElMessage } from 'element-plus'
 
 /**
@@ -22,8 +22,14 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   // 初始化错误
   const initError = ref<string | null>(null)
 
-  // 是否已就绪（已初始化且无错误）
-  const isReady = computed(() => isInitialized.value && !initError.value)
+  // 工作空间是否已完成模板初始化（.inited 文件存在）
+  const isWorkspaceInited = ref(false)
+
+  // 是否正在检查初始化状态
+  const isCheckingInit = ref(false)
+
+  // 是否已就绪（已初始化、模板已初始化、无错误）
+  const isReady = computed(() => isInitialized.value && isWorkspaceInited.value && !initError.value)
 
   /**
    * 初始化会话
@@ -53,6 +59,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       sessionId.value = newSessionId
       isInitialized.value = true
       console.log('[Workspace] 会话工作空间初始化成功')
+
+      // 检查工作空间模板初始化状态
+      await checkWorkspaceInitStatus(newSessionId)
     } catch (error) {
       const message = error instanceof Error ? error.message : '初始化工作空间失败'
       console.error('[Workspace] 初始化失败:', message)
@@ -62,6 +71,33 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     } finally {
       isInitializing.value = false
     }
+  }
+
+  /**
+   * 检查工作空间模板初始化状态
+   * @param sid 会话 ID
+   */
+  const checkWorkspaceInitStatus = async (sid: string) => {
+    if (!sid) return
+
+    isCheckingInit.value = true
+    try {
+      const status = await getWorkspaceInitStatus(sid)
+      isWorkspaceInited.value = status.isInited
+    } catch (error) {
+      console.error('[Workspace] 检查初始化状态失败:', error)
+      isWorkspaceInited.value = false
+    } finally {
+      isCheckingInit.value = false
+    }
+  }
+
+  /**
+   * 设置工作空间已初始化
+   * 由 TemplateSelector 组件在初始化完成时调用
+   */
+  const setWorkspaceInited = () => {
+    isWorkspaceInited.value = true
   }
 
   /**
@@ -84,6 +120,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     isInitialized.value = false
     isInitializing.value = false
     initError.value = null
+    isWorkspaceInited.value = false
+    isCheckingInit.value = false
   }
 
   return {
@@ -92,10 +130,14 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     isInitialized,
     isInitializing,
     initError,
+    isWorkspaceInited,
+    isCheckingInit,
     isReady,
 
     // Actions
     initWorkspace,
+    checkWorkspaceInitStatus,
+    setWorkspaceInited,
     registerSessionCallback,
     reset
   }

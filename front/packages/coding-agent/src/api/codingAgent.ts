@@ -21,6 +21,30 @@ export interface InitSessionResponse {
   workspaceDir: string
 }
 
+// 模板信息类型
+export interface TemplateInfo {
+  fileName: string
+  size: number
+  uploadedAt: string
+}
+
+// 初始化任务状态类型
+export interface InitStatus {
+  taskId: string
+  sessionId: string
+  status: 'pending' | 'running' | 'completed' | 'failed'
+  error?: string
+  createdAt: string
+  completedAt?: string
+}
+
+// 工作空间初始化状态类型
+export interface WorkspaceInitStatus {
+  isInited: boolean
+  hasRunningTask: boolean
+  runningTask?: InitStatus
+}
+
 // 通用响应类型
 interface ApiResponse<T = unknown> {
   success: boolean
@@ -151,4 +175,95 @@ export async function initSession(sessionId: string, token: string): Promise<Ini
     return res.data
   }
   throw new Error(res.error || '初始化会话失败')
+}
+
+// ==================== 模板管理 ====================
+
+/**
+ * 上传模板文件
+ * @param userId 用户 ID
+ * @param file 模板文件
+ */
+export async function uploadTemplate(userId: string, file: File): Promise<void> {
+  const formData = new FormData()
+  formData.append('userId', userId)
+  formData.append('file', file)
+
+  const res: ApiResponse = await api.post('/coding-agent/template/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  })
+  if (!res.success) {
+    throw new Error(res.error || '上传模板失败')
+  }
+}
+
+/**
+ * 获取用户模板信息
+ * @param userId 用户 ID
+ */
+export async function getTemplate(userId: string): Promise<TemplateInfo | null> {
+  const res: ApiResponse<TemplateInfo> = await api.get('/coding-agent/template', {
+    params: { userId }
+  })
+  if (res.success) {
+    return res.data || null
+  }
+  throw new Error(res.error || '获取模板信息失败')
+}
+
+/**
+ * 删除用户模板
+ * @param userId 用户 ID
+ */
+export async function deleteTemplate(userId: string): Promise<void> {
+  const res: ApiResponse = await api.delete('/coding-agent/template', {
+    params: { userId }
+  })
+  if (!res.success) {
+    throw new Error(res.error || '删除模板失败')
+  }
+}
+
+/**
+ * 检查工作空间初始化状态
+ * @param sessionId 会话 ID
+ */
+export async function getWorkspaceInitStatus(sessionId: string): Promise<WorkspaceInitStatus> {
+  const res: ApiResponse<WorkspaceInitStatus> = await api.get('/coding-agent/workspace/init-status', {
+    params: { sessionId }
+  })
+  if (res.success && res.data) {
+    return res.data
+  }
+  throw new Error(res.error || '获取初始化状态失败')
+}
+
+/**
+ * 启动工作空间初始化任务
+ * @param sessionId 会话 ID
+ * @param userId 用户 ID
+ */
+export async function startWorkspaceInit(sessionId: string, userId: string): Promise<{ taskId: string }> {
+  const res: ApiResponse<{ taskId: string }> = await api.post('/coding-agent/workspace/init', {
+    sessionId,
+    userId
+  })
+  if (res.success && res.data) {
+    return res.data
+  }
+  throw new Error(res.error || '启动初始化任务失败')
+}
+
+/**
+ * 获取初始化任务状态
+ * @param sessionId 会话 ID
+ */
+export async function getInitTaskStatus(sessionId: string): Promise<InitStatus | null> {
+  const res: ApiResponse<InitStatus> = await api.get('/coding-agent/workspace/init-task', {
+    params: { sessionId }
+  })
+  if (res.success) {
+    return res.data || null
+  }
+  throw new Error(res.error || '获取任务状态失败')
 }

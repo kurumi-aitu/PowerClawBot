@@ -20,6 +20,10 @@ src/
 ├── main.ts                          # 入口：Pinia + Element Plus + agent-chat 配置初始化
 ├── App.vue                          # 根组件（登录状态路由）
 ├── style.css                        # 全局样式（滚动条等）
+├── api/
+│   └── codingAgent.ts               # Coding Agent API 封装
+├── stores/
+│   └── workspace.ts                 # 工作空间状态管理
 ├── views/
 │   ├── LoginPage.vue                # 登录页面
 │   └── MainLayout.vue               # 主布局（左右两栏）
@@ -27,7 +31,9 @@ src/
     ├── ChatPanel.vue                # 左侧聊天面板（包装 TimelineChatLayout）
     ├── WorkspacePanel.vue           # 右侧工作区（预览 + 工具栏）
     ├── HistoryDrawer.vue            # 版本历史抽屉
-    └── SaveSnapshotModal.vue        # 保存快照弹窗
+    ├── SaveSnapshotModal.vue        # 保存快照弹窗
+    ├── TemplateUpload.vue           # 模板上传组件
+    └── TemplateSelector.vue         # 模板选择/初始化状态组件
 ```
 
 ## 核心功能
@@ -39,6 +45,8 @@ src/
 | **实时预览** | iframe 嵌入预览 URL，支持桌面/移动端视图切换 |
 | **版本快照** | 保存/恢复版本快照，Timeline 样式的历史记录 |
 | **WebSocket 通信** | 复用 agent-chat 的 WebSocketTransport，支持自动重连 |
+| **模板管理** | 上传项目模板，新建会话时自动初始化工作空间（解压模板 + 安装依赖） |
+| **工作空间初始化** | 异步任务执行模板解压和依赖安装，实时状态反馈 |
 
 ## 状态管理
 

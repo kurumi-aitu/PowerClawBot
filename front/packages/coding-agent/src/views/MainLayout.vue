@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import ChatPanel from '../components/ChatPanel.vue'
 import WorkspacePanel from '../components/WorkspacePanel.vue'
+import { useWorkspaceStore } from '../stores/workspace'
+
+const workspaceStore = useWorkspaceStore()
 
 // 左侧聊天面板是否展开
 const isSidebarOpen = ref(true)
+
+// 工作空间是否已就绪（允许聊天）
+const isWorkspaceReady = computed(() => workspaceStore.isWorkspaceInited)
 </script>
 
 <template>
@@ -15,7 +21,7 @@ const isSidebarOpen = ref(true)
       :class="{ 'sidebar--collapsed': !isSidebarOpen }"
     >
       <div class="sidebar__inner">
-        <ChatPanel />
+        <ChatPanel :disabled="!isWorkspaceReady" />
       </div>
     </div>
 

@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import { WarningFilled } from '@element-plus/icons-vue'
 import { TimelineChatLayout, useChatStore, useUserStore } from '@xyxandwxx/agent-chat'
 import '@xyxandwxx/agent-chat/style.css'
+
+const props = defineProps<{
+  disabled?: boolean
+}>()
 
 const chatStore = useChatStore()
 const userStore = useUserStore()
 const chatLayoutRef = ref<InstanceType<typeof TimelineChatLayout> | null>(null)
+
+// 是否禁用聊天
+const isDisabled = computed(() => props.disabled ?? false)
 
 // 注册 token 失效回调：WebSocket 认证失败或 HTTP 401/403 时自动登出，回到登录页
 onMounted(() => {
@@ -19,6 +27,7 @@ onMounted(() => {
 
 // 新建会话
 const handleNewSession = async () => {
+  if (isDisabled.value) return
   chatLayoutRef.value?.newSession()
 }
 </script>
@@ -37,7 +46,7 @@ const handleNewSession = async () => {
         <el-button
           circle
           size="small"
-          :disabled="!chatStore.isConnected"
+          :disabled="!chatStore.isConnected || isDisabled"
           @click="handleNewSession"
           title="新建会话"
         >
@@ -47,8 +56,17 @@ const handleNewSession = async () => {
     </header>
 
     <!-- TimelineChatLayout 聊天区域 -->
-    <div class="chat-panel__body">
+    <div class="chat-panel__body" :class="{ 'chat-panel__body--disabled': isDisabled }">
+      <!-- 未初始化时显示提示 -->
+      <div v-if="isDisabled" class="chat-panel__disabled-overlay">
+        <el-icon :size="48" color="#e6a23c"><WarningFilled /></el-icon>
+        <h3>工作空间未初始化</h3>
+        <p>请先在右侧上传模板并初始化工作空间</p>
+      </div>
+
+      <!-- 聊天组件 -->
       <TimelineChatLayout
+        v-else
         ref="chatLayoutRef"
         theme="dark"
         :is-user-default-avatar="true"
@@ -101,5 +119,33 @@ const handleNewSession = async () => {
   flex: 1;
   overflow: hidden;
   min-height: 0;
+  position: relative;
+}
+
+.chat-panel__body--disabled {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chat-panel__disabled-overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 32px;
+  text-align: center;
+}
+
+.chat-panel__disabled-overlay h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #e6a23c;
+}
+
+.chat-panel__disabled-overlay p {
+  margin: 0;
+  font-size: 14px;
+  color: #8b949e;
 }
 </style>

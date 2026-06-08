@@ -73,3 +73,41 @@ type DeleteRepoRequest struct {
 	// 会话 ID
 	SessionId string `json:"sessionId" binding:"required"`
 }
+
+// ==================== 模板管理相关 ====================
+
+// TemplateInfo 模板信息
+type TemplateInfo struct {
+	// 模板文件名
+	FileName string `json:"fileName"`
+	// 文件大小（字节）
+	Size int64 `json:"size"`
+	// 上传时间
+	UploadedAt time.Time `json:"uploadedAt"`
+}
+
+// InitStatus 初始化任务状态
+type InitStatus struct {
+	// 任务 ID（与 sessionId 相同）
+	TaskId string `json:"taskId"`
+	// 会话 ID
+	SessionId string `json:"sessionId"`
+	// 任务状态: pending, running, completed, failed
+	Status string `json:"status"`
+	// 错误信息（失败时）
+	Error string `json:"error,omitempty"`
+	// 创建时间
+	CreatedAt time.Time `json:"createdAt"`
+	// 完成时间
+	CompletedAt *time.Time `json:"completedAt,omitempty"`
+}
+
+// WorkspaceInitStatus 工作空间初始化状态
+type WorkspaceInitStatus struct {
+	// 是否已初始化
+	IsInited bool `json:"isInited"`
+	// 是否有正在运行的初始化任务
+	HasRunningTask bool `json:"hasRunningTask"`
+	// 运行中的任务信息
+	RunningTask *InitStatus `json:"runningTask,omitempty"`
+}

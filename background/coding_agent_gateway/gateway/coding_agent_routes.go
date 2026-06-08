@@ -3,15 +3,23 @@ package gateway
 import (
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"power-claw-bot/coding_agent_gateway/models"
 	"power-claw-bot/coding_agent_gateway/service"
 	"power-claw-bot/common/interfaces"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
 
+// isTemplateFile 检查文件是否是模板文件（.rar 或 .zip）
+func isTemplateFile(filename string) bool {
+	ext := strings.ToLower(filepath.Ext(filename))
+	return ext == ".rar" || ext == ".zip"
+}
+
 // RegisterCodingAgentRoutes 注册 coding agent 相关路由
-func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger, gitSvc service.IGitService, sessionSvc *service.SessionService) {
+func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger, gitSvc service.IGitService, sessionSvc *service.SessionService, templateSvc *service.TemplateService) {
 	agentRouter := router.Group("/coding-agent")
 
 	// 辅助函数：从 sessionId 获取工作空间路径
@@ -53,6 +61,204 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				"data": models.InitSessionResponse{
 					WorkspaceDir: workspace.WorkspaceDir,
 				},
+			})
+		})
+
+		// ==================== 模板（Template）相关路由 ====================
+
+		// 上传模板
+		agentRouter.POST("/template/upload", func(c *gin.Context) {
+			userId := c.PostForm("userId")
+			if userId == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "userId 参数不能为空",
+				})
+				return
+			}
+
+			// 获取上传的文件
+			file, header, err := c.Request.FormFile("file")
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "获取上传文件失败: " + err.Error(),
+				})
+				return
+			}
+			defer file.Close()
+
+			// 检查文件扩展名
+			if !isTemplateFile(header.Filename) {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "只支持 .rar 或 .zip 格式的模板文件",
+				})
+				return
+			}
+
+			// 保存模板
+			if err := templateSvc.SaveTemplate(userId, header.Filename, file); err != nil {
+				logger.Error(fmt.Sprintf("[CodingAgentRoutes] 保存模板失败: %v", err))
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "保存模板失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"message": "模板上传成功",
+			})
+		})
+
+		// 获取用户模板信息
+		agentRouter.GET("/template", func(c *gin.Context) {
+			userId := c.Query("userId")
+			if userId == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "userId 参数不能为空",
+				})
+				return
+			}
+
+			template, err := templateSvc.GetTemplate(userId)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "获取模板信息失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data":    template, // 可能为 nil（用户未上传模板）
+			})
+		})
+
+		// 删除用户模板
+		agentRouter.DELETE("/template", func(c *gin.Context) {
+			userId := c.Query("userId")
+			if userId == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "userId 参数不能为空",
+				})
+				return
+			}
+
+			if err := templateSvc.DeleteTemplate(userId); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "删除模板失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"message": "模板已删除",
+			})
+		})
+
+		// 检查工作空间初始化状态
+		agentRouter.GET("/workspace/init-status", func(c *gin.Context) {
+			sessionId := c.Query("sessionId")
+			if sessionId == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "sessionId 参数不能为空",
+				})
+				return
+			}
+
+			// 通过 sessionId 获取工作空间路径
+			workspacePath, err := getWorkspacePath(sessionId)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   err.Error(),
+				})
+				return
+			}
+
+			status := templateSvc.GetWorkspaceInitStatus(sessionId, workspacePath)
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data":    status,
+			})
+		})
+
+		// 启动工作空间初始化任务
+		agentRouter.POST("/workspace/init", func(c *gin.Context) {
+			var req struct {
+				SessionId string `json:"sessionId" binding:"required"`
+				UserId    string `json:"userId" binding:"required"`
+			}
+			if err := c.ShouldBindJSON(&req); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "参数无效: " + err.Error(),
+				})
+				return
+			}
+
+			// 通过 sessionId 获取工作空间路径
+			workspacePath, err := getWorkspacePath(req.SessionId)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   err.Error(),
+				})
+				return
+			}
+
+			// 启动初始化任务
+			if err := templateSvc.StartInitTask(req.SessionId, req.UserId, workspacePath); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusAccepted, gin.H{
+				"success": true,
+				"message": "初始化任务已启动",
+				"data": gin.H{
+					"taskId": req.SessionId,
+				},
+			})
+		})
+
+		// 获取初始化任务状态
+		agentRouter.GET("/workspace/init-task", func(c *gin.Context) {
+			sessionId := c.Query("sessionId")
+			if sessionId == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "sessionId 参数不能为空",
+				})
+				return
+			}
+
+			status := templateSvc.GetInitStatus(sessionId)
+			if status == nil {
+				c.JSON(http.StatusOK, gin.H{
+					"success": true,
+					"data":    nil,
+					"message": "没有找到初始化任务",
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data":    status,
 			})
 		})
 

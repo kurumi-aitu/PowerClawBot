@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"power-claw-bot/coding_agent_gateway/config"
 	"power-claw-bot/coding_agent_gateway/service"
 	serverids "power-claw-bot/common/serverIds"
@@ -17,6 +19,9 @@ var gitService service.IGitService
 
 // sessionService 全局会话服务实例
 var sessionService *service.SessionService
+
+// templateService 全局模板服务实例
+var templateService *service.TemplateService
 
 // registerServices 注册所有服务
 // 注册顺序有依赖关系：IPowerClawConfig 必须在 ILogger 之前注册，
@@ -51,4 +56,16 @@ func registerServices() {
 
 	// 创建会话服务
 	sessionService = service.NewSessionService(log)
+
+	// 获取 exe 所在目录
+	exePath, err := os.Executable()
+	if err != nil {
+		log.Error("[CodingAgentGateway] 获取 exe 路径失败: " + err.Error())
+		exePath = "."
+	}
+	baseDir := filepath.Dir(exePath)
+
+	// 创建模板服务
+	templateService = service.NewTemplateService(log, baseDir)
+	log.Info("[CodingAgentGateway] 模板服务已初始化，用户目录: " + templateService.GetUsersDir())
 }

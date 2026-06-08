@@ -14,6 +14,7 @@ import {
 import { useWorkspaceStore } from '../stores/workspace'
 import HistoryDrawer from './HistoryDrawer.vue'
 import SaveSnapshotModal from './SaveSnapshotModal.vue'
+import TemplateSelector from './TemplateSelector.vue'
 
 defineProps<{
   isSidebarOpen: boolean
@@ -45,6 +46,16 @@ const previewUrl = import.meta.env.VITE_PREVIEW_URL || ''
 
 // 用户是否绑定了智能体
 const hasAgent = computed(() => !!userStore.user?.agent)
+
+// 从 store 获取工作空间初始化状态
+const isWorkspaceInited = computed(() => workspaceStore.isWorkspaceInited)
+const isCheckingInit = computed(() => workspaceStore.isCheckingInit)
+
+// 处理初始化完成
+const handleInitialized = () => {
+  workspaceStore.setWorkspaceInited()
+  ElMessage.success('工作空间初始化完成！')
+}
 
 // 是否已就绪（已连接、sessionId 已获取、用户已绑定智能体、工作空间已初始化）
 const isReady = computed(() =>
@@ -312,6 +323,15 @@ watch(isReady, (ready) => {
         <p>请联系管理员为您配置绑定智能体后再试。</p>
       </div>
 
+      <!-- 工作空间未初始化：显示模板选择器 -->
+      <div v-else-if="!isWorkspaceInited && !isCheckingInit" class="workspace__init">
+        <TemplateSelector
+          :session-id="chatStore.sessionId"
+          :user-id="userStore.user?.id || ''"
+          @initialized="handleInitialized"
+        />
+      </div>
+
       <!-- 主工作区：预览 -->
       <div v-else class="workspace__preview">
         <div
@@ -551,5 +571,15 @@ watch(isReady, (ready) => {
   margin: 0;
   font-size: 13px;
   color: #8b949e;
+}
+
+/* 工作空间未初始化 */
+.workspace__init {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #0E1117;
 }
 </style>

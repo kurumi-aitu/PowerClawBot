@@ -35,7 +35,8 @@ coding_agent_gateway/
 │   ├── gitee_git_service.go    # Gitee 平台实现
 │   ├── cnb_git_service.go      # CNB 平台实现
 │   ├── git_service.go          # 通用实现（旧版）
-│   └── session_service.go      # 会话工作空间服务
+│   ├── session_service.go      # 会话工作空间服务
+│   └── template_service.go     # 模板管理服务
 └── models/
     └── types.go                # 数据结构定义
 ```
@@ -57,6 +58,17 @@ coding_agent_gateway/
 | 方法 | 路径 | 说明 | 请求体/参数 |
 |------|------|------|------------|
 | POST | `/api/coding-agent/session/init` | 初始化会话，获取工作空间信息 | `{ sessionId, token }` |
+
+### 模板管理
+
+| 方法 | 路径 | 说明 | 请求体/参数 |
+|------|------|------|------------|
+| POST | `/api/coding-agent/template/upload` | 上传模板文件 | FormData: `userId`, `file` |
+| GET | `/api/coding-agent/template` | 获取用户模板信息 | `?userId=xxx` |
+| DELETE | `/api/coding-agent/template` | 删除用户模板 | `?userId=xxx` |
+| GET | `/api/coding-agent/workspace/init-status` | 检查工作空间初始化状态 | `?sessionId=xxx` |
+| POST | `/api/coding-agent/workspace/init` | 启动工作空间初始化任务 | `{ sessionId, userId }` |
+| GET | `/api/coding-agent/workspace/init-task` | 获取初始化任务状态 | `?sessionId=xxx` |
 
 ### 仓库管理
 
@@ -154,6 +166,39 @@ type InitSessionResponse struct {
 }
 ```
 
+### TemplateInfo（模板信息）
+
+```go
+type TemplateInfo struct {
+    FileName   string    // 模板文件名
+    Size       int64     // 文件大小（字节）
+    UploadedAt time.Time // 上传时间
+}
+```
+
+### InitStatus（初始化任务状态）
+
+```go
+type InitStatus struct {
+    TaskId      string     // 任务 ID（与 sessionId 相同）
+    SessionId   string     // 会话 ID
+    Status      string     // 任务状态: pending, running, completed, failed
+    Error       string     // 错误信息（失败时）
+    CreatedAt   time.Time  // 创建时间
+    CompletedAt *time.Time // 完成时间
+}
+```
+
+### WorkspaceInitStatus（工作空间初始化状态）
+
+```go
+type WorkspaceInitStatus struct {
+    IsInited       bool        // 是否已初始化
+    HasRunningTask bool        // 是否有正在运行的初始化任务
+    RunningTask    *InitStatus // 运行中的任务信息
+}
+```
+
 ## SessionService 会话服务
 
 管理会话的工作空间信息缓存，通过 sessionId 从主 gateway 获取工作空间目录。
@@ -163,6 +208,43 @@ type InitSessionResponse struct {
 | `GetWorkspace(sessionId, token)` | 获取工作空间信息（优先缓存，缓存未命中则调用主 gateway） |
 | `GetWorkspaceFromCache(sessionId)` | 仅从缓存获取，不触发远程请求 |
 | `InvalidateCache(sessionId)` | 清除指定会话的缓存 |
+
+## TemplateService 模板服务
+
+管理用户模板上传和工作空间初始化。
+
+### 存储结构
+
+```
+<exe_dir>/users/
+├── <userId1>/
+│   └── template.rar    # 用户上传的模板文件
+├── <userId2>/
+│   └── template.rar
+└── ...
+```
+
+### 工作空间初始化流程
+
+1. 检查工作空间是否已初始化（`.inited` 文件）
+2. 如果未初始化，用户选择模板并启动初始化任务
+3. 异步任务执行：
+   - 解压模板到工作空间
+   - 运行 `bun install` 安装依赖
+   - 创建 `.inited` 标记文件
+4. 前端轮询任务状态，显示进度
+
+### 方法
+
+| 方法 | 说明 |
+|------|------|
+| `SaveTemplate(userId, fileName, reader)` | 保存用户上传的模板 |
+| `GetTemplate(userId)` | 获取用户模板信息 |
+| `HasTemplate(userId)` | 检查用户是否有模板 |
+| `DeleteTemplate(userId)` | 删除用户模板 |
+| `CheckWorkspaceInit(workspacePath)` | 检查工作空间是否已初始化 |
+| `GetInitStatus(sessionId)` | 获取初始化任务状态 |
+| `StartInitTask(sessionId, userId, workspacePath)` | 启动初始化任务 |
 
 ## 环境变量
 
