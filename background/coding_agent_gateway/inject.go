@@ -36,7 +36,7 @@ func registerServices() {
 	log.Info("[CodingAgentGateway] 配置已加载: " + appConfig.String())
 
 	// 创建 git 操作服务
-	gitService = service.NewGitService(log)
+	gitService = service.NewGitService(log, appConfig)
 
 	// 创建会话服务
 	sessionService = service.NewSessionService(log)

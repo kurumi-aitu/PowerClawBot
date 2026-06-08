@@ -59,3 +59,17 @@ type InitSessionResponse struct {
 	// 工作空间目录路径
 	WorkspaceDir string `json:"workspaceDir"`
 }
+
+// CreateRepoRequest 创建仓库请求
+type CreateRepoRequest struct {
+	// 会话 ID
+	SessionId string `json:"sessionId" binding:"required"`
+	// 仓库名称
+	RepoName string `json:"repoName" binding:"required"`
+}
+
+// DeleteRepoRequest 删除仓库请求
+type DeleteRepoRequest struct {
+	// 会话 ID
+	SessionId string `json:"sessionId" binding:"required"`
+}

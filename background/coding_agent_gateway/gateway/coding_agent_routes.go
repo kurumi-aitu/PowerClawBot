@@ -55,6 +55,84 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				},
 			})
 		})
+
+		// 创建仓库（初始化工作空间 + git init + 配置远程仓库）
+		agentRouter.POST("/repo/create", func(c *gin.Context) {
+			var req models.CreateRepoRequest
+			if err := c.ShouldBindJSON(&req); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "参数无效: " + err.Error(),
+				})
+				return
+			}
+
+			// 通过 sessionId 获取工作空间路径
+			workspacePath, err := getWorkspacePath(req.SessionId)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   err.Error(),
+				})
+				return
+			}
+
+			// 初始化工作空间
+			if err := gitSvc.InitWorkspace(workspacePath, req.RepoName); err != nil {
+				logger.Error(fmt.Sprintf("[CodingAgentRoutes] 创建仓库失败: %v", err))
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "创建仓库失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusCreated, gin.H{
+				"success": true,
+				"message": "仓库创建成功",
+			})
+		})
+
+		// 删除仓库（删除工作空间目录）
+		agentRouter.DELETE("/repo", func(c *gin.Context) {
+			sessionId := c.Query("sessionId")
+			if sessionId == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "sessionId 参数不能为空",
+				})
+				return
+			}
+
+			// 通过 sessionId 获取工作空间路径
+			workspacePath, err := getWorkspacePath(sessionId)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   err.Error(),
+				})
+				return
+			}
+
+			// 删除工作空间
+			if err := gitSvc.DeleteWorkspace(workspacePath); err != nil {
+				logger.Error(fmt.Sprintf("[CodingAgentRoutes] 删除仓库失败: %v", err))
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "删除仓库失败: " + err.Error(),
+				})
+				return
+			}
+
+			// 清除会话缓存
+			sessionSvc.InvalidateCache(sessionId)
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"message": "仓库已删除",
+			})
+		})
+
 		// ==================== 快照（Snapshot）相关路由 ====================
 
 		// 创建快照

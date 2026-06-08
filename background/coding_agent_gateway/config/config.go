@@ -36,6 +36,10 @@ func Load() *Config {
 		Host:           getEnvStr("CODING_AGENT_HOST", "0.0.0.0"),
 		CorsEnabled:    getEnvBool("CODING_AGENT_CORS_ENABLED", true),
 		GatewayBaseURL: getEnvStr("GATEWAY_BASE_URL", "http://localhost:3000/api"),
+		GitBaseURL:     getEnvStr("GIT_BASE_URL", ""),
+		GitUserName:    getEnvStr("GIT_USER_NAME", ""),
+		GitEmail:       getEnvStr("GIT_EMAIL", ""),
+		GitPassword:    getEnvStr("GIT_PASSWORD", ""),
 	}
 
 	globalConfig = cfg
@@ -51,10 +55,11 @@ func Get() *Config {
 }
 
 // String 返回配置的字符串表示（用于日志）
+// 注意：密码不输出到日志
 func (c *Config) String() string {
 	return fmt.Sprintf(
-		"Port=%d, Host=%s, CorsEnabled=%v, GatewayBaseURL=%s",
-		c.Port, c.Host, c.CorsEnabled, c.GatewayBaseURL,
+		"Port=%d, Host=%s, CorsEnabled=%v, GatewayBaseURL=%s, GitBaseURL=%s, GitUserName=%s, GitEmail=%s",
+		c.Port, c.Host, c.CorsEnabled, c.GatewayBaseURL, c.GitBaseURL, c.GitUserName, c.GitEmail,
 	)
 }
 
