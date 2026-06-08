@@ -305,14 +305,23 @@ func (l *AgentAndSkillsManagerLibrary) handleLoadSkillResource(ctx *interfaces.T
 	if skill == nil {
 		return nil, fmt.Errorf("当前上下文中没有加载技能")
 	}
-	// 兼容 "resources/xxxx" 和 "xxxx" 两种格式，如果没有 resources 前缀则主动拼接
-	if !strings.HasPrefix(resourcePath, "resources/") && !strings.HasPrefix(resourcePath, "resources"+string(filepath.Separator)) {
-		resourcePath = filepath.Join("resources", resourcePath)
-	}
+
+	// 优先直接使用 skill.RootDir / resourcePath 路径查找文件
 	filePath := filepath.Join(skill.RootDir, resourcePath)
+	if _, statErr := os.Stat(filePath); statErr == nil {
+		data, readErr := os.ReadFile(filePath)
+		if readErr != nil {
+			return nil, fmt.Errorf("加载技能资源失败: %s", readErr)
+		}
+		return map[string]interface{}{"success": true, "content": string(data)}, nil
+	}
+
+	// 直接路径不存在，尝试拼接 resources 前缀再查找
+	filePath = filepath.Join(skill.RootDir, "resources", resourcePath)
 	data, err := os.ReadFile(filePath)
 	if err != nil {
-		return nil, fmt.Errorf("加载技能资源失败: %s", err)
+		return nil, fmt.Errorf("加载技能资源失败: 路径 %s 和 %s 均不存在或无法读取",
+			filepath.Join(skill.RootDir, resourcePath), filePath)
 	}
 	return map[string]interface{}{"success": true, "content": string(data)}, nil
 }
