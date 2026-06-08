@@ -11,9 +11,50 @@ import (
 )
 
 // RegisterCodingAgentRoutes 注册 coding agent 相关路由
-func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger, gitSvc *service.GitService) {
+func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger, gitSvc *service.GitService, sessionSvc *service.SessionService) {
 	agentRouter := router.Group("/coding-agent")
+
+	// 辅助函数：从 sessionId 获取工作空间路径
+	getWorkspacePath := func(sessionId string) (string, error) {
+		workspace := sessionSvc.GetWorkspaceFromCache(sessionId)
+		if workspace == nil {
+			return "", fmt.Errorf("会话 %s 的工作空间信息未初始化，请先调用 /session/init", sessionId)
+		}
+		return workspace.WorkspaceDir, nil
+	}
+
 	{
+		// ==================== 会话（Session）相关路由 ====================
+
+		// 初始化会话，获取工作空间信息
+		agentRouter.POST("/session/init", func(c *gin.Context) {
+			var req models.InitSessionRequest
+			if err := c.ShouldBindJSON(&req); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "参数无效: " + err.Error(),
+				})
+				return
+			}
+
+			// 获取会话的工作空间信息（优先从缓存获取）
+			workspace, err := sessionSvc.GetWorkspace(req.SessionId, req.Token)
+			if err != nil {
+				logger.Error(fmt.Sprintf("[CodingAgentRoutes] 获取工作空间信息失败: %v", err))
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "获取工作空间信息失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data": models.InitSessionResponse{
+					WorkspaceDir: workspace.WorkspaceDir,
+				},
+			})
+		})
 		// ==================== 快照（Snapshot）相关路由 ====================
 
 		// 创建快照
@@ -27,7 +68,17 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 
-			if err := gitSvc.CreateTag(req.WorkspacePath, req.Name, req.Message); err != nil {
+			// 通过 sessionId 获取工作空间路径
+			workspacePath, err := getWorkspacePath(req.SessionId)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   err.Error(),
+				})
+				return
+			}
+
+			if err := gitSvc.CreateTag(workspacePath, req.Name, req.Message); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
 					"error":   "创建快照失败: " + err.Error(),
@@ -43,11 +94,21 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 		// 获取快照列表
 		agentRouter.GET("/snapshots", func(c *gin.Context) {
-			workspacePath := c.Query("workspacePath")
-			if workspacePath == "" {
+			sessionId := c.Query("sessionId")
+			if sessionId == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "workspacePath 参数不能为空",
+					"error":   "sessionId 参数不能为空",
+				})
+				return
+			}
+
+			// 通过 sessionId 获取工作空间路径
+			workspacePath, err := getWorkspacePath(sessionId)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   err.Error(),
 				})
 				return
 			}
@@ -70,11 +131,21 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		// 删除快照
 		agentRouter.DELETE("/snapshots/:name", func(c *gin.Context) {
 			name := c.Param("name")
-			workspacePath := c.Query("workspacePath")
-			if workspacePath == "" {
+			sessionId := c.Query("sessionId")
+			if sessionId == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "workspacePath 参数不能为空",
+					"error":   "sessionId 参数不能为空",
+				})
+				return
+			}
+
+			// 通过 sessionId 获取工作空间路径
+			workspacePath, err := getWorkspacePath(sessionId)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   err.Error(),
 				})
 				return
 			}
@@ -106,7 +177,34 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 
-			if err := gitSvc.CommitAndPush(req.WorkspacePath, req.Message); err != nil {
+			// 通过 sessionId 获取工作空间路径
+			workspacePath, err := getWorkspacePath(req.SessionId)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   err.Error(),
+				})
+				return
+			}
+
+			// 检查是否有未提交的更改
+			hasChanges, err := gitSvc.HasChanges(workspacePath)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "检查变更状态失败: " + err.Error(),
+				})
+				return
+			}
+			if !hasChanges {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "当前没有变更无需提交",
+				})
+				return
+			}
+
+			if err := gitSvc.CommitAndPush(workspacePath, req.Message); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
 					"error":   "提交失败: " + err.Error(),
@@ -122,11 +220,21 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 		// 获取提交历史
 		agentRouter.GET("/history", func(c *gin.Context) {
-			workspacePath := c.Query("workspacePath")
-			if workspacePath == "" {
+			sessionId := c.Query("sessionId")
+			if sessionId == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "workspacePath 参数不能为空",
+					"error":   "sessionId 参数不能为空",
+				})
+				return
+			}
+
+			// 通过 sessionId 获取工作空间路径
+			workspacePath, err := getWorkspacePath(sessionId)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   err.Error(),
 				})
 				return
 			}

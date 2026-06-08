@@ -16,6 +16,11 @@ export interface CommitHistory {
   createdAt: string
 }
 
+// 会话初始化响应类型
+export interface InitSessionResponse {
+  workspaceDir: string
+}
+
 // 通用响应类型
 interface ApiResponse<T = unknown> {
   success: boolean
@@ -55,11 +60,11 @@ api.interceptors.response.use(
 
 /**
  * 获取快照列表
- * @param workspacePath 工作目录路径
+ * @param sessionId 会话 ID
  */
-export async function getSnapshots(workspacePath: string): Promise<Snapshot[]> {
+export async function getSnapshots(sessionId: string): Promise<Snapshot[]> {
   const res: ApiResponse<Snapshot[]> = await api.get('/coding-agent/snapshots', {
-    params: { workspacePath }
+    params: { sessionId }
   })
   if (res.success && res.data) {
     return res.data
@@ -69,17 +74,17 @@ export async function getSnapshots(workspacePath: string): Promise<Snapshot[]> {
 
 /**
  * 创建快照
- * @param workspacePath 工作目录路径
+ * @param sessionId 会话 ID
  * @param name 快照名称
  * @param message 快照描述
  */
 export async function createSnapshot(
-  workspacePath: string,
+  sessionId: string,
   name: string,
   message?: string
 ): Promise<void> {
   const res: ApiResponse = await api.post('/coding-agent/snapshots', {
-    workspacePath,
+    sessionId,
     name,
     message
   })
@@ -90,12 +95,12 @@ export async function createSnapshot(
 
 /**
  * 删除快照
- * @param workspacePath 工作目录路径
+ * @param sessionId 会话 ID
  * @param name 快照名称
  */
-export async function deleteSnapshot(workspacePath: string, name: string): Promise<void> {
+export async function deleteSnapshot(sessionId: string, name: string): Promise<void> {
   const res: ApiResponse = await api.delete(`/coding-agent/snapshots/${encodeURIComponent(name)}`, {
-    params: { workspacePath }
+    params: { sessionId }
   })
   if (!res.success) {
     throw new Error(res.error || '删除快照失败')
@@ -104,12 +109,12 @@ export async function deleteSnapshot(workspacePath: string, name: string): Promi
 
 /**
  * 获取提交历史
- * @param workspacePath 工作目录路径
+ * @param sessionId 会话 ID
  * @param limit 返回条数
  */
-export async function getHistory(workspacePath: string, limit = 50): Promise<CommitHistory[]> {
+export async function getHistory(sessionId: string, limit = 50): Promise<CommitHistory[]> {
   const res: ApiResponse<CommitHistory[]> = await api.get('/coding-agent/history', {
-    params: { workspacePath, limit }
+    params: { sessionId, limit }
   })
   if (res.success && res.data) {
     return res.data
@@ -119,15 +124,31 @@ export async function getHistory(workspacePath: string, limit = 50): Promise<Com
 
 /**
  * 提交并推送
- * @param workspacePath 工作目录路径
+ * @param sessionId 会话 ID
  * @param message 提交说明
  */
-export async function commitAndPush(workspacePath: string, message: string): Promise<void> {
+export async function commitAndPush(sessionId: string, message: string): Promise<void> {
   const res: ApiResponse = await api.post('/coding-agent/history', {
-    workspacePath,
+    sessionId,
     message
   })
   if (!res.success) {
     throw new Error(res.error || '提交并推送失败')
   }
+}
+
+/**
+ * 初始化会话，获取工作空间信息
+ * @param sessionId 会话 ID
+ * @param token 认证 token
+ */
+export async function initSession(sessionId: string, token: string): Promise<InitSessionResponse> {
+  const res: ApiResponse<InitSessionResponse> = await api.post('/coding-agent/session/init', {
+    sessionId,
+    token
+  })
+  if (res.success && res.data) {
+    return res.data
+  }
+  throw new Error(res.error || '初始化会话失败')
 }

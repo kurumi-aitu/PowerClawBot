@@ -11,6 +11,7 @@ import {
   getHistory, commitAndPush,
   type Snapshot, type CommitHistory
 } from '../api/codingAgent'
+import { useWorkspaceStore } from '../stores/workspace'
 import HistoryDrawer from './HistoryDrawer.vue'
 import SaveSnapshotModal from './SaveSnapshotModal.vue'
 
@@ -24,6 +25,7 @@ const emit = defineEmits<{
 
 const chatStore = useChatStore()
 const userStore = useUserStore()
+const workspaceStore = useWorkspaceStore()
 
 // 状态
 const deviceView = ref<'desktop' | 'mobile'>('desktop')
@@ -41,14 +43,16 @@ const commitHistory = ref<CommitHistory[]>([])
 // 预览 URL
 const previewUrl = import.meta.env.VITE_PREVIEW_URL || ''
 
-// 工作目录路径（从环境变量获取）
-const workspacePath = computed(() => import.meta.env.VITE_WORKSPACE_PATH || '')
-
 // 用户是否绑定了智能体
 const hasAgent = computed(() => !!userStore.user?.agent)
 
-// 是否已就绪（已连接、sessionId 已获取、用户已绑定智能体）
-const isReady = computed(() => chatStore.isConnected && !!chatStore.sessionId && hasAgent.value)
+// 是否已就绪（已连接、sessionId 已获取、用户已绑定智能体、工作空间已初始化）
+const isReady = computed(() =>
+  chatStore.isConnected &&
+  !!chatStore.sessionId &&
+  hasAgent.value &&
+  workspaceStore.isReady
+)
 
 // 未绑定智能体时显示提示
 watch(hasAgent, (bound) => {
@@ -73,10 +77,10 @@ const formatTime = (isoStr: string) => {
 
 // 加载快照列表
 const loadSnapshots = async () => {
-  if (!workspacePath.value) return
+  if (!chatStore.sessionId) return
   isLoadingSnapshots.value = true
   try {
-    snapshots.value = await getSnapshots(workspacePath.value)
+    snapshots.value = await getSnapshots(chatStore.sessionId)
   } catch (error) {
     console.error('[Workspace] 加载快照失败:', error)
   } finally {
@@ -86,10 +90,10 @@ const loadSnapshots = async () => {
 
 // 加载提交历史
 const loadHistory = async () => {
-  if (!workspacePath.value) return
+  if (!chatStore.sessionId) return
   isLoadingHistory.value = true
   try {
-    commitHistory.value = await getHistory(workspacePath.value, 30)
+    commitHistory.value = await getHistory(chatStore.sessionId, 30)
   } catch (error) {
     console.error('[Workspace] 加载历史失败:', error)
   } finally {
@@ -112,12 +116,12 @@ const handleSaveSnapshot = async (name: string, desc: string) => {
     ElMessage.warning('请先连接服务器')
     return
   }
-  if (!workspacePath.value) {
-    ElMessage.error('未配置工作目录路径')
+  if (!chatStore.sessionId) {
+    ElMessage.error('会话未初始化')
     return
   }
   try {
-    await createSnapshot(workspacePath.value, name, desc || undefined)
+    await createSnapshot(chatStore.sessionId, name, desc || undefined)
     ElMessage.success('快照创建成功')
     isSaveModalOpen.value = false
     // 刷新快照列表
@@ -130,9 +134,9 @@ const handleSaveSnapshot = async (name: string, desc: string) => {
 
 // 删除快照
 const handleDeleteSnapshot = async (name: string) => {
-  if (!workspacePath.value) return
+  if (!chatStore.sessionId) return
   try {
-    await deleteSnapshot(workspacePath.value, name)
+    await deleteSnapshot(chatStore.sessionId, name)
     ElMessage.success('快照已删除')
     await loadSnapshots()
   } catch (error) {
@@ -146,12 +150,12 @@ const handleCommit = async (message: string) => {
     ElMessage.warning('请先连接服务器')
     return
   }
-  if (!workspacePath.value) {
-    ElMessage.error('未配置工作目录路径')
+  if (!chatStore.sessionId) {
+    ElMessage.error('会话未初始化')
     return
   }
   try {
-    await commitAndPush(workspacePath.value, message)
+    await commitAndPush(chatStore.sessionId, message)
     ElMessage.success('提交并推送成功')
     await loadHistory()
   } catch (error) {

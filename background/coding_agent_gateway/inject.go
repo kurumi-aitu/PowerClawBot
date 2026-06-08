@@ -15,6 +15,9 @@ var appConfig *config.Config
 // gitService 全局 git 操作服务实例
 var gitService *service.GitService
 
+// sessionService 全局会话服务实例
+var sessionService *service.SessionService
+
 // registerServices 注册所有服务
 // 注册顺序有依赖关系：IPowerClawConfig 必须在 ILogger 之前注册，
 // 因为 logger 的初始化需要从配置中获取 rootDir。
@@ -34,4 +37,7 @@ func registerServices() {
 
 	// 创建 git 操作服务
 	gitService = service.NewGitService(log)
+
+	// 创建会话服务
+	sessionService = service.NewSessionService(log)
 }

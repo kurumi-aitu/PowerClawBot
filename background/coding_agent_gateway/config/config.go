@@ -16,6 +16,14 @@ type Config struct {
 	CorsEnabled bool
 	// 主 gateway 服务地址
 	GatewayBaseURL string
+	// Git 仓库基础地址（如 https://git.example.com/repos）
+	GitBaseURL string
+	// Git 用户名
+	GitUserName string
+	// Git 邮箱
+	GitEmail string
+	// Git 密码/token
+	GitPassword string
 }
 
 // 全局配置实例

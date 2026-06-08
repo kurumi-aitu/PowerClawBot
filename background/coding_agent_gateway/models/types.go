@@ -30,8 +30,8 @@ type CommitHistory struct {
 
 // CreateSnapshotRequest 创建快照请求
 type CreateSnapshotRequest struct {
-	// 工作目录路径
-	WorkspacePath string `json:"workspacePath" binding:"required"`
+	// 会话 ID
+	SessionId string `json:"sessionId" binding:"required"`
 	// tag 名称
 	Name string `json:"name" binding:"required"`
 	// tag 描述（可选）
@@ -40,8 +40,22 @@ type CreateSnapshotRequest struct {
 
 // CreateCommitRequest 创建提交请求
 type CreateCommitRequest struct {
-	// 工作目录路径
-	WorkspacePath string `json:"workspacePath" binding:"required"`
+	// 会话 ID
+	SessionId string `json:"sessionId" binding:"required"`
 	// 提交消息
 	Message string `json:"message" binding:"required"`
+}
+
+// InitSessionRequest 初始化会话请求
+type InitSessionRequest struct {
+	// 会话 ID
+	SessionId string `json:"sessionId" binding:"required"`
+	// 认证 token
+	Token string `json:"token" binding:"required"`
+}
+
+// InitSessionResponse 初始化会话响应
+type InitSessionResponse struct {
+	// 工作空间目录路径
+	WorkspaceDir string `json:"workspaceDir"`
 }

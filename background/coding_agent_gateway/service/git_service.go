@@ -106,6 +106,16 @@ func (g *GitService) CommitAll(workspacePath, message string) error {
 	return nil
 }
 
+// HasChanges 检查工作目录是否有未提交的更改
+// 执行命令: git status --porcelain，输出为空表示没有更改
+func (g *GitService) HasChanges(workspacePath string) (bool, error) {
+	output, err := g.runGitOutput(workspacePath, "status", "--porcelain")
+	if err != nil {
+		return false, fmt.Errorf("检查变更状态失败: %w", err)
+	}
+	return strings.TrimSpace(output) != "", nil
+}
+
 // CommitAndPush 提交所有更改并推送到远程
 // 执行命令: git add -A && git commit -m <message> && git push
 func (g *GitService) CommitAndPush(workspacePath, message string) error {
