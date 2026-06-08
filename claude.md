@@ -32,7 +32,7 @@ power-claw-bot/
 | --------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | **background**  | Go 后端服务，基于 ore 依赖注入 + gin 网关，提供 AI 模型调用、消息执行、RAG 知识检索、MCP 工具协议等能力 | [background/AGENTS.md](background/AGENTS.md)                                 |
 | **api-gateway** | 前后端共享的 TypeScript 包，定义 API 请求封装、类型定义和枚举                                           | —                                                                        |
-| **web-ui**      | Vue 3 + Element Plus 管理界面，提供配置管理、智能体/技能/工具的可视化操作                               | —                                                                        |
+| **web-ui**      | Vue 3 + Element Plus 管理界面，提供配置管理、智能体/技能/工具的可视化操作                               | [front/packages/web-ui/AGENTS.md](front/packages/web-ui/AGENTS.md)             |
 | **agent-chat**  | Vue 3 聊天 UI 组件库，支持多智能体对话、WebSocket 实时通信、工具调用可视化                              | [front/packages/agent-chat/AGENTS.md](front/packages/agent-chat/AGENTS.md)   |
 | **vibe-coding** | React 18 AI 编程助手前端，对话式编程 + Monaco 编辑器 + 实时预览                                         | [front/packages/vibe-coding/AGENTS.md](front/packages/vibe-coding/AGENTS.md) |
 | **coding-agent** | Vue 3 AI 编程助手前端，对话式编程 + Monaco 编辑器 + 实时预览（Vue 版）                                | [front/packages/coding-agent/AGENTS.md](front/packages/coding-agent/AGENTS.md) |
@@ -118,6 +118,7 @@ const loadConfig = async () => { ... }
 | 模块        | 详细文档路径                                                              |
 | ----------- | ------------------------------------------------------------------------- |
 | background  | [background/AGENTS.md](background/AGENTS.md)                                 |
+| web-ui      | [front/packages/web-ui/AGENTS.md](front/packages/web-ui/AGENTS.md)             |
 | agent-chat  | [front/packages/agent-chat/AGENTS.md](front/packages/agent-chat/AGENTS.md)   |
 | vibe-coding | [front/packages/vibe-coding/AGENTS.md](front/packages/vibe-coding/AGENTS.md) |
 | coding-agent | [front/packages/coding-agent/AGENTS.md](front/packages/coding-agent/AGENTS.md) |
