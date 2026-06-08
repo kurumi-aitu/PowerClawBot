@@ -299,6 +299,15 @@ export interface UpdateAgentTokensEventData {
     tokens: number;
 }
 
+export interface ThinkingMessageEventData {
+    message: string;
+    agentName: string;
+}
+
+export interface ThinkingDoneEventData {
+    agentName: string;
+}
+
 export interface ChannelMessageDataType {
     [ChannelMessageType.ChannelStart]: ChannelStartEventData;
     [ChannelMessageType.OnceDone]: OnceDoneEventData;
@@ -314,6 +323,8 @@ export interface ChannelMessageDataType {
     [ChannelMessageType.UserAnswer]: UserAnswerEventData;
     [ChannelMessageType.IssueBoardReplyMessage]: IssueBoardRelpyMessageEventData;
     [ChannelMessageType.UpdateAgentTokens]: UpdateAgentTokensEventData;
+    [ChannelMessageType.ThinkingMessage]: ThinkingMessageEventData;
+    [ChannelMessageType.ThinkingDone]: ThinkingDoneEventData;
 }
 
 export interface ChannelMessageEvent {
@@ -334,6 +345,8 @@ export interface ChannelMessageEvent {
         | UserAnswerEventData
         | IssueBoardRelpyMessageEventData
         | UpdateAgentTokensEventData
+        | ThinkingMessageEventData
+        | ThinkingDoneEventData
         ;
 }
 

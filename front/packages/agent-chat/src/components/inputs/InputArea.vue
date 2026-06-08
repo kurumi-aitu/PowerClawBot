@@ -22,9 +22,10 @@
     <!-- 默认智能体标签（未 @ 时显示） -->
     <div v-if="showAgentInfo && !selectedMention && boundAgent" class="mention-tag-wrapper">
       <span class="mention-tag mention-tag--bound">
-        <User :size="14" class="mention-tag__icon" />
+        <User v-if="boundAgentType === 'agent'" :size="14" class="mention-tag__icon" />
+        <Users v-else :size="14" class="mention-tag__icon" />
         <span>{{ boundAgent }}</span>
-        <span class="mention-tag__label">默认</span>
+        <span class="mention-tag__label">{{ boundAgentType === 'group' ? '智能体组' : '智能体' }}</span>
       </span>
     </div>
 
@@ -245,6 +246,9 @@ const textareaRef = ref<HTMLTextAreaElement>();
 // 当前用户绑定的智能体
 const boundAgent = computed(() => userStore.user?.agent || null);
 
+// 当前用户绑定的类型（agent 或 group）
+const boundAgentType = computed(() => userStore.user?.agentType || 'agent');
+
 // 打字机效果相关状态
 const typewriterText = ref('');
 const typewriterIndex = ref(0);
@@ -257,7 +261,8 @@ const fullPlaceholderText = computed(() => {
     return props.placeholder;
   }
   if (boundAgent.value) {
-    return `输入消息... (默认发送给: ${boundAgent.value})`;
+    const typeLabel = boundAgentType.value === 'group' ? '智能体组' : '智能体';
+    return `输入消息... (默认发送给${typeLabel}: ${boundAgent.value})`;
   }
   return '输入消息... (请使用 @ 指定智能体)';
 });

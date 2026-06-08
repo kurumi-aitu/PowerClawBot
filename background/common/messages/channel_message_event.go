@@ -113,3 +113,17 @@ type UpdateAgentTokensEventData struct {
 	// 令牌数
 	Tokens int `json:"tokens"`
 }
+
+// ThinkingMessageEventData 智能体思考消息事件数据
+type ThinkingMessageEventData struct {
+	// 思考内容
+	Message string `json:"message"`
+	// 智能体名称
+	AgentName string `json:"agentName"`
+}
+
+// ThinkingDoneEventData 智能体思考结束事件数据
+type ThinkingDoneEventData struct {
+	// 智能体名称
+	AgentName string `json:"agentName"`
+}

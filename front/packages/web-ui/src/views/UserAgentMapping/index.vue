@@ -24,9 +24,16 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="agent" label="绑定Agent" width="200">
+        <el-table-column prop="agent" label="绑定目标" width="200">
           <template #default="{ row }">
-            <el-tag v-if="row.agent" type="success">{{ row.agent }}</el-tag>
+            <template v-if="row.agent">
+              <el-tag :type="row.agentType === 'group' ? 'warning' : 'success'">
+                {{ row.agent }}
+              </el-tag>
+              <el-tag size="small" :type="row.agentType === 'group' ? 'warning' : 'info'" style="margin-left: 4px;">
+                {{ row.agentType === 'group' ? '智能体组' : '智能体' }}
+              </el-tag>
+            </template>
             <span v-else style="color: #999;">未绑定</span>
           </template>
         </el-table-column>
@@ -54,7 +61,7 @@
               size="small"
               @click="handleEditAgent(row)"
             >
-              配置Agent
+              配置绑定
             </el-button>
           </template>
         </el-table-column>
@@ -64,14 +71,22 @@
     <!-- Agent配置对话框 -->
     <el-dialog
       v-model="dialogVisible"
-      :title="`配置Agent - ${currentUser?.username}`"
+      :title="`配置绑定 - ${currentUser?.username}`"
       width="500px"
     >
       <el-form :model="form" label-width="100px">
-        <el-form-item label="Agent名称">
+        <el-form-item label="绑定类型">
+          <el-radio-group v-model="form.agentType">
+            <el-radio value="agent">智能体</el-radio>
+            <el-radio value="group">智能体组</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item :label="form.agentType === 'group' ? '智能体组' : '智能体'">
+          <!-- 智能体选择 -->
           <el-select
+            v-if="form.agentType === 'agent'"
             v-model="form.agent"
-            placeholder="请选择Agent（留空则清除绑定）"
+            placeholder="请选择智能体（留空则清除绑定）"
             clearable
             filterable
             style="width: 100%"
@@ -83,7 +98,6 @@
               :value="agent.name"
             >
               <div style="display: flex; align-items: center;">
-                <span style="margin-right: 8px;">{{ agent.icon }}</span>
                 <span>{{ agent.name }}</span>
                 <span style="margin-left: auto; color: #999; font-size: 12px;">
                   {{ agent.describe }}
@@ -91,10 +105,36 @@
               </div>
             </el-option>
           </el-select>
+          <!-- 智能体组选择 -->
+          <el-select
+            v-else
+            v-model="form.agent"
+            placeholder="请选择智能体组（留空则清除绑定）"
+            clearable
+            filterable
+            style="width: 100%"
+          >
+            <el-option
+              v-for="group in agentGroups"
+              :key="group.name"
+              :label="group.name"
+              :value="group.name"
+            >
+              <div style="display: flex; align-items: center;">
+                <span>{{ group.name }}</span>
+                <span style="margin-left: auto; color: #999; font-size: 12px;">
+                  {{ group.describe }}
+                </span>
+              </div>
+            </el-option>
+          </el-select>
         </el-form-item>
         <el-form-item label="说明">
           <el-text type="info" size="small">
-            为用户绑定入口Agent后，该用户登录时将直接使用指定的Agent进行对话
+            {{ form.agentType === 'group'
+              ? '为用户绑定智能体组后，该用户登录时将使用智能体组的入口智能体进行对话'
+              : '为用户绑定智能体后，该用户登录时将直接使用指定的智能体进行对话'
+            }}
           </el-text>
         </el-form-item>
       </el-form>
@@ -113,18 +153,19 @@
 import { ref, onMounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import { Refresh } from '@element-plus/icons-vue';
-import { usersApi, type UserListItem } from '../../api/index.js';
-import { agentsApi } from '../../api/index.js';
-import type { IAgent } from '@xyxandwxx/api-gateway';
+import { usersApi, agentsApi, agentGroupsApi, type UserListItem } from '../../api/index.js';
+import type { IAgent, AgentGroup } from '@xyxandwxx/api-gateway';
 
 const loading = ref(false);
 const saving = ref(false);
 const users = ref<UserListItem[]>([]);
 const agents = ref<IAgent[]>([]);
+const agentGroups = ref<AgentGroup[]>([]);
 const dialogVisible = ref(false);
 const currentUser = ref<UserListItem | null>(null);
 const form = ref({
-  agent: ''
+  agent: '',
+  agentType: 'agent' as 'agent' | 'group'
 });
 
 /**
@@ -134,10 +175,11 @@ const loadData = async () => {
   try {
     loading.value = true;
 
-    // 并行加载用户和Agent列表
-    const [usersResponse, agentsResponse] = await Promise.all([
+    // 并行加载用户、Agent列表和智能体组列表
+    const [usersResponse, agentsResponse, groupsResponse] = await Promise.all([
       usersApi.getAllUsers(),
-      agentsApi.getAll()
+      agentsApi.getAll(),
+      agentGroupsApi.getAll()
     ]);
 
     if (usersResponse.success && usersResponse.data) {
@@ -146,6 +188,10 @@ const loadData = async () => {
 
     if (agentsResponse.success && agentsResponse.data) {
       agents.value = agentsResponse.data;
+    }
+
+    if (groupsResponse.success && groupsResponse.data) {
+      agentGroups.value = groupsResponse.data;
     }
   } catch (error) {
     console.error('Failed to load data:', error);
@@ -161,6 +207,7 @@ const loadData = async () => {
 const handleEditAgent = (user: UserListItem) => {
   currentUser.value = user;
   form.value.agent = user.agent || '';
+  form.value.agentType = user.agentType || 'agent';
   dialogVisible.value = true;
 };
 
@@ -174,24 +221,26 @@ const handleSave = async () => {
     saving.value = true;
 
     const response = await usersApi.updateUserAgent(currentUser.value.id, {
-      agent: form.value.agent || undefined
+      agent: form.value.agent || undefined,
+      agentType: form.value.agent ? form.value.agentType : undefined
     });
 
     if (response.success) {
-      ElMessage.success('Agent绑定已更新');
+      ElMessage.success('绑定已更新');
       dialogVisible.value = false;
 
       // 更新本地数据
       const user = users.value.find(u => u.id === currentUser.value!.id);
       if (user) {
         user.agent = form.value.agent || undefined;
+        user.agentType = form.value.agent ? form.value.agentType : undefined;
       }
     } else {
       ElMessage.error(response.error || '更新失败');
     }
   } catch (error) {
     console.error('Failed to update agent:', error);
-    ElMessage.error('更新Agent绑定失败');
+    ElMessage.error('更新绑定失败');
   } finally {
     saving.value = false;
   }

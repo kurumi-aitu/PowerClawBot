@@ -8,6 +8,7 @@ import (
 	openaiMessages "power-claw-bot/ai/messages/openai"
 	"power-claw-bot/ai/utils"
 	"power-claw-bot/common/config"
+	"power-claw-bot/common/enums"
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
@@ -327,26 +328,20 @@ func (m *ModelAI) streamMessage(modelContext config.UseModelContext, context int
 
 			// 处理推理内容
 			if delta.ReasoningContent != "" {
-				if assistant.ReasonContent == "" {
-					// 首次接收推理内容，发送折叠区域开始标签
-					if m.config.GetChatSettings().ShowThinking {
-						m.sendAssistantMessage(context, "\n\n<details>\n<summary>推理过程</summary>\n\n")
-					}
-				}
 				assistant.ReasonContent += delta.ReasoningContent
 				if m.config.GetChatSettings().ShowThinking {
-					m.sendAssistantMessage(context, delta.ReasoningContent)
+					m.sendThinkingMessage(context, delta.ReasoningContent)
 				}
 			}
 
 			// 处理普通内容
 			if delta.Content != "" {
-				// 如果有推理内容，发送折叠区域结束标签
-				if reason_off == false {
-					if m.config.GetChatSettings().ShowThinking {
-						m.sendAssistantMessage(context, "\n</details>\n\n")
-					}
+				// 如果刚从推理内容切换到普通内容，发送思考结束事件
+				if !reason_off {
 					reason_off = true
+					if m.config.GetChatSettings().ShowThinking && assistant.ReasonContent != "" {
+						m.sendThinkingDone(context)
+					}
 				}
 				assistant.Content += delta.Content
 				m.sendAssistantMessage(context, delta.Content)
@@ -376,6 +371,11 @@ func (m *ModelAI) streamMessage(modelContext config.UseModelContext, context int
 		}
 	}
 
+	// 如果流式结束时仍在推理阶段（没有普通内容），发送思考结束事件
+	if !reason_off && assistant.ReasonContent != "" && m.config.GetChatSettings().ShowThinking {
+		m.sendThinkingDone(context)
+	}
+
 	return &assistant, nil
 }
 
@@ -395,6 +395,45 @@ func (m *ModelAI) sendAssistantMessage(context interfaces.IAgentBuildMessageCont
 	}
 	m.messageMiddleware.SendMessageEvent(sessionCtx.GetSessionId(), context.GetAgent(), "assistant_message", messages.AssistantMessageEventData{
 		Message:   content,
+		AgentName: agentName,
+	})
+}
+
+// sendThinkingMessage 发送智能体思考消息到消息通道
+func (m *ModelAI) sendThinkingMessage(context interfaces.IAgentBuildMessageContext, content string) {
+	if m.messageMiddleware == nil {
+		return
+	}
+	agent := context.GetAgent()
+	agentName := ""
+	if agent != nil {
+		agentName = agent.Name
+	}
+	sessionCtx := context.GetUserSessionContext()
+	if sessionCtx == nil {
+		return
+	}
+	m.messageMiddleware.SendMessageEvent(sessionCtx.GetSessionId(), context.GetAgent(), enums.ChannelMessageTypeThinkingType, messages.ThinkingMessageEventData{
+		Message:   content,
+		AgentName: agentName,
+	})
+}
+
+// sendThinkingDone 发送智能体思考结束事件到消息通道
+func (m *ModelAI) sendThinkingDone(context interfaces.IAgentBuildMessageContext) {
+	if m.messageMiddleware == nil {
+		return
+	}
+	agent := context.GetAgent()
+	agentName := ""
+	if agent != nil {
+		agentName = agent.Name
+	}
+	sessionCtx := context.GetUserSessionContext()
+	if sessionCtx == nil {
+		return
+	}
+	m.messageMiddleware.SendMessageEvent(sessionCtx.GetSessionId(), context.GetAgent(), enums.ChannelMessageTypeThinkingDone, messages.ThinkingDoneEventData{
 		AgentName: agentName,
 	})
 }

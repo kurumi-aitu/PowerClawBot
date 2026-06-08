@@ -14,7 +14,9 @@ import router from './router.js';
 initAgentChatConfig({
   tokenStorage: {
     accessToken: '',
+    refreshToken: '',
     accessTokenKey: 'power_claw_access_token',
+    refreshTokenKey: 'power_claw_refresh_token',
     userInfoKey: 'power_claw_user_info'
   },
   api: {

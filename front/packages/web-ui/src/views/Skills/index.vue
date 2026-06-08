@@ -14,7 +14,7 @@
             <el-icon><Search /></el-icon>
           </template>
         </el-input>
-        <el-button type="primary" size="default">
+        <el-button type="primary" size="default" @click="showCreateDialog">
           <el-icon><Plus /></el-icon>
           {{ t('skills.create') }}
         </el-button>
@@ -48,6 +48,12 @@
               @change="(value: boolean) => toggleSkillEnabled(skill.name, value)"
             />
           </div>
+          <div class="card-actions">
+            <el-button size="small" @click.stop="openViewPanel(skill)">
+              <el-icon><View /></el-icon>
+              {{ t('skills.view') }}
+            </el-button>
+          </div>
         </el-card>
       </div>
       <div v-else class="empty-state">
@@ -63,22 +69,165 @@
         />
       </div>
     </el-scrollbar>
+
+    <!-- 创建技能弹窗 -->
+    <el-dialog
+      v-model="createDialogVisible"
+      :title="t('skills.create')"
+      width="500px"
+      :close-on-click-modal="false"
+    >
+      <el-form :model="createForm" label-width="80px">
+        <el-form-item :label="t('skills.name')" required>
+          <el-input
+            v-model="createForm.name"
+            :placeholder="t('skills.name_placeholder')"
+            autofocus
+          />
+          <p class="form-hint">{{ t('skills.name_hint') }}</p>
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="createDialogVisible = false">
+          {{ t('common.cancel') }}
+        </el-button>
+        <el-button
+          type="primary"
+          @click="confirmCreate"
+          :disabled="!createForm.name.trim()"
+        >
+          {{ t('common.confirm') }}
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 技能查看/编辑面板 -->
+    <el-drawer
+      v-model="drawerVisible"
+      :title="isNewSkill ? t('skills.create') : editingSkill?.name"
+      :size="drawerSize"
+      direction="rtl"
+      :before-close="closeDrawer"
+    >
+      <template #header>
+        <div class="drawer-header">
+          <div class="drawer-header-info">
+            <div class="drawer-icon">
+              <el-icon><MagicStick /></el-icon>
+            </div>
+            <div>
+              <h3 class="drawer-title">{{ isNewSkill ? createForm.name : editingSkill?.name }}</h3>
+              <el-tag v-if="!isNewSkill && editingSkill?.global" size="small" type="success">
+                {{ t('skills.global') }}
+              </el-tag>
+              <el-tag v-if="isNewSkill" size="small" type="warning">
+                {{ t('skills.new_skill') }}
+              </el-tag>
+            </div>
+          </div>
+          <div class="drawer-header-actions">
+            <template v-if="!isEditing && !isNewSkill">
+              <el-button type="primary" @click="enterEditMode">
+                <el-icon><Edit /></el-icon>
+                {{ t('skills.edit') }}
+              </el-button>
+            </template>
+            <template v-else>
+              <el-button @click="cancelEdit">
+                {{ t('common.cancel') }}
+              </el-button>
+              <el-button type="primary" @click="saveSkill" :loading="saving">
+                <el-icon><Check /></el-icon>
+                {{ isNewSkill ? t('common.create') : t('common.save') }}
+              </el-button>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <template v-if="editingSkill || isNewSkill">
+        <!-- 预览模式（仅编辑已有技能时） -->
+        <div v-if="!isEditing && !isNewSkill" class="skill-preview">
+          <div class="preview-section">
+            <h4 class="section-title">{{ t('skills.describe') }}</h4>
+            <div class="section-content description-content">
+              {{ editingSkill?.describe || '-' }}
+            </div>
+          </div>
+          <div class="preview-section">
+            <h4 class="section-title">{{ t('skills.prompt') }}</h4>
+            <div class="section-content markdown-preview" v-html="renderedPrompt"></div>
+          </div>
+        </div>
+
+        <!-- 编辑模式 -->
+        <div v-else class="skill-edit">
+          <div class="edit-section">
+            <h4 class="section-title">{{ t('skills.describe') }}</h4>
+            <el-input
+              v-model="editForm.describe"
+              type="textarea"
+              :rows="3"
+              :placeholder="t('skills.describe_placeholder')"
+            />
+          </div>
+          <div class="edit-section edit-prompt-section">
+            <h4 class="section-title">{{ t('skills.prompt') }}</h4>
+            <MarkdownEditor
+              v-model="editForm.prompt"
+              :placeholder="t('skills.prompt_placeholder')"
+            />
+          </div>
+        </div>
+      </template>
+    </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { ref, reactive, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
-import { Plus, MagicStick, Search } from '@element-plus/icons-vue';
+import { Plus, MagicStick, Search, View, Edit, Check } from '@element-plus/icons-vue';
+import MarkdownIt from 'markdown-it';
 import { skillsApi } from '../../api/index.js';
 import type { ISkill } from '@xyxandwxx/api-gateway';
+import MarkdownEditor from '../../components/MarkdownEditor.vue';
 
 const { t } = useI18n();
 const skills = ref<ISkill[]>([]);
 const searchQuery = ref('');
 const currentPage = ref(1);
 const pageSize = ref(12);
+
+// ===== 创建技能弹窗状态 =====
+const createDialogVisible = ref(false);
+const createForm = ref({
+  name: ''
+});
+
+// ===== 查看/编辑面板状态 =====
+const drawerVisible = ref(false);
+const editingSkill = ref<ISkill | null>(null);
+const isNewSkill = ref(false);
+const isEditing = ref(false);
+const saving = ref(false);
+const editForm = reactive({
+  describe: '',
+  prompt: ''
+});
+
+// Markdown 渲染器
+const md = new MarkdownIt();
+
+// 抽屉宽度
+const drawerSize = computed(() => 'min(70vw, 1000px)');
+
+// 预览模式下的 Markdown 渲染
+const renderedPrompt = computed(() => {
+  return md.render(editingSkill.value?.prompt || '');
+});
 
 onMounted(async () => {
   await loadSkills();
@@ -123,6 +272,121 @@ const toggleSkillEnabled = async (name: string, enabled: boolean) => {
   } catch (error) {
     console.error('Failed to toggle skill:', error);
     ElMessage.error(t('common.error'));
+  }
+};
+
+// ===== 创建技能操作 =====
+const showCreateDialog = () => {
+  createForm.value.name = '';
+  createDialogVisible.value = true;
+};
+
+const confirmCreate = () => {
+  const name = createForm.value.name.trim();
+  if (!name) return;
+
+  // 检查名称是否已存在
+  if (skills.value.some(s => s.name === name)) {
+    ElMessage.warning(t('skills.name_exists'));
+    return;
+  }
+
+  createDialogVisible.value = false;
+  isNewSkill.value = true;
+  editingSkill.value = null;
+  editForm.describe = '';
+  editForm.prompt = '';
+  isEditing.value = true; // 新建时直接进入编辑模式
+  drawerVisible.value = true;
+};
+
+// ===== 查看/编辑面板操作 =====
+const openViewPanel = (skill: ISkill) => {
+  editingSkill.value = skill;
+  isNewSkill.value = false;
+  editForm.describe = skill.describe || '';
+  editForm.prompt = skill.prompt || '';
+  isEditing.value = false;
+  drawerVisible.value = true;
+};
+
+const closeDrawer = () => {
+  drawerVisible.value = false;
+  setTimeout(() => {
+    editingSkill.value = null;
+    isNewSkill.value = false;
+    isEditing.value = false;
+  }, 300);
+};
+
+const enterEditMode = () => {
+  isEditing.value = true;
+};
+
+const cancelEdit = () => {
+  if (isNewSkill.value) {
+    // 新建技能时取消，直接关闭面板
+    closeDrawer();
+    return;
+  }
+  // 编辑已有技能时取消，恢复原始数据
+  if (editingSkill.value) {
+    editForm.describe = editingSkill.value.describe || '';
+    editForm.prompt = editingSkill.value.prompt || '';
+  }
+  isEditing.value = false;
+};
+
+const saveSkill = async () => {
+  saving.value = true;
+  try {
+    if (isNewSkill.value) {
+      // 新建技能
+      // @ts-ignore
+      const res = await skillsApi.create({
+        name: createForm.value.name.trim(),
+        describe: editForm.describe,
+        prompt: editForm.prompt,
+        global: false
+      });
+      if (res.success) {
+        ElMessage.success(t('common.create_success'));
+        isNewSkill.value = false;
+        isEditing.value = false;
+        // 更新 editingSkill 为新创建的技能数据
+        // @ts-ignore
+        editingSkill.value = res.data || {
+          name: createForm.value.name.trim(),
+          describe: editForm.describe,
+          prompt: editForm.prompt,
+          global: false
+        };
+        await loadSkills();
+      } else {
+        ElMessage.error(t('common.create_failed'));
+      }
+    } else if (editingSkill.value) {
+      // 更新已有技能
+      const res = await skillsApi.update(editingSkill.value.name, {
+        describe: editForm.describe,
+        prompt: editForm.prompt
+      });
+      if (res.success) {
+        ElMessage.success(t('common.save_success'));
+        // 更新本地数据
+        editingSkill.value.describe = editForm.describe;
+        editingSkill.value.prompt = editForm.prompt;
+        isEditing.value = false;
+        await loadSkills();
+      } else {
+        ElMessage.error(t('common.save_failed'));
+      }
+    }
+  } catch (error) {
+    console.error('Failed to save skill:', error);
+    ElMessage.error(t('common.error'));
+  } finally {
+    saving.value = false;
   }
 };
 </script>
@@ -227,6 +491,14 @@ const toggleSkillEnabled = async (name: string, enabled: boolean) => {
   overflow: hidden;
 }
 
+.card-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
 .empty-state {
   padding: 40px 0;
 }
@@ -235,5 +507,151 @@ const toggleSkillEnabled = async (name: string, enabled: boolean) => {
   display: flex;
   justify-content: center;
   padding: 24px 0;
+}
+
+/* ===== 抽屉面板样式 ===== */
+.drawer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.drawer-header-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.drawer-icon {
+  font-size: 28px;
+  color: var(--el-color-primary);
+}
+
+.drawer-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.drawer-header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* 预览模式样式 */
+.skill-preview {
+  padding: 0 4px;
+}
+
+.preview-section {
+  margin-bottom: 24px;
+}
+
+.section-title {
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.section-content {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+}
+
+.description-content {
+  padding: 12px;
+  background-color: var(--el-fill-color-light);
+  border-radius: 8px;
+  white-space: pre-wrap;
+}
+
+.markdown-preview {
+  padding: 16px;
+  background-color: var(--el-fill-color-light);
+  border-radius: 8px;
+  overflow-y: auto;
+  max-height: 60vh;
+}
+
+.markdown-preview :deep(h1),
+.markdown-preview :deep(h2),
+.markdown-preview :deep(h3),
+.markdown-preview :deep(h4),
+.markdown-preview :deep(h5),
+.markdown-preview :deep(h6) {
+  margin: 16px 0 8px 0;
+  font-weight: 600;
+}
+
+.markdown-preview :deep(p) {
+  margin: 8px 0;
+}
+
+.markdown-preview :deep(code) {
+  background-color: var(--el-bg-color);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 0.9em;
+}
+
+.markdown-preview :deep(pre) {
+  background-color: var(--el-bg-color);
+  padding: 12px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 12px 0;
+}
+
+.markdown-preview :deep(pre code) {
+  background: none;
+  padding: 0;
+}
+
+.markdown-preview :deep(ul),
+.markdown-preview :deep(ol) {
+  padding-left: 24px;
+  margin: 8px 0;
+}
+
+.markdown-preview :deep(blockquote) {
+  border-left: 4px solid var(--el-color-primary);
+  padding-left: 16px;
+  margin: 12px 0;
+  color: var(--el-text-color-secondary);
+}
+
+/* 编辑模式样式 */
+.skill-edit {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.edit-section {
+  margin-bottom: 20px;
+}
+
+.edit-prompt-section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.edit-prompt-section :deep(.markdown-editor) {
+  flex: 1;
+  min-height: 400px;
+}
+
+.form-hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 </style>

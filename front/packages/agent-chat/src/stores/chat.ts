@@ -12,7 +12,7 @@ import type {
     UserAnswerEventData, AskAgentMessageEventData,
     ToolCallBeforeEventData, ToolCallSuccessEventData, ToolCallFailedEventData,
     WorkflowActionRunAskUserMessage, UpdateAgentTokensEventData,
-    IssueBoardRelpyMessageEventData
+    IssueBoardRelpyMessageEventData, ThinkingMessageEventData, ThinkingDoneEventData
 } from '@xyxandwxx/api-gateway';
 import { getWebSocketConfig as getLocalWebSocketConfig, setOnTokenExpired as setApiTokenExpired } from '../config.js';
 import { sleep } from '@/utils/index.js';
@@ -27,6 +27,9 @@ export interface AuthResult {
     message?: string;
     code?: AuthErrorCode;
 }
+
+// 会话变更类型：init=首次加载, new=新建会话, switch=切换会话
+export type SessionChangeType = 'init' | 'new' | 'switch';
 
 // ==================== 配置常量 ====================
 
@@ -72,6 +75,9 @@ export const useChatStore = defineStore('chat', () => {
     // 问题看板回复消息回调
     let onIssueBoardReplyCallback: ((data: IssueBoardRelpyMessageEventData) => void) | null = null;
 
+    // 会话变更回调
+    let onSessionChangedCallback: ((sessionId: string, type: SessionChangeType) => void) | null = null;
+
     /**
      * 设置 Token 异常时的回调
      * 当认证失败且错误与 token 相关时触发（排除 USER_NOT_FOUND、SESSION_ERROR、SERVICE_ERROR）
@@ -93,8 +99,24 @@ export const useChatStore = defineStore('chat', () => {
         onIssueBoardReplyCallback = callback;
     };
 
+    /**
+     * 设置会话变更回调
+     * 当会话首次加载、新建或切换成功时触发
+     * @param callback 回调函数，接收 sessionId 和变更类型
+     */
+    const setOnSessionChanged = (callback: (sessionId: string, type: SessionChangeType) => void) => {
+        onSessionChangedCallback = callback;
+    };
+
     // 当前正在接收的AI消息索引
     let currentAssistantMessageState: Record<string, number | null> = {};
+
+    // 当前正在接收的思考消息索引
+    let currentThinkingMessageState: Record<string, number | null> = {};
+
+    // 思考消息批处理
+    let thinkingBatchTimers: Record<string, ReturnType<typeof setTimeout> | null> = {};
+    let thinkingBatchQueue: Record<string, string> = {};
 
     // Message batching for performance
     let messageBatchTimers: Record<string, ReturnType<typeof setTimeout> | null> = {};
@@ -115,6 +137,24 @@ export const useChatStore = defineStore('chat', () => {
         if (messageBatchTimers[agent]) {
             clearTimeout(messageBatchTimers[agent]!);
             messageBatchTimers[agent] = null;
+        }
+    };
+
+    /**
+     * 刷新指定 agent 的思考消息批处理队列
+     * 将累积的思考内容添加到当前正在接收的思考消息的 reasonContent 中
+     */
+    const flushThinkingBatch = (agent: string) => {
+        if (thinkingBatchQueue[agent]) {
+            const msgIndex = currentThinkingMessageState[agent];
+            if (msgIndex !== null && messages.value[agent] && messages.value[agent][msgIndex]) {
+                messages.value[agent][msgIndex].reasonContent = (messages.value[agent][msgIndex].reasonContent || '') + thinkingBatchQueue[agent];
+            }
+            thinkingBatchQueue[agent] = '';
+        }
+        if (thinkingBatchTimers[agent]) {
+            clearTimeout(thinkingBatchTimers[agent]!);
+            thinkingBatchTimers[agent] = null;
         }
     };
 
@@ -143,7 +183,7 @@ export const useChatStore = defineStore('chat', () => {
 
     /**
      * 清空 agents 列表
-     * 如果用户绑定了智能体，则初始化为绑定的智能体；否则为空数组
+     * 如果用户绑定了智能体或智能体组，则初始化为绑定的智能体；否则为空数组
      */
     const clearAgents = () => {
         const user = useUserStore().user;
@@ -505,6 +545,73 @@ export const useChatStore = defineStore('chat', () => {
             }
         });
 
+        // 处理智能体思考消息（流式接收）
+        transport.registerHandleMethod('onWeb/thinkingMessage', (data: ThinkingMessageEventData) => {
+            const { message, agentName } = data;
+            const agent = agentName || currentAgent.value;
+
+            // 确保该 agent 的消息数组存在
+            if (!messages.value[agent]) {
+                messages.value[agent] = [];
+            }
+
+            if (currentThinkingMessageState[agent] === null || currentThinkingMessageState[agent] === undefined) {
+                // 开始新的思考消息
+                const newMessage: HistoryMessage = {
+                    id: `${sessionId.value}-${Date.now()}-think`,
+                    role: MessageRole.Assistant,
+                    content: '',
+                    reasonContent: message,
+                    agent: agent,
+                    timestamp: Date.now(),
+                    isStreaming: true
+                };
+                messages.value[agent].push(newMessage);
+                currentThinkingMessageState[agent] = messages.value[agent].length - 1;
+
+                // 初始化批处理队列
+                thinkingBatchQueue[agent] = '';
+
+                // 确保该 agent 已添加到列表中
+                addAgent({ name: agent, description: '' });
+            } else {
+                // 批处理后续思考内容
+                thinkingBatchQueue[agent] = (thinkingBatchQueue[agent] || '') + message;
+
+                // 如果达到最大批处理大小，立即刷新
+                if (thinkingBatchQueue[agent].length >= MESSAGE_BATCH_CONFIG.MAX_BATCH_SIZE) {
+                    flushThinkingBatch(agent);
+                } else {
+                    // 设置或重置批处理定时器
+                    if (thinkingBatchTimers[agent]) {
+                        clearTimeout(thinkingBatchTimers[agent]!);
+                    }
+                    thinkingBatchTimers[agent] = setTimeout(() => {
+                        flushThinkingBatch(agent);
+                    }, MESSAGE_BATCH_CONFIG.BATCH_INTERVAL);
+                }
+            }
+        });
+
+        // 处理智能体思考结束
+        transport.registerHandleMethod('onWeb/thinkingDone', (data: ThinkingDoneEventData) => {
+            const { agentName } = data;
+            const agent = agentName || currentAgent.value;
+            console.log(`[Chat] Thinking done for agent: ${agent}`);
+
+            // 刷新剩余的批处理内容
+            flushThinkingBatch(agent);
+
+            // 标记思考消息完成
+            const msgIndex = currentThinkingMessageState[agent];
+            if (msgIndex !== null && messages.value[agent] && messages.value[agent][msgIndex]) {
+                messages.value[agent][msgIndex].isStreaming = false;
+            }
+
+            // 重置思考消息状态
+            currentThinkingMessageState[agent] = null;
+        });
+
         return transport;
     };
 
@@ -529,8 +636,11 @@ export const useChatStore = defineStore('chat', () => {
     const clearMessages = () => {
         messages.value = { main: [] };
         currentAssistantMessageState = {};
+        currentThinkingMessageState = {};
         messageBatchTimers = {};
         messageBatchQueue = {};
+        thinkingBatchTimers = {};
+        thinkingBatchQueue = {};
         agentTokens.value = {};
     };
 
@@ -712,6 +822,9 @@ export const useChatStore = defineStore('chat', () => {
                 // 历史消息加载完成后，启动消息通道（避免消息顺序混乱）
                 await transport!.request('messageChannel/startChannel', []);
                 console.log('[Chat] Message channel started');
+
+                // 触发会话变更回调（首次加载）
+                onSessionChangedCallback?.(sessionId.value, 'init');
             } else {
                 // 认证失败，记录错误码
                 authErrorCode.value = result.code || 'AUTH_FAILED';
@@ -879,6 +992,9 @@ export const useChatStore = defineStore('chat', () => {
                 currentAgent.value = getDefaultAgent();
 
                 console.log('[Chat] New session started successfully, old session:', oldSessionId, 'new session:', sessionId.value);
+
+                // 触发会话变更回调（新建会话）
+                onSessionChangedCallback?.(sessionId.value, 'new');
             } else {
                 console.error('[Chat] Failed to start new session:', result.message);
                 throw new Error(result.message || '创建新会话失败');
@@ -1046,6 +1162,9 @@ export const useChatStore = defineStore('chat', () => {
             await loadInitialHistory();
 
             console.log('[Chat] Session switched successfully to:', targetSessionId);
+
+            // 触发会话变更回调（切换会话）
+            onSessionChangedCallback?.(sessionId.value, 'switch');
         } catch (error) {
             console.error('[Chat] Failed to switch session:', error);
             throw error;
@@ -1093,6 +1212,7 @@ export const useChatStore = defineStore('chat', () => {
         terminateSession,
         loadMoreMessages,
         setOnTokenExpired,
-        setOnIssueBoardReply
+        setOnIssueBoardReply,
+        setOnSessionChanged
     };
 });

@@ -3,6 +3,7 @@ package ai
 import (
 	"fmt"
 	"power-claw-bot/ai/inner_tools"
+	inner_tools_files "power-claw-bot/ai/inner_tools/files"
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
@@ -84,6 +85,11 @@ func (tm *ToolsManager) LoadToolsToMemory() error {
 	}
 
 	tm.addToolLibrary(inner_tools.NewFileOperatorToolLibrary())
+	tm.addToolLibrary(inner_tools_files.NewReadToolLibrary())
+	tm.addToolLibrary(inner_tools_files.NewWriteToolLibrary())
+	tm.addToolLibrary(inner_tools_files.NewEditorToolLibrary())
+	tm.addToolLibrary(inner_tools_files.NewGrepToolLibrary())
+	tm.addToolLibrary(inner_tools_files.NewGlobToolLibrary())
 	tm.addToolLibrary(inner_tools.NewEnvManagerToolLibrary(envManager))
 	tm.addToolLibrary(inner_tools.NewStaticPageManagerLibrary(pageRouterManager))
 	tm.addToolLibrary(inner_tools.NewCronTaskToolLibrary(taskManager))

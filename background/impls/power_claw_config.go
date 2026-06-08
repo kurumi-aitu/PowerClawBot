@@ -22,7 +22,8 @@ type PowerClawConfig struct {
 	ContextCompactStrategyConfig config.ContextCompactStrategyConfig `json:"contextCompactStrategyConfig"`
 	ToolCallConfig               config.ToolCallConfig               `json:"toolCallConfig"`
 	ChatSettings                 config.ChatSettings                 `json:"chatSettings"`
-	CorsEnabled                  bool     
+	CorsEnabled                  bool
+	FileAccessConfig             config.FileAccessConfig         `json:"fileAccessConfig"`
 	EmbeddingConfig              config.EmbedConfig              `json:"embeddingConfig"`
 }
 
@@ -186,6 +187,8 @@ func (c *PowerClawConfig) GetChatSettings() config.ChatSettings        { return 
 func (c *PowerClawConfig) SetChatSettings(cfg config.ChatSettings)     { c.ChatSettings = cfg }
 func (c *PowerClawConfig) GetCorsEnabled() bool                        { return c.CorsEnabled }
 func (c *PowerClawConfig) SetCorsEnabled(enabled bool)                 { c.CorsEnabled = enabled }
+func (c *PowerClawConfig) GetFileAccessConfig() config.FileAccessConfig { return c.FileAccessConfig }
+func (c *PowerClawConfig) SetFileAccessConfig(cfg config.FileAccessConfig) { c.FileAccessConfig = cfg }
 
 // ---------------------------------------------------------------------------
 // 配置文件操作
