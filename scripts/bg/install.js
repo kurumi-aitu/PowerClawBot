@@ -77,6 +77,7 @@ const modules = [
   'execute',
   'tasks',
   'gateway',
+  'coding_agent_gateway',
 ];
 
 // ---------- shell 工具 ----------

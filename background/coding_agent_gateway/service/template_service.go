@@ -1,7 +1,7 @@
 package service
 
 import (
-	"archive/zip"
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -11,6 +11,8 @@ import (
 	"power-claw-bot/common/interfaces"
 	"sync"
 	"time"
+
+	"github.com/mholt/archives"
 )
 
 // TemplateService 模板管理服务
@@ -42,7 +44,7 @@ func NewTemplateService(logger interfaces.ILogger, baseDir string, userService *
 
 // SaveTemplate 保存用户上传的模板文件
 // userId: 用户 ID
-// fileName: 文件名
+// fileName: 文件名（保留原始扩展名）
 // reader: 文件内容读取器
 func (t *TemplateService) SaveTemplate(userId, fileName string, reader io.Reader) error {
 	// 创建用户目录
@@ -51,8 +53,13 @@ func (t *TemplateService) SaveTemplate(userId, fileName string, reader io.Reader
 		return fmt.Errorf("创建用户目录失败: %w", err)
 	}
 
-	// 保存模板文件
-	templatePath := filepath.Join(userDir, "template.rar")
+	// 保留原始文件的扩展名
+	savedFileName := "template" + filepath.Ext(fileName)
+	templatePath := filepath.Join(userDir, savedFileName)
+
+	// 如果已存在其他格式的模板，先删除
+	t.cleanOldTemplates(userDir)
+
 	file, err := os.Create(templatePath)
 	if err != nil {
 		return fmt.Errorf("创建模板文件失败: %w", err)
@@ -62,6 +69,8 @@ func (t *TemplateService) SaveTemplate(userId, fileName string, reader io.Reader
 	if _, err := io.Copy(file, reader); err != nil {
 		return fmt.Errorf("保存模板文件失败: %w", err)
 	}
+
+	t.logger.Info(fmt.Sprintf("[TemplateService] 模板已保存: userId=%s, fileName=%s, savedAs=%s", userId, fileName, savedFileName))
 
 	// 更新用户信息
 	if t.userService != nil {
@@ -76,36 +85,80 @@ func (t *TemplateService) SaveTemplate(userId, fileName string, reader io.Reader
 
 // GetTemplate 获取用户模板信息
 func (t *TemplateService) GetTemplate(userId string) (*models.TemplateInfo, error) {
-	templatePath := filepath.Join(t.usersDir, userId, "template.rar")
-	info, err := os.Stat(templatePath)
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("获取模板信息失败: %w", err)
+	userDir := filepath.Join(t.usersDir, userId)
+
+	// 查找模板文件（支持多种格式）
+	extensions := []string{".zip", ".rar", ".7z", ".tar", ".tar.gz", ".tgz"}
+	for _, ext := range extensions {
+		templatePath := filepath.Join(userDir, "template"+ext)
+		info, err := os.Stat(templatePath)
+		if err == nil {
+			return &models.TemplateInfo{
+				FileName:   "template" + ext,
+				Size:       info.Size(),
+				UploadedAt: info.ModTime(),
+			}, nil
+		}
 	}
 
-	return &models.TemplateInfo{
-		FileName:   "template.rar",
-		Size:       info.Size(),
-		UploadedAt: info.ModTime(),
-	}, nil
+	return nil, nil
 }
 
 // HasTemplate 检查用户是否有模板
 func (t *TemplateService) HasTemplate(userId string) bool {
-	templatePath := filepath.Join(t.usersDir, userId, "template.rar")
-	_, err := os.Stat(templatePath)
-	return err == nil
+	userDir := filepath.Join(t.usersDir, userId)
+
+	// 检查是否存在任何格式的模板文件
+	extensions := []string{".zip", ".rar", ".7z", ".tar", ".tar.gz", ".tgz"}
+	for _, ext := range extensions {
+		templatePath := filepath.Join(userDir, "template"+ext)
+		if _, err := os.Stat(templatePath); err == nil {
+			return true
+		}
+	}
+
+	return false
+}
+
+// GetTemplatePath 获取用户模板文件路径
+func (t *TemplateService) GetTemplatePath(userId string) string {
+	userDir := filepath.Join(t.usersDir, userId)
+
+	// 查找模板文件（支持多种格式）
+	extensions := []string{".zip", ".rar", ".7z", ".tar", ".tar.gz", ".tgz"}
+	for _, ext := range extensions {
+		templatePath := filepath.Join(userDir, "template"+ext)
+		if _, err := os.Stat(templatePath); err == nil {
+			return templatePath
+		}
+	}
+
+	return ""
 }
 
 // DeleteTemplate 删除用户模板
 func (t *TemplateService) DeleteTemplate(userId string) error {
-	templatePath := filepath.Join(t.usersDir, userId, "template.rar")
-	if err := os.Remove(templatePath); err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("删除模板失败: %w", err)
+	userDir := filepath.Join(t.usersDir, userId)
+
+	// 删除所有格式的模板文件
+	extensions := []string{".zip", ".rar", ".7z", ".tar", ".tar.gz", ".tgz"}
+	for _, ext := range extensions {
+		templatePath := filepath.Join(userDir, "template"+ext)
+		if err := os.Remove(templatePath); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("删除模板失败: %w", err)
+		}
 	}
+
 	return nil
+}
+
+// cleanOldTemplates 清理旧格式的模板文件
+func (t *TemplateService) cleanOldTemplates(userDir string) {
+	extensions := []string{".zip", ".rar", ".7z", ".tar", ".tar.gz", ".tgz"}
+	for _, ext := range extensions {
+		templatePath := filepath.Join(userDir, "template"+ext)
+		os.Remove(templatePath) // 忽略错误
+	}
 }
 
 // ==================== 工作空间初始化 ====================
@@ -179,59 +232,183 @@ func (t *TemplateService) runInitTask(sessionId, userId, workspacePath string) {
 	// 更新任务状态为运行中
 	task := t.GetInitStatus(sessionId)
 	if task == nil {
+		t.logger.Error("[TemplateService] 任务不存在: sessionId=" + sessionId)
 		return
 	}
 	task.Status = "running"
 	t.tasks.Store(sessionId, task)
 
-	t.logger.Info(fmt.Sprintf("[TemplateService] 开始执行初始化任务: sessionId=%s", sessionId))
+	t.logger.Info("[TemplateService] ========== 开始执行初始化任务 ==========")
+	t.logger.Info("[TemplateService] sessionId: " + sessionId)
+	t.logger.Info("[TemplateService] userId: " + userId)
+	t.logger.Info("[TemplateService] workspacePath: " + workspacePath)
 
 	// 1. 解压模板到工作空间
-	templatePath := filepath.Join(t.usersDir, userId, "template.rar")
+	templatePath := t.GetTemplatePath(userId)
+	if templatePath == "" {
+		t.logger.Error("[TemplateService] 步骤 1/3 失败: 未找到模板文件")
+		t.failTask(sessionId, "未找到模板文件")
+		return
+	}
+	t.logger.Info("[TemplateService] 步骤 1/3: 解压模板文件: " + templatePath)
+
 	if err := t.extractTemplate(templatePath, workspacePath); err != nil {
+		t.logger.Error("[TemplateService] 步骤 1/3 失败: " + err.Error())
 		t.failTask(sessionId, fmt.Sprintf("解压模板失败: %v", err))
 		return
 	}
+	t.logger.Info("[TemplateService] 步骤 1/3 完成: 模板解压成功")
 
 	// 2. 运行 bun install
+	t.logger.Info("[TemplateService] 步骤 2/3: 运行 bun install 安装依赖")
+
 	if err := t.runBunInstall(workspacePath); err != nil {
+		t.logger.Error("[TemplateService] 步骤 2/3 失败: " + err.Error())
 		// 安装失败，删除解压的内容
 		t.cleanWorkspace(workspacePath)
 		t.failTask(sessionId, fmt.Sprintf("安装依赖失败: %v", err))
 		return
 	}
+	t.logger.Info("[TemplateService] 步骤 2/3 完成: 依赖安装成功")
 
 	// 3. 创建 .inited 文件
+	t.logger.Info("[TemplateService] 步骤 3/3: 创建初始化标记文件")
+
 	if err := t.createInitedFile(workspacePath); err != nil {
+		t.logger.Error("[TemplateService] 步骤 3/3 失败: " + err.Error())
 		t.failTask(sessionId, fmt.Sprintf("创建初始化标记失败: %v", err))
 		return
 	}
+	t.logger.Info("[TemplateService] 步骤 3/3 完成: 初始化标记创建成功")
 
 	// 任务完成
 	t.completeTask(sessionId)
+	t.logger.Info("[TemplateService] ========== 初始化任务完成 ==========")
 }
 
-// extractTemplate 解压模板文件
+// extractTemplate 解压模板文件（支持 zip、rar、7z、tar 等格式）
 func (t *TemplateService) extractTemplate(templatePath, workspacePath string) error {
+	// 检查模板文件是否存在
+	if _, err := os.Stat(templatePath); os.IsNotExist(err) {
+		return fmt.Errorf("模板文件不存在: %s", templatePath)
+	}
+
 	// 确保工作空间目录存在
 	if err := os.MkdirAll(workspacePath, 0755); err != nil {
 		return fmt.Errorf("创建工作空间目录失败: %w", err)
 	}
 
-	// 使用 unrar 或 7z 解压 rar 文件
-	// 尝试使用 unrar
-	cmd := exec.Command("unrar", "x", "-o+", templatePath, workspacePath+"/")
-	output, err := cmd.CombinedOutput()
+	t.logger.Info(fmt.Sprintf("[TemplateService] 打开压缩文件: %s", templatePath))
+
+	ctx := context.Background()
+
+	// 打开压缩文件
+	file, err := os.Open(templatePath)
 	if err != nil {
-		// 尝试使用 7z
-		cmd = exec.Command("7z", "x", fmt.Sprintf("-o%s", workspacePath), "-y", templatePath)
-		output, err = cmd.CombinedOutput()
-		if err != nil {
-			return fmt.Errorf("解压失败: %s, 请确保安装了 unrar 或 7z", string(output))
-		}
+		return fmt.Errorf("打开压缩文件失败: %w", err)
+	}
+	defer file.Close()
+
+	// 识别压缩格式
+	t.logger.Info(fmt.Sprintf("[TemplateService] 识别压缩格式..."))
+	format, stream, err := archives.Identify(ctx, filepath.Base(templatePath), file)
+	if err != nil {
+		return fmt.Errorf("识别压缩格式失败: %w", err)
 	}
 
-	t.logger.Info(fmt.Sprintf("[TemplateService] 模板已解压: %s -> %s", templatePath, workspacePath))
+	t.logger.Info(fmt.Sprintf("[TemplateService] 压缩格式: %T", format))
+
+	// 检查 stream 是否为 nil
+	if stream == nil {
+		return fmt.Errorf("压缩流为空")
+	}
+
+	// 检查是否支持解压
+	extractor, ok := format.(archives.Extractor)
+	if !ok {
+		return fmt.Errorf("不支持的压缩格式: %T", format)
+	}
+
+	t.logger.Info(fmt.Sprintf("[TemplateService] 格式支持解压: %v", ok))
+
+	// 解压文件
+	fileCount := 0
+	t.logger.Info(fmt.Sprintf("[TemplateService] 开始解压文件..."))
+
+	// 使用带超时的 context
+	ctxWithTimeout, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+
+	err = extractor.Extract(ctxWithTimeout, stream, func(ctx context.Context, f archives.FileInfo) error {
+		// 检查 context 是否已取消
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("解压超时")
+		default:
+		}
+		fileCount++
+		t.logger.Info(fmt.Sprintf("[TemplateService] 处理文件 (%d): %s (isDir=%v)", fileCount, f.NameInArchive, f.IsDir()))
+
+		// 构建目标路径
+		destPath := filepath.Join(workspacePath, f.NameInArchive)
+
+		// 如果是目录，创建目录
+		if f.IsDir() {
+			t.logger.Info(fmt.Sprintf("[TemplateService] 创建目录: %s", destPath))
+			return os.MkdirAll(destPath, 0755)
+		}
+
+		// 确保父目录存在
+		parentDir := filepath.Dir(destPath)
+		if err := os.MkdirAll(parentDir, 0755); err != nil {
+			t.logger.Error(fmt.Sprintf("[TemplateService] 创建父目录失败: %s, error: %v", parentDir, err))
+			return err
+		}
+
+		// 读取文件内容
+		t.logger.Info(fmt.Sprintf("[TemplateService] 打开文件流: %s", f.NameInArchive))
+		readStream, err := f.Open()
+		if err != nil {
+			t.logger.Error(fmt.Sprintf("[TemplateService] 打开文件流失败: %s, error: %v", f.NameInArchive, err))
+			return fmt.Errorf("打开文件 %s 失败: %w", f.NameInArchive, err)
+		}
+		defer readStream.Close()
+
+		// 创建目标文件
+		t.logger.Info(fmt.Sprintf("[TemplateService] 创建目标文件: %s", destPath))
+		destFile, err := os.Create(destPath)
+		if err != nil {
+			t.logger.Error(fmt.Sprintf("[TemplateService] 创建目标文件失败: %s, error: %v", destPath, err))
+			return fmt.Errorf("创建文件 %s 失败: %w", destPath, err)
+		}
+		defer destFile.Close()
+
+		// 复制内容
+		t.logger.Info(fmt.Sprintf("[TemplateService] 复制文件内容: %s", f.NameInArchive))
+		written, err := io.Copy(destFile, readStream)
+		if err != nil {
+			t.logger.Error(fmt.Sprintf("[TemplateService] 复制文件内容失败: %s, error: %v", f.NameInArchive, err))
+			return fmt.Errorf("写入文件 %s 失败: %w", destPath, err)
+		}
+
+		// 保留文件权限
+		if f.Mode() != 0 {
+			os.Chmod(destPath, f.Mode())
+		}
+
+		t.logger.Info(fmt.Sprintf("[TemplateService] 文件解压完成: %s (%d bytes)", f.NameInArchive, written))
+		return nil
+	})
+
+	if err != nil {
+		t.logger.Error(fmt.Sprintf("[TemplateService] Extract 回调返回错误: %v", err))
+	}
+
+	if err != nil {
+		return fmt.Errorf("解压失败: %w", err)
+	}
+
+	t.logger.Info(fmt.Sprintf("[TemplateService] 模板已解压完成: 共 %d 个文件, %s -> %s", fileCount, templatePath, workspacePath))
 	return nil
 }
 
@@ -245,14 +422,20 @@ func (t *TemplateService) runBunInstall(workspacePath string) error {
 		return nil
 	}
 
+	t.logger.Info(fmt.Sprintf("[TemplateService] 执行 bun install: %s", workspacePath))
+
 	cmd := exec.Command("bun", "install")
 	cmd.Dir = workspacePath
 	output, err := cmd.CombinedOutput()
 	if err != nil {
+		t.logger.Error(fmt.Sprintf("[TemplateService] bun install 输出: %s", string(output)))
 		return fmt.Errorf("bun install 失败: %s", string(output))
 	}
 
 	t.logger.Info(fmt.Sprintf("[TemplateService] bun install 完成: %s", workspacePath))
+	if len(output) > 0 {
+		t.logger.Debug(fmt.Sprintf("[TemplateService] bun install 输出: %s", string(output)))
+	}
 	return nil
 }
 
@@ -260,7 +443,15 @@ func (t *TemplateService) runBunInstall(workspacePath string) error {
 func (t *TemplateService) createInitedFile(workspacePath string) error {
 	initedPath := filepath.Join(workspacePath, ".inited")
 	content := "isInited=true\n"
-	return os.WriteFile(initedPath, []byte(content), 0644)
+
+	t.logger.Info(fmt.Sprintf("[TemplateService] 创建初始化标记文件: %s", initedPath))
+
+	if err := os.WriteFile(initedPath, []byte(content), 0644); err != nil {
+		return fmt.Errorf("创建 .inited 文件失败: %w", err)
+	}
+
+	t.logger.Info(fmt.Sprintf("[TemplateService] 初始化标记文件创建成功"))
+	return nil
 }
 
 // cleanWorkspace 清理工作空间（删除解压的内容）
@@ -315,49 +506,6 @@ func (t *TemplateService) completeTask(sessionId string) {
 }
 
 // ==================== 辅助方法 ====================
-
-// extractZip 解压 zip 文件（备用方案）
-func (t *TemplateService) extractZip(zipPath, destPath string) error {
-	r, err := zip.OpenReader(zipPath)
-	if err != nil {
-		return err
-	}
-	defer r.Close()
-
-	os.MkdirAll(destPath, 0755)
-
-	for _, f := range r.File {
-		path := filepath.Join(destPath, f.Name)
-
-		if f.FileInfo().IsDir() {
-			os.MkdirAll(path, f.FileInfo().Mode())
-			continue
-		}
-
-		// 确保父目录存在
-		os.MkdirAll(filepath.Dir(path), 0755)
-
-		outFile, err := os.Create(path)
-		if err != nil {
-			return err
-		}
-
-		rc, err := f.Open()
-		if err != nil {
-			outFile.Close()
-			return err
-		}
-
-		_, err = io.Copy(outFile, rc)
-		rc.Close()
-		outFile.Close()
-		if err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
 
 // GetUsersDir 获取 users 目录路径
 func (t *TemplateService) GetUsersDir() string {

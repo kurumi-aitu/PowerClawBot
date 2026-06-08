@@ -7,6 +7,7 @@ import {
   startWorkspaceInit,
   getInitTaskStatus,
   getTemplate,
+  deleteTemplate,
   type WorkspaceInitStatus,
   type InitStatus,
   type TemplateInfo
@@ -133,6 +134,20 @@ const loadInitStatus = async () => {
     clearTimeout(timeoutId)
     console.log('[TemplateSelector] loadInitStatus 完成, isLoading 设为 false')
     isLoading.value = false
+  }
+}
+
+// 删除模板
+const handleDeleteTemplate = async () => {
+  if (!props.userId) return
+
+  try {
+    await deleteTemplate(props.userId)
+    templateInfo.value = null
+    showUpload.value = true
+    ElMessage.success('模板已删除')
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '删除失败')
   }
 }
 
@@ -327,6 +342,9 @@ onUnmounted(() => {
         <el-icon :size="48" color="#67c23a"><SuccessFilled /></el-icon>
         <h3>模板已就绪</h3>
         <p>已上传模板: {{ templateInfo?.fileName }}</p>
+        <el-button type="danger" text size="small" @click="handleDeleteTemplate" style="margin-top: 4px">
+          删除模板
+        </el-button>
       </template>
 
       <!-- 上传模板区域 -->
