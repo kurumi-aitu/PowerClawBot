@@ -15,10 +15,10 @@ const userStore = useUserStore();
 const isDev = import.meta.env.DEV;
 initAgentChatConfig({
   api: {
-    baseUrl: import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api'
+    baseUrl: import.meta.env.VITE_API_BASE_URL || `${window.location.origin}/api`
   },
   websocket: {
-    host: import.meta.env.VITE_WS_HOST || 'localhost',
+    host: import.meta.env.VITE_WS_HOST || window.location.hostname,
     port: isDev
       ? parseInt(import.meta.env.VITE_WS_PORT || '3000')
       : parseInt(window.location.port || '3000'),

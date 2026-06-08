@@ -21,7 +21,7 @@ setNotifyHandler({
 // 设置 WebSocket 配置
 const localUrl = new URL(window.location.href);
 setWebSocketConfig({
-    host: import.meta.env.VITE_WS_HOST || 'localhost',
+    host: import.meta.env.VITE_WS_HOST || window.location.hostname,
     port: import.meta.env.DEV
         ? parseInt(import.meta.env.VITE_WS_PORT || '3000')
         : parseInt(localUrl.port || '3000'),

@@ -148,7 +148,9 @@
       "Bash(wslpath -w \"F:/workspace/nodejs/power-claw-bot/front/packages/vibe-coding/package.json\")",
       "Bash(xxd \"F:/workspace/nodejs/power-claw-bot/front/packages/vibe-coding/package.json\")",
       "WebFetch(domain:docs.cnb.build)",
-      "Bash(npm whoami:*)"
+      "Bash(npm whoami:*)",
+      "WebFetch(domain:api.cnb.cool)",
+      "WebFetch(domain:cnb.cool)"
     ]
   }
 }

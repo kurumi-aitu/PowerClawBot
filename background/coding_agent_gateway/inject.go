@@ -13,7 +13,7 @@ import (
 var appConfig *config.Config
 
 // gitService 全局 git 操作服务实例
-var gitService *service.GitService
+var gitService service.IGitService
 
 // sessionService 全局会话服务实例
 var sessionService *service.SessionService
@@ -35,8 +35,22 @@ func registerServices() {
 	log := serverids.GetLogger()
 	log.Info("[CodingAgentGateway] 配置已加载: " + appConfig.String())
 
-	// 创建 git 操作服务
-	gitService = service.NewGitService(log, appConfig)
+	// 根据 GIT_TYPE 配置创建对应的 git 操作服务
+	switch appConfig.GitType {
+	case config.GitTypeGitLab:
+		gitService = service.NewGitLabGitService(log, appConfig)
+		log.Info("[CodingAgentGateway] 使用 GitLab Git 服务")
+	case config.GitTypeGitee:
+		gitService = service.NewGiteeGitService(log, appConfig)
+		log.Info("[CodingAgentGateway] 使用 Gitee Git 服务")
+	case config.GitTypeCNB:
+		gitService = service.NewCnbGitService(log, appConfig)
+		log.Info("[CodingAgentGateway] 使用 CNB Git 服务")
+	default:
+		// 默认使用 GitHub
+		gitService = service.NewGitHubGitService(log, appConfig)
+		log.Info("[CodingAgentGateway] 使用 GitHub Git 服务")
+	}
 
 	// 创建会话服务
 	sessionService = service.NewSessionService(log)

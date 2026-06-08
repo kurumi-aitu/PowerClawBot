@@ -6,6 +6,20 @@ import (
 	"strconv"
 )
 
+// GitType Git 平台类型
+type GitType string
+
+const (
+	// GitTypeGitHub GitHub 平台
+	GitTypeGitHub GitType = "github"
+	// GitTypeGitee Gitee 平台
+	GitTypeGitee GitType = "gitee"
+	// GitTypeCNB CNB 平台
+	GitTypeCNB GitType = "cnb"
+	// GitTypeGitLab GitLab 平台
+	GitTypeGitLab GitType = "gitlab"
+)
+
 // Config coding_agent_gateway 全局配置
 type Config struct {
 	// 服务端口
@@ -16,13 +30,15 @@ type Config struct {
 	CorsEnabled bool
 	// 主 gateway 服务地址
 	GatewayBaseURL string
-	// Git 仓库基础地址（如 https://git.example.com/repos）
+	// Git 平台类型（github、gitlab、gitee、cnb）
+	GitType GitType
+	// Git 仓库基础地址（如 https://github.com/{owner}）
 	GitBaseURL string
 	// Git 用户名
 	GitUserName string
 	// Git 邮箱
 	GitEmail string
-	// Git 密码/token
+	// Git 密码/token（GitHub Personal Access Token）
 	GitPassword string
 }
 
@@ -36,6 +52,7 @@ func Load() *Config {
 		Host:           getEnvStr("CODING_AGENT_HOST", "0.0.0.0"),
 		CorsEnabled:    getEnvBool("CODING_AGENT_CORS_ENABLED", true),
 		GatewayBaseURL: getEnvStr("GATEWAY_BASE_URL", "http://localhost:3000/api"),
+		GitType:        GitType(getEnvStr("GIT_TYPE", "github")),
 		GitBaseURL:     getEnvStr("GIT_BASE_URL", ""),
 		GitUserName:    getEnvStr("GIT_USER_NAME", ""),
 		GitEmail:       getEnvStr("GIT_EMAIL", ""),
@@ -58,8 +75,8 @@ func Get() *Config {
 // 注意：密码不输出到日志
 func (c *Config) String() string {
 	return fmt.Sprintf(
-		"Port=%d, Host=%s, CorsEnabled=%v, GatewayBaseURL=%s, GitBaseURL=%s, GitUserName=%s, GitEmail=%s",
-		c.Port, c.Host, c.CorsEnabled, c.GatewayBaseURL, c.GitBaseURL, c.GitUserName, c.GitEmail,
+		"Port=%d, Host=%s, CorsEnabled=%v, GatewayBaseURL=%s, GitType=%s, GitBaseURL=%s, GitUserName=%s, GitEmail=%s",
+		c.Port, c.Host, c.CorsEnabled, c.GatewayBaseURL, c.GitType, c.GitBaseURL, c.GitUserName, c.GitEmail,
 	)
 }
 

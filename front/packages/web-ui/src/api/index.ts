@@ -6,7 +6,7 @@ const ACCESS_TOKEN_KEY = 'power_claw_access_token';
 
 // 创建 axios 实例
 const api: AxiosInstance = axios.create({
-    baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api',
+    baseURL: import.meta.env.VITE_API_BASE_URL || `${window.location.origin}/api`,
     timeout: 30000,
     headers: {
         'Content-Type': 'application/json'
