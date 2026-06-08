@@ -11,7 +11,7 @@ import (
 )
 
 // RegisterCodingAgentRoutes 注册 coding agent 相关路由
-func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger, gitSvc *service.GitService, sessionSvc *service.SessionService) {
+func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger, gitSvc service.IGitService, sessionSvc *service.SessionService) {
 	agentRouter := router.Group("/coding-agent")
 
 	// 辅助函数：从 sessionId 获取工作空间路径
