@@ -37,9 +37,6 @@ func registerServices() {
 
 	// 根据 GIT_TYPE 配置创建对应的 git 操作服务
 	switch appConfig.GitType {
-	case config.GitTypeGitLab:
-		gitService = service.NewGitLabGitService(log, appConfig)
-		log.Info("[CodingAgentGateway] 使用 GitLab Git 服务")
 	case config.GitTypeGitee:
 		gitService = service.NewGiteeGitService(log, appConfig)
 		log.Info("[CodingAgentGateway] 使用 Gitee Git 服务")

@@ -16,8 +16,6 @@ const (
 	GitTypeGitee GitType = "gitee"
 	// GitTypeCNB CNB 平台
 	GitTypeCNB GitType = "cnb"
-	// GitTypeGitLab GitLab 平台
-	GitTypeGitLab GitType = "gitlab"
 )
 
 // Config coding_agent_gateway 全局配置
@@ -30,7 +28,7 @@ type Config struct {
 	CorsEnabled bool
 	// 主 gateway 服务地址
 	GatewayBaseURL string
-	// Git 平台类型（github、gitlab、gitee、cnb）
+	// Git 平台类型（github、gitee、cnb）
 	GitType GitType
 	// Git 仓库基础地址（如 https://github.com/{owner}）
 	GitBaseURL string

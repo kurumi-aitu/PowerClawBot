@@ -24,7 +24,9 @@ export interface TokenStorageConfig {
 /** API 配置 */
 export interface ApiConfig {
   /** REST API 基础 URL */
-  baseUrl: string;
+  baseUrl?: string;
+  /** 已有的 axios 实例（如果提供，将直接使用而不创建新实例） */
+  instance?: AxiosInstance;
 }
 
 /** WebSocket 配置 */
@@ -187,8 +189,9 @@ export function getApiInstance(): AxiosInstance {
  * 初始化模块配置
  * 应在使用模块前调用，通常在应用入口处
  * @param config 模块配置（部分或完整）
+ * @returns 返回使用的 axios 实例
  */
-export function initAgentChatConfig(config: Partial<AgentChatConfig>): void {
+export function initAgentChatConfig(config: Partial<AgentChatConfig>): AxiosInstance {
   globalConfig = {
     ...globalConfig,
     ...config,
@@ -206,11 +209,19 @@ export function initAgentChatConfig(config: Partial<AgentChatConfig>): void {
     }
   };
 
-  // 重新创建 axios 实例以应用新配置
-  if(globalConfig.api && globalConfig.api.baseUrl) {
+  // 如果传入了已有的 axios 实例，直接使用；否则创建新实例
+  if (config.api?.instance) {
+    apiInstance = config.api.instance;
+  } else if (globalConfig.api && globalConfig.api.baseUrl) {
     apiInstance = createApiInstance();
+  }
+
+  // 将实例注入到 api-gateway
+  if (apiInstance) {
     setApiInstance(apiInstance);
   }
+
+  return apiInstance!;
 }
 
 /**

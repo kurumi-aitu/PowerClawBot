@@ -4,7 +4,7 @@
 
 `coding_agent_gateway` 是 Power Claw Bot 的 Coding Agent 后端网关服务，为 `coding-agent` 前端模块提供：
 - 基于 git 的快照管理和提交历史功能
-- 多 Git 平台支持（GitHub、Gitee、GitLab、CNB）
+- 多 Git 平台支持（GitHub、Gitee、CNB）
 - 会话工作空间管理
 - 仓库创建和删除
 
@@ -33,7 +33,6 @@ coding_agent_gateway/
 │   ├── igit_service.go         # IGitService 接口定义
 │   ├── github_git_service.go   # GitHub 平台实现
 │   ├── gitee_git_service.go    # Gitee 平台实现
-│   ├── gitlab_git_service.go   # GitLab 平台实现
 │   ├── cnb_git_service.go      # CNB 平台实现
 │   ├── git_service.go          # 通用实现（旧版）
 │   └── session_service.go      # 会话工作空间服务
@@ -113,7 +112,6 @@ type IGitService interface {
 |----------|------|------|
 | `github` | GitHubGitService | GitHub 平台（默认） |
 | `gitee` | GiteeGitService | Gitee 平台 |
-| `gitlab` | GitLabGitService | GitLab 平台 |
 | `cnb` | CnbGitService | CNB 平台 |
 
 ### 平台 API 调用
@@ -122,7 +120,6 @@ type IGitService interface {
 |------|----------|----------|----------|
 | GitHub | `POST /user/repos` 或 `POST /orgs/{org}/repos` | `DELETE /repos/{owner}/{repo}` | `Bearer {token}` |
 | Gitee | `POST /api/v5/user/repos` 或 `POST /api/v5/orgs/{org}/repos` | `DELETE /api/v5/repos/{owner}/{repo}` | `access_token` 参数 |
-| GitLab | `POST /api/v4/projects` | `DELETE /api/v4/projects/{id}` | `PRIVATE-TOKEN` Header |
 | CNB | `POST /{slug}/-/repos` | `DELETE /{repo}` | `Bearer {token}` |
 
 ## 数据结构
@@ -182,7 +179,7 @@ type InitSessionResponse struct {
 
 | 变量 | 说明 | 示例 |
 |------|------|------|
-| `GIT_TYPE` | Git 平台类型 | `github` / `gitee` / `gitlab` / `cnb` |
+| `GIT_TYPE` | Git 平台类型 | `github` / `gitee` / `cnb` |
 | `GIT_BASE_URL` | Git 仓库基础地址（含用户名/组织） | `https://github.com/myorg` |
 | `GIT_USER_NAME` | Git 用户名 | `admin` |
 | `GIT_EMAIL` | Git 邮箱 | `admin@example.com` |

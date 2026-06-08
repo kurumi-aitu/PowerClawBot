@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import axios from 'axios';
 import MainLayout from './layouts/MainLayout.vue';
 import { useChatStore, useUserStore } from '@xyxandwxx/agent-chat';
 import { initAgentChatConfig, setAccessToken, clearAccessToken } from '@xyxandwxx/agent-chat';
@@ -10,12 +11,100 @@ const route = useRoute();
 const chatStore = useChatStore();
 const userStore = useUserStore();
 
+// Token 存储键
+const ACCESS_TOKEN_KEY = 'power_claw_access_token';
+
+// 创建 axios 实例
+const apiInstance = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL || `${window.location.origin}/api`,
+  timeout: 30000,
+  headers: {
+    'Content-Type': 'application/json'
+  }
+});
+
+// 请求拦截器：自动添加 token
+apiInstance.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem(ACCESS_TOKEN_KEY);
+    if (token && config.headers) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// 响应拦截器：统一错误处理和 token 刷新
+apiInstance.interceptors.response.use(
+  (response) => {
+    // 对于 blob 响应，返回完整的 response 对象
+    if (response.config.responseType === 'blob') {
+      return response;
+    }
+    return response.data;
+  },
+  async (error) => {
+    const originalRequest = error.config;
+
+    // 如果是 401 错误且不是登录、注册、刷新 token 接口
+    if (
+      error.response?.status === 401 &&
+      !originalRequest._retry &&
+      !originalRequest.url?.includes('/login') &&
+      !originalRequest.url?.includes('/register') &&
+      !originalRequest.url?.includes('/refresh')
+    ) {
+      originalRequest._retry = true;
+
+      try {
+        // 尝试刷新 token
+        const refreshToken = localStorage.getItem('power_claw_refresh_token');
+        if (refreshToken) {
+          const response = await axios.post(
+            `${apiInstance.defaults.baseURL}/users/refresh`,
+            { refreshToken }
+          );
+
+          if (response.data.success && response.data.data) {
+            const { accessToken, refreshToken: newRefreshToken } = response.data.data;
+            localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+            localStorage.setItem('power_claw_refresh_token', newRefreshToken);
+
+            // 重新发送原请求
+            originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+            return apiInstance(originalRequest);
+          }
+        }
+      } catch (refreshError) {
+        // 刷新 token 失败，清除本地存储并跳转到登录页
+        localStorage.removeItem(ACCESS_TOKEN_KEY);
+        localStorage.removeItem('power_claw_refresh_token');
+        localStorage.removeItem('power_claw_user_info');
+
+        // 如果不在登录页，跳转到登录页
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
+        return Promise.reject(refreshError);
+      }
+    }
+
+    // 统一错误处理
+    const message = error.response?.data?.error || error.message || '请求失败';
+    console.error('API Error:', message);
+    return Promise.reject(error);
+  }
+);
+
 // 初始化 agent-chat 配置
 // 开发模式下 WebSocket 连接后端 3000 端口，生产模式下使用当前页面的 host/port
 const isDev = import.meta.env.DEV;
 initAgentChatConfig({
   api: {
-    baseUrl: import.meta.env.VITE_API_BASE_URL || `${window.location.origin}/api`
+    instance: apiInstance
   },
   websocket: {
     host: import.meta.env.VITE_WS_HOST || window.location.hostname,
