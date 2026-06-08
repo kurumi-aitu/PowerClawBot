@@ -28,6 +28,9 @@ export interface AuthResult {
     code?: AuthErrorCode;
 }
 
+// 会话变更类型：init=首次加载, new=新建会话, switch=切换会话
+export type SessionChangeType = 'init' | 'new' | 'switch';
+
 // ==================== 配置常量 ====================
 
 const MESSAGE_BATCH_CONFIG = {
@@ -72,6 +75,9 @@ export const useChatStore = defineStore('chat', () => {
     // 问题看板回复消息回调
     let onIssueBoardReplyCallback: ((data: IssueBoardRelpyMessageEventData) => void) | null = null;
 
+    // 会话变更回调
+    let onSessionChangedCallback: ((sessionId: string, type: SessionChangeType) => void) | null = null;
+
     /**
      * 设置 Token 异常时的回调
      * 当认证失败且错误与 token 相关时触发（排除 USER_NOT_FOUND、SESSION_ERROR、SERVICE_ERROR）
@@ -91,6 +97,15 @@ export const useChatStore = defineStore('chat', () => {
      */
     const setOnIssueBoardReply = (callback: (data: IssueBoardRelpyMessageEventData) => void) => {
         onIssueBoardReplyCallback = callback;
+    };
+
+    /**
+     * 设置会话变更回调
+     * 当会话首次加载、新建或切换成功时触发
+     * @param callback 回调函数，接收 sessionId 和变更类型
+     */
+    const setOnSessionChanged = (callback: (sessionId: string, type: SessionChangeType) => void) => {
+        onSessionChangedCallback = callback;
     };
 
     // 当前正在接收的AI消息索引
@@ -807,6 +822,9 @@ export const useChatStore = defineStore('chat', () => {
                 // 历史消息加载完成后，启动消息通道（避免消息顺序混乱）
                 await transport!.request('messageChannel/startChannel', []);
                 console.log('[Chat] Message channel started');
+
+                // 触发会话变更回调（首次加载）
+                onSessionChangedCallback?.(sessionId.value, 'init');
             } else {
                 // 认证失败，记录错误码
                 authErrorCode.value = result.code || 'AUTH_FAILED';
@@ -974,6 +992,9 @@ export const useChatStore = defineStore('chat', () => {
                 currentAgent.value = getDefaultAgent();
 
                 console.log('[Chat] New session started successfully, old session:', oldSessionId, 'new session:', sessionId.value);
+
+                // 触发会话变更回调（新建会话）
+                onSessionChangedCallback?.(sessionId.value, 'new');
             } else {
                 console.error('[Chat] Failed to start new session:', result.message);
                 throw new Error(result.message || '创建新会话失败');
@@ -1141,6 +1162,9 @@ export const useChatStore = defineStore('chat', () => {
             await loadInitialHistory();
 
             console.log('[Chat] Session switched successfully to:', targetSessionId);
+
+            // 触发会话变更回调（切换会话）
+            onSessionChangedCallback?.(sessionId.value, 'switch');
         } catch (error) {
             console.error('[Chat] Failed to switch session:', error);
             throw error;
@@ -1188,6 +1212,7 @@ export const useChatStore = defineStore('chat', () => {
         terminateSession,
         loadMoreMessages,
         setOnTokenExpired,
-        setOnIssueBoardReply
+        setOnIssueBoardReply,
+        setOnSessionChanged
     };
 });
