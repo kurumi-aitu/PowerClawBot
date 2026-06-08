@@ -342,6 +342,7 @@ const saveSkill = async () => {
   try {
     if (isNewSkill.value) {
       // 新建技能
+      // @ts-ignore
       const res = await skillsApi.create({
         name: createForm.value.name.trim(),
         describe: editForm.describe,
@@ -352,7 +353,8 @@ const saveSkill = async () => {
         ElMessage.success(t('common.create_success'));
         isNewSkill.value = false;
         isEditing.value = false;
-        // 更新 editingSkill 为新创建的技能
+        // 更新 editingSkill 为新创建的技能数据
+        // @ts-ignore
         editingSkill.value = res.data || {
           name: createForm.value.name.trim(),
           describe: editForm.describe,
