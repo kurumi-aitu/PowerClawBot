@@ -23,6 +23,9 @@ var sessionService *service.SessionService
 // templateService 全局模板服务实例
 var templateService *service.TemplateService
 
+// userService 全局用户服务实例
+var userService *service.UserService
+
 // registerServices 注册所有服务
 // 注册顺序有依赖关系：IPowerClawConfig 必须在 ILogger 之前注册，
 // 因为 logger 的初始化需要从配置中获取 rootDir。
@@ -32,6 +35,9 @@ func registerServices() {
 
 	// 注册日志实现（ILogger），依赖 IPowerClawConfig
 	logger.Register()
+
+	// 从 exe 同级目录的 .env 文件加载环境变量（仅当环境变量未设置时生效）
+	config.LoadEnvFile()
 
 	// 加载本模块配置
 	appConfig = config.Load()
@@ -65,7 +71,11 @@ func registerServices() {
 	}
 	baseDir := filepath.Dir(exePath)
 
+	// 创建用户服务
+	userService = service.NewUserService(log, baseDir)
+	log.Info("[CodingAgentGateway] 用户服务已初始化，用户数据文件: " + filepath.Join(baseDir, "users", "users.json"))
+
 	// 创建模板服务
-	templateService = service.NewTemplateService(log, baseDir)
+	templateService = service.NewTemplateService(log, baseDir, userService)
 	log.Info("[CodingAgentGateway] 模板服务已初始化，用户目录: " + templateService.GetUsersDir())
 }

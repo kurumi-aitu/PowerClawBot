@@ -19,7 +19,7 @@ func isTemplateFile(filename string) bool {
 }
 
 // RegisterCodingAgentRoutes 注册 coding agent 相关路由
-func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger, gitSvc service.IGitService, sessionSvc *service.SessionService, templateSvc *service.TemplateService) {
+func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger, gitSvc service.IGitService, sessionSvc *service.SessionService, templateSvc *service.TemplateService, userSvc *service.UserService) {
 	agentRouter := router.Group("/coding-agent")
 
 	// 辅助函数：从 sessionId 获取工作空间路径
@@ -164,6 +164,30 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			})
 		})
 
+		// ==================== 用户（User）相关路由 ====================
+
+		// 获取用户信息
+		agentRouter.GET("/user", func(c *gin.Context) {
+			userId := c.Query("userId")
+			if userId == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "userId 参数不能为空",
+				})
+				return
+			}
+
+			// 获取或创建用户
+			user := userSvc.GetOrCreateUser(userId)
+			// 更新活跃时间
+			userSvc.UpdateUserActive(userId)
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data":    user,
+			})
+		})
+
 		// 检查工作空间初始化状态
 		agentRouter.GET("/workspace/init-status", func(c *gin.Context) {
 			sessionId := c.Query("sessionId")
@@ -178,9 +202,13 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			// 通过 sessionId 获取工作空间路径
 			workspacePath, err := getWorkspacePath(sessionId)
 			if err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   err.Error(),
+				// 会话未初始化，返回未初始化状态
+				c.JSON(http.StatusOK, gin.H{
+					"success": true,
+					"data": models.WorkspaceInitStatus{
+						IsInited:       false,
+						HasRunningTask: false,
+					},
 				})
 				return
 			}

@@ -16,23 +16,25 @@ import (
 // TemplateService 模板管理服务
 // 管理用户模板上传、工作空间初始化等功能
 type TemplateService struct {
-	logger     interfaces.ILogger
-	baseDir    string // exe 所在目录
-	usersDir   string // users 目录路径
-	tasks      sync.Map // 初始化任务状态 (sessionId -> *InitStatus)
-	taskMutex  sync.Mutex
+	logger      interfaces.ILogger
+	baseDir     string // exe 所在目录
+	usersDir    string // users 目录路径
+	userService *UserService // 用户服务
+	tasks       sync.Map // 初始化任务状态 (sessionId -> *InitStatus)
+	taskMutex   sync.Mutex
 }
 
 // NewTemplateService 创建模板服务实例
-func NewTemplateService(logger interfaces.ILogger, baseDir string) *TemplateService {
+func NewTemplateService(logger interfaces.ILogger, baseDir string, userService *UserService) *TemplateService {
 	usersDir := filepath.Join(baseDir, "users")
 	// 确保 users 目录存在
 	os.MkdirAll(usersDir, 0755)
 
 	return &TemplateService{
-		logger:   logger,
-		baseDir:  baseDir,
-		usersDir: usersDir,
+		logger:      logger,
+		baseDir:     baseDir,
+		usersDir:    usersDir,
+		userService: userService,
 	}
 }
 
@@ -59,6 +61,13 @@ func (t *TemplateService) SaveTemplate(userId, fileName string, reader io.Reader
 
 	if _, err := io.Copy(file, reader); err != nil {
 		return fmt.Errorf("保存模板文件失败: %w", err)
+	}
+
+	// 更新用户信息
+	if t.userService != nil {
+		if err := t.userService.UpdateUserTemplate(userId, fileName); err != nil {
+			t.logger.Error(fmt.Sprintf("[TemplateService] 更新用户模板信息失败: %v", err))
+		}
 	}
 
 	t.logger.Info(fmt.Sprintf("[TemplateService] 模板已保存: userId=%s, fileName=%s", userId, fileName))

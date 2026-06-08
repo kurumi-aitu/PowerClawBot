@@ -78,16 +78,22 @@ export const useWorkspaceStore = defineStore('workspace', () => {
    * @param sid 会话 ID
    */
   const checkWorkspaceInitStatus = async (sid: string) => {
-    if (!sid) return
+    console.log('[Workspace] checkWorkspaceInitStatus 开始, sid:', sid)
+    if (!sid) {
+      console.warn('[Workspace] sid 为空，跳过检查')
+      return
+    }
 
     isCheckingInit.value = true
     try {
       const status = await getWorkspaceInitStatus(sid)
+      console.log('[Workspace] 初始化状态:', status)
       isWorkspaceInited.value = status.isInited
     } catch (error) {
       console.error('[Workspace] 检查初始化状态失败:', error)
       isWorkspaceInited.value = false
     } finally {
+      console.log('[Workspace] checkWorkspaceInitStatus 完成, isCheckingInit 设为 false')
       isCheckingInit.value = false
     }
   }

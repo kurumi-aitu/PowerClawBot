@@ -2,7 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
-  DArrowLeft, DArrowRight,
+  DArrowLeft, DArrowRight, Loading,
   Monitor as MonitorIcon, Iphone, FolderChecked, Clock, Link, FullScreen, WarningFilled, SwitchButton
 } from '@element-plus/icons-vue'
 import { useChatStore, useUserStore } from '@xyxandwxx/agent-chat'
@@ -28,6 +28,10 @@ const chatStore = useChatStore()
 const userStore = useUserStore()
 const workspaceStore = useWorkspaceStore()
 
+// 调试：检查用户信息
+console.log('[WorkspacePanel] userStore.user:', userStore.user)
+console.log('[WorkspacePanel] userId:', userStore.user?.id)
+
 // 状态
 const deviceView = ref<'desktop' | 'mobile'>('desktop')
 const isHistoryOpen = ref(false)
@@ -50,6 +54,11 @@ const hasAgent = computed(() => !!userStore.user?.agent)
 // 从 store 获取工作空间初始化状态
 const isWorkspaceInited = computed(() => workspaceStore.isWorkspaceInited)
 const isCheckingInit = computed(() => workspaceStore.isCheckingInit)
+
+// 调试：监控状态变化
+watch([isWorkspaceInited, isCheckingInit], ([inited, checking]) => {
+  console.log('[WorkspacePanel] 状态变化:', { isWorkspaceInited: inited, isCheckingInit: checking })
+}, { immediate: true })
 
 // 处理初始化完成
 const handleInitialized = () => {
@@ -315,8 +324,15 @@ watch(isReady, (ready) => {
 
     <!-- 内容区 -->
     <div class="workspace__content">
+      <!-- 未连接提示 -->
+      <div v-if="!chatStore.isConnected" class="workspace__connecting">
+        <el-icon class="is-loading" :size="48" color="#909399"><Loading /></el-icon>
+        <h3>正在连接服务器</h3>
+        <p>请稍候，正在建立连接...</p>
+      </div>
+
       <!-- 未绑定智能体提示 -->
-      <div v-if="!hasAgent" class="workspace__no-agent">
+      <div v-else-if="!hasAgent" class="workspace__no-agent">
         <el-icon :size="48" color="#f59e0b"><WarningFilled /></el-icon>
         <h3>未绑定智能体</h3>
         <p>当前用户尚未绑定智能体，无法使用快照和历史功能。</p>
@@ -327,7 +343,7 @@ watch(isReady, (ready) => {
       <div v-else-if="!isWorkspaceInited && !isCheckingInit" class="workspace__init">
         <TemplateSelector
           :session-id="chatStore.sessionId"
-          :user-id="userStore.user?.id || ''"
+          :user-id="userStore.user?.id || userStore.user?.username || 'default'"
           @initialized="handleInitialized"
         />
       </div>
@@ -568,6 +584,31 @@ watch(isReady, (ready) => {
 }
 
 .workspace__no-agent p {
+  margin: 0;
+  font-size: 13px;
+  color: #8b949e;
+}
+
+/* 连接中提示 */
+.workspace__connecting {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #8b949e;
+}
+
+.workspace__connecting h3 {
+  margin: 8px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #909399;
+}
+
+.workspace__connecting p {
   margin: 0;
   font-size: 13px;
   color: #8b949e;

@@ -150,7 +150,8 @@
       "WebFetch(domain:docs.cnb.build)",
       "Bash(npm whoami:*)",
       "WebFetch(domain:api.cnb.cool)",
-      "WebFetch(domain:cnb.cool)"
+      "WebFetch(domain:cnb.cool)",
+      "Bash(echo \"exit: $?\")"
     ]
   }
 }

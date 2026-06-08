@@ -1,9 +1,12 @@
 package config
 
 import (
+	"bufio"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 // GitType Git 平台类型
@@ -42,6 +45,48 @@ type Config struct {
 
 // 全局配置实例
 var globalConfig *Config
+
+// LoadEnvFile 从 exe 同级目录下的 .env 文件加载环境变量
+// 如果 .env 文件不存在则跳过，不报错
+// 文件格式：KEY=VALUE，支持 # 注释，支持空行
+func LoadEnvFile() {
+	exePath, err := os.Executable()
+	if err != nil {
+		return
+	}
+	envPath := filepath.Join(filepath.Dir(exePath), ".env")
+
+	file, err := os.Open(envPath)
+	if err != nil {
+		// .env 文件不存在时静默跳过
+		return
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		// 跳过空行和注释
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		// 解析 KEY=VALUE
+		idx := strings.Index(line, "=")
+		if idx <= 0 {
+			continue
+		}
+		key := strings.TrimSpace(line[:idx])
+		value := strings.TrimSpace(line[idx+1:])
+		// 去除值两端的引号
+		if len(value) >= 2 && ((value[0] == '"' && value[len(value)-1] == '"') || (value[0] == '\'' && value[len(value)-1] == '\'')) {
+			value = value[1 : len(value)-1]
+		}
+		// 仅当环境变量未设置时才写入，避免覆盖已有环境变量
+		if os.Getenv(key) == "" {
+			os.Setenv(key, value)
+		}
+	}
+}
 
 // Load 从环境变量加载配置
 func Load() *Config {

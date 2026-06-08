@@ -267,3 +267,28 @@ export async function getInitTaskStatus(sessionId: string): Promise<InitStatus |
   }
   throw new Error(res.error || '获取任务状态失败')
 }
+
+// ==================== 用户管理 ====================
+
+// 用户信息类型
+export interface UserInfo {
+  userId: string
+  username?: string
+  templateName?: string
+  lastActiveAt: string
+  createdAt: string
+}
+
+/**
+ * 获取用户信息
+ * @param userId 用户 ID
+ */
+export async function getUserInfo(userId: string): Promise<UserInfo> {
+  const res: ApiResponse<UserInfo> = await api.get('/coding-agent/user', {
+    params: { userId }
+  })
+  if (res.success && res.data) {
+    return res.data
+  }
+  throw new Error(res.error || '获取用户信息失败')
+}

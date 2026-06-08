@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { WarningFilled } from '@element-plus/icons-vue'
 import { TimelineChatLayout, useChatStore, useUserStore } from '@xyxandwxx/agent-chat'
@@ -23,7 +23,18 @@ onMounted(() => {
     ElMessage.error('登录已过期，请重新登录')
     userStore.logout()
   })
+
+  // 初始化用户状态
+  userStore.initFromStorage()
 })
+
+// 监听登录状态，登录后立即连接 WebSocket（不依赖 TimelineChatLayout）
+watch(() => userStore.isLoggedIn, (loggedIn) => {
+  if (loggedIn && !chatStore.isConnected) {
+    console.log('[ChatPanel] 用户已登录，开始连接 WebSocket')
+    chatStore.connect(userStore.accessToken || undefined)
+  }
+}, { immediate: true })
 
 // 新建会话
 const handleNewSession = async () => {
