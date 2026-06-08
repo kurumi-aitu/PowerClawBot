@@ -191,7 +191,7 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		// 租户登录
 		userRouter.POST("/tenant-login", func(c *gin.Context) {
 			var req struct {
-				TenantName   string `json:"tenantName" binding:"required,min=3,max=30"`
+				TenantName   string `json:"tenantName" binding:"required,min=1,max=30"`
 				TenantSecret string `json:"tenantSecret"`
 				TenantId     string `json:"tenantId"`
 			}
@@ -691,7 +691,7 @@ func isValidUsername(username string) bool {
 
 // isValidTenantName 验证租户名格式（支持中文、字母、数字、下划线）
 func isValidTenantName(name string) bool {
-	if len(name) < 3 || len(name) > 30 {
+	if len(name) < 1 || len(name) > 30 {
 		return false
 	}
 	for _, c := range name {
