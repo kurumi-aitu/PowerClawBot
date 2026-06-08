@@ -30,6 +30,8 @@ type Agent struct {
 	AllowAllSkills bool `json:"allowAllSkills"`
 	// 代理允许访问的知识库ID列表
 	KnowledgeIds []string `json:"knowledgeIds,omitempty"`
+	// 是否允许加载本地智能体文档（agents.md），默认 false
+	IsEnableLoadAgentDoc bool `json:"isEnableLoadAgentDoc,omitempty"`
 }
 
 // AgentGroup 智能体组数据结构
