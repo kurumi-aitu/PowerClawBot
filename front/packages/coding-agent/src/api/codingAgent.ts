@@ -329,3 +329,18 @@ export async function deletePreview(sessionId: string): Promise<void> {
     throw new Error(res.error || '删除预览失败')
   }
 }
+
+/**
+ * 构建项目
+ * @param sessionId 会话 ID
+ * @param packageManager 包管理器（可选）
+ */
+export async function buildProject(sessionId: string, packageManager?: string): Promise<void> {
+  const res: ApiResponse = await api.post('/coding-agent/build', {
+    sessionId,
+    packageManager
+  })
+  if (!res.success) {
+    throw new Error(res.error || '构建失败')
+  }
+}

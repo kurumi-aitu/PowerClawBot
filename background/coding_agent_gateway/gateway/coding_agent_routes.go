@@ -246,6 +246,52 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			})
 		})
 
+		// 构建项目
+		agentRouter.POST("/build", func(c *gin.Context) {
+			var req struct {
+				SessionId      string `json:"sessionId" binding:"required"`
+				PackageManager string `json:"packageManager"`
+			}
+			if err := c.ShouldBindJSON(&req); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "参数无效: " + err.Error(),
+				})
+				return
+			}
+
+			// 通过 sessionId 获取工作空间路径
+			workspacePath, err := getWorkspacePath(req.SessionId)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   err.Error(),
+				})
+				return
+			}
+
+			// 如果未指定包管理器，从用户配置获取
+			packageManager := req.PackageManager
+			if packageManager == "" {
+				// 默认使用 bun
+				packageManager = "bun"
+			}
+
+			// 执行构建
+			if err := templateSvc.BuildProjectForSession(workspacePath, packageManager); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "构建失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"message": "构建成功",
+			})
+		})
+
 		// 检查工作空间初始化状态
 		agentRouter.GET("/workspace/init-status", func(c *gin.Context) {
 			sessionId := c.Query("sessionId")

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"power-claw-bot/coding_agent_gateway/models"
 	"power-claw-bot/common/interfaces"
+	"strings"
 	"sync"
 	"time"
 
@@ -596,8 +597,14 @@ func (t *TemplateService) buildProject(workspacePath, packageManager string) err
 // containsBuildScript 检查 package.json 是否包含 build 脚本
 func containsBuildScript(content string) bool {
 	// 简单的字符串检查
-	return len(content) > 0 && (len(content) > 100 || true) && true &&
-		true // 实际应该解析 JSON，这里简化处理
+	return strings.Contains(content, "\"build\"")
+}
+
+// BuildProjectForSession 为指定会话构建项目
+// 公开方法，供路由调用
+func (t *TemplateService) BuildProjectForSession(workspacePath, packageManager string) error {
+	t.logger.Info("[TemplateService] 开始构建项目: " + workspacePath + ", 包管理器: " + packageManager)
+	return t.buildProject(workspacePath, packageManager)
 }
 
 // cleanWorkspace 清理工作空间（删除解压的内容）

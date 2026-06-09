@@ -2,13 +2,13 @@
 import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
-  DArrowLeft, DArrowRight, Loading,
+  DArrowLeft, DArrowRight, Loading, Refresh, SetUp,
   Monitor as MonitorIcon, Iphone, FolderChecked, Clock, Link, FullScreen, WarningFilled, SwitchButton
 } from '@element-plus/icons-vue'
 import { useChatStore, useUserStore } from '@xyxandwxx/agent-chat'
 import {
   getSnapshots, createSnapshot, deleteSnapshot,
-  getHistory, commitAndPush, getPreviewUrl,
+  getHistory, commitAndPush, getPreviewUrl, buildProject,
   type Snapshot, type CommitHistory
 } from '../api/codingAgent'
 import { useWorkspaceStore } from '../stores/workspace'
@@ -49,6 +49,17 @@ const commitHistory = ref<CommitHistory[]>([])
 const previewUrl = ref('')
 const isLoadingPreview = ref(false)
 
+// 地址栏显示的 URL（去掉协议前缀）
+const displayUrl = computed(() => {
+  if (!previewUrl.value) return 'localhost'
+  try {
+    const url = new URL(previewUrl.value)
+    return url.host + url.pathname
+  } catch {
+    return previewUrl.value
+  }
+})
+
 // 用户是否绑定了智能体
 const hasAgent = computed(() => !!userStore.user?.agent)
 
@@ -84,6 +95,35 @@ const loadPreviewUrl = async () => {
     // 静默失败，不影响正常使用
   } finally {
     isLoadingPreview.value = false
+  }
+}
+
+// 刷新预览
+const handleRefreshPreview = () => {
+  previewUrl.value = ''
+  loadPreviewUrl()
+}
+
+// 构建状态
+const isBuilding = ref(false)
+
+// 构建项目
+const handleBuild = async () => {
+  if (!chatStore.sessionId) {
+    ElMessage.error('会话未初始化')
+    return
+  }
+
+  isBuilding.value = true
+  try {
+    await buildProject(chatStore.sessionId)
+    ElMessage.success('构建成功')
+    // 构建后刷新预览
+    await loadPreviewUrl()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '构建失败')
+  } finally {
+    isBuilding.value = false
   }
 }
 
@@ -384,12 +424,25 @@ watch(isReady, (ready) => {
         >
           <!-- 桌面视图：模拟浏览器地址栏 -->
           <div v-if="deviceView === 'desktop'" class="workspace__address-bar">
-            <div class="workspace__traffic-lights">
-              <span class="workspace__traffic-light workspace__traffic-light--red" />
-              <span class="workspace__traffic-light workspace__traffic-light--yellow" />
-              <span class="workspace__traffic-light workspace__traffic-light--green" />
+            <div class="workspace__url-bar">{{ displayUrl }}</div>
+            <div class="workspace__address-actions">
+              <el-button
+                text
+                size="small"
+                :icon="Refresh"
+                :loading="isLoadingPreview"
+                @click="handleRefreshPreview"
+                title="刷新预览"
+              />
+              <el-button
+                text
+                size="small"
+                :icon="SetUp"
+                :loading="isBuilding"
+                @click="handleBuild"
+                title="重新构建"
+              />
             </div>
-            <div class="workspace__url-bar">localhost:5174</div>
           </div>
           <div class="workspace__preview-body">
             <iframe
@@ -399,8 +452,12 @@ watch(isReady, (ready) => {
               title="预览"
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
             />
+            <div v-else-if="isLoadingPreview" class="workspace__preview-empty">
+              <el-icon class="is-loading" :size="24"><Loading /></el-icon>
+              <span>正在加载预览...</span>
+            </div>
             <div v-else class="workspace__preview-empty">
-              请配置 VITE_PREVIEW_URL 环境变量
+              <span>暂无预览，请等待项目构建完成</span>
             </div>
           </div>
         </div>
@@ -511,24 +568,8 @@ watch(isReady, (ready) => {
   display: flex;
   align-items: center;
   padding: 0 16px;
-  gap: 8px;
   flex-shrink: 0;
 }
-
-.workspace__traffic-lights {
-  display: flex;
-  gap: 6px;
-}
-
-.workspace__traffic-light {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-}
-
-.workspace__traffic-light--red { background-color: #f87171; }
-.workspace__traffic-light--yellow { background-color: #fbbf24; }
-.workspace__traffic-light--green { background-color: #34d399; }
 
 .workspace__url-bar {
   flex: 1;
@@ -540,6 +581,12 @@ watch(isReady, (ready) => {
   border-radius: 6px;
   border: 1px solid #d1d5db;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.workspace__address-actions {
+  display: flex;
+  gap: 4px;
+  margin-left: 8px;
 }
 
 .workspace__preview-body {
