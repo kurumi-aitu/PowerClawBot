@@ -4,14 +4,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"power-claw-bot/common/interfaces"
-	"strings"
 	"sync"
-
-	"github.com/gin-gonic/gin"
 )
 
 // PreviewInfo 预览信息
@@ -29,7 +25,7 @@ type PreviewInfo struct {
 // PreviewService 预览服务
 // 管理静态文件服务和预览地址
 type PreviewService struct {
-	logger  interfaces.ILogger
+	logger   interfaces.ILogger
 	previews sync.Map // sessionId -> *PreviewInfo
 }
 
@@ -38,13 +34,6 @@ func NewPreviewService(logger interfaces.ILogger) *PreviewService {
 	return &PreviewService{
 		logger: logger,
 	}
-}
-
-// RegisterRoutes 注册静态文件服务路由到 gin 引擎
-func (p *PreviewService) RegisterRoutes(engine *gin.Engine) {
-	engine.GET("/pages/:previewId/*filePath", p.handleStaticFiles)
-	engine.GET("/pages/:previewId", p.handleStaticFiles)
-	p.logger.Info("[PreviewService] 静态文件路由已注册: /pages/:previewId")
 }
 
 // GetOrCreatePreview 获取或创建预览
@@ -72,7 +61,7 @@ func (p *PreviewService) GetOrCreatePreview(sessionId, workspacePath string) (*P
 		return nil, fmt.Errorf("生成预览 ID 失败: %w", err)
 	}
 
-	// 创建预览信息（只返回相对路径，前端拼接当前域名）
+	// 创建预览信息
 	preview := &PreviewInfo{
 		PreviewId:     previewId,
 		URLPath:       fmt.Sprintf("/pages/%s", previewId),
@@ -83,17 +72,31 @@ func (p *PreviewService) GetOrCreatePreview(sessionId, workspacePath string) (*P
 	// 存储预览信息
 	p.previews.Store(sessionId, preview)
 
-	p.logger.Info(fmt.Sprintf("[PreviewService] 预览已创建: sessionId=%s, path=%s, dist=%s", sessionId, preview.URLPath, distPath))
+	p.logger.Info(fmt.Sprintf("[PreviewService] 预览已创建: sessionId=%s, previewId=%s, dist=%s", sessionId, previewId, distPath))
 
 	return preview, nil
 }
 
-// GetPreview 获取预览信息
+// GetPreview 获取预览信息（通过 sessionId）
 func (p *PreviewService) GetPreview(sessionId string) *PreviewInfo {
 	if info, ok := p.previews.Load(sessionId); ok {
 		return info.(*PreviewInfo)
 	}
 	return nil
+}
+
+// GetPage 获取页面配置（通过 previewId）- 用于 setupCustomPages
+func (p *PreviewService) GetPage(previewId string) *PreviewInfo {
+	var result *PreviewInfo
+	p.previews.Range(func(key, value interface{}) bool {
+		preview := value.(*PreviewInfo)
+		if preview.PreviewId == previewId {
+			result = preview
+			return false
+		}
+		return true
+	})
+	return result
 }
 
 // DeletePreview 删除预览
@@ -124,85 +127,6 @@ func (p *PreviewService) findDistPath(workspacePath string) string {
 	}
 
 	return ""
-}
-
-// handleStaticFiles 处理静态文件请求
-func (p *PreviewService) handleStaticFiles(c *gin.Context) {
-	previewId := c.Param("previewId")
-	filePath := c.Param("filePath")
-
-	// 去掉开头的 /
-	filePath = strings.TrimPrefix(filePath, "/")
-
-	// 查找对应的预览
-	var targetDist string
-	p.previews.Range(func(key, value interface{}) bool {
-		preview := value.(*PreviewInfo)
-		if preview.PreviewId == previewId {
-			targetDist = preview.DistPath
-			return false
-		}
-		return true
-	})
-
-	if targetDist == "" {
-		c.JSON(http.StatusNotFound, gin.H{
-			"success": false,
-			"error":   "预览不存在",
-		})
-		return
-	}
-
-	// 构建文件路径
-	if filePath == "" {
-		filePath = "index.html"
-	}
-
-	fullPath := filepath.Join(targetDist, filePath)
-
-	// 安全检查：防止路径遍历
-	if !strings.HasPrefix(filepath.Clean(fullPath), filepath.Clean(targetDist)) {
-		c.JSON(http.StatusForbidden, gin.H{
-			"success": false,
-			"error":   "禁止访问",
-		})
-		return
-	}
-
-	// 检查文件是否存在
-	if _, err := os.Stat(fullPath); os.IsNotExist(err) {
-		// 尝试添加 .html 后缀
-		if _, err := os.Stat(fullPath + ".html"); err == nil {
-			fullPath = fullPath + ".html"
-		} else {
-			// SPA 回退：返回 index.html
-			fullPath = filepath.Join(targetDist, "index.html")
-		}
-	}
-
-	// 如果是 index.html，修改资源路径为包含 previewId 的路径
-	if filepath.Base(fullPath) == "index.html" {
-		content, err := os.ReadFile(fullPath)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"success": false,
-				"error":   "读取文件失败",
-			})
-			return
-		}
-
-		// 将绝对路径 /assets/ 改为 /pages/{previewId}/assets/
-		basePath := fmt.Sprintf("/pages/%s", previewId)
-		modifiedContent := strings.ReplaceAll(string(content), `"/assets/`, fmt.Sprintf(`"%s/assets/`, basePath))
-		modifiedContent = strings.ReplaceAll(modifiedContent, `'/assets/`, fmt.Sprintf(`'%s/assets/`, basePath))
-
-		c.Header("Content-Type", "text/html; charset=utf-8")
-		c.String(http.StatusOK, modifiedContent)
-		return
-	}
-
-	// 提供文件
-	c.File(fullPath)
 }
 
 // generatePreviewId 生成随机预览 ID

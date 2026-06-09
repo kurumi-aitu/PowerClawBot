@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"power-claw-bot/coding_agent_gateway/gateway"
 	"power-claw-bot/common/interfaces"
 	serverids "power-claw-bot/common/serverIds"
@@ -38,6 +40,12 @@ func NewGatewayServer() *GatewayServer {
 
 	// 设置中间件
 	server.setupMiddlewares(logger)
+
+	// 设置自定义页面路由（预览服务）
+	server.setupCustomPages(logger)
+
+	// 设置静态文件服务（前端项目）
+	server.setupStaticFiles(logger)
 
 	return server
 }
@@ -75,12 +83,117 @@ func (s *GatewayServer) setupMiddlewares(logger interfaces.ILogger) {
 	})
 }
 
+// setupCustomPages 设置自定义页面路由（预览服务）
+func (s *GatewayServer) setupCustomPages(logger interfaces.ILogger) {
+	// 统一前缀 /pages/:previewId
+	s.engine.GET("/pages/:previewId/*filepath", func(c *gin.Context) {
+		previewId := c.Param("previewId")
+		filepathParam := c.Param("filepath")
+
+		// 从 previewService 获取预览配置
+		preview := previewService.GetPage(previewId)
+		if preview == nil {
+			c.Next()
+			return
+		}
+
+		// 检查目录是否存在
+		if _, err := os.Stat(preview.DistPath); os.IsNotExist(err) {
+			c.Next()
+			return
+		}
+
+		// 构建文件路径
+		filePath := filepath.Join(preview.DistPath, filepathParam)
+
+		// 安全检查：防止路径遍历
+		if !filepath.HasPrefix(filepath.Clean(filePath), filepath.Clean(preview.DistPath)) {
+			c.Next()
+			return
+		}
+
+		// 检查文件是否存在
+		if _, err := os.Stat(filePath); os.IsNotExist(err) {
+			// SPA fallback: 返回 index.html
+			indexPath := filepath.Join(preview.DistPath, "index.html")
+			if _, err := os.Stat(indexPath); err == nil {
+				c.File(indexPath)
+				return
+			}
+			c.Next()
+			return
+		}
+
+		c.File(filePath)
+	})
+
+	// 处理 /pages/:previewId (没有 filepath 的情况)
+	s.engine.GET("/pages/:previewId", func(c *gin.Context) {
+		previewId := c.Param("previewId")
+
+		// 从 previewService 获取预览配置
+		preview := previewService.GetPage(previewId)
+		if preview == nil {
+			c.Next()
+			return
+		}
+
+		// 检查目录是否存在
+		if _, err := os.Stat(preview.DistPath); os.IsNotExist(err) {
+			c.Next()
+			return
+		}
+
+		// SPA fallback: 返回 index.html
+		indexPath := filepath.Join(preview.DistPath, "index.html")
+		if _, err := os.Stat(indexPath); err == nil {
+			c.File(indexPath)
+			return
+		}
+
+		c.Next()
+	})
+
+	if logger != nil {
+		logger.Info("[CodingAgentGateway] 自定义页面路由已注册: /pages/:previewId")
+	}
+}
+
+// setupStaticFiles 设置静态文件服务（前端项目）
+func (s *GatewayServer) setupStaticFiles(logger interfaces.ILogger) {
+	// 获取当前可执行文件所在目录作为根目录
+	exePath, err := os.Executable()
+	if err != nil {
+		if logger != nil {
+			logger.Error(fmt.Sprintf("[CodingAgentGateway] 获取可执行文件路径失败: %v", err))
+		}
+		return
+	}
+	rootDir := filepath.Dir(exePath)
+
+	// 默认静态文件目录（coding-agent 前端构建产物）
+	publicPath := filepath.Join(rootDir, "coding-agent-dist")
+	if _, err := os.Stat(publicPath); err == nil {
+		s.engine.Static("/assets", filepath.Join(publicPath, "assets"))
+		s.engine.StaticFile("/", filepath.Join(publicPath, "index.html"))
+		s.engine.NoRoute(func(c *gin.Context) {
+			// SPA fallback
+			indexPath := filepath.Join(publicPath, "index.html")
+			if _, err := os.Stat(indexPath); err == nil {
+				c.File(indexPath)
+				return
+			}
+			c.Status(http.StatusNotFound)
+		})
+		if logger != nil {
+			logger.Info(fmt.Sprintf("[CodingAgentGateway] 默认静态文件服务: %s", publicPath))
+		}
+	}
+}
+
 // RegisterRoutes 注册 API 路由
 func (s *GatewayServer) RegisterRoutes() {
 	logger := serverids.GetLogger()
-
-	// 注册静态文件预览服务路由
-	previewService.RegisterRoutes(s.engine)
 
 	apiRouter := s.engine.Group("/api")
 	gateway.RegisterCodingAgentRoutes(apiRouter, logger, gitService, sessionService, templateService, userService, previewService)
