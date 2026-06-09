@@ -114,7 +114,14 @@ func (s *GatewayServer) setupCustomPages(logger interfaces.ILogger) {
 
 		// 检查文件是否存在
 		if _, err := os.Stat(filePath); os.IsNotExist(err) {
-			// SPA fallback: 返回 index.html
+			// 如果请求的是带扩展名的资源文件（.js、.css、.svg 等），直接返回 404
+			// 避免将 index.html 作为模块脚本返回导致 MIME type 错误
+			ext := filepath.Ext(filepathParam)
+			if ext != "" {
+				c.Status(http.StatusNotFound)
+				return
+			}
+			// SPA fallback: 无扩展名的路径返回 index.html
 			indexPath := filepath.Join(preview.DistPath, "index.html")
 			if _, err := os.Stat(indexPath); err == nil {
 				c.File(indexPath)
@@ -128,6 +135,7 @@ func (s *GatewayServer) setupCustomPages(logger interfaces.ILogger) {
 	})
 
 	// 处理 /pages/:previewId (没有 filepath 的情况)
+	// 重定向到 /pages/:previewId/，确保 HTML 中的相对路径能正确解析
 	s.engine.GET("/pages/:previewId", func(c *gin.Context) {
 		previewId := c.Param("previewId")
 
@@ -138,20 +146,8 @@ func (s *GatewayServer) setupCustomPages(logger interfaces.ILogger) {
 			return
 		}
 
-		// 检查目录是否存在
-		if _, err := os.Stat(preview.DistPath); os.IsNotExist(err) {
-			c.Next()
-			return
-		}
-
-		// SPA fallback: 返回 index.html
-		indexPath := filepath.Join(preview.DistPath, "index.html")
-		if _, err := os.Stat(indexPath); err == nil {
-			c.File(indexPath)
-			return
-		}
-
-		c.Next()
+		// 重定向到带尾部斜杠的路径，使 HTML 中的相对路径（如 ./assets/xxx.js）正确解析
+		c.Redirect(http.StatusMovedPermanently, "/pages/"+previewId+"/")
 	})
 
 	if logger != nil {
@@ -176,8 +172,41 @@ func (s *GatewayServer) setupStaticFiles(logger interfaces.ILogger) {
 	if _, err := os.Stat(publicPath); err == nil {
 		s.engine.Static("/assets", filepath.Join(publicPath, "assets"))
 		s.engine.StaticFile("/", filepath.Join(publicPath, "index.html"))
+
+		// 处理根目录下的静态资源文件（favicon.svg、icons.svg 等）
+		s.engine.GET("/:filename", func(c *gin.Context) {
+			filename := c.Param("filename")
+			// 只处理带扩展名的静态资源文件
+			ext := filepath.Ext(filename)
+			if ext == "" {
+				c.Next()
+				return
+			}
+			// 安全检查：只允许特定的静态资源类型
+			allowedExts := map[string]bool{
+				".svg": true, ".ico": true, ".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true,
+			}
+			if !allowedExts[ext] {
+				c.Next()
+				return
+			}
+			filePath := filepath.Join(publicPath, filename)
+			if _, err := os.Stat(filePath); err == nil {
+				c.File(filePath)
+				return
+			}
+			c.Next()
+		})
+
 		s.engine.NoRoute(func(c *gin.Context) {
-			// SPA fallback
+			// 如果请求路径包含文件扩展名（如 .js、.css、.svg），返回 404
+			// 避免将 index.html 作为模块脚本返回导致 MIME type 错误
+			ext := filepath.Ext(c.Request.URL.Path)
+			if ext != "" {
+				c.Status(http.StatusNotFound)
+				return
+			}
+			// SPA fallback：无扩展名的路径返回 index.html
 			indexPath := filepath.Join(publicPath, "index.html")
 			if _, err := os.Stat(indexPath); err == nil {
 				c.File(indexPath)
