@@ -81,6 +81,8 @@ const handleNewSession = async () => {
         ref="chatLayoutRef"
         theme="dark"
         :is-user-default-avatar="true"
+        :show-agent-info="true"
+        :show-tokens-bar="true"
       />
     </div>
   </div>

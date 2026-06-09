@@ -10,6 +10,8 @@ import (
 	"power-claw-bot/common/interfaces"
 	"strings"
 	"sync"
+
+	"github.com/gin-gonic/gin"
 )
 
 // PreviewInfo 预览信息
@@ -27,8 +29,8 @@ type PreviewInfo struct {
 // PreviewService 预览服务
 // 管理静态文件服务和预览地址
 type PreviewService struct {
-	logger   interfaces.ILogger
-	previews  sync.Map // sessionId -> *PreviewInfo
+	logger  interfaces.ILogger
+	previews sync.Map // sessionId -> *PreviewInfo
 }
 
 // NewPreviewService 创建预览服务实例
@@ -38,10 +40,11 @@ func NewPreviewService(logger interfaces.ILogger) *PreviewService {
 	}
 }
 
-// RegisterRoutes 注册静态文件服务路由到主服务器
-func (p *PreviewService) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("/pages/", p.handleStaticFiles)
-	p.logger.Info("[PreviewService] 静态文件路由已注册: /pages/")
+// RegisterRoutes 注册静态文件服务路由到 gin 引擎
+func (p *PreviewService) RegisterRoutes(engine *gin.Engine) {
+	engine.GET("/pages/:previewId/*filePath", p.handleStaticFiles)
+	engine.GET("/pages/:previewId", p.handleStaticFiles)
+	p.logger.Info("[PreviewService] 静态文件路由已注册: /pages/:previewId")
 }
 
 // GetOrCreatePreview 获取或创建预览
@@ -124,21 +127,12 @@ func (p *PreviewService) findDistPath(workspacePath string) string {
 }
 
 // handleStaticFiles 处理静态文件请求
-func (p *PreviewService) handleStaticFiles(w http.ResponseWriter, r *http.Request) {
-	// 解析路径: /pages/{previewId}/...
-	path := strings.TrimPrefix(r.URL.Path, "/pages/")
-	parts := strings.SplitN(path, "/", 2)
+func (p *PreviewService) handleStaticFiles(c *gin.Context) {
+	previewId := c.Param("previewId")
+	filePath := c.Param("filePath")
 
-	if len(parts) < 1 {
-		http.Error(w, "Invalid path", http.StatusBadRequest)
-		return
-	}
-
-	previewId := parts[0]
-	filePath := ""
-	if len(parts) > 1 {
-		filePath = parts[1]
-	}
+	// 去掉开头的 /
+	filePath = strings.TrimPrefix(filePath, "/")
 
 	// 查找对应的预览
 	var targetDist string
@@ -152,7 +146,10 @@ func (p *PreviewService) handleStaticFiles(w http.ResponseWriter, r *http.Reques
 	})
 
 	if targetDist == "" {
-		http.Error(w, "Preview not found", http.StatusNotFound)
+		c.JSON(http.StatusNotFound, gin.H{
+			"success": false,
+			"error":   "预览不存在",
+		})
 		return
 	}
 
@@ -165,7 +162,10 @@ func (p *PreviewService) handleStaticFiles(w http.ResponseWriter, r *http.Reques
 
 	// 安全检查：防止路径遍历
 	if !strings.HasPrefix(filepath.Clean(fullPath), filepath.Clean(targetDist)) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		c.JSON(http.StatusForbidden, gin.H{
+			"success": false,
+			"error":   "禁止访问",
+		})
 		return
 	}
 
@@ -181,7 +181,7 @@ func (p *PreviewService) handleStaticFiles(w http.ResponseWriter, r *http.Reques
 	}
 
 	// 提供文件
-	http.ServeFile(w, r, fullPath)
+	c.File(fullPath)
 }
 
 // generatePreviewId 生成随机预览 ID

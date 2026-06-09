@@ -72,6 +72,9 @@ func (s *GatewayServer) setupMiddlewares(logger interfaces.ILogger) {
 func (s *GatewayServer) RegisterRoutes() {
 	logger := serverids.GetLogger()
 
+	// 注册静态文件预览服务路由
+	previewService.RegisterRoutes(s.engine)
+
 	apiRouter := s.engine.Group("/api")
 	gateway.RegisterCodingAgentRoutes(apiRouter, logger, gitService, sessionService, templateService, userService, previewService)
 
