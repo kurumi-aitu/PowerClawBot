@@ -29,11 +29,6 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:3001',
         changeOrigin: true
-      },
-      // 静态文件预览（3001）
-      '/pages': {
-        target: 'http://localhost:3001',
-        changeOrigin: true
       }
     }
   }

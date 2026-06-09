@@ -87,8 +87,11 @@ const loadPreviewUrl = async () => {
   isLoadingPreview.value = true
   try {
     const preview = await getPreviewUrl(chatStore.sessionId)
-    // 使用相对路径，与 API 服务同域
-    previewUrl.value = window.location.origin + preview.urlPath
+    // 开发环境直接使用后端端口，避免资源路径问题
+    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL
+      || `http://${window.location.hostname}:3001/api`
+    const backendOrigin = apiBaseUrl.replace(/\/api$/, '')
+    previewUrl.value = backendOrigin + preview.urlPath
     console.log('[WorkspacePanel] 预览地址:', previewUrl.value)
   } catch (error) {
     console.warn('[WorkspacePanel] 获取预览地址失败:', error)

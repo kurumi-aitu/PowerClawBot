@@ -180,6 +180,27 @@ func (p *PreviewService) handleStaticFiles(c *gin.Context) {
 		}
 	}
 
+	// 如果是 index.html，修改资源路径为包含 previewId 的路径
+	if filepath.Base(fullPath) == "index.html" {
+		content, err := os.ReadFile(fullPath)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"success": false,
+				"error":   "读取文件失败",
+			})
+			return
+		}
+
+		// 将绝对路径 /assets/ 改为 /pages/{previewId}/assets/
+		basePath := fmt.Sprintf("/pages/%s", previewId)
+		modifiedContent := strings.ReplaceAll(string(content), `"/assets/`, fmt.Sprintf(`"%s/assets/`, basePath))
+		modifiedContent = strings.ReplaceAll(modifiedContent, `'/assets/`, fmt.Sprintf(`'%s/assets/`, basePath))
+
+		c.Header("Content-Type", "text/html; charset=utf-8")
+		c.String(http.StatusOK, modifiedContent)
+		return
+	}
+
 	// 提供文件
 	c.File(fullPath)
 }

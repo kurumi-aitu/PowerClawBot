@@ -66,6 +66,13 @@ func (s *GatewayServer) setupMiddlewares(logger interfaces.ILogger) {
 			MaxAge:          12 * time.Hour,
 		}))
 	}
+
+	// 允许 iframe 嵌入（用于预览功能）
+	s.engine.Use(func(c *gin.Context) {
+		c.Header("X-Frame-Options", "ALLOWALL")
+		c.Header("Content-Security-Policy", "frame-ancestors *")
+		c.Next()
+	})
 }
 
 // RegisterRoutes 注册 API 路由
