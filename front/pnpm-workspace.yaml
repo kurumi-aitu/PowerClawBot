@@ -14,5 +14,8 @@ allowBuilds:
   sharp: false
   ssh2: true
   vue-demi: true
+  trustLockfile: true
+  
 minimumReleaseAgeExclude:
   - '@xyxandwxx/api-gateway@1.0.2'
+  - '@xyxandwxx/api-gateway@1.0.4'

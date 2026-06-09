@@ -88,6 +88,20 @@ type TemplateInfo struct {
 	UploadedAt time.Time `json:"uploadedAt"`
 }
 
+// InitStep 初始化步骤信息
+type InitStep struct {
+	// 步骤名称
+	Step string `json:"step"`
+	// 步骤状态: pending, running, completed, failed
+	Status string `json:"status"`
+	// 步骤消息
+	Message string `json:"message,omitempty"`
+	// 错误信息（失败时）
+	Error string `json:"error,omitempty"`
+	// 时间戳
+	Timestamp time.Time `json:"timestamp"`
+}
+
 // InitStatus 初始化任务状态
 type InitStatus struct {
 	// 任务 ID（与 sessionId 相同）
@@ -98,6 +112,8 @@ type InitStatus struct {
 	Status string `json:"status"`
 	// 错误信息（失败时）
 	Error string `json:"error,omitempty"`
+	// 初始化步骤列表
+	Steps []InitStep `json:"steps,omitempty"`
 	// 创建时间
 	CreatedAt time.Time `json:"createdAt"`
 	// 完成时间

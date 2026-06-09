@@ -1,7 +1,9 @@
 package gateway
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"path/filepath"
 	"power-claw-bot/coding_agent_gateway/models"
@@ -407,6 +409,101 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				"data": gin.H{
 					"taskId": req.SessionId,
 				},
+			})
+		})
+
+		// SSE 方式启动工作空间初始化（流式推送步骤进度）
+		agentRouter.GET("/workspace/init-sse", func(c *gin.Context) {
+			// 从 query 参数或 Header 获取 token（EventSource 不支持自定义 Header）
+			token := c.Query("token")
+			if token == "" {
+				token = c.GetHeader("Authorization")
+				if len(token) > 7 && token[:7] == "Bearer " {
+					token = token[7:]
+				}
+			}
+			if token == "" {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "未提供认证 token",
+				})
+				return
+			}
+
+			userInfo, err := userSvc.GetUserInfoByToken(token)
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "认证失败: " + err.Error(),
+				})
+				return
+			}
+			userId := userInfo.UserId
+
+			sessionId := c.Query("sessionId")
+			if sessionId == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "sessionId 参数不能为空",
+				})
+				return
+			}
+
+			// 通过 sessionId 获取工作空间路径
+			workspacePath, err := getWorkspacePath(sessionId)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   err.Error(),
+				})
+				return
+			}
+
+			// 设置 SSE 响应头
+			c.Header("Content-Type", "text/event-stream")
+			c.Header("Cache-Control", "no-cache")
+			c.Header("Connection", "keep-alive")
+			c.Header("Access-Control-Allow-Origin", "*")
+			c.Header("X-Accel-Buffering", "no")
+
+			// 创建事件通道
+			stepCh := make(chan service.InitStepEvent, 50)
+
+			// 启动初始化任务，通过回调推送步骤事件
+			if err := templateSvc.RunInitTaskWithSSE(sessionId, userId, workspacePath, func(event service.InitStepEvent) {
+				stepCh <- event
+			}); err != nil {
+				// 启动失败，发送错误事件后返回
+				errEvent := service.InitStepEvent{
+					Step:    "启动",
+					Status:  "failed",
+					Error:   err.Error(),
+				}
+				data, _ := json.Marshal(errEvent)
+				fmt.Fprintf(c.Writer, "event: error\ndata: %s\n\n", data)
+				c.Writer.Flush()
+				return
+			}
+
+			// 流式推送步骤事件
+			c.Stream(func(w io.Writer) bool {
+				select {
+				case event, ok := <-stepCh:
+					if !ok {
+						return false
+					}
+					data, _ := json.Marshal(event)
+					fmt.Fprintf(w, "event: step\ndata: %s\n\n", data)
+
+					// 如果是最终完成或失败，发送 done 事件
+					if event.Step == "完成初始化" && (event.Status == "completed" || event.Status == "failed") {
+						fmt.Fprintf(w, "event: done\ndata: %s\n\n", data)
+						return false
+					}
+					return true
+				case <-c.Request.Context().Done():
+					return false
+				}
 			})
 		})
 

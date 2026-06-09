@@ -46,6 +46,15 @@ export interface WorkspaceInitStatus {
   runningTask?: InitStatus
 }
 
+// 初始化步骤事件类型（SSE）
+export interface InitStepEvent {
+  step: string
+  status: 'pending' | 'running' | 'completed' | 'failed'
+  message?: string
+  error?: string
+  timestamp: string
+}
+
 // 通用响应类型
 interface ApiResponse<T = unknown> {
   success: boolean
@@ -264,6 +273,62 @@ export async function getInitTaskStatus(sessionId: string): Promise<InitStatus |
     return res.data || null
   }
   throw new Error(res.error || '获取任务状态失败')
+}
+
+/**
+ * 通过 SSE 启动工作空间初始化（流式接收步骤进度）
+ * @param sessionId 会话 ID
+ * @param onStep 收到步骤事件时的回调
+ * @param onDone 初始化完成时的回调
+ * @param onError 出错时的回调
+ * @returns EventSource 实例，调用方可通过 close() 取消
+ */
+export function initWorkspaceSSE(
+  sessionId: string,
+  onStep: (event: InitStepEvent) => void,
+  onDone: (event: InitStepEvent) => void,
+  onError: (error: string) => void
+): EventSource {
+  const token = localStorage.getItem('power_claw_access_token') || ''
+  const url = `/api/coding-agent/workspace/init-sse?sessionId=${encodeURIComponent(sessionId)}&token=${encodeURIComponent(token)}`
+
+  const es = new EventSource(url)
+
+  es.addEventListener('step', (e) => {
+    try {
+      const data: InitStepEvent = JSON.parse(e.data)
+      onStep(data)
+    } catch {
+      console.error('[SSE] 解析 step 事件失败:', e.data)
+    }
+  })
+
+  es.addEventListener('done', (e) => {
+    try {
+      const data: InitStepEvent = JSON.parse(e.data)
+      onDone(data)
+    } catch {
+      onDone({ step: '完成初始化', status: 'completed', timestamp: new Date().toISOString() })
+    }
+    es.close()
+  })
+
+  es.addEventListener('error', (e) => {
+    // EventSource 的 error 事件没有 data，检查是否是 SSE 协议错误事件
+    if ((e as MessageEvent).data) {
+      try {
+        const data: InitStepEvent = JSON.parse((e as MessageEvent).data)
+        onError(data.error || '初始化失败')
+      } catch {
+        onError('初始化连接异常')
+      }
+    } else {
+      onError('初始化连接已断开')
+    }
+    es.close()
+  })
+
+  return es
 }
 
 // ==================== 用户管理 ====================

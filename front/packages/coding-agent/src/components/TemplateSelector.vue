@@ -4,13 +4,14 @@ import { ElMessage } from 'element-plus'
 import { Loading, SuccessFilled, CircleCloseFilled, WarningFilled } from '@element-plus/icons-vue'
 import {
   getWorkspaceInitStatus,
-  startWorkspaceInit,
   getInitTaskStatus,
   listTemplates,
   deleteTemplate,
+  initWorkspaceSSE,
   type WorkspaceInitStatus,
   type InitStatus,
-  type TemplateInfo
+  type TemplateInfo,
+  type InitStepEvent
 } from '../api/codingAgent'
 import { useWorkspaceStore } from '../stores/workspace'
 import TemplateUpload from './TemplateUpload.vue'
@@ -29,14 +30,14 @@ const workspaceStore = useWorkspaceStore()
 const initStatus = ref<WorkspaceInitStatus | null>(null)
 const taskStatus = ref<InitStatus | null>(null)
 const templateInfo = ref<TemplateInfo | null>(null)
-const isLoading = ref(true) // 初始为 true，等待加载完成
+const isLoading = ref(true)
 const isStarting = ref(false)
-const showUpload = ref(false) // 默认不显示上传区域
+const showUpload = ref(false)
 
-// 轮询定时器
-let pollTimer: ReturnType<typeof setInterval> | null = null
-// 是否正在轮询
-let isPolling = false
+// SSE 步骤列表
+const initSteps = ref<InitStepEvent[]>([])
+// SSE 连接实例
+let sseInstance: EventSource | null = null
 
 // 是否已初始化
 const isInitialized = computed(() => initStatus.value?.isInited ?? false)
@@ -47,18 +48,16 @@ const hasRunningTask = computed(() => initStatus.value?.hasRunningTask ?? false)
 // 是否有模板
 const hasTemplate = computed(() => templateInfo.value !== null)
 
-// 调试：监控状态变化
-watch([isInitialized, hasRunningTask, () => taskStatus.value?.status], ([inited, running, taskSt]) => {
-  console.log('[TemplateSelector] 状态变化:', { isInitialized: inited, hasRunningTask: running, taskStatus: taskSt })
-}, { immediate: true })
+// 当前正在执行的步骤文案
+const currentStepMessage = computed(() => {
+  const running = initSteps.value.find(s => s.status === 'running')
+  return running?.message || running?.step || '正在初始化...'
+})
 
 // 检查用户是否有模板
 const checkTemplate = async () => {
   try {
     const templates = await listTemplates()
-    console.log('[TemplateSelector] 模板列表:', templates)
-
-    // 如果有模板，隐藏上传区域；如果没有模板，显示上传区域
     if (templates && templates.length > 0) {
       templateInfo.value = templates[0]
       showUpload.value = false
@@ -66,8 +65,7 @@ const checkTemplate = async () => {
       templateInfo.value = null
       showUpload.value = true
     }
-  } catch (error) {
-    console.error('[TemplateSelector] 检查模板失败:', error)
+  } catch {
     templateInfo.value = null
     showUpload.value = true
   }
@@ -75,50 +73,36 @@ const checkTemplate = async () => {
 
 // 加载初始化状态
 const loadInitStatus = async () => {
-  console.log('[TemplateSelector] loadInitStatus 开始, sessionId:', props.sessionId)
-
   if (!props.sessionId) {
-    console.warn('[TemplateSelector] sessionId 为空，跳过加载')
     isLoading.value = false
     return
   }
 
   isLoading.value = true
 
-  // 设置超时保护，防止永久加载
   const timeoutId = setTimeout(() => {
-    console.warn('[TemplateSelector] 加载超时，强制结束加载状态')
     isLoading.value = false
-  }, 10000) // 10秒超时
+  }, 10000)
 
   try {
-    // 同时检查模板和初始化状态
     const results = await Promise.allSettled([
       checkTemplate(),
       (async () => {
         const status = await getWorkspaceInitStatus(props.sessionId)
-        console.log('[TemplateSelector] 初始化状态:', status)
         initStatus.value = status
 
-        // 如果有运行中的任务，获取任务详情并启动轮询
+        // 如果有运行中的任务，SSE 已断开则显示任务状态
         if (status?.hasRunningTask && status.runningTask) {
           taskStatus.value = status.runningTask
-          startPolling()
         } else if (!status?.isInited) {
-          // 未初始化，检查是否有失败的任务
           const taskStatusResult = await getInitTaskStatus(props.sessionId)
           if (taskStatusResult) {
             taskStatus.value = taskStatusResult
-            // 如果任务正在运行中，启动轮询
-            if (taskStatusResult.status === 'pending' || taskStatusResult.status === 'running') {
-              startPolling()
-            }
           }
         }
       })()
     ])
 
-    // 检查是否有失败的 Promise
     results.forEach((result, index) => {
       if (result.status === 'rejected') {
         console.error(`[TemplateSelector] Promise ${index} 失败:`, result.reason)
@@ -128,7 +112,6 @@ const loadInitStatus = async () => {
     console.error('[TemplateSelector] 加载初始化状态失败:', error)
   } finally {
     clearTimeout(timeoutId)
-    console.log('[TemplateSelector] loadInitStatus 完成, isLoading 设为 false')
     isLoading.value = false
   }
 }
@@ -147,114 +130,90 @@ const handleDeleteTemplate = async () => {
   }
 }
 
-// 启动初始化任务
-const handleStartInit = async () => {
-  console.log('[TemplateSelector] 启动初始化:', {
-    sessionId: props.sessionId,
-  })
-
+// 通过 SSE 启动初始化任务
+const handleStartInit = () => {
   if (!props.sessionId) {
     ElMessage.error('会话信息不完整')
     return
   }
 
   isStarting.value = true
-  try {
-    await startWorkspaceInit(props.sessionId)
-    ElMessage.success('初始化任务已启动')
+  initSteps.value = []
 
-    // 立即设置任务状态为运行中，显示动画
-    taskStatus.value = {
-      taskId: props.sessionId,
-      sessionId: props.sessionId,
-      status: 'running',
-      createdAt: new Date().toISOString()
-    }
-
-    // 启动轮询
-    startPolling()
-  } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '启动初始化失败')
-  } finally {
-    isStarting.value = false
+  // 设置任务状态为运行中
+  taskStatus.value = {
+    taskId: props.sessionId,
+    sessionId: props.sessionId,
+    status: 'running',
+    createdAt: new Date().toISOString()
   }
-}
 
-// 开始轮询任务状态
-const startPolling = () => {
-  if (isPolling) {
-    console.log('[TemplateSelector] 已在轮询中，跳过')
-    return
-  }
-  stopPolling()
-  isPolling = true
-  pollTimer = setInterval(async () => {
-    try {
-      const status = await getInitTaskStatus(props.sessionId)
-      console.log('[TemplateSelector] 轮询任务状态:', status)
-
-      if (status) {
-        taskStatus.value = status
-
-        // 任务完成，停止轮询并更新状态
-        if (status.status === 'completed') {
-          stopPolling()
-          // 更新初始化状态
-          initStatus.value = {
-            isInited: true,
-            hasRunningTask: false
-          }
-          workspaceStore.setWorkspaceInited()
-          emit('initialized')
-          ElMessage.success('工作空间初始化完成！')
-        }
-        // 任务失败，停止轮询（保持当前状态显示失败）
-        else if (status.status === 'failed') {
-          stopPolling()
-          // 更新状态为非运行中
-          if (initStatus.value) {
-            initStatus.value.hasRunningTask = false
-          }
-          ElMessage.error(`初始化失败: ${status.error || '未知错误'}`)
-        }
+  sseInstance = initWorkspaceSSE(
+    props.sessionId,
+    // onStep
+    (event) => {
+      const existing = initSteps.value.find(s => s.step === event.step)
+      if (existing) {
+        Object.assign(existing, event)
+      } else {
+        initSteps.value.push(event)
       }
-    } catch (error) {
-      console.error('[TemplateSelector] 轮询任务状态失败:', error)
+      isStarting.value = false
+    },
+    // onDone
+    () => {
+      isStarting.value = false
+      initStatus.value = { isInited: true, hasRunningTask: false }
+      workspaceStore.setWorkspaceInited()
+      emit('initialized')
+      ElMessage.success('工作空间初始化完成！')
+      sseInstance = null
+    },
+    // onError
+    (error) => {
+      isStarting.value = false
+      taskStatus.value = {
+        ...taskStatus.value!,
+        status: 'failed',
+        error
+      }
+      if (initStatus.value) {
+        initStatus.value.hasRunningTask = false
+      }
+      ElMessage.error(`初始化失败: ${error}`)
+      sseInstance = null
     }
-  }, 2000) // 每2秒轮询一次
-}
-
-// 停止轮询
-const stopPolling = () => {
-  if (pollTimer) {
-    clearInterval(pollTimer)
-    pollTimer = null
-  }
-  isPolling = false
+  )
 }
 
 // 模板上传成功
 const handleTemplateUploaded = async () => {
-  // 重新检查模板
   await checkTemplate()
   showUpload.value = false
 }
 
 // 监听 sessionId 变化
 watch(() => props.sessionId, (newVal, oldVal) => {
-  console.log('[TemplateSelector] sessionId 变化:', oldVal, '->', newVal)
-  if (newVal) {
+  if (newVal && newVal !== oldVal) {
+    // 切换会话时关闭 SSE 连接
+    if (sseInstance) {
+      sseInstance.close()
+      sseInstance = null
+    }
+    initSteps.value = []
     loadInitStatus()
   }
 })
 
 onMounted(() => {
-  console.log('[TemplateSelector] onMounted, sessionId:', props.sessionId)
   loadInitStatus()
 })
 
 onUnmounted(() => {
-  stopPolling()
+  if (sseInstance) {
+    sseInstance.close()
+    sseInstance = null
+  }
 })
 </script>
 
@@ -304,17 +263,35 @@ onUnmounted(() => {
           </el-icon>
         </div>
         <h3 class="template-selector__animating-text">
-          {{ taskStatus?.status === 'pending' ? '任务等待中' : '正在初始化工作空间' }}
+          {{ currentStepMessage }}
           <span class="template-selector__dots">
             <span>.</span><span>.</span><span>.</span>
           </span>
         </h3>
-        <p>正在解压模板并安装依赖，请稍候</p>
-        <!-- 进度提示 -->
-        <div class="template-selector__progress-hint">
-          <div class="template-selector__pulse"></div>
-          <span>处理中</span>
+
+        <!-- 步骤列表 -->
+        <div v-if="initSteps.length > 0" class="template-selector__steps">
+          <div
+            v-for="step in initSteps"
+            :key="step.step"
+            class="template-selector__step"
+            :class="{
+              'template-selector__step--running': step.status === 'running',
+              'template-selector__step--completed': step.status === 'completed',
+              'template-selector__step--failed': step.status === 'failed'
+            }"
+          >
+            <el-icon v-if="step.status === 'running'" class="is-loading" :size="16"><Loading /></el-icon>
+            <el-icon v-else-if="step.status === 'completed'" :size="16" color="#67c23a"><SuccessFilled /></el-icon>
+            <el-icon v-else-if="step.status === 'failed'" :size="16" color="#f56c6c"><CircleCloseFilled /></el-icon>
+            <span class="template-selector__step-name">{{ step.step }}</span>
+            <span v-if="step.message && step.status !== 'failed'" class="template-selector__step-msg">{{ step.message }}</span>
+            <span v-if="step.error" class="template-selector__step-error">{{ step.error }}</span>
+          </div>
         </div>
+
+        <!-- 无步骤时的默认提示 -->
+        <p v-else>正在解压模板并安装依赖，请稍候</p>
       </div>
     </div>
 
@@ -548,5 +525,57 @@ onUnmounted(() => {
   display: flex;
   gap: 12px;
   margin-top: 16px;
+}
+
+/* 步骤列表 */
+.template-selector__steps {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  text-align: left;
+}
+
+.template-selector__step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 13px;
+  color: #8b949e;
+  transition: all 0.3s;
+}
+
+.template-selector__step--running {
+  background: rgba(64, 158, 255, 0.1);
+  color: #409eff;
+}
+
+.template-selector__step--completed {
+  color: #67c23a;
+}
+
+.template-selector__step--failed {
+  background: rgba(245, 108, 108, 0.1);
+  color: #f56c6c;
+}
+
+.template-selector__step-name {
+  font-weight: 500;
+  min-width: 80px;
+}
+
+.template-selector__step-msg {
+  color: #a0a8b4;
+  font-size: 12px;
+}
+
+.template-selector__step-error {
+  color: #f56c6c;
+  font-size: 12px;
 }
 </style>

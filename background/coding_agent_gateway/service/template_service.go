@@ -20,12 +20,22 @@ import (
 // TemplateService 模板管理服务
 // 管理用户模板上传、工作空间初始化等功能
 type TemplateService struct {
-	logger      interfaces.ILogger
-	baseDir     string // exe 所在目录
-	usersDir    string // users 目录路径
-	userService *UserService // 用户服务
-	tasks       sync.Map // 初始化任务状态 (sessionId -> *InitStatus)
-	taskMutex   sync.Mutex
+	logger        interfaces.ILogger
+	baseDir       string // exe 所在目录
+	usersDir      string // users 目录路径
+	userService   *UserService // 用户服务
+	tasks         sync.Map // 初始化任务状态 (sessionId -> *InitStatus)
+	taskMutex     sync.Mutex
+	stepCallbacks sync.Map // 步骤回调 (sessionId -> chan models.InitStep)
+}
+
+// InitStepEvent SSE 推送的步骤事件
+type InitStepEvent struct {
+	Step      string `json:"step"`
+	Status    string `json:"status"`
+	Message   string `json:"message,omitempty"`
+	Error     string `json:"error,omitempty"`
+	Timestamp string `json:"timestamp"`
 }
 
 // NewTemplateService 创建模板服务实例
@@ -339,6 +349,7 @@ func (t *TemplateService) StartInitTask(sessionId, userId, workspacePath string)
 		TaskId:    sessionId,
 		SessionId: sessionId,
 		Status:    "pending",
+		Steps:     []models.InitStep{},
 		CreatedAt: now,
 	}
 	t.tasks.Store(sessionId, task)
@@ -348,6 +359,86 @@ func (t *TemplateService) StartInitTask(sessionId, userId, workspacePath string)
 
 	t.logger.Info(fmt.Sprintf("[TemplateService] 初始化任务已启动: sessionId=%s", sessionId))
 	return nil
+}
+
+// RunInitTaskWithSSE 启动初始化任务并通过回调推送步骤事件
+// 用于 SSE 端点，同步启动任务并注册步骤回调
+func (t *TemplateService) RunInitTaskWithSSE(sessionId, userId, workspacePath string, onStep func(InitStepEvent)) error {
+	// 检查是否已有运行中的任务
+	if existing := t.GetInitStatus(sessionId); existing != nil && (existing.Status == "pending" || existing.Status == "running") {
+		return fmt.Errorf("已有初始化任务正在运行")
+	}
+
+	// 检查用户是否有模板
+	if !t.HasTemplate(userId) {
+		return fmt.Errorf("用户未上传模板")
+	}
+
+	// 创建任务状态
+	now := time.Now()
+	task := &models.InitStatus{
+		TaskId:    sessionId,
+		SessionId: sessionId,
+		Status:    "pending",
+		Steps:     []models.InitStep{},
+		CreatedAt: now,
+	}
+	t.tasks.Store(sessionId, task)
+
+	// 注册步骤回调
+	t.stepCallbacks.Store(sessionId, onStep)
+
+	// 启动异步任务
+	go func() {
+		defer t.stepCallbacks.Delete(sessionId)
+		t.runInitTask(sessionId, userId, workspacePath)
+	}()
+
+	t.logger.Info(fmt.Sprintf("[TemplateService] SSE 初始化任务已启动: sessionId=%s", sessionId))
+	return nil
+}
+
+// emitStep 发射步骤事件（更新任务状态并通知回调）
+func (t *TemplateService) emitStep(sessionId, step, status, message, errMsg string) {
+	task := t.GetInitStatus(sessionId)
+	if task == nil {
+		return
+	}
+
+	now := time.Now()
+	initStep := models.InitStep{
+		Step:      step,
+		Status:    status,
+		Message:   message,
+		Error:     errMsg,
+		Timestamp: now,
+	}
+
+	// 更新或追加步骤
+	found := false
+	for i, s := range task.Steps {
+		if s.Step == step {
+			task.Steps[i] = initStep
+			found = true
+			break
+		}
+	}
+	if !found {
+		task.Steps = append(task.Steps, initStep)
+	}
+	t.tasks.Store(sessionId, task)
+
+	// 通知回调
+	if cb, ok := t.stepCallbacks.Load(sessionId); ok {
+		event := InitStepEvent{
+			Step:      step,
+			Status:    status,
+			Message:   message,
+			Error:     errMsg,
+			Timestamp: now.Format(time.RFC3339),
+		}
+		cb.(func(InitStepEvent))(event)
+	}
 }
 
 // runInitTask 执行初始化任务（异步）
@@ -370,17 +461,22 @@ func (t *TemplateService) runInitTask(sessionId, userId, workspacePath string) {
 	templatePath := t.GetTemplatePath(userId)
 	if templatePath == "" {
 		t.logger.Error("[TemplateService] 步骤 1/5 失败: 未找到模板文件")
+		t.emitStep(sessionId, "解压模板", "failed", "", "未找到模板文件")
 		t.failTask(sessionId, "未找到模板文件")
 		return
 	}
+
 	t.logger.Info("[TemplateService] 步骤 1/5: 解压模板文件: " + templatePath)
+	t.emitStep(sessionId, "解压模板", "running", "正在解压模板文件...", "")
 
 	if err := t.extractTemplate(templatePath, workspacePath); err != nil {
 		t.logger.Error("[TemplateService] 步骤 1/5 失败: " + err.Error())
+		t.emitStep(sessionId, "解压模板", "failed", "", err.Error())
 		t.failTask(sessionId, fmt.Sprintf("解压模板失败: %v", err))
 		return
 	}
 	t.logger.Info("[TemplateService] 步骤 1/5 完成: 模板解压成功")
+	t.emitStep(sessionId, "解压模板", "completed", "模板解压成功", "")
 
 	// 2. 检测包管理器并安装依赖
 	packageManager := t.detectPackageManager(workspacePath)
@@ -394,40 +490,54 @@ func (t *TemplateService) runInitTask(sessionId, userId, workspacePath string) {
 	}
 
 	t.logger.Info("[TemplateService] 步骤 2/5: 安装依赖 (" + packageManager + ")")
+	t.emitStep(sessionId, "安装依赖", "running", fmt.Sprintf("正在使用 %s 安装依赖...", packageManager), "")
+
 	if err := t.installDependencies(workspacePath, packageManager); err != nil {
 		t.logger.Error("[TemplateService] 步骤 2/5 失败: " + err.Error())
+		t.emitStep(sessionId, "安装依赖", "failed", "", err.Error())
 		t.cleanWorkspace(workspacePath)
 		t.failTask(sessionId, fmt.Sprintf("安装依赖失败: %v", err))
 		return
 	}
 	t.logger.Info("[TemplateService] 步骤 2/5 完成: 依赖安装成功")
+	t.emitStep(sessionId, "安装依赖", "completed", "依赖安装成功", "")
 
 	// 3. 初始化 git 仓库
 	t.logger.Info("[TemplateService] 步骤 3/5: 初始化 git 仓库")
+	t.emitStep(sessionId, "初始化 Git", "running", "正在初始化 git 仓库...", "")
 
 	if err := t.initGitRepo(workspacePath); err != nil {
 		t.logger.Warn("[TemplateService] 步骤 3/5 警告: git 初始化失败，但继续执行: " + err.Error())
+		t.emitStep(sessionId, "初始化 Git", "completed", "Git 初始化跳过（非关键步骤）", "")
 	} else {
 		t.logger.Info("[TemplateService] 步骤 3/5 完成: git 仓库初始化成功")
+		t.emitStep(sessionId, "初始化 Git", "completed", "Git 仓库初始化成功", "")
 	}
 
 	// 4. 构建项目
 	t.logger.Info("[TemplateService] 步骤 4/5: 构建项目")
+	t.emitStep(sessionId, "构建项目", "running", "正在构建项目...", "")
+
 	if err := t.buildProject(workspacePath, packageManager); err != nil {
 		t.logger.Warn("[TemplateService] 步骤 4/5 警告: 构建失败，但继续执行: " + err.Error())
+		t.emitStep(sessionId, "构建项目", "completed", "构建跳过（非关键步骤）", "")
 	} else {
 		t.logger.Info("[TemplateService] 步骤 4/5 完成: 项目构建成功")
+		t.emitStep(sessionId, "构建项目", "completed", "项目构建成功", "")
 	}
 
 	// 5. 创建 .inited 文件
 	t.logger.Info("[TemplateService] 步骤 5/5: 创建初始化标记文件")
+	t.emitStep(sessionId, "完成初始化", "running", "正在创建初始化标记...", "")
 
 	if err := t.createInitedFile(workspacePath); err != nil {
 		t.logger.Error("[TemplateService] 步骤 5/5 失败: " + err.Error())
+		t.emitStep(sessionId, "完成初始化", "failed", "", err.Error())
 		t.failTask(sessionId, fmt.Sprintf("创建初始化标记失败: %v", err))
 		return
 	}
 	t.logger.Info("[TemplateService] 步骤 5/5 完成: 初始化标记创建成功")
+	t.emitStep(sessionId, "完成初始化", "completed", "工作空间初始化完成", "")
 
 	// 任务完成
 	t.completeTask(sessionId)
