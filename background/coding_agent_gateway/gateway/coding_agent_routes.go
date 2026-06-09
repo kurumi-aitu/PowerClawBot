@@ -19,7 +19,7 @@ func isTemplateFile(filename string) bool {
 }
 
 // RegisterCodingAgentRoutes 注册 coding agent 相关路由
-func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger, gitSvc service.IGitService, sessionSvc *service.SessionService, templateSvc *service.TemplateService, userSvc *service.UserService) {
+func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger, gitSvc service.IGitService, sessionSvc *service.SessionService, templateSvc *service.TemplateService, userSvc *service.UserService, previewSvc *service.PreviewService) {
 	agentRouter := router.Group("/coding-agent")
 
 	// 辅助函数：从 sessionId 获取工作空间路径
@@ -185,6 +185,64 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
 				"data":    user,
+			})
+		})
+
+		// ==================== 预览（Preview）相关路由 ====================
+
+		// 获取预览地址
+		agentRouter.GET("/preview", func(c *gin.Context) {
+			sessionId := c.Query("sessionId")
+			if sessionId == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "sessionId 参数不能为空",
+				})
+				return
+			}
+
+			// 通过 sessionId 获取工作空间路径
+			workspacePath, err := getWorkspacePath(sessionId)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   err.Error(),
+				})
+				return
+			}
+
+			// 获取或创建预览
+			preview, err := previewSvc.GetOrCreatePreview(sessionId, workspacePath)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "获取预览地址失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data":    preview,
+			})
+		})
+
+		// 删除预览
+		agentRouter.DELETE("/preview", func(c *gin.Context) {
+			sessionId := c.Query("sessionId")
+			if sessionId == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "sessionId 参数不能为空",
+				})
+				return
+			}
+
+			previewSvc.DeletePreview(sessionId)
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"message": "预览已删除",
 			})
 		})
 

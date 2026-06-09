@@ -31,6 +31,8 @@ type Config struct {
 	CorsEnabled bool
 	// 主 gateway 服务地址
 	GatewayBaseURL string
+	// 默认包管理器
+	DefaultPackageManager string
 	// Git 平台类型（github、gitee、cnb）
 	GitType GitType
 	// Git 仓库基础地址（如 https://github.com/{owner}）
@@ -39,7 +41,7 @@ type Config struct {
 	GitUserName string
 	// Git 邮箱
 	GitEmail string
-	// Git 密码/token（GitHub Personal Access Token）
+	// Git 密码/token
 	GitPassword string
 }
 
@@ -91,15 +93,16 @@ func LoadEnvFile() {
 // Load 从环境变量加载配置
 func Load() *Config {
 	cfg := &Config{
-		Port:           getEnvInt("CODING_AGENT_PORT", 3001),
-		Host:           getEnvStr("CODING_AGENT_HOST", "0.0.0.0"),
-		CorsEnabled:    getEnvBool("CODING_AGENT_CORS_ENABLED", true),
-		GatewayBaseURL: getEnvStr("GATEWAY_BASE_URL", "http://localhost:3000/api"),
-		GitType:        GitType(getEnvStr("GIT_TYPE", "github")),
-		GitBaseURL:     getEnvStr("GIT_BASE_URL", ""),
-		GitUserName:    getEnvStr("GIT_USER_NAME", ""),
-		GitEmail:       getEnvStr("GIT_EMAIL", ""),
-		GitPassword:    getEnvStr("GIT_PASSWORD", ""),
+		Port:                  getEnvInt("CODING_AGENT_PORT", 3001),
+		Host:                  getEnvStr("CODING_AGENT_HOST", "0.0.0.0"),
+		CorsEnabled:           getEnvBool("CODING_AGENT_CORS_ENABLED", true),
+		GatewayBaseURL:        getEnvStr("GATEWAY_BASE_URL", "http://localhost:3000/api"),
+		DefaultPackageManager: getEnvStr("DEFAULT_PACKAGE_MANAGER", "bun"),
+		GitType:               GitType(getEnvStr("GIT_TYPE", "github")),
+		GitBaseURL:            getEnvStr("GIT_BASE_URL", ""),
+		GitUserName:           getEnvStr("GIT_USER_NAME", ""),
+		GitEmail:              getEnvStr("GIT_EMAIL", ""),
+		GitPassword:           getEnvStr("GIT_PASSWORD", ""),
 	}
 
 	globalConfig = cfg

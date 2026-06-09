@@ -292,3 +292,40 @@ export async function getUserInfo(userId: string): Promise<UserInfo> {
   }
   throw new Error(res.error || '获取用户信息失败')
 }
+
+// ==================== 预览管理 ====================
+
+// 预览信息类型
+export interface PreviewInfo {
+  previewId: string
+  urlPath: string
+  workspacePath: string
+  distPath: string
+}
+
+/**
+ * 获取预览地址
+ * @param sessionId 会话 ID
+ */
+export async function getPreviewUrl(sessionId: string): Promise<PreviewInfo> {
+  const res: ApiResponse<PreviewInfo> = await api.get('/coding-agent/preview', {
+    params: { sessionId }
+  })
+  if (res.success && res.data) {
+    return res.data
+  }
+  throw new Error(res.error || '获取预览地址失败')
+}
+
+/**
+ * 删除预览
+ * @param sessionId 会话 ID
+ */
+export async function deletePreview(sessionId: string): Promise<void> {
+  const res: ApiResponse = await api.delete('/coding-agent/preview', {
+    params: { sessionId }
+  })
+  if (!res.success) {
+    throw new Error(res.error || '删除预览失败')
+  }
+}

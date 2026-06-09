@@ -8,7 +8,7 @@ import {
 import { useChatStore, useUserStore } from '@xyxandwxx/agent-chat'
 import {
   getSnapshots, createSnapshot, deleteSnapshot,
-  getHistory, commitAndPush,
+  getHistory, commitAndPush, getPreviewUrl,
   type Snapshot, type CommitHistory
 } from '../api/codingAgent'
 import { useWorkspaceStore } from '../stores/workspace'
@@ -45,8 +45,9 @@ const snapshots = ref<Snapshot[]>([])
 // 提交历史列表（来自后端）
 const commitHistory = ref<CommitHistory[]>([])
 
-// 预览 URL
-const previewUrl = import.meta.env.VITE_PREVIEW_URL || ''
+// 预览 URL（从后端动态获取）
+const previewUrl = ref('')
+const isLoadingPreview = ref(false)
 
 // 用户是否绑定了智能体
 const hasAgent = computed(() => !!userStore.user?.agent)
@@ -64,6 +65,26 @@ watch([isWorkspaceInited, isCheckingInit], ([inited, checking]) => {
 const handleInitialized = () => {
   workspaceStore.setWorkspaceInited()
   ElMessage.success('工作空间初始化完成！')
+  // 获取预览地址
+  loadPreviewUrl()
+}
+
+// 加载预览地址
+const loadPreviewUrl = async () => {
+  if (!chatStore.sessionId) return
+
+  isLoadingPreview.value = true
+  try {
+    const preview = await getPreviewUrl(chatStore.sessionId)
+    // 使用相对路径，与 API 服务同域
+    previewUrl.value = window.location.origin + preview.urlPath
+    console.log('[WorkspacePanel] 预览地址:', previewUrl.value)
+  } catch (error) {
+    console.warn('[WorkspacePanel] 获取预览地址失败:', error)
+    // 静默失败，不影响正常使用
+  } finally {
+    isLoadingPreview.value = false
+  }
 }
 
 // 是否已就绪（已连接、sessionId 已获取、用户已绑定智能体、工作空间已初始化）
@@ -80,6 +101,13 @@ watch(hasAgent, (bound) => {
     ElMessage.error('当前用户未绑定智能体，请联系管理员配置')
   }
 }, { immediate: true })
+
+// 监听工作空间初始化状态，自动加载预览地址
+watch(isWorkspaceInited, (inited) => {
+  if (inited && chatStore.sessionId) {
+    loadPreviewUrl()
+  }
+})
 
 // 格式化时间
 const formatTime = (isoStr: string) => {

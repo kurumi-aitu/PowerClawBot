@@ -26,6 +26,9 @@ var templateService *service.TemplateService
 // userService 全局用户服务实例
 var userService *service.UserService
 
+// previewService 全局预览服务实例
+var previewService *service.PreviewService
+
 // registerServices 注册所有服务
 // 注册顺序有依赖关系：IPowerClawConfig 必须在 ILogger 之前注册，
 // 因为 logger 的初始化需要从配置中获取 rootDir。
@@ -78,4 +81,8 @@ func registerServices() {
 	// 创建模板服务
 	templateService = service.NewTemplateService(log, baseDir, userService)
 	log.Info("[CodingAgentGateway] 模板服务已初始化，用户目录: " + templateService.GetUsersDir())
+
+	// 创建预览服务（与 API 服务同域）
+	previewService = service.NewPreviewService(log)
+	log.Info("[CodingAgentGateway] 预览服务已初始化")
 }

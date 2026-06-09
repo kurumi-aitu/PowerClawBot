@@ -73,7 +73,7 @@ func (s *GatewayServer) RegisterRoutes() {
 	logger := serverids.GetLogger()
 
 	apiRouter := s.engine.Group("/api")
-	gateway.RegisterCodingAgentRoutes(apiRouter, logger, gitService, sessionService, templateService, userService)
+	gateway.RegisterCodingAgentRoutes(apiRouter, logger, gitService, sessionService, templateService, userService, previewService)
 
 	// 健康检查端点
 	apiRouter.GET("/health", func(c *gin.Context) {
