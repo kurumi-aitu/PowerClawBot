@@ -116,7 +116,7 @@
     </div>
 
     <!-- 输入框容器：文本区域 + 底部图标行 -->
-    <div class="input-container">
+    <div class="input-container" :style="containerStyle">
       <textarea
         ref="textareaRef"
         v-model="inputMessage"
@@ -210,6 +210,12 @@ interface Props {
   currentAgentName?: string;
   /** 各智能体的 token 数量映射 */
   agentTokens?: Record<string, number>;
+  /** 水平对齐方式：Left（左对齐）、Center（居中）、Right（右对齐）、Full（填充） */
+  horizontalAlignment?: 'Left' | 'Center' | 'Right' | 'Full';
+  /** 边距，格式 '左 右'，如 '10px 10px'，分别表示距离左边和右边的距离 */
+  margin?: string;
+  /** 输入框宽度，如 '600px'、'80%' */
+  inputWidth?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -219,7 +225,10 @@ const props = withDefaults(defineProps<Props>(), {
   placeholder: '',
   showTokensBar: false,
   currentAgentName: '',
-  agentTokens: () => ({})
+  agentTokens: () => ({}),
+  horizontalAlignment: 'Full',
+  margin: '',
+  inputWidth: ''
 });
 
 const emit = defineEmits<{
@@ -242,6 +251,55 @@ const tokensBarValue = computed(() => {
 });
 const uploadRef = ref();
 const textareaRef = ref<HTMLTextAreaElement>();
+
+/**
+ * 解析 margin 属性，返回 [左边距, 右边距]
+ * 格式：'左 右'，如 '10px 20px'；只写一个值时左右相同
+ */
+const marginParts = computed(() => {
+  if (!props.margin) return ['', ''];
+  const parts = props.margin.trim().split(/\s+/);
+  return [parts[0] || '', parts[1] || parts[0] || ''];
+});
+
+/**
+ * 输入框容器的布局样式，根据 horizontalAlignment / margin / inputWidth 计算
+ * 仅作用于带边框的 .input-container 区域
+ */
+const containerStyle = computed(() => {
+  const [marginLeft, marginRight] = marginParts.value;
+  const width = props.inputWidth;
+
+  switch (props.horizontalAlignment) {
+    case 'Left':
+      // 左对齐：锚定左边距离，设置输入框宽度
+      return {
+        alignSelf: 'flex-start',
+        ...(marginLeft ? { marginLeft } : {}),
+        ...(width ? { width } : {}),
+      };
+    case 'Center':
+      // 居中：仅根据 inputWidth 锚定输入框宽度，不考虑 margin
+      return {
+        alignSelf: 'center',
+        ...(width ? { width } : {}),
+      };
+    case 'Right':
+      // 右对齐：锚定右边距离，设置输入框宽度
+      return {
+        alignSelf: 'flex-end',
+        ...(marginRight ? { marginRight } : {}),
+        ...(width ? { width } : {}),
+      };
+    case 'Full':
+    default:
+      // 填充：仅根据 margin 进行布局
+      return {
+        ...(marginLeft ? { marginLeft } : {}),
+        ...(marginRight ? { marginRight } : {}),
+      };
+  }
+});
 
 // 当前用户绑定的智能体
 const boundAgent = computed(() => userStore.user?.agent || null);

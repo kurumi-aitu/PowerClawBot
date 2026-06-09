@@ -28,6 +28,12 @@ interface Props {
   showTokensBar?: boolean;
   /** 用户是否使用默认头像（true 时显示通用图标，false 时显示用户名前2字符） */
   isUserDefaultAvatar?: boolean;
+  /** 水平对齐方式：Left（左对齐）、Center（居中）、Right（右对齐）、Full（填充） */
+  inputAreaHorizontalAlignment?: 'Left' | 'Center' | 'Right' | 'Full';
+  /** 边距，格式 '左 右'，如 '10px 10px'，分别表示距离左边和右边的距离 */
+  inputAreaMargin?: string;
+  /** 输入框宽度，如 '600px'、'80%' */
+  inputWidth?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -39,7 +45,10 @@ const props = withDefaults(defineProps<Props>(), {
   defaultQuerys: () => [],
   groups: () => [],
   showTokensBar: false,
-  isUserDefaultAvatar: true
+  isUserDefaultAvatar: true,
+  inputAreaHorizontalAlignment: 'Full',
+  inputAreaMargin: '10px',
+  inputWidth: ''
 });
 
 const chatStore = useChatStore();
@@ -174,6 +183,9 @@ defineExpose({
         :show-tokens-bar="showTokensBar"
         :current-agent-name="selectedAgent === 'group-chat' ? (entryAgent || '') : selectedAgent"
         :agent-tokens="chatStore.agentTokens"
+        :horizontal-alignment="inputAreaHorizontalAlignment"
+        :margin="inputAreaMargin"
+        :input-width="inputWidth"
         @send="sendMessage"
         @terminate="terminateConversation"
       />
