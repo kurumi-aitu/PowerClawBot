@@ -414,7 +414,6 @@ watch(isReady, (ready) => {
       <div v-else-if="!isWorkspaceInited && !isCheckingInit" class="workspace__init">
         <TemplateSelector
           :session-id="chatStore.sessionId"
-          :user-id="chatStore.sessionId"
           @initialized="handleInitialized"
         />
       </div>

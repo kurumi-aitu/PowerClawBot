@@ -17,7 +17,6 @@ import TemplateUpload from './TemplateUpload.vue'
 
 const props = defineProps<{
   sessionId: string
-  userId: string
 }>()
 
 const emit = defineEmits<{
@@ -76,7 +75,7 @@ const checkTemplate = async () => {
 
 // 加载初始化状态
 const loadInitStatus = async () => {
-  console.log('[TemplateSelector] loadInitStatus 开始, sessionId:', props.sessionId, 'userId:', props.userId)
+  console.log('[TemplateSelector] loadInitStatus 开始, sessionId:', props.sessionId)
 
   if (!props.sessionId) {
     console.warn('[TemplateSelector] sessionId 为空，跳过加载')
@@ -161,7 +160,7 @@ const handleStartInit = async () => {
 
   isStarting.value = true
   try {
-    await startWorkspaceInit(props.sessionId, props.userId)
+    await startWorkspaceInit(props.sessionId)
     ElMessage.success('初始化任务已启动')
 
     // 立即设置任务状态为运行中，显示动画
@@ -250,7 +249,7 @@ watch(() => props.sessionId, (newVal, oldVal) => {
 })
 
 onMounted(() => {
-  console.log('[TemplateSelector] onMounted, sessionId:', props.sessionId, 'userId:', props.userId)
+  console.log('[TemplateSelector] onMounted, sessionId:', props.sessionId)
   loadInitStatus()
 })
 

@@ -361,9 +361,18 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 		// 启动工作空间初始化任务
 		agentRouter.POST("/workspace/init", func(c *gin.Context) {
+			// 从 token 获取用户 ID
+			userId, err := getUserIdFromToken(c)
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "认证失败: " + err.Error(),
+				})
+				return
+			}
+
 			var req struct {
 				SessionId string `json:"sessionId" binding:"required"`
-				UserId    string `json:"userId" binding:"required"`
 			}
 			if err := c.ShouldBindJSON(&req); err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -384,7 +393,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			}
 
 			// 启动初始化任务
-			if err := templateSvc.StartInitTask(req.SessionId, req.UserId, workspacePath); err != nil {
+			if err := templateSvc.StartInitTask(req.SessionId, userId, workspacePath); err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
 					"error":   err.Error(),

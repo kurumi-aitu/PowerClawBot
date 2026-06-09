@@ -239,14 +239,12 @@ export async function getWorkspaceInitStatus(sessionId: string): Promise<Workspa
 }
 
 /**
- * 启动工作空间初始化任务
+ * 启动工作空间初始化任务（通过 token 自动识别用户）
  * @param sessionId 会话 ID
- * @param userId 用户 ID
  */
-export async function startWorkspaceInit(sessionId: string, userId: string): Promise<{ taskId: string }> {
+export async function startWorkspaceInit(sessionId: string): Promise<{ taskId: string }> {
   const res: ApiResponse<{ taskId: string }> = await api.post('/coding-agent/workspace/init', {
-    sessionId,
-    userId
+    sessionId
   })
   if (res.success && res.data) {
     return res.data
