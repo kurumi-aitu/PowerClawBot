@@ -3,8 +3,11 @@ package service
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
+	"power-claw-bot/coding_agent_gateway/config"
 	"power-claw-bot/common/interfaces"
 	"sync"
 	"time"
@@ -44,15 +47,27 @@ type UserData struct {
 	Users map[string]*UserInfo `json:"users"`
 }
 
-// UserService 用户管理服务
-// 管理用户信息的持久化存储
-type UserService struct {
-	logger    interfaces.ILogger
-	usersDir  string // users 目录路径
-	dataFile  string // users.json 文件路径
-	data      *UserData
-	mutex     sync.RWMutex
+// TokenCacheItem token 缓存项
+type TokenCacheItem struct {
+	// 用户信息
+	UserInfo *UserInfo
+	// 过期时间
+	ExpireAt time.Time
 }
+
+// UserService 用户管理服务
+// 管理用户信息的持久化存储和 token 缓存
+type UserService struct {
+	logger     interfaces.ILogger
+	usersDir   string // users 目录路径
+	dataFile   string // users.json 文件路径
+	data       *UserData
+	mutex      sync.RWMutex
+	tokenCache sync.Map // token -> *TokenCacheItem
+}
+
+// 缓存过期时间
+const tokenCacheExpiration = 30 * time.Minute
 
 // NewUserService 创建用户服务实例
 func NewUserService(logger interfaces.ILogger, baseDir string) *UserService {
@@ -77,31 +92,139 @@ func NewUserService(logger interfaces.ILogger, baseDir string) *UserService {
 	return s
 }
 
+// GetUserInfoByToken 通过 token 获取用户信息
+// 先查缓存，缓存未命中则调用 gateway /me 接口
+func (s *UserService) GetUserInfoByToken(token string) (*UserInfo, error) {
+	// 先从缓存查找
+	if cached, ok := s.tokenCache.Load(token); ok {
+		item := cached.(*TokenCacheItem)
+		// 检查是否过期
+		if time.Now().Before(item.ExpireAt) {
+			s.logger.Debug("[UserService] 从缓存获取用户信息")
+			return item.UserInfo, nil
+		}
+		// 过期了，删除缓存
+		s.tokenCache.Delete(token)
+	}
+
+	// 缓存未命中，从 gateway 获取
+	s.logger.Info("[UserService] 缓存未命中，从 gateway 获取用户信息")
+	userInfo, err := s.fetchUserFromGateway(token)
+	if err != nil {
+		return nil, err
+	}
+
+	// 存入缓存
+	s.tokenCache.Store(token, &TokenCacheItem{
+		UserInfo: userInfo,
+		ExpireAt: time.Now().Add(tokenCacheExpiration),
+	})
+
+	// 同时更新本地用户数据
+	s.updateLocalUser(userInfo)
+
+	return userInfo, nil
+}
+
+// fetchUserFromGateway 从主 gateway 获取用户信息
+func (s *UserService) fetchUserFromGateway(token string) (*UserInfo, error) {
+	cfg := config.Get()
+	url := fmt.Sprintf("%s/users/me", cfg.GatewayBaseURL)
+
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("创建请求失败: %w", err)
+	}
+
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("请求 gateway 失败: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("读取响应失败: %w", err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("gateway 返回错误: status=%d", resp.StatusCode)
+	}
+
+	// 解析响应
+	var result struct {
+		Success bool `json:"success"`
+		Data    struct {
+			Id       string `json:"id"`
+			Username string `json:"username"`
+			Role     string `json:"role"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &result); err != nil {
+		return nil, fmt.Errorf("解析响应失败: %w", err)
+	}
+
+	if !result.Success {
+		return nil, fmt.Errorf("gateway 返回失败")
+	}
+
+	return &UserInfo{
+		UserId:   result.Data.Id,
+		Username: result.Data.Username,
+	}, nil
+}
+
+// updateLocalUser 更新本地用户数据
+func (s *UserService) updateLocalUser(info *UserInfo) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	existing, exists := s.data.Users[info.UserId]
+	if exists {
+		// 更新用户名
+		existing.Username = info.Username
+		existing.LastActiveAt = time.Now()
+	} else {
+		// 创建新用户
+		info.LastActiveAt = time.Now()
+		info.CreatedAt = time.Now()
+		info.Sessions = make(map[string]*SessionInfo)
+		s.data.Users[info.UserId] = info
+	}
+
+	// 异步保存
+	go s.save()
+}
+
+// InvalidateTokenCache 使 token 缓存失效
+func (s *UserService) InvalidateTokenCache(token string) {
+	s.tokenCache.Delete(token)
+}
+
 // load 从文件加载用户数据
 func (s *UserService) load() error {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
-	// 检查文件是否存在
 	if _, err := os.Stat(s.dataFile); os.IsNotExist(err) {
-		// 文件不存在，使用空数据
 		s.logger.Info("[UserService] 用户数据文件不存在，将创建新文件")
 		return nil
 	}
 
-	// 读取文件
 	data, err := os.ReadFile(s.dataFile)
 	if err != nil {
 		return fmt.Errorf("读取用户数据文件失败: %w", err)
 	}
 
-	// 解析 JSON
 	var userData UserData
 	if err := json.Unmarshal(data, &userData); err != nil {
 		return fmt.Errorf("解析用户数据失败: %w", err)
 	}
 
-	// 确保 Users map 已初始化
 	if userData.Users == nil {
 		userData.Users = make(map[string]*UserInfo)
 	}
@@ -121,7 +244,6 @@ func (s *UserService) save() error {
 		return fmt.Errorf("序列化用户数据失败: %w", err)
 	}
 
-	// 写入文件
 	if err := os.WriteFile(s.dataFile, data, 0644); err != nil {
 		return fmt.Errorf("写入用户数据文件失败: %w", err)
 	}
@@ -129,8 +251,8 @@ func (s *UserService) save() error {
 	return nil
 }
 
-// GetUserInfo 获取用户信息
-func (s *UserService) GetUserInfo(userId string) *UserInfo {
+// GetUserById 通过用户 ID 获取用户信息
+func (s *UserService) GetUserById(userId string) *UserInfo {
 	s.mutex.RLock()
 	defer s.mutex.RUnlock()
 
@@ -149,9 +271,9 @@ func (s *UserService) GetOrCreateUser(userId string) *UserInfo {
 			UserId:       userId,
 			LastActiveAt: now,
 			CreatedAt:    now,
+			Sessions:     make(map[string]*SessionInfo),
 		}
 		s.data.Users[userId] = user
-		// 异步保存
 		go s.save()
 	}
 
@@ -167,18 +289,19 @@ func (s *UserService) UpdateUserTemplate(userId, templateName string) error {
 		now := time.Now()
 		user = &UserInfo{
 			UserId:       userId,
+			TemplateName: templateName,
 			LastActiveAt: now,
 			CreatedAt:    now,
+			Sessions:     make(map[string]*SessionInfo),
 		}
 		s.data.Users[userId] = user
+	} else {
+		user.TemplateName = templateName
+		user.LastActiveAt = time.Now()
 	}
-
-	user.TemplateName = templateName
-	user.LastActiveAt = time.Now()
 
 	s.mutex.Unlock()
 
-	// 保存到文件
 	return s.save()
 }
 
@@ -193,6 +316,7 @@ func (s *UserService) UpdateUserActive(userId string) {
 			UserId:       userId,
 			LastActiveAt: now,
 			CreatedAt:    now,
+			Sessions:     make(map[string]*SessionInfo),
 		}
 		s.data.Users[userId] = user
 	} else {
@@ -201,7 +325,6 @@ func (s *UserService) UpdateUserActive(userId string) {
 
 	s.mutex.Unlock()
 
-	// 异步保存
 	go s.save()
 }
 

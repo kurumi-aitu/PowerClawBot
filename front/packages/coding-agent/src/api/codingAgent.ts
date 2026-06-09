@@ -24,6 +24,7 @@ export interface InitSessionResponse {
 // 模板信息类型
 export interface TemplateInfo {
   fileName: string
+  remark?: string
   size: number
   uploadedAt: string
 }
@@ -180,14 +181,16 @@ export async function initSession(sessionId: string, token: string): Promise<Ini
 // ==================== 模板管理 ====================
 
 /**
- * 上传模板文件
- * @param userId 用户 ID
+ * 上传模板文件（通过 token 自动识别用户）
  * @param file 模板文件
+ * @param remark 备注
  */
-export async function uploadTemplate(userId: string, file: File): Promise<void> {
+export async function uploadTemplate(file: File, remark?: string): Promise<void> {
   const formData = new FormData()
-  formData.append('userId', userId)
   formData.append('file', file)
+  if (remark) {
+    formData.append('remark', remark)
+  }
 
   const res: ApiResponse = await api.post('/coding-agent/template/upload', formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
@@ -198,26 +201,23 @@ export async function uploadTemplate(userId: string, file: File): Promise<void> 
 }
 
 /**
- * 获取用户模板信息
- * @param userId 用户 ID
+ * 获取用户模板列表（通过 token 自动识别用户）
  */
-export async function getTemplate(userId: string): Promise<TemplateInfo | null> {
-  const res: ApiResponse<TemplateInfo> = await api.get('/coding-agent/template', {
-    params: { userId }
-  })
-  if (res.success) {
-    return res.data || null
+export async function listTemplates(): Promise<TemplateInfo[]> {
+  const res: ApiResponse<TemplateInfo[]> = await api.get('/coding-agent/templates')
+  if (res.success && res.data) {
+    return res.data
   }
-  throw new Error(res.error || '获取模板信息失败')
+  throw new Error(res.error || '获取模板列表失败')
 }
 
 /**
- * 删除用户模板
- * @param userId 用户 ID
+ * 删除用户模板（通过 token 自动识别用户）
+ * @param fileName 模板文件名
  */
-export async function deleteTemplate(userId: string): Promise<void> {
+export async function deleteTemplate(fileName: string): Promise<void> {
   const res: ApiResponse = await api.delete('/coding-agent/template', {
-    params: { userId }
+    params: { fileName }
   })
   if (!res.success) {
     throw new Error(res.error || '删除模板失败')

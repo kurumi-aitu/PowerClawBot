@@ -31,6 +31,25 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		return workspace.WorkspaceDir, nil
 	}
 
+	// 辅助函数：从请求中获取 token 并获取用户信息
+	getUserIdFromToken := func(c *gin.Context) (string, error) {
+		token := c.GetHeader("Authorization")
+		if token == "" {
+			return "", fmt.Errorf("未提供 Authorization 头")
+		}
+		// 去掉 Bearer 前缀
+		if len(token) > 7 && token[:7] == "Bearer " {
+			token = token[7:]
+		}
+
+		// 使用 UserService 获取用户信息（带缓存）
+		userInfo, err := userSvc.GetUserInfoByToken(token)
+		if err != nil {
+			return "", fmt.Errorf("获取用户信息失败: %w", err)
+		}
+		return userInfo.UserId, nil
+	}
+
 	{
 		// ==================== 会话（Session）相关路由 ====================
 
@@ -68,11 +87,12 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 		// 上传模板
 		agentRouter.POST("/template/upload", func(c *gin.Context) {
-			userId := c.PostForm("userId")
-			if userId == "" {
-				c.JSON(http.StatusBadRequest, gin.H{
+			// 从 token 获取用户 ID
+			userId, err := getUserIdFromToken(c)
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
 					"success": false,
-					"error":   "userId 参数不能为空",
+					"error":   "认证失败: " + err.Error(),
 				})
 				return
 			}
@@ -97,8 +117,11 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 
+			// 获取备注
+			remark := c.PostForm("remark")
+
 			// 保存模板
-			if err := templateSvc.SaveTemplate(userId, header.Filename, file); err != nil {
+			if err := templateSvc.SaveTemplate(userId, header.Filename, remark, file); err != nil {
 				logger.Error(fmt.Sprintf("[CodingAgentRoutes] 保存模板失败: %v", err))
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
@@ -113,44 +136,55 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			})
 		})
 
-		// 获取用户模板信息
-		agentRouter.GET("/template", func(c *gin.Context) {
-			userId := c.Query("userId")
-			if userId == "" {
-				c.JSON(http.StatusBadRequest, gin.H{
+		// 获取用户模板列表
+		agentRouter.GET("/templates", func(c *gin.Context) {
+			// 从 token 获取用户 ID
+			userId, err := getUserIdFromToken(c)
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
 					"success": false,
-					"error":   "userId 参数不能为空",
+					"error":   "认证失败: " + err.Error(),
 				})
 				return
 			}
 
-			template, err := templateSvc.GetTemplate(userId)
+			templates, err := templateSvc.ListTemplates(userId)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "获取模板信息失败: " + err.Error(),
+					"error":   "获取模板列表失败: " + err.Error(),
 				})
 				return
 			}
 
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
-				"data":    template, // 可能为 nil（用户未上传模板）
+				"data":    templates,
 			})
 		})
 
 		// 删除用户模板
 		agentRouter.DELETE("/template", func(c *gin.Context) {
-			userId := c.Query("userId")
-			if userId == "" {
-				c.JSON(http.StatusBadRequest, gin.H{
+			// 从 token 获取用户 ID
+			userId, err := getUserIdFromToken(c)
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
 					"success": false,
-					"error":   "userId 参数不能为空",
+					"error":   "认证失败: " + err.Error(),
 				})
 				return
 			}
 
-			if err := templateSvc.DeleteTemplate(userId); err != nil {
+			fileName := c.Query("fileName")
+			if fileName == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "fileName 参数不能为空",
+				})
+				return
+			}
+
+			if err := templateSvc.DeleteTemplate(userId, fileName); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
 					"error":   "删除模板失败: " + err.Error(),

@@ -2,8 +2,9 @@
   "users": {
     "f33d1bf5-165c-4008-9d8d-3d2ff52db0c9": {
       "userId": "f33d1bf5-165c-4008-9d8d-3d2ff52db0c9",
-      "templateName": "project_base.zip",
-      "lastActiveAt": "2026-06-08T21:33:28.9850825+08:00",
+      "username": "coding",
+      "templateName": "temp1.zip",
+      "lastActiveAt": "2026-06-09T14:40:19.2310293+08:00",
       "createdAt": "2026-06-08T21:33:28.9850825+08:00"
     }
   }

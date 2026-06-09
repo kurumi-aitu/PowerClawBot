@@ -80,6 +80,8 @@ type DeleteRepoRequest struct {
 type TemplateInfo struct {
 	// 模板文件名
 	FileName string `json:"fileName"`
+	// 备注
+	Remark string `json:"remark,omitempty"`
 	// 文件大小（字节）
 	Size int64 `json:"size"`
 	// 上传时间

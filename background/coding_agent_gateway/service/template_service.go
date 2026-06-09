@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -45,21 +46,22 @@ func NewTemplateService(logger interfaces.ILogger, baseDir string, userService *
 
 // SaveTemplate 保存用户上传的模板文件
 // userId: 用户 ID
-// fileName: 文件名（保留原始扩展名）
+// fileName: 原始文件名
+// remark: 备注
 // reader: 文件内容读取器
-func (t *TemplateService) SaveTemplate(userId, fileName string, reader io.Reader) error {
+// 保存为 users/<userId>/temp<N>.<ext>
+func (t *TemplateService) SaveTemplate(userId, fileName, remark string, reader io.Reader) error {
 	// 创建用户目录
 	userDir := filepath.Join(t.usersDir, userId)
 	if err := os.MkdirAll(userDir, 0755); err != nil {
 		return fmt.Errorf("创建用户目录失败: %w", err)
 	}
 
-	// 保留原始文件的扩展名
-	savedFileName := "template" + filepath.Ext(fileName)
+	// 获取下一个可用的模板编号
+	ext := filepath.Ext(fileName)
+	nextNum := t.getNextTemplateNum(userDir)
+	savedFileName := fmt.Sprintf("temp%d%s", nextNum, ext)
 	templatePath := filepath.Join(userDir, savedFileName)
-
-	// 如果已存在其他格式的模板，先删除
-	t.cleanOldTemplates(userDir)
 
 	file, err := os.Create(templatePath)
 	if err != nil {
@@ -71,95 +73,215 @@ func (t *TemplateService) SaveTemplate(userId, fileName string, reader io.Reader
 		return fmt.Errorf("保存模板文件失败: %w", err)
 	}
 
-	t.logger.Info(fmt.Sprintf("[TemplateService] 模板已保存: userId=%s, fileName=%s, savedAs=%s", userId, fileName, savedFileName))
+	t.logger.Info(fmt.Sprintf("[TemplateService] 模板已保存: userId=%s, fileName=%s, savedAs=%s, remark=%s", userId, fileName, savedFileName, remark))
+
+	// 保存模板元数据（备注信息）
+	t.saveTemplateMeta(userId, savedFileName, remark)
 
 	// 更新用户信息
 	if t.userService != nil {
-		if err := t.userService.UpdateUserTemplate(userId, fileName); err != nil {
+		if err := t.userService.UpdateUserTemplate(userId, savedFileName); err != nil {
 			t.logger.Error(fmt.Sprintf("[TemplateService] 更新用户模板信息失败: %v", err))
 		}
 	}
 
-	t.logger.Info(fmt.Sprintf("[TemplateService] 模板已保存: userId=%s, fileName=%s", userId, fileName))
 	return nil
 }
 
-// GetTemplate 获取用户模板信息
-func (t *TemplateService) GetTemplate(userId string) (*models.TemplateInfo, error) {
-	userDir := filepath.Join(t.usersDir, userId)
+// TemplateMeta 模板元数据
+type TemplateMeta struct {
+	Remark string `json:"remark,omitempty"`
+}
 
-	// 查找模板文件（支持多种格式）
-	extensions := []string{".zip", ".rar", ".7z", ".tar", ".tar.gz", ".tgz"}
-	for _, ext := range extensions {
-		templatePath := filepath.Join(userDir, "template"+ext)
-		info, err := os.Stat(templatePath)
-		if err == nil {
-			return &models.TemplateInfo{
-				FileName:   "template" + ext,
-				Size:       info.Size(),
-				UploadedAt: info.ModTime(),
-			}, nil
-		}
+// saveTemplateMeta 保存模板元数据
+func (t *TemplateService) saveTemplateMeta(userId, fileName, remark string) {
+	if remark == "" {
+		return
 	}
 
-	return nil, nil
+	metaDir := filepath.Join(t.usersDir, userId, ".meta")
+	os.MkdirAll(metaDir, 0755)
+
+	metaPath := filepath.Join(metaDir, fileName+".json")
+	data := TemplateMeta{Remark: remark}
+	jsonData, _ := json.Marshal(data)
+	os.WriteFile(metaPath, jsonData, 0644)
+}
+
+// loadTemplateMeta 加载模板元数据
+func (t *TemplateService) loadTemplateMeta(userId, fileName string) *TemplateMeta {
+	metaPath := filepath.Join(t.usersDir, userId, ".meta", fileName+".json")
+	data, err := os.ReadFile(metaPath)
+	if err != nil {
+		return nil
+	}
+
+	var meta TemplateMeta
+	if err := json.Unmarshal(data, &meta); err != nil {
+		return nil
+	}
+	return &meta
+}
+
+// ListTemplates 获取用户的模板列表
+func (t *TemplateService) ListTemplates(userId string) ([]models.TemplateInfo, error) {
+	userDir := filepath.Join(t.usersDir, userId)
+
+	// 检查目录是否存在
+	if _, err := os.Stat(userDir); os.IsNotExist(err) {
+		return nil, nil
+	}
+
+	entries, err := os.ReadDir(userDir)
+	if err != nil {
+		return nil, fmt.Errorf("读取用户目录失败: %w", err)
+	}
+
+	var templates []models.TemplateInfo
+	validExts := map[string]bool{".zip": true, ".rar": true, ".7z": true, ".tar": true, ".gz": true, ".tgz": true}
+
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+
+		// 检查是否是 temp 开头的模板文件
+		name := entry.Name()
+		if !strings.HasPrefix(name, "temp") {
+			continue
+		}
+
+		ext := filepath.Ext(name)
+		if !validExts[ext] {
+			continue
+		}
+
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+
+		// 加载模板备注
+		meta := t.loadTemplateMeta(userId, name)
+
+		templateInfo := models.TemplateInfo{
+			FileName:   name,
+			Size:       info.Size(),
+			UploadedAt: info.ModTime(),
+		}
+		if meta != nil {
+			templateInfo.Remark = meta.Remark
+		}
+
+		templates = append(templates, templateInfo)
+	}
+
+	return templates, nil
+}
+
+// GetTemplate 获取用户的第一个模板信息（兼容旧逻辑）
+func (t *TemplateService) GetTemplate(userId string) (*models.TemplateInfo, error) {
+	templates, err := t.ListTemplates(userId)
+	if err != nil {
+		return nil, err
+	}
+	if len(templates) == 0 {
+		return nil, nil
+	}
+	return &templates[0], nil
 }
 
 // HasTemplate 检查用户是否有模板
 func (t *TemplateService) HasTemplate(userId string) bool {
-	userDir := filepath.Join(t.usersDir, userId)
-
-	// 检查是否存在任何格式的模板文件
-	extensions := []string{".zip", ".rar", ".7z", ".tar", ".tar.gz", ".tgz"}
-	for _, ext := range extensions {
-		templatePath := filepath.Join(userDir, "template"+ext)
-		if _, err := os.Stat(templatePath); err == nil {
-			return true
-		}
-	}
-
-	return false
+	templates, _ := t.ListTemplates(userId)
+	return len(templates) > 0
 }
 
-// GetTemplatePath 获取用户模板文件路径
+// GetTemplatePath 获取用户模板文件路径（返回第一个模板）
 func (t *TemplateService) GetTemplatePath(userId string) string {
 	userDir := filepath.Join(t.usersDir, userId)
 
-	// 查找模板文件（支持多种格式）
-	extensions := []string{".zip", ".rar", ".7z", ".tar", ".tar.gz", ".tgz"}
-	for _, ext := range extensions {
-		templatePath := filepath.Join(userDir, "template"+ext)
-		if _, err := os.Stat(templatePath); err == nil {
-			return templatePath
+	entries, err := os.ReadDir(userDir)
+	if err != nil {
+		return ""
+	}
+
+	validExts := map[string]bool{".zip": true, ".rar": true, ".7z": true, ".tar": true, ".gz": true, ".tgz": true}
+
+	for _, entry := range entries {
+		name := entry.Name()
+		if strings.HasPrefix(name, "temp") && validExts[filepath.Ext(name)] {
+			return filepath.Join(userDir, name)
 		}
 	}
 
 	return ""
 }
 
-// DeleteTemplate 删除用户模板
-func (t *TemplateService) DeleteTemplate(userId string) error {
+// DeleteTemplate 删除用户的指定模板
+func (t *TemplateService) DeleteTemplate(userId, fileName string) error {
+	templatePath := filepath.Join(t.usersDir, userId, fileName)
+	if err := os.Remove(templatePath); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("删除模板失败: %w", err)
+	}
+	t.logger.Info(fmt.Sprintf("[TemplateService] 模板已删除: userId=%s, fileName=%s", userId, fileName))
+	return nil
+}
+
+// DeleteAllTemplates 删除用户的所有模板
+func (t *TemplateService) DeleteAllTemplates(userId string) error {
 	userDir := filepath.Join(t.usersDir, userId)
 
-	// 删除所有格式的模板文件
-	extensions := []string{".zip", ".rar", ".7z", ".tar", ".tar.gz", ".tgz"}
-	for _, ext := range extensions {
-		templatePath := filepath.Join(userDir, "template"+ext)
-		if err := os.Remove(templatePath); err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("删除模板失败: %w", err)
+	entries, err := os.ReadDir(userDir)
+	if err != nil {
+		return nil
+	}
+
+	validExts := map[string]bool{".zip": true, ".rar": true, ".7z": true, ".tar": true, ".gz": true, ".tgz": true}
+
+	for _, entry := range entries {
+		name := entry.Name()
+		if strings.HasPrefix(name, "temp") && validExts[filepath.Ext(name)] {
+			os.Remove(filepath.Join(userDir, name))
 		}
 	}
 
 	return nil
 }
 
-// cleanOldTemplates 清理旧格式的模板文件
-func (t *TemplateService) cleanOldTemplates(userDir string) {
-	extensions := []string{".zip", ".rar", ".7z", ".tar", ".tar.gz", ".tgz"}
-	for _, ext := range extensions {
-		templatePath := filepath.Join(userDir, "template"+ext)
-		os.Remove(templatePath) // 忽略错误
+// getNextTemplateNum 获取下一个模板编号
+func (t *TemplateService) getNextTemplateNum(userDir string) int {
+	maxNum := 0
+
+	entries, err := os.ReadDir(userDir)
+	if err != nil {
+		return 1
 	}
+
+	validExts := map[string]bool{".zip": true, ".rar": true, ".7z": true, ".tar": true, ".gz": true, ".tgz": true}
+
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, "temp") {
+			continue
+		}
+
+		ext := filepath.Ext(name)
+		if !validExts[ext] {
+			continue
+		}
+
+		// 解析编号: temp1.zip -> 1
+		numStr := strings.TrimPrefix(name, "temp")
+		numStr = strings.TrimSuffix(numStr, ext)
+		var num int
+		fmt.Sscanf(numStr, "%d", &num)
+		if num > maxNum {
+			maxNum = num
+		}
+	}
+
+	return maxNum + 1
 }
 
 // ==================== 工作空间初始化 ====================
@@ -670,8 +792,8 @@ func (t *TemplateService) GetUserDir(userId string) string {
 	return filepath.Join(t.usersDir, userId)
 }
 
-// ListTemplates 列出所有用户的模板（管理员功能）
-func (t *TemplateService) ListTemplates() ([]models.TemplateInfo, error) {
+// ListAllTemplates 列出所有用户的模板（管理员功能）
+func (t *TemplateService) ListAllTemplates() ([]models.TemplateInfo, error) {
 	var templates []models.TemplateInfo
 
 	entries, err := os.ReadDir(t.usersDir)

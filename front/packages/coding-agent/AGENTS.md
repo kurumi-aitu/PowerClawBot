@@ -2,7 +2,8 @@
 
 ## 模块简介
 
-Coding Agent 是一个基于 Vue 3 的 AI 编程助手前端模块，提供对话式编程体验。
+> Coding Agent 是一个基于 Vue 3 的 AI 编程助手前端模块，提供对话式编程体验。
+> 当前的后端是 `coding_agent_gateway` 模块
 
 ## 技术栈
 

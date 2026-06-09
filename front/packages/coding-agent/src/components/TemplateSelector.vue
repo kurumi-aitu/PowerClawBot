@@ -6,7 +6,7 @@ import {
   getWorkspaceInitStatus,
   startWorkspaceInit,
   getInitTaskStatus,
-  getTemplate,
+  listTemplates,
   deleteTemplate,
   type WorkspaceInitStatus,
   type InitStatus,
@@ -55,19 +55,16 @@ watch([isInitialized, hasRunningTask, () => taskStatus.value?.status], ([inited,
 
 // 检查用户是否有模板
 const checkTemplate = async () => {
-  if (!props.userId) {
-    console.warn('[TemplateSelector] userId 为空，跳过检查模板')
-    return
-  }
-
   try {
-    templateInfo.value = await getTemplate(props.userId)
-    console.log('[TemplateSelector] 模板信息:', templateInfo.value)
+    const templates = await listTemplates()
+    console.log('[TemplateSelector] 模板列表:', templates)
 
     // 如果有模板，隐藏上传区域；如果没有模板，显示上传区域
-    if (templateInfo.value) {
+    if (templates && templates.length > 0) {
+      templateInfo.value = templates[0]
       showUpload.value = false
     } else {
+      templateInfo.value = null
       showUpload.value = true
     }
   } catch (error) {
@@ -139,10 +136,10 @@ const loadInitStatus = async () => {
 
 // 删除模板
 const handleDeleteTemplate = async () => {
-  if (!props.userId) return
+  if (!templateInfo.value) return
 
   try {
-    await deleteTemplate(props.userId)
+    await deleteTemplate(templateInfo.value.fileName)
     templateInfo.value = null
     showUpload.value = true
     ElMessage.success('模板已删除')
@@ -155,16 +152,10 @@ const handleDeleteTemplate = async () => {
 const handleStartInit = async () => {
   console.log('[TemplateSelector] 启动初始化:', {
     sessionId: props.sessionId,
-    userId: props.userId,
-    sessionIdType: typeof props.sessionId,
-    userIdType: typeof props.userId
   })
 
-  if (!props.sessionId || !props.userId) {
-    const missing = []
-    if (!props.sessionId) missing.push('sessionId')
-    if (!props.userId) missing.push('userId')
-    ElMessage.error(`信息不完整，缺少: ${missing.join(', ')}。请确保已登录。`)
+  if (!props.sessionId) {
+    ElMessage.error('会话信息不完整')
     return
   }
 
@@ -349,7 +340,7 @@ onUnmounted(() => {
 
       <!-- 上传模板区域 -->
       <div v-if="showUpload" class="template-selector__upload">
-        <TemplateUpload :user-id="userId" @uploaded="handleTemplateUploaded" />
+        <TemplateUpload @uploaded="handleTemplateUploaded" />
         <el-button v-if="hasTemplate" text @click="showUpload = false" style="margin-top: 8px">
           取消更换
         </el-button>

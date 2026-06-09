@@ -2,29 +2,29 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Upload, Delete, Document } from '@element-plus/icons-vue'
-import { uploadTemplate, getTemplate, deleteTemplate, type TemplateInfo } from '../api/codingAgent'
-
-const props = defineProps<{
-  userId: string
-}>()
+import { uploadTemplate, listTemplates, deleteTemplate, type TemplateInfo } from '../api/codingAgent'
+// getTemplate is used in loadTemplates via listTemplates
 
 const emit = defineEmits<{
   uploaded: []
 }>()
 
-// 模板信息
-const template = ref<TemplateInfo | null>(null)
+// 模板列表
+const templates = ref<TemplateInfo[]>([])
 const isLoading = ref(false)
 const isUploading = ref(false)
 const isDeleting = ref(false)
 
-// 加载模板信息
-const loadTemplate = async () => {
-  if (!props.userId) return
+// 上传对话框
+const showUploadDialog = ref(false)
+const uploadRemark = ref('')
+const pendingFile = ref<File | null>(null)
 
+// 加载模板列表
+const loadTemplates = async () => {
   isLoading.value = true
   try {
-    template.value = await getTemplate(props.userId)
+    templates.value = await listTemplates()
   } catch (error) {
     console.error('[TemplateUpload] 加载模板失败:', error)
   } finally {
@@ -49,15 +49,26 @@ const beforeUpload = (file: File) => {
   return true
 }
 
-// 自定义上传
-const handleUpload = async (options: any) => {
+// 自定义上传（弹出备注对话框）
+const handleUpload = (options: any) => {
   if (!beforeUpload(options.file)) return
+  pendingFile.value = options.file
+  uploadRemark.value = ''
+  showUploadDialog.value = true
+}
 
+// 确认上传
+const confirmUpload = async () => {
+  if (!pendingFile.value) return
+
+  showUploadDialog.value = false
   isUploading.value = true
   try {
-    await uploadTemplate(props.userId, options.file)
+    await uploadTemplate(pendingFile.value, uploadRemark.value)
     ElMessage.success('模板上传成功')
-    await loadTemplate()
+    pendingFile.value = null
+    uploadRemark.value = ''
+    await loadTemplates()
     emit('uploaded')
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '上传失败')
@@ -67,12 +78,12 @@ const handleUpload = async (options: any) => {
 }
 
 // 删除模板
-const handleDelete = async () => {
+const handleDelete = async (fileName: string) => {
   isDeleting.value = true
   try {
-    await deleteTemplate(props.userId)
-    template.value = null
+    await deleteTemplate(fileName)
     ElMessage.success('模板已删除')
+    await loadTemplates()
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '删除失败')
   } finally {
@@ -103,30 +114,39 @@ const formatTime = (isoStr: string) => {
 }
 
 onMounted(() => {
-  loadTemplate()
+  loadTemplates()
 })
 </script>
 
 <template>
   <div class="template-upload">
-    <!-- 已有模板 -->
-    <div v-if="template" class="template-upload__info">
-      <div class="template-upload__file">
-        <el-icon :size="24" color="#409eff"><Document /></el-icon>
-        <div class="template-upload__details">
-          <span class="template-upload__name">{{ template.fileName }}</span>
-          <span class="template-upload__meta">
-            {{ formatSize(template.size) }} · {{ formatTime(template.uploadedAt) }}
-          </span>
+    <!-- 已有模板列表 -->
+    <div v-if="templates.length > 0" class="template-upload__list">
+      <div
+        v-for="item in templates"
+        :key="item.fileName"
+        class="template-upload__info"
+      >
+        <div class="template-upload__file">
+          <el-icon :size="24" color="#409eff"><Document /></el-icon>
+          <div class="template-upload__details">
+            <span class="template-upload__name">
+              {{ item.fileName }}
+              <el-tag v-if="item.remark" size="small" type="info">{{ item.remark }}</el-tag>
+            </span>
+            <span class="template-upload__meta">
+              {{ formatSize(item.size) }} · {{ formatTime(item.uploadedAt) }}
+            </span>
+          </div>
+          <el-button
+            type="danger"
+            text
+            :icon="Delete"
+            :loading="isDeleting"
+            @click="handleDelete(item.fileName)"
+            title="删除模板"
+          />
         </div>
-        <el-button
-          type="danger"
-          text
-          :icon="Delete"
-          :loading="isDeleting"
-          @click="handleDelete"
-          title="删除模板"
-        />
       </div>
     </div>
 
@@ -149,6 +169,31 @@ onMounted(() => {
         <span class="template-upload__hint">支持 .rar 和 .zip 格式</span>
       </div>
     </el-upload>
+
+    <!-- 上传备注对话框 -->
+    <el-dialog
+      v-model="showUploadDialog"
+      title="上传模板"
+      width="400px"
+      :close-on-click-modal="false"
+    >
+      <el-form @submit.prevent="confirmUpload" label-position="top">
+        <el-form-item label="备注（可选）">
+          <el-input
+            v-model="uploadRemark"
+            placeholder="例如：Vue3 + Vite 模板"
+            maxlength="100"
+            show-word-limit
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showUploadDialog = false">取消</el-button>
+        <el-button type="primary" @click="confirmUpload" :loading="isUploading">
+          上传
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
