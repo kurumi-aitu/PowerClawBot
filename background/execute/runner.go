@@ -400,14 +400,7 @@ func (r *Runner) callFunction(stacks *[]messages.IWorkflowStack, agentContext in
 
 // handleAskForUserMessage 处理询问用户的消息
 func (r *Runner) handleAskForUserMessage(ask messages.WorkflowStackMessage, agentContext interfaces.IAgentBuildMessageContext) {
-	askMessageContent := ask.AskMessage + "\n\n"
-	if len(ask.Items) > 0 {
-		for _, item := range ask.Items {
-			askMessageContent += item + "\n\n"
-		}
-	}
-
-	askUserMessage := messages.NewAskUserMessage(askMessageContent, agentContext.GetAgent().Name)
+	askUserMessage := messages.NewAskUserMessage(ask.AskMessage, agentContext.GetAgent().Name, ask.Items)
 	agentContext.AppendMessage(askUserMessage)
 	r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), agentContext.GetAgent(), enums.ChannelMessageTypeAskUserMessage, ask)
 }
