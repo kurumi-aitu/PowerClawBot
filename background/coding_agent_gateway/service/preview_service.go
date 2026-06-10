@@ -1,12 +1,16 @@
 package service
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"power-claw-bot/common/interfaces"
+	"strings"
 	"sync"
 )
 
@@ -103,6 +107,120 @@ func (p *PreviewService) GetPage(previewId string) *PreviewInfo {
 func (p *PreviewService) DeletePreview(sessionId string) {
 	p.previews.Delete(sessionId)
 	p.logger.Info(fmt.Sprintf("[PreviewService] 预览已删除: sessionId=%s", sessionId))
+}
+
+// ServeHTTP 实现 http.Handler 接口，提供 SPA 静态文件服务
+// 当请求的文件不存在且无扩展名时，回退到 index.html（SPA 模式）
+func (p *PreviewService) ServeHTTP(w http.ResponseWriter, r *http.Request, preview *PreviewInfo) {
+	// 检查目录是否存在
+	if _, err := os.Stat(preview.DistPath); os.IsNotExist(err) {
+		http.NotFound(w, r)
+		return
+	}
+
+	// 获取请求路径（去除前缀）
+	requestPath := r.URL.Path
+	// 去除 /pages/:previewId 前缀
+	prefix := fmt.Sprintf("/pages/%s", preview.PreviewId)
+	if strings.HasPrefix(requestPath, prefix) {
+		requestPath = strings.TrimPrefix(requestPath, prefix)
+	}
+	if requestPath == "" || requestPath == "/" {
+		requestPath = "/index.html"
+	}
+
+	// 构建文件路径
+	filePath := filepath.Join(preview.DistPath, filepath.FromSlash(requestPath))
+
+	// 安全检查：防止路径遍历
+	if !filepath.HasPrefix(filepath.Clean(filePath), filepath.Clean(preview.DistPath)) {
+		http.NotFound(w, r)
+		return
+	}
+
+	// 检查文件是否存在
+	if info, err := os.Stat(filePath); err == nil {
+		// 如果是目录，尝试查找 index.html
+		if info.IsDir() {
+			indexPath := filepath.Join(filePath, "index.html")
+			if _, err := os.Stat(indexPath); err == nil {
+				p.serveSPAIndex(w, r, indexPath, preview)
+				return
+			}
+			// 目录下没有 index.html，尝试 SPA fallback
+			spaIndexPath := filepath.Join(preview.DistPath, "index.html")
+			if _, err := os.Stat(spaIndexPath); err == nil {
+				p.serveSPAIndex(w, r, spaIndexPath, preview)
+				return
+			}
+			http.NotFound(w, r)
+			return
+		}
+
+		// 文件存在，直接返回
+		http.ServeFile(w, r, filePath)
+		return
+	}
+
+	// 文件不存在，检查是否需要 SPA fallback
+	ext := filepath.Ext(requestPath)
+	if ext != "" {
+		// 有扩展名的资源文件（.js、.css、.svg 等）不回退，直接返回 404
+		http.NotFound(w, r)
+		return
+	}
+
+	// 无扩展名的路径（如 /about、/user/123）回退到 index.html（SPA 路由）
+	indexPath := filepath.Join(preview.DistPath, "index.html")
+	if _, err := os.Stat(indexPath); err == nil {
+		p.serveSPAIndex(w, r, indexPath, preview)
+		return
+	}
+
+	http.NotFound(w, r)
+}
+
+// serveSPAIndex 返回注入了 <base> 标签和路由前缀脚本的 index.html
+// 解决 SPA 路由在子路径下无法正确匹配的问题
+func (p *PreviewService) serveSPAIndex(w http.ResponseWriter, r *http.Request, indexPath string, preview *PreviewInfo) {
+	// 读取 index.html 内容
+	content, err := os.ReadFile(indexPath)
+	if err != nil {
+		http.Error(w, "读取 index.html 失败", http.StatusInternalServerError)
+		return
+	}
+
+	// 构建 base 标签，指定基础路径为 /pages/:previewId/
+	basePath := fmt.Sprintf("/pages/%s/", preview.PreviewId)
+	baseTag := fmt.Sprintf(`<base href="%s">`, basePath)
+
+	// 注入脚本设置路由前缀，供 React Router 等框架使用
+	scriptTag := fmt.Sprintf(`<script>window.__PREVIEW_BASE_PATH__ = "%s";</script>`, basePath)
+
+	// 注入到 <head> 中
+	htmlStr := string(content)
+	injectContent := baseTag + "\n  " + scriptTag
+	if strings.Contains(htmlStr, "<head>") {
+		htmlStr = strings.Replace(htmlStr, "<head>", "<head>\n  "+injectContent, 1)
+	} else if strings.Contains(htmlStr, "<HEAD>") {
+		htmlStr = strings.Replace(htmlStr, "<HEAD>", "<HEAD>\n  "+injectContent, 1)
+	} else {
+		// 如果没有 <head> 标签，在开头插入
+		htmlStr = injectContent + "\n" + htmlStr
+	}
+
+	// 设置响应头
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+
+	// 写入响应
+	io.Copy(w, bytes.NewReader([]byte(htmlStr)))
+}
+
+// isStaticAsset 检查路径是否是静态资源（有扩展名的文件）
+func isStaticAsset(path string) bool {
+	ext := filepath.Ext(path)
+	return ext != ""
 }
 
 // findDistPath 查找 dist 目录

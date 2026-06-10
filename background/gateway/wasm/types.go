@@ -37,6 +37,19 @@ type Config struct {
 	EnvContent string `json:"envContent,omitempty"`
 }
 
+// BalanceResponse 余额响应
+type BalanceResponse struct {
+	Success bool    `json:"success"`
+	Data    *Balance `json:"data,omitempty"`
+	Error   string  `json:"error,omitempty"`
+}
+
+// Balance 余额数据
+type Balance struct {
+	TenantID string  `json:"tenantId"`
+	Amount   float64 `json:"amount"`
+}
+
 // IWasmRuntime WASM 运行时接口
 type IWasmRuntime interface {
 	// LoadPlugin 加载 WASM 插件
@@ -45,6 +58,19 @@ type IWasmRuntime interface {
 	// GetUserInfo 调用插件获取用户信息
 	GetUserInfo(pluginName string, token string) (*UserInfo, error)
 
+	// GetBalance 获取租户余额
+	GetBalance(pluginName string, tenantID string) (*BalanceResponse, error)
+
+	// ConsumeUsage 提交租户用量消耗
+	ConsumeUsage(pluginName string, tenantID string, amount int64) (*ConsumeResponse, error)
+
 	// Close 关闭运行时，释放资源
 	Close() error
+}
+
+// ConsumeResponse 用量消耗响应
+type ConsumeResponse struct {
+	Success bool   `json:"success"`
+	Message string `json:"message,omitempty"`
+	Error   string `json:"error,omitempty"`
 }

@@ -109,6 +109,41 @@ func (r *WasmRuntime) LoadPlugin(config PluginConfig) error {
 		WithName("host_log").
 		Export("host_log")
 
+	envBuilder.NewFunctionBuilder().
+		WithGoModuleFunction(
+			api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
+				result := hostFuncs.HostHTTPPost(ctx, m, stack)
+				stack[0] = result
+			}),
+			[]api.ValueType{api.ValueTypeI32, api.ValueTypeI32, api.ValueTypeI32, api.ValueTypeI32, api.ValueTypeI32, api.ValueTypeI32},
+			[]api.ValueType{api.ValueTypeI64},
+		).
+		WithName("host_http_post").
+		Export("host_http_post")
+
+	envBuilder.NewFunctionBuilder().
+		WithGoModuleFunction(
+			api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
+				result := hostFuncs.HostSignRSA(ctx, m, stack)
+				stack[0] = result
+			}),
+			[]api.ValueType{api.ValueTypeI32, api.ValueTypeI32, api.ValueTypeI32, api.ValueTypeI32},
+			[]api.ValueType{api.ValueTypeI64},
+		).
+		WithName("host_sign_rsa").
+		Export("host_sign_rsa")
+
+	envBuilder.NewFunctionBuilder().
+		WithGoModuleFunction(
+			api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
+				stack[0] = hostFuncs.HostGetTimestamp(ctx, m, stack)
+			}),
+			nil,
+			[]api.ValueType{api.ValueTypeI64},
+		).
+		WithName("host_get_timestamp").
+		Export("host_get_timestamp")
+
 	// 实例化宿主模块
 	_, err = envBuilder.Instantiate(r.ctx)
 	if err != nil {
@@ -221,6 +256,189 @@ func (r *WasmRuntime) GetUserInfo(pluginName string, token string) (*UserInfo, e
 	}
 
 	return &userInfo, nil
+}
+
+// GetBalance 获取租户余额
+func (r *WasmRuntime) GetBalance(pluginName string, tenantID string) (*BalanceResponse, error) {
+	r.mu.RLock()
+	plugin, exists := r.plugins[pluginName]
+	r.mu.RUnlock()
+
+	if !exists {
+		return nil, fmt.Errorf("插件 %s 未加载", pluginName)
+	}
+
+	// 构建输入 JSON
+	input := map[string]string{
+		"tenantId":   tenantID,
+		"envContent": plugin.config.EnvContent,
+	}
+	inputJSON, err := json.Marshal(input)
+	if err != nil {
+		return nil, fmt.Errorf("序列化输入失败: %w", err)
+	}
+
+	// 获取插件导出的函数
+	allocateFunc := plugin.module.ExportedFunction("allocate")
+	deallocateFunc := plugin.module.ExportedFunction("deallocate")
+	setInputFunc := plugin.module.ExportedFunction("set_input")
+	getBalanceFunc := plugin.module.ExportedFunction("get_balance")
+
+	if allocateFunc == nil || setInputFunc == nil || getBalanceFunc == nil {
+		return nil, fmt.Errorf("插件缺少必要的导出函数")
+	}
+
+	// 分配内存用于存储输入
+	inputLen := uint64(len(inputJSON))
+	results, err := allocateFunc.Call(r.ctx, inputLen)
+	if err != nil {
+		return nil, fmt.Errorf("分配内存失败: %w", err)
+	}
+	inputPtr := uint32(results[0])
+
+	// 将输入数据写入 WASM 内存
+	ok := plugin.module.Memory().Write(inputPtr, inputJSON)
+	if !ok {
+		return nil, fmt.Errorf("写入输入数据失败")
+	}
+
+	// 调用 set_input 设置输入
+	_, err = setInputFunc.Call(r.ctx, uint64(inputPtr), inputLen)
+	if err != nil {
+		return nil, fmt.Errorf("设置输入失败: %w", err)
+	}
+
+	// 调用 get_balance 执行逻辑
+	results, err = getBalanceFunc.Call(r.ctx)
+	if err != nil {
+		return nil, fmt.Errorf("调用 get_balance 失败: %w", err)
+	}
+
+	// 解析返回值
+	packed := results[0]
+	outputPtr := uint32(packed >> 32)
+	outputLen := uint32(packed & 0xFFFFFFFF)
+
+	if outputLen == 0 {
+		return nil, fmt.Errorf("插件返回空结果")
+	}
+
+	// 读取输出数据
+	outputBytes, ok := plugin.module.Memory().Read(outputPtr, outputLen)
+	if !ok {
+		return nil, fmt.Errorf("读取输出数据失败")
+	}
+
+	// 检查是否为错误响应
+	var errResp PluginError
+	if err := json.Unmarshal(outputBytes, &errResp); err == nil && !errResp.Success {
+		return nil, fmt.Errorf("插件错误: %s", errResp.Error)
+	}
+
+	// 解析余额响应
+	var balanceResp BalanceResponse
+	if err := json.Unmarshal(outputBytes, &balanceResp); err != nil {
+		return nil, fmt.Errorf("解析余额响应失败: %w", err)
+	}
+
+	// 释放分配的内存
+	if deallocateFunc != nil {
+		deallocateFunc.Call(r.ctx, uint64(inputPtr), inputLen)
+	}
+
+	return &balanceResp, nil
+}
+
+// ConsumeUsage 提交租户用量消耗
+func (r *WasmRuntime) ConsumeUsage(pluginName string, tenantID string, amount int64) (*ConsumeResponse, error) {
+	r.mu.RLock()
+	plugin, exists := r.plugins[pluginName]
+	r.mu.RUnlock()
+
+	if !exists {
+		return nil, fmt.Errorf("插件 %s 未加载", pluginName)
+	}
+
+	// 构建输入 JSON
+	input := map[string]interface{}{
+		"tenantId":   tenantID,
+		"amount":     amount,
+		"envContent": plugin.config.EnvContent,
+	}
+	inputJSON, err := json.Marshal(input)
+	if err != nil {
+		return nil, fmt.Errorf("序列化输入失败: %w", err)
+	}
+
+	// 获取插件导出的函数
+	allocateFunc := plugin.module.ExportedFunction("allocate")
+	deallocateFunc := plugin.module.ExportedFunction("deallocate")
+	setInputFunc := plugin.module.ExportedFunction("set_input")
+	consumeUsageFunc := plugin.module.ExportedFunction("consume_usage")
+
+	if allocateFunc == nil || setInputFunc == nil || consumeUsageFunc == nil {
+		return nil, fmt.Errorf("插件缺少必要的导出函数")
+	}
+
+	// 分配内存用于存储输入
+	inputLen := uint64(len(inputJSON))
+	results, err := allocateFunc.Call(r.ctx, inputLen)
+	if err != nil {
+		return nil, fmt.Errorf("分配内存失败: %w", err)
+	}
+	inputPtr := uint32(results[0])
+
+	// 将输入数据写入 WASM 内存
+	ok := plugin.module.Memory().Write(inputPtr, inputJSON)
+	if !ok {
+		return nil, fmt.Errorf("写入输入数据失败")
+	}
+
+	// 调用 set_input 设置输入
+	_, err = setInputFunc.Call(r.ctx, uint64(inputPtr), inputLen)
+	if err != nil {
+		return nil, fmt.Errorf("设置输入失败: %w", err)
+	}
+
+	// 调用 consume_usage 执行逻辑
+	results, err = consumeUsageFunc.Call(r.ctx)
+	if err != nil {
+		return nil, fmt.Errorf("调用 consume_usage 失败: %w", err)
+	}
+
+	// 解析返回值
+	packed := results[0]
+	outputPtr := uint32(packed >> 32)
+	outputLen := uint32(packed & 0xFFFFFFFF)
+
+	if outputLen == 0 {
+		return nil, fmt.Errorf("插件返回空结果")
+	}
+
+	// 读取输出数据
+	outputBytes, ok := plugin.module.Memory().Read(outputPtr, outputLen)
+	if !ok {
+		return nil, fmt.Errorf("读取输出数据失败")
+	}
+
+	// 检查是否为错误响应
+	var errResp PluginError
+	if err := json.Unmarshal(outputBytes, &errResp); err == nil && !errResp.Success {
+		return nil, fmt.Errorf("插件错误: %s", errResp.Error)
+	}
+
+	// 解析消耗响应
+	var consumeResp ConsumeResponse
+	if err := json.Unmarshal(outputBytes, &consumeResp); err != nil {
+		return nil, fmt.Errorf("解析消耗响应失败: %w", err)
+	}
+
+	// 释放分配的内存
+	if deallocateFunc != nil {
+		deallocateFunc.Call(r.ctx, uint64(inputPtr), inputLen)
+	}
+
+	return &consumeResp, nil
 }
 
 // Close 关闭运行时，释放所有资源

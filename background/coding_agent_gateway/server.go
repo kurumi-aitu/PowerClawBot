@@ -84,11 +84,12 @@ func (s *GatewayServer) setupMiddlewares(logger interfaces.ILogger) {
 }
 
 // setupCustomPages 设置自定义页面路由（预览服务）
+// 使用 PreviewService 的 SPA 静态服务能力
 func (s *GatewayServer) setupCustomPages(logger interfaces.ILogger) {
 	// 统一前缀 /pages/:previewId
+	// 使用 PreviewService.ServeHTTP 处理 SPA 静态文件服务
 	s.engine.GET("/pages/:previewId/*filepath", func(c *gin.Context) {
 		previewId := c.Param("previewId")
-		filepathParam := c.Param("filepath")
 
 		// 从 previewService 获取预览配置
 		preview := previewService.GetPage(previewId)
@@ -97,41 +98,8 @@ func (s *GatewayServer) setupCustomPages(logger interfaces.ILogger) {
 			return
 		}
 
-		// 检查目录是否存在
-		if _, err := os.Stat(preview.DistPath); os.IsNotExist(err) {
-			c.Next()
-			return
-		}
-
-		// 构建文件路径
-		filePath := filepath.Join(preview.DistPath, filepathParam)
-
-		// 安全检查：防止路径遍历
-		if !filepath.HasPrefix(filepath.Clean(filePath), filepath.Clean(preview.DistPath)) {
-			c.Next()
-			return
-		}
-
-		// 检查文件是否存在
-		if _, err := os.Stat(filePath); os.IsNotExist(err) {
-			// 如果请求的是带扩展名的资源文件（.js、.css、.svg 等），直接返回 404
-			// 避免将 index.html 作为模块脚本返回导致 MIME type 错误
-			ext := filepath.Ext(filepathParam)
-			if ext != "" {
-				c.Status(http.StatusNotFound)
-				return
-			}
-			// SPA fallback: 无扩展名的路径返回 index.html
-			indexPath := filepath.Join(preview.DistPath, "index.html")
-			if _, err := os.Stat(indexPath); err == nil {
-				c.File(indexPath)
-				return
-			}
-			c.Next()
-			return
-		}
-
-		c.File(filePath)
+		// 使用 PreviewService 的 SPA 静态服务能力
+		previewService.ServeHTTP(c.Writer, c.Request, preview)
 	})
 
 	// 处理 /pages/:previewId (没有 filepath 的情况)
@@ -151,7 +119,7 @@ func (s *GatewayServer) setupCustomPages(logger interfaces.ILogger) {
 	})
 
 	if logger != nil {
-		logger.Info("[CodingAgentGateway] 自定义页面路由已注册: /pages/:previewId")
+		logger.Info("[CodingAgentGateway] 自定义页面路由已注册: /pages/:previewId (SPA 模式)")
 	}
 }
 
