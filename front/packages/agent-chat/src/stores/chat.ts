@@ -296,7 +296,7 @@ export const useChatStore = defineStore('chat', () => {
             const askUserMessage: HistoryMessage = {
                 id: `${sessionId.value}-${Date.now()}-ask-user`,
                 role: MessageRole.AskUser,
-                content: data.askMessage,
+                content: data.askMessage + '\n\n' + data.items?.join('\n\n') || '',
                 agent: data.agent,
                 timestamp: Date.now()
             };

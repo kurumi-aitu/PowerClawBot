@@ -169,6 +169,10 @@
       :agent-name="tokensBarAgentName"
       :tokens="tokensBarValue"
     />
+    <!-- 无智能体配置时的提示 -->
+    <div v-else-if="showTokensBar" class="ia-no-agent-tip">
+      <span>暂无配置智能体</span>
+    </div>
   </div>
 </template>
 
@@ -241,8 +245,19 @@ const inputMessage = ref('');
 const uploadedFiles = ref<Array<{ name: string; size: number; file: File }>>([]);
 const uploading = ref(false);
 
-/** 能量条显示的智能体名称 */
-const tokensBarAgentName = computed(() => props.currentAgentName || boundAgent.value || '');
+/** 能量条显示的智能体名称（优先：输入框选择 > 当前智能体 > 默认绑定） */
+const tokensBarAgentName = computed(() => {
+  // 优先使用用户在输入框中通过 @ 选择的智能体
+  if (selectedMention.value) {
+    return selectedMention.value.name;
+  }
+  // 其次使用父组件传入的当前智能体
+  if (props.currentAgentName) {
+    return props.currentAgentName;
+  }
+  // 最后使用默认绑定的智能体
+  return boundAgent.value || '';
+});
 
 /** 能量条显示的 token 数量 */
 const tokensBarValue = computed(() => {
@@ -1335,5 +1350,15 @@ defineExpose({
   background: var(--el-color-danger-light-3);
   color: #fff;
   box-shadow: 0 2px 8px rgba(245, 108, 108, 0.4);
+}
+
+/* 无智能体配置提示 */
+.ia-no-agent-tip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--ia-text-muted, #656d76);
 }
 </style>
