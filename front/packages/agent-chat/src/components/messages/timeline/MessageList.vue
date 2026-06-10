@@ -185,7 +185,7 @@
                   </div>
                   <!-- 询问内容 -->
                   <div v-if="step.msg.content" class="msglist-askuser-body">
-                    <div class="msglist-askuser-text">{{ step.msg.content }}</div>
+                    <div class="msglist-askuser-text" v-html="renderMarkdown(step.msg.content || '')"></div>
                   </div>
                 </template>
 
@@ -870,6 +870,51 @@ details.msglist-tool-card[open] .msglist-chevron {
   line-height: 1.6;
   color: var(--ml-text);
   white-space: pre-wrap;
+}
+
+/* AskUser 内容 Markdown 渲染样式 */
+.msglist-askuser-text :deep(p) {
+  margin: 0 0 8px 0;
+}
+
+.msglist-askuser-text :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.msglist-askuser-text :deep(code) {
+  background-color: var(--ml-code-inline-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 0.9em;
+}
+
+.msglist-askuser-text :deep(pre) {
+  background-color: var(--ml-code-bg);
+  padding: 12px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 8px 0;
+  border: 1px solid var(--ml-border);
+}
+
+.msglist-askuser-text :deep(pre code) {
+  background: none;
+  padding: 0;
+}
+
+.msglist-askuser-text :deep(strong) {
+  font-weight: 600;
+}
+
+.msglist-askuser-text :deep(ul),
+.msglist-askuser-text :deep(ol) {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+
+.msglist-askuser-text :deep(li) {
+  margin: 2px 0;
 }
 
 .msglist-tool-generic {
