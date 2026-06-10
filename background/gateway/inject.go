@@ -4,10 +4,12 @@ import (
 	"context"
 	"power-claw-bot/ai"
 	"power-claw-bot/common/interfaces"
+	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/embed"
 	"power-claw-bot/env"
 	"power-claw-bot/execute"
 	"power-claw-bot/gateway/managers"
+	"power-claw-bot/gateway/wasm"
 	"power-claw-bot/impls"
 	"power-claw-bot/logger"
 	"power-claw-bot/memory"
@@ -62,5 +64,12 @@ func registerServices() {
 	ore.RegisterFunc[interfaces.IPageRouterManager](ore.Singleton, func(ctx context.Context) (interfaces.IPageRouterManager, context.Context) {
 		pageRouterManager := managers.NewPageRouterManager()
 		return pageRouterManager, ctx
+	})
+
+	// 注册 WASM 运行时
+	ore.RegisterFunc[wasm.IWasmRuntime](ore.Singleton, func(ctx context.Context) (wasm.IWasmRuntime, context.Context) {
+		log := serverids.GetLogger()
+		wasmRuntime := wasm.NewRuntime(log)
+		return wasmRuntime, ctx
 	})
 }

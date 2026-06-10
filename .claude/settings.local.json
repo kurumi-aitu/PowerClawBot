@@ -152,7 +152,11 @@
       "WebFetch(domain:api.cnb.cool)",
       "WebFetch(domain:cnb.cool)",
       "Bash(echo \"exit: $?\")",
-      "Bash(go doc *)"
+      "Bash(go doc *)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "Bash(go list *)",
+      "Bash(ls -la \"C:/Users/Administrator/go/pkg/mod/github.com/tetratelabs/wazero@v1.12.0/\" 2>&1 | head -30)",
+      "Read(//c/Users/Administrator/go/pkg/mod/github.com/tetratelabs/wazero@v1.12.0/**)"
     ]
   }
 }
