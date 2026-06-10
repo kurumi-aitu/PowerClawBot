@@ -124,6 +124,8 @@ func (r *Runner) Run(stacks *[]messages.IWorkflowStack, session interfaces.IMess
 			AgentName:  agentContext.GetAgent().Name,
 			UserAnswer: session.GetNewMessage(),
 		})
+		// 删除询问用户的当前执行堆栈
+		PopStack(stacks)
 	}
 
 	// 启动或恢复消息池
