@@ -20,6 +20,8 @@ type PluginConfig struct {
 	Path string `json:"path"`
 	// 外部平台 baseUrl（传给插件）
 	BaseURL string `json:"baseUrl"`
+	// .env 文件内容（从插件目录读取）
+	EnvContent string `json:"envContent,omitempty"`
 }
 
 // PluginError 插件错误
@@ -30,8 +32,9 @@ type PluginError struct {
 
 // Config 请求配置（传递给 WASM 插件的输入）
 type Config struct {
-	Token   string `json:"token"`
-	BaseURL string `json:"baseUrl"`
+	Token      string `json:"token"`
+	BaseURL    string `json:"baseUrl"`
+	EnvContent string `json:"envContent,omitempty"`
 }
 
 // IWasmRuntime WASM 运行时接口

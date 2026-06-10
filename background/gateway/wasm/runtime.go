@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/tetratelabs/wazero"
@@ -54,6 +56,12 @@ func (r *WasmRuntime) LoadPlugin(config PluginConfig) error {
 	if _, exists := r.plugins[config.Name]; exists {
 		return fmt.Errorf("插件 %s 已加载", config.Name)
 	}
+
+	// 读取插件目录下的 .env 文件
+	envContent := r.loadEnvFile(config.Path)
+
+	// 将 .env 内存保存到配置中
+	config.EnvContent = envContent
 
 	// 读取 WASM 文件
 	wasmBytes, err := os.ReadFile(config.Path)
@@ -135,8 +143,9 @@ func (r *WasmRuntime) GetUserInfo(pluginName string, token string) (*UserInfo, e
 
 	// 构建输入 JSON
 	input := Config{
-		Token:   token,
-		BaseURL: plugin.config.BaseURL,
+		Token:      token,
+		BaseURL:    plugin.config.BaseURL,
+		EnvContent: plugin.config.EnvContent,
 	}
 	inputJSON, err := json.Marshal(input)
 	if err != nil {
@@ -228,4 +237,21 @@ func (r *WasmRuntime) Close() error {
 
 	// 关闭运行时
 	return r.runtime.Close(r.ctx)
+}
+
+// loadEnvFile 读取插件所在目录下的 .env 文件
+func (r *WasmRuntime) loadEnvFile(pluginPath string) string {
+	// 获取插件所在目录
+	pluginDir := filepath.Dir(pluginPath)
+	envPath := filepath.Join(pluginDir, ".env")
+
+	// 读取 .env 文件
+	data, err := os.ReadFile(envPath)
+	if err != nil {
+		r.logger.Debug(fmt.Sprintf("[WasmRuntime] 未找到 .env 文件: %s", envPath))
+		return ""
+	}
+
+	r.logger.Info(fmt.Sprintf("[WasmRuntime] 已加载 .env 文件: %s", envPath))
+	return strings.TrimSpace(string(data))
 }

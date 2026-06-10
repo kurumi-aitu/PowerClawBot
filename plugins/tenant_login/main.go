@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/binary"
 	"encoding/json"
+	"strings"
 	"unsafe"
 )
 
@@ -26,8 +27,9 @@ var (
 
 // Config 请求配置
 type Config struct {
-	Token   string `json:"token"`
-	BaseURL string `json:"baseUrl"`
+	Token      string `json:"token"`
+	BaseURL    string `json:"baseUrl"`
+	EnvContent string `json:"envContent,omitempty"`
 }
 
 // UserInfo 用户信息响应
@@ -70,6 +72,47 @@ func set_input(ptr uint32, length uint32) {
 	inputBuffer = readMemory(ptr, length)
 }
 
+// parseEnvFile 解析 .env 文件内容，返回键值对映射。
+// 支持的格式：
+//   - KEY=VALUE
+//   - KEY="VALUE"
+//   - # 注释行（忽略）
+//   - 空行（忽略）
+func parseEnvFile(content string) map[string]string {
+	envMap := make(map[string]string)
+	lines := strings.Split(content, "\n")
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+
+		// 跳过空行和注释
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+
+		// 查找等号分隔符
+		idx := strings.Index(line, "=")
+		if idx <= 0 {
+			continue
+		}
+
+		key := strings.TrimSpace(line[:idx])
+		value := strings.TrimSpace(line[idx+1:])
+
+		// 移除引号
+		if len(value) >= 2 {
+			if (value[0] == '"' && value[len(value)-1] == '"') ||
+				(value[0] == '\'' && value[len(value)-1] == '\'') {
+				value = value[1 : len(value)-1]
+			}
+		}
+
+		envMap[key] = value
+	}
+
+	return envMap
+}
+
 // get_user_info 是导出函数，执行获取用户信息的逻辑。
 // 返回值打包为 uint64：高 32 位为输出缓冲区指针，低 32 位为长度。
 //
@@ -83,6 +126,23 @@ func get_user_info() uint64 {
 	var config Config
 	if err := json.Unmarshal(inputBuffer, &config); err != nil {
 		return errorResult("解析配置失败: " + err.Error())
+	}
+
+	// 如果有 .env 内容，解析并补充配置
+	if config.EnvContent != "" {
+		envMap := parseEnvFile(config.EnvContent)
+		logMessage("解析 .env 文件，获取到 " + formatID(int64(len(envMap))) + " 个配置项")
+
+		// 从 .env 中补充 baseUrl（如果配置中未提供）
+		if config.BaseURL == "" {
+			if baseURL, ok := envMap["BASE_URL"]; ok {
+				config.BaseURL = baseURL
+				logMessage("从 .env 读取 BASE_URL: " + baseURL)
+			} else if baseURL, ok := envMap["baseUrl"]; ok {
+				config.BaseURL = baseURL
+				logMessage("从 .env 读取 baseUrl: " + baseURL)
+			}
+		}
 	}
 
 	// 验证参数
