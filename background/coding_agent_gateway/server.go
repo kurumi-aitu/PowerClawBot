@@ -8,7 +8,6 @@ import (
 	"power-claw-bot/coding_agent_gateway/gateway"
 	"power-claw-bot/common/interfaces"
 	serverids "power-claw-bot/common/serverIds"
-	"strings"
 	"time"
 
 	"github.com/gin-contrib/cors"
@@ -42,10 +41,7 @@ func NewGatewayServer() *GatewayServer {
 	// 设置中间件
 	server.setupMiddlewares(logger)
 
-	// 设置自定义页面路由（预览服务）
-	server.setupCustomPages(logger)
-
-	// 设置静态文件服务（前端项目）
+	// 设置静态文件服务
 	server.setupStaticFiles(logger)
 
 	return server
@@ -84,41 +80,12 @@ func (s *GatewayServer) setupMiddlewares(logger interfaces.ILogger) {
 	})
 }
 
-// setupCustomPages 设置自定义页面路由（预览服务）
-// 使用 staticweb 库提供 SPA 静态文件服务，支持多项目隔离路径
-func (s *GatewayServer) setupCustomPages(logger interfaces.ILogger) {
-	// 获取 staticweb 的 handler，它会自动处理最长前缀匹配
-	staticHandler := previewService.GetHandler()
-
-	// 统一处理 /pages/* 所有请求
-	// staticweb 会根据已挂载的前缀自动匹配对应的项目
-	s.engine.NoRoute(func(c *gin.Context) {
-		path := c.Request.URL.Path
-
-		// 检查是否是 /pages/ 开头的请求
-		if strings.HasPrefix(path, "/pages/") {
-			// 处理 /pages/:previewId（没有尾部斜杠的情况）重定向到 /pages/:previewId/
-			// 路径格式: /pages/xxxx （只有 previewId，没有 filepath）
-			trimmed := strings.TrimPrefix(path, "/pages/")
-			if !strings.Contains(trimmed, "/") && trimmed != "" {
-				c.Redirect(http.StatusMovedPermanently, path+"/")
-				return
-			}
-
-			// 委托给 staticweb handler 处理
-			staticHandler.ServeHTTP(c.Writer, c.Request)
-			return
-		}
-	})
-
-	if logger != nil {
-		logger.Info("[CodingAgentGateway] 自定义页面路由已注册: /pages/* (staticweb SPA 模式)")
-	}
-}
-
-// setupStaticFiles 设置静态文件服务（前端项目）
+// setupStaticFiles 设置静态文件服务
+// 统一由 staticweb 处理：
+//   - 主前端: /main/ -> exe目录/dist
+//   - 预览页面: /pages/<previewId>/ -> 动态挂载
 func (s *GatewayServer) setupStaticFiles(logger interfaces.ILogger) {
-	// 获取当前可执行文件所在目录作为根目录
+	// 获取当前可执行文件所在目录
 	exePath, err := os.Executable()
 	if err != nil {
 		if logger != nil {
@@ -128,56 +95,44 @@ func (s *GatewayServer) setupStaticFiles(logger interfaces.ILogger) {
 	}
 	rootDir := filepath.Dir(exePath)
 
-	// 默认静态文件目录（coding-agent 前端构建产物）
-	publicPath := filepath.Join(rootDir, "coding-agent-dist")
-	if _, err := os.Stat(publicPath); err == nil {
-		s.engine.Static("/assets", filepath.Join(publicPath, "assets"))
-		s.engine.StaticFile("/", filepath.Join(publicPath, "index.html"))
-
-		// 处理根目录下的静态资源文件（favicon.svg、icons.svg 等）
-		s.engine.GET("/:filename", func(c *gin.Context) {
-			filename := c.Param("filename")
-			// 只处理带扩展名的静态资源文件
-			ext := filepath.Ext(filename)
-			if ext == "" {
-				c.Next()
-				return
-			}
-			// 安全检查：只允许特定的静态资源类型
-			allowedExts := map[string]bool{
-				".svg": true, ".ico": true, ".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true,
-			}
-			if !allowedExts[ext] {
-				c.Next()
-				return
-			}
-			filePath := filepath.Join(publicPath, filename)
-			if _, err := os.Stat(filePath); err == nil {
-				c.File(filePath)
-				return
-			}
-			c.Next()
-		})
-
-		s.engine.NoRoute(func(c *gin.Context) {
-			// 如果请求路径包含文件扩展名（如 .js、.css、.svg），返回 404
-			// 避免将 index.html 作为模块脚本返回导致 MIME type 错误
-			ext := filepath.Ext(c.Request.URL.Path)
-			if ext != "" {
-				c.Status(http.StatusNotFound)
-				return
-			}
-			// SPA fallback：无扩展名的路径返回 index.html
-			indexPath := filepath.Join(publicPath, "index.html")
-			if _, err := os.Stat(indexPath); err == nil {
-				c.File(indexPath)
-				return
-			}
-			c.Status(http.StatusNotFound)
-		})
+	// 挂载主前端到 /main/
+	mainDistPath := filepath.Join(rootDir, "dist")
+	if mountErr := previewService.MountMainFrontend(mainDistPath); mountErr != nil {
 		if logger != nil {
-			logger.Info(fmt.Sprintf("[CodingAgentGateway] 默认静态文件服务: %s", publicPath))
+			logger.Error(fmt.Sprintf("[CodingAgentGateway] 挂载主前端失败: %v", err))
 		}
+	} else {
+		if logger != nil {
+			logger.Info(fmt.Sprintf("[CodingAgentGateway] 主前端服务已注册: /main/ -> %s", mainDistPath))
+		}
+	}
+
+	// 获取 staticweb 的统一 handler
+	handler := previewService.GetHandler()
+
+	// 处理 /main/*filepath（主前端）
+	s.engine.GET("/main/*filepath", func(c *gin.Context) {
+		handler.ServeHTTP(c.Writer, c.Request)
+	})
+
+	// 重定向 /main 到 /main/
+	s.engine.GET("/main", func(c *gin.Context) {
+		c.Redirect(http.StatusMovedPermanently, "/main/")
+	})
+
+	// 处理 /pages/:previewId/*filepath（预览页面）
+	s.engine.GET("/pages/:previewId/*filepath", func(c *gin.Context) {
+		handler.ServeHTTP(c.Writer, c.Request)
+	})
+
+	// 重定向 /pages/:previewId 到 /pages/:previewId/
+	s.engine.GET("/pages/:previewId", func(c *gin.Context) {
+		previewId := c.Param("previewId")
+		c.Redirect(http.StatusMovedPermanently, "/pages/"+previewId+"/")
+	})
+
+	if logger != nil {
+		logger.Info("[CodingAgentGateway] 静态文件服务已注册: /main/, /pages/:previewId/ (staticweb 统一处理)")
 	}
 }
 

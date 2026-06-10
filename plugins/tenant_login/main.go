@@ -404,16 +404,13 @@ func get_balance() uint64 {
 
 	logMessage("开始获取租户余额，tenantId: " + req.TenantID)
 
-	// 构建请求 URL
-	url := config.BaseURL + "/tenant/balance"
+	// 构建请求 URL（GET 请求，tenantId 作为查询参数）
+	url := config.BaseURL + "/tenant/balance?tenantId=" + req.TenantID
 
-	// 构建请求体
-	reqBody, _ := json.Marshal(req)
-
-	// 调用宿主 HTTP POST 函数
-	respPtr := host_http_post(
+	// 调用宿主 HTTP GET 函数
+	respPtr := host_http_get(
 		stringToPtr(url), uint32(len(url)),
-		stringToPtr(string(reqBody)), uint32(len(reqBody)),
+		stringToPtr(""), 0,
 		stringToPtr(""), 0,
 	)
 

@@ -51,6 +51,41 @@ func (p *PreviewService) GetHandler() http.Handler {
 	return p.staticService.Handler()
 }
 
+// MountMainFrontend 挂载主前端到 /main/ 路径
+// distPath: 主前端构建产物目录（包含 index.html）
+func (p *PreviewService) MountMainFrontend(distPath string) error {
+	// 检查目录是否存在
+	if _, err := os.Stat(distPath); os.IsNotExist(err) {
+		return fmt.Errorf("主前端目录不存在: %s", distPath)
+	}
+
+	// 检查 index.html 是否存在
+	if _, err := os.Stat(filepath.Join(distPath, "index.html")); os.IsNotExist(err) {
+		return fmt.Errorf("主前端目录下不存在 index.html: %s", distPath)
+	}
+
+	// 创建文件系统提供者
+	provider, err := staticweb.LocalProvider(distPath)
+	if err != nil {
+		return fmt.Errorf("创建主前端文件系统提供者失败: %w", err)
+	}
+
+	// 挂载到 /main/
+	mountConfig := staticweb.MountConfig{
+		URLPrefix:        "/main",
+		Provider:         provider,
+		FallbackStrategy: staticweb.HTMLFallback("index.html"), // SPA 支持
+		CachePolicy:      staticweb.NoCache(),                  // 禁用缓存
+	}
+
+	if err := p.staticService.Mount(mountConfig); err != nil {
+		return fmt.Errorf("挂载主前端失败: %w", err)
+	}
+
+	p.logger.Info(fmt.Sprintf("[PreviewService] 主前端已挂载: /main/ -> %s", distPath))
+	return nil
+}
+
 // GetOrCreatePreview 获取或创建预览
 func (p *PreviewService) GetOrCreatePreview(sessionId, workspacePath string) (*PreviewInfo, error) {
 	// 检查是否已有预览
