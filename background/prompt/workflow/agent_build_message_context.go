@@ -40,6 +40,7 @@ type AgentBuildMessageContext struct {
 	toolsManager interfaces.IToolsManager
 	config       interfaces.IPowerClawConfig
 	agentManager interfaces.IAgentManager
+	hookManager  interfaces.IHookManager
 	messageMutex sync.Mutex
 }
 
@@ -61,6 +62,7 @@ func NewAgentBuildMessageContext() *AgentBuildMessageContext {
 		config:         config,
 		agentManager:   agentManager,
 		MessageVersion: CurrentMessageVersion,
+		hookManager:    serverids.GetHookManager(),
 	}
 }
 
@@ -322,11 +324,13 @@ func (c *AgentBuildMessageContext) CallTool(stacks *[]messages.IWorkflowStack, t
 		Stacks:     stacks,
 	}
 
-	// 通过工具库调用工具
-	result, err := foundTool.ToolLibrary.Call(&callCtx, args)
-	if err != nil {
+	// 执行 before_tool 钩子
+	if err := c.hookManager.BeforeTool(&c.UserSessionContext, &callCtx, &args); err != nil {
 		return "", err
 	}
+
+	// 通过工具库调用工具
+	result, err := foundTool.ToolLibrary.Call(&callCtx, args)
 
 	// 将结果转换为字符串
 	var resultText string
@@ -337,6 +341,13 @@ func (c *AgentBuildMessageContext) CallTool(stacks *[]messages.IWorkflowStack, t
 	} else {
 		data, _ := json.Marshal(result)
 		resultText = string(data)
+	}
+
+	// 执行 after_tool 钩子
+	c.hookManager.AfterTool(&c.UserSessionContext, &callCtx, resultText)
+
+	if err != nil {
+		return "", err
 	}
 
 	// 工具结果持久化判断

@@ -30,6 +30,8 @@ type Runner struct {
 	logger interfaces.ILogger
 	// 上下文
 	context interfaces.IUserWorkflowSessionContext
+	// 钩子管理器
+	hookManager interfaces.IHookManager
 }
 
 // NewRunner 创建执行引擎
@@ -52,6 +54,7 @@ func NewRunner(workflowContext interfaces.IUserWorkflowSessionContext) *Runner {
 		agentMemorySystem:      agentMemorySystem,
 		logger:                 logger,
 		context:                workflowContext,
+		hookManager:            serverids.GetHookManager(),
 	}
 }
 
@@ -74,8 +77,16 @@ func (r *Runner) Run(stacks *[]messages.IWorkflowStack, session interfaces.IMess
 		})
 		r.messageMiddleware.ClearSessionMessages(r.context.GetSessionId())
 		r.state = enums.WorkflowStateFinished
+		// 执行 after_session_message 钩子
+		r.hookManager.AfterSessionMessage(&r.context)
+		// 保存上下文
 		r.workflowContextManager.SaveContext(r.context)
 	}()
+
+	// 执行 before_session_message 钩子
+	if err := r.hookManager.BeforeSessionMessage(&r.context, session.GetNewMessage()); err != nil {
+		return err
+	}
 
 	current := PeekStack(stacks)
 

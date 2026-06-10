@@ -174,3 +174,9 @@ func GetWorkflowPromptContextManager() interfaces.IWorkflowPromptContextManager 
 	v, _ := ore.Get[interfaces.IWorkflowPromptContextManager](ctx)
 	return v
 }
+
+func GetHookManager() interfaces.IHookManager {
+	ctx := context.Background()
+	v, _ := ore.Get[interfaces.IHookManager](ctx)
+	return v
+}

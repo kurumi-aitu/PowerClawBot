@@ -59,6 +59,8 @@ require (
 	golang.org/x/sys v0.44.0 // indirect
 	golang.org/x/text v0.37.0 // indirect
 	google.golang.org/protobuf v1.36.11 // indirect
+	power-claw-bot/impls v0.0.0-00010101000000-000000000000
+	power-claw-bot/logger v0.0.0-00010101000000-000000000000
 )
 
 replace (
