@@ -462,8 +462,13 @@ func (m *WorkflowPromptContextManager) DeleteSession(sessionId string) error {
 		return fmt.Errorf("会话不存在: %s", sessionId)
 	}
 
-	// 从缓存中移除
+	// 从上下文缓存中移除
 	m.contextCache.Delete(sessionId)
+
+	// 清理消息中间件中注册的会话（停止消费线程、清理通道和消息队列）
+	messageMiddleware := serverids.GetMessageOrientedMiddleware()
+	messageMiddleware.ClearSessionMessages(sessionId)
+	messageMiddleware.UnregisterMessageChannel(sessionId)
 
 	// 删除整个会话目录（包括 workspace 子目录）
 	if err := os.RemoveAll(contextDir); err != nil {
