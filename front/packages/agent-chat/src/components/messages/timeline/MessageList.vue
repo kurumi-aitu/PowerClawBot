@@ -171,6 +171,24 @@
                   </div>
                 </template>
 
+                <!-- AskUser：智能体询问用户（卡片样式） -->
+                <template v-else-if="step.type === 'askUser'">
+                  <div class="msglist-tool-card msglist-tool-askuser">
+                    <div class="msglist-tool-card-inner">
+                      <div class="msglist-tool-icon-wrap msglist-tool-icon-amber">
+                        <CircleHelp :size="12" class="text-amber-400" />
+                      </div>
+                      <span class="msglist-tool-label">
+                        智能体询问: <span class="msglist-tool-highlight-amber">{{ step.msg.agent }}</span>
+                      </span>
+                    </div>
+                  </div>
+                  <!-- 询问内容 -->
+                  <div v-if="step.msg.content" class="msglist-askuser-body">
+                    <div class="msglist-askuser-text">{{ step.msg.content }}</div>
+                  </div>
+                </template>
+
                 <!-- 其他内部步骤（ToolResult, Command 等，简略显示） -->
                 <template v-else>
                   <div class="msglist-step-simple">
@@ -227,7 +245,7 @@
 <script setup lang="ts">
 import { computed, toRef, h, defineComponent, type PropType } from 'vue';
 import {
-  BrainCircuit, Check, ChevronRight,
+  BrainCircuit, Check, ChevronRight, CircleHelp,
   Cpu, FileText, Loader2, Wrench, XCircle,
   BookOpen, ArrowRight, AlertCircle, MessageSquare,
   User
@@ -835,6 +853,23 @@ details.msglist-tool-card[open] .msglist-chevron {
 .msglist-tool-skill {
   background-color: rgba(245, 158, 11, 0.05);
   border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+/* AskUser 智能体询问用户 */
+.msglist-tool-askuser {
+  background-color: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.msglist-askuser-body {
+  padding: 4px 0 4px 4px;
+}
+
+.msglist-askuser-text {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ml-text);
+  white-space: pre-wrap;
 }
 
 .msglist-tool-generic {
