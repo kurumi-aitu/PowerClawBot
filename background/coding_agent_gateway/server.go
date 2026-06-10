@@ -8,6 +8,7 @@ import (
 	"power-claw-bot/coding_agent_gateway/gateway"
 	"power-claw-bot/common/interfaces"
 	serverids "power-claw-bot/common/serverIds"
+	"strings"
 	"time"
 
 	"github.com/gin-contrib/cors"
@@ -84,42 +85,34 @@ func (s *GatewayServer) setupMiddlewares(logger interfaces.ILogger) {
 }
 
 // setupCustomPages 设置自定义页面路由（预览服务）
-// 使用 PreviewService 的 SPA 静态服务能力
+// 使用 staticweb 库提供 SPA 静态文件服务，支持多项目隔离路径
 func (s *GatewayServer) setupCustomPages(logger interfaces.ILogger) {
-	// 统一前缀 /pages/:previewId
-	// 使用 PreviewService.ServeHTTP 处理 SPA 静态文件服务
-	s.engine.GET("/pages/:previewId/*filepath", func(c *gin.Context) {
-		previewId := c.Param("previewId")
+	// 获取 staticweb 的 handler，它会自动处理最长前缀匹配
+	staticHandler := previewService.GetHandler()
 
-		// 从 previewService 获取预览配置
-		preview := previewService.GetPage(previewId)
-		if preview == nil {
-			c.Next()
+	// 统一处理 /pages/* 所有请求
+	// staticweb 会根据已挂载的前缀自动匹配对应的项目
+	s.engine.NoRoute(func(c *gin.Context) {
+		path := c.Request.URL.Path
+
+		// 检查是否是 /pages/ 开头的请求
+		if strings.HasPrefix(path, "/pages/") {
+			// 处理 /pages/:previewId（没有尾部斜杠的情况）重定向到 /pages/:previewId/
+			// 路径格式: /pages/xxxx （只有 previewId，没有 filepath）
+			trimmed := strings.TrimPrefix(path, "/pages/")
+			if !strings.Contains(trimmed, "/") && trimmed != "" {
+				c.Redirect(http.StatusMovedPermanently, path+"/")
+				return
+			}
+
+			// 委托给 staticweb handler 处理
+			staticHandler.ServeHTTP(c.Writer, c.Request)
 			return
 		}
-
-		// 使用 PreviewService 的 SPA 静态服务能力
-		previewService.ServeHTTP(c.Writer, c.Request, preview)
-	})
-
-	// 处理 /pages/:previewId (没有 filepath 的情况)
-	// 重定向到 /pages/:previewId/，确保 HTML 中的相对路径能正确解析
-	s.engine.GET("/pages/:previewId", func(c *gin.Context) {
-		previewId := c.Param("previewId")
-
-		// 从 previewService 获取预览配置
-		preview := previewService.GetPage(previewId)
-		if preview == nil {
-			c.Next()
-			return
-		}
-
-		// 重定向到带尾部斜杠的路径，使 HTML 中的相对路径（如 ./assets/xxx.js）正确解析
-		c.Redirect(http.StatusMovedPermanently, "/pages/"+previewId+"/")
 	})
 
 	if logger != nil {
-		logger.Info("[CodingAgentGateway] 自定义页面路由已注册: /pages/:previewId (SPA 模式)")
+		logger.Info("[CodingAgentGateway] 自定义页面路由已注册: /pages/* (staticweb SPA 模式)")
 	}
 }
 

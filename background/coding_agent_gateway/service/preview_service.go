@@ -1,17 +1,16 @@
 package service
 
 import (
-	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"power-claw-bot/common/interfaces"
-	"strings"
 	"sync"
+
+	"github.com/bitechdev/ResolveSpec/pkg/server/staticweb"
 )
 
 // PreviewInfo 预览信息
@@ -29,15 +28,27 @@ type PreviewInfo struct {
 // PreviewService 预览服务
 // 管理静态文件服务和预览地址
 type PreviewService struct {
-	logger   interfaces.ILogger
-	previews sync.Map // sessionId -> *PreviewInfo
+	logger        interfaces.ILogger
+	previews      sync.Map // sessionId -> *PreviewInfo
+	staticService staticweb.StaticFileService
+	mountPrefixes sync.Map // previewId -> urlPrefix (用于跟踪已挂载的前缀)
 }
 
 // NewPreviewService 创建预览服务实例
 func NewPreviewService(logger interfaces.ILogger) *PreviewService {
+	// 创建 staticweb 服务，配置 SPA 支持
+	config := staticweb.DefaultServiceConfig()
+	service := staticweb.NewService(config)
+
 	return &PreviewService{
-		logger: logger,
+		logger:        logger,
+		staticService: service,
 	}
+}
+
+// GetHandler 获取静态文件服务的 HTTP Handler
+func (p *PreviewService) GetHandler() http.Handler {
+	return p.staticService.Handler()
 }
 
 // GetOrCreatePreview 获取或创建预览
@@ -50,7 +61,7 @@ func (p *PreviewService) GetOrCreatePreview(sessionId, workspacePath string) (*P
 			return preview, nil
 		}
 		// dist 目录不存在，删除旧预览
-		p.previews.Delete(sessionId)
+		p.removeMount(sessionId)
 	}
 
 	// 查找 dist 目录
@@ -65,18 +76,40 @@ func (p *PreviewService) GetOrCreatePreview(sessionId, workspacePath string) (*P
 		return nil, fmt.Errorf("生成预览 ID 失败: %w", err)
 	}
 
+	// 构建 URL 前缀
+	urlPrefix := fmt.Sprintf("/pages/%s", previewId)
+
+	// 创建文件系统提供者
+	provider, err := staticweb.LocalProvider(distPath)
+	if err != nil {
+		return nil, fmt.Errorf("创建文件系统提供者失败: %w", err)
+	}
+	p.logger.Debug(fmt.Sprintf("挂载 URLPrefix: %s", urlPrefix))
+	// 挂载到 staticweb 服务
+	mountConfig := staticweb.MountConfig{
+		URLPrefix:        urlPrefix,
+		Provider:         provider,
+		FallbackStrategy: staticweb.HTMLFallback("index.html"), // SPA 支持
+		CachePolicy:      staticweb.NoCache(),                  // 禁用缓存
+	}
+
+	if err := p.staticService.Mount(mountConfig); err != nil {
+		return nil, fmt.Errorf("挂载静态文件服务失败: %w", err)
+	}
+
 	// 创建预览信息
 	preview := &PreviewInfo{
 		PreviewId:     previewId,
-		URLPath:       fmt.Sprintf("/pages/%s", previewId),
+		URLPath:       urlPrefix,
 		WorkspacePath: workspacePath,
 		DistPath:      distPath,
 	}
 
 	// 存储预览信息
 	p.previews.Store(sessionId, preview)
+	p.mountPrefixes.Store(previewId, urlPrefix)
 
-	p.logger.Info(fmt.Sprintf("[PreviewService] 预览已创建: sessionId=%s, previewId=%s, dist=%s", sessionId, previewId, distPath))
+	p.logger.Info(fmt.Sprintf("[PreviewService] 预览已创建: sessionId=%s, previewId=%s, dist=%s, prefix=%s", sessionId, previewId, distPath, urlPrefix))
 
 	return preview, nil
 }
@@ -92,7 +125,7 @@ func (p *PreviewService) GetPreview(sessionId string) *PreviewInfo {
 // GetPage 获取页面配置（通过 previewId）- 用于 setupCustomPages
 func (p *PreviewService) GetPage(previewId string) *PreviewInfo {
 	var result *PreviewInfo
-	p.previews.Range(func(key, value interface{}) bool {
+	p.previews.Range(func(key, value any) bool {
 		preview := value.(*PreviewInfo)
 		if preview.PreviewId == previewId {
 			result = preview
@@ -105,122 +138,40 @@ func (p *PreviewService) GetPage(previewId string) *PreviewInfo {
 
 // DeletePreview 删除预览
 func (p *PreviewService) DeletePreview(sessionId string) {
-	p.previews.Delete(sessionId)
+	p.removeMount(sessionId)
 	p.logger.Info(fmt.Sprintf("[PreviewService] 预览已删除: sessionId=%s", sessionId))
 }
 
-// ServeHTTP 实现 http.Handler 接口，提供 SPA 静态文件服务
-// 当请求的文件不存在且无扩展名时，回退到 index.html（SPA 模式）
-func (p *PreviewService) ServeHTTP(w http.ResponseWriter, r *http.Request, preview *PreviewInfo) {
-	// 检查目录是否存在
-	if _, err := os.Stat(preview.DistPath); os.IsNotExist(err) {
-		http.NotFound(w, r)
-		return
-	}
+// removeMount 移除挂载点
+func (p *PreviewService) removeMount(sessionId string) {
+	if info, ok := p.previews.Load(sessionId); ok {
+		preview := info.(*PreviewInfo)
+		urlPrefix := fmt.Sprintf("/pages/%s/", preview.PreviewId)
 
-	// 获取请求路径（去除前缀）
-	requestPath := r.URL.Path
-	// 去除 /pages/:previewId 前缀
-	prefix := fmt.Sprintf("/pages/%s", preview.PreviewId)
-	if strings.HasPrefix(requestPath, prefix) {
-		requestPath = strings.TrimPrefix(requestPath, prefix)
-	}
-	if requestPath == "" || requestPath == "/" {
-		requestPath = "/index.html"
-	}
-
-	// 构建文件路径
-	filePath := filepath.Join(preview.DistPath, filepath.FromSlash(requestPath))
-
-	// 安全检查：防止路径遍历
-	if !filepath.HasPrefix(filepath.Clean(filePath), filepath.Clean(preview.DistPath)) {
-		http.NotFound(w, r)
-		return
-	}
-
-	// 检查文件是否存在
-	if info, err := os.Stat(filePath); err == nil {
-		// 如果是目录，尝试查找 index.html
-		if info.IsDir() {
-			indexPath := filepath.Join(filePath, "index.html")
-			if _, err := os.Stat(indexPath); err == nil {
-				p.serveSPAIndex(w, r, indexPath, preview)
-				return
-			}
-			// 目录下没有 index.html，尝试 SPA fallback
-			spaIndexPath := filepath.Join(preview.DistPath, "index.html")
-			if _, err := os.Stat(spaIndexPath); err == nil {
-				p.serveSPAIndex(w, r, spaIndexPath, preview)
-				return
-			}
-			http.NotFound(w, r)
-			return
+		// 从 staticweb 服务卸载
+		if err := p.staticService.Unmount(urlPrefix); err != nil {
+			p.logger.Error(fmt.Sprintf("[PreviewService] 卸载挂载点失败: %v", err))
 		}
 
-		// 文件存在，直接返回
-		http.ServeFile(w, r, filePath)
-		return
+		// 清理缓存
+		p.previews.Delete(sessionId)
+		p.mountPrefixes.Delete(preview.PreviewId)
 	}
-
-	// 文件不存在，检查是否需要 SPA fallback
-	ext := filepath.Ext(requestPath)
-	if ext != "" {
-		// 有扩展名的资源文件（.js、.css、.svg 等）不回退，直接返回 404
-		http.NotFound(w, r)
-		return
-	}
-
-	// 无扩展名的路径（如 /about、/user/123）回退到 index.html（SPA 路由）
-	indexPath := filepath.Join(preview.DistPath, "index.html")
-	if _, err := os.Stat(indexPath); err == nil {
-		p.serveSPAIndex(w, r, indexPath, preview)
-		return
-	}
-
-	http.NotFound(w, r)
 }
 
-// serveSPAIndex 返回注入了 <base> 标签和路由前缀脚本的 index.html
-// 解决 SPA 路由在子路径下无法正确匹配的问题
-func (p *PreviewService) serveSPAIndex(w http.ResponseWriter, r *http.Request, indexPath string, preview *PreviewInfo) {
-	// 读取 index.html 内容
-	content, err := os.ReadFile(indexPath)
-	if err != nil {
-		http.Error(w, "读取 index.html 失败", http.StatusInternalServerError)
-		return
-	}
-
-	// 构建 base 标签，指定基础路径为 /pages/:previewId/
-	basePath := fmt.Sprintf("/pages/%s/", preview.PreviewId)
-	baseTag := fmt.Sprintf(`<base href="%s">`, basePath)
-
-	// 注入脚本设置路由前缀，供 React Router 等框架使用
-	scriptTag := fmt.Sprintf(`<script>window.__PREVIEW_BASE_PATH__ = "%s";</script>`, basePath)
-
-	// 注入到 <head> 中
-	htmlStr := string(content)
-	injectContent := baseTag + "\n  " + scriptTag
-	if strings.Contains(htmlStr, "<head>") {
-		htmlStr = strings.Replace(htmlStr, "<head>", "<head>\n  "+injectContent, 1)
-	} else if strings.Contains(htmlStr, "<HEAD>") {
-		htmlStr = strings.Replace(htmlStr, "<HEAD>", "<HEAD>\n  "+injectContent, 1)
-	} else {
-		// 如果没有 <head> 标签，在开头插入
-		htmlStr = injectContent + "\n" + htmlStr
-	}
-
-	// 设置响应头
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-cache")
-
-	// 写入响应
-	io.Copy(w, bytes.NewReader([]byte(htmlStr)))
+// ListMounts 列出所有已挂载的前缀（用于调试）
+func (p *PreviewService) ListMounts() []string {
+	return p.staticService.ListMounts()
 }
 
-// isStaticAsset 检查路径是否是静态资源（有扩展名的文件）
-func isStaticAsset(path string) bool {
-	ext := filepath.Ext(path)
-	return ext != ""
+// Reload 重新加载所有文件系统提供者
+func (p *PreviewService) Reload() error {
+	return p.staticService.Reload()
+}
+
+// Close 关闭服务，释放所有资源
+func (p *PreviewService) Close() error {
+	return p.staticService.Close()
 }
 
 // findDistPath 查找 dist 目录
