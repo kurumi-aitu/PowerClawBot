@@ -120,9 +120,11 @@ func (s *GatewayServer) setupStaticFiles(logger interfaces.ILogger) {
 		c.Redirect(http.StatusMovedPermanently, "/main/")
 	})
 
-	// 处理 /pages/:previewId/*filepath（预览页面）
+	// 处理 /pages/:previewId/*filepath（预览页面，带 <base> 标签注入）
 	s.engine.GET("/pages/:previewId/*filepath", func(c *gin.Context) {
-		handler.ServeHTTP(c.Writer, c.Request)
+		previewId := c.Param("previewId")
+		previewHandler := previewService.GetPreviewHandler(previewId)
+		previewHandler.ServeHTTP(c.Writer, c.Request)
 	})
 
 	// 重定向 /pages/:previewId 到 /pages/:previewId/

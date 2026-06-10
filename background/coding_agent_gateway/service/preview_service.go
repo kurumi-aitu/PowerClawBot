@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"power-claw-bot/coding_agent_gateway/utils"
 	"power-claw-bot/common/interfaces"
 	"sync"
 
@@ -49,6 +50,13 @@ func NewPreviewService(logger interfaces.ILogger) *PreviewService {
 // GetHandler 获取静态文件服务的 HTTP Handler
 func (p *PreviewService) GetHandler() http.Handler {
 	return p.staticService.Handler()
+}
+
+// GetPreviewHandler 获取带 <base> 标签注入的预览 Handler
+// 会拦截 HTML 响应，注入 <base href="/pages/<previewId>/"> 标签和路由重写脚本，
+// 使前端 SPA 框架（如 React Router）能正确识别应用基路径
+func (p *PreviewService) GetPreviewHandler(previewId string) http.Handler {
+	return utils.NewPreviewHandler(p.staticService.Handler(), previewId)
 }
 
 // MountMainFrontend 挂载主前端到 /main/ 路径
