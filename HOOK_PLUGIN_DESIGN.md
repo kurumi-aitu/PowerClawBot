@@ -102,22 +102,10 @@ type IExecuteHooker interface {
 #### 2.2.2 Hook 上下文结构
 
 ```go
-// HookUserInfo Hook 上下文中的用户信息
-type HookUserInfo struct {
-    // 用户唯一标识符 (UUID)
-    Id string `json:"id"`
-    // 用户名（唯一）
-    Username string `json:"username"`
-    // 用户角色: "admin" | "user" | "tenant"
-    Role string `json:"role"`
-    // 绑定的入口 Agent 名称（可选）
-    Agent string `json:"agent,omitempty"`
-}
-
 // SessionHookContext 会话级别的 Hook 上下文
 type SessionHookContext struct {
-    // 用户信息（必填）
-    User HookUserInfo
+    // 用户信息（使用已有的 MessageSessionUser 结构体）
+    User interfaces.MessageSessionUser
     // 会话 ID
     SessionId string
     // 智能体名称
@@ -132,8 +120,8 @@ type SessionHookContext struct {
 
 // ToolHookContext 工具调用级别的 Hook 上下文
 type ToolHookContext struct {
-    // 用户信息（必填，从会话上下文继承）
-    User HookUserInfo
+    // 用户信息（使用已有的 MessageSessionUser 结构体，从会话上下文继承）
+    User interfaces.MessageSessionUser
     // 会话 ID
     SessionId string
     // 智能体名称
@@ -781,14 +769,8 @@ func (r *Runner) Run(stacks *[]messages.IWorkflowStack, session interfaces.IMess
     // ===== Hook: OnSessionStart =====
     hooker := serverids.GetExecuteHooker()
     if hooker != nil {
-        sessionUser := session.GetUser()
         hookCtx := &interfaces.SessionHookContext{
-            User: interfaces.HookUserInfo{
-                Id:       sessionUser.Id,
-                Username: sessionUser.Username,
-                Role:     sessionUser.Role,
-                Agent:    sessionUser.Agent,
-            },
+            User:        session.GetUser(),  // 直接使用 MessageSessionUser
             SessionId:   r.context.GetSessionId(),
             AgentName:   agentName,
             UserMessage: session.GetNewMessage(),
@@ -804,14 +786,8 @@ func (r *Runner) Run(stacks *[]messages.IWorkflowStack, session interfaces.IMess
     defer func() {
         // ===== Hook: OnSessionEnd =====
         if hooker != nil {
-            sessionUser := session.GetUser()
             hookCtx := &interfaces.SessionHookContext{
-                User: interfaces.HookUserInfo{
-                    Id:       sessionUser.Id,
-                    Username: sessionUser.Username,
-                    Role:     sessionUser.Role,
-                    Agent:    sessionUser.Agent,
-                },
+                User:      session.GetUser(),  // 直接使用 MessageSessionUser
                 SessionId: r.context.GetSessionId(),
                 AgentName: agentName,
                 Extra:     make(map[string]interface{}),
@@ -834,27 +810,41 @@ func (r *Runner) Run(stacks *[]messages.IWorkflowStack, session interfaces.IMess
 
 ### 6.2 注入到 callFunction
 
-在 `Runner.callFunction()` 方法中集成 Hook 调用：
+在 `Runner` 中保存会话用户信息，并在 `callFunction()` 方法中集成 Hook 调用：
 
 ```go
+// Runner 工作流执行引擎（修改后）
+type Runner struct {
+    // ... 原有字段 ...
+
+    // 新增：保存会话用户信息，用于 Hook 上下文
+    sessionUser interfaces.MessageSessionUser
+}
+
+// Run 运行执行引擎
+func (r *Runner) Run(stacks *[]messages.IWorkflowStack, session interfaces.IMessageSession, agentName string) error {
+    r.state = enums.WorkflowStateRunning
+
+    // 保存用户信息供 Hook 使用
+    r.sessionUser = session.GetUser()
+
+    // ===== Hook: OnSessionStart =====
+    // ... 同上 ...
+
+    // ... 原有逻辑 ...
+}
+
 // buildToolHookContext 构建工具调用 Hook 上下文
 func (r *Runner) buildToolHookContext(
     agentContext interfaces.IAgentBuildMessageContext,
     toolCall messages.CallFunction,
 ) *interfaces.ToolHookContext {
-    // 从会话中获取用户信息
-    sessionUser := r.context.GetSessionUser()
     return &interfaces.ToolHookContext{
-        User: interfaces.HookUserInfo{
-            Id:       sessionUser.Id,
-            Username: sessionUser.Username,
-            Role:     sessionUser.Role,
-            Agent:    sessionUser.Agent,
-        },
-        SessionId: r.context.GetSessionId(),
-        AgentName: agentContext.GetAgent().Name,
-        ToolName:  toolCall.Name,
-        ToolCallId: toolCall.Id,
+        User:        r.sessionUser,  // 使用保存的用户信息
+        SessionId:   r.context.GetSessionId(),
+        AgentName:   agentContext.GetAgent().Name,
+        ToolName:    toolCall.Name,
+        ToolCallId:  toolCall.Id,
     }
 }
 
@@ -1016,8 +1006,9 @@ var config map[string]interface{}
 var auditFile *os.File
 var mu sync.Mutex
 
-// UserInfo 用户信息（与宿主 interfaces.HookUserInfo 对应）
-type UserInfo struct {
+// MessageSessionUser 用户信息（与宿主 interfaces.MessageSessionUser 对应）
+// 仅包含非敏感的用户信息
+type MessageSessionUser struct {
     Id       string `json:"id"`
     Username string `json:"username"`
     Role     string `json:"role"`
@@ -1026,24 +1017,24 @@ type UserInfo struct {
 
 // SessionHookData 会话 Hook 数据（JSON 序列化）
 type SessionHookData struct {
-    User        UserInfo `json:"user"`
-    SessionId   string   `json:"sessionId"`
-    AgentName   string   `json:"agentName"`
-    UserMessage string   `json:"userMessage,omitempty"`
-    Extra       string   `json:"extra,omitempty"`
+    User        MessageSessionUser `json:"user"`
+    SessionId   string             `json:"sessionId"`
+    AgentName   string             `json:"agentName"`
+    UserMessage string             `json:"userMessage,omitempty"`
+    Extra       string             `json:"extra,omitempty"`
 }
 
 // ToolHookData 工具调用 Hook 数据（JSON 序列化）
 type ToolHookData struct {
-    User       UserInfo `json:"user"`
-    SessionId  string   `json:"sessionId"`
-    AgentName  string   `json:"agentName"`
-    ToolName   string   `json:"toolName"`
-    ToolCallId string   `json:"toolCallId"`
-    Args       string   `json:"args,omitempty"`
-    Result     string   `json:"result,omitempty"`
-    Success    bool     `json:"success"`
-    DurationMs int64    `json:"durationMs"`
+    User       MessageSessionUser `json:"user"`
+    SessionId  string             `json:"sessionId"`
+    AgentName  string             `json:"agentName"`
+    ToolName   string             `json:"toolName"`
+    ToolCallId string             `json:"toolCallId"`
+    Args       string             `json:"args,omitempty"`
+    Result     string             `json:"result,omitempty"`
+    Success    bool               `json:"success"`
+    DurationMs int64              `json:"durationMs"`
 }
 
 // HookPlugin 导出符号，必须实现 IHookPlugin 接口
