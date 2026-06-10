@@ -72,7 +72,7 @@ export function useMessageList(options: UseMessageListOptions) {
 
   /** 是否为用户消息（标记新 Turn 开始） */
   const isUserLike = (msg: HistoryMessage): boolean => {
-    return msg.role === MessageRole.User;
+    return msg.role === MessageRole.User || msg.role === MessageRole.UserAnswer;
   };
 
   /** 格式化时间（完整格式） */
