@@ -1,29 +1,28 @@
 /**
- * Hook 插件编译脚本
+ * Hook 模块编译脚本
  *
  * 功能：
- *   1. 扫描 hookers/ 目录下的所有插件子目录
- *   2. 编译 goPlugin 类型的插件为 hook.so
- *   3. 将 hook.so 和 hook.yaml 复制到输出目录
+ *   1. 扫描 hookers/ 目录下的所有模块
+ *   2. 根据模块类型选择编译方式：
+ *      - goPlugin: 编译为 hook.so（需要 Linux/macOS）
+ *      - grpc: 编译为可执行文件
+ *      - 普通库: go build ./...
+ *   3. 某个模块编译失败时跳过，继续编译其他模块
  *
  * 用法：
  *   node scripts/hookers/build.js [options]
  *
  * 选项：
- *   --name=<name>    只编译指定名称的插件（可多次指定）
+ *   --name=<name>    只编译指定名称的模块（可多次指定）
  *   --output=<dir>   输出目录（默认 hooks/）
  *   --clean          编译前清理输出目录中的旧产物
- *   --list           列出所有可用的插件
+ *   --list           列出所有可用的模块
  *   --help, -h       显示帮助信息
  *
  * 示例：
- *   node scripts/hookers/build.js                   # 编译所有插件
- *   node scripts/hookers/build.js --name=token_usage # 编译指定插件
- *   node scripts/hookers/build.js --list             # 列出所有插件
- *
- * 注意：
- *   Go plugin 仅支持 Linux/macOS，不支持 Windows。
- *   Windows 用户请在 WSL 或 Linux 环境下执行此脚本。
+ *   node scripts/hookers/build.js                    # 编译所有模块
+ *   node scripts/hookers/build.js --name=proto       # 编译指定模块
+ *   node scripts/hookers/build.js --list             # 列出所有模块
  */
 
 'use strict';
@@ -107,97 +106,109 @@ function parseArgs() {
 }
 
 function showHelp() {
-  log('Hook 插件编译脚本', colors.bright);
+  log('Hook 模块编译脚本', colors.bright);
   log('');
   log('用法: node scripts/hookers/build.js [options]', colors.cyan);
   log('');
+  log('模块类型:', colors.bright);
+  log('  goPlugin  编译为 hook.so（需 Linux/macOS）', colors.cyan);
+  log('  grpc      编译为可执行文件', colors.cyan);
+  log('  library   go build ./...（库模块）', colors.cyan);
+  log('');
   log('选项:', colors.bright);
-  log('  --name=<name>    只编译指定名称的插件（可多次指定）', colors.cyan);
+  log('  --name=<name>    只编译指定名称的模块（可多次指定）', colors.cyan);
   log('  --output=<dir>   输出目录（默认 hooks/）', colors.cyan);
   log('  --clean          编译前清理输出目录中的旧产物', colors.cyan);
-  log('  --list           列出所有可用的插件', colors.cyan);
+  log('  --list           列出所有可用的模块', colors.cyan);
   log('  --help, -h       显示帮助信息', colors.cyan);
-  log('');
-  log('注意:', colors.bright);
-  log('  Go plugin 仅支持 Linux/macOS，不支持 Windows', colors.yellow);
-  log('  Windows 用户请在 WSL 或 Linux 环境下执行', colors.yellow);
   log('');
   log('示例:', colors.bright);
   log('  node scripts/hookers/build.js', colors.cyan);
-  log('  node scripts/hookers/build.js --name=token_usage', colors.cyan);
+  log('  node scripts/hookers/build.js --name=token_usage_grpc', colors.cyan);
   log('  node scripts/hookers/build.js --list', colors.cyan);
 }
 
-// ---------- 插件发现 ----------
-function discoverPlugins() {
+// ---------- 模块发现 ----------
+function discoverModules() {
   if (!fs.existsSync(hookersSrcDir)) {
     return [];
   }
 
   const entries = fs.readdirSync(hookersSrcDir, { withFileTypes: true });
-  const plugins = [];
+  const modules = [];
 
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
 
-    const pluginDir = path.join(hookersSrcDir, entry.name);
-    const goModPath = path.join(pluginDir, 'go.mod');
-    const mainGoPath = path.join(pluginDir, 'main.go');
-    const hookYamlPath = path.join(pluginDir, 'hook.yaml');
+    const moduleDir = path.join(hookersSrcDir, entry.name);
+    const goModPath = path.join(moduleDir, 'go.mod');
+    const mainGoPath = path.join(moduleDir, 'main.go');
+    const hookYamlPath = path.join(moduleDir, 'hook.yaml');
 
     const hasGoMod = fs.existsSync(goModPath);
     const hasMainGo = fs.existsSync(mainGoPath);
     const hasHookYaml = fs.existsSync(hookYamlPath);
 
-    if (hasGoMod && hasMainGo) {
-      let hookType = 'unknown';
-      if (hasHookYaml) {
-        try {
-          const yamlContent = fs.readFileSync(hookYamlPath, 'utf-8');
-          const match = yamlContent.match(/hookType:\s*(\S+)/);
-          if (match) {
-            hookType = match[1];
-          }
-        } catch {
-          // 忽略解析错误
-        }
-      }
+    if (!hasGoMod) continue;
 
-      plugins.push({
-        name: entry.name,
-        dir: pluginDir,
-        goModPath,
-        mainGoPath,
-        hookYamlPath,
-        hasHookYaml,
-        hookType,
-      });
+    // 读取 hook.yaml 获取模块类型
+    let hookType = 'library';
+    if (hasHookYaml) {
+      try {
+        const yamlContent = fs.readFileSync(hookYamlPath, 'utf-8');
+        const match = yamlContent.match(/hookType:\s*(\S+)/);
+        if (match) {
+          hookType = match[1];
+        }
+      } catch {
+        // 忽略解析错误
+      }
     }
+
+    // 根据是否有 main.go 判断是否为可执行文件
+    const moduleType = hasMainGo ? hookType : 'library';
+
+    modules.push({
+      name: entry.name,
+      dir: moduleDir,
+      goModPath,
+      mainGoPath,
+      hookYamlPath,
+      hasMainGo,
+      hasHookYaml,
+      hookType,
+      moduleType,
+    });
   }
 
-  return plugins;
+  return modules;
 }
 
-// ---------- 插件编译 ----------
-function buildPlugin(plugin, outputDir) {
-  const pluginOutputDir = path.join(outputDir, plugin.name);
-  const soPath = path.join(pluginOutputDir, 'hook.so');
+// ---------- 模块编译 ----------
 
-  if (!fs.existsSync(pluginOutputDir)) {
-    fs.mkdirSync(pluginOutputDir, { recursive: true });
+/**
+ * 编译 goPlugin 类型模块
+ * 输出 hook.so 文件
+ */
+function buildGoPlugin(module, outputDir) {
+  const moduleOutputDir = path.join(outputDir, module.name);
+  const soPath = path.join(moduleOutputDir, 'hook.so');
+
+  if (!fs.existsSync(moduleOutputDir)) {
+    fs.mkdirSync(moduleOutputDir, { recursive: true });
   }
 
-  step(`编译插件: ${plugin.name}`);
+  step(`编译 goPlugin: ${module.name}`);
 
   try {
     execSync('go mod download', {
-      cwd: plugin.dir,
+      cwd: module.dir,
       stdio: 'pipe',
       shell: true,
     });
 
     execSync(`go build -buildmode=plugin -o "${soPath}" .`, {
-      cwd: plugin.dir,
+      cwd: module.dir,
       stdio: 'pipe',
       shell: true,
     });
@@ -206,62 +217,159 @@ function buildPlugin(plugin, outputDir) {
     const sizeMB = (stat.size / 1024 / 1024).toFixed(2);
     ok(`编译成功: hook.so (${sizeMB} MB)`);
   } catch (err) {
-    error(`编译失败: ${err.message}`);
-    if (err.stderr) {
-      log(err.stderr.toString(), colors.red);
-    }
+    error(`编译失败: ${stripAnsi(err.message)}`);
     return false;
   }
 
-  if (plugin.hasHookYaml) {
-    const destYaml = path.join(pluginOutputDir, 'hook.yaml');
-    fs.copyFileSync(plugin.hookYamlPath, destYaml);
+  // 复制 hook.yaml
+  if (module.hasHookYaml) {
+    const destYaml = path.join(moduleOutputDir, 'hook.yaml');
+    fs.copyFileSync(module.hookYamlPath, destYaml);
     ok('已复制 hook.yaml');
-  } else {
-    warn('hook.yaml 不存在，跳过复制');
   }
 
   return true;
 }
 
+/**
+ * 编译 grpc 类型模块
+ * 输出可执行文件
+ */
+function buildGrpc(module, outputDir) {
+  const moduleOutputDir = path.join(outputDir, module.name);
+  const execName = process.platform === 'win32' ? `${module.name}.exe` : module.name;
+  const execPath = path.join(moduleOutputDir, execName);
+
+  if (!fs.existsSync(moduleOutputDir)) {
+    fs.mkdirSync(moduleOutputDir, { recursive: true });
+  }
+
+  step(`编译 gRPC 服务: ${module.name}`);
+
+  try {
+    execSync('go mod download', {
+      cwd: module.dir,
+      stdio: 'pipe',
+      shell: true,
+    });
+
+    execSync(`go build -o "${execPath}" .`, {
+      cwd: module.dir,
+      stdio: 'pipe',
+      shell: true,
+    });
+
+    const stat = fs.statSync(execPath);
+    const sizeMB = (stat.size / 1024 / 1024).toFixed(2);
+    ok(`编译成功: ${execName} (${sizeMB} MB)`);
+  } catch (err) {
+    error(`编译失败: ${stripAnsi(err.message)}`);
+    return false;
+  }
+
+  // 复制 hook.yaml
+  if (module.hasHookYaml) {
+    const destYaml = path.join(moduleOutputDir, 'hook.yaml');
+    fs.copyFileSync(module.hookYamlPath, destYaml);
+    ok('已复制 hook.yaml');
+  }
+
+  return true;
+}
+
+/**
+ * 编译普通库模块
+ * 执行 go build ./...
+ */
+function buildLibrary(module) {
+  step(`编译库模块: ${module.name}`);
+
+  try {
+    execSync('go mod download', {
+      cwd: module.dir,
+      stdio: 'pipe',
+      shell: true,
+    });
+
+    execSync('go build ./...', {
+      cwd: module.dir,
+      stdio: 'pipe',
+      shell: true,
+    });
+
+    ok('编译成功');
+    return true;
+  } catch (err) {
+    error(`编译失败: ${stripAnsi(err.message)}`);
+    return false;
+  }
+}
+
+/**
+ * 根据模块类型选择编译方式
+ */
+function buildModule(module, outputDir) {
+  switch (module.moduleType) {
+    case 'goPlugin':
+      return buildGoPlugin(module, outputDir);
+    case 'grpc':
+      return buildGrpc(module, outputDir);
+    case 'library':
+      return buildLibrary(module);
+    default:
+      warn(`未知模块类型: ${module.moduleType}，尝试作为库编译`);
+      return buildLibrary(module);
+  }
+}
+
+// ---------- 工具函数 ----------
+
+/**
+ * 去除 ANSI 颜色代码
+ */
+function stripAnsi(str) {
+  return str.replace(/\x1b\[[0-9;]*m/g, '');
+}
+
 // ---------- 主流程 ----------
 function main() {
-  section('Hook 插件编译');
+  section('Hook 模块编译');
 
   const opts = parseArgs();
 
-  // 发现插件
-  step('扫描插件目录');
-  const allPlugins = discoverPlugins();
+  // 发现模块
+  step('扫描模块目录');
+  const allModules = discoverModules();
 
-  if (allPlugins.length === 0) {
-    warn('未发现任何插件');
-    log(`插件目录: ${hookersSrcDir}`, colors.cyan);
-    log('请确保插件目录包含 go.mod 和 main.go 文件', colors.yellow);
+  if (allModules.length === 0) {
+    warn('未发现任何模块');
+    log(`模块目录: ${hookersSrcDir}`, colors.cyan);
+    log('请确保模块目录包含 go.mod 文件', colors.yellow);
     process.exit(0);
   }
 
-  ok(`发现 ${allPlugins.length} 个插件`);
+  ok(`发现 ${allModules.length} 个模块`);
 
   // 列出模式
   if (opts.list) {
     log('');
-    log('可用插件:', colors.bright);
-    for (const plugin of allPlugins) {
-      const yamlStatus = plugin.hasHookYaml ? '✓' : '✗';
-      log(`  ${yamlStatus} ${plugin.name} (${plugin.hookType})`, colors.cyan);
+    log('可用模块:', colors.bright);
+    for (const module of allModules) {
+      const yamlStatus = module.hasHookYaml ? '✓' : '✗';
+      const typeLabel = module.moduleType.padEnd(10);
+      log(`  ${yamlStatus} [${typeLabel}] ${module.name}`, colors.cyan);
     }
     process.exit(0);
   }
 
-  // 过滤要编译的插件
-  let pluginsToBuild = allPlugins;
+  // 过滤要编译的模块
+  let modulesToBuild = allModules;
   if (opts.names.length > 0) {
-    pluginsToBuild = allPlugins.filter(p => opts.names.includes(p.name));
-    const notFound = opts.names.filter(n => !allPlugins.find(p => p.name === n));
+    modulesToBuild = allModules.filter(p => opts.names.includes(p.name));
+    const notFound = opts.names.filter(n => !allModules.find(p => p.name === n));
     if (notFound.length > 0) {
-      error(`未找到插件: ${notFound.join(', ')}`);
-      log('使用 --list 查看可用插件', colors.yellow);
+      error(`未找到模块: ${notFound.join(', ')}`);
+      log('使用 --list 查看可用模块', colors.yellow);
       process.exit(1);
     }
   }
@@ -272,34 +380,31 @@ function main() {
     : path.join(rootDir, 'hooks');
 
   log(`输出目录: ${path.relative(rootDir, outputDir) || '.'}`, colors.cyan);
-  log(`待编译: ${pluginsToBuild.map(p => p.name).join(', ')}`, colors.cyan);
+  log(`待编译: ${modulesToBuild.map(p => p.name).join(', ')}`, colors.cyan);
 
   // 清理模式
   if (opts.clean) {
     step('清理旧产物');
-    for (const plugin of pluginsToBuild) {
-      const soPath = path.join(outputDir, plugin.name, 'hook.so');
-      if (fs.existsSync(soPath)) {
-        fs.unlinkSync(soPath);
-        ok(`已删除: ${plugin.name}/hook.so`);
+    for (const module of modulesToBuild) {
+      const moduleOutputDir = path.join(outputDir, module.name);
+      if (fs.existsSync(moduleOutputDir)) {
+        fs.rmSync(moduleOutputDir, { recursive: true, force: true });
+        ok(`已删除: ${module.name}/`);
       }
     }
   }
 
-  // 编译插件
+  // 编译模块
   let successCount = 0;
   let failCount = 0;
+  const failedModules = [];
 
-  for (const plugin of pluginsToBuild) {
-    if (plugin.hookType !== 'goPlugin' && plugin.hookType !== 'unknown') {
-      warn(`跳过 ${plugin.name}: 类型为 ${plugin.hookType}，非 goPlugin`);
-      continue;
-    }
-
-    if (buildPlugin(plugin, outputDir)) {
+  for (const module of modulesToBuild) {
+    if (buildModule(module, outputDir)) {
       successCount++;
     } else {
       failCount++;
+      failedModules.push(module.name);
     }
   }
 
@@ -307,7 +412,8 @@ function main() {
   section('编译完成');
   log(`成功: ${successCount}`, colors.green);
   if (failCount > 0) {
-    log(`失败: ${failCount}`, colors.red);
+    log(`失败: ${failCount} (已跳过)`, colors.yellow);
+    log(`失败模块: ${failedModules.join(', ')}`, colors.yellow);
   }
   log(`输出: ${path.relative(rootDir, outputDir) || '.'}`, colors.cyan);
 }
