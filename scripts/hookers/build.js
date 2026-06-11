@@ -1,24 +1,23 @@
 /**
  * Hook 模块编译脚本
- *
+ * 
  * 功能：
  *   1. 扫描 hookers/ 目录下的所有模块
  *   2. 根据模块类型选择编译方式：
- *      - goPlugin: 编译为 hook.so（需要 Linux/macOS）
  *      - grpc: 编译为可执行文件
  *      - 普通库: go build ./...
  *   3. 某个模块编译失败时跳过，继续编译其他模块
- *
+ * 
  * 用法：
  *   node scripts/hookers/build.js [options]
- *
+ * 
  * 选项：
  *   --name=<name>    只编译指定名称的模块（可多次指定）
- *   --output=<dir>   输出目录（默认 hooks/）
+ *   --output=<dir>   输出目录（默认 publish/hooks/）
  *   --clean          编译前清理输出目录中的旧产物
  *   --list           列出所有可用的模块
  *   --help, -h       显示帮助信息
- *
+ * 
  * 示例：
  *   node scripts/hookers/build.js                    # 编译所有模块
  *   node scripts/hookers/build.js --name=proto       # 编译指定模块
@@ -111,13 +110,12 @@ function showHelp() {
   log('用法: node scripts/hookers/build.js [options]', colors.cyan);
   log('');
   log('模块类型:', colors.bright);
-  log('  goPlugin  编译为 hook.so（需 Linux/macOS）', colors.cyan);
   log('  grpc      编译为可执行文件', colors.cyan);
   log('  library   go build ./...（库模块）', colors.cyan);
   log('');
   log('选项:', colors.bright);
   log('  --name=<name>    只编译指定名称的模块（可多次指定）', colors.cyan);
-  log('  --output=<dir>   输出目录（默认 hooks/）', colors.cyan);
+  log('  --output=<dir>   输出目录（默认 publish/hooks/）', colors.cyan);
   log('  --clean          编译前清理输出目录中的旧产物', colors.cyan);
   log('  --list           列出所有可用的模块', colors.cyan);
   log('  --help, -h       显示帮助信息', colors.cyan);
@@ -129,27 +127,46 @@ function showHelp() {
 }
 
 // ---------- 模块发现 ----------
+
+/**
+ * 递归查找目录下的所有 go.mod 文件
+ * @param {string} dir 要搜索的目录
+ * @param {string[]} results 结果数组
+ * @returns {string[]} go.mod 文件路径数组
+ */
+function findGoModFiles(dir, results = []) {
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  
+  for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name);
+    
+    if (entry.isDirectory()) {
+      // 递归搜索子目录
+      findGoModFiles(fullPath, results);
+    } else if (entry.name === 'go.mod') {
+      results.push(fullPath);
+    }
+  }
+  
+  return results;
+}
+
 function discoverModules() {
   if (!fs.existsSync(hookersSrcDir)) {
     return [];
   }
 
-  const entries = fs.readdirSync(hookersSrcDir, { withFileTypes: true });
+  // 查找所有 go.mod 文件
+  const goModFiles = findGoModFiles(hookersSrcDir);
   const modules = [];
 
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-
-    const moduleDir = path.join(hookersSrcDir, entry.name);
-    const goModPath = path.join(moduleDir, 'go.mod');
-    const mainGoPath = path.join(moduleDir, 'main.go');
+  for (const goModPath of goModFiles) {
+    const moduleDir = path.dirname(goModPath);
     const hookYamlPath = path.join(moduleDir, 'hook.yaml');
+    const mainGoPath = path.join(moduleDir, 'main.go');
 
-    const hasGoMod = fs.existsSync(goModPath);
-    const hasMainGo = fs.existsSync(mainGoPath);
     const hasHookYaml = fs.existsSync(hookYamlPath);
-
-    if (!hasGoMod) continue;
+    const hasMainGo = fs.existsSync(mainGoPath);
 
     // 读取 hook.yaml 获取模块类型
     let hookType = 'library';
@@ -165,14 +182,17 @@ function discoverModules() {
       }
     }
 
-    // 根据是否有 main.go 判断是否为可执行文件
-    const moduleType = hasMainGo ? hookType : 'library';
+    // 确定模块类型：有 main.go 或 hookType 为 grpc 则为可执行文件
+    const isExecutable = hasMainGo || hookType === 'grpc';
+    const moduleType = isExecutable ? hookType : 'library';
+
+    // 使用目录名作为模块名
+    const moduleName = path.basename(moduleDir);
 
     modules.push({
-      name: entry.name,
+      name: moduleName,
       dir: moduleDir,
       goModPath,
-      mainGoPath,
       hookYamlPath,
       hasMainGo,
       hasHookYaml,
@@ -185,51 +205,6 @@ function discoverModules() {
 }
 
 // ---------- 模块编译 ----------
-
-/**
- * 编译 goPlugin 类型模块
- * 输出 hook.so 文件
- */
-function buildGoPlugin(module, outputDir) {
-  const moduleOutputDir = path.join(outputDir, module.name);
-  const soPath = path.join(moduleOutputDir, 'hook.so');
-
-  if (!fs.existsSync(moduleOutputDir)) {
-    fs.mkdirSync(moduleOutputDir, { recursive: true });
-  }
-
-  step(`编译 goPlugin: ${module.name}`);
-
-  try {
-    execSync('go mod download', {
-      cwd: module.dir,
-      stdio: 'pipe',
-      shell: true,
-    });
-
-    execSync(`go build -buildmode=plugin -o "${soPath}" .`, {
-      cwd: module.dir,
-      stdio: 'pipe',
-      shell: true,
-    });
-
-    const stat = fs.statSync(soPath);
-    const sizeMB = (stat.size / 1024 / 1024).toFixed(2);
-    ok(`编译成功: hook.so (${sizeMB} MB)`);
-  } catch (err) {
-    error(`编译失败: ${stripAnsi(err.message)}`);
-    return false;
-  }
-
-  // 复制 hook.yaml
-  if (module.hasHookYaml) {
-    const destYaml = path.join(moduleOutputDir, 'hook.yaml');
-    fs.copyFileSync(module.hookYamlPath, destYaml);
-    ok('已复制 hook.yaml');
-  }
-
-  return true;
-}
 
 /**
  * 编译 grpc 类型模块
@@ -310,8 +285,6 @@ function buildLibrary(module) {
  */
 function buildModule(module, outputDir) {
   switch (module.moduleType) {
-    case 'goPlugin':
-      return buildGoPlugin(module, outputDir);
     case 'grpc':
       return buildGrpc(module, outputDir);
     case 'library':
@@ -377,7 +350,7 @@ function main() {
   // 确定输出目录
   const outputDir = opts.output
     ? path.resolve(rootDir, opts.output)
-    : path.join(rootDir, 'hooks');
+    : path.join(rootDir, 'publish/hooks');
 
   log(`输出目录: ${path.relative(rootDir, outputDir) || '.'}`, colors.cyan);
   log(`待编译: ${modulesToBuild.map(p => p.name).join(', ')}`, colors.cyan);

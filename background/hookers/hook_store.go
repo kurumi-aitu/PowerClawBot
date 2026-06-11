@@ -13,23 +13,27 @@ import (
 )
 
 // HookStore 钩子存储（基于目录的插件加载）
+// 支持 message/tenant 子目录结构
 type HookStore struct {
-	config interfaces.IPowerClawConfig
-	logger interfaces.ILogger
-	hooks  map[string]*HookRegistration // hookName -> hook registration
-	mu     sync.RWMutex
+	config    interfaces.IPowerClawConfig
+	logger    interfaces.ILogger
+	hooks     map[string]*HookRegistration // hookName -> hook registration
+	mu        sync.RWMutex
+	hookType  string // "message" 或 "tenant"
 }
 
 // NewHookStore 创建钩子存储
-func NewHookStore(config interfaces.IPowerClawConfig, logger interfaces.ILogger) *HookStore {
+// hookType: "message" 或 "tenant"，用于指定扫描的子目录
+func NewHookStore(config interfaces.IPowerClawConfig, logger interfaces.ILogger, hookType string) *HookStore {
 	return &HookStore{
-		config: config,
-		logger: logger,
-		hooks:  make(map[string]*HookRegistration),
+		config:   config,
+		logger:   logger,
+		hooks:    make(map[string]*HookRegistration),
+		hookType: hookType,
 	}
 }
 
-// Initialize 初始化存储，从 hooks 目录加载所有钩子
+// Initialize 初始化存储，从 hooks/<hookType> 目录加载所有钩子
 func (s *HookStore) Initialize() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -69,7 +73,7 @@ func (s *HookStore) Initialize() error {
 	}
 
 	if s.logger != nil {
-		s.logger.Info(fmt.Sprintf("[HookStore] 成功加载 %d 个钩子", loadedCount))
+		s.logger.Info(fmt.Sprintf("[HookStore] 成功加载 %d 个 %s 钩子", loadedCount, s.hookType))
 	}
 
 	return nil
@@ -115,11 +119,6 @@ func (s *HookStore) loadHookFromDir(hookName string, hookDir string) (*HookRegis
 
 	// Enable 默认为 true（Go bool 默认值是 false，需要显式处理）
 	// 如果 YAML 中没有明确设置 enable 字段，默认启用
-	// 注意：yaml.Unmarshal 对于未设置的 bool 字段会保持零值 false
-	// 因此这里需要检查是否是未设置的情况
-	// 由于无法区分 "未设置" 和 "设置为 false"，采用约定：只有明确写 enable: false 才禁用
-	// 为简化处理，将 HookConfig.Enable 改为指针类型或使用默认启用策略
-	// 这里采用默认启用策略：如果 enable 字段在 YAML 中不存在，默认为 true
 	if !hookConfig.Enable {
 		// 检查 YAML 中是否明确设置了 enable 字段
 		var rawConfig map[string]interface{}
@@ -212,8 +211,9 @@ func (s *HookStore) FindMatchingHooks(triggerType HookTriggerType, toolName stri
 }
 
 // getHooksDirectory 获取 hooks 目录路径
+// 路径格式: config.rootDir / hooks / <hookType>
 func (s *HookStore) getHooksDirectory() string {
-	return filepath.Join(s.config.GetRootDir(), "hooks")
+	return filepath.Join(s.config.GetRootDir(), "hooks", s.hookType)
 }
 
 // isValidHookType 验证钩子类型是否有效

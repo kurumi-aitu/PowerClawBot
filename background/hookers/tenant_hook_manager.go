@@ -1,100 +1,112 @@
 package hookers
 
 import (
-	"context"
 	"fmt"
-	"time"
+	"sync"
 
 	"power-claw-bot/common/interfaces"
-	hookproto "power-claw-bot/hookers/proto"
-
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
-// TenantHookManager 租户钩子管理器实现
-// 通过 gRPC 调用 tenant_login_grpc 钩子服务进行租户认证
+// TenantHookManager 租户钩子管理器（服务端）
+// 负责加载租户钩子配置、管理租户钩子实例
 type TenantHookManager struct {
-	conn   *grpc.ClientConn
-	client hookproto.TenantHookServiceClient
+	store       *HookStore
+	hookers     map[string]IHooker // hookName -> 钩子实例
+	mu          sync.RWMutex
+	logger      interfaces.ILogger
+	loaded      bool
 }
 
 // NewTenantHookManager 创建租户钩子管理器
-// 从配置中获取 gRPC 端点并建立连接
-func NewTenantHookManager(endpoint string) (*TenantHookManager, error) {
-	if endpoint == "" {
-		return nil, fmt.Errorf("租户钩子 gRPC endpoint 未配置")
-	}
-
-	// 建立 gRPC 连接（使用 JSON 编解码器，与服务端一致）
-	conn, err := grpc.NewClient(
-		endpoint,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithDefaultCallOptions(grpc.ForceCodec(hookproto.JSONCodec{})),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("连接租户钩子 gRPC 服务 %s 失败: %w", endpoint, err)
-	}
-
-	client := hookproto.NewTenantHookServiceClient(conn)
-
+func NewTenantHookManager(config interfaces.IPowerClawConfig, logger interfaces.ILogger) *TenantHookManager {
 	return &TenantHookManager{
-		conn:   conn,
-		client: client,
-	}, nil
+		store:   NewHookStore(config, logger, "tenant"),
+		hookers: make(map[string]IHooker),
+		logger:  logger,
+	}
 }
 
-// Authenticate 通过 token 去租户系统进行认证，返回用户信息
-func (m *TenantHookManager) Authenticate(token string, userInfo interfaces.IUser) (interfaces.IUser, error) {
-	// 构建请求
-	req := &hookproto.AuthenticateRequest{
-		Token: token,
+// Initialize 初始化管理器
+// 1. 通过 HookStore 加载所有租户钩子配置
+// 2. 通过工厂创建 IHooker 实例
+func (m *TenantHookManager) Initialize() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	// 加载钩子配置
+	if err := m.store.Initialize(); err != nil {
+		return fmt.Errorf("加载租户钩子配置失败: %w", err)
 	}
 
-	// 如果有现有用户信息，传递给钩子
-	if userInfo.Id != "" {
-		req.User = &hookproto.User{
-			Id:       userInfo.Id,
-			Username: userInfo.Username,
-			Role:     userInfo.Role,
-			TenantId: userInfo.TenantId,
+	// 获取所有已加载的钩子注册信息
+	allHooks := m.store.GetAllHooks()
+
+	// 通过工厂创建钩子实例
+	for name, reg := range allHooks {
+		hooker, err := CreateHooker(reg)
+		if err != nil {
+			if m.logger != nil {
+				m.logger.Error(fmt.Sprintf("[TenantHookManager] 创建钩子 %s 失败", name), err)
+			}
+			continue
+		}
+		m.hookers[name] = hooker
+		if m.logger != nil {
+			m.logger.Info(fmt.Sprintf("[TenantHookManager] 钩子 %s 已加载 (类型: %s)", name, reg.HookType))
 		}
 	}
 
-	// 使用超时上下文
-	timeoutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	// 调用 gRPC 服务
-	resp, err := m.client.Authenticate(timeoutCtx, req)
-	if err != nil {
-		return interfaces.IUser{}, fmt.Errorf("gRPC 调用失败: %w", err)
-	}
-
-	if !resp.Success {
-		return interfaces.IUser{}, fmt.Errorf("认证失败: %s", resp.Error)
-	}
-
-	if resp.User == nil {
-		return interfaces.IUser{}, fmt.Errorf("认证响应中用户信息为空")
-	}
-
-	// 转换为 IUser
-	user := interfaces.IUser{
-		Id:        resp.User.Id,
-		Username:  resp.User.Username,
-		Role:      resp.User.Role,
-		IsEnabled: resp.User.IsEnabled,
-		TenantId:  resp.User.TenantId,
-	}
-
-	return user, nil
+	m.loaded = true
+	return nil
 }
 
-// Close 关闭 gRPC 连接
-func (m *TenantHookManager) Close() error {
-	if m.conn != nil {
-		return m.conn.Close()
+// GetHookStore 获取钩子存储
+func (m *TenantHookManager) GetHookStore() *HookStore {
+	return m.store
+}
+
+// GetHooker 根据钩子名称获取钩子实例
+func (m *TenantHookManager) GetHooker(name string) (IHooker, bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	hooker, ok := m.hookers[name]
+	return hooker, ok
+}
+
+// GetAllHookers 获取所有已加载的钩子实例
+func (m *TenantHookManager) GetAllHookers() map[string]IHooker {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	result := make(map[string]IHooker, len(m.hookers))
+	for k, v := range m.hookers {
+		result[k] = v
 	}
-	return nil
+	return result
+}
+
+// IsLoaded 是否已加载
+func (m *TenantHookManager) IsLoaded() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.loaded
+}
+
+// Authenticate 通过 token 去租户系统进行认证，返回用户信息
+// 遍历所有已加载的租户钩子，调用第一个支持认证的钩子
+func (m *TenantHookManager) Authenticate(token string, userInfo interfaces.IUser) (interfaces.IUser, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	// 查找支持认证的钩子
+	for _, hooker := range m.hookers {
+		// 尝试调用认证方法
+		// 注意：IHooker 接口没有 Authenticate 方法，需要类型断言
+		if authenticator, ok := hooker.(interface {
+			Authenticate(token string, userInfo interfaces.IUser) (interfaces.IUser, error)
+		}); ok {
+			return authenticator.Authenticate(token, userInfo)
+		}
+	}
+
+	return interfaces.IUser{}, fmt.Errorf("没有可用的租户认证钩子")
 }

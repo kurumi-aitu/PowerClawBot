@@ -62,8 +62,10 @@ type IPowerClawConfig interface {
 	GetCorsEnabled() bool
 	SetCorsEnabled(enabled bool)
 
-	GetTenantHookEndpoint() string
-	SetTenantHookEndpoint(endpoint string)
+	// GetHookServerPort 获取钩子服务器监听端口
+	GetHookServerPort() int
+	// SetHookServerPort 设置钩子服务器监听端口
+	SetHookServerPort(port int)
 
 	GetRegistrationWhitelist() config.RegistrationWhitelist
 	SetRegistrationWhitelist(cfg config.RegistrationWhitelist)

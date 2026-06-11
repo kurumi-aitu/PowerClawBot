@@ -1,4 +1,4 @@
-package main
+package tenantlogin
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	hookproto "power-claw-bot/hookers/message_hooks/proto"
+	hookproto "power-claw-bot/hookers/proto"
 )
 
 // TenantHookServiceImpl 租户钩子 gRPC 服务实现

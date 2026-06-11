@@ -17,7 +17,7 @@ import (
 type GrpcHooker struct {
 	reg    *hookers.HookRegistration
 	conn   *grpc.ClientConn
-	client hookproto.HookServiceClient
+	client hookproto.MessageHookServiceClient
 }
 
 func init() {
@@ -44,7 +44,7 @@ func NewGrpcHooker(reg *hookers.HookRegistration) (*GrpcHooker, error) {
 		return nil, fmt.Errorf("连接 gRPC 服务 %s 失败: %w", endpoint, err)
 	}
 
-	client := hookproto.NewHookServiceClient(conn)
+	client := hookproto.NewMessageHookServiceClient(conn)
 
 	return &GrpcHooker{
 		reg:    reg,

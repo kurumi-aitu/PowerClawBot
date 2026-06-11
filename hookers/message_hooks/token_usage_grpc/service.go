@@ -1,4 +1,4 @@
-package main
+package tokenusage
 
 import (
 	"bytes"
@@ -23,7 +23,7 @@ import (
 
 // HookServiceImpl gRPC 钩子服务实现
 type HookServiceImpl struct {
-	hookproto.HookServiceServer
+	hookproto.MessageHookServiceServer
 	config *Config
 }
 
