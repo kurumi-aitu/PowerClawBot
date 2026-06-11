@@ -15,6 +15,7 @@ type HookConfig struct {
 	HookType   string                 `yaml:"hookType"`
 	HookPoints []string               `yaml:"hookPoints"`
 	Enable     bool                   `yaml:"enable"`
+	Endpoint   string                 `yaml:"endpoint"`
 	Extra      map[string]interface{} `yaml:"extra"`
 }
 
@@ -41,24 +42,31 @@ func LoadConfig() (*Config, error) {
 
 	// 尝试从 hook.yaml 读取配置
 	hookCfg, err := loadHookConfig()
-	if err == nil && hookCfg.Extra != nil {
-		extra := hookCfg.Extra
+	if err == nil {
+		// 从顶级 endpoint 字段解析监听端口
+		if hookCfg.Endpoint != "" {
+			// endpoint 格式为 host:port，提取 port 部分
+			// 例如 localhost:50051 -> :50051
+			if idx := lastIndex(hookCfg.Endpoint, ":"); idx >= 0 {
+				cfg.ListenAddr = hookCfg.Endpoint[idx:]
+			}
+		}
 
-		if v, ok := extra["base_url"].(string); ok {
-			cfg.BaseUrl = v
-		}
-		if v, ok := extra["tenant_id"].(string); ok {
-			cfg.TenantId = v
-		}
-		if v, ok := extra["platform_id"].(string); ok {
-			cfg.PlatformId = v
-		}
-		if v, ok := extra["secret_key"].(string); ok {
-			cfg.SecretKey = v
-		}
-		if v, ok := extra["endpoint"].(string); ok {
-			// endpoint 是给客户端用的，服务端用 LISTEN_ADDR
-			_ = v
+		if hookCfg.Extra != nil {
+			extra := hookCfg.Extra
+
+			if v, ok := extra["base_url"].(string); ok {
+				cfg.BaseUrl = v
+			}
+			if v, ok := extra["tenant_id"].(string); ok {
+				cfg.TenantId = v
+			}
+			if v, ok := extra["platform_id"].(string); ok {
+				cfg.PlatformId = v
+			}
+			if v, ok := extra["secret_key"].(string); ok {
+				cfg.SecretKey = v
+			}
 		}
 	}
 
@@ -125,4 +133,14 @@ func loadHookConfig() (*HookConfig, error) {
 	}
 
 	return nil, fmt.Errorf("未找到 hook.yaml")
+}
+
+// lastIndex 查找字符串中最后一个指定字符的位置
+func lastIndex(s string, c string) int {
+	for i := len(s) - 1; i >= 0; i-- {
+		if string(s[i]) == c {
+			return i
+		}
+	}
+	return -1
 }

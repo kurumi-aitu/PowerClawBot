@@ -27,9 +27,9 @@ func init() {
 }
 
 // NewGrpcHooker 创建 gRPC 钩子实例
-// 从 Extra["endpoint"] 获取 gRPC 服务地址并建立连接
+// 从 Endpoint 字段获取 gRPC 服务地址并建立连接
 func NewGrpcHooker(reg *hookers.HookRegistration) (*GrpcHooker, error) {
-	endpoint, _ := reg.Extra["endpoint"].(string)
+	endpoint := reg.Endpoint
 	if endpoint == "" {
 		return nil, fmt.Errorf("gRPC endpoint 未配置")
 	}

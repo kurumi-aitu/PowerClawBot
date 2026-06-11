@@ -43,6 +43,8 @@ type HookConfig struct {
 	HookPoints []HookTriggerType `yaml:"hookPoints"`
 	// Enable 是否启用
 	Enable bool `yaml:"enable"`
+	// Endpoint gRPC 服务地址（grpc 类型必需）
+	Endpoint string `yaml:"endpoint,omitempty"`
 	// Extra 扩展配置（不同 hookType 的特有配置）
 	Extra map[string]interface{} `yaml:"extra,omitempty"`
 }
@@ -61,6 +63,8 @@ type HookRegistration struct {
 	HookPoints []HookTriggerType `json:"hookPoints"`
 	// Enable 是否启用，默认 true
 	Enable bool `json:"enable"`
+	// Endpoint gRPC 服务地址（grpc 类型必需）
+	Endpoint string `json:"endpoint,omitempty"`
 	// ConfigPath 配置文件路径
 	ConfigPath string `json:"configPath,omitempty"`
 	// PluginPath 插件文件路径（goPlugin 类型）

@@ -6,8 +6,8 @@ hookType: grpc
 hookPoints:
   - authenticate
 enable: true
+# gRPC 服务地址（客户端连接用）
+endpoint: localhost:50052
 extra:
-  # gRPC 服务地址（必需）
-  endpoint: localhost:50052
   # 租户平台 API 地址
   base_url: http://112.15.190.110:8085

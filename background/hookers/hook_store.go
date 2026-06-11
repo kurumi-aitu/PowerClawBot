@@ -160,6 +160,7 @@ func (s *HookStore) loadHookFromDir(hookName string, hookDir string) (*HookRegis
 		HookType:   hookConfig.HookType,
 		HookPoints: hookConfig.HookPoints,
 		Enable:     hookConfig.Enable,
+		Endpoint:   hookConfig.Endpoint,
 		ConfigPath: configPath,
 		PluginPath: pluginPath,
 		Extra:      hookConfig.Extra,
