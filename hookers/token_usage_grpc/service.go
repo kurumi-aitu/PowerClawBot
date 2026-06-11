@@ -146,11 +146,51 @@ type consumeUsageReq struct {
 	Sk          string `json:"sk"`
 }
 
-// consumeUsageResp 用量消耗响应
-type consumeUsageResp struct {
-	Success bool   `json:"success"`
-	Message string `json:"message,omitempty"`
-	Error   string `json:"error,omitempty"`
+// apiResponse 通用 API 响应结构
+type apiResponse struct {
+	Code    int             `json:"code"`
+	Success bool            `json:"success"`
+	Data    json.RawMessage `json:"data"`
+	Msg     string          `json:"msg,omitempty"`
+}
+
+// processApiResponse 处理 API 响应：检查状态码、解密 data 字段
+// 返回解密后的 map 数据
+func processApiResponse(body []byte, secretKey string) (map[string]interface{}, error) {
+	var resp apiResponse
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return nil, fmt.Errorf("解析响应失败: %w", err)
+	}
+
+	// 检查状态码
+	if resp.Code != 200 {
+		return nil, fmt.Errorf("请求失败: %s", resp.Msg)
+	}
+
+	// 如果 data 为空对象，返回空 map
+	if string(resp.Data) == "{}" || string(resp.Data) == "null" {
+		return make(map[string]interface{}), nil
+	}
+
+	// 解密 data 字段（Data 是 JSON 字符串，需要去除引号）
+	var encryptedData string
+	if err := json.Unmarshal(resp.Data, &encryptedData); err != nil {
+		return nil, fmt.Errorf("解析加密数据失败: %w", err)
+	}
+
+	// 解密
+	decryptedData, err := decryptRSA(encryptedData, secretKey)
+	if err != nil {
+		return nil, fmt.Errorf("解密数据失败: %w", err)
+	}
+
+	// 反序列化到 map
+	var result map[string]interface{}
+	if err := json.Unmarshal(decryptedData, &result); err != nil {
+		return nil, fmt.Errorf("解析解密数据失败: %w", err)
+	}
+
+	return result, nil
 }
 
 // getBalance 查询租户余额
@@ -187,39 +227,23 @@ func getBalance(baseUrl, platformId, tenantId, secretKey string) (float64, error
 		return 0, fmt.Errorf("读取响应失败: %w", err)
 	}
 
-	body_str := string(body)
-
 	if resp.StatusCode != http.StatusOK {
-		return 0, fmt.Errorf("HTTP 状态码 %d: %s", resp.StatusCode, body_str)
+		return 0, fmt.Errorf("HTTP 状态码 %d: %s", resp.StatusCode, string(body))
 	}
 
-	var balanceResp tenantBalanceResp
-	if err := json.Unmarshal(body, &balanceResp); err != nil {
-		return 0, fmt.Errorf("解析响应失败: %w", err)
-	}
-
-	if !balanceResp.Success {
-		return 0, fmt.Errorf("查询余额失败: %s", balanceResp.Msg)
-	}
-
-	// 解密 data 字段（Data 是 JSON 字符串，需要去除引号）
-	var encryptedData string
-	if err := json.Unmarshal(balanceResp.Data, &encryptedData); err != nil {
-		return 0, fmt.Errorf("解析加密数据失败: %w", err)
-	}
-
-	decryptedData, err := decryptRSA(encryptedData, secretKey)
+	// 使用通用响应处理函数
+	data, err := processApiResponse(body, secretKey)
 	if err != nil {
-		return 0, fmt.Errorf("解密数据失败: %w", err)
+		return 0, fmt.Errorf("查询余额失败: %w", err)
 	}
 
-	// 解析解密后的数据
-	var balanceInfo balanceData
-	if err := json.Unmarshal(decryptedData, &balanceInfo); err != nil {
-		return 0, fmt.Errorf("解析解密数据失败: %w", err)
+	// 提取 balance 字段
+	balance, ok := data["balance"].(float64)
+	if !ok {
+		return 0, fmt.Errorf("余额字段格式错误")
 	}
 
-	return balanceInfo.Balance, nil
+	return balance, nil
 }
 
 // consumeUsage 提交用量消耗到租户平台
@@ -266,13 +290,10 @@ func consumeUsage(baseUrl, tenantId, componentId, privateKey string) error {
 		return fmt.Errorf("HTTP 状态码 %d: %s", resp.StatusCode, string(body))
 	}
 
-	var consumeResp consumeUsageResp
-	if err := json.Unmarshal(body, &consumeResp); err != nil {
-		return fmt.Errorf("解析响应失败: %w", err)
-	}
-
-	if !consumeResp.Success {
-		return fmt.Errorf("消耗失败: %s", consumeResp.Error)
+	// 使用通用响应处理函数
+	_, err = processApiResponse(body, privateKey)
+	if err != nil {
+		return fmt.Errorf("提交用量消耗失败: %w", err)
 	}
 
 	return nil
