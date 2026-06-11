@@ -2,6 +2,7 @@ package hookers
 
 import (
 	"power-claw-bot/common/messages"
+	hookproto "power-claw-bot/hookers/proto"
 )
 
 // HookTriggerType 钩子触发点类型
@@ -73,12 +74,8 @@ type HookRegistration struct {
 }
 
 // HookResponse 钩子响应（插件/Webhook 返回）
-type HookResponse struct {
-	// Error 错误信息，非空表示拦截/失败（before_session_message / before_tool 使用）
-	Error string `json:"error,omitempty"`
-	// Reason 操作原因（可选，用于日志记录）
-	Reason string `json:"reason,omitempty"`
-}
+// 类型别名，统一使用 proto 包中的定义
+type HookResponse = hookproto.HookResponse
 
 // UserSessionContext 用户会话上下文（传递给钩子的精简数据）
 type UserSessionContext struct {
@@ -95,15 +92,5 @@ type UserSessionContext struct {
 }
 
 // HookToolCallContext 钩子工具调用上下文
-type HookToolCallContext struct {
-	// ToolName 工具名称
-	ToolName string `json:"toolName"`
-	// Args 工具参数（JSON 字符串）
-	Args string `json:"args"`
-	// Result 工具结果（仅 after_tool）
-	Result string `json:"result,omitempty"`
-	// SessionId 会话 ID
-	SessionId string `json:"sessionId"`
-	// Title 会话标题
-	Title string `json:"title"`
-}
+// 类型别名，统一使用 proto 包中的定义
+type HookToolCallContext = hookproto.HookToolCallContext
