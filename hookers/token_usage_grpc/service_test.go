@@ -92,8 +92,10 @@ func loadTestComponentId(t *testing.T) string {
 // TestGetBalance 测试查询租户余额接口
 func TestGetBalance(t *testing.T) {
 	baseUrl := loadTestBaseUrl(t)
+	componentId := loadTestComponentId(t)
+	secretKey := loadTestSecretKey(t)
 
-	balance, err := getBalance(baseUrl, testTenantId)
+	balance, err := getBalance(baseUrl, componentId, testTenantId, secretKey)
 	if err != nil {
 		t.Fatalf("查询余额失败: %v", err)
 	}

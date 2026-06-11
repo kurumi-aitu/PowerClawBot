@@ -58,7 +58,7 @@ func (s *HookServiceImpl) BeforeSessionMessage(ctx context.Context, req *hookpro
 	sessionCache.Unlock()
 
 	// 检查租户余额
-	balance, err := getBalance(s.config.BaseUrl, s.config.TenantId)
+	balance, err := getBalance(s.config.BaseUrl, s.config.ComponentId, s.config.TenantId, s.config.SecretKey)
 	if err != nil {
 		return &hookproto.HookResponse{
 			Error: fmt.Sprintf("查询余额失败: %v", err),
@@ -121,14 +121,20 @@ func (s *HookServiceImpl) AfterTool(ctx context.Context, req *hookproto.HookTool
 
 // ---------- 租户平台 API ----------
 
-// tenantBalanceResp 租户余额响应
+// tenantBalanceResp 租户余额响应（加密格式）
 type tenantBalanceResp struct {
-	Success bool `json:"success"`
-	Data    struct {
-		TenantId string  `json:"tenantId"`
-		Amount   float64 `json:"amount"`
-	} `json:"data"`
-	Error string `json:"error,omitempty"`
+	Code    int    `json:"code"`
+	Success bool   `json:"success"`
+	Data    string `json:"data"` // 公钥加密的密文（Base64）
+	Msg     string `json:"msg,omitempty"`
+}
+
+// balanceData 解密后的余额数据
+type balanceData struct {
+	TenantId   string  `json:"tenantId"`
+	AccountType int    `json:"accountType"`
+	Balance    float64 `json:"balance"`
+	UpdateTime string  `json:"updateTime"`
 }
 
 // consumeUsageReq 用量消耗请求
@@ -147,13 +153,26 @@ type consumeUsageResp struct {
 }
 
 // getBalance 查询租户余额
-func getBalance(baseUrl, tenantId string) (float64, error) {
-	url := fmt.Sprintf("%s/feign/client/token/usage?tenantId=%s", baseUrl, tenantId)
+func getBalance(baseUrl, componentId, tenantId, secretKey string) (float64, error) {
+	timestamp := time.Now().UnixMilli()
+
+	// 使用 RSA 私钥对 timestamp 签名
+	signature, err := signRSASHA256(fmt.Sprintf("%d", timestamp), secretKey)
+	if err != nil {
+		return 0, fmt.Errorf("签名失败: %w", err)
+	}
+
+	// 构建请求 URL
+	url := fmt.Sprintf("%s/feign/client/token/usage?timestamp=%d&sign=%s", baseUrl, timestamp, signature)
 
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return 0, fmt.Errorf("创建请求失败: %w", err)
 	}
+
+	// 添加必要的 Header
+	req.Header.Set("Platform-Id", componentId)
+	req.Header.Set("Tenant-Id", tenantId)
 
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
@@ -177,10 +196,22 @@ func getBalance(baseUrl, tenantId string) (float64, error) {
 	}
 
 	if !balanceResp.Success {
-		return 0, fmt.Errorf("查询余额失败: %s", balanceResp.Error)
+		return 0, fmt.Errorf("查询余额失败: %s", balanceResp.Msg)
 	}
 
-	return balanceResp.Data.Amount, nil
+	// 解密 data 字段
+	decryptedData, err := decryptRSA(balanceResp.Data, secretKey)
+	if err != nil {
+		return 0, fmt.Errorf("解密数据失败: %w", err)
+	}
+
+	// 解析解密后的数据
+	var balanceInfo balanceData
+	if err := json.Unmarshal(decryptedData, &balanceInfo); err != nil {
+		return 0, fmt.Errorf("解析解密数据失败: %w", err)
+	}
+
+	return balanceInfo.Balance, nil
 }
 
 // consumeUsage 提交用量消耗到租户平台
@@ -267,4 +298,40 @@ func signRSASHA256(data, privateKeyPEM string) (string, error) {
 	}
 
 	return base64.StdEncoding.EncodeToString(signature), nil
+}
+
+// decryptRSA 使用 RSA 私钥解密数据（Base64 编码的密文）
+func decryptRSA(ciphertextBase64, privateKeyPEM string) ([]byte, error) {
+	// 解码 Base64 密文
+	ciphertext, err := base64.StdEncoding.DecodeString(ciphertextBase64)
+	if err != nil {
+		return nil, fmt.Errorf("Base64 解码失败: %w", err)
+	}
+
+	// 解析私钥
+	block, _ := pem.Decode([]byte(privateKeyPEM))
+	if block == nil {
+		return nil, fmt.Errorf("无法解析 PEM 块")
+	}
+
+	privateKey, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+	if err != nil {
+		privateKey, err = x509.ParsePKCS1PrivateKey(block.Bytes)
+		if err != nil {
+			return nil, fmt.Errorf("解析私钥失败: %w", err)
+		}
+	}
+
+	rsaKey, ok := privateKey.(*rsa.PrivateKey)
+	if !ok {
+		return nil, fmt.Errorf("不是 RSA 私钥")
+	}
+
+	// RSA 解密
+	plaintext, err := rsa.DecryptPKCS1v15(rand.Reader, rsaKey, ciphertext)
+	if err != nil {
+		return nil, fmt.Errorf("RSA 解密失败: %w", err)
+	}
+
+	return plaintext, nil
 }

@@ -26,7 +26,7 @@ type Config struct {
 	BaseUrl string
 	// TenantId 租户 ID
 	TenantId string
-	// ComponentId 组件 ID
+	// ComponentId 组件 ID（同时作为 Platform-Id）
 	ComponentId string
 	// SecretKey RSA 私钥（PEM 格式）
 	SecretKey string

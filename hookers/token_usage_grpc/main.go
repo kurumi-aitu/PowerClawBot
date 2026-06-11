@@ -10,7 +10,7 @@
 //   LISTEN_ADDR  - 监听地址（默认 :50051）
 //   BASE_URL     - 租户平台 API 地址
 //   TENANT_ID    - 租户 ID
-//   COMPONENT_ID - 组件 ID
+//   COMPONENT_ID - 组件 ID（同时作为 Platform-Id）
 //   SECRET_KEY   - RSA 私钥 PEM
 package main
 
