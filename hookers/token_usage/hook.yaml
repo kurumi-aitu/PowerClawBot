@@ -1,0 +1,21 @@
+# Token Usage 钩子配置
+# 用于租户平台 token 用量统计与余额检查
+name: token_usage
+desc: 租户平台 token 用量统计钩子
+hookType: goPlugin
+hookPoints:
+  - before_session_message
+  - after_session_message
+enable: true
+extra:
+  # 租户平台 API 地址（必需）
+  base_url: https://tenant-platform.example.com
+  # 租户 ID（必需）
+  tenant_id: your-tenant-id
+  # 组件 ID，用于 consume_usage 请求（必需）
+  component_id: your-component-id
+  # RSA 私钥（PEM 格式），用于 consume_usage 签名（必需）
+  private_key: |
+    -----BEGIN PRIVATE KEY-----
+    your-private-key-here
+    -----END PRIVATE KEY-----

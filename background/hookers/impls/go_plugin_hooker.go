@@ -47,10 +47,23 @@ func NewGoPluginHooker(reg *hookers.HookRegistration) (*GoPluginHooker, error) {
 		return nil, fmt.Errorf("HandleHook 函数签名不正确，期望: func(string, interface{}) (*HookResponse, error)")
 	}
 
-	return &GoPluginHooker{
+	hooker := &GoPluginHooker{
 		reg:        reg,
 		handleHook: handleHook,
-	}, nil
+	}
+
+	// 尝试调用插件的 Init 函数（可选）
+	// 约定：插件可以导出 Init 函数，签名为 func(*HookRegistration) error
+	// 用于在执行前初始化插件配置（如从 Extra 中读取自定义配置）
+	if initSym, err := p.Lookup("Init"); err == nil {
+		if initFn, ok := initSym.(func(*hookers.HookRegistration) error); ok {
+			if err := initFn(reg); err != nil {
+				return nil, fmt.Errorf("插件初始化失败: %w", err)
+			}
+		}
+	}
+
+	return hooker, nil
 }
 
 // BeforeSessionMessage SessionMessage 运行前钩子

@@ -1,19 +1,25 @@
-# Tenant Login WASM 插件
+# Token Usage 钩子插件
 
 ## 概述
 
-`token_usage` 是一个 `goPlugin` 插件，用于与租户平台进行交互，提供用户登录信息获取、租户余额查询、用量消耗提交等功能。
+`token_usage` 是一个 `goPlugin` 类型的钩子插件，用于与租户平台交互，提供余额检查和 token 用量消耗功能。
 
 > [钩子项目说明](README.md)
+
 ---
 
 ## 功能列表
 
-| 函数 | 说明 |
-|------|------|
-| `get_user_info` | 获取用户登录信息 |
-| `get_balance` | 获取租户余额 |
-| `consume_usage` | 提交用量消耗（需要 RSA 签名） |
+| 触发点 | 说明 |
+|--------|------|
+| `before_session_message` | 记录 token 用量，检查余额，余额不足则拦截 |
+| `after_session_message` | 计算消耗量，提交到租户平台 |
+
+| 内部函数 | 说明 |
+|----------|------|
+| `getBalance` | 查询租户余额 |
+| `consumeUsage` | 提交用量消耗（RSA 签名） |
+| `signRSASHA256` | RSA-SHA256 签名 |
 
 ---
 
@@ -21,111 +27,63 @@
 
 ### 配置文件
 
-插件目录下创建 `hook.yaml` 文件：
+`hook.yaml`：
 
 ```yaml
-# 租户平台 API 地址（必需）
-base_url: https://tenant-platform.example.com
-
-# RSA 私钥（PEM 格式），用于 consume_usage 签名
-private_key: |
-  -----BEGIN PRIVATE KEY-----
-  MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQC7...
-  -----END PRIVATE KEY-----
-
-# 组件ID，用于 consume_usage 请求
-component_id: your-component-id
-
-hook_type: goPlugin
-hook_points:
+name: token_usage
+desc: 租户平台 token 用量统计钩子
+hookType: goPlugin
+hookPoints:
   - before_session_message
   - after_session_message
+enable: true
+extra:
+  base_url: https://tenant-platform.example.com
+  tenant_id: your-tenant-id
+  component_id: your-component-id
+  private_key: |
+    -----BEGIN PRIVATE KEY-----
+    your-private-key-here
+    -----END PRIVATE KEY-----
 ```
 
 ### 配置项说明
 
 | 配置项 | 必需 | 说明 |
 |--------|------|------|
-| `BASE_URL` | 是 | 租户平台 API 基础地址 |
-| `PRIVATE_KEY` | 否 | RSA 私钥，`consume_usage` 功能需要 |
-| `COMPONENT_ID` | 否 | 组件ID，`consume_usage` 功能需要 |
+| `base_url` | 是 | 租户平台 API 基础地址 |
+| `tenant_id` | 是 | 租户 ID |
+| `component_id` | 是 | 组件 ID，用于 consume_usage 请求 |
+| `private_key` | 是 | RSA 私钥（PEM 格式），用于签名 |
 
 ---
 
 ## 核心逻辑
 
-### get_user_info — 获取用户信息
+### before_session_message — 检查余额
 
-**请求：** `GET {BASE_URL}/user/info`
+1. 从 `data` 解析 `UserSessionContext`，提取 `SessionId` 和 `TokensUsage`
+2. 将 `SessionId`、`TokensUsage`、`TenantId` 缓存到内存
+3. 调用 `GET {base_url}/tenant/balance?tenantId={tenantId}`
+4. 如果 `amount <= 0`，返回 `HookResponse{Error: "余额不足，无法继续对话"}`
 
-**请求头：** `Server-Token: {token}`
+### after_session_message — 提交消耗
 
-**响应：**
-```json
-{
-  "id": "434323232898938331",
-  "userName": "用户名",
-  "avatar": "https://example.com/avatar.jpg"
-}
-```
-
----
-
-### get_balance — 获取租户余额
-
-**请求：** `GET {BASE_URL}/tenant/balance?tenantId={tenantId}`
-
-**响应：**
-```json
-{
-  "success": true,
-  "data": {
-    "tenantId": "tenant-123",
-    "amount": 100.50
-  }
-}
-```
+1. 从缓存获取 `before` 时的 `TokensUsage`
+2. 计算消耗：`当前 TotalTokens - before TotalTokens`
+3. 如果消耗 > 0，调用 `POST {base_url}/tenant/consume`
+4. 请求体包含 RSA-SHA256 签名（对时间戳签名）
 
 ---
 
-### consume_usage — 提交用量消耗
+## 编译
 
-**请求：** `POST {BASE_URL}/tenant/consume`
-
-**请求体：**
-```json
-{
-  "tenantId": "tenant-123",
-  "componentId": "comp-456",
-  "timestamp": 1700000000000,
-  "sk": "base64-encoded-signature"
-}
+```bash
+# Linux/macOS
+CGO_ENABLED=1 go build -buildmode=plugin -o hook.so .
 ```
 
-**签名流程：**
-1. 获取当前时间戳（毫秒）
-2. 使用 RSA-SHA256 对时间戳字符串进行签名
-3. 将签名结果 Base64 编码后作为 `sk` 参数
-
-**响应：**
-```json
-{
-  "success": true,
-  "message": "用量消耗成功"
-}
-```
-
----
-
-## 宿主函数依赖
-
-| 函数 | 说明 |
-|------|------|
-| `host_http_get` | HTTP GET 请求 |
-| `host_http_post` | HTTP POST 请求 |
-| `host_log` | 输出日志 |
-| `host_sign_rsa` | RSA-SHA256 签名 |
-| `host_get_timestamp` | 获取当前时间戳（毫秒） |
+> **注意**：Go plugin 仅支持 Linux/macOS，不支持 Windows。
 
 ---
 
@@ -133,10 +91,6 @@ hook_points:
 
 ```json
 {
-  "success": false,
   "error": "错误信息"
 }
 ```
-
----
-

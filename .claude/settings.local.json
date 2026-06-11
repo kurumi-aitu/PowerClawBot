@@ -164,7 +164,8 @@
       "Bash(find \"C:/Users/Administrator/go/pkg/mod/github.com/bitechdev/!resolve!spec@v1.1.10/pkg/server/staticweb\" -type f -name \"*.go\" | sort)",
       "Read(//c/Users/Administrator/go/pkg/mod/github.com/bitechdev/!resolve!spec@v1.1.10/pkg/server/staticweb/**)",
       "Bash(go work *)",
-      "Bash(git checkout *)"
+      "Bash(git checkout *)",
+      "Bash(go version *)"
     ]
   }
 }
