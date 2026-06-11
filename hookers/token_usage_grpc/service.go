@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 
@@ -123,10 +124,10 @@ func (s *HookServiceImpl) AfterTool(ctx context.Context, req *hookproto.HookTool
 
 // tenantBalanceResp 租户余额响应（加密格式）
 type tenantBalanceResp struct {
-	Code    int    `json:"code"`
-	Success bool   `json:"success"`
-	Data    string `json:"data"` // 公钥加密的密文（Base64）
-	Msg     string `json:"msg,omitempty"`
+	Code    int             `json:"code"`
+	Success bool            `json:"success"`
+	Data    json.RawMessage `json:"data"` // 公钥加密的密文（Base64）或空对象
+	Msg     string          `json:"msg,omitempty"`
 }
 
 // balanceData 解密后的余额数据
@@ -154,16 +155,16 @@ type consumeUsageResp struct {
 
 // getBalance 查询租户余额
 func getBalance(baseUrl, platformId, tenantId, secretKey string) (float64, error) {
-	timestamp := time.Now().UnixMilli()
+	timestamp := fmt.Sprint(time.Now().UnixMilli())
 
 	// 使用 RSA 私钥对 timestamp 签名
-	signature, err := signRSASHA256(fmt.Sprintf("%d", timestamp), secretKey)
+	signature, err := signRSASHA256(timestamp, secretKey)
 	if err != nil {
 		return 0, fmt.Errorf("签名失败: %w", err)
 	}
 
-	// 构建请求 URL
-	url := fmt.Sprintf("%s/feign/client/token/usage?timestamp=%d&sign=%s", baseUrl, timestamp, signature)
+	// 构建请求 URL（签名需要 URL 编码）
+	url := fmt.Sprintf("%s/feign/client/token/usage?timestamp=%s&sign=%s", baseUrl, timestamp, url.QueryEscape(signature))
 
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
@@ -186,8 +187,10 @@ func getBalance(baseUrl, platformId, tenantId, secretKey string) (float64, error
 		return 0, fmt.Errorf("读取响应失败: %w", err)
 	}
 
+	body_str := string(body)
+
 	if resp.StatusCode != http.StatusOK {
-		return 0, fmt.Errorf("HTTP 状态码 %d: %s", resp.StatusCode, string(body))
+		return 0, fmt.Errorf("HTTP 状态码 %d: %s", resp.StatusCode, body_str)
 	}
 
 	var balanceResp tenantBalanceResp
@@ -199,8 +202,13 @@ func getBalance(baseUrl, platformId, tenantId, secretKey string) (float64, error
 		return 0, fmt.Errorf("查询余额失败: %s", balanceResp.Msg)
 	}
 
-	// 解密 data 字段
-	decryptedData, err := decryptRSA(balanceResp.Data, secretKey)
+	// 解密 data 字段（Data 是 JSON 字符串，需要去除引号）
+	var encryptedData string
+	if err := json.Unmarshal(balanceResp.Data, &encryptedData); err != nil {
+		return 0, fmt.Errorf("解析加密数据失败: %w", err)
+	}
+
+	decryptedData, err := decryptRSA(encryptedData, secretKey)
 	if err != nil {
 		return 0, fmt.Errorf("解密数据失败: %w", err)
 	}
