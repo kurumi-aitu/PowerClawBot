@@ -180,3 +180,9 @@ func GetHookManager() interfaces.IHookManager {
 	v, _ := ore.Get[interfaces.IHookManager](ctx)
 	return v
 }
+
+func GetTenantHookManager() interfaces.ITenantHookManager {
+	ctx := context.Background()
+	v, _ := ore.Get[interfaces.ITenantHookManager](ctx)
+	return v
+}
