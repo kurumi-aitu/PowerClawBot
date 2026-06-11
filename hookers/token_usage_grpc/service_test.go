@@ -109,7 +109,7 @@ func TestConsumeUsage(t *testing.T) {
 	secretKey := loadTestSecretKey(t)
 	platformId := loadTestPlatformId(t)
 
-	err := consumeUsage(baseUrl, platformId, testTenantId, secretKey, 1.0, "api_call")
+	err := consumeUsage(baseUrl, platformId, testTenantId, secretKey, 1.0, "api_call", "test-session-id", "测试会话")
 	if err != nil {
 		t.Fatalf("提交用量消耗失败: %v", err)
 	}
