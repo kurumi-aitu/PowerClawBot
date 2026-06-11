@@ -2,8 +2,9 @@
 
 ## 概述
 
-`tenant_login` 是一个 WebAssembly 插件，用于与租户平台进行交互，提供用户登录信息获取、租户余额查询、用量消耗提交等功能。
+`token_usage` 是一个 `goPlugin` 插件，用于与租户平台进行交互，提供用户登录信息获取、租户余额查询、用量消耗提交等功能。
 
+> [钩子项目说明](README.md)
 ---
 
 ## 功能列表
@@ -18,21 +19,27 @@
 
 ## 配置说明
 
-### 配置文件 文件
+### 配置文件
 
-插件目录下创建 `.env` 文件：
+插件目录下创建 `hook.yaml` 文件：
 
-```env
+```yaml
 # 租户平台 API 地址（必需）
-BASE_URL=https://tenant-platform.example.com
+base_url: https://tenant-platform.example.com
 
 # RSA 私钥（PEM 格式），用于 consume_usage 签名
-PRIVATE_KEY="-----BEGIN PRIVATE KEY-----
-MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQC7...
------END PRIVATE KEY-----"
+private_key: |
+  -----BEGIN PRIVATE KEY-----
+  MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQC7...
+  -----END PRIVATE KEY-----
 
 # 组件ID，用于 consume_usage 请求
-COMPONENT_ID=your-component-id
+component_id: your-component-id
+
+hook_type: goPlugin
+hook_points:
+  - before_session_message
+  - after_session_message
 ```
 
 ### 配置项说明
