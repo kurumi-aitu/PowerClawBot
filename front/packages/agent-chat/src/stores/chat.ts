@@ -234,7 +234,6 @@ export const useChatStore = defineStore('chat', () => {
         // 设置连接事件
         transport.onConnectedEvent = () => {
             console.log('[Chat] WebSocket connected');
-            isConnected.value = true;
             connectionError.value = null;
 
             // 重新认证
@@ -261,16 +260,6 @@ export const useChatStore = defineStore('chat', () => {
         // ------------------ 注册消息处理器 ------------------
         transport.registerHandleMethod('onWeb/userMessage', (userMessage: UserMessage) => {
             console.log('[Chat] UserMessage:', userMessage);
-            
-             // 先添加用户消息到列表
-            const userMessageHistory: HistoryMessage = {
-                id: userMessage.id,
-                role: MessageRole.User,
-                content: userMessage.content,
-                agent: userMessage.agent,
-                timestamp: userMessage.timestamp
-            };
-            addMessage(userMessageHistory);
         });
 
         // 处理智能体间消息
@@ -825,6 +814,7 @@ export const useChatStore = defineStore('chat', () => {
 
                 // 触发会话变更回调（首次加载）
                 onSessionChangedCallback?.(sessionId.value, 'init');
+                isConnected.value = true;
             } else {
                 // 认证失败，记录错误码
                 authErrorCode.value = result.code || 'AUTH_FAILED';
@@ -886,6 +876,21 @@ export const useChatStore = defineStore('chat', () => {
         if (!content.trim()) {
             return;
         }
+
+        // 检查是否正在加载中
+        if (isLoading.value) {
+            return;
+        }
+
+        // 先添加用户消息到列表
+        const userMessageHistory: HistoryMessage = {
+            id: `${sessionId.value}-${Date.now()}`,
+            role: MessageRole.User,
+            content: content,
+            agent: agentName,
+            timestamp: Date.now()
+        };
+        addMessage(userMessageHistory);
 
         try {
             // 确保该 agent 已添加到列表中

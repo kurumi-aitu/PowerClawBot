@@ -203,8 +203,8 @@ export function initAgentChatConfig(config: Partial<AgentChatConfig>): AxiosInst
       ...globalConfig.api,
       ...config.api
     },
+    // @ts-ignore
     websocket: {
-      ...globalConfig.websocket,
       ...config.websocket
     }
   };
