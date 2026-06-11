@@ -148,10 +148,10 @@ type consumeUsageReq struct {
 
 // apiResponse 通用 API 响应结构
 type apiResponse struct {
-	Code    int             `json:"code"`
-	Success bool            `json:"success"`
-	Data    json.RawMessage `json:"data"`
-	Msg     string          `json:"msg,omitempty"`
+	Code    int    `json:"code"`
+	Success bool   `json:"success"`
+	Data    string `json:"data"`
+	Msg     string `json:"msg,omitempty"`
 }
 
 // processApiResponse 处理 API 响应：检查状态码、解密 data 字段
@@ -172,14 +172,8 @@ func processApiResponse(body []byte, secretKey string) (map[string]interface{}, 
 		return make(map[string]interface{}), nil
 	}
 
-	// 解密 data 字段（Data 是 JSON 字符串，需要去除引号）
-	var encryptedData string
-	if err := json.Unmarshal(resp.Data, &encryptedData); err != nil {
-		return nil, fmt.Errorf("解析加密数据失败: %w", err)
-	}
-
 	// 解密
-	decryptedData, err := decryptRSA(encryptedData, secretKey)
+	decryptedData, err := decryptRSA(resp.Data, secretKey)
 	if err != nil {
 		return nil, fmt.Errorf("解密数据失败: %w", err)
 	}
