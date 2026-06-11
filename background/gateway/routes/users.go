@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"net"
 	"net/http"
 	"power-claw-bot/common/interfaces"
 	serverids "power-claw-bot/common/serverIds"
@@ -29,6 +30,22 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 					"error":   "参数无效: " + err.Error(),
 				})
 				return
+			}
+
+			// 检查注册白名单
+			powerClawConfig := serverids.GetPowerClawConfig()
+			if powerClawConfig != nil {
+				whitelist := powerClawConfig.GetRegistrationWhitelist()
+				if whitelist.Enabled {
+					clientIP := c.ClientIP()
+					if !isIPInWhitelist(clientIP, whitelist.Entries) {
+						c.JSON(http.StatusForbidden, gin.H{
+							"success": false,
+							"error":   "注册被拒绝: 当前 IP 不在白名单中",
+						})
+						return
+					}
+				}
 			}
 
 			// 验证用户名格式
@@ -700,4 +717,31 @@ func isValidTenantName(name string) bool {
 		}
 	}
 	return true
+}
+
+// isIPInWhitelist 检查 IP 是否在白名单中（支持 IP 地址和域名）
+func isIPInWhitelist(clientIP string, whitelist []string) bool {
+	// 清理 IP 地址（去除端口）
+	host, _, err := net.SplitHostPort(clientIP)
+	if err != nil {
+		host = clientIP
+	}
+
+	for _, entry := range whitelist {
+		// 直接匹配 IP
+		if host == entry {
+			return true
+		}
+		// 解析域名对应的 IP 并匹配
+		ips, err := net.LookupIP(entry)
+		if err != nil {
+			continue
+		}
+		for _, ip := range ips {
+			if host == ip.String() {
+				return true
+			}
+		}
+	}
+	return false
 }

@@ -26,6 +26,7 @@ type PowerClawConfig struct {
 	FileAccessConfig             config.FileAccessConfig         `json:"fileAccessConfig"`
 	EmbeddingConfig              config.EmbedConfig              `json:"embeddingConfig"`
 	TenantHookEndpoint           string                          `json:"tenantHookEndpoint"`
+	RegistrationWhitelist        config.RegistrationWhitelist    `json:"registrationWhitelist"`
 }
 
 // NewPowerClawConfig 创建一个新的 PowerClawConfig 实例。
@@ -42,6 +43,7 @@ func NewPowerClawConfig(configPath string) *PowerClawConfig {
 		ToolCallConfig:               config.DefaultToolCallConfig(),
 		ChatSettings:                 config.DefaultChatSettings(),
 		TenantHookEndpoint:           "localhost:50052",
+		RegistrationWhitelist:        config.DefaultRegistrationWhitelist(),
 	}
 
 	c.LoadConfig(configPath)
@@ -193,6 +195,12 @@ func (c *PowerClawConfig) GetFileAccessConfig() config.FileAccessConfig { return
 func (c *PowerClawConfig) SetFileAccessConfig(cfg config.FileAccessConfig) { c.FileAccessConfig = cfg }
 func (c *PowerClawConfig) GetTenantHookEndpoint() string               { return c.TenantHookEndpoint }
 func (c *PowerClawConfig) SetTenantHookEndpoint(endpoint string)       { c.TenantHookEndpoint = endpoint }
+func (c *PowerClawConfig) GetRegistrationWhitelist() config.RegistrationWhitelist {
+	return c.RegistrationWhitelist
+}
+func (c *PowerClawConfig) SetRegistrationWhitelist(cfg config.RegistrationWhitelist) {
+	c.RegistrationWhitelist = cfg
+}
 
 // ---------------------------------------------------------------------------
 // 配置文件操作
