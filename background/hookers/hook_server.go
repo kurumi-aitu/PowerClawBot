@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"os"
+	"os/exec"
+	"strings"
 	"sync"
 
 	"power-claw-bot/common/interfaces"
@@ -13,7 +16,7 @@ import (
 )
 
 // HookServerManager 钩子服务器管理器
-// 负责启动 gRPC 服务器，注册 MessageHookService 和 TenantHookService
+// 负责启动 gRPC 服务器、启动钩子子进程、注册 MessageHookService 和 TenantHookService
 type HookServerManager struct {
 	server       *grpc.Server
 	listener     net.Listener
@@ -21,6 +24,7 @@ type HookServerManager struct {
 	logger       interfaces.ILogger
 	messageHook  *MessageHookManager
 	tenantHook   *TenantHookManager
+	processes    map[string]*os.Process // hookName -> 子进程
 	mu           sync.Mutex
 	started      bool
 }
@@ -32,10 +36,11 @@ func NewHookServerManager(config interfaces.IPowerClawConfig, logger interfaces.
 		logger:      logger,
 		messageHook: messageHook,
 		tenantHook:  tenantHook,
+		processes:   make(map[string]*os.Process),
 	}
 }
 
-// Start 启动 gRPC 服务器
+// Start 启动 gRPC 服务器和钩子子进程
 func (s *HookServerManager) Start() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -44,6 +49,22 @@ func (s *HookServerManager) Start() error {
 		return fmt.Errorf("钩子服务器已经启动")
 	}
 
+	// 启动所有钩子子进程
+	if err := s.startHookProcesses(); err != nil {
+		s.logger.Error("[HookServerManager] 启动钩子子进程失败", err)
+	}
+
+	// 启动 gRPC 服务器
+	if err := s.startGrpcServer(); err != nil {
+		return err
+	}
+
+	s.started = true
+	return nil
+}
+
+// startGrpcServer 启动 gRPC 服务器
+func (s *HookServerManager) startGrpcServer() error {
 	// 获取监听端口
 	port := s.config.GetHookServerPort()
 	if port <= 0 {
@@ -89,11 +110,116 @@ func (s *HookServerManager) Start() error {
 		}
 	}()
 
-	s.started = true
 	return nil
 }
 
-// Stop 停止 gRPC 服务器
+// startHookProcesses 启动所有钩子的子进程
+func (s *HookServerManager) startHookProcesses() error {
+	// 启动消息钩子子进程
+	messageHooks := s.messageHook.GetAllHookers()
+	messageStore := s.messageHook.GetHookStore()
+	s.startProcessesFromStore(messageStore, messageHooks)
+
+	// 启动租户钩子子进程
+	tenantHooks := s.tenantHook.GetAllHookers()
+	tenantStore := s.tenantHook.GetHookStore()
+	s.startProcessesFromStore(tenantStore, tenantHooks)
+
+	return nil
+}
+
+// startProcessesFromStore 从存储中启动子进程
+func (s *HookServerManager) startProcessesFromStore(store *HookStore, hookers map[string]IHooker) {
+	if store == nil {
+		return
+	}
+
+	allHooks := store.GetAllHooks()
+	for name, reg := range allHooks {
+		// 只启动 grpc 类型的钩子
+		if reg.HookType != HookTypeGrpc {
+			continue
+		}
+
+		// 检查是否有 command 字段
+		if reg.Command == "" {
+			if s.logger != nil {
+				s.logger.Warn(fmt.Sprintf("[HookServerManager] 钩子 %s 没有配置 command，跳过启动", name))
+			}
+			continue
+		}
+
+		// 启动子进程
+		if err := s.startProcess(name, reg); err != nil {
+			if s.logger != nil {
+				s.logger.Error(fmt.Sprintf("[HookServerManager] 启动钩子 %s 子进程失败", name), err)
+			}
+		}
+	}
+}
+
+// startProcess 启动单个子进程
+func (s *HookServerManager) startProcess(name string, reg *HookRegistration) error {
+	// 解析命令
+	command := reg.Command
+	if command == "" {
+		return fmt.Errorf("command 为空")
+	}
+
+	// 处理命令中的环境变量替换
+	// 格式: ${ENV_VAR} 会被替换为环境变量的值
+	command = os.ExpandEnv(command)
+
+	// 分割命令和参数
+	parts := strings.Fields(command)
+	if len(parts) == 0 {
+		return fmt.Errorf("command 格式无效: %s", command)
+	}
+
+	cmdName := parts[0]
+	cmdArgs := parts[1:]
+
+	// 创建命令
+	cmd := exec.Command(cmdName, cmdArgs...)
+
+	// 设置工作目录为钩子配置所在目录
+	cmd.Dir = reg.ConfigPath
+
+	// 继承父进程的环境变量
+	cmd.Env = os.Environ()
+
+	// 设置子进程的输出
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+
+	// 启动子进程
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("启动子进程失败: %w", err)
+	}
+
+	s.processes[name] = cmd.Process
+
+	if s.logger != nil {
+		s.logger.Info(fmt.Sprintf("[HookServerManager] 钩子 %s 子进程已启动 (PID: %d)", name, cmd.Process.Pid))
+	}
+
+	// 等待子进程结束（非阻塞）
+	go func() {
+		if err := cmd.Wait(); err != nil {
+			if s.logger != nil {
+				s.logger.Warn(fmt.Sprintf("[HookServerManager] 钩子 %s 子进程已退出: %v", name, err))
+			}
+		}
+		// 从进程列表中移除
+		s.mu.Lock()
+		delete(s.processes, name)
+		s.mu.Unlock()
+	}()
+
+	return nil
+}
+
+// Stop 停止 gRPC 服务器和所有子进程
 func (s *HookServerManager) Stop() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -102,6 +228,10 @@ func (s *HookServerManager) Stop() {
 		return
 	}
 
+	// 停止所有子进程
+	s.stopAllProcesses()
+
+	// 停止 gRPC 服务器
 	if s.server != nil {
 		s.server.GracefulStop()
 	}
@@ -112,8 +242,29 @@ func (s *HookServerManager) Stop() {
 
 	s.started = false
 	if s.logger != nil {
-		s.logger.Info("[HookServerManager] gRPC 服务器已停止")
+		s.logger.Info("[HookServerManager] 钩子服务器已停止")
 	}
+}
+
+// stopAllProcesses 停止所有子进程
+func (s *HookServerManager) stopAllProcesses() {
+	for name, process := range s.processes {
+		if process == nil {
+			continue
+		}
+
+		if s.logger != nil {
+			s.logger.Info(fmt.Sprintf("[HookServerManager] 正在停止钩子 %s 子进程 (PID: %d)", name, process.Pid))
+		}
+
+		// 强制杀死子进程
+		if err := process.Kill(); err != nil {
+			s.logger.Error(fmt.Sprintf("[HookServerManager] 杀死子进程失败: %v", err), err)
+		}
+	}
+
+	// 清空进程列表
+	s.processes = make(map[string]*os.Process)
 }
 
 // IsStarted 是否已启动

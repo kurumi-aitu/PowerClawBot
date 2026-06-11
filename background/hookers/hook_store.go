@@ -134,6 +134,11 @@ func (s *HookStore) loadHookFromDir(hookName string, hookDir string) (*HookRegis
 		return nil, fmt.Errorf("无效的 hookType: %s", hookConfig.HookType)
 	}
 
+	// grpc 类型必须有 command 字段
+	if hookConfig.HookType == HookTypeGrpc && hookConfig.Command == "" {
+		return nil, fmt.Errorf("grpc 类型必须配置 command 字段")
+	}
+
 	// 验证 hookPoints
 	for _, point := range hookConfig.HookPoints {
 		if !IsValidTriggerType(point) {
@@ -159,6 +164,7 @@ func (s *HookStore) loadHookFromDir(hookName string, hookDir string) (*HookRegis
 		HookType:   hookConfig.HookType,
 		HookPoints: hookConfig.HookPoints,
 		Enable:     hookConfig.Enable,
+		Command:    hookConfig.Command,
 		Endpoint:   hookConfig.Endpoint,
 		ConfigPath: configPath,
 		PluginPath: pluginPath,
