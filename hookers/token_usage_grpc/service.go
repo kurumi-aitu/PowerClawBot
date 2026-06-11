@@ -99,8 +99,8 @@ func (s *HookServiceImpl) AfterSessionMessage(ctx context.Context, req *hookprot
 		return &hookproto.HookResponse{}, nil
 	}
 
-	// 提交消耗
-	err := consumeUsage(s.config.BaseUrl, s.config.TenantId, s.config.PlatformId, s.config.SecretKey)
+	// 提交消耗（consumedTokens 作为金额）
+	err := consumeUsage(s.config.BaseUrl, s.config.PlatformId, s.config.TenantId, s.config.SecretKey, float64(consumedTokens), "api_call")
 	if err != nil {
 		return &hookproto.HookResponse{
 			Error: fmt.Sprintf("提交用量消耗失败: %v", err),
@@ -140,10 +140,9 @@ type balanceData struct {
 
 // consumeUsageReq 用量消耗请求
 type consumeUsageReq struct {
-	TenantId    string `json:"tenantId"`
-	ComponentId string `json:"componentId"`
-	Timestamp   int64  `json:"timestamp"`
-	Sk          string `json:"sk"`
+	Amount  float64 `json:"amount"`
+	BizType string  `json:"bizType"`
+	Remark  string  `json:"remark,omitempty"`
 }
 
 // apiResponse 通用 API 响应结构
@@ -241,19 +240,23 @@ func getBalance(baseUrl, platformId, tenantId, secretKey string) (float64, error
 }
 
 // consumeUsage 提交用量消耗到租户平台
-func consumeUsage(baseUrl, tenantId, componentId, privateKey string) error {
-	timestamp := time.Now().UnixMilli()
+func consumeUsage(baseUrl, platformId, tenantId, secretKey string, amount float64, bizType string) error {
+	timestamp := fmt.Sprint(time.Now().UnixMilli())
 
-	signature, err := signRSASHA256(fmt.Sprintf("%d", timestamp), privateKey)
+	// 使用 RSA 私钥对 timestamp 签名
+	signature, err := signRSASHA256(timestamp, secretKey)
 	if err != nil {
 		return fmt.Errorf("签名失败: %w", err)
 	}
 
+	// 构建请求 URL（签名需要 URL 编码）
+	reqUrl := fmt.Sprintf("%s/feign/client/token/consume?timestamp=%s&sign=%s", baseUrl, timestamp, url.QueryEscape(signature))
+
+	// 构建请求体
 	reqBody := consumeUsageReq{
-		TenantId:    tenantId,
-		ComponentId: componentId,
-		Timestamp:   timestamp,
-		Sk:          signature,
+		Amount:  amount,
+		BizType: bizType,
+		Remark:  "token 消耗",
 	}
 
 	jsonData, err := json.Marshal(reqBody)
@@ -261,12 +264,15 @@ func consumeUsage(baseUrl, tenantId, componentId, privateKey string) error {
 		return fmt.Errorf("序列化请求失败: %w", err)
 	}
 
-	url := fmt.Sprintf("%s/tenant/consume", baseUrl)
-	req, err := http.NewRequest("POST", url, bytes.NewBuffer(jsonData))
+	req, err := http.NewRequest("POST", reqUrl, bytes.NewBuffer(jsonData))
 	if err != nil {
 		return fmt.Errorf("创建请求失败: %w", err)
 	}
+
+	// 添加必要的 Header
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Platform-Id", platformId)
+	req.Header.Set("Tenant-Id", tenantId)
 
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
@@ -285,7 +291,7 @@ func consumeUsage(baseUrl, tenantId, componentId, privateKey string) error {
 	}
 
 	// 使用通用响应处理函数
-	_, err = processApiResponse(body, privateKey)
+	_, err = processApiResponse(body, secretKey)
 	if err != nil {
 		return fmt.Errorf("提交用量消耗失败: %w", err)
 	}
