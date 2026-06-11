@@ -1,7 +1,6 @@
 package main
 
 import (
-	"log"
 	"os"
 	"testing"
 
@@ -77,8 +76,6 @@ func loadTestPlatformId(t *testing.T) string {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		t.Skipf("跳过测试：解析 hook.yaml 失败: %v", err)
 	}
-
-	log.Printf("cfg.Extra: %v", cfg.Extra)
 
 	if cfg.Extra == nil {
 		t.Skip("跳过测试：hook.yaml extra 未配置")
