@@ -1,0 +1,270 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
+	"io"
+	"net/http"
+	"sync"
+	"time"
+
+	hookproto "power-claw-bot/hookers/proto"
+)
+
+// HookServiceImpl gRPC 钩子服务实现
+type HookServiceImpl struct {
+	hookproto.HookServiceServer
+	config *Config
+}
+
+// sessionCache 会话级缓存，用于 before/after 之间的数据传递
+var sessionCache = struct {
+	sync.RWMutex
+	data map[string]*cachedSession
+}{data: make(map[string]*cachedSession)}
+
+// cachedSession 缓存的会话信息
+type cachedSession struct {
+	// BeforeTokens before_session_message 时记录的 token 用量
+	BeforeTokens int
+	// RecordedAt 记录时间
+	RecordedAt time.Time
+}
+
+// NewHookServiceImpl 创建服务实例
+func NewHookServiceImpl(cfg *Config) *HookServiceImpl {
+	return &HookServiceImpl{config: cfg}
+}
+
+// BeforeSessionMessage SessionMessage 运行前钩子
+// 1. 记录当前 token 用量到缓存
+// 2. 检查租户余额，余额不足则拦截
+func (s *HookServiceImpl) BeforeSessionMessage(ctx context.Context, req *hookproto.UserSessionContext) (*hookproto.HookResponse, error) {
+	// 记录 before 时的 token 用量
+	sessionCache.Lock()
+	sessionCache.data[req.SessionId] = &cachedSession{
+		BeforeTokens: req.TokensUsage,
+		RecordedAt:   time.Now(),
+	}
+	sessionCache.Unlock()
+
+	// 检查租户余额
+	balance, err := getBalance(s.config.BaseUrl, s.config.TenantId)
+	if err != nil {
+		return &hookproto.HookResponse{
+			Error: fmt.Sprintf("查询余额失败: %v", err),
+		}, nil
+	}
+
+	if balance <= 0 {
+		return &hookproto.HookResponse{
+			Error: "余额不足，无法继续对话",
+		}, nil
+	}
+
+	return &hookproto.HookResponse{}, nil
+}
+
+// AfterSessionMessage SessionMessage 运行后钩子
+// 1. 从缓存获取 before 时的 token 用量
+// 2. 计算消耗量并提交到租户平台
+func (s *HookServiceImpl) AfterSessionMessage(ctx context.Context, req *hookproto.UserSessionContext) (*hookproto.HookResponse, error) {
+	// 从缓存获取 before 时的记录
+	sessionCache.RLock()
+	cached, exists := sessionCache.data[req.SessionId]
+	sessionCache.RUnlock()
+
+	if !exists {
+		return &hookproto.HookResponse{}, nil
+	}
+
+	// 删除缓存
+	sessionCache.Lock()
+	delete(sessionCache.data, req.SessionId)
+	sessionCache.Unlock()
+
+	// 计算消耗量
+	consumedTokens := req.TokensUsage - cached.BeforeTokens
+	if consumedTokens <= 0 {
+		return &hookproto.HookResponse{}, nil
+	}
+
+	// 提交消耗
+	err := consumeUsage(s.config.BaseUrl, s.config.TenantId, s.config.ComponentId, s.config.PrivateKey)
+	if err != nil {
+		return &hookproto.HookResponse{
+			Error: fmt.Sprintf("提交用量消耗失败: %v", err),
+		}, nil
+	}
+
+	return &hookproto.HookResponse{}, nil
+}
+
+// BeforeTool 工具调用前钩子（不处理，直接放行）
+func (s *HookServiceImpl) BeforeTool(ctx context.Context, req *hookproto.HookToolCallContext) (*hookproto.HookResponse, error) {
+	return &hookproto.HookResponse{}, nil
+}
+
+// AfterTool 工具调用后钩子（不处理，直接放行）
+func (s *HookServiceImpl) AfterTool(ctx context.Context, req *hookproto.HookToolCallContext) (*hookproto.HookResponse, error) {
+	return &hookproto.HookResponse{}, nil
+}
+
+// ---------- 租户平台 API ----------
+
+// tenantBalanceResp 租户余额响应
+type tenantBalanceResp struct {
+	Success bool `json:"success"`
+	Data    struct {
+		TenantId string  `json:"tenantId"`
+		Amount   float64 `json:"amount"`
+	} `json:"data"`
+	Error string `json:"error,omitempty"`
+}
+
+// consumeUsageReq 用量消耗请求
+type consumeUsageReq struct {
+	TenantId    string `json:"tenantId"`
+	ComponentId string `json:"componentId"`
+	Timestamp   int64  `json:"timestamp"`
+	Sk          string `json:"sk"`
+}
+
+// consumeUsageResp 用量消耗响应
+type consumeUsageResp struct {
+	Success bool   `json:"success"`
+	Message string `json:"message,omitempty"`
+	Error   string `json:"error,omitempty"`
+}
+
+// getBalance 查询租户余额
+func getBalance(baseUrl, tenantId string) (float64, error) {
+	url := fmt.Sprintf("%s/tenant/balance?tenantId=%s", baseUrl, tenantId)
+
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return 0, fmt.Errorf("创建请求失败: %w", err)
+	}
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return 0, fmt.Errorf("请求失败: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return 0, fmt.Errorf("读取响应失败: %w", err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return 0, fmt.Errorf("HTTP 状态码 %d: %s", resp.StatusCode, string(body))
+	}
+
+	var balanceResp tenantBalanceResp
+	if err := json.Unmarshal(body, &balanceResp); err != nil {
+		return 0, fmt.Errorf("解析响应失败: %w", err)
+	}
+
+	if !balanceResp.Success {
+		return 0, fmt.Errorf("查询余额失败: %s", balanceResp.Error)
+	}
+
+	return balanceResp.Data.Amount, nil
+}
+
+// consumeUsage 提交用量消耗到租户平台
+func consumeUsage(baseUrl, tenantId, componentId, privateKey string) error {
+	timestamp := time.Now().UnixMilli()
+
+	signature, err := signRSASHA256(fmt.Sprintf("%d", timestamp), privateKey)
+	if err != nil {
+		return fmt.Errorf("签名失败: %w", err)
+	}
+
+	reqBody := consumeUsageReq{
+		TenantId:    tenantId,
+		ComponentId: componentId,
+		Timestamp:   timestamp,
+		Sk:          signature,
+	}
+
+	jsonData, err := json.Marshal(reqBody)
+	if err != nil {
+		return fmt.Errorf("序列化请求失败: %w", err)
+	}
+
+	url := fmt.Sprintf("%s/tenant/consume", baseUrl)
+	req, err := http.NewRequest("POST", url, bytes.NewBuffer(jsonData))
+	if err != nil {
+		return fmt.Errorf("创建请求失败: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("请求失败: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("读取响应失败: %w", err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("HTTP 状态码 %d: %s", resp.StatusCode, string(body))
+	}
+
+	var consumeResp consumeUsageResp
+	if err := json.Unmarshal(body, &consumeResp); err != nil {
+		return fmt.Errorf("解析响应失败: %w", err)
+	}
+
+	if !consumeResp.Success {
+		return fmt.Errorf("消耗失败: %s", consumeResp.Error)
+	}
+
+	return nil
+}
+
+// signRSASHA256 使用 RSA-SHA256 对数据签名
+func signRSASHA256(data, privateKeyPEM string) (string, error) {
+	block, _ := pem.Decode([]byte(privateKeyPEM))
+	if block == nil {
+		return "", fmt.Errorf("无法解析 PEM 块")
+	}
+
+	privateKey, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+	if err != nil {
+		privateKey, err = x509.ParsePKCS1PrivateKey(block.Bytes)
+		if err != nil {
+			return "", fmt.Errorf("解析私钥失败: %w", err)
+		}
+	}
+
+	hash := sha256.Sum256([]byte(data))
+
+	rsaKey, ok := privateKey.(*rsa.PrivateKey)
+	if !ok {
+		return "", fmt.Errorf("不是 RSA 私钥")
+	}
+
+	signature, err := rsa.SignPKCS1v15(rand.Reader, rsaKey, crypto.SHA256, hash[:])
+	if err != nil {
+		return "", fmt.Errorf("签名失败: %w", err)
+	}
+
+	return base64.StdEncoding.EncodeToString(signature), nil
+}

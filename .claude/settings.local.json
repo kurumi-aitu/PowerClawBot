@@ -165,7 +165,12 @@
       "Read(//c/Users/Administrator/go/pkg/mod/github.com/bitechdev/!resolve!spec@v1.1.10/pkg/server/staticweb/**)",
       "Bash(go work *)",
       "Bash(git checkout *)",
-      "Bash(go version *)"
+      "Bash(go version *)",
+      "Bash(go env *)",
+      "Bash(GOPROXY=https://goproxy.cn,direct go mod tidy)",
+      "Bash(GONOSUMCHECK=* GONOSUMDB=* GOFLAGS=-mod=mod GOPROXY=https://goproxy.cn,direct go mod tidy)",
+      "Bash(GONOSUMCHECK=* GONOSUMDB=* GOPROXY=https://goproxy.cn,direct go mod download google.golang.org/genproto/googleapis/rpc@v0.0.0-20260519071638-aa98bba5eb94)",
+      "Bash(GONOSUMCHECK=* GONOSUMDB=* GOPROXY=https://goproxy.cn,direct go mod tidy)"
     ]
   }
 }

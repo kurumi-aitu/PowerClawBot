@@ -1,0 +1,16 @@
+# Token Usage gRPC 钩子配置
+# 用于租户平台 token 用量统计与余额检查
+name: token_usage_grpc
+desc: 租户平台 token 用量统计钩子（gRPC 版本）
+hookType: grpc
+hookPoints:
+  - before_session_message
+  - after_session_message
+enable: true
+extra:
+  # gRPC 服务地址（必需）
+  endpoint: localhost:50051
+  # 以下配置传递给 gRPC 服务端（通过环境变量）
+  base_url: https://tenant-platform.example.com
+  tenant_id: your-tenant-id
+  component_id: your-component-id
