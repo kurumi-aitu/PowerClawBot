@@ -99,7 +99,7 @@ func (s *HookServiceImpl) AfterSessionMessage(ctx context.Context, req *hookprot
 	}
 
 	// 提交消耗
-	err := consumeUsage(s.config.BaseUrl, s.config.TenantId, s.config.ComponentId, s.config.PrivateKey)
+	err := consumeUsage(s.config.BaseUrl, s.config.TenantId, s.config.ComponentId, s.config.SecretKey)
 	if err != nil {
 		return &hookproto.HookResponse{
 			Error: fmt.Sprintf("提交用量消耗失败: %v", err),
@@ -148,7 +148,7 @@ type consumeUsageResp struct {
 
 // getBalance 查询租户余额
 func getBalance(baseUrl, tenantId string) (float64, error) {
-	url := fmt.Sprintf("%s/tenant/balance?tenantId=%s", baseUrl, tenantId)
+	url := fmt.Sprintf("%s/feign/client/token/usage?tenantId=%s", baseUrl, tenantId)
 
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {

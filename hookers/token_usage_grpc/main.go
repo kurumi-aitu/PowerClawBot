@@ -6,12 +6,12 @@
 //   - AfterSessionMessage: 提交用量消耗
 //   - BeforeTool / AfterTool: 不处理，直接放行
 //
-// 环境变量配置：
+// 配置来源：hook.yaml extra 字段（优先）或环境变量
 //   LISTEN_ADDR  - 监听地址（默认 :50051）
-//   BASE_URL     - 租户平台 API 地址（必需）
-//   TENANT_ID    - 租户 ID（必需）
-//   COMPONENT_ID - 组件 ID（consume_usage 需要）
-//   PRIVATE_KEY  - RSA 私钥 PEM（consume_usage 签名需要）
+//   BASE_URL     - 租户平台 API 地址
+//   TENANT_ID    - 租户 ID
+//   COMPONENT_ID - 组件 ID
+//   SECRET_KEY   - RSA 私钥 PEM
 package main
 
 import (
@@ -46,6 +46,7 @@ func main() {
 	log.Printf("Hook gRPC 服务启动，监听地址: %s", cfg.ListenAddr)
 	log.Printf("租户平台: %s", cfg.BaseUrl)
 	log.Printf("租户 ID: %s", cfg.TenantId)
+	log.Printf("组件 ID: %s", cfg.ComponentId)
 
 	if err := server.Serve(listener); err != nil {
 		log.Fatalf("服务启动失败: %v", err)
