@@ -1,131 +1,227 @@
 package hookers
 
 import (
-	"context"
 	"encoding/json"
+	"fmt"
+	"sync"
 
-	"power-claw-bot/common/config"
 	"power-claw-bot/common/interfaces"
-	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
-
-	"github.com/firasdarwish/ore"
 )
 
-// HookManager 钩子管理器，实现 IHookManager 接口
+// HookManager 钩子管理器
+// 负责加载钩子配置、创建钩子实例、执行钩子生命周期
+// 实现 interfaces.IHookManager 接口
 type HookManager struct {
-	store    *HookStore
-	executor *HookExecutor
-	logger   interfaces.ILogger
+	store       *HookStore
+	hookers     map[string]IHooker // hookName -> 钩子实例
+	mu          sync.RWMutex
+	logger      interfaces.ILogger
+	loaded      bool
+	userManager interfaces.IUserManager
 }
 
 // NewHookManager 创建钩子管理器
-func NewHookManager() *HookManager {
-	logger := serverids.GetLogger()
-	config := serverids.GetPowerClawConfig()
-
-	store := NewHookStore(config, logger)
-	executor := NewHookExecutor(store, logger)
-
+func NewHookManager(config interfaces.IPowerClawConfig, logger interfaces.ILogger) *HookManager {
 	return &HookManager{
-		store:    store,
-		executor: executor,
-		logger:   logger,
+		store:       NewHookStore(config, logger),
+		hookers:     make(map[string]IHooker),
+		logger:      logger,
+		userManager: serverids.GetUserManager(),
 	}
 }
 
 // Initialize 初始化管理器
-func (m *HookManager) Initialize() error {
-	return m.store.Initialize()
+// 1. 通过 HookStore 加载所有钩子配置
+// 2. 通过工厂创建 IHooker 实例
+func (hm *HookManager) Initialize() error {
+	hm.mu.Lock()
+	defer hm.mu.Unlock()
+
+	// 加载钩子配置
+	if err := hm.store.Initialize(); err != nil {
+		return fmt.Errorf("加载钩子配置失败: %w", err)
+	}
+
+	// 获取所有已加载的钩子注册信息
+	allHooks := hm.store.GetAllHooks()
+
+	// 通过工厂创建钩子实例
+	for name, reg := range allHooks {
+		hooker, err := CreateHooker(reg)
+		if err != nil {
+			if hm.logger != nil {
+				hm.logger.Error(fmt.Sprintf("[HookManager] 创建钩子 %s 失败", name), err)
+			}
+			continue
+		}
+		hm.hookers[name] = hooker
+		if hm.logger != nil {
+			hm.logger.Info(fmt.Sprintf("[HookManager] 钩子 %s 已加载 (类型: %s)", name, reg.HookType))
+		}
+	}
+
+	hm.loaded = true
+	return nil
+}
+
+// GetHookStore 获取钩子存储
+func (hm *HookManager) GetHookStore() *HookStore {
+	return hm.store
+}
+
+// GetHooker 根据钩子名称获取钩子实例
+func (hm *HookManager) GetHooker(name string) (IHooker, bool) {
+	hm.mu.RLock()
+	defer hm.mu.RUnlock()
+	hooker, ok := hm.hookers[name]
+	return hooker, ok
+}
+
+// GetAllHookers 获取所有已加载的钩子实例
+func (hm *HookManager) GetAllHookers() map[string]IHooker {
+	hm.mu.RLock()
+	defer hm.mu.RUnlock()
+	result := make(map[string]IHooker, len(hm.hookers))
+	for k, v := range hm.hookers {
+		result[k] = v
+	}
+	return result
+}
+
+// IsLoaded 是否已加载
+func (hm *HookManager) IsLoaded() bool {
+	hm.mu.RLock()
+	defer hm.mu.RUnlock()
+	return hm.loaded
 }
 
 // BeforeSessionMessage SessionMessage 运行前钩子
-// 返回 error 则中断执行
-func (m *HookManager) BeforeSessionMessage(context *interfaces.IUserWorkflowSessionContext, message string) error {
-	sessionCtx := m.buildUserSessionContext(*context, message)
-	return m.executor.BeforeSessionMessage(sessionCtx)
+// 串行执行所有匹配的钩子，遇到第一个错误立即返回
+func (hm *HookManager) BeforeSessionMessage(workflowCtx *interfaces.IUserWorkflowSessionContext, message string) error {
+	// 转换为内部上下文
+	ctx := hm.toUserSessionContext(*workflowCtx, message)
+
+	hooks := hm.findMatchingHooks(HookTriggerBeforeSessionMessage, "")
+	for _, hooker := range hooks {
+		if err := hooker.BeforeSessionMessage(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // AfterSessionMessage SessionMessage 运行后钩子
-// fire-and-forget，并行执行
-func (m *HookManager) AfterSessionMessage(context *interfaces.IUserWorkflowSessionContext) {
-	sessionCtx := m.buildUserSessionContext(*context, "")
-	m.executor.AfterSessionMessage(sessionCtx)
+// 并行执行所有匹配的钩子（fire-and-forget）
+func (hm *HookManager) AfterSessionMessage(workflowCtx *interfaces.IUserWorkflowSessionContext) {
+	// 转换为内部上下文
+	ctx := hm.toUserSessionContext(*workflowCtx, "")
+
+	hooks := hm.findMatchingHooks(HookTriggerAfterSessionMessage, "")
+	var wg sync.WaitGroup
+	for _, hooker := range hooks {
+		wg.Add(1)
+		go func(h IHooker) {
+			defer wg.Done()
+			h.AfterSessionMessage(ctx)
+		}(hooker)
+	}
+	wg.Wait()
 }
 
 // BeforeTool 工具调用前钩子
-// 返回 error 则跳过调用，设置工具结果为错误内容
-func (m *HookManager) BeforeTool(context *interfaces.IUserWorkflowSessionContext, toolContext *interfaces.ToolCallContext, args *map[string]interface{}) error {
-	hookToolCtx := m.buildHookToolCallContext(*context, toolContext, args, "")
-	return m.executor.BeforeTool(hookToolCtx)
+// 串行执行所有匹配的钩子，遇到第一个错误立即返回
+func (hm *HookManager) BeforeTool(workflowCtx *interfaces.IUserWorkflowSessionContext, toolCtx *interfaces.ToolCallContext, args *map[string]interface{}) error {
+	// 转换为内部上下文
+	ctx := hm.toToolCallContext(*workflowCtx, toolCtx, args, "")
+
+	hooks := hm.findMatchingHooks(HookTriggerBeforeTool, toolCtx.ToolName)
+	for _, hooker := range hooks {
+		if err := hooker.BeforeTool(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // AfterTool 工具调用后钩子
-// fire-and-forget，并行执行
-func (m *HookManager) AfterTool(context *interfaces.IUserWorkflowSessionContext, toolContext *interfaces.ToolCallContext, result string) {
-	hookToolCtx := m.buildHookToolCallContext(*context, toolContext, nil, result)
-	m.executor.AfterTool(hookToolCtx)
+// 并行执行所有匹配的钩子（fire-and-forget）
+func (hm *HookManager) AfterTool(workflowCtx *interfaces.IUserWorkflowSessionContext, toolCtx *interfaces.ToolCallContext, result string) {
+	// 转换为内部上下文
+	ctx := hm.toToolCallContext(*workflowCtx, toolCtx, nil, result)
+
+	hooks := hm.findMatchingHooks(HookTriggerAfterTool, toolCtx.ToolName)
+	var wg sync.WaitGroup
+	for _, hooker := range hooks {
+		wg.Add(1)
+		go func(h IHooker) {
+			defer wg.Done()
+			h.AfterTool(ctx, result)
+		}(hooker)
+	}
+	wg.Wait()
 }
 
-// buildUserSessionContext 从 IUserWorkflowSessionContext 构建 UserSessionContext
-func (m *HookManager) buildUserSessionContext(context interfaces.IUserWorkflowSessionContext, message string) *messages.UserSessionContext {
-	return &messages.UserSessionContext{
-		Username:    context.GetUsername(),
+// findMatchingHooks 查找匹配触发点和工具名的钩子实例
+func (hm *HookManager) findMatchingHooks(triggerType HookTriggerType, toolName string) []IHooker {
+	hm.mu.RLock()
+	defer hm.mu.RUnlock()
+
+	// 通过 HookStore 查找匹配的钩子注册信息
+	matchedRegs := hm.store.FindMatchingHooks(triggerType, toolName)
+
+	// 转换为已加载的钩子实例
+	var result []IHooker
+	for _, reg := range matchedRegs {
+		if hooker, ok := hm.hookers[reg.Name]; ok {
+			result = append(result, hooker)
+		}
+	}
+	return result
+}
+
+// toUserSessionContext 将 IUserWorkflowSessionContext 转换为内部 UserSessionContext
+func (hm *HookManager) toUserSessionContext(workflowCtx interfaces.IUserWorkflowSessionContext, message string) *UserSessionContext {
+	user, err := hm.userManager.GetUser(workflowCtx.GetUsername())
+	if user == nil || err != nil {
+		return nil
+	}
+
+	totalTokenUsage := 0
+	for _, usage := range workflowCtx.GetUsedModels() {
+		totalTokenUsage += usage.TotalTokens
+	}
+
+	return &UserSessionContext{
+		SessionId:   workflowCtx.GetSessionId(),
+		Title:       workflowCtx.GetTitle(),
 		Message:     message,
-		SessionId:   context.GetSessionId(),
-		Title:       context.GetTitle(),
-		TokensUsage: m.aggregateTokensUsage(context.GetUsedModels()),
+		User:        *user,
+		TokensUsage: totalTokenUsage,
 	}
 }
 
-// buildHookToolCallContext 构建 HookToolCallContext
-func (m *HookManager) buildHookToolCallContext(
-	context interfaces.IUserWorkflowSessionContext,
-	toolContext *interfaces.ToolCallContext,
-	args *map[string]interface{},
-	result string,
-) *messages.HookToolCallContext {
-	// 将 args 转为 JSON 字符串
-	argsStr := ""
-	if args != nil {
-		data, err := json.Marshal(*args)
-		if err == nil {
-			argsStr = string(data)
-		}
-	}
-
-	return &messages.HookToolCallContext{
-		ToolName:  toolContext.ToolName,
-		Args:      argsStr,
+// toToolCallContext 将 ToolCallContext 转换为内部 HookToolCallContext
+func (hm *HookManager) toToolCallContext(workflowCtx interfaces.IUserWorkflowSessionContext, toolCtx *interfaces.ToolCallContext, args *map[string]interface{}, result string) *HookToolCallContext {
+	ctx := &HookToolCallContext{
+		ToolName:  toolCtx.ToolName,
+		SessionId: workflowCtx.GetSessionId(),
+		Title:     workflowCtx.GetTitle(),
 		Result:    result,
-		SessionId: context.GetSessionId(),
-		Title:     context.GetTitle(),
 	}
-}
 
-// aggregateTokensUsage 聚合所有模型的 token 使用统计
-func (m *HookManager) aggregateTokensUsage(usedModels map[string]config.TokensUsage) config.TokensUsage {
-	var total config.TokensUsage
-	for _, usage := range usedModels {
-		total.PromptTokens += usage.PromptTokens
-		total.CompletionTokens += usage.CompletionTokens
-		total.TotalTokens += usage.TotalTokens
-		total.CacheTokens += usage.CacheTokens
-	}
-	return total
-}
-
-// Register 将 HookManager 注册为 ore 容器中的单例
-func Register() {
-	ore.RegisterFunc[interfaces.IHookManager](ore.Singleton, func(ctx context.Context) (interfaces.IHookManager, context.Context) {
-		manager := NewHookManager()
-		// 初始化时从磁盘加载钩子配置
-		if err := manager.Initialize(); err != nil {
-			logger := serverids.GetLogger()
-			if logger != nil {
-				logger.Error("[HookManager] 初始化失败", err)
+	// 序列化 args 为 JSON 格式
+	if args != nil {
+		jsonBytes, err := json.Marshal(*args)
+		if err != nil {
+			if hm.logger != nil {
+				hm.logger.Warn(fmt.Sprintf("[HookManager] 序列化工具参数失败: %v", err))
 			}
+			ctx.Args = "{}"
+		} else {
+			ctx.Args = string(jsonBytes)
 		}
-		return manager, ctx
-	})
+	}
+
+	return ctx
 }

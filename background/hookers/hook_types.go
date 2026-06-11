@@ -1,7 +1,6 @@
 package hookers
 
 import (
-	"power-claw-bot/common/config"
 	"power-claw-bot/common/messages"
 )
 
@@ -35,8 +34,8 @@ const (
 type HookConfig struct {
 	// Name 钩子名称（目录名）
 	Name string `yaml:"name"`
-	// Desc 钩子描述
-	Desc string `yaml:"desc"`
+	// Describe 钩子描述
+	Describe string `yaml:"describe"`
 	// HookType 钩子类型
 	HookType HookType `yaml:"hookType"`
 	// HookPoints 触发点列表
@@ -73,18 +72,6 @@ type HookRegistration struct {
 	UpdateTime int64 `json:"updateTime"`
 }
 
-// HookEvent 钩子事件数据（传递给插件/Webhook 的通用结构）
-type HookEvent struct {
-	// Event 触发点名称
-	Event HookTriggerType `json:"event"`
-	// SessionId 会话 ID
-	SessionId string `json:"sessionId"`
-	// Username 用户名称
-	Username string `json:"username"`
-	// Data 事件数据（具体类型取决于触发点）
-	Data interface{} `json:"data"`
-}
-
 // HookResponse 钩子响应（插件/Webhook 返回）
 type HookResponse struct {
 	// Error 错误信息，非空表示拦截/失败（before_session_message / before_tool 使用）
@@ -104,7 +91,7 @@ type UserSessionContext struct {
 	// Title 会话标题
 	Title string `json:"title"`
 	// TokensUsage token 使用统计
-	TokensUsage config.TokensUsage `json:"tokensUsage"`
+	TokensUsage int `json:"tokensUsage"`
 }
 
 // HookToolCallContext 钩子工具调用上下文

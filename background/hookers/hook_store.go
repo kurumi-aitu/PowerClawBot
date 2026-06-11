@@ -75,6 +75,17 @@ func (s *HookStore) Initialize() error {
 	return nil
 }
 
+// GetAllHooks 获取所有已加载的钩子注册信息
+func (s *HookStore) GetAllHooks() map[string]*HookRegistration {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	result := make(map[string]*HookRegistration, len(s.hooks))
+	for k, v := range s.hooks {
+		result[k] = v
+	}
+	return result
+}
+
 // loadHookFromDir 从目录加载钩子配置
 func (s *HookStore) loadHookFromDir(hookName string, hookDir string) (*HookRegistration, error) {
 	configPath := filepath.Join(hookDir, "hook.yaml")
@@ -100,6 +111,23 @@ func (s *HookStore) loadHookFromDir(hookName string, hookDir string) (*HookRegis
 	}
 	if len(hookConfig.HookPoints) == 0 {
 		return nil, fmt.Errorf("hookPoints 不能为空")
+	}
+
+	// Enable 默认为 true（Go bool 默认值是 false，需要显式处理）
+	// 如果 YAML 中没有明确设置 enable 字段，默认启用
+	// 注意：yaml.Unmarshal 对于未设置的 bool 字段会保持零值 false
+	// 因此这里需要检查是否是未设置的情况
+	// 由于无法区分 "未设置" 和 "设置为 false"，采用约定：只有明确写 enable: false 才禁用
+	// 为简化处理，将 HookConfig.Enable 改为指针类型或使用默认启用策略
+	// 这里采用默认启用策略：如果 enable 字段在 YAML 中不存在，默认为 true
+	if !hookConfig.Enable {
+		// 检查 YAML 中是否明确设置了 enable 字段
+		var rawConfig map[string]interface{}
+		if err := yaml.Unmarshal(data, &rawConfig); err == nil {
+			if _, exists := rawConfig["enable"]; !exists {
+				hookConfig.Enable = true
+			}
+		}
 	}
 
 	// 验证 hookType
@@ -128,7 +156,7 @@ func (s *HookStore) loadHookFromDir(hookName string, hookDir string) (*HookRegis
 	hookReg := &HookRegistration{
 		Id:         hookName,
 		Name:       hookConfig.Name,
-		Describe:   hookConfig.Desc,
+		Describe:   hookConfig.Describe,
 		HookType:   hookConfig.HookType,
 		HookPoints: hookConfig.HookPoints,
 		Enable:     hookConfig.Enable,
@@ -167,7 +195,9 @@ func (s *HookStore) FindMatchingHooks(triggerType HookTriggerType, toolName stri
 			continue
 		}
 
-		// 检查匹配规则（仅工具触发点需要匹配工具名）
+		// 检查匹配规则
+		// 仅当 toolName 非空（工具级钩子）时，才检查 targetTool 匹配
+		// toolName 为空表示 session 级钩子，不需要匹配 targetTool
 		if toolName != "" && hook.Extra != nil {
 			if targetTool, ok := hook.Extra["targetTool"].(string); ok && targetTool != "" && targetTool != toolName {
 				continue

@@ -76,6 +76,7 @@ const modules = [
   'ai',
   'execute',
   'tasks',
+  'hookers',
   'gateway',
   'coding_agent_gateway',
 ];

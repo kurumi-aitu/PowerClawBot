@@ -1,0 +1,94 @@
+package impls
+
+import (
+	"fmt"
+	"plugin"
+
+	"power-claw-bot/hookers"
+)
+
+// GoPluginHooker Go 插件钩子实现
+// 通过 Go plugin 机制加载 .so 文件执行钩子逻辑
+type GoPluginHooker struct {
+	reg        *hookers.HookRegistration
+	handleHook func(triggerType string, data interface{}) (*hookers.HookResponse, error)
+}
+
+func init() {
+	hookers.RegisterHookFactory(hookers.HookTypeGoPlugin, func(reg *hookers.HookRegistration) (hookers.IHooker, error) {
+		return NewGoPluginHooker(reg)
+	})
+}
+
+// NewGoPluginHooker 创建 Go 插件钩子实例
+// 加载 .so 插件文件，查找 HandleHook 导出函数
+func NewGoPluginHooker(reg *hookers.HookRegistration) (*GoPluginHooker, error) {
+	if reg.PluginPath == "" {
+		return nil, fmt.Errorf("插件路径为空")
+	}
+
+	// 加载插件
+	p, err := plugin.Open(reg.PluginPath)
+	if err != nil {
+		return nil, fmt.Errorf("加载插件 %s 失败: %w", reg.PluginPath, err)
+	}
+
+	// 查找 HandleHook 导出函数
+	// 约定：插件需要导出 HandleHook 函数，签名：
+	// func HandleHook(triggerType string, data interface{}) (*HookResponse, error)
+	sym, err := p.Lookup("HandleHook")
+	if err != nil {
+		return nil, fmt.Errorf("查找 HandleHook 函数失败: %w", err)
+	}
+
+	// 类型断言
+	handleHook, ok := sym.(func(string, interface{}) (*hookers.HookResponse, error))
+	if !ok {
+		return nil, fmt.Errorf("HandleHook 函数签名不正确，期望: func(string, interface{}) (*HookResponse, error)")
+	}
+
+	return &GoPluginHooker{
+		reg:        reg,
+		handleHook: handleHook,
+	}, nil
+}
+
+// BeforeSessionMessage SessionMessage 运行前钩子
+func (g *GoPluginHooker) BeforeSessionMessage(ctx *hookers.UserSessionContext) error {
+	return g.executeHook(hookers.HookTriggerBeforeSessionMessage, ctx)
+}
+
+// AfterSessionMessage SessionMessage 运行后钩子
+// fire-and-forget，忽略错误
+func (g *GoPluginHooker) AfterSessionMessage(ctx *hookers.UserSessionContext) {
+	_ = g.executeHook(hookers.HookTriggerAfterSessionMessage, ctx)
+}
+
+// BeforeTool 工具调用前钩子
+func (g *GoPluginHooker) BeforeTool(toolCtx *hookers.HookToolCallContext) error {
+	return g.executeHook(hookers.HookTriggerBeforeTool, toolCtx)
+}
+
+// AfterTool 工具调用后钩子
+// fire-and-forget，忽略错误
+func (g *GoPluginHooker) AfterTool(toolCtx *hookers.HookToolCallContext, result string) {
+	toolCtx.Result = result
+	_ = g.executeHook(hookers.HookTriggerAfterTool, toolCtx)
+}
+
+// executeHook 执行插件钩子
+// 直接传递 context 给插件，触发类型作为独立参数
+func (g *GoPluginHooker) executeHook(triggerType hookers.HookTriggerType, data interface{}) error {
+	// 调用插件
+	resp, err := g.handleHook(string(triggerType), data)
+	if err != nil {
+		return fmt.Errorf("插件执行失败: %w", err)
+	}
+
+	// 如果响应包含错误信息，返回错误
+	if resp != nil && resp.Error != "" {
+		return fmt.Errorf("%s", resp.Error)
+	}
+
+	return nil
+}
