@@ -18,7 +18,7 @@
 
 ## 配置说明
 
-### .env 文件
+### 配置文件 文件
 
 插件目录下创建 `.env` 文件：
 
@@ -133,13 +133,3 @@ COMPONENT_ID=your-component-id
 
 ---
 
-## 文件结构
-
-```
-plugins/tenant_login/
-├── main.go           # 插件源码
-├── plugin.wasm       # 编译产物
-├── .env              # 配置文件（不提交到 Git）
-├── .env.example      # 配置示例
-└── AGENTS.md         # 本文档
-```
