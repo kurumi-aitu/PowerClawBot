@@ -58,7 +58,7 @@ func (s *HookServiceImpl) BeforeSessionMessage(ctx context.Context, req *hookpro
 	sessionCache.Unlock()
 
 	// 检查租户余额
-	balance, err := getBalance(s.config.BaseUrl, s.config.ComponentId, s.config.TenantId, s.config.SecretKey)
+	balance, err := getBalance(s.config.BaseUrl, s.config.PlatformId, s.config.TenantId, s.config.SecretKey)
 	if err != nil {
 		return &hookproto.HookResponse{
 			Error: fmt.Sprintf("查询余额失败: %v", err),
@@ -99,7 +99,7 @@ func (s *HookServiceImpl) AfterSessionMessage(ctx context.Context, req *hookprot
 	}
 
 	// 提交消耗
-	err := consumeUsage(s.config.BaseUrl, s.config.TenantId, s.config.ComponentId, s.config.SecretKey)
+	err := consumeUsage(s.config.BaseUrl, s.config.TenantId, s.config.PlatformId, s.config.SecretKey)
 	if err != nil {
 		return &hookproto.HookResponse{
 			Error: fmt.Sprintf("提交用量消耗失败: %v", err),
@@ -131,10 +131,10 @@ type tenantBalanceResp struct {
 
 // balanceData 解密后的余额数据
 type balanceData struct {
-	TenantId   string  `json:"tenantId"`
-	AccountType int    `json:"accountType"`
-	Balance    float64 `json:"balance"`
-	UpdateTime string  `json:"updateTime"`
+	TenantId    string  `json:"tenantId"`
+	AccountType int     `json:"accountType"`
+	Balance     float64 `json:"balance"`
+	UpdateTime  string  `json:"updateTime"`
 }
 
 // consumeUsageReq 用量消耗请求
@@ -153,7 +153,7 @@ type consumeUsageResp struct {
 }
 
 // getBalance 查询租户余额
-func getBalance(baseUrl, componentId, tenantId, secretKey string) (float64, error) {
+func getBalance(baseUrl, platformId, tenantId, secretKey string) (float64, error) {
 	timestamp := time.Now().UnixMilli()
 
 	// 使用 RSA 私钥对 timestamp 签名
@@ -171,7 +171,7 @@ func getBalance(baseUrl, componentId, tenantId, secretKey string) (float64, erro
 	}
 
 	// 添加必要的 Header
-	req.Header.Set("Platform-Id", componentId)
+	req.Header.Set("Platform-Id", platformId)
 	req.Header.Set("Tenant-Id", tenantId)
 
 	client := &http.Client{Timeout: 10 * time.Second}

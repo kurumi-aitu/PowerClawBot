@@ -26,8 +26,8 @@ type Config struct {
 	BaseUrl string
 	// TenantId 租户 ID
 	TenantId string
-	// ComponentId 组件 ID（同时作为 Platform-Id）
-	ComponentId string
+	// PlatformId 平台 ID
+	PlatformId string
 	// SecretKey RSA 私钥（PEM 格式）
 	SecretKey string
 }
@@ -50,8 +50,8 @@ func LoadConfig() (*Config, error) {
 		if v, ok := extra["tenant_id"].(string); ok {
 			cfg.TenantId = v
 		}
-		if v, ok := extra["component_id"].(string); ok {
-			cfg.ComponentId = v
+		if v, ok := extra["platform_id"].(string); ok {
+			cfg.PlatformId = v
 		}
 		if v, ok := extra["secret_key"].(string); ok {
 			cfg.SecretKey = v
@@ -72,8 +72,8 @@ func LoadConfig() (*Config, error) {
 	if v := os.Getenv("TENANT_ID"); v != "" {
 		cfg.TenantId = v
 	}
-	if v := os.Getenv("COMPONENT_ID"); v != "" {
-		cfg.ComponentId = v
+	if v := os.Getenv("PLATFORM_ID"); v != "" {
+		cfg.PlatformId = v
 	}
 	if v := os.Getenv("SECRET_KEY"); v != "" {
 		cfg.SecretKey = v

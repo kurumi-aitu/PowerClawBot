@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"os"
 	"testing"
 
@@ -63,8 +64,8 @@ func loadTestSecretKey(t *testing.T) string {
 	return key
 }
 
-// loadTestComponentId 从 hook.yaml 获取测试用的 component_id
-func loadTestComponentId(t *testing.T) string {
+// loadTestPlatformId 从 hook.yaml 获取测试用的 platform_id
+func loadTestPlatformId(t *testing.T) string {
 	t.Helper()
 
 	data, err := os.ReadFile("hook.yaml")
@@ -77,13 +78,15 @@ func loadTestComponentId(t *testing.T) string {
 		t.Skipf("跳过测试：解析 hook.yaml 失败: %v", err)
 	}
 
+	log.Printf("cfg.Extra: %v", cfg.Extra)
+
 	if cfg.Extra == nil {
 		t.Skip("跳过测试：hook.yaml extra 未配置")
 	}
-
-	id, _ := cfg.Extra["component_id"].(string)
+	// 更新为 platform_id
+	id, _ := cfg.Extra["platform_id"].(string)
 	if id == "" {
-		t.Skip("跳过测试：component_id 未配置")
+		t.Skip("跳过测试：platform_id 未配置")
 	}
 
 	return id
@@ -92,10 +95,10 @@ func loadTestComponentId(t *testing.T) string {
 // TestGetBalance 测试查询租户余额接口
 func TestGetBalance(t *testing.T) {
 	baseUrl := loadTestBaseUrl(t)
-	componentId := loadTestComponentId(t)
+	platformId := loadTestPlatformId(t)
 	secretKey := loadTestSecretKey(t)
 
-	balance, err := getBalance(baseUrl, componentId, testTenantId, secretKey)
+	balance, err := getBalance(baseUrl, platformId, testTenantId, secretKey)
 	if err != nil {
 		t.Fatalf("查询余额失败: %v", err)
 	}
@@ -107,9 +110,9 @@ func TestGetBalance(t *testing.T) {
 func TestConsumeUsage(t *testing.T) {
 	baseUrl := loadTestBaseUrl(t)
 	secretKey := loadTestSecretKey(t)
-	componentId := loadTestComponentId(t)
+	platformId := loadTestPlatformId(t)
 
-	err := consumeUsage(baseUrl, testTenantId, componentId, secretKey)
+	err := consumeUsage(baseUrl, testTenantId, platformId, secretKey)
 	if err != nil {
 		t.Fatalf("提交用量消耗失败: %v", err)
 	}
