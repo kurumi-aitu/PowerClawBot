@@ -209,6 +209,83 @@ func _hookService_AfterTool_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+// ---------- TenantHookService 服务定义 ----------
+
+const TenantHookServiceName = "hook.TenantHookService"
+
+// TenantHookServiceServer 租户钩子服务端接口
+type TenantHookServiceServer interface {
+	// Authenticate 验证租户 token 并返回用户信息
+	Authenticate(ctx context.Context, req *AuthenticateRequest) (*AuthenticateResponse, error)
+}
+
+// TenantHookServiceClient 租户钩子客户端接口
+type TenantHookServiceClient interface {
+	Authenticate(ctx context.Context, req *AuthenticateRequest, opts ...grpc.CallOption) (*AuthenticateResponse, error)
+}
+
+// ---------- TenantHookService 客户端实现 ----------
+
+type tenantHookServiceClient struct {
+	cc *grpc.ClientConn
+}
+
+// NewTenantHookServiceClient 创建租户钩子 gRPC 客户端
+func NewTenantHookServiceClient(cc *grpc.ClientConn) TenantHookServiceClient {
+	return &tenantHookServiceClient{cc}
+}
+
+func (c *tenantHookServiceClient) Authenticate(ctx context.Context, req *AuthenticateRequest, opts ...grpc.CallOption) (*AuthenticateResponse, error) {
+	out := new(AuthenticateResponse)
+	err := c.cc.Invoke(ctx, "/"+TenantHookServiceName+"/Authenticate", req, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ---------- TenantHookService 服务注册 ----------
+
+// _TenantHookService_Handler 服务方法处理器包装
+type _TenantHookService_Handler struct {
+	srv TenantHookServiceServer
+}
+
+// RegisterTenantHookServiceServer 注册租户钩子 gRPC 服务到服务器
+func RegisterTenantHookServiceServer(s *grpc.Server, srv TenantHookServiceServer) {
+	s.RegisterService(&TenantHookService_ServiceDesc, srv)
+}
+
+// TenantHookService_ServiceDesc 租户钩子 gRPC 服务描述符
+var TenantHookService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: TenantHookServiceName,
+	HandlerType: (*TenantHookServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "Authenticate",
+			Handler:    _tenantHookService_Authenticate_Handler,
+		},
+	},
+}
+
+func _tenantHookService_Authenticate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AuthenticateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TenantHookServiceServer).Authenticate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/" + TenantHookServiceName + "/Authenticate",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TenantHookServiceServer).Authenticate(ctx, req.(*AuthenticateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ---------- 转换工具 ----------
 
 // FromGoUser 从 Go 结构体转换

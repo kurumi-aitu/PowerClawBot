@@ -2,6 +2,7 @@ package hookers
 
 import (
 	"context"
+	"fmt"
 	"power-claw-bot/common/interfaces"
 	serverids "power-claw-bot/common/serverIds"
 
@@ -20,6 +21,30 @@ func Register() {
 			if logger != nil {
 				logger.Error("[HookManager] 初始化失败", err)
 			}
+		}
+
+		return manager, ctx
+	})
+
+	// 注册 TenantHookManager
+	ore.RegisterFunc(ore.Singleton, func(ctx context.Context) (interfaces.ITenantHookManager, context.Context) {
+		cfg := serverids.GetPowerClawConfig()
+		logger := serverids.GetLogger()
+
+		// 从配置中获取租户钩子 gRPC 端点
+		endpoint := cfg.GetTenantHookEndpoint()
+
+		manager, err := NewTenantHookManager(endpoint)
+		if err != nil {
+			if logger != nil {
+				logger.Error(fmt.Sprintf("[TenantHookManager] 初始化失败: %v", err), err)
+			}
+			// 返回 nil，调用方需要处理
+			return nil, ctx
+		}
+
+		if logger != nil {
+			logger.Info("[TenantHookManager] 初始化成功，端点: %s", endpoint)
 		}
 
 		return manager, ctx

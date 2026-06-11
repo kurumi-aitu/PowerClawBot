@@ -25,6 +25,7 @@ type PowerClawConfig struct {
 	CorsEnabled                  bool
 	FileAccessConfig             config.FileAccessConfig         `json:"fileAccessConfig"`
 	EmbeddingConfig              config.EmbedConfig              `json:"embeddingConfig"`
+	TenantHookEndpoint           string                          `json:"tenantHookEndpoint"`
 }
 
 // NewPowerClawConfig 创建一个新的 PowerClawConfig 实例。
@@ -40,6 +41,7 @@ func NewPowerClawConfig(configPath string) *PowerClawConfig {
 		ContextCompactStrategyConfig: config.DefaultContextCompactStrategyConfig(),
 		ToolCallConfig:               config.DefaultToolCallConfig(),
 		ChatSettings:                 config.DefaultChatSettings(),
+		TenantHookEndpoint:           "localhost:50052",
 	}
 
 	c.LoadConfig(configPath)
@@ -189,6 +191,8 @@ func (c *PowerClawConfig) GetCorsEnabled() bool                        { return 
 func (c *PowerClawConfig) SetCorsEnabled(enabled bool)                 { c.CorsEnabled = enabled }
 func (c *PowerClawConfig) GetFileAccessConfig() config.FileAccessConfig { return c.FileAccessConfig }
 func (c *PowerClawConfig) SetFileAccessConfig(cfg config.FileAccessConfig) { c.FileAccessConfig = cfg }
+func (c *PowerClawConfig) GetTenantHookEndpoint() string               { return c.TenantHookEndpoint }
+func (c *PowerClawConfig) SetTenantHookEndpoint(endpoint string)       { c.TenantHookEndpoint = endpoint }
 
 // ---------------------------------------------------------------------------
 // 配置文件操作

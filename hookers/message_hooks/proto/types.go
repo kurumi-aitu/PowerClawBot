@@ -38,3 +38,31 @@ type HookResponse struct {
 	Error  string `json:"error,omitempty"`
 	Reason string `json:"reason,omitempty"`
 }
+
+// AuthenticateRequest 认证请求
+type AuthenticateRequest struct {
+	// Token 租户平台的认证令牌
+	Token string `json:"token"`
+	// User 当前用户信息（可选，用于更新）
+	User *User `json:"user,omitempty"`
+}
+
+// AuthenticateResponse 认证响应
+type AuthenticateResponse struct {
+	// Success 是否成功
+	Success bool `json:"success"`
+	// User 认证后的用户信息
+	User *User `json:"user,omitempty"`
+	// Error 错误信息
+	Error string `json:"error,omitempty"`
+}
+
+// TenantUserInfo 租户平台返回的用户信息
+type TenantUserInfo struct {
+	// Id 用户 ID
+	Id int64 `json:"id"`
+	// UserName 用户昵称
+	UserName string `json:"userName"`
+	// Avatar 头像 URL
+	Avatar string `json:"avatar,omitempty"`
+}

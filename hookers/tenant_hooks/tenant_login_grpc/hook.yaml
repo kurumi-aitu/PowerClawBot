@@ -1,0 +1,13 @@
+# 租户登录验证 gRPC 钩子配置
+# 用于验证租户平台的 token 并返回用户信息
+name: tenant_login_grpc
+describe: 租户登录验证钩子（gRPC 版本）
+hookType: grpc
+hookPoints:
+  - authenticate
+enable: true
+extra:
+  # gRPC 服务地址（必需）
+  endpoint: localhost:50052
+  # 租户平台 API 地址
+  base_url: http://112.15.190.110:8085

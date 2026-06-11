@@ -62,6 +62,9 @@ type IPowerClawConfig interface {
 	GetCorsEnabled() bool
 	SetCorsEnabled(enabled bool)
 
+	GetTenantHookEndpoint() string
+	SetTenantHookEndpoint(endpoint string)
+
 	// --- behaviour ---
 
 	// LoadConfig reads configuration from the given path.
