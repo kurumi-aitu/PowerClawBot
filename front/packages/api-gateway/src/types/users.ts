@@ -67,11 +67,10 @@ export interface RefreshTokenResponse {
 
 /**
  * 租户登录请求
+ * token 通过请求头 Authorization 传递
  */
 export interface TenantLoginRequest {
-    tenantName: string;
-    tenantSecret: string;
-    /** 租户ID（创建新租户时必填） */
+    /** 租户ID */
     tenantId: string;
 }
 

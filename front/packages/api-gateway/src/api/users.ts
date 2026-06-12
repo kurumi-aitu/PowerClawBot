@@ -52,11 +52,12 @@ export const usersApi = {
 
     /**
      * 租户登录
-     * @param data 租户登录信息
-     * @returns 租户信息和token
+     * token 通过请求头 Authorization 传递，请求体只需 tenantId
+     * @param data 租户登录信息 { tenantId }
+     * @returns 登录结果消息
      */
     tenantLogin: (data: TenantLoginRequest) =>
-        getApiInstance().post<any, ApiResponse<LoginResponse>>('/users/tenant-login', data),
+        getApiInstance().post<any, ApiResponse<{ message: string }>>('/users/tenant-login', data),
 
     /**
      * 获取所有用户（管理员权限）
