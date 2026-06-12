@@ -13,45 +13,15 @@ func Register() {
 	cfg := serverids.GetPowerClawConfig()
 	logger := serverids.GetLogger()
 
-	// 1. 注册 MessageHookManager
-	ore.RegisterFunc(ore.Singleton, func(ctx context.Context) (interfaces.IHookManager, context.Context) {
+	// 1. 注册 MessageHookManager（仅创建实例，不在注册时初始化）
+	ore.RegisterFunc(ore.Singleton, func(ctx context.Context) (interfaces.IMessageHookManager, context.Context) {
 		manager := NewMessageHookManager(cfg, logger)
-
-		// 初始化钩子管理器
-		if err := manager.Initialize(); err != nil {
-			if logger != nil {
-				logger.Error("[MessageHookManager] 初始化失败", err)
-			}
-		}
-
-		// 启动所有钩子（连接到子模块）
-		if err := manager.StartAll(); err != nil {
-			if logger != nil {
-				logger.Error("[MessageHookManager] 启动钩子失败", err)
-			}
-		}
-
 		return manager, ctx
 	})
 
-	// 2. 注册 TenantHookManager
+	// 2. 注册 TenantHookManager（仅创建实例，不在注册时初始化）
 	ore.RegisterFunc(ore.Singleton, func(ctx context.Context) (interfaces.ITenantHookManager, context.Context) {
 		manager := NewTenantHookManager(cfg, logger)
-
-		// 初始化钩子管理器
-		if err := manager.Initialize(); err != nil {
-			if logger != nil {
-				logger.Error("[TenantHookManager] 初始化失败", err)
-			}
-		}
-
-		// 启动所有钩子（连接到子模块）
-		if err := manager.StartAll(); err != nil {
-			if logger != nil {
-				logger.Error("[TenantHookManager] 启动钩子失败", err)
-			}
-		}
-
 		return manager, ctx
 	})
 }

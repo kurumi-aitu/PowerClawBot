@@ -1,7 +1,10 @@
 package interfaces
 
 // IHookManager 钩子管理器接口
-type IHookManager interface {
+type IMessageHookManager interface {
+	// Initialize 初始化钩子管理器
+	Initialize() error
+
 	// BeforeSessionMessage SessionMessage 运行前钩子
 	// 返回 error 则中断执行，直接将错误返回给调用方
 	BeforeSessionMessage(context *IUserWorkflowSessionContext, message string) error

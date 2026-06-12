@@ -40,7 +40,7 @@ type AgentBuildMessageContext struct {
 	toolsManager interfaces.IToolsManager
 	config       interfaces.IPowerClawConfig
 	agentManager interfaces.IAgentManager
-	hookManager  interfaces.IHookManager
+	hookManager  interfaces.IMessageHookManager
 	messageMutex sync.Mutex
 }
 
@@ -62,7 +62,7 @@ func NewAgentBuildMessageContext() *AgentBuildMessageContext {
 		config:         config,
 		agentManager:   agentManager,
 		MessageVersion: CurrentMessageVersion,
-		hookManager:    serverids.GetHookManager(),
+		hookManager:    serverids.GetMessageHookManager(),
 	}
 }
 

@@ -31,7 +31,7 @@ type Runner struct {
 	// 上下文
 	context interfaces.IUserWorkflowSessionContext
 	// 钩子管理器
-	hookManager interfaces.IHookManager
+	hookManager interfaces.IMessageHookManager
 }
 
 // NewRunner 创建执行引擎
@@ -54,7 +54,7 @@ func NewRunner(workflowContext interfaces.IUserWorkflowSessionContext) *Runner {
 		agentMemorySystem:      agentMemorySystem,
 		logger:                 logger,
 		context:                workflowContext,
-		hookManager:            serverids.GetHookManager(),
+		hookManager:            serverids.GetMessageHookManager(),
 	}
 }
 

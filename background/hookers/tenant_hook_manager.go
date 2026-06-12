@@ -36,7 +36,7 @@ func NewTenantHookManager(config interfaces.IPowerClawConfig, logger interfaces.
 // Initialize 初始化管理器
 // 1. 扫描 hooks/<hookCategory> 目录加载所有钩子配置
 // 2. 通过 hook_factory 创建实例
-// 3. 调用 Start() 启动钩子
+// 3. 启动所有钩子（连接到子模块）
 func (m *TenantHookManager) Initialize() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -58,6 +58,15 @@ func (m *TenantHookManager) Initialize() error {
 		m.hookers[id] = hooker
 		if m.logger != nil {
 			m.logger.Info(fmt.Sprintf("[TenantHookManager] 钩子 %s 已加载 (类型: %s)", id, reg.HookType))
+		}
+	}
+
+	// 启动所有钩子（连接到子模块）
+	for id, hooker := range m.hookers {
+		if err := hooker.Start(); err != nil {
+			if m.logger != nil {
+				m.logger.Error(fmt.Sprintf("[TenantHookManager] 启动钩子 %s 失败", id), err)
+			}
 		}
 	}
 
@@ -105,21 +114,6 @@ func (m *TenantHookManager) loadHooks() error {
 		m.logger.Info(fmt.Sprintf("[TenantHookManager] 成功加载 %d 个钩子", loadedCount))
 	}
 
-	return nil
-}
-
-// StartAll 启动所有钩子
-func (m *TenantHookManager) StartAll() error {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-
-	for id, hooker := range m.hookers {
-		if err := hooker.Start(); err != nil {
-			if m.logger != nil {
-				m.logger.Error(fmt.Sprintf("[TenantHookManager] 启动钩子 %s 失败", id), err)
-			}
-		}
-	}
 	return nil
 }
 

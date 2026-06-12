@@ -107,8 +107,11 @@ func initializeModules() error {
 
 	// 10. 初始化消息钩子管理器
 	logger.Info("[Gateway] Initializing MessageHookManager...")
-	hookManager := serverids.GetHookManager()
-	if hookManager != nil {
+	messageHookManager := serverids.GetMessageHookManager()
+	if messageHookManager != nil {
+		if err := messageHookManager.Initialize(); err != nil {
+			logger.Error(fmt.Sprintf("[Gateway] 消息钩子管理器初始化失败（非关键）: %v", err))
+		}
 		logger.Info("[Gateway] MessageHookManager 初始化完成")
 	} else {
 		logger.Info("[Gateway] MessageHookManager 未初始化，跳过")
@@ -118,6 +121,9 @@ func initializeModules() error {
 	logger.Info("[Gateway] Initializing TenantHookManager...")
 	tenantHookManager := serverids.GetTenantHookManager()
 	if tenantHookManager != nil {
+		if err := tenantHookManager.Initialize(); err != nil {
+			logger.Error(fmt.Sprintf("[Gateway] 租户钩子管理器初始化失败（非关键）: %v", err))
+		}
 		utils.TenantAuthFunc = func(token string) (interfaces.IUser, error) {
 			return tenantHookManager.Authenticate(token, interfaces.IUser{})
 		}

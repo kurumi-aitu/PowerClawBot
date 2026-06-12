@@ -43,7 +43,7 @@ func NewMessageHookManager(config interfaces.IPowerClawConfig, logger interfaces
 // Initialize 初始化管理器
 // 1. 扫描 hooks/<hookCategory> 目录加载所有钩子配置
 // 2. 通过 hook_factory 创建实例
-// 3. 调用 Start() 启动钩子
+// 3. 启动所有钩子（连接到子模块）
 func (hm *MessageHookManager) Initialize() error {
 	hm.mu.Lock()
 	defer hm.mu.Unlock()
@@ -65,6 +65,15 @@ func (hm *MessageHookManager) Initialize() error {
 		hm.hookers[id] = hooker
 		if hm.logger != nil {
 			hm.logger.Info(fmt.Sprintf("[MessageHookManager] 钩子 %s 已加载 (类型: %s)", id, reg.HookType))
+		}
+	}
+
+	// 启动所有钩子（连接到子模块）
+	for id, hooker := range hm.hookers {
+		if err := hooker.Start(); err != nil {
+			if hm.logger != nil {
+				hm.logger.Error(fmt.Sprintf("[MessageHookManager] 启动钩子 %s 失败", id), err)
+			}
 		}
 	}
 
@@ -112,21 +121,6 @@ func (hm *MessageHookManager) loadHooks() error {
 		hm.logger.Info(fmt.Sprintf("[MessageHookManager] 成功加载 %d 个钩子", loadedCount))
 	}
 
-	return nil
-}
-
-// StartAll 启动所有钩子
-func (hm *MessageHookManager) StartAll() error {
-	hm.mu.RLock()
-	defer hm.mu.RUnlock()
-
-	for id, hooker := range hm.hookers {
-		if err := hooker.Start(); err != nil {
-			if hm.logger != nil {
-				hm.logger.Error(fmt.Sprintf("[MessageHookManager] 启动钩子 %s 失败", id), err)
-			}
-		}
-	}
 	return nil
 }
 
