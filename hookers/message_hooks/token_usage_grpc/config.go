@@ -36,33 +36,34 @@ type Config struct {
 // LoadConfig 从 hook.yaml 和环境变量加载配置
 // 优先级：环境变量 > hook.yaml extra 字段
 func LoadConfig() (*Config, error) {
-	cfg := &Config{
-		ListenPort: 50052, // 默认端口
-	}
+	cfg := &Config{}
 
 	// 尝试从 hook.yaml 读取配置
 	hookCfg, err := loadHookConfig()
-	if err == nil {
-		// 读取 listenPort
-		if hookCfg.ListenPort > 0 {
-			cfg.ListenPort = hookCfg.ListenPort
+	if err != nil {
+		return nil, fmt.Errorf("加载 hook.yaml 失败: %w", err)
+	}
+
+	// listenPort 是必填字段
+	if hookCfg.ListenPort <= 0 {
+		return nil, fmt.Errorf("listenPort 未配置或无效（必须在 hook.yaml 中明确设置）")
+	}
+	cfg.ListenPort = hookCfg.ListenPort
+
+	if hookCfg.Extra != nil {
+		extra := hookCfg.Extra
+
+		if v, ok := extra["base_url"].(string); ok {
+			cfg.BaseUrl = v
 		}
-
-		if hookCfg.Extra != nil {
-			extra := hookCfg.Extra
-
-			if v, ok := extra["base_url"].(string); ok {
-				cfg.BaseUrl = v
-			}
-			if v, ok := extra["tenant_id"].(string); ok {
-				cfg.TenantId = v
-			}
-			if v, ok := extra["platform_id"].(string); ok {
-				cfg.PlatformId = v
-			}
-			if v, ok := extra["secret_key"].(string); ok {
-				cfg.SecretKey = v
-			}
+		if v, ok := extra["tenant_id"].(string); ok {
+			cfg.TenantId = v
+		}
+		if v, ok := extra["platform_id"].(string); ok {
+			cfg.PlatformId = v
+		}
+		if v, ok := extra["secret_key"].(string); ok {
+			cfg.SecretKey = v
 		}
 	}
 
