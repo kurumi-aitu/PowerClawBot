@@ -98,8 +98,8 @@ func (s *HookServiceImpl) BeforeSessionMessage(ctx context.Context, req *hookpro
 	logger.Debug("[BeforeSessionMessage] 已记录 token 用量: sessionId=%s, beforeTokens=%d", req.SessionId, req.TokensUsage)
 
 	// 检查租户余额
-	logger.Debug("[BeforeSessionMessage] 查询租户余额: tenantId=%s", s.config.TenantId)
-	balance, err := getBalance(s.httpClient, s.config.BaseUrl, s.config.PlatformId, s.config.TenantId, s.config.SecretKey)
+	logger.Debug("[BeforeSessionMessage] 查询租户余额: tenantId=%s", req.User.TenantId)
+	balance, err := getBalance(s.httpClient, s.config.BaseUrl, s.config.PlatformId, req.User.TenantId, s.config.SecretKey)
 	if err != nil {
 		logger.Error("[BeforeSessionMessage] 查询余额失败: %v", err)
 		return &hookproto.HookResponse{
@@ -154,8 +154,8 @@ func (s *HookServiceImpl) AfterSessionMessage(ctx context.Context, req *hookprot
 		req.SessionId, cached.BeforeTokens, req.TokensUsage, consumedTokens)
 
 	// 提交消耗（consumedTokens 作为金额）
-	logger.Debug("[AfterSessionMessage] 提交用量消耗: tenantId=%s, amount=%.0f", s.config.TenantId, float64(consumedTokens))
-	err := consumeUsage(s.httpClient, s.config.BaseUrl, s.config.PlatformId, s.config.TenantId, s.config.SecretKey, float64(consumedTokens), "api_call", req.SessionId, req.Title)
+	logger.Debug("[AfterSessionMessage] 提交用量消耗: tenantId=%s, amount=%.0f", req.User.TenantId, float64(consumedTokens))
+	err := consumeUsage(s.httpClient, s.config.BaseUrl, s.config.PlatformId, req.User.TenantId, s.config.SecretKey, float64(consumedTokens), "api_call", req.SessionId, req.Title)
 	if err != nil {
 		logger.Error("[AfterSessionMessage] 提交用量消耗失败: %v", err)
 		return &hookproto.HookResponse{

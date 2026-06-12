@@ -16,10 +16,10 @@ import (
 
 const (
 	// 服务端标识
-	serverId         = "token_usage"
+	serverId           = "token_usage"
 	serverHookCategory = "message"
-	serverHookType   = "grpc"
-	serverName       = "token_usage_grpc"
+	serverHookType     = "grpc"
+	serverName         = "token_usage_grpc"
 )
 
 // 全局日志实例
@@ -46,7 +46,7 @@ func main() {
 		logger.Error("加载配置失败: %v", err)
 		os.Exit(1)
 	}
-	logger.Info("配置加载成功: listenPort=%d, baseUrl=%s, platformId=%s, tenantId=%s", cfg.ListenPort, cfg.BaseUrl, cfg.PlatformId, cfg.TenantId)
+	logger.Info("配置加载成功: listenPort=%d, baseUrl=%s, platformId=%s", cfg.ListenPort, cfg.BaseUrl, cfg.PlatformId)
 
 	// 启动 gRPC 服务器
 	listenAddr := fmt.Sprintf(":%d", cfg.ListenPort)
@@ -64,7 +64,6 @@ func main() {
 		ListenPort: cfg.ListenPort,
 		BaseUrl:    cfg.BaseUrl,
 		PlatformId: cfg.PlatformId,
-		TenantId:   cfg.TenantId,
 		SecretKey:  cfg.SecretKey,
 	})
 

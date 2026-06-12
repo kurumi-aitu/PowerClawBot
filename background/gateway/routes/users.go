@@ -220,7 +220,7 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			// 从请求头获取 token
-			token := c.GetHeader("token")
+			token := middleware.GetTokenFromRequest(c)
 			if token == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,

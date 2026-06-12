@@ -17,6 +17,8 @@ const (
 	HookTriggerBeforeTool HookTriggerType = "before_tool"
 	// HookTriggerAfterTool 工具调用之后（fire-and-forget，并行执行）
 	HookTriggerAfterTool HookTriggerType = "after_tool"
+	// HookTriggerAuthenticate 租户认证触发点
+	HookTriggerAuthenticate HookTriggerType = "authenticate"
 )
 
 // HookCategory 钩子分类（用于区分消息钩子和租户钩子）

@@ -402,7 +402,8 @@ func IsValidTriggerType(triggerType HookTriggerType) bool {
 	case HookTriggerBeforeSessionMessage,
 		HookTriggerAfterSessionMessage,
 		HookTriggerBeforeTool,
-		HookTriggerAfterTool:
+		HookTriggerAfterTool,
+		HookTriggerAuthenticate:
 		return true
 	default:
 		return false

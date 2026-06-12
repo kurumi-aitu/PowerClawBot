@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +26,7 @@ type BaseGrpcHooker struct {
 	HookPoints []string `json:"hookPoints"`
 	Command    string   `json:"command"`
 	ListenPort int      `json:"listenPort"`
+	ConfigPath string   `json:"-"` // hook.yaml 配置文件路径
 
 	Process *os.Process                    `json:"-"`
 	Conn    *grpc.ClientConn               `json:"-"`
@@ -48,6 +50,7 @@ func NewBaseGrpcHooker(reg *HookRegistration, logger interfaces.ILogger) BaseGrp
 		HookPoints: hookPoints,
 		Command:    reg.Command,
 		ListenPort: reg.ListenPort,
+		ConfigPath: reg.ConfigPath,
 		Logger:     logger,
 	}
 }
@@ -221,6 +224,15 @@ func (h *BaseGrpcHooker) startProcess() error {
 
 	// 创建命令
 	cmd := exec.Command(cmdName, cmdArgs...)
+
+	// 设置工作目录为 hook.yaml 所在的目录
+	if h.ConfigPath != "" {
+		workDir := filepath.Dir(h.ConfigPath)
+		cmd.Dir = workDir
+		if h.Logger != nil {
+			h.Logger.Debug(fmt.Sprintf("[BaseGrpcHooker] 工作目录: %s", workDir))
+		}
+	}
 
 	// 继承父进程的环境变量
 	cmd.Env = os.Environ()

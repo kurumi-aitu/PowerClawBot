@@ -25,8 +25,6 @@ type Config struct {
 	ListenPort int
 	// BaseUrl 租户平台 API 地址
 	BaseUrl string
-	// TenantId 租户 ID
-	TenantId string
 	// PlatformId 平台 ID
 	PlatformId string
 	// SecretKey RSA 私钥（PEM 格式）
@@ -56,9 +54,6 @@ func LoadConfig() (*Config, error) {
 		if v, ok := extra["base_url"].(string); ok {
 			cfg.BaseUrl = v
 		}
-		if v, ok := extra["tenant_id"].(string); ok {
-			cfg.TenantId = v
-		}
 		if v, ok := extra["platform_id"].(string); ok {
 			cfg.PlatformId = v
 		}
@@ -77,9 +72,6 @@ func LoadConfig() (*Config, error) {
 	if v := os.Getenv("BASE_URL"); v != "" {
 		cfg.BaseUrl = v
 	}
-	if v := os.Getenv("TENANT_ID"); v != "" {
-		cfg.TenantId = v
-	}
 	if v := os.Getenv("PLATFORM_ID"); v != "" {
 		cfg.PlatformId = v
 	}
@@ -91,10 +83,6 @@ func LoadConfig() (*Config, error) {
 	if cfg.BaseUrl == "" {
 		return nil, fmt.Errorf("base_url 未配置（设置环境变量 BASE_URL 或在 hook.yaml extra 中配置）")
 	}
-	if cfg.TenantId == "" {
-		return nil, fmt.Errorf("tenant_id 未配置（设置环境变量 TENANT_ID 或在 hook.yaml extra 中配置）")
-	}
-
 	return cfg, nil
 }
 
