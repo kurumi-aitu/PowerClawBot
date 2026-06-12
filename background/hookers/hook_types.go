@@ -3,8 +3,6 @@ package hookers
 import (
 	"power-claw-bot/common/messages"
 	hookproto "power-claw-bot/hookers/proto"
-
-	"google.golang.org/grpc"
 )
 
 // HookTriggerType 钩子触发点类型
@@ -35,12 +33,8 @@ const (
 type HookType string
 
 const (
-	// HookTypeGoPlugin Go 插件类型
-	HookTypeGoPlugin HookType = "goPlugin"
 	// HookTypeGrpc gRPC 服务类型
 	HookTypeGrpc HookType = "grpc"
-	// HookTypeWebhook Webhook 回调类型
-	HookTypeWebhook HookType = "webhook"
 )
 
 // HookConfig 钩子配置（从 hook.yaml 加载）
@@ -61,8 +55,8 @@ type HookConfig struct {
 	Enable bool `yaml:"enable"`
 	// Command 启动客户端程序的命令（grpc 类型必需）
 	Command string `yaml:"command,omitempty"`
-	// Endpoint gRPC 服务地址（grpc 类型必需，客户端程序监听的地址）
-	Endpoint string `yaml:"endpoint,omitempty"`
+	// ListenPort 子模块 gRPC 服务器监听端口（grpc 类型必需）
+	ListenPort int `yaml:"listenPort,omitempty"`
 	// Extra 扩展配置（不同 hookType 的特有配置）
 	Extra map[string]interface{} `yaml:"extra,omitempty"`
 }
@@ -85,12 +79,10 @@ type HookRegistration struct {
 	Enable bool `json:"enable"`
 	// Command 启动客户端程序的命令
 	Command string `json:"command,omitempty"`
-	// Endpoint gRPC 服务地址（grpc 类型必需）
-	Endpoint string `json:"endpoint,omitempty"`
+	// ListenPort 子模块 gRPC 服务器监听端口
+	ListenPort int `json:"listenPort,omitempty"`
 	// ConfigPath 配置文件路径
 	ConfigPath string `json:"configPath,omitempty"`
-	// PluginPath 插件文件路径（goPlugin 类型）
-	PluginPath string `json:"pluginPath,omitempty"`
 	// Extra 扩展配置
 	Extra map[string]interface{} `json:"extra,omitempty"`
 	// CreateTime 创建时间
@@ -99,51 +91,7 @@ type HookRegistration struct {
 	UpdateTime int64 `json:"updateTime"`
 }
 
-// PreRegisteredHook 预注册钩子信息（从 hook.yaml 读取，用于匹配客户端连接）
-type PreRegisteredHook struct {
-	// Id 钩子唯一标识
-	Id string `json:"id"`
-	// HookCategory 钩子分类（message 或 tenant）
-	HookCategory HookCategory `json:"hookCategory"`
-	// HookType 钩子类型
-	HookType HookType `json:"hookType"`
-	// Name 钩子名称
-	Name string `json:"name"`
-	// Command 启动命令
-	Command string `json:"command"`
-	// Endpoint 客户端地址
-	Endpoint string `json:"endpoint"`
-	// ConfigPath 配置文件路径
-	ConfigPath string `json:"configPath"`
-}
-
-// ClientInfo 客户端信息（通过 getInfo 获取）
-type ClientInfo struct {
-	// Id 钩子唯一标识
-	Id string `json:"id"`
-	// HookCategory 钩子分类（message 或 tenant）
-	HookCategory HookCategory `json:"hookCategory"`
-	// Name 钩子名称
-	Name string `json:"name"`
-}
-
-// ConnectedClientInfo 已连接客户端信息
-type ConnectedClientInfo struct {
-	// Id 客户端标识
-	Id string `json:"id"`
-	// HookCategory 钩子分类
-	HookCategory HookCategory `json:"hookCategory"`
-	// HookType 钩子类型
-	HookType HookType `json:"hookType"`
-	// Name 钩子名称
-	Name string `json:"name"`
-	// ConnectedAt 连接时间
-	ConnectedAt int64 `json:"connectedAt"`
-	// RemoteAddr 客户端地址
-	RemoteAddr string `json:"remoteAddr"`
-}
-
-// HookResponse 钩子响应（插件/Webhook 返回）
+// HookResponse 钩子响应
 // 类型别名，统一使用 proto 包中的定义
 type HookResponse = hookproto.HookResponse
 
@@ -164,10 +112,3 @@ type UserSessionContext struct {
 // HookToolCallContext 钩子工具调用上下文
 // 类型别名，统一使用 proto 包中的定义
 type HookToolCallContext = hookproto.HookToolCallContext
-
-// IGrpcHooker gRPC 钩子接口
-// 用于在注册时识别 gRPC 类型的钩子并设置连接
-type IGrpcHooker interface {
-	// SetConn 设置 gRPC 连接
-	SetConn(conn *grpc.ClientConn)
-}

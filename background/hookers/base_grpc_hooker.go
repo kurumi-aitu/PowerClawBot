@@ -6,10 +6,12 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"time"
 
 	hookproto "power-claw-bot/hookers/proto"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 // BaseGrpcHooker gRPC 钩子基类
@@ -21,6 +23,7 @@ type BaseGrpcHooker struct {
 	Ready      bool     `json:"ready"`
 	HookPoints []string `json:"hookPoints"`
 	Command    string   `json:"command"`
+	ListenPort int      `json:"listenPort"`
 
 	Process *os.Process                    `json:"-"`
 	Conn    *grpc.ClientConn               `json:"-"`
@@ -42,6 +45,7 @@ func NewBaseGrpcHooker(reg *HookRegistration) BaseGrpcHooker {
 		Ready:      false,
 		HookPoints: hookPoints,
 		Command:    reg.Command,
+		ListenPort: reg.ListenPort,
 	}
 }
 
@@ -72,11 +76,68 @@ func (h *BaseGrpcHooker) GetHookPoints() []string {
 	return h.HookPoints
 }
 
-// Start 启动钩子（启动子程序）
-func (h *BaseGrpcHooker) Start() error {
+// Connect 连接到子模块 gRPC 服务器
+func (h *BaseGrpcHooker) Connect() error {
 	h.Mu.Lock()
 	defer h.Mu.Unlock()
 
+	if h.Conn != nil {
+		return nil // 已连接
+	}
+
+	if h.ListenPort <= 0 {
+		return fmt.Errorf("listenPort 未配置")
+	}
+
+	addr := fmt.Sprintf("localhost:%d", h.ListenPort)
+	conn, err := grpc.NewClient(addr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithDefaultCallOptions(grpc.ForceCodec(hookproto.JSONCodec{})),
+	)
+	if err != nil {
+		return fmt.Errorf("连接到 %s 失败: %w", addr, err)
+	}
+
+	h.Conn = conn
+	h.Client = hookproto.NewHookExecutorClient(conn)
+	h.Ready = true
+	return nil
+}
+
+// Disconnect 断开连接
+func (h *BaseGrpcHooker) Disconnect() {
+	h.Mu.Lock()
+	defer h.Mu.Unlock()
+
+	if h.Conn != nil {
+		h.Conn.Close()
+		h.Conn = nil
+		h.Client = nil
+		h.Ready = false
+	}
+}
+
+// Start 启动钩子（启动子进程 + 连接到子模块）
+func (h *BaseGrpcHooker) Start() error {
+	// 1. 启动子进程（如果配置了 command）
+	if h.Command != "" {
+		if err := h.startProcess(); err != nil {
+			return err
+		}
+		// 等待子模块启动
+		time.Sleep(2 * time.Second)
+	}
+
+	// 2. 连接到子模块 gRPC 服务器
+	if err := h.Connect(); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// startProcess 启动子进程
+func (h *BaseGrpcHooker) startProcess() error {
 	// 解析 Command 字段
 	command := h.Command
 	if command == "" {
@@ -126,28 +187,21 @@ func (h *BaseGrpcHooker) Start() error {
 	return nil
 }
 
-// Restart 重启钩子（重启子程序）
+// Restart 重启钩子（断开连接、重启子进程、重新连接）
 func (h *BaseGrpcHooker) Restart() error {
-	// Kill 现有进程
+	// 1. 断开连接
+	h.Disconnect()
+
+	// 2. Kill 现有进程
 	h.Mu.Lock()
 	if h.Process != nil {
 		h.Process.Kill()
 		h.Process = nil
 	}
-	h.Ready = false
 	h.Mu.Unlock()
 
-	// 重新调用 Start()
+	// 3. 重新启动
 	return h.Start()
-}
-
-// SetConn 设置连接对象
-func (h *BaseGrpcHooker) SetConn(conn *grpc.ClientConn) {
-	h.Mu.Lock()
-	defer h.Mu.Unlock()
-	h.Conn = conn
-	h.Client = hookproto.NewHookExecutorClient(conn)
-	h.Ready = true
 }
 
 // GetErrorMessage 获取错误信息

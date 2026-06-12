@@ -17,20 +17,18 @@ type TenantHookManager struct {
 	hookCategory HookCategory // "tenant"
 	hooks        map[string]*HookRegistration // id -> 钩子配置
 	hookers      map[string]ITenantHooker     // id -> 钩子实例
-	server       *HookServerManager           // 共享的服务器实例
 	mu           sync.RWMutex
 	logger       interfaces.ILogger
 	loaded       bool
 }
 
 // NewTenantHookManager 创建租户钩子管理器
-func NewTenantHookManager(config interfaces.IPowerClawConfig, logger interfaces.ILogger, server *HookServerManager) *TenantHookManager {
+func NewTenantHookManager(config interfaces.IPowerClawConfig, logger interfaces.ILogger) *TenantHookManager {
 	return &TenantHookManager{
 		config:       config,
 		hookCategory: HookCategoryTenant,
 		hooks:        make(map[string]*HookRegistration),
 		hookers:      make(map[string]ITenantHooker),
-		server:       server,
 		logger:       logger,
 	}
 }

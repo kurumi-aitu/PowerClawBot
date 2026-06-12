@@ -11,6 +11,8 @@ hookPoints:
 enable: true
 # 启动客户端程序的命令
 command: ./token_usage_grpc
+# 子模块 gRPC 服务器监听端口
+listenPort: 50052
 extra:
   # 以下配置传递给 gRPC 服务端（通过环境变量）
   base_url: http://112.15.190.110:8085

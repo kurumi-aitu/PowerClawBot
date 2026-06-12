@@ -10,6 +10,8 @@ hookPoints:
 enable: true
 # 启动客户端程序的命令
 command: ./tenant_login_grpc
+# 子模块 gRPC 服务器监听端口
+listenPort: 50053
 extra:
   # 租户平台 API 地址
   base_url: http://112.15.190.110:8085

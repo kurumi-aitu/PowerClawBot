@@ -1,18 +1,12 @@
 package proto
 
-// User 用户信息
+// User 用户信息（精简版，只传递必要字段给钩子）
 type User struct {
-	Id           string `json:"id"`
-	Username     string `json:"username"`
-	PasswordHash string `json:"passwordHash,omitempty"`
-	Role         string `json:"role"`
-	CreatedAt    int64  `json:"createdAt"`
-	UpdatedAt    int64  `json:"updatedAt"`
-	IsEnabled    bool   `json:"isEnabled"`
-	LastLoginAt  *int64 `json:"lastLoginAt,omitempty"`
-	Agent        string `json:"agent,omitempty"`
-	AgentType    string `json:"agentType,omitempty"`
-	TenantId     string `json:"tenantId,omitempty"`
+	Id        string `json:"id"`
+	Username  string `json:"username"`
+	Role      string `json:"role"`
+	IsEnabled bool   `json:"isEnabled"`
+	TenantId  string `json:"tenantId,omitempty"`
 }
 
 // UserSessionContext 用户会话上下文
@@ -57,47 +51,17 @@ type AuthenticateResponse struct {
 	Error string `json:"error,omitempty"`
 }
 
-// TenantUserInfo 租户平台返回的用户信息
-type TenantUserInfo struct {
-	// Id 用户 ID
-	Id int64 `json:"id"`
-	// UserName 用户昵称
-	UserName string `json:"userName"`
-	// Avatar 头像 URL
-	Avatar string `json:"avatar,omitempty"`
-}
-
-// RegisterRequest 客户端注册请求
-type RegisterRequest struct {
-	// Id 钩子唯一标识
-	Id string `json:"id"`
-	// HookCategory 钩子分类（message 或 tenant）
-	HookCategory string `json:"hookCategory"`
-	// HookType 钩子类型（grpc、goPlugin、webhook）
-	HookType string `json:"hookType"`
-	// Name 钩子名称
-	Name string `json:"name"`
-}
-
-// RegisterResponse 注册响应
-type RegisterResponse struct {
-	// Success 是否成功
-	Success bool `json:"success"`
-	// Error 错误信息
-	Error string `json:"error,omitempty"`
-}
-
-// GetInfoRequest 获取客户端信息请求
+// GetInfoRequest 获取服务端信息请求
 type GetInfoRequest struct {
 }
 
-// GetInfoResponse 获取客户端信息响应
+// GetInfoResponse 获取服务端信息响应
 type GetInfoResponse struct {
 	// Id 钩子唯一标识
 	Id string `json:"id"`
 	// HookCategory 钩子分类（message 或 tenant）
 	HookCategory string `json:"hookCategory"`
-	// HookType 钩子类型（grpc、goPlugin、webhook）
+	// HookType 钩子类型（grpc）
 	HookType string `json:"hookType"`
 	// Name 钩子名称
 	Name string `json:"name"`

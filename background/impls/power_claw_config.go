@@ -25,7 +25,6 @@ type PowerClawConfig struct {
 	CorsEnabled                  bool
 	FileAccessConfig             config.FileAccessConfig      `json:"fileAccessConfig"`
 	EmbeddingConfig              config.EmbedConfig           `json:"embeddingConfig"`
-	HookServerPort               int                          `json:"hookServerPort"`
 	RegistrationWhitelist        config.RegistrationWhitelist `json:"registrationWhitelist"`
 }
 
@@ -42,7 +41,6 @@ func NewPowerClawConfig(configPath string) *PowerClawConfig {
 		ContextCompactStrategyConfig: config.DefaultContextCompactStrategyConfig(),
 		ToolCallConfig:               config.DefaultToolCallConfig(),
 		ChatSettings:                 config.DefaultChatSettings(),
-		HookServerPort:               50051,
 		RegistrationWhitelist:        config.DefaultRegistrationWhitelist(),
 	}
 
@@ -193,8 +191,6 @@ func (c *PowerClawConfig) GetCorsEnabled() bool                            { ret
 func (c *PowerClawConfig) SetCorsEnabled(enabled bool)                     { c.CorsEnabled = enabled }
 func (c *PowerClawConfig) GetFileAccessConfig() config.FileAccessConfig    { return c.FileAccessConfig }
 func (c *PowerClawConfig) SetFileAccessConfig(cfg config.FileAccessConfig) { c.FileAccessConfig = cfg }
-func (c *PowerClawConfig) GetHookServerPort() int                          { return c.HookServerPort }
-func (c *PowerClawConfig) SetHookServerPort(port int)                      { c.HookServerPort = port }
 func (c *PowerClawConfig) GetRegistrationWhitelist() config.RegistrationWhitelist {
 	return c.RegistrationWhitelist
 }

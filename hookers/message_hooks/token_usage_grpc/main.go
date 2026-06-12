@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -11,15 +12,14 @@ import (
 	hookproto "power-claw-bot/hookers/proto"
 
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 const (
-	// 客户端标识
-	clientId         = "token_usage"
-	clientHookCategory = "message"
-	clientHookType   = "grpc"
-	clientName       = "token_usage_grpc"
+	// 服务端标识
+	serverId         = "token_usage"
+	serverHookCategory = "message"
+	serverHookType   = "grpc"
+	serverName       = "token_usage_grpc"
 )
 
 // 全局日志实例
@@ -46,73 +46,40 @@ func main() {
 		logger.Error("加载配置失败: %v", err)
 		os.Exit(1)
 	}
-	logger.Info("配置加载成功: baseUrl=%s, platformId=%s, tenantId=%s", cfg.BaseUrl, cfg.PlatformId, cfg.TenantId)
+	logger.Info("配置加载成功: listenPort=%d, baseUrl=%s, platformId=%s, tenantId=%s", cfg.ListenPort, cfg.BaseUrl, cfg.PlatformId, cfg.TenantId)
 
-	// 连接到服务端（background/hookers）
-	serverAddr := os.Getenv("HOOK_SERVER_ADDR")
-	if serverAddr == "" {
-		serverAddr = "localhost:50051"
-	}
-	logger.Info("连接到服务端: %s", serverAddr)
-
-	conn, err := grpc.NewClient(
-		serverAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithDefaultCallOptions(grpc.ForceCodec(hookproto.JSONCodec{})),
-	)
+	// 启动 gRPC 服务器
+	listenAddr := fmt.Sprintf(":%d", cfg.ListenPort)
+	listener, err := net.Listen("tcp", listenAddr)
 	if err != nil {
-		logger.Error("连接服务端失败: %v", err)
-		os.Exit(1)
-	}
-	defer conn.Close()
-	logger.Info("gRPC 连接建立成功")
-
-	// 注册到服务端
-	registryClient := hookproto.NewHookRegistryClient(conn)
-	stream, err := registryClient.Register(context.Background())
-	if err != nil {
-		logger.Error("注册失败: %v", err)
+		logger.Error("监听端口 %s 失败: %v", listenAddr, err)
 		os.Exit(1)
 	}
 
-	// 发送注册信息
-	err = stream.Send(&hookproto.RegisterRequest{
-		Id:           clientId,
-		HookCategory: clientHookCategory,
-		HookType:     clientHookType,
-		Name:         clientName,
-	})
-	if err != nil {
-		logger.Error("发送注册信息失败: %v", err)
-		os.Exit(1)
-	}
-	logger.Info("注册信息已发送: id=%s, hookCategory=%s, hookType=%s, name=%s", clientId, clientHookCategory, clientHookType, clientName)
-
-	// 接收注册响应
-	resp, err := stream.Recv()
-	if err != nil {
-		logger.Error("接收注册响应失败: %v", err)
-		os.Exit(1)
-	}
-
-	if !resp.Success {
-		logger.Error("注册失败: %s", resp.Error)
-		os.Exit(1)
-	}
-
-	logger.Info("注册成功，等待服务端调用")
+	// 创建 gRPC 服务器
+	server := grpc.NewServer()
 
 	// 创建服务实现
 	service := NewHookServiceImpl(&Config{
+		ListenPort: cfg.ListenPort,
 		BaseUrl:    cfg.BaseUrl,
 		PlatformId: cfg.PlatformId,
 		TenantId:   cfg.TenantId,
 		SecretKey:  cfg.SecretKey,
 	})
 
-	// 创建 HookExecutor 实现
-	hookExecutor := NewHookExecutorImpl(service)
-	_ = hookExecutor // 服务端会通过已建立的连接调用
+	// 注册 HookExecutor 服务
+	executorImpl := NewHookExecutorImpl(service)
+	hookproto.RegisterHookExecutorServer(server, executorImpl)
+
+	logger.Info("gRPC 服务器启动，监听地址: %s", listenAddr)
+
+	// 非阻塞启动
+	go func() {
+		if err := server.Serve(listener); err != nil {
+			logger.Error("gRPC 服务器异常退出: %v", err)
+		}
+	}()
 
 	// 优雅关闭
 	sigCh := make(chan os.Signal, 1)
@@ -120,6 +87,7 @@ func main() {
 	<-sigCh
 
 	logger.Info("收到关闭信号，正在停止...")
+	server.GracefulStop()
 	logger.Info("服务已停止")
 }
 
@@ -134,14 +102,14 @@ func NewHookExecutorImpl(service *HookServiceImpl) *HookExecutorImpl {
 	return &HookExecutorImpl{service: service}
 }
 
-// GetInfo 获取客户端信息
+// GetInfo 获取服务端信息
 func (e *HookExecutorImpl) GetInfo(ctx context.Context, req *hookproto.GetInfoRequest) (*hookproto.GetInfoResponse, error) {
 	logger.Debug("GetInfo 被调用")
 	return &hookproto.GetInfoResponse{
-		Id:           clientId,
-		HookCategory: clientHookCategory,
-		HookType:     clientHookType,
-		Name:         clientName,
+		Id:           serverId,
+		HookCategory: serverHookCategory,
+		HookType:     serverHookType,
+		Name:         serverName,
 	}, nil
 }
 

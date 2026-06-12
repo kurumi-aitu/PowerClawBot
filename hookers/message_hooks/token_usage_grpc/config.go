@@ -15,14 +15,14 @@ type HookConfig struct {
 	HookType   string                 `yaml:"hookType"`
 	HookPoints []string               `yaml:"hookPoints"`
 	Enable     bool                   `yaml:"enable"`
-	Endpoint   string                 `yaml:"endpoint"`
+	ListenPort int                    `yaml:"listenPort"`
 	Extra      map[string]interface{} `yaml:"extra"`
 }
 
 // Config 服务配置
 type Config struct {
-	// ListenAddr gRPC 监听地址
-	ListenAddr string
+	// ListenPort gRPC 监听端口
+	ListenPort int
 	// BaseUrl 租户平台 API 地址
 	BaseUrl string
 	// TenantId 租户 ID
@@ -37,19 +37,15 @@ type Config struct {
 // 优先级：环境变量 > hook.yaml extra 字段
 func LoadConfig() (*Config, error) {
 	cfg := &Config{
-		ListenAddr: ":50051",
+		ListenPort: 50052, // 默认端口
 	}
 
 	// 尝试从 hook.yaml 读取配置
 	hookCfg, err := loadHookConfig()
 	if err == nil {
-		// 从顶级 endpoint 字段解析监听端口
-		if hookCfg.Endpoint != "" {
-			// endpoint 格式为 host:port，提取 port 部分
-			// 例如 localhost:50051 -> :50051
-			if idx := lastIndex(hookCfg.Endpoint, ":"); idx >= 0 {
-				cfg.ListenAddr = hookCfg.Endpoint[idx:]
-			}
+		// 读取 listenPort
+		if hookCfg.ListenPort > 0 {
+			cfg.ListenPort = hookCfg.ListenPort
 		}
 
 		if hookCfg.Extra != nil {
@@ -71,8 +67,11 @@ func LoadConfig() (*Config, error) {
 	}
 
 	// 环境变量覆盖配置文件
-	if v := os.Getenv("LISTEN_ADDR"); v != "" {
-		cfg.ListenAddr = v
+	if v := os.Getenv("LISTEN_PORT"); v != "" {
+		port := 0
+		if _, err := fmt.Sscanf(v, "%d", &port); err == nil && port > 0 {
+			cfg.ListenPort = port
+		}
 	}
 	if v := os.Getenv("BASE_URL"); v != "" {
 		cfg.BaseUrl = v
@@ -133,14 +132,4 @@ func loadHookConfig() (*HookConfig, error) {
 	}
 
 	return nil, fmt.Errorf("未找到 hook.yaml")
-}
-
-// lastIndex 查找字符串中最后一个指定字符的位置
-func lastIndex(s string, c string) int {
-	for i := len(s) - 1; i >= 0; i-- {
-		if string(s[i]) == c {
-			return i
-		}
-	}
-	return -1
 }

@@ -22,7 +22,6 @@ type MessageHookManager struct {
 	hookCategory HookCategory // "message"
 	hooks       map[string]*HookRegistration // id -> 钩子配置
 	hookers     map[string]IMessageHooker    // id -> 钩子实例
-	server      *HookServerManager           // 共享的服务器实例
 	mu          sync.RWMutex
 	logger      interfaces.ILogger
 	loaded      bool
@@ -30,13 +29,12 @@ type MessageHookManager struct {
 }
 
 // NewMessageHookManager 创建消息钩子管理器
-func NewMessageHookManager(config interfaces.IPowerClawConfig, logger interfaces.ILogger, server *HookServerManager) *MessageHookManager {
+func NewMessageHookManager(config interfaces.IPowerClawConfig, logger interfaces.ILogger) *MessageHookManager {
 	return &MessageHookManager{
 		config:       config,
 		hookCategory: HookCategoryMessage,
 		hooks:        make(map[string]*HookRegistration),
 		hookers:      make(map[string]IMessageHooker),
-		server:       server,
 		logger:       logger,
 		userManager:  serverids.GetUserManager(),
 	}
@@ -374,16 +372,6 @@ func loadHookFromDir(hookName string, hookDir string, hookCategory HookCategory)
 		}
 	}
 
-	// 检查 hook.so 是否存在（goPlugin 类型）
-	pluginPath := ""
-	if hookConfig.HookType == HookTypeGoPlugin {
-		soPath := filepath.Join(hookDir, "hook.so")
-		if _, err := os.Stat(soPath); err != nil {
-			return nil, fmt.Errorf("goPlugin 类型需要 hook.so 文件: %w", err)
-		}
-		pluginPath = soPath
-	}
-
 	// 构建 HookRegistration
 	hookReg := &HookRegistration{
 		Id:           hookConfig.Id,
@@ -394,9 +382,8 @@ func loadHookFromDir(hookName string, hookDir string, hookCategory HookCategory)
 		HookPoints:   hookConfig.HookPoints,
 		Enable:       hookConfig.Enable,
 		Command:      hookConfig.Command,
-		Endpoint:     hookConfig.Endpoint,
+		ListenPort:   hookConfig.ListenPort,
 		ConfigPath:   configPath,
-		PluginPath:   pluginPath,
 		Extra:        hookConfig.Extra,
 		CreateTime:   time.Now().UnixMilli(),
 		UpdateTime:   time.Now().UnixMilli(),
@@ -408,7 +395,7 @@ func loadHookFromDir(hookName string, hookDir string, hookCategory HookCategory)
 // isValidHookType 验证钩子类型是否有效
 func isValidHookType(hookType HookType) bool {
 	switch hookType {
-	case HookTypeGoPlugin, HookTypeGrpc, HookTypeWebhook:
+	case HookTypeGrpc:
 		return true
 	default:
 		return false

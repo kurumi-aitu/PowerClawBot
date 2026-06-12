@@ -15,12 +15,14 @@ type HookConfig struct {
 	HookType   string                 `yaml:"hookType"`
 	HookPoints []string               `yaml:"hookPoints"`
 	Enable     bool                   `yaml:"enable"`
-	Endpoint   string                 `yaml:"endpoint"`
+	ListenPort int                    `yaml:"listenPort"`
 	Extra      map[string]interface{} `yaml:"extra"`
 }
 
 // Config 服务配置
 type Config struct {
+	// ListenPort gRPC 监听端口
+	ListenPort int
 	// BaseUrl 租户平台 API 地址
 	BaseUrl string
 }
@@ -28,11 +30,18 @@ type Config struct {
 // LoadConfig 从 hook.yaml 和环境变量加载配置
 // 优先级：环境变量 > hook.yaml extra 字段
 func LoadConfig() (*Config, error) {
-	cfg := &Config{}
+	cfg := &Config{
+		ListenPort: 50053, // 默认端口
+	}
 
 	// 尝试从 hook.yaml 读取配置
 	hookCfg, err := loadHookConfig()
 	if err == nil {
+		// 读取 listenPort
+		if hookCfg.ListenPort > 0 {
+			cfg.ListenPort = hookCfg.ListenPort
+		}
+
 		if hookCfg.Extra != nil {
 			extra := hookCfg.Extra
 
@@ -43,6 +52,12 @@ func LoadConfig() (*Config, error) {
 	}
 
 	// 环境变量覆盖配置文件
+	if v := os.Getenv("LISTEN_PORT"); v != "" {
+		port := 0
+		if _, err := fmt.Sscanf(v, "%d", &port); err == nil && port > 0 {
+			cfg.ListenPort = port
+		}
+	}
 	if v := os.Getenv("BASE_URL"); v != "" {
 		cfg.BaseUrl = v
 	}
