@@ -228,23 +228,99 @@ func (c *CnbGitService) CommitAndPush(workspacePath, message string) error {
 		return fmt.Errorf("git commit 失败: %w", err)
 	}
 
+	// 检查是否有远程分支
+	hasRemoteBranch := c.hasRemoteBranch(workspacePath)
+
 	// 推送到远程（使用带认证的 URL）
 	pushURL, err := c.getAuthPushURL(workspacePath)
 	if err != nil {
 		return fmt.Errorf("获取推送 URL 失败: %w", err)
 	}
 
-	if pushURL != "" {
-		if err := c.runGit(workspacePath, "push", pushURL, "HEAD"); err != nil {
-			return fmt.Errorf("git push 失败: %w", err)
+	if !hasRemoteBranch {
+		// 没有远程分支，使用 -u 参数创建并推送
+		c.logger.Info("[CnbGitService] 远程分支不存在，创建并推送: workspace=" + workspacePath)
+		if pushURL != "" {
+			if err := c.runGit(workspacePath, "push", "-u", pushURL, "HEAD"); err != nil {
+				return fmt.Errorf("git push -u 失败: %w", err)
+			}
+		} else {
+			if err := c.runGit(workspacePath, "push", "-u", "origin", "HEAD"); err != nil {
+				return fmt.Errorf("git push -u 失败: %w", err)
+			}
 		}
 	} else {
-		if err := c.runGit(workspacePath, "push"); err != nil {
-			return fmt.Errorf("git push 失败: %w", err)
+		// 有远程分支，直接推送
+		if pushURL != "" {
+			if err := c.runGit(workspacePath, "push", pushURL, "HEAD"); err != nil {
+				return fmt.Errorf("git push 失败: %w", err)
+			}
+		} else {
+			if err := c.runGit(workspacePath, "push"); err != nil {
+				return fmt.Errorf("git push 失败: %w", err)
+			}
 		}
 	}
 
 	c.logger.Info(fmt.Sprintf("[CnbGitService] 提交并推送已完成: message=%s, workspace=%s", message, workspacePath))
+	return nil
+}
+
+// hasRemoteBranch 检查是否有远程分支
+func (c *CnbGitService) hasRemoteBranch(workspacePath string) bool {
+	// 获取当前分支名
+	branchName, err := c.runGitOutput(workspacePath, "rev-parse", "--abbrev-ref", "HEAD")
+	if err != nil {
+		return false
+	}
+	branchName = strings.TrimSpace(branchName)
+
+	// 检查远程是否有该分支
+	_, err = c.runGitOutput(workspacePath, "rev-parse", "--verify", "refs/remotes/origin/"+branchName)
+	return err == nil
+}
+
+// Push 推送本地提交到远程
+func (c *CnbGitService) Push(workspacePath string) error {
+	// 检查是否有远程仓库
+	remoteURL, _ := c.GetRemoteURL(workspacePath)
+	if remoteURL == "" {
+		return fmt.Errorf("未配置远程仓库")
+	}
+
+	// 检查是否有远程分支
+	hasRemoteBranch := c.hasRemoteBranch(workspacePath)
+
+	// 获取带认证的推送 URL
+	pushURL, err := c.getAuthPushURL(workspacePath)
+	if err != nil {
+		return fmt.Errorf("获取推送 URL 失败: %w", err)
+	}
+
+	if !hasRemoteBranch {
+		// 没有远程分支，使用 -u 参数创建并推送
+		if pushURL != "" {
+			if err := c.runGit(workspacePath, "push", "-u", pushURL, "HEAD"); err != nil {
+				return fmt.Errorf("git push -u 失败: %w", err)
+			}
+		} else {
+			if err := c.runGit(workspacePath, "push", "-u", "origin", "HEAD"); err != nil {
+				return fmt.Errorf("git push -u 失败: %w", err)
+			}
+		}
+	} else {
+		if pushURL != "" {
+			if err := c.runGit(workspacePath, "push", pushURL, "HEAD"); err != nil {
+				return fmt.Errorf("git push 失败: %w", err)
+			}
+		} else {
+			if err := c.runGit(workspacePath, "push"); err != nil {
+				return fmt.Errorf("git push 失败: %w", err)
+			}
+		}
+	}
+
+	c.logger.Info(fmt.Sprintf("[CnbGitService] 推送完成: workspace=%s", workspacePath))
 	return nil
 }
 
@@ -265,6 +341,13 @@ func (c *CnbGitService) GetHistory(workspacePath string, limit int) ([]models.Co
 		return nil, fmt.Errorf("获取提交历史失败: %w", err)
 	}
 
+	// 获取远程分支的最新 commit hash，用于判断哪些提交已推送
+	remoteHead := ""
+	remoteOutput, err := c.runGitOutput(workspacePath, "rev-parse", "refs/remotes/origin/HEAD")
+	if err == nil {
+		remoteHead = strings.TrimSpace(remoteOutput)
+	}
+
 	var history []models.CommitHistory
 	lines := strings.Split(strings.TrimSpace(output), "\n")
 	for _, line := range lines {
@@ -280,15 +363,37 @@ func (c *CnbGitService) GetHistory(workspacePath string, limit int) ([]models.Co
 
 		createdAt, _ := time.Parse("2006-01-02 15:04:05 -0700", parts[2])
 
+		// 判断该提交是否已推送到远程
+		isPushed := false
+		if remoteHead != "" {
+			isPushed = c.isCommitPushed(workspacePath, parts[0], remoteHead)
+		}
+
 		history = append(history, models.CommitHistory{
 			Hash:      parts[1],
+			FullHash:  parts[0],
 			Message:   parts[4],
 			Author:    parts[3],
 			CreatedAt: createdAt,
+			IsPushed:  isPushed,
 		})
 	}
 
 	return history, nil
+}
+
+// isCommitPushed 判断提交是否已推送到远程
+// 通过检查该提交是否是远程分支的祖先
+func (c *CnbGitService) isCommitPushed(workspacePath, commitHash, remoteHead string) bool {
+	// 如果远程 HEAD 为空，说明没有远程分支
+	if remoteHead == "" {
+		return false
+	}
+
+	// 检查该提交是否是远程 HEAD 的祖先
+	// git merge-base --is-ancestor commitHash remoteHead
+	err := c.runGit(workspacePath, "merge-base", "--is-ancestor", commitHash, remoteHead)
+	return err == nil
 }
 
 // ==================== 内部辅助方法 ====================

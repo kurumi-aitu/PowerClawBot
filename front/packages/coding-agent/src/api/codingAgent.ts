@@ -30,9 +30,11 @@ export interface Snapshot {
 // 提交历史类型
 export interface CommitHistory {
   hash: string
+  fullHash: string
   message: string
   author: string
   createdAt: string
+  isPushed: boolean
 }
 
 // 会话初始化响应类型
@@ -221,6 +223,19 @@ export async function commitAndPush(sessionId: string, message: string): Promise
   })
   if (!res.success) {
     throw new Error(res.error || '提交并推送失败')
+  }
+}
+
+/**
+ * 推送本地提交到远程
+ * @param sessionId 会话 ID
+ */
+export async function pushCommits(sessionId: string): Promise<void> {
+  const res: ApiResponse = await api.post('/coding-agent/history/push', {
+    sessionId
+  })
+  if (!res.success) {
+    throw new Error(res.error || '推送失败')
   }
 }
 

@@ -255,23 +255,94 @@ func (g *GiteeGitService) CommitAndPush(workspacePath, message string) error {
 		return fmt.Errorf("git commit 失败: %w", err)
 	}
 
+	// 检查是否有远程分支
+	hasRemoteBranch := g.hasRemoteBranch(workspacePath)
+
 	// 推送到远程（使用带认证的 URL）
 	pushURL, err := g.getAuthPushURL(workspacePath)
 	if err != nil {
 		return fmt.Errorf("获取推送 URL 失败: %w", err)
 	}
 
-	if pushURL != "" {
-		if err := g.runGit(workspacePath, "push", pushURL, "HEAD"); err != nil {
-			return fmt.Errorf("git push 失败: %w", err)
+	if !hasRemoteBranch {
+		// 没有远程分支，使用 -u 参数创建并推送
+		g.logger.Info("[GiteeGitService] 远程分支不存在，创建并推送: workspace=" + workspacePath)
+		if pushURL != "" {
+			if err := g.runGit(workspacePath, "push", "-u", pushURL, "HEAD"); err != nil {
+				return fmt.Errorf("git push -u 失败: %w", err)
+			}
+		} else {
+			if err := g.runGit(workspacePath, "push", "-u", "origin", "HEAD"); err != nil {
+				return fmt.Errorf("git push -u 失败: %w", err)
+			}
 		}
 	} else {
-		if err := g.runGit(workspacePath, "push"); err != nil {
-			return fmt.Errorf("git push 失败: %w", err)
+		// 有远程分支，直接推送
+		if pushURL != "" {
+			if err := g.runGit(workspacePath, "push", pushURL, "HEAD"); err != nil {
+				return fmt.Errorf("git push 失败: %w", err)
+			}
+		} else {
+			if err := g.runGit(workspacePath, "push"); err != nil {
+				return fmt.Errorf("git push 失败: %w", err)
+			}
 		}
 	}
 
 	g.logger.Info(fmt.Sprintf("[GiteeGitService] 提交并推送已完成: message=%s, workspace=%s", message, workspacePath))
+	return nil
+}
+
+// hasRemoteBranch 检查是否有远程分支
+func (g *GiteeGitService) hasRemoteBranch(workspacePath string) bool {
+	branchName, err := g.runGitOutput(workspacePath, "rev-parse", "--abbrev-ref", "HEAD")
+	if err != nil {
+		return false
+	}
+	branchName = strings.TrimSpace(branchName)
+
+	_, err = g.runGitOutput(workspacePath, "rev-parse", "--verify", "refs/remotes/origin/"+branchName)
+	return err == nil
+}
+
+// Push 推送本地提交到远程
+func (g *GiteeGitService) Push(workspacePath string) error {
+	remoteURL, _ := g.GetRemoteURL(workspacePath)
+	if remoteURL == "" {
+		return fmt.Errorf("未配置远程仓库")
+	}
+
+	hasRemoteBranch := g.hasRemoteBranch(workspacePath)
+
+	pushURL, err := g.getAuthPushURL(workspacePath)
+	if err != nil {
+		return fmt.Errorf("获取推送 URL 失败: %w", err)
+	}
+
+	if !hasRemoteBranch {
+		g.logger.Info("[GiteeGitService] 远程分支不存在，创建并推送: workspace=" + workspacePath)
+		if pushURL != "" {
+			if err := g.runGit(workspacePath, "push", "-u", pushURL, "HEAD"); err != nil {
+				return fmt.Errorf("git push -u 失败: %w", err)
+			}
+		} else {
+			if err := g.runGit(workspacePath, "push", "-u", "origin", "HEAD"); err != nil {
+				return fmt.Errorf("git push -u 失败: %w", err)
+			}
+		}
+	} else {
+		if pushURL != "" {
+			if err := g.runGit(workspacePath, "push", pushURL, "HEAD"); err != nil {
+				return fmt.Errorf("git push 失败: %w", err)
+			}
+		} else {
+			if err := g.runGit(workspacePath, "push"); err != nil {
+				return fmt.Errorf("git push 失败: %w", err)
+			}
+		}
+	}
+
+	g.logger.Info(fmt.Sprintf("[GiteeGitService] 推送完成: workspace=%s", workspacePath))
 	return nil
 }
 
@@ -292,6 +363,13 @@ func (g *GiteeGitService) GetHistory(workspacePath string, limit int) ([]models.
 		return nil, fmt.Errorf("获取提交历史失败: %w", err)
 	}
 
+	// 获取远程分支的最新 commit hash
+	remoteHead := ""
+	remoteOutput, err := g.runGitOutput(workspacePath, "rev-parse", "refs/remotes/origin/HEAD")
+	if err == nil {
+		remoteHead = strings.TrimSpace(remoteOutput)
+	}
+
 	var history []models.CommitHistory
 	lines := strings.Split(strings.TrimSpace(output), "\n")
 	for _, line := range lines {
@@ -307,15 +385,32 @@ func (g *GiteeGitService) GetHistory(workspacePath string, limit int) ([]models.
 
 		createdAt, _ := time.Parse("2006-01-02 15:04:05 -0700", parts[2])
 
+		// 判断该提交是否已推送到远程
+		isPushed := false
+		if remoteHead != "" {
+			isPushed = g.isCommitPushed(workspacePath, parts[0], remoteHead)
+		}
+
 		history = append(history, models.CommitHistory{
 			Hash:      parts[1],
+			FullHash:  parts[0],
 			Message:   parts[4],
 			Author:    parts[3],
 			CreatedAt: createdAt,
+			IsPushed:  isPushed,
 		})
 	}
 
 	return history, nil
+}
+
+// isCommitPushed 判断提交是否已推送到远程
+func (g *GiteeGitService) isCommitPushed(workspacePath, commitHash, remoteHead string) bool {
+	if remoteHead == "" {
+		return false
+	}
+	err := g.runGit(workspacePath, "merge-base", "--is-ancestor", commitHash, remoteHead)
+	return err == nil
 }
 
 // ==================== 内部辅助方法 ====================

@@ -9,7 +9,7 @@ import {
 import { useChatStore } from '@xyxandwxx/agent-chat'
 import {
   getSnapshots, createSnapshot, deleteSnapshot,
-  getHistory, commitAndPush, getPreviewUrl, buildProject, logout,
+  getHistory, commitAndPush, pushCommits, getPreviewUrl, buildProject, logout,
   type Snapshot, type CommitHistory
 } from '../api/codingAgent'
 import { useWorkspaceStore } from '../stores/workspace'
@@ -273,6 +273,21 @@ const handleCommit = async (message: string) => {
   }
 }
 
+// 推送本地提交到远程
+const handlePush = async () => {
+  if (!chatStore.sessionId) {
+    ElMessage.error('会话未初始化')
+    return
+  }
+  try {
+    await pushCommits(chatStore.sessionId)
+    ElMessage.success('推送成功')
+    await loadHistory()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '推送失败')
+  }
+}
+
 // 在新窗口打开预览
 const handleOpenInNewWindow = () => {
   const url = import.meta.env.VITE_PREVIEW_URL || '#'
@@ -497,6 +512,7 @@ watch(isReady, (ready) => {
         @refresh="() => { loadSnapshots(); loadHistory() }"
         @delete-snapshot="handleDeleteSnapshot"
         @commit="handleCommit"
+        @push="handlePush"
       />
     </div>
 

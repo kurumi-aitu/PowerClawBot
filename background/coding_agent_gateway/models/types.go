@@ -120,12 +120,16 @@ type Snapshot struct {
 type CommitHistory struct {
 	// commit hash（短格式）
 	Hash string `json:"hash"`
+	// 完整 commit hash
+	FullHash string `json:"fullHash"`
 	// 提交消息
 	Message string `json:"message"`
 	// 作者
 	Author string `json:"author"`
 	// 提交时间
 	CreatedAt time.Time `json:"createdAt"`
+	// 是否已推送到远程
+	IsPushed bool `json:"isPushed"`
 }
 
 // CreateSnapshotRequest 创建快照请求

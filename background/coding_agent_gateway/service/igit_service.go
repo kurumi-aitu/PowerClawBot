@@ -55,6 +55,10 @@ type IGitService interface {
 	// message: 提交消息
 	CommitAndPush(workspacePath, message string) error
 
+	// Push 推送本地提交到远程
+	// workspacePath: 本地工作空间路径
+	Push(workspacePath string) error
+
 	// ==================== 历史记录 ====================
 
 	// GetHistory 获取提交历史

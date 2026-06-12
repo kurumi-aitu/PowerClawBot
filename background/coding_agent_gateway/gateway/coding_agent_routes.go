@@ -842,7 +842,8 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			remoteURL, _ := gitSvc.GetRemoteURL(workspacePath)
 			if remoteURL == "" {
 				logger.Info("[CodingAgentRoutes] 远程仓库未配置，开始初始化: sessionId=" + req.SessionId)
-				repoName := fmt.Sprintf("session-%s", req.SessionId)
+				// 使用 GIT_BASE_URL 作为父路径，repoName 使用 sessionId
+				repoName := req.SessionId
 				if initErr := gitSvc.InitWorkspace(workspacePath, repoName); initErr != nil {
 					logger.Error("[CodingAgentRoutes] 初始化远程仓库失败: " + initErr.Error())
 					// 初始化失败不阻塞提交，继续本地提交
@@ -923,6 +924,58 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
 				"data":    history,
+			})
+		})
+
+		// 推送本地提交到远程
+		agentRouter.POST("/history/push", func(c *gin.Context) {
+			var req struct {
+				SessionId string `json:"sessionId" binding:"required"`
+			}
+			if err := c.ShouldBindJSON(&req); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "参数无效: " + err.Error(),
+				})
+				return
+			}
+
+			// 通过 sessionId 获取工作空间路径
+			workspacePath, err := getWorkspacePath(req.SessionId)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   err.Error(),
+				})
+				return
+			}
+
+			// 检查是否有远程仓库，如果没有则先初始化
+			remoteURL, _ := gitSvc.GetRemoteURL(workspacePath)
+			if remoteURL == "" {
+				logger.Info("[CodingAgentRoutes] 远程仓库未配置，开始初始化: sessionId=" + req.SessionId)
+				repoName := req.SessionId
+				if initErr := gitSvc.InitWorkspace(workspacePath, repoName); initErr != nil {
+					c.JSON(http.StatusInternalServerError, gin.H{
+						"success": false,
+						"error":   "初始化远程仓库失败: " + initErr.Error(),
+					})
+					return
+				}
+			}
+
+			// 推送
+			if err := gitSvc.Push(workspacePath); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "推送失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"message": "推送成功",
 			})
 		})
 

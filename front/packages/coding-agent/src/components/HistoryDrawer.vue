@@ -16,6 +16,7 @@ const emit = defineEmits<{
   refresh: []
   deleteSnapshot: [name: string]
   commit: [message: string]
+  push: []
 }>()
 
 // 当前 Tab
@@ -178,28 +179,43 @@ const handleCommit = () => {
                 :key="item.hash"
                 class="history-drawer__item"
               >
-                <div class="history-drawer__dot" />
+                <div class="history-drawer__dot" :class="{ 'history-drawer__dot--pushed': item.isPushed }" />
 
                 <div class="history-drawer__card">
                   <div class="history-drawer__card-header">
                     <span class="history-drawer__card-name history-drawer__card-name--mono">
                       {{ item.hash }}
                     </span>
+                    <el-tag v-if="item.isPushed" type="success" size="small" effect="dark">已推送</el-tag>
+                    <el-tag v-else type="warning" size="small" effect="dark">本地</el-tag>
                   </div>
 
                   <p class="history-drawer__card-desc">
                     {{ item.message }}
                   </p>
 
-                  <div class="history-drawer__card-meta">
-                    <span>
-                      <el-icon :size="10"><User /></el-icon>
-                      {{ item.author }}
-                    </span>
-                    <span>
-                      <el-icon :size="10"><Clock /></el-icon>
-                      {{ formatTime(item.createdAt) }}
-                    </span>
+                  <div class="history-drawer__card-footer">
+                    <div class="history-drawer__card-meta">
+                      <span>
+                        <el-icon :size="10"><User /></el-icon>
+                        {{ item.author }}
+                      </span>
+                      <span>
+                        <el-icon :size="10"><Clock /></el-icon>
+                        {{ formatTime(item.createdAt) }}
+                      </span>
+                    </div>
+                    <el-button
+                      v-if="!item.isPushed"
+                      type="primary"
+                      size="small"
+                      text
+                      @click="emit('push')"
+                      title="推送到远程"
+                    >
+                      <el-icon><Upload /></el-icon>
+                      <span>推送</span>
+                    </el-button>
                   </div>
                 </div>
               </div>
@@ -408,7 +424,11 @@ const handleCommit = () => {
   height: 16px;
   border-radius: 50%;
   border: 4px solid #161B22;
-  background-color: #4B5563;
+  background-color: #f59e0b;
+}
+
+.history-drawer__dot--pushed {
+  background-color: #10b981;
 }
 
 /* 版本卡片 */
@@ -467,6 +487,14 @@ const handleCommit = () => {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+/* 卡片底部 */
+.history-drawer__card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
 }
 
 /* 过渡动画 */
