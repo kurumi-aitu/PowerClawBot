@@ -1,0 +1,13 @@
+{
+  "name": "power-claw-bot-hookers-scripts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hook 模块脚本依赖",
+  "scripts": {
+    "build": "node build.js",
+    "publish": "node publish.js"
+  },
+  "dependencies": {
+    "ssh2": "^1.16.0"
+  }
+}
