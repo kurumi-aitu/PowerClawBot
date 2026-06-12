@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"power-claw-bot/common/interfaces"
+	"power-claw-bot/gateway/middleware"
 )
 
 const maxLogBufferSize = 1000
@@ -53,7 +54,7 @@ func RegisterLogRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 	logRouter := router.Group("/logs")
 	{
 		// HTTP Streaming 日志推送
-		logRouter.GET("/stream", func(c *gin.Context) {
+		logRouter.GET("/stream", middleware.AuthenticateToken(), func(c *gin.Context) {
 			// 设置 HTTP Streaming 响应头
 			c.Header("Content-Type", "text/plain; charset=utf-8")
 			c.Header("Transfer-Encoding", "chunked")
@@ -102,7 +103,7 @@ func RegisterLogRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 获取日志缓冲区
-		logRouter.GET("/buffer", func(c *gin.Context) {
+		logRouter.GET("/buffer", middleware.AuthenticateToken(), func(c *gin.Context) {
 			logBufferMu.RLock()
 			defer logBufferMu.RUnlock()
 

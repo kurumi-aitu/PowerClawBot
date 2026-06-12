@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"power-claw-bot/common/interfaces"
+	"power-claw-bot/gateway/middleware"
 )
 
 // RegisterWorkspaceRoutes 注册工作空间相关路由
@@ -14,7 +15,7 @@ func RegisterWorkspaceRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 	workspaceRouter := router.Group("/workspace")
 	{
 		// 浏览工作目录
-		workspaceRouter.GET("/browse", func(c *gin.Context) {
+		workspaceRouter.GET("/browse", middleware.AuthenticateToken(), func(c *gin.Context) {
 			dirPath := c.Query("path")
 			if dirPath == "" {
 				config := getConfig()
@@ -66,7 +67,7 @@ func RegisterWorkspaceRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 		})
 
 		// 创建目录
-		workspaceRouter.POST("/mkdir", func(c *gin.Context) {
+		workspaceRouter.POST("/mkdir", middleware.AuthenticateToken(), func(c *gin.Context) {
 			var req struct {
 				Path string `json:"path" binding:"required"`
 			}
@@ -93,7 +94,7 @@ func RegisterWorkspaceRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 		})
 
 		// 删除文件或目录
-		workspaceRouter.DELETE("/", func(c *gin.Context) {
+		workspaceRouter.DELETE("/", middleware.AuthenticateToken(), func(c *gin.Context) {
 			var req struct {
 				Path string `json:"path" binding:"required"`
 			}

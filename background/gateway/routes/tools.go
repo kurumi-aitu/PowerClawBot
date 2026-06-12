@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"power-claw-bot/common/interfaces"
 	serverids "power-claw-bot/common/serverIds"
+	"power-claw-bot/gateway/middleware"
 
 	"github.com/gin-gonic/gin"
 )
@@ -13,7 +14,7 @@ func RegisterToolRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 	toolRouter := router.Group("/tools")
 	{
 		// 获取所有工具列表
-		toolRouter.GET("", func(c *gin.Context) {
+		toolRouter.GET("", middleware.AuthenticateToken(), func(c *gin.Context) {
 			toolManager := serverids.GetToolsManager()
 			tools := toolManager.GetTools()
 			c.JSON(http.StatusOK, gin.H{
@@ -23,7 +24,7 @@ func RegisterToolRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 获取单个工具详情
-		toolRouter.GET("/:name", func(c *gin.Context) {
+		toolRouter.GET("/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			toolManager := serverids.GetToolsManager()
 			tool, err := toolManager.GetTool(name)

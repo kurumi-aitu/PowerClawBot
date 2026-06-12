@@ -10,10 +10,10 @@ import (
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
+	"power-claw-bot/gateway/middleware"
 	"strings"
 
 	"github.com/gin-gonic/gin"
-
 )
 
 // RegisterSkillRoutes 注册技能相关路由
@@ -21,7 +21,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 	skillRouter := router.Group("/skills")
 	{
 		// 获取所有技能列表
-		skillRouter.GET("", func(c *gin.Context) {
+		skillRouter.GET("", middleware.AuthenticateToken(), func(c *gin.Context) {
 			if logger != nil {
 				logger.Info("[SkillsRoute] GET / - Getting all skills")
 			}
@@ -52,7 +52,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 		// 上传并导入技能压缩包
 		// 注意：此路由必须在 POST / 之前，避免路由匹配问题
-		skillRouter.POST("/upload", func(c *gin.Context) {
+		skillRouter.POST("/upload", middleware.AuthenticateToken(), func(c *gin.Context) {
 			file, err := c.FormFile("file")
 			if err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -210,7 +210,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 获取单个技能详情
-		skillRouter.GET("/:name", func(c *gin.Context) {
+		skillRouter.GET("/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			skillManager := serverids.GetSkillManager()
 			skill, err := skillManager.GetSkill(name)
@@ -234,7 +234,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 创建技能
-		skillRouter.POST("/", func(c *gin.Context) {
+		skillRouter.POST("/", middleware.AuthenticateToken(), func(c *gin.Context) {
 			var skillData messages.Skill
 			if err := c.ShouldBindJSON(&skillData); err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -281,7 +281,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 更新技能
-		skillRouter.PUT("/:name", func(c *gin.Context) {
+		skillRouter.PUT("/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			var skillData messages.Skill
 			if err := c.ShouldBindJSON(&skillData); err != nil {
@@ -342,7 +342,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 删除技能
-		skillRouter.DELETE("/:name", func(c *gin.Context) {
+		skillRouter.DELETE("/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			skillManager := serverids.GetSkillManager()
 			if err := skillManager.DeleteSkill(name); err != nil {
@@ -364,7 +364,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 禁用/启用技能
-		skillRouter.POST("/:name/disable", func(c *gin.Context) {
+		skillRouter.POST("/:name/disable", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			var req struct {
 				Disabled bool `json:"disabled"`
