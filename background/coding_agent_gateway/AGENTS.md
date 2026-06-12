@@ -7,6 +7,10 @@
 - 多 Git 平台支持（GitHub、Gitee、CNB）
 - 会话工作空间管理
 - 仓库创建和删除
+- 项目和应用管理（CRUD 操作）
+- 用户信息查询和 Token 验证
+- 预览管理和项目构建
+- 统计数据查询
 - 所有会话相关内容只能从 `gateway` 服务中获取
 
 ## 技术栈
@@ -37,7 +41,11 @@ coding_agent_gateway/
 │   ├── cnb_git_service.go      # CNB 平台实现
 │   ├── git_service.go          # 通用实现（旧版）
 │   ├── session_service.go      # 会话工作空间服务
-│   └── template_service.go     # 模板管理服务
+│   ├── template_service.go     # 模板管理服务
+│   ├── user_service.go         # 用户服务（token 验证、用户信息缓存）
+│   ├── project_service.go      # 项目管理服务
+│   ├── application_service.go  # 应用管理服务
+│   └── preview_service.go      # 预览管理服务
 └── models/
     └── types.go                # 数据结构定义
 ```
@@ -92,6 +100,45 @@ coding_agent_gateway/
 |------|------|------|------------|
 | POST | `/api/coding-agent/history` | 提交并推送 | `{ sessionId, message }` |
 | GET | `/api/coding-agent/history` | 获取提交历史 | `?sessionId=xxx&limit=50` |
+
+### 项目管理
+
+| 方法 | 路径 | 说明 | 请求体/参数 |
+|------|------|------|------------|
+| GET | `/api/coding-agent/projects` | 获取用户项目列表 | Bearer Token 认证 |
+| POST | `/api/coding-agent/projects` | 创建项目 | `{ name, description }` |
+| GET | `/api/coding-agent/projects/:projectId` | 获取项目详情 | Bearer Token 认证 |
+| PUT | `/api/coding-agent/projects/:projectId` | 更新项目 | `{ name, description }` |
+| DELETE | `/api/coding-agent/projects/:projectId` | 删除项目 | `?force=true/false` |
+
+### 应用管理
+
+| 方法 | 路径 | 说明 | 请求体/参数 |
+|------|------|------|------------|
+| GET | `/api/coding-agent/projects/:projectId/apps` | 获取项目下的应用列表 | Bearer Token 认证 |
+| POST | `/api/coding-agent/projects/:projectId/apps` | 创建应用 | `{ name, remark, sessionId }` |
+| DELETE | `/api/coding-agent/projects/:projectId/apps/:appId` | 删除应用 | Bearer Token 认证 |
+| PATCH | `/api/coding-agent/projects/:projectId/apps/:appId/token-usage` | 更新 Token 用量 | `{ tokenUsage }` |
+
+### 用户管理
+
+| 方法 | 路径 | 说明 | 请求体/参数 |
+|------|------|------|------------|
+| GET | `/api/coding-agent/user` | 获取用户信息 | `?userId=xxx` |
+
+### 预览管理
+
+| 方法 | 路径 | 说明 | 请求体/参数 |
+|------|------|------|------------|
+| GET | `/api/coding-agent/preview` | 获取预览地址 | `?sessionId=xxx` |
+| DELETE | `/api/coding-agent/preview` | 删除预览 | `?sessionId=xxx` |
+| POST | `/api/coding-agent/build` | 构建项目 | `{ sessionId, packageManager? }` |
+
+### 统计数据
+
+| 方法 | 路径 | 说明 | 请求体/参数 |
+|------|------|------|------------|
+| GET | `/api/coding-agent/stats` | 获取用户统计数据 | Bearer Token 认证 |
 
 ## IGitService 接口
 
@@ -200,6 +247,59 @@ type WorkspaceInitStatus struct {
 }
 ```
 
+### User（用户信息）
+
+```go
+type User struct {
+    UserId       string    // 用户 ID
+    Username     string    // 用户名
+    TemplateName string    // 模板名称
+    LastActiveAt time.Time // 最后活跃时间
+    CreatedAt    time.Time // 创建时间
+}
+```
+
+### Project（项目信息）
+
+```go
+type Project struct {
+    ProjectId   string    // 项目 ID
+    UserId      string    // 用户 ID
+    Name        string    // 项目名称
+    Description string    // 项目描述
+    CreatedAt   time.Time // 创建时间
+    UpdatedAt   time.Time // 更新时间
+}
+```
+
+### Application（应用信息）
+
+```go
+type Application struct {
+    AppId       string    // 应用 ID
+    ProjectId   string    // 项目 ID
+    UserId      string    // 用户 ID
+    Name        string    // 应用名称
+    Remark      string    // 备注
+    SessionId   string    // 会话 ID
+    PreviewUrl  string    // 预览地址
+    TokenUsage  int64     // Token 使用量
+    CreatedAt   time.Time // 创建时间
+    UpdatedAt   time.Time // 更新时间
+}
+```
+
+### StatsResponse（统计响应）
+
+```go
+type StatsResponse struct {
+    TotalTokenUsage int64          // Token 总用量
+    RecentActivity  []*Application // 最近活跃应用列表
+    ProjectCount    int            // 项目数
+    AppCount        int            // 应用数
+}
+```
+
 ## SessionService 会话服务
 
 管理会话的工作空间信息缓存，通过 sessionId 从主 gateway 获取工作空间目录。
@@ -246,6 +346,48 @@ type WorkspaceInitStatus struct {
 | `CheckWorkspaceInit(workspacePath)` | 检查工作空间是否已初始化 |
 | `GetInitStatus(sessionId)` | 获取初始化任务状态 |
 | `StartInitTask(sessionId, userId, workspacePath)` | 启动初始化任务 |
+
+## UserService 用户服务
+
+管理用户信息查询和 Token 验证，支持缓存机制。
+
+| 方法 | 说明 |
+|------|------|
+| `GetUserInfoByToken(token)` | 通过 Token 获取用户信息（带缓存） |
+| `GetUserInfo(userId)` | 通过用户 ID 获取用户信息 |
+
+## ProjectService 项目服务
+
+管理用户的项目 CRUD 操作。
+
+| 方法 | 说明 |
+|------|------|
+| `ListProjects(userId)` | 获取用户的项目列表 |
+| `CreateProject(userId, name, description)` | 创建项目 |
+| `GetProject(userId, projectId)` | 获取项目详情 |
+| `UpdateProject(userId, projectId, name, description)` | 更新项目信息 |
+| `DeleteProject(userId, projectId, force)` | 删除项目（force=true 级联删除应用） |
+
+## ApplicationService 应用服务
+
+管理项目下的应用 CRUD 操作。
+
+| 方法 | 说明 |
+|------|------|
+| `ListApplications(userId, projectId)` | 获取项目下的应用列表 |
+| `CreateApplication(userId, projectId, name, remark, sessionId)` | 创建应用 |
+| `DeleteApplication(userId, projectId, appId)` | 删除应用 |
+| `UpdateTokenUsage(userId, projectId, appId, tokenUsage)` | 更新应用的 Token 用量 |
+
+## PreviewService 预览服务
+
+管理项目的预览和构建功能。
+
+| 方法 | 说明 |
+|------|------|
+| `GetPreviewUrl(sessionId)` | 获取预览地址 |
+| `DeletePreview(sessionId)` | 删除预览 |
+| `BuildProject(sessionId, packageManager)` | 构建项目 |
 
 ## 环境变量
 

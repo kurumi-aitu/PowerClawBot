@@ -40,10 +40,7 @@ const handleDeleteApp = async (app: Application) => {
 // 创建应用
 const handleCreateApp = async (name: string, remark: string) => {
   try {
-    // 生成一个 sessionId
-    const sessionId = `session_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`
-
-    await projectStore.addApplication(projectId.value, name, remark, sessionId)
+    await projectStore.addApplication(projectId.value, name, remark)
     ElMessage.success('应用创建成功')
     showCreateDialog.value = false
   } catch (error) {

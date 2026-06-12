@@ -48,6 +48,8 @@ type Application struct {
 	Remark string `json:"remark"`
 	// 会话 ID
 	SessionId string `json:"sessionId"`
+	// 工作空间目录（仅后端使用，不返回给前端）
+	WorkspaceDir string `json:"-"`
 	// 预览地址
 	PreviewUrl string `json:"previewUrl"`
 	// Token 使用量
@@ -82,8 +84,6 @@ type CreateApplicationRequest struct {
 	Name string `json:"name" binding:"required"`
 	// 备注
 	Remark string `json:"remark"`
-	// 会话 ID
-	SessionId string `json:"sessionId" binding:"required"`
 }
 
 // UpdateTokenUsageRequest 更新 Token 使用量请求

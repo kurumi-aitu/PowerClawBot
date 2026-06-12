@@ -31,10 +31,10 @@ func (s *SqliteApplicationStore) CreateApplication(app *models.Application) erro
 	}
 
 	_, err := s.db.GetDB().Exec(
-		`INSERT INTO applications (app_id, project_id, user_id, name, remark, session_id, preview_url, token_usage, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO applications (app_id, project_id, user_id, name, remark, session_id, workspace_dir, preview_url, token_usage, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		app.AppId, app.ProjectId, app.UserId, app.Name, app.Remark,
-		app.SessionId, app.PreviewUrl, app.TokenUsage,
+		app.SessionId, app.WorkspaceDir, app.PreviewUrl, app.TokenUsage,
 		app.CreatedAt.Unix(), app.UpdatedAt.Unix(),
 	)
 	if err != nil {
@@ -49,7 +49,7 @@ func (s *SqliteApplicationStore) ListApplications(userId, projectId string) ([]*
 	defer s.db.mu.RUnlock()
 
 	rows, err := s.db.GetDB().Query(
-		`SELECT app_id, project_id, user_id, name, remark, session_id, preview_url, token_usage, created_at, updated_at
+		`SELECT app_id, project_id, user_id, name, remark, session_id, workspace_dir, preview_url, token_usage, created_at, updated_at
 		 FROM applications WHERE user_id = ? AND project_id = ? ORDER BY created_at DESC`,
 		userId, projectId,
 	)
@@ -63,7 +63,7 @@ func (s *SqliteApplicationStore) ListApplications(userId, projectId string) ([]*
 		var a models.Application
 		var createdAt, updatedAt int64
 		if err := rows.Scan(&a.AppId, &a.ProjectId, &a.UserId, &a.Name, &a.Remark,
-			&a.SessionId, &a.PreviewUrl, &a.TokenUsage, &createdAt, &updatedAt); err != nil {
+			&a.SessionId, &a.WorkspaceDir, &a.PreviewUrl, &a.TokenUsage, &createdAt, &updatedAt); err != nil {
 			return nil, fmt.Errorf("扫描应用行失败: %w", err)
 		}
 		a.CreatedAt = time.Unix(createdAt, 0)
@@ -83,11 +83,11 @@ func (s *SqliteApplicationStore) GetApplication(userId, appId string) (*models.A
 	var createdAt, updatedAt int64
 
 	err := s.db.GetDB().QueryRow(
-		`SELECT app_id, project_id, user_id, name, remark, session_id, preview_url, token_usage, created_at, updated_at
+		`SELECT app_id, project_id, user_id, name, remark, session_id, workspace_dir, preview_url, token_usage, created_at, updated_at
 		 FROM applications WHERE user_id = ? AND app_id = ?`,
 		userId, appId,
 	).Scan(&a.AppId, &a.ProjectId, &a.UserId, &a.Name, &a.Remark,
-		&a.SessionId, &a.PreviewUrl, &a.TokenUsage, &createdAt, &updatedAt)
+		&a.SessionId, &a.WorkspaceDir, &a.PreviewUrl, &a.TokenUsage, &createdAt, &updatedAt)
 
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -200,7 +200,7 @@ func (s *SqliteApplicationStore) GetRecentActivity(userId string, limit int) ([]
 	defer s.db.mu.RUnlock()
 
 	rows, err := s.db.GetDB().Query(
-		`SELECT app_id, project_id, user_id, name, remark, session_id, preview_url, token_usage, created_at, updated_at
+		`SELECT app_id, project_id, user_id, name, remark, session_id, workspace_dir, preview_url, token_usage, created_at, updated_at
 		 FROM applications WHERE user_id = ? ORDER BY updated_at DESC LIMIT ?`,
 		userId, limit,
 	)
@@ -214,7 +214,7 @@ func (s *SqliteApplicationStore) GetRecentActivity(userId string, limit int) ([]
 		var a models.Application
 		var createdAt, updatedAt int64
 		if err := rows.Scan(&a.AppId, &a.ProjectId, &a.UserId, &a.Name, &a.Remark,
-			&a.SessionId, &a.PreviewUrl, &a.TokenUsage, &createdAt, &updatedAt); err != nil {
+			&a.SessionId, &a.WorkspaceDir, &a.PreviewUrl, &a.TokenUsage, &createdAt, &updatedAt); err != nil {
 			return nil, fmt.Errorf("扫描应用行失败: %w", err)
 		}
 		a.CreatedAt = time.Unix(createdAt, 0)

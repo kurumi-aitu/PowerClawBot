@@ -477,13 +477,11 @@ export async function listApplications(projectId: string): Promise<Application[]
  * @param projectId 项目 ID
  * @param name 应用名称
  * @param remark 备注
- * @param sessionId 会话 ID
  */
-export async function createApplication(projectId: string, name: string, remark: string, sessionId: string): Promise<Application> {
+export async function createApplication(projectId: string, name: string, remark: string): Promise<Application> {
   const res: ApiResponse<Application> = await api.post(`/coding-agent/projects/${projectId}/apps`, {
     name,
-    remark,
-    sessionId
+    remark
   })
   if (res.success && res.data) {
     return res.data

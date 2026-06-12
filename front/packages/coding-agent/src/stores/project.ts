@@ -65,10 +65,9 @@ export const useProjectStore = defineStore('project', () => {
    * @param projectId 项目 ID
    * @param name 应用名称
    * @param remark 备注
-   * @param sessionId 会话 ID
    */
-  const addApplication = async (projectId: string, name: string, remark: string, sessionId: string) => {
-    const app = await createApplication(projectId, name, remark, sessionId)
+  const addApplication = async (projectId: string, name: string, remark: string) => {
+    const app = await createApplication(projectId, name, remark)
     applications.value.unshift(app)
     return app
   }

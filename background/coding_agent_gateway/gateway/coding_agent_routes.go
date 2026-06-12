@@ -1034,7 +1034,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 
-			app, err := appSvc.CreateApplication(userId, projectId, req.Name, req.Remark, req.SessionId)
+			app, err := appSvc.CreateApplication(userId, projectId, req.Name, req.Remark)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
