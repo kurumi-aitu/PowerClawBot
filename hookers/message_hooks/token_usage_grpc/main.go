@@ -8,7 +8,6 @@ import (
 	"os/signal"
 	"syscall"
 
-	tokenusage "power-claw-bot/hookers/message_hooks/token_usage_grpc"
 	hookproto "power-claw-bot/hookers/proto"
 
 	"google.golang.org/grpc"
@@ -18,13 +17,13 @@ import (
 const (
 	// 客户端标识
 	clientId       = "token_usage"
-	clientCategory = "message"
+	clientHookType = "message"
 	clientName     = "token_usage_grpc"
 )
 
 func main() {
 	// 加载配置
-	cfg, err := tokenusage.LoadConfig()
+	cfg, err := LoadConfig()
 	if err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}
@@ -56,9 +55,9 @@ func main() {
 
 	// 发送注册信息
 	err = stream.Send(&hookproto.RegisterRequest{
-		Id:           clientId,
-		HookCategory: clientCategory,
-		Name:         clientName,
+		Id:       clientId,
+		HookType: clientHookType,
+		Name:     clientName,
 	})
 	if err != nil {
 		log.Fatalf("发送注册信息失败: %v", err)
@@ -80,7 +79,7 @@ func main() {
 	localServer := grpc.NewServer()
 
 	// 创建服务实现
-	service := tokenusage.NewHookServiceImpl(&tokenusage.Config{
+	service := NewHookServiceImpl(&Config{
 		BaseUrl:    cfg.BaseUrl,
 		PlatformId: cfg.PlatformId,
 		TenantId:   cfg.TenantId,
@@ -111,20 +110,20 @@ func main() {
 // HookExecutorImpl HookExecutor 服务实现
 type HookExecutorImpl struct {
 	hookproto.HookExecutorServer
-	service *tokenusage.HookServiceImpl
+	service *HookServiceImpl
 }
 
 // NewHookExecutorImpl 创建 HookExecutor 实现
-func NewHookExecutorImpl(service *tokenusage.HookServiceImpl) *HookExecutorImpl {
+func NewHookExecutorImpl(service *HookServiceImpl) *HookExecutorImpl {
 	return &HookExecutorImpl{service: service}
 }
 
 // GetInfo 获取客户端信息
 func (e *HookExecutorImpl) GetInfo(ctx context.Context, req *hookproto.GetInfoRequest) (*hookproto.GetInfoResponse, error) {
 	return &hookproto.GetInfoResponse{
-		Id:           clientId,
-		HookCategory: clientCategory,
-		Name:         clientName,
+		Id:       clientId,
+		HookType: clientHookType,
+		Name:     clientName,
 	}, nil
 }
 

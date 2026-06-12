@@ -1,5 +1,9 @@
 # Hooker 最新修改计划
 
+## 主要涉及项目
+- [后端hook](background\hookers)
+- [hook模块](hookers)
+
 ## 设计原则
 
 1. **保持流式 `Register`** - 用于初始化交流，获取客户端基础类型和 id

@@ -3,8 +3,6 @@ package hookers
 import (
 	"power-claw-bot/common/messages"
 	hookproto "power-claw-bot/hookers/proto"
-
-	"google.golang.org/grpc"
 )
 
 // HookTriggerType 钩子触发点类型
@@ -105,6 +103,8 @@ type PreRegisteredHook struct {
 	Id string `json:"id"`
 	// HookCategory 钩子分类（message 或 tenant）
 	HookCategory HookCategory `json:"hookCategory"`
+	// HookType 钩子类型
+	HookType HookType `json:"hookType"`
 	// Name 钩子名称
 	Name string `json:"name"`
 	// Command 启动命令
@@ -131,34 +131,14 @@ type ConnectedClientInfo struct {
 	Id string `json:"id"`
 	// HookCategory 钩子分类
 	HookCategory HookCategory `json:"hookCategory"`
+	// HookType 钩子类型
+	HookType HookType `json:"hookType"`
 	// Name 钩子名称
 	Name string `json:"name"`
 	// ConnectedAt 连接时间
 	ConnectedAt int64 `json:"connectedAt"`
 	// RemoteAddr 客户端地址
 	RemoteAddr string `json:"remoteAddr"`
-}
-
-// IGrpcHook 可绑定连接的钩子接口
-type IGrpcHook interface {
-	// SetConnection 设置客户端连接
-	SetConnection(conn *grpc.ClientConn)
-
-	// IsReady 是否已就绪（已绑定连接）
-	IsReady() bool
-
-	// GetId 获取钩子标识
-	GetId() string
-
-	// GetHookCategory 获取钩子分类
-	GetHookCategory() HookCategory
-
-	// GetName 获取钩子名称
-	GetName() string
-
-	// GetErrorMessage 获取错误信息
-	// 格式: <id>_<hookcategory>_<name> 未连接
-	GetErrorMessage() string
 }
 
 // HookResponse 钩子响应（插件/Webhook 返回）

@@ -71,8 +71,8 @@ type TenantUserInfo struct {
 type RegisterRequest struct {
 	// Id 钩子唯一标识
 	Id string `json:"id"`
-	// HookCategory 钩子分类（message 或 tenant）
-	HookCategory string `json:"hookCategory"`
+	// HookType 钩子类型（message 或 tenant）
+	HookType string `json:"hookType"`
 	// Name 钩子名称
 	Name string `json:"name"`
 }
@@ -93,8 +93,8 @@ type GetInfoRequest struct {
 type GetInfoResponse struct {
 	// Id 钩子唯一标识
 	Id string `json:"id"`
-	// HookCategory 钩子分类（message 或 tenant）
-	HookCategory string `json:"hookCategory"`
+	// HookType 钩子类型（message 或 tenant）
+	HookType string `json:"hookType"`
 	// Name 钩子名称
 	Name string `json:"name"`
 }

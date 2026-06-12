@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"power-claw-bot/hookers"
+
+	"google.golang.org/grpc"
 )
 
 // WebHooker Webhook 钩子实现
@@ -18,12 +20,6 @@ type WebHooker struct {
 	reg    *hookers.HookRegistration
 	client *http.Client
 	url    string
-}
-
-func init() {
-	hookers.RegisterHookFactory(hookers.HookTypeWebhook, func(reg *hookers.HookRegistration) (hookers.IHooker, error) {
-		return NewWebHooker(reg)
-	})
 }
 
 // NewWebHooker 创建 Webhook 钩子实例
@@ -48,6 +44,49 @@ func NewWebHooker(reg *hookers.HookRegistration) (*WebHooker, error) {
 		},
 		url: webhookUrl,
 	}, nil
+}
+
+// GetId 获取钩子标识
+func (w *WebHooker) GetId() string {
+	return w.reg.Id
+}
+
+// GetHookType 获取钩子类型
+func (w *WebHooker) GetHookType() string {
+	return string(w.reg.HookType)
+}
+
+// GetName 获取钩子名称
+func (w *WebHooker) GetName() string {
+	return w.reg.Name
+}
+
+// GetReady 获取钩子是否已准备就绪
+func (w *WebHooker) GetReady() bool {
+	return true
+}
+
+// GetHookPoints 获取钩子作用点
+func (w *WebHooker) GetHookPoints() []string {
+	points := make([]string, len(w.reg.HookPoints))
+	for i, p := range w.reg.HookPoints {
+		points[i] = string(p)
+	}
+	return points
+}
+
+// Start 启动钩子
+func (w *WebHooker) Start() error {
+	return nil
+}
+
+// Restart 重启钩子
+func (w *WebHooker) Restart() error {
+	return nil
+}
+
+// SetConn 设置连接对象
+func (w *WebHooker) SetConn(conn *grpc.ClientConn) {
 }
 
 // BeforeSessionMessage SessionMessage 运行前钩子

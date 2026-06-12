@@ -5,6 +5,8 @@ import (
 	"plugin"
 
 	"power-claw-bot/hookers"
+
+	"google.golang.org/grpc"
 )
 
 // GoPluginHooker Go 插件钩子实现
@@ -12,12 +14,6 @@ import (
 type GoPluginHooker struct {
 	reg        *hookers.HookRegistration
 	handleHook func(triggerType string, data interface{}) (*hookers.HookResponse, error)
-}
-
-func init() {
-	hookers.RegisterHookFactory(hookers.HookTypeGoPlugin, func(reg *hookers.HookRegistration) (hookers.IHooker, error) {
-		return NewGoPluginHooker(reg)
-	})
 }
 
 // NewGoPluginHooker 创建 Go 插件钩子实例
@@ -64,6 +60,49 @@ func NewGoPluginHooker(reg *hookers.HookRegistration) (*GoPluginHooker, error) {
 	}
 
 	return hooker, nil
+}
+
+// GetId 获取钩子标识
+func (g *GoPluginHooker) GetId() string {
+	return g.reg.Id
+}
+
+// GetHookType 获取钩子类型
+func (g *GoPluginHooker) GetHookType() string {
+	return string(g.reg.HookType)
+}
+
+// GetName 获取钩子名称
+func (g *GoPluginHooker) GetName() string {
+	return g.reg.Name
+}
+
+// GetReady 获取钩子是否已准备就绪
+func (g *GoPluginHooker) GetReady() bool {
+	return true
+}
+
+// GetHookPoints 获取钩子作用点
+func (g *GoPluginHooker) GetHookPoints() []string {
+	points := make([]string, len(g.reg.HookPoints))
+	for i, p := range g.reg.HookPoints {
+		points[i] = string(p)
+	}
+	return points
+}
+
+// Start 启动钩子
+func (g *GoPluginHooker) Start() error {
+	return nil
+}
+
+// Restart 重启钩子
+func (g *GoPluginHooker) Restart() error {
+	return nil
+}
+
+// SetConn 设置连接对象
+func (g *GoPluginHooker) SetConn(conn *grpc.ClientConn) {
 }
 
 // BeforeSessionMessage SessionMessage 运行前钩子

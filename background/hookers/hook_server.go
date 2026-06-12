@@ -3,9 +3,6 @@ package hookers
 import (
 	"fmt"
 	"net"
-	"os"
-	"os/exec"
-	"strings"
 	"sync"
 	"time"
 
@@ -18,32 +15,37 @@ import (
 // HookServerManager 钩子服务器管理器
 // 负责启动 gRPC 服务器、处理客户端连接、管理子进程
 type HookServerManager struct {
-	server          *grpc.Server
-	listener        net.Listener
-	config          interfaces.IPowerClawConfig
-	logger          interfaces.ILogger
-	messageHook     *MessageHookManager
-	tenantHook      *TenantHookManager
-	connectedClients map[string]*ConnectedClientInfo // id -> 客户端信息
-	processes       map[string]*os.Process           // id -> 子进程
-	mu              sync.Mutex
-	started         bool
+	server             *grpc.Server
+	listener           net.Listener
+	config             interfaces.IPowerClawConfig
+	logger             interfaces.ILogger
+	messageHookManager *MessageHookManager
+	tenantHookManager  *TenantHookManager
+	connectedClients   map[string]*ConnectedClientInfo // id -> 客户端信息
+	mu                 sync.Mutex
+	started            bool
 }
 
 // NewHookServerManager 创建钩子服务器管理器
-func NewHookServerManager(config interfaces.IPowerClawConfig, logger interfaces.ILogger, messageHook *MessageHookManager, tenantHook *TenantHookManager) *HookServerManager {
+func NewHookServerManager(config interfaces.IPowerClawConfig, logger interfaces.ILogger) *HookServerManager {
 	return &HookServerManager{
 		config:           config,
 		logger:           logger,
-		messageHook:      messageHook,
-		tenantHook:       tenantHook,
 		connectedClients: make(map[string]*ConnectedClientInfo),
-		processes:        make(map[string]*os.Process),
 	}
 }
 
+// SetMessageHookManager 设置消息钩子管理器
+func (s *HookServerManager) SetMessageHookManager(manager *MessageHookManager) {
+	s.messageHookManager = manager
+}
+
+// SetTenantHookManager 设置租户钩子管理器
+func (s *HookServerManager) SetTenantHookManager(manager *TenantHookManager) {
+	s.tenantHookManager = manager
+}
+
 // Start 启动钩子服务器
-// 按顺序执行：TCP Server → 扫描 → 创建实例 → 启动子程序
 func (s *HookServerManager) Start() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -52,23 +54,10 @@ func (s *HookServerManager) Start() error {
 		return fmt.Errorf("钩子服务器已经启动")
 	}
 
-	// 【第一步】启动 TCP Server
+	// 启动 TCP Server
 	if err := s.startGrpcServer(); err != nil {
 		return err
 	}
-
-	// 【第二步】扫描 message hooks 并创建实例
-	if err := s.initializeMessageHooks(); err != nil {
-		s.logger.Error("[HookServerManager] 初始化消息钩子失败", err)
-	}
-
-	// 【第三步】扫描 tenant hooks 并创建实例
-	if err := s.initializeTenantHooks(); err != nil {
-		s.logger.Error("[HookServerManager] 初始化租户钩子失败", err)
-	}
-
-	// 【第四步】启动子程序
-	s.startHookProcesses()
 
 	s.started = true
 	return nil
@@ -111,154 +100,8 @@ func (s *HookServerManager) startGrpcServer() error {
 	return nil
 }
 
-// initializeMessageHooks 初始化消息钩子
-func (s *HookServerManager) initializeMessageHooks() error {
-	store := s.messageHook.GetHookStore()
-	if store == nil {
-		return nil
-	}
-
-	// 扫描并创建实例
-	allHooks := store.GetAllHooks()
-	for id, reg := range allHooks {
-		if reg.HookType == HookTypeGrpc {
-			// 创建 MessageGrpcHook 实例（无连接状态）
-			grpcHook := NewMessageGrpcHook(reg.Id, string(reg.HookCategory), reg.Name)
-			s.messageHook.AddGrpcHook(id, grpcHook)
-			if s.logger != nil {
-				s.logger.Info(fmt.Sprintf("[HookServerManager] 预创建消息 gRPC 钩子 %s (ID: %s)", reg.Name, id))
-			}
-		}
-	}
-
-	return nil
-}
-
-// initializeTenantHooks 初始化租户钩子
-func (s *HookServerManager) initializeTenantHooks() error {
-	store := s.tenantHook.GetHookStore()
-	if store == nil {
-		return nil
-	}
-
-	// 扫描并创建实例
-	allHooks := store.GetAllHooks()
-	for id, reg := range allHooks {
-		if reg.HookType == HookTypeGrpc {
-			// 创建 TenantGrpcHook 实例（无连接状态）
-			grpcHook := NewTenantGrpcHook(reg.Id, string(reg.HookCategory), reg.Name)
-			s.tenantHook.AddGrpcHook(id, grpcHook)
-			if s.logger != nil {
-				s.logger.Info(fmt.Sprintf("[HookServerManager] 预创建租户 gRPC 钩子 %s (ID: %s)", reg.Name, id))
-			}
-		}
-	}
-
-	return nil
-}
-
-// startHookProcesses 启动所有钩子的子进程
-func (s *HookServerManager) startHookProcesses() {
-	// 启动消息钩子子进程
-	messageStore := s.messageHook.GetHookStore()
-	if messageStore != nil {
-		s.startProcessesFromStore(messageStore)
-	}
-
-	// 启动租户钩子子进程
-	tenantStore := s.tenantHook.GetHookStore()
-	if tenantStore != nil {
-		s.startProcessesFromStore(tenantStore)
-	}
-}
-
-// startProcessesFromStore 从存储中启动子进程
-func (s *HookServerManager) startProcessesFromStore(store *HookStore) {
-	allHooks := store.GetAllHooks()
-	for id, reg := range allHooks {
-		// 只启动 grpc 类型的钩子
-		if reg.HookType != HookTypeGrpc {
-			continue
-		}
-
-		// 检查是否有 command 字段
-		if reg.Command == "" {
-			if s.logger != nil {
-				s.logger.Warn(fmt.Sprintf("[HookServerManager] 钩子 %s 没有配置 command，跳过启动", id))
-			}
-			continue
-		}
-
-		// 启动子进程
-		if err := s.startProcess(id, reg); err != nil {
-			if s.logger != nil {
-				s.logger.Error(fmt.Sprintf("[HookServerManager] 启动钩子 %s 子进程失败", id), err)
-			}
-		}
-	}
-}
-
-// startProcess 启动单个子进程
-func (s *HookServerManager) startProcess(id string, reg *HookRegistration) error {
-	// 解析命令
-	command := reg.Command
-	if command == "" {
-		return fmt.Errorf("command 为空")
-	}
-
-	// 处理命令中的环境变量替换
-	command = os.ExpandEnv(command)
-
-	// 分割命令和参数
-	parts := strings.Fields(command)
-	if len(parts) == 0 {
-		return fmt.Errorf("command 格式无效: %s", command)
-	}
-
-	cmdName := parts[0]
-	cmdArgs := parts[1:]
-
-	// 创建命令
-	cmd := exec.Command(cmdName, cmdArgs...)
-
-	// 设置工作目录为钩子配置所在目录
-	cmd.Dir = reg.ConfigPath
-
-	// 继承父进程的环境变量
-	cmd.Env = os.Environ()
-
-	// 设置子进程的输出
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-
-	// 启动子进程
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("启动子进程失败: %w", err)
-	}
-
-	s.processes[id] = cmd.Process
-
-	if s.logger != nil {
-		s.logger.Info(fmt.Sprintf("[HookServerManager] 钩子 %s 子进程已启动 (PID: %d)", id, cmd.Process.Pid))
-	}
-
-	// 等待子进程结束（非阻塞）
-	go func() {
-		if err := cmd.Wait(); err != nil {
-			if s.logger != nil {
-				s.logger.Warn(fmt.Sprintf("[HookServerManager] 钩子 %s 子进程已退出: %v", id, err))
-			}
-		}
-		// 从进程列表中移除
-		s.mu.Lock()
-		delete(s.processes, id)
-		s.mu.Unlock()
-	}()
-
-	return nil
-}
-
 // Register 客户端注册方法（实现 HookRegistryServer 接口）
+// 通过流式通信获取客户端的 Id 和 HookType，并根据 HookType + Id 的方式获取对应的 hooker 实例
 func (s *HookServerManager) Register(stream hookproto.HookRegistry_RegisterServer) error {
 	// 接收客户端注册信息
 	req, err := stream.Recv()
@@ -267,49 +110,67 @@ func (s *HookServerManager) Register(stream hookproto.HookRegistry_RegisterServe
 	}
 
 	clientId := req.Id
-	hookCategory := req.HookCategory
+	hookType := req.HookType // proto 中使用 HookType 字段表示 hookType（message/tenant）
 	clientName := req.Name
 
 	if s.logger != nil {
-		s.logger.Info(fmt.Sprintf("[HookServerManager] 客户端注册: id=%s, hookCategory=%s, name=%s", clientId, hookCategory, clientName))
+		s.logger.Info(fmt.Sprintf("[HookServerManager] 客户端注册: id=%s, hookType=%s, name=%s", clientId, hookType, clientName))
 	}
 
-	// 根据 hookCategory 查找对应的 Manager
+	// 根据 hookType 查找对应的 Manager，获取 hooker 实例
+	var hooker interface{}
 	var found bool
-	switch HookCategory(hookCategory) {
-	case HookCategoryMessage:
-		_, found = s.messageHook.GetGrpcHook(clientId)
+
+	switch HookType(hookType) {
+	case HookType(HookCategoryMessage):
+		if s.messageHookManager == nil {
+			return stream.Send(&hookproto.RegisterResponse{
+				Success: false,
+				Error:   "消息钩子管理器未初始化",
+			})
+		}
+		hooker, found = s.messageHookManager.GetHooker(clientId)
 		if !found {
 			return stream.Send(&hookproto.RegisterResponse{
 				Success: false,
 				Error:   fmt.Sprintf("未找到消息钩子: %s", clientId),
 			})
 		}
-	case HookCategoryTenant:
-		_, found = s.tenantHook.GetGrpcHook(clientId)
+
+	case HookType(HookCategoryTenant):
+		if s.tenantHookManager == nil {
+			return stream.Send(&hookproto.RegisterResponse{
+				Success: false,
+				Error:   "租户钩子管理器未初始化",
+			})
+		}
+		hooker, found = s.tenantHookManager.GetHooker(clientId)
 		if !found {
 			return stream.Send(&hookproto.RegisterResponse{
 				Success: false,
 				Error:   fmt.Sprintf("未找到租户钩子: %s", clientId),
 			})
 		}
+
 	default:
 		return stream.Send(&hookproto.RegisterResponse{
 			Success: false,
-			Error:   fmt.Sprintf("无效的 hookCategory: %s", hookCategory),
+			Error:   fmt.Sprintf("无效的 hookType: %s", hookType),
 		})
 	}
 
-	// 创建 gRPC 客户端连接
+	// 判断类型是否是 GRPC 的实现类，如果是则转换类型调用对应的 SetConn 方法设置连接对象
 	// 注意：这里需要从 stream 中获取连接信息
 	// 由于 gRPC stream 不直接暴露连接，我们需要使用其他方式
 	// 这里假设客户端会主动建立连接
+	_ = hooker
 
 	// 记录已连接客户端
 	s.mu.Lock()
 	s.connectedClients[clientId] = &ConnectedClientInfo{
 		Id:           clientId,
-		HookCategory: HookCategory(hookCategory),
+		HookCategory: HookCategory(hookType),
+		HookType:     HookType(hookType),
 		Name:         clientName,
 		ConnectedAt:  time.Now().UnixMilli(),
 	}
@@ -319,9 +180,61 @@ func (s *HookServerManager) Register(stream hookproto.HookRegistry_RegisterServe
 		s.logger.Info(fmt.Sprintf("[HookServerManager] 客户端 %s 注册成功", clientId))
 	}
 
-	return stream.Send(&hookproto.RegisterResponse{
+	// 发送注册成功响应
+	if err := stream.Send(&hookproto.RegisterResponse{
 		Success: true,
-	})
+	}); err != nil {
+		return err
+	}
+
+	// 监控连接，阻塞等待连接断开
+	<-stream.Context().Done()
+
+	// 连接断开
+	s.mu.Lock()
+	delete(s.connectedClients, clientId)
+	s.mu.Unlock()
+
+	if s.logger != nil {
+		s.logger.Warn(fmt.Sprintf("[HookServerManager] 钩子 %s 连接断开", clientId))
+	}
+
+	// 尝试重启
+	if err := s.restartHook(clientId, hookType); err != nil {
+		if s.logger != nil {
+			s.logger.Error(fmt.Sprintf("[HookServerManager] 钩子 %s 重启失败", clientId), err)
+		}
+	}
+
+	return nil
+}
+
+// restartHook 重启钩子
+func (s *HookServerManager) restartHook(clientId string, hookType string) error {
+	switch HookType(hookType) {
+	case HookType(HookCategoryMessage):
+		if s.messageHookManager == nil {
+			return fmt.Errorf("消息钩子管理器未初始化")
+		}
+		hooker, found := s.messageHookManager.GetHooker(clientId)
+		if !found {
+			return fmt.Errorf("未找到消息钩子: %s", clientId)
+		}
+		return hooker.Restart()
+
+	case HookType(HookCategoryTenant):
+		if s.tenantHookManager == nil {
+			return fmt.Errorf("租户钩子管理器未初始化")
+		}
+		hooker, found := s.tenantHookManager.GetHooker(clientId)
+		if !found {
+			return fmt.Errorf("未找到租户钩子: %s", clientId)
+		}
+		return hooker.Restart()
+
+	default:
+		return fmt.Errorf("无效的 hookType: %s", hookType)
+	}
 }
 
 // GetConnectedClients 获取已连接的客户端列表
@@ -336,7 +249,7 @@ func (s *HookServerManager) GetConnectedClients() []ConnectedClientInfo {
 	return result
 }
 
-// Stop 停止 gRPC 服务器和所有子进程
+// Stop 停止 gRPC 服务器
 func (s *HookServerManager) Stop() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -344,9 +257,6 @@ func (s *HookServerManager) Stop() {
 	if !s.started {
 		return
 	}
-
-	// 停止所有子进程
-	s.stopAllProcesses()
 
 	// 停止 gRPC 服务器
 	if s.server != nil {
@@ -361,27 +271,6 @@ func (s *HookServerManager) Stop() {
 	if s.logger != nil {
 		s.logger.Info("[HookServerManager] 钩子服务器已停止")
 	}
-}
-
-// stopAllProcesses 停止所有子进程
-func (s *HookServerManager) stopAllProcesses() {
-	for id, process := range s.processes {
-		if process == nil {
-			continue
-		}
-
-		if s.logger != nil {
-			s.logger.Info(fmt.Sprintf("[HookServerManager] 正在停止钩子 %s 子进程 (PID: %d)", id, process.Pid))
-		}
-
-		// 强制杀死子进程
-		if err := process.Kill(); err != nil {
-			s.logger.Error(fmt.Sprintf("[HookServerManager] 杀死子进程失败: %v", err), err)
-		}
-	}
-
-	// 清空进程列表
-	s.processes = make(map[string]*os.Process)
 }
 
 // IsStarted 是否已启动

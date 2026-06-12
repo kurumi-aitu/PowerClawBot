@@ -1,4 +1,4 @@
-package tenantlogin
+package main
 
 import (
 	"context"

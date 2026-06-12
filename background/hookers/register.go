@@ -14,11 +14,22 @@ var hookServerManager *HookServerManager
 // Register 将 MessageHookManager 和 TenantHookManager 注册为 ore 容器中的单例
 // 并启动 gRPC 钩子服务器
 func Register() {
-	// 注册 MessageHookManager（消息钩子管理器）
+	// 1. 创建全局 HookServerManager 单例
+	cfg := serverids.GetPowerClawConfig()
+	logger := serverids.GetLogger()
+	hookServerManager = NewHookServerManager(cfg, logger)
+
+	// 2. 启动 TCP Server 监听
+	if err := hookServerManager.Start(); err != nil {
+		if logger != nil {
+			logger.Error("[HookServer] 启动钩子服务器失败", err)
+		}
+	}
+
+	// 3. 注册 MessageHookManager（注入 hookServer）
 	ore.RegisterFunc(ore.Singleton, func(ctx context.Context) (interfaces.IHookManager, context.Context) {
-		cfg := serverids.GetPowerClawConfig()
-		logger := serverids.GetLogger()
-		manager := NewMessageHookManager(cfg, logger)
+		manager := NewMessageHookManager(cfg, logger, hookServerManager)
+		hookServerManager.SetMessageHookManager(manager)
 
 		// 初始化钩子管理器
 		if err := manager.Initialize(); err != nil {
@@ -27,14 +38,20 @@ func Register() {
 			}
 		}
 
+		// 启动所有钩子
+		if err := manager.StartAll(); err != nil {
+			if logger != nil {
+				logger.Error("[MessageHookManager] 启动钩子失败", err)
+			}
+		}
+
 		return manager, ctx
 	})
 
-	// 注册 TenantHookManager（租户钩子管理器）
+	// 4. 注册 TenantHookManager（注入 hookServer）
 	ore.RegisterFunc(ore.Singleton, func(ctx context.Context) (interfaces.ITenantHookManager, context.Context) {
-		cfg := serverids.GetPowerClawConfig()
-		logger := serverids.GetLogger()
-		manager := NewTenantHookManager(cfg, logger)
+		manager := NewTenantHookManager(cfg, logger, hookServerManager)
+		hookServerManager.SetTenantHookManager(manager)
 
 		// 初始化钩子管理器
 		if err := manager.Initialize(); err != nil {
@@ -43,36 +60,15 @@ func Register() {
 			}
 		}
 
+		// 启动所有钩子
+		if err := manager.StartAll(); err != nil {
+			if logger != nil {
+				logger.Error("[TenantHookManager] 启动钩子失败", err)
+			}
+		}
+
 		return manager, ctx
 	})
-
-	// 启动 gRPC 钩子服务器
-	startHookServer()
-}
-
-// startHookServer 启动 gRPC 钩子服务器
-func startHookServer() {
-	cfg := serverids.GetPowerClawConfig()
-	logger := serverids.GetLogger()
-
-	// 获取 MessageHookManager 和 TenantHookManager
-	messageHookManager := GetMessageHookManager()
-	tenantHookManager := GetTenantHookManager()
-
-	if messageHookManager == nil || tenantHookManager == nil {
-		if logger != nil {
-			logger.Error("[HookServer] 无法启动钩子服务器: 管理器未初始化", nil)
-		}
-		return
-	}
-
-	// 创建并启动服务器
-	hookServerManager = NewHookServerManager(cfg, logger, messageHookManager, tenantHookManager)
-	if err := hookServerManager.Start(); err != nil {
-		if logger != nil {
-			logger.Error("[HookServer] 启动钩子服务器失败", err)
-		}
-	}
 }
 
 // StopHookServer 停止 gRPC 钩子服务器
@@ -106,4 +102,9 @@ func GetTenantHookManager() *TenantHookManager {
 		return manager
 	}
 	return nil
+}
+
+// GetHookServerManager 获取 HookServerManager 实例
+func GetHookServerManager() *HookServerManager {
+	return hookServerManager
 }
