@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { WarningFilled } from '@element-plus/icons-vue'
 import { TimelineChatLayout, useChatStore } from '@xyxandwxx/agent-chat'
@@ -11,6 +12,7 @@ const props = defineProps<{
   sessionId?: string
 }>()
 
+const router = useRouter()
 const chatStore = useChatStore()
 const chatLayoutRef = ref<InstanceType<typeof TimelineChatLayout> | null>(null)
 
@@ -19,6 +21,16 @@ const isDisabled = computed(() => props.disabled ?? false)
 
 // 从 localStorage 获取 token
 const getToken = () => localStorage.getItem('power_claw_access_token') || undefined
+
+// 返回项目详情
+const goBack = () => {
+  router.push('/dashboard')
+}
+
+// 返回主页
+const goHome = () => {
+  router.push('/dashboard')
+}
 
 // 注册 token 失效回调：WebSocket 认证失败或 HTTP 401/403 时自动登出，回到登录页
 onMounted(() => {
@@ -53,15 +65,32 @@ const handleNewSession = async () => {
 
 <template>
   <div class="chat-panel">
-    <!-- 头部 -->
+    <!-- 头部工具栏 -->
     <header class="chat-panel__header">
       <div class="chat-panel__header-left">
+        <!-- Logo -->
         <div class="chat-panel__logo">
           <el-icon :size="18" color="#fff"><Monitor /></el-icon>
         </div>
         <h1 class="chat-panel__title">AI 编程助手</h1>
+
+        <el-divider direction="vertical" />
+
+        <!-- 导航按钮 -->
+        <el-button text size="small" @click="goBack" title="返回">
+          <el-icon><ArrowLeft /></el-icon>
+          <span>返回</span>
+        </el-button>
+        <el-button text size="small" @click="goHome" title="主页">
+          <el-icon><HomeFilled /></el-icon>
+          <span>主页</span>
+        </el-button>
       </div>
       <div class="chat-panel__header-right">
+        <!-- 连接状态 -->
+        <el-tag v-if="chatStore.isConnected" type="success" size="small" effect="dark">已连接</el-tag>
+        <el-tag v-else type="info" size="small" effect="dark">未连接</el-tag>
+
         <el-button
           circle
           size="small"
@@ -108,13 +137,19 @@ const handleNewSession = async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  padding: 8px 16px;
   border-bottom: 1px solid #30363d;
   background-color: #161B22;
   flex-shrink: 0;
 }
 
 .chat-panel__header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chat-panel__header-right {
   display: flex;
   align-items: center;
   gap: 8px;

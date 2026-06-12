@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
-import AppHeader from '../components/AppHeader.vue'
 import ChatPanel from '../components/ChatPanel.vue'
 import WorkspacePanel from '../components/WorkspacePanel.vue'
 import { useWorkspaceStore } from '../stores/workspace'
@@ -21,8 +20,6 @@ const isWorkspaceReady = computed(() => workspaceStore.isWorkspaceInited)
 
 <template>
   <div class="chat-page">
-    <AppHeader />
-
     <div class="chat-page__body">
       <!-- 左侧聊天面板（支持折叠） -->
       <div
