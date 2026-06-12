@@ -286,6 +286,34 @@ func (h *BaseGrpcHooker) Restart() error {
 	return h.Start()
 }
 
+// Stop 停止钩子（断开连接、kill 子进程）
+func (h *BaseGrpcHooker) Stop() {
+	h.Mu.Lock()
+	defer h.Mu.Unlock()
+
+	// 断开 gRPC 连接
+	if h.Conn != nil {
+		h.Conn.Close()
+		h.Conn = nil
+		h.Client = nil
+	}
+
+	// Kill 子进程
+	if h.Process != nil {
+		if h.Logger != nil {
+			h.Logger.Info(fmt.Sprintf("[BaseGrpcHooker] 正在停止钩子: %s (PID: %d)", h.Name, h.Process.Pid))
+		}
+		h.Process.Kill()
+		h.Process = nil
+	}
+
+	h.Ready = false
+
+	if h.Logger != nil {
+		h.Logger.Info(fmt.Sprintf("[BaseGrpcHooker] 钩子已停止: %s", h.Name))
+	}
+}
+
 // GetErrorMessage 获取错误信息
 func (h *BaseGrpcHooker) GetErrorMessage() string {
 	return fmt.Sprintf("%s_%s_%s 未连接", h.Id, h.HookType, h.Name)

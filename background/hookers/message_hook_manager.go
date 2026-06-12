@@ -143,6 +143,27 @@ func (hm *MessageHookManager) GetAllHookers() map[string]IMessageHooker {
 	return result
 }
 
+// Shutdown 停止所有钩子（kill 子进程、断开连接）
+func (hm *MessageHookManager) Shutdown() {
+	hm.mu.RLock()
+	defer hm.mu.RUnlock()
+
+	if hm.logger != nil {
+		hm.logger.Info("[MessageHookManager] 正在停止所有钩子...")
+	}
+
+	for id, hooker := range hm.hookers {
+		if hm.logger != nil {
+			hm.logger.Info(fmt.Sprintf("[MessageHookManager] 停止钩子: %s", id))
+		}
+		hooker.Stop()
+	}
+
+	if hm.logger != nil {
+		hm.logger.Info("[MessageHookManager] 所有钩子已停止")
+	}
+}
+
 // IsLoaded 是否已加载
 func (hm *MessageHookManager) IsLoaded() bool {
 	hm.mu.RLock()

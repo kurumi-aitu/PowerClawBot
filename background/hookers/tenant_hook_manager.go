@@ -136,6 +136,27 @@ func (m *TenantHookManager) GetAllHookers() map[string]ITenantHooker {
 	return result
 }
 
+// Shutdown 停止所有钩子（kill 子进程、断开连接）
+func (m *TenantHookManager) Shutdown() {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	if m.logger != nil {
+		m.logger.Info("[TenantHookManager] 正在停止所有钩子...")
+	}
+
+	for id, hooker := range m.hookers {
+		if m.logger != nil {
+			m.logger.Info(fmt.Sprintf("[TenantHookManager] 停止钩子: %s", id))
+		}
+		hooker.Stop()
+	}
+
+	if m.logger != nil {
+		m.logger.Info("[TenantHookManager] 所有钩子已停止")
+	}
+}
+
 // IsLoaded 是否已加载
 func (m *TenantHookManager) IsLoaded() bool {
 	m.mu.RLock()

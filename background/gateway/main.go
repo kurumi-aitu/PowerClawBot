@@ -61,6 +61,9 @@ func main() {
 	log.Info("Received signal: " + sig.String())
 	log.Info("Gateway service shutting down...")
 
+	// 关闭所有模块（停止钩子子进程等）
+	shutdownModules()
+
 	// 优雅关闭服务器
 	if err := server.Stop(); err != nil {
 		log.Error("服务器关闭失败: " + err.Error())

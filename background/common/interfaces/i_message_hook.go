@@ -5,6 +5,9 @@ type IMessageHookManager interface {
 	// Initialize 初始化钩子管理器
 	Initialize() error
 
+	// Shutdown 停止所有钩子（kill 子进程、断开连接）
+	Shutdown()
+
 	// BeforeSessionMessage SessionMessage 运行前钩子
 	// 返回 error 则中断执行，直接将错误返回给调用方
 	BeforeSessionMessage(context *IUserWorkflowSessionContext, message string) error
