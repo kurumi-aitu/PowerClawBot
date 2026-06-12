@@ -25,7 +25,7 @@
   },
   "dependencies": {
     "@lucide/vue": "^1.17.0",
-    "@xyxandwxx/api-gateway": "^1.0.8",
+    "@xyxandwxx/api-gateway": "^1.0.9",
     "axios": "^1.16.1",
     "dompurify": "^3.4.8",
     "markdown-it": "^14.1.0"

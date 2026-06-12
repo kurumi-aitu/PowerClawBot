@@ -95,6 +95,8 @@ export type {
   CallUsageData,
   SessionOverview,
   HistoryMessage,
+  CreateSessionResponse,
+  KnowledgeQueryResponse,
 
   // User types
   User,
@@ -123,6 +125,7 @@ export type {
 
   // Knowledge types
   KnowledgeGroup,
+  ListKnowledgeGroupsResponse,
 
   // Workspace types
   FileItem,
