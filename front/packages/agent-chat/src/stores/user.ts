@@ -115,10 +115,10 @@ export const useUserStore = defineStore('user', () => {
     /**
      * 租户登录
      */
-    const tenantLogin = async (data: TenantLoginRequest) => {
+    const tenantLogin = async (tenantId : string) => {
         try {
             isLoading.value = true;
-            const response = await usersApi.tenantLogin(data);
+            const response = await usersApi.tenantLogin(tenantId);
 
             if (response.success && response.data) {
                 user.value = response.data.user;

@@ -72,6 +72,9 @@ export interface RefreshTokenResponse {
 export interface TenantLoginRequest {
     /** 租户ID */
     tenantId: string;
+    agent?: string;
+    /** 绑定类型：agent（智能体）或 group（智能体组） */
+    agentType?: 'agent' | 'group';
 }
 
 /**

@@ -268,21 +268,20 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			userManager := serverids.GetUserManager()
-
 			// 尝试获取已存在的租户
-			existingUser, _ := userManager.GetUser(tenantName)
-			if existingUser != nil {
+			user, _ := userManager.GetUser(tenantName)
+			if user != nil {
 				// 验证租户角色
-				if existingUser.Role != "tenant" {
+				if user.Role != "tenant" {
 					c.JSON(http.StatusForbidden, gin.H{
 						"success": false,
-						"error":   "用户不是租户",
+						"error":   "用户不是租户, 改名称已经被本地注册!",
 					})
 					return
 				}
 
 				// 检查租户是否被禁用
-				if !existingUser.IsEnabled {
+				if !user.IsEnabled {
 					c.JSON(http.StatusForbidden, gin.H{
 						"success": false,
 						"error":   "租户账号已被禁用",
@@ -291,8 +290,8 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 
 				// 更新 TenantId
-				existingUser.TenantId = req.TenantId
-				_, err := userManager.UpdateUser(*existingUser)
+				user.TenantId = req.TenantId
+				_, err := userManager.UpdateUser(*user)
 				if err != nil {
 					c.JSON(http.StatusInternalServerError, gin.H{
 						"success": false,
@@ -321,7 +320,7 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 					return
 				}
 
-				_, err = userManager.CreateUser(interfaces.IUser{
+				user, err = userManager.CreateUser(interfaces.IUser{
 					Username:     tenantName,
 					PasswordHash: passwordHash,
 					Role:         "tenant",
@@ -344,6 +343,14 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
+				"data": gin.H{
+					"id":        user.Id,
+					"username":  user.Username,
+					"role":      user.Role,
+					"agent":     user.Agent,
+					"agentType": getAgentTypeWithDefault(user.AgentType),
+					"tenantId":  req.TenantId,
+				},
 				"message": "租户登录成功",
 			})
 		})

@@ -57,7 +57,7 @@ export const usersApi = {
      * @returns 登录结果消息
      */
     tenantLogin: (data: TenantLoginRequest) =>
-        getApiInstance().post<any, ApiResponse<{ message: string }>>('/users/tenant-login', data),
+        getApiInstance().post<any, ApiResponse<User>>('/users/tenant-login', data),
 
     /**
      * 获取所有用户（管理员权限）
