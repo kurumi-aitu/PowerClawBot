@@ -348,16 +348,13 @@ func loadHookFromDir(hookName string, hookDir string, hookType HookType) (*HookR
 		hookConfig.HookCategory = HookCategory(hookType)
 	}
 
-	// Enable 默认为 true（Go bool 默认值是 false，需要显式处理）
-	// 如果 YAML 中没有明确设置 enable 字段，默认启用
-	if !hookConfig.Enable {
-		// 检查 YAML 中是否明确设置了 enable 字段
-		var rawConfig map[string]interface{}
-		if err := yaml.Unmarshal(data, &rawConfig); err == nil {
-			if _, exists := rawConfig["enable"]; !exists {
-				hookConfig.Enable = true
-			}
-		}
+	// enable 是必填字段，必须明确设置
+	var rawConfig map[string]interface{}
+	if err := yaml.Unmarshal(data, &rawConfig); err != nil {
+		return nil, fmt.Errorf("解析配置文件失败: %w", err)
+	}
+	if _, exists := rawConfig["enable"]; !exists {
+		return nil, fmt.Errorf("enable 字段不能为空（必须明确设置为 true 或 false）")
 	}
 
 	// 验证 hookType
