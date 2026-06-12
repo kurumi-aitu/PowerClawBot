@@ -284,7 +284,7 @@ func _hookExecutor_ExecuteTenantHook_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
-// ---------- 转换工具 ----------
+// ---------- 类型转换工具 ----------
 
 // FromGoUser 从 Go 结构体转换
 func FromGoUser(id, username, role, tenantId string) User {
