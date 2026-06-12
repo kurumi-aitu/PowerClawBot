@@ -23,10 +23,10 @@ func NewTenantHookServiceImpl(cfg *Config) *TenantHookServiceImpl {
 
 // tenantUserResp 租户平台用户信息响应
 type tenantUserResp struct {
-	Success bool              `json:"success"`
-	Code    int               `json:"code"`
-	Data    *tenantUserInfo   `json:"data,omitempty"`
-	Msg     string            `json:"msg,omitempty"`
+	Success bool            `json:"success"`
+	Code    int             `json:"code"`
+	Data    *tenantUserInfo `json:"data,omitempty"`
+	Msg     string          `json:"msg,omitempty"`
 }
 
 // tenantUserInfo 租户平台返回的用户信息
@@ -38,7 +38,10 @@ type tenantUserInfo struct {
 
 // Authenticate 验证租户 token 并返回用户信息
 func (s *TenantHookServiceImpl) Authenticate(ctx context.Context, req *hookproto.AuthenticateRequest) (*hookproto.AuthenticateResponse, error) {
+	logger.Debug("[Authenticate] 开始处理认证请求")
+
 	if req.Token == "" {
+		logger.Warn("[Authenticate] token 为空")
 		return &hookproto.AuthenticateResponse{
 			Success: false,
 			Error:   "token 不能为空",
@@ -46,29 +49,35 @@ func (s *TenantHookServiceImpl) Authenticate(ctx context.Context, req *hookproto
 	}
 
 	// 调用租户平台 API 验证 token
+	logger.Debug("[Authenticate] 调用租户平台验证 token")
 	userInfo, err := s.authenticateWithTenantPlatform(req.Token)
 	if err != nil {
+		logger.Error("[Authenticate] 认证失败: %v", err)
 		return &hookproto.AuthenticateResponse{
 			Success: false,
 			Error:   fmt.Sprintf("认证失败: %v", err),
 		}, nil
 	}
 
+	logger.Info("[Authenticate] 认证成功: userId=%d, userName=%s", userInfo.Id, userInfo.UserName)
+
 	// 构建用户信息
 	// 使用租户平台的用户 ID 作为用户名（因为租户平台没有用户名概念）
 	// 如果有现有用户信息，保留原有用户名
 	user := &hookproto.User{
-		Id:       fmt.Sprintf("%d", userInfo.Id),
-		Username: userInfo.UserName,
-		Role:     "tenant",
+		Id:        fmt.Sprintf("%d", userInfo.Id),
+		Username:  userInfo.UserName,
+		Role:      "tenant",
 		IsEnabled: true,
 	}
 
 	// 如果有现有用户信息，保留 TenantId
 	if req.User != nil && req.User.TenantId != "" {
 		user.TenantId = req.User.TenantId
+		logger.Debug("[Authenticate] 保留原有 TenantId: %s", user.TenantId)
 	}
 
+	logger.Debug("[Authenticate] 处理完成: userId=%s, username=%s", user.Id, user.Username)
 	return &hookproto.AuthenticateResponse{
 		Success: true,
 		User:    user,
@@ -79,6 +88,7 @@ func (s *TenantHookServiceImpl) Authenticate(ctx context.Context, req *hookproto
 func (s *TenantHookServiceImpl) authenticateWithTenantPlatform(token string) (*tenantUserInfo, error) {
 	// 构建请求 URL
 	reqUrl := fmt.Sprintf("%s/user/info", s.config.BaseUrl)
+	logger.Debug("[authenticateWithTenantPlatform] 请求 URL: %s", reqUrl)
 
 	req, err := http.NewRequest("GET", reqUrl, nil)
 	if err != nil {
@@ -99,6 +109,8 @@ func (s *TenantHookServiceImpl) authenticateWithTenantPlatform(token string) (*t
 	if err != nil {
 		return nil, fmt.Errorf("读取响应失败: %w", err)
 	}
+
+	logger.Debug("[authenticateWithTenantPlatform] 响应状态码: %d, body 长度: %d", resp.StatusCode, len(body))
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("HTTP 状态码 %d: %s", resp.StatusCode, string(body))

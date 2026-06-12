@@ -49,6 +49,8 @@ func NewHookServiceImpl(cfg *Config) *HookServiceImpl {
 // 1. 记录当前 token 用量到缓存
 // 2. 检查租户余额，余额不足则拦截
 func (s *HookServiceImpl) BeforeSessionMessage(ctx context.Context, req *hookproto.UserSessionContext) (*hookproto.HookResponse, error) {
+	logger.Debug("[BeforeSessionMessage] 开始处理: sessionId=%s, tokensUsage=%d", req.SessionId, req.TokensUsage)
+
 	// 记录 before 时的 token 用量
 	sessionCache.Lock()
 	sessionCache.data[req.SessionId] = &cachedSession{
@@ -56,21 +58,27 @@ func (s *HookServiceImpl) BeforeSessionMessage(ctx context.Context, req *hookpro
 		RecordedAt:   time.Now(),
 	}
 	sessionCache.Unlock()
+	logger.Debug("[BeforeSessionMessage] 已记录 token 用量: sessionId=%s, beforeTokens=%d", req.SessionId, req.TokensUsage)
 
 	// 检查租户余额
+	logger.Debug("[BeforeSessionMessage] 查询租户余额: tenantId=%s", s.config.TenantId)
 	balance, err := getBalance(s.config.BaseUrl, s.config.PlatformId, s.config.TenantId, s.config.SecretKey)
 	if err != nil {
+		logger.Error("[BeforeSessionMessage] 查询余额失败: %v", err)
 		return &hookproto.HookResponse{
 			Error: fmt.Sprintf("查询余额失败: %v", err),
 		}, nil
 	}
 
+	logger.Debug("[BeforeSessionMessage] 当前余额: %.2f", balance)
 	if balance <= 0 {
+		logger.Warn("[BeforeSessionMessage] 余额不足，拦截请求: sessionId=%s", req.SessionId)
 		return &hookproto.HookResponse{
 			Error: "余额不足，无法继续对话",
 		}, nil
 	}
 
+	logger.Debug("[BeforeSessionMessage] 处理完成: sessionId=%s", req.SessionId)
 	return &hookproto.HookResponse{}, nil
 }
 
@@ -78,12 +86,15 @@ func (s *HookServiceImpl) BeforeSessionMessage(ctx context.Context, req *hookpro
 // 1. 从缓存获取 before 时的 token 用量
 // 2. 计算消耗量并提交到租户平台
 func (s *HookServiceImpl) AfterSessionMessage(ctx context.Context, req *hookproto.UserSessionContext) (*hookproto.HookResponse, error) {
+	logger.Debug("[AfterSessionMessage] 开始处理: sessionId=%s, tokensUsage=%d", req.SessionId, req.TokensUsage)
+
 	// 从缓存获取 before 时的记录
 	sessionCache.RLock()
 	cached, exists := sessionCache.data[req.SessionId]
 	sessionCache.RUnlock()
 
 	if !exists {
+		logger.Warn("[AfterSessionMessage] 未找到缓存记录: sessionId=%s", req.SessionId)
 		return &hookproto.HookResponse{}, nil
 	}
 
@@ -95,27 +106,36 @@ func (s *HookServiceImpl) AfterSessionMessage(ctx context.Context, req *hookprot
 	// 计算消耗量
 	consumedTokens := req.TokensUsage - cached.BeforeTokens
 	if consumedTokens <= 0 {
+		logger.Debug("[AfterSessionMessage] 无消耗: sessionId=%s, consumedTokens=%d", req.SessionId, consumedTokens)
 		return &hookproto.HookResponse{}, nil
 	}
 
+	logger.Debug("[AfterSessionMessage] 计算消耗: sessionId=%s, beforeTokens=%d, afterTokens=%d, consumed=%d",
+		req.SessionId, cached.BeforeTokens, req.TokensUsage, consumedTokens)
+
 	// 提交消耗（consumedTokens 作为金额）
+	logger.Debug("[AfterSessionMessage] 提交用量消耗: tenantId=%s, amount=%.0f", s.config.TenantId, float64(consumedTokens))
 	err := consumeUsage(s.config.BaseUrl, s.config.PlatformId, s.config.TenantId, s.config.SecretKey, float64(consumedTokens), "api_call", req.SessionId, req.Title)
 	if err != nil {
+		logger.Error("[AfterSessionMessage] 提交用量消耗失败: %v", err)
 		return &hookproto.HookResponse{
 			Error: fmt.Sprintf("提交用量消耗失败: %v", err),
 		}, nil
 	}
 
+	logger.Info("[AfterSessionMessage] 用量消耗提交成功: sessionId=%s, consumed=%d", req.SessionId, consumedTokens)
 	return &hookproto.HookResponse{}, nil
 }
 
 // BeforeTool 工具调用前钩子（不处理，直接放行）
 func (s *HookServiceImpl) BeforeTool(ctx context.Context, req *hookproto.HookToolCallContext) (*hookproto.HookResponse, error) {
+	logger.Debug("[BeforeTool] 工具调用: toolName=%s", req.ToolName)
 	return &hookproto.HookResponse{}, nil
 }
 
 // AfterTool 工具调用后钩子（不处理，直接放行）
 func (s *HookServiceImpl) AfterTool(ctx context.Context, req *hookproto.HookToolCallContext) (*hookproto.HookResponse, error) {
+	logger.Debug("[AfterTool] 工具调用完成: toolName=%s", req.ToolName)
 	return &hookproto.HookResponse{}, nil
 }
 
@@ -200,6 +220,8 @@ func getBalance(baseUrl, platformId, tenantId, secretKey string) (float64, error
 	// 构建请求 URL（签名需要 URL 编码）
 	url := fmt.Sprintf("%s/feign/client/token/usage?timestamp=%s&sign=%s", baseUrl, timestamp, url.QueryEscape(signature))
 
+	logger.Debug("[getBalance] 请求 URL: %s", url)
+
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return 0, fmt.Errorf("创建请求失败: %w", err)
@@ -220,6 +242,8 @@ func getBalance(baseUrl, platformId, tenantId, secretKey string) (float64, error
 	if err != nil {
 		return 0, fmt.Errorf("读取响应失败: %w", err)
 	}
+
+	logger.Debug("[getBalance] 响应状态码: %d, body 长度: %d", resp.StatusCode, len(body))
 
 	if resp.StatusCode != http.StatusOK {
 		return 0, fmt.Errorf("HTTP 状态码 %d: %s", resp.StatusCode, string(body))
@@ -253,6 +277,8 @@ func consumeUsage(baseUrl, platformId, tenantId, secretKey string, amount float6
 	// 构建请求 URL（签名需要 URL 编码）
 	reqUrl := fmt.Sprintf("%s/feign/client/token/consume?timestamp=%s&sign=%s", baseUrl, timestamp, url.QueryEscape(signature))
 
+	logger.Debug("[consumeUsage] 请求 URL: %s", reqUrl)
+
 	// 构建请求体
 	reqBody := consumeUsageReq{
 		Amount:       amount,
@@ -266,6 +292,8 @@ func consumeUsage(baseUrl, platformId, tenantId, secretKey string, amount float6
 	if err != nil {
 		return fmt.Errorf("序列化请求失败: %w", err)
 	}
+
+	logger.Debug("[consumeUsage] 请求体: %s", string(jsonData))
 
 	req, err := http.NewRequest("POST", reqUrl, bytes.NewBuffer(jsonData))
 	if err != nil {
@@ -288,6 +316,8 @@ func consumeUsage(baseUrl, platformId, tenantId, secretKey string, amount float6
 	if err != nil {
 		return fmt.Errorf("读取响应失败: %w", err)
 	}
+
+	logger.Debug("[consumeUsage] 响应状态码: %d, body 长度: %d", resp.StatusCode, len(body))
 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("HTTP 状态码 %d: %s", resp.StatusCode, string(body))

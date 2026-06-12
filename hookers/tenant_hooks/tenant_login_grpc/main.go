@@ -3,9 +3,9 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	hookproto "power-claw-bot/hookers/proto"
@@ -21,20 +21,38 @@ const (
 	clientName     = "tenant_login_grpc"
 )
 
+// 全局日志实例
+var logger *hookproto.Logger
+
 func main() {
+	// 获取可执行文件所在目录
+	execPath, err := os.Executable()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "获取可执行文件路径失败: %v\n", err)
+		os.Exit(1)
+	}
+	execDir := filepath.Dir(execPath)
+
+	// 初始化日志（日志文件生成到程序所在目录的 logs 子目录）
+	logger = hookproto.NewLogger(filepath.Join(execDir, "logs"))
+	defer logger.Close()
+
+	logger.Info("=== tenant_login_grpc 启动 ===")
+
 	// 加载配置
 	cfg, err := LoadConfig()
 	if err != nil {
-		log.Fatalf("加载配置失败: %v", err)
+		logger.Error("加载配置失败: %v", err)
+		os.Exit(1)
 	}
+	logger.Info("配置加载成功: baseUrl=%s", cfg.BaseUrl)
 
 	// 连接到服务端（background/hookers）
 	serverAddr := os.Getenv("HOOK_SERVER_ADDR")
 	if serverAddr == "" {
 		serverAddr = "localhost:50051"
 	}
-
-	log.Printf("[tenant_login_grpc] 连接到服务端: %s", serverAddr)
+	logger.Info("连接到服务端: %s", serverAddr)
 
 	conn, err := grpc.NewClient(
 		serverAddr,
@@ -42,15 +60,18 @@ func main() {
 		grpc.WithDefaultCallOptions(grpc.ForceCodec(hookproto.JSONCodec{})),
 	)
 	if err != nil {
-		log.Fatalf("连接服务端失败: %v", err)
+		logger.Error("连接服务端失败: %v", err)
+		os.Exit(1)
 	}
 	defer conn.Close()
+	logger.Info("gRPC 连接建立成功")
 
 	// 注册到服务端
 	registryClient := hookproto.NewHookRegistryClient(conn)
 	stream, err := registryClient.Register(context.Background())
 	if err != nil {
-		log.Fatalf("注册失败: %v", err)
+		logger.Error("注册失败: %v", err)
+		os.Exit(1)
 	}
 
 	// 发送注册信息
@@ -60,20 +81,24 @@ func main() {
 		Name:     clientName,
 	})
 	if err != nil {
-		log.Fatalf("发送注册信息失败: %v", err)
+		logger.Error("发送注册信息失败: %v", err)
+		os.Exit(1)
 	}
+	logger.Info("注册信息已发送: id=%s, hookType=%s, name=%s", clientId, clientHookType, clientName)
 
 	// 接收注册响应
 	resp, err := stream.Recv()
 	if err != nil {
-		log.Fatalf("接收注册响应失败: %v", err)
+		logger.Error("接收注册响应失败: %v", err)
+		os.Exit(1)
 	}
 
 	if !resp.Success {
-		log.Fatalf("注册失败: %s", resp.Error)
+		logger.Error("注册失败: %s", resp.Error)
+		os.Exit(1)
 	}
 
-	log.Printf("[tenant_login_grpc] 注册成功")
+	logger.Info("注册成功")
 
 	// 启动本地 gRPC 服务器，等待服务端调用
 	localServer := grpc.NewServer()
@@ -87,15 +112,16 @@ func main() {
 	hookExecutor := NewHookExecutorImpl(service)
 	hookproto.RegisterHookExecutorServer(localServer, hookExecutor)
 
-	log.Printf("[tenant_login_grpc] 本地服务启动，等待服务端调用")
+	logger.Info("本地服务启动，等待服务端调用")
 
 	// 优雅关闭
 	go func() {
 		sigCh := make(chan os.Signal, 1)
 		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 		<-sigCh
-		log.Println("[tenant_login_grpc] 收到关闭信号，正在停止...")
+		logger.Info("收到关闭信号，正在停止...")
 		localServer.GracefulStop()
+		logger.Info("服务已停止")
 	}()
 
 	// 保持连接
@@ -117,6 +143,7 @@ func NewHookExecutorImpl(service *TenantHookServiceImpl) *HookExecutorImpl {
 
 // GetInfo 获取客户端信息
 func (e *HookExecutorImpl) GetInfo(ctx context.Context, req *hookproto.GetInfoRequest) (*hookproto.GetInfoResponse, error) {
+	logger.Debug("GetInfo 被调用")
 	return &hookproto.GetInfoResponse{
 		Id:       clientId,
 		HookType: clientHookType,
@@ -126,21 +153,28 @@ func (e *HookExecutorImpl) GetInfo(ctx context.Context, req *hookproto.GetInfoRe
 
 // ExecuteMessageHook 执行消息钩子方法（租户钩子不处理）
 func (e *HookExecutorImpl) ExecuteMessageHook(ctx context.Context, req *hookproto.ExecuteMessageHookRequest) (*hookproto.ExecuteMessageHookResponse, error) {
+	logger.Warn("租户钩子不支持消息钩子方法")
 	return nil, fmt.Errorf("租户钩子不支持消息钩子方法")
 }
 
 // ExecuteTenantHook 执行租户钩子方法
 func (e *HookExecutorImpl) ExecuteTenantHook(ctx context.Context, req *hookproto.ExecuteTenantHookRequest) (*hookproto.ExecuteTenantHookResponse, error) {
+	logger.Info("ExecuteTenantHook 被调用: method=%s", req.Method)
+
 	var result *hookproto.AuthenticateResponse
 
 	switch req.Method {
 	case "Authenticate":
+		logger.Debug("处理 Authenticate: token=%s", req.AuthRequest.Token)
 		resp, err := e.service.Authenticate(ctx, req.AuthRequest)
 		if err != nil {
+			logger.Error("Authenticate 执行失败: %v", err)
 			return nil, err
 		}
 		result = resp
+		logger.Debug("Authenticate 执行完成: success=%v", resp.Success)
 	default:
+		logger.Warn("未知方法: %s", req.Method)
 		return nil, fmt.Errorf("未知方法: %s", req.Method)
 	}
 
