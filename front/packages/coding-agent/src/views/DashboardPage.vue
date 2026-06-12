@@ -1,15 +1,13 @@
 <script setup lang="ts">
-import { onMounted, computed } from 'vue'
+import { onMounted, computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDashboardStore } from '../stores/dashboard'
 import { createProject, type Application } from '../api/codingAgent'
 import { ElMessage } from 'element-plus'
-import AppHeader from '../components/AppHeader.vue'
 import StatsCard from '../components/StatsCard.vue'
 import ActivityList from '../components/ActivityList.vue'
 import ProjectCard from '../components/ProjectCard.vue'
 import CreateProjectDialog from '../components/CreateProjectDialog.vue'
-import { ref } from 'vue'
 
 const router = useRouter()
 const dashboardStore = useDashboardStore()
@@ -56,8 +54,6 @@ onMounted(() => {
 
 <template>
   <div class="dashboard-page">
-    <AppHeader />
-
     <div class="dashboard-content">
       <!-- 统计卡片 -->
       <div class="dashboard-stats">
@@ -118,6 +114,7 @@ onMounted(() => {
   </div>
 </template>
 
+
 <style scoped>
 .dashboard-page {
   min-height: 100vh;
@@ -128,7 +125,7 @@ onMounted(() => {
 .dashboard-content {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 32px 24px;
+  padding: 24px;
 }
 
 .dashboard-stats {

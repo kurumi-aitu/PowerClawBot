@@ -3,7 +3,6 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useProjectStore } from '../stores/project'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import AppHeader from '../components/AppHeader.vue'
 import ApplicationCard from '../components/ApplicationCard.vue'
 import CreateApplicationDialog from '../components/CreateApplicationDialog.vue'
 import type { Application } from '../api/codingAgent'
@@ -71,9 +70,6 @@ const handleDeleteProject = async () => {
   }
 }
 
-// 返回仪表盘
-const goBack = () => router.push('/dashboard')
-
 onMounted(() => {
   if (projectId.value) {
     projectStore.loadAll(projectId.value)
@@ -83,16 +79,10 @@ onMounted(() => {
 
 <template>
   <div class="project-detail-page">
-    <AppHeader />
-
     <div class="project-detail-content">
       <!-- 项目头部信息 -->
       <div class="project-header">
         <div class="project-header__left">
-          <el-button text @click="goBack">
-            <el-icon><ArrowLeft /></el-icon>
-            返回
-          </el-button>
           <div class="project-header__info">
             <h1 class="project-header__name">{{ projectStore.project?.name || '加载中...' }}</h1>
             <p class="project-header__desc">{{ projectStore.project?.description || '暂无描述' }}</p>
@@ -148,7 +138,7 @@ onMounted(() => {
 .project-detail-content {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 32px 24px;
+  padding: 24px;
 }
 
 .project-header {

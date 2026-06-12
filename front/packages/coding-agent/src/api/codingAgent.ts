@@ -100,8 +100,8 @@ export async function getSnapshots(sessionId: string): Promise<Snapshot[]> {
   const res: ApiResponse<Snapshot[]> = await api.get('/coding-agent/snapshots', {
     params: { sessionId }
   })
-  if (res.success && res.data) {
-    return res.data
+  if (res.success) {
+    return res.data || []
   }
   throw new Error(res.error || '获取快照列表失败')
 }
@@ -150,8 +150,8 @@ export async function getHistory(sessionId: string, limit = 50): Promise<CommitH
   const res: ApiResponse<CommitHistory[]> = await api.get('/coding-agent/history', {
     params: { sessionId, limit }
   })
-  if (res.success && res.data) {
-    return res.data
+  if (res.success) {
+    return res.data || []
   }
   throw new Error(res.error || '获取提交历史失败')
 }
@@ -214,8 +214,8 @@ export async function uploadTemplate(file: File, remark?: string): Promise<void>
  */
 export async function listTemplates(): Promise<TemplateInfo[]> {
   const res: ApiResponse<TemplateInfo[]> = await api.get('/coding-agent/templates')
-  if (res.success && res.data) {
-    return res.data
+  if (res.success) {
+    return res.data || []
   }
   throw new Error(res.error || '获取模板列表失败')
 }
@@ -395,8 +395,8 @@ export interface StatsResponse {
  */
 export async function listProjects(): Promise<Project[]> {
   const res: ApiResponse<Project[]> = await api.get('/coding-agent/projects')
-  if (res.success && res.data) {
-    return res.data
+  if (res.success) {
+    return res.data || []
   }
   throw new Error(res.error || '获取项目列表失败')
 }
@@ -466,8 +466,8 @@ export async function deleteProject(projectId: string, force = false): Promise<v
  */
 export async function listApplications(projectId: string): Promise<Application[]> {
   const res: ApiResponse<Application[]> = await api.get(`/coding-agent/projects/${projectId}/apps`)
-  if (res.success && res.data) {
-    return res.data
+  if (res.success) {
+    return res.data || []
   }
   throw new Error(res.error || '获取应用列表失败')
 }

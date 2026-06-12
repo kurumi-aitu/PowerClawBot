@@ -58,7 +58,7 @@ func (s *SqliteApplicationStore) ListApplications(userId, projectId string) ([]*
 	}
 	defer rows.Close()
 
-	var apps []*models.Application
+	apps := make([]*models.Application, 0)
 	for rows.Next() {
 		var a models.Application
 		var createdAt, updatedAt int64
@@ -209,7 +209,7 @@ func (s *SqliteApplicationStore) GetRecentActivity(userId string, limit int) ([]
 	}
 	defer rows.Close()
 
-	var apps []*models.Application
+	apps := make([]*models.Application, 0)
 	for rows.Next() {
 		var a models.Application
 		var createdAt, updatedAt int64

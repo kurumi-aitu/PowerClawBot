@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { listTemplates, uploadTemplate, deleteTemplate, type TemplateInfo } from '../api/codingAgent'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import AppHeader from '../components/AppHeader.vue'
-
-const router = useRouter()
 
 const templates = ref<TemplateInfo[]>([])
 const loading = ref(false)
@@ -76,9 +72,6 @@ const formatDate = (dateStr: string) => {
   return new Date(dateStr).toLocaleDateString('zh-CN')
 }
 
-// 返回仪表盘
-const goBack = () => router.push('/dashboard')
-
 onMounted(() => {
   loadTemplates()
 })
@@ -86,14 +79,8 @@ onMounted(() => {
 
 <template>
   <div class="template-page">
-    <AppHeader />
-
     <div class="template-content">
       <div class="template-header">
-        <el-button text @click="goBack">
-          <el-icon><ArrowLeft /></el-icon>
-          返回
-        </el-button>
         <h1 class="template-header__title">模板管理</h1>
       </div>
 
@@ -158,7 +145,7 @@ onMounted(() => {
 .template-content {
   max-width: 800px;
   margin: 0 auto;
-  padding: 32px 24px;
+  padding: 24px;
 }
 
 .template-header {

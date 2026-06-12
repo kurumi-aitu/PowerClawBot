@@ -14,22 +14,26 @@ const router = createRouter({
       component: () => import('../views/LoginPage.vue')
     },
     {
-      path: '/dashboard',
-      name: 'Dashboard',
-      component: () => import('../views/DashboardPage.vue'),
-      meta: { requiresAuth: true }
-    },
-    {
-      path: '/projects/:projectId',
-      name: 'ProjectDetail',
-      component: () => import('../views/ProjectDetailPage.vue'),
-      meta: { requiresAuth: true }
-    },
-    {
-      path: '/templates',
-      name: 'Templates',
-      component: () => import('../views/TemplatePage.vue'),
-      meta: { requiresAuth: true }
+      path: '/',
+      component: () => import('../views/AppLayout.vue'),
+      meta: { requiresAuth: true },
+      children: [
+        {
+          path: 'dashboard',
+          name: 'Dashboard',
+          component: () => import('../views/DashboardPage.vue')
+        },
+        {
+          path: 'projects/:projectId',
+          name: 'ProjectDetail',
+          component: () => import('../views/ProjectDetailPage.vue')
+        },
+        {
+          path: 'templates',
+          name: 'Templates',
+          component: () => import('../views/TemplatePage.vue')
+        }
+      ]
     },
     {
       path: '/chat/:sessionId',
