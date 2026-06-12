@@ -3,6 +3,8 @@ package hookers
 import (
 	"power-claw-bot/common/messages"
 	hookproto "power-claw-bot/hookers/proto"
+
+	"google.golang.org/grpc"
 )
 
 // HookTriggerType 钩子触发点类型
@@ -19,6 +21,16 @@ const (
 	HookTriggerAfterTool HookTriggerType = "after_tool"
 )
 
+// HookCategory 钩子分类（用于区分消息钩子和租户钩子）
+type HookCategory string
+
+const (
+	// HookCategoryMessage 消息钩子
+	HookCategoryMessage HookCategory = "message"
+	// HookCategoryTenant 租户钩子
+	HookCategoryTenant HookCategory = "tenant"
+)
+
 // HookType 钩子类型
 type HookType string
 
@@ -33,10 +45,14 @@ const (
 
 // HookConfig 钩子配置（从 hook.yaml 加载）
 type HookConfig struct {
-	// Name 钩子名称（目录名）
+	// Id 钩子唯一标识（必需）
+	Id string `yaml:"id"`
+	// Name 钩子名称
 	Name string `yaml:"name"`
 	// Describe 钩子描述
 	Describe string `yaml:"describe"`
+	// HookCategory 钩子分类（message 或 tenant）
+	HookCategory HookCategory `yaml:"hookCategory"`
 	// HookType 钩子类型
 	HookType HookType `yaml:"hookType"`
 	// HookPoints 触发点列表
@@ -53,12 +69,14 @@ type HookConfig struct {
 
 // HookRegistration 钩子注册信息
 type HookRegistration struct {
-	// Id 钩子唯一标识（使用目录名）
+	// Id 钩子唯一标识（来自 hook.yaml 的 id 字段）
 	Id string `json:"id"`
 	// Name 钩子名称
 	Name string `json:"name"`
 	// Describe 钩子描述
 	Describe string `json:"describe,omitempty"`
+	// HookCategory 钩子分类（message 或 tenant）
+	HookCategory HookCategory `json:"hookCategory"`
 	// HookType 钩子类型
 	HookType HookType `json:"hookType"`
 	// HookPoints 触发点列表
@@ -79,6 +97,68 @@ type HookRegistration struct {
 	CreateTime int64 `json:"createTime"`
 	// UpdateTime 更新时间
 	UpdateTime int64 `json:"updateTime"`
+}
+
+// PreRegisteredHook 预注册钩子信息（从 hook.yaml 读取，用于匹配客户端连接）
+type PreRegisteredHook struct {
+	// Id 钩子唯一标识
+	Id string `json:"id"`
+	// HookCategory 钩子分类（message 或 tenant）
+	HookCategory HookCategory `json:"hookCategory"`
+	// Name 钩子名称
+	Name string `json:"name"`
+	// Command 启动命令
+	Command string `json:"command"`
+	// Endpoint 客户端地址
+	Endpoint string `json:"endpoint"`
+	// ConfigPath 配置文件路径
+	ConfigPath string `json:"configPath"`
+}
+
+// ClientInfo 客户端信息（通过 getInfo 获取）
+type ClientInfo struct {
+	// Id 钩子唯一标识
+	Id string `json:"id"`
+	// HookCategory 钩子分类（message 或 tenant）
+	HookCategory HookCategory `json:"hookCategory"`
+	// Name 钩子名称
+	Name string `json:"name"`
+}
+
+// ConnectedClientInfo 已连接客户端信息
+type ConnectedClientInfo struct {
+	// Id 客户端标识
+	Id string `json:"id"`
+	// HookCategory 钩子分类
+	HookCategory HookCategory `json:"hookCategory"`
+	// Name 钩子名称
+	Name string `json:"name"`
+	// ConnectedAt 连接时间
+	ConnectedAt int64 `json:"connectedAt"`
+	// RemoteAddr 客户端地址
+	RemoteAddr string `json:"remoteAddr"`
+}
+
+// IGrpcHook 可绑定连接的钩子接口
+type IGrpcHook interface {
+	// SetConnection 设置客户端连接
+	SetConnection(conn *grpc.ClientConn)
+
+	// IsReady 是否已就绪（已绑定连接）
+	IsReady() bool
+
+	// GetId 获取钩子标识
+	GetId() string
+
+	// GetHookCategory 获取钩子分类
+	GetHookCategory() HookCategory
+
+	// GetName 获取钩子名称
+	GetName() string
+
+	// GetErrorMessage 获取错误信息
+	// 格式: <id>_<hookcategory>_<name> 未连接
+	GetErrorMessage() string
 }
 
 // HookResponse 钩子响应（插件/Webhook 返回）

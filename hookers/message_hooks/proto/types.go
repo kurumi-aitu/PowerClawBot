@@ -66,3 +66,65 @@ type TenantUserInfo struct {
 	// Avatar 头像 URL
 	Avatar string `json:"avatar,omitempty"`
 }
+
+// RegisterRequest 客户端注册请求
+type RegisterRequest struct {
+	// Id 钩子唯一标识
+	Id string `json:"id"`
+	// HookCategory 钩子分类（message 或 tenant）
+	HookCategory string `json:"hookCategory"`
+	// Name 钩子名称
+	Name string `json:"name"`
+}
+
+// RegisterResponse 注册响应
+type RegisterResponse struct {
+	// Success 是否成功
+	Success bool `json:"success"`
+	// Error 错误信息
+	Error string `json:"error,omitempty"`
+}
+
+// GetInfoRequest 获取客户端信息请求
+type GetInfoRequest struct {
+}
+
+// GetInfoResponse 获取客户端信息响应
+type GetInfoResponse struct {
+	// Id 钩子唯一标识
+	Id string `json:"id"`
+	// HookCategory 钩子分类（message 或 tenant）
+	HookCategory string `json:"hookCategory"`
+	// Name 钩子名称
+	Name string `json:"name"`
+}
+
+// ExecuteMessageHookRequest 执行消息钩子请求
+type ExecuteMessageHookRequest struct {
+	// Method 方法名（BeforeSessionMessage, AfterSessionMessage, BeforeTool, AfterTool）
+	Method string `json:"method"`
+	// SessionContext 会话上下文
+	SessionContext *UserSessionContext `json:"sessionContext,omitempty"`
+	// ToolContext 工具调用上下文
+	ToolContext *HookToolCallContext `json:"toolContext,omitempty"`
+}
+
+// ExecuteMessageHookResponse 执行消息钩子响应
+type ExecuteMessageHookResponse struct {
+	// Result 钩子响应
+	Result *HookResponse `json:"result,omitempty"`
+}
+
+// ExecuteTenantHookRequest 执行租户钩子请求
+type ExecuteTenantHookRequest struct {
+	// Method 方法名（Authenticate）
+	Method string `json:"method"`
+	// AuthRequest 认证请求
+	AuthRequest *AuthenticateRequest `json:"authRequest,omitempty"`
+}
+
+// ExecuteTenantHookResponse 执行租户钩子响应
+type ExecuteTenantHookResponse struct {
+	// Result 认证响应
+	Result *AuthenticateResponse `json:"result,omitempty"`
+}

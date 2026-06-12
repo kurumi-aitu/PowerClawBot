@@ -15,25 +15,27 @@ import (
 // HookStore 钩子存储（基于目录的插件加载）
 // 支持 message/tenant 子目录结构
 type HookStore struct {
-	config    interfaces.IPowerClawConfig
-	logger    interfaces.ILogger
-	hooks     map[string]*HookRegistration // hookName -> hook registration
-	mu        sync.RWMutex
-	hookType  string // "message" 或 "tenant"
+	config              interfaces.IPowerClawConfig
+	logger              interfaces.ILogger
+	hooks               map[string]*HookRegistration // id -> hook registration
+	preRegisteredHooks  map[string]*PreRegisteredHook // id -> pre-registered hook
+	mu                  sync.RWMutex
+	hookCategory        HookCategory // "message" 或 "tenant"
 }
 
 // NewHookStore 创建钩子存储
-// hookType: "message" 或 "tenant"，用于指定扫描的子目录
-func NewHookStore(config interfaces.IPowerClawConfig, logger interfaces.ILogger, hookType string) *HookStore {
+// hookCategory: "message" 或 "tenant"，用于指定扫描的子目录
+func NewHookStore(config interfaces.IPowerClawConfig, logger interfaces.ILogger, hookCategory HookCategory) *HookStore {
 	return &HookStore{
-		config:   config,
-		logger:   logger,
-		hooks:    make(map[string]*HookRegistration),
-		hookType: hookType,
+		config:             config,
+		logger:             logger,
+		hooks:              make(map[string]*HookRegistration),
+		preRegisteredHooks: make(map[string]*PreRegisteredHook),
+		hookCategory:       hookCategory,
 	}
 }
 
-// Initialize 初始化存储，从 hooks/<hookType> 目录加载所有钩子
+// Initialize 初始化存储，从 hooks/<hookCategory> 目录加载所有钩子
 func (s *HookStore) Initialize() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -68,12 +70,23 @@ func (s *HookStore) Initialize() error {
 			continue
 		}
 
-		s.hooks[hookName] = hookReg
+		s.hooks[hookReg.Id] = hookReg
+
+		// 添加到预注册列表
+		s.preRegisteredHooks[hookReg.Id] = &PreRegisteredHook{
+			Id:           hookReg.Id,
+			HookCategory: hookReg.HookCategory,
+			Name:         hookReg.Name,
+			Command:      hookReg.Command,
+			Endpoint:     hookReg.Endpoint,
+			ConfigPath:   hookReg.ConfigPath,
+		}
+
 		loadedCount++
 	}
 
 	if s.logger != nil {
-		s.logger.Info(fmt.Sprintf("[HookStore] 成功加载 %d 个 %s 钩子", loadedCount, s.hookType))
+		s.logger.Info(fmt.Sprintf("[HookStore] 成功加载 %d 个 %s 钩子", loadedCount, s.hookCategory))
 	}
 
 	return nil
@@ -88,6 +101,30 @@ func (s *HookStore) GetAllHooks() map[string]*HookRegistration {
 		result[k] = v
 	}
 	return result
+}
+
+// GetPreRegisteredHooks 获取所有预注册的钩子信息
+func (s *HookStore) GetPreRegisteredHooks() map[string]*PreRegisteredHook {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	result := make(map[string]*PreRegisteredHook, len(s.preRegisteredHooks))
+	for k, v := range s.preRegisteredHooks {
+		result[k] = v
+	}
+	return result
+}
+
+// GetPreRegisteredHook 根据 id 获取预注册的钩子信息
+func (s *HookStore) GetPreRegisteredHook(id string) (*PreRegisteredHook, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	hook, ok := s.preRegisteredHooks[id]
+	return hook, ok
+}
+
+// GetHookCategory 获取钩子分类
+func (s *HookStore) GetHookCategory() HookCategory {
+	return s.hookCategory
 }
 
 // loadHookFromDir 从目录加载钩子配置
@@ -107,6 +144,9 @@ func (s *HookStore) loadHookFromDir(hookName string, hookDir string) (*HookRegis
 	}
 
 	// 验证必填字段
+	if hookConfig.Id == "" {
+		return nil, fmt.Errorf("id 不能为空")
+	}
 	if hookConfig.Name == "" {
 		hookConfig.Name = hookName
 	}
@@ -116,6 +156,9 @@ func (s *HookStore) loadHookFromDir(hookName string, hookDir string) (*HookRegis
 	if len(hookConfig.HookPoints) == 0 {
 		return nil, fmt.Errorf("hookPoints 不能为空")
 	}
+
+	// 设置钩子分类
+	hookConfig.HookCategory = s.hookCategory
 
 	// Enable 默认为 true（Go bool 默认值是 false，需要显式处理）
 	// 如果 YAML 中没有明确设置 enable 字段，默认启用
@@ -158,19 +201,20 @@ func (s *HookStore) loadHookFromDir(hookName string, hookDir string) (*HookRegis
 
 	// 构建 HookRegistration
 	hookReg := &HookRegistration{
-		Id:         hookName,
-		Name:       hookConfig.Name,
-		Describe:   hookConfig.Describe,
-		HookType:   hookConfig.HookType,
-		HookPoints: hookConfig.HookPoints,
-		Enable:     hookConfig.Enable,
-		Command:    hookConfig.Command,
-		Endpoint:   hookConfig.Endpoint,
-		ConfigPath: configPath,
-		PluginPath: pluginPath,
-		Extra:      hookConfig.Extra,
-		CreateTime: time.Now().UnixMilli(),
-		UpdateTime: time.Now().UnixMilli(),
+		Id:           hookConfig.Id,
+		Name:         hookConfig.Name,
+		Describe:     hookConfig.Describe,
+		HookCategory: hookConfig.HookCategory,
+		HookType:     hookConfig.HookType,
+		HookPoints:   hookConfig.HookPoints,
+		Enable:       hookConfig.Enable,
+		Command:      hookConfig.Command,
+		Endpoint:     hookConfig.Endpoint,
+		ConfigPath:   configPath,
+		PluginPath:   pluginPath,
+		Extra:        hookConfig.Extra,
+		CreateTime:   time.Now().UnixMilli(),
+		UpdateTime:   time.Now().UnixMilli(),
 	}
 
 	return hookReg, nil
@@ -217,9 +261,9 @@ func (s *HookStore) FindMatchingHooks(triggerType HookTriggerType, toolName stri
 }
 
 // getHooksDirectory 获取 hooks 目录路径
-// 路径格式: config.rootDir / hooks / <hookType>
+// 路径格式: config.rootDir / hooks / <hookCategory>
 func (s *HookStore) getHooksDirectory() string {
-	return filepath.Join(s.config.GetRootDir(), "hooks", s.hookType)
+	return filepath.Join(s.config.GetRootDir(), "hooks", string(s.hookCategory))
 }
 
 // isValidHookType 验证钩子类型是否有效

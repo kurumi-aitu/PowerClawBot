@@ -13,7 +13,6 @@ import (
 
 // TenantHookServiceImpl 租户钩子 gRPC 服务实现
 type TenantHookServiceImpl struct {
-	hookproto.TenantHookServiceServer
 	config *Config
 }
 

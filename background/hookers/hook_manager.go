@@ -14,7 +14,8 @@ import (
 // 实现 interfaces.IHookManager 接口
 type MessageHookManager struct {
 	store       *HookStore
-	hookers     map[string]IHooker // hookName -> 钩子实例
+	hookers     map[string]IHooker // id -> 钩子实例
+	grpcHooks   map[string]IGrpcHook // id -> gRPC 钩子实例（用于延迟绑定连接）
 	mu          sync.RWMutex
 	logger      interfaces.ILogger
 	loaded      bool
@@ -24,8 +25,9 @@ type MessageHookManager struct {
 // NewMessageHookManager 创建消息钩子管理器
 func NewMessageHookManager(config interfaces.IPowerClawConfig, logger interfaces.ILogger) *MessageHookManager {
 	return &MessageHookManager{
-		store:       NewHookStore(config, logger, "message"),
+		store:       NewHookStore(config, logger, HookCategoryMessage),
 		hookers:     make(map[string]IHooker),
+		grpcHooks:   make(map[string]IGrpcHook),
 		logger:      logger,
 		userManager: serverids.GetUserManager(),
 	}
@@ -33,7 +35,7 @@ func NewMessageHookManager(config interfaces.IPowerClawConfig, logger interfaces
 
 // Initialize 初始化管理器
 // 1. 通过 HookStore 加载所有钩子配置
-// 2. 通过工厂创建 IHooker 实例
+// 2. 为 grpc 类型创建 MessageGrpcHook 实例（无连接状态）
 func (hm *MessageHookManager) Initialize() error {
 	hm.mu.Lock()
 	defer hm.mu.Unlock()
@@ -46,18 +48,29 @@ func (hm *MessageHookManager) Initialize() error {
 	// 获取所有已加载的钩子注册信息
 	allHooks := hm.store.GetAllHooks()
 
-	// 通过工厂创建钩子实例
-	for name, reg := range allHooks {
-		hooker, err := CreateHooker(reg)
-		if err != nil {
+	// 为 grpc 类型创建 MessageGrpcHook 实例
+	for id, reg := range allHooks {
+		if reg.HookType == HookTypeGrpc {
+			// 创建 MessageGrpcHook 实例（无连接状态）
+			grpcHook := NewMessageGrpcHook(reg.Id, string(reg.HookCategory), reg.Name)
+			hm.grpcHooks[id] = grpcHook
+			hm.hookers[id] = grpcHook
 			if hm.logger != nil {
-				hm.logger.Error(fmt.Sprintf("[MessageHookManager] 创建钩子 %s 失败", name), err)
+				hm.logger.Info(fmt.Sprintf("[MessageHookManager] 预创建 gRPC 钩子 %s (ID: %s)", reg.Name, id))
 			}
-			continue
-		}
-		hm.hookers[name] = hooker
-		if hm.logger != nil {
-			hm.logger.Info(fmt.Sprintf("[MessageHookManager] 钩子 %s 已加载 (类型: %s)", name, reg.HookType))
+		} else {
+			// 非 grpc 类型使用工厂创建
+			hooker, err := CreateHooker(reg)
+			if err != nil {
+				if hm.logger != nil {
+					hm.logger.Error(fmt.Sprintf("[MessageHookManager] 创建钩子 %s 失败", id), err)
+				}
+				continue
+			}
+			hm.hookers[id] = hooker
+			if hm.logger != nil {
+				hm.logger.Info(fmt.Sprintf("[MessageHookManager] 钩子 %s 已加载 (类型: %s)", id, reg.HookType))
+			}
 		}
 	}
 
@@ -70,12 +83,35 @@ func (hm *MessageHookManager) GetHookStore() *HookStore {
 	return hm.store
 }
 
-// GetHooker 根据钩子名称获取钩子实例
-func (hm *MessageHookManager) GetHooker(name string) (IHooker, bool) {
+// GetHooker 根据钩子 id 获取钩子实例
+func (hm *MessageHookManager) GetHooker(id string) (IHooker, bool) {
 	hm.mu.RLock()
 	defer hm.mu.RUnlock()
-	hooker, ok := hm.hookers[name]
+	hooker, ok := hm.hookers[id]
 	return hooker, ok
+}
+
+// GetGrpcHook 根据钩子 id 获取 gRPC 钩子实例
+func (hm *MessageHookManager) GetGrpcHook(id string) (IGrpcHook, bool) {
+	hm.mu.RLock()
+	defer hm.mu.RUnlock()
+	hook, ok := hm.grpcHooks[id]
+	return hook, ok
+}
+
+// AddHooker 添加钩子实例
+func (hm *MessageHookManager) AddHooker(id string, hooker IHooker) {
+	hm.mu.Lock()
+	defer hm.mu.Unlock()
+	hm.hookers[id] = hooker
+}
+
+// AddGrpcHook 添加 gRPC 钩子实例
+func (hm *MessageHookManager) AddGrpcHook(id string, hook IGrpcHook) {
+	hm.mu.Lock()
+	defer hm.mu.Unlock()
+	hm.grpcHooks[id] = hook
+	hm.hookers[id] = hook.(IHooker)
 }
 
 // GetAllHookers 获取所有已加载的钩子实例
@@ -84,6 +120,17 @@ func (hm *MessageHookManager) GetAllHookers() map[string]IHooker {
 	defer hm.mu.RUnlock()
 	result := make(map[string]IHooker, len(hm.hookers))
 	for k, v := range hm.hookers {
+		result[k] = v
+	}
+	return result
+}
+
+// GetAllGrpcHooks 获取所有 gRPC 钩子实例
+func (hm *MessageHookManager) GetAllGrpcHooks() map[string]IGrpcHook {
+	hm.mu.RLock()
+	defer hm.mu.RUnlock()
+	result := make(map[string]IGrpcHook, len(hm.grpcHooks))
+	for k, v := range hm.grpcHooks {
 		result[k] = v
 	}
 	return result
@@ -173,7 +220,7 @@ func (hm *MessageHookManager) findMatchingHooks(triggerType HookTriggerType, too
 	// 转换为已加载的钩子实例
 	var result []IHooker
 	for _, reg := range matchedRegs {
-		if hooker, ok := hm.hookers[reg.Name]; ok {
+		if hooker, ok := hm.hookers[reg.Id]; ok {
 			result = append(result, hooker)
 		}
 	}

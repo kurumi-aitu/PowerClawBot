@@ -1,9 +1,9 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
-	"net"
 	"os"
 	"os/signal"
 	"syscall"
@@ -12,6 +12,14 @@ import (
 	hookproto "power-claw-bot/hookers/proto"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+)
+
+const (
+	// 客户端标识
+	clientId       = "tenant_login"
+	clientCategory = "tenant"
+	clientName     = "tenant_login_grpc"
 )
 
 func main() {
@@ -21,23 +29,66 @@ func main() {
 		log.Fatalf("加载配置失败: %v", err)
 	}
 
-	// 创建 gRPC 服务器
-	listener, err := net.Listen("tcp", cfg.ListenAddr)
-	if err != nil {
-		log.Fatalf("监听失败: %v", err)
+	// 连接到服务端（background/hookers）
+	serverAddr := os.Getenv("HOOK_SERVER_ADDR")
+	if serverAddr == "" {
+		serverAddr = "localhost:50051"
 	}
 
-	// 使用 JSON 编解码器
-	server := grpc.NewServer()
+	log.Printf("[tenant_login_grpc] 连接到服务端: %s", serverAddr)
 
-	// 注册 TenantHookService
+	conn, err := grpc.NewClient(
+		serverAddr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithDefaultCallOptions(grpc.ForceCodec(hookproto.JSONCodec{})),
+	)
+	if err != nil {
+		log.Fatalf("连接服务端失败: %v", err)
+	}
+	defer conn.Close()
+
+	// 注册到服务端
+	registryClient := hookproto.NewHookRegistryClient(conn)
+	stream, err := registryClient.Register(context.Background())
+	if err != nil {
+		log.Fatalf("注册失败: %v", err)
+	}
+
+	// 发送注册信息
+	err = stream.Send(&hookproto.RegisterRequest{
+		Id:           clientId,
+		HookCategory: clientCategory,
+		Name:         clientName,
+	})
+	if err != nil {
+		log.Fatalf("发送注册信息失败: %v", err)
+	}
+
+	// 接收注册响应
+	resp, err := stream.Recv()
+	if err != nil {
+		log.Fatalf("接收注册响应失败: %v", err)
+	}
+
+	if !resp.Success {
+		log.Fatalf("注册失败: %s", resp.Error)
+	}
+
+	log.Printf("[tenant_login_grpc] 注册成功")
+
+	// 启动本地 gRPC 服务器，等待服务端调用
+	localServer := grpc.NewServer()
+
+	// 创建服务实现
 	service := tenantlogin.NewTenantHookServiceImpl(&tenantlogin.Config{
 		BaseUrl: cfg.BaseUrl,
 	})
-	hookproto.RegisterTenantHookServiceServer(server, service)
 
-	log.Printf("[tenant_login_grpc] 服务启动，监听地址: %s", cfg.ListenAddr)
-	log.Printf("[tenant_login_grpc] 租户平台: %s", cfg.BaseUrl)
+	// 注册 HookExecutor 服务
+	hookExecutor := NewHookExecutorImpl(service)
+	hookproto.RegisterHookExecutorServer(localServer, hookExecutor)
+
+	log.Printf("[tenant_login_grpc] 本地服务启动，等待服务端调用")
 
 	// 优雅关闭
 	go func() {
@@ -45,12 +96,56 @@ func main() {
 		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 		<-sigCh
 		log.Println("[tenant_login_grpc] 收到关闭信号，正在停止...")
-		server.GracefulStop()
+		localServer.GracefulStop()
 	}()
 
-	// 启动服务
-	if err := server.Serve(listener); err != nil {
-		fmt.Printf("[tenant_login_grpc] 服务异常: %v\n", err)
-		os.Exit(1)
+	// 保持连接
+	// 注意：这里不需要监听本地端口，因为服务端会通过已建立的连接调用客户端
+	// 但为了保持进程运行，我们需要阻塞
+	select {}
+}
+
+// HookExecutorImpl HookExecutor 服务实现
+type HookExecutorImpl struct {
+	hookproto.HookExecutorServer
+	service *tenantlogin.TenantHookServiceImpl
+}
+
+// NewHookExecutorImpl 创建 HookExecutor 实现
+func NewHookExecutorImpl(service *tenantlogin.TenantHookServiceImpl) *HookExecutorImpl {
+	return &HookExecutorImpl{service: service}
+}
+
+// GetInfo 获取客户端信息
+func (e *HookExecutorImpl) GetInfo(ctx context.Context, req *hookproto.GetInfoRequest) (*hookproto.GetInfoResponse, error) {
+	return &hookproto.GetInfoResponse{
+		Id:           clientId,
+		HookCategory: clientCategory,
+		Name:         clientName,
+	}, nil
+}
+
+// ExecuteMessageHook 执行消息钩子方法（租户钩子不处理）
+func (e *HookExecutorImpl) ExecuteMessageHook(ctx context.Context, req *hookproto.ExecuteMessageHookRequest) (*hookproto.ExecuteMessageHookResponse, error) {
+	return nil, fmt.Errorf("租户钩子不支持消息钩子方法")
+}
+
+// ExecuteTenantHook 执行租户钩子方法
+func (e *HookExecutorImpl) ExecuteTenantHook(ctx context.Context, req *hookproto.ExecuteTenantHookRequest) (*hookproto.ExecuteTenantHookResponse, error) {
+	var result *hookproto.AuthenticateResponse
+
+	switch req.Method {
+	case "Authenticate":
+		resp, err := e.service.Authenticate(ctx, req.AuthRequest)
+		if err != nil {
+			return nil, err
+		}
+		result = resp
+	default:
+		return nil, fmt.Errorf("未知方法: %s", req.Method)
 	}
+
+	return &hookproto.ExecuteTenantHookResponse{
+		Result: result,
+	}, nil
 }

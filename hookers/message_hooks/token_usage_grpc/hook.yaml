@@ -1,17 +1,16 @@
 # Token Usage gRPC 钩子配置
 # 用于租户平台 token 用量统计与余额检查
+id: token_usage
 name: token_usage_grpc
 describe: 租户平台 token 用量统计钩子（gRPC 版本）
+hookCategory: message
 hookType: grpc
 hookPoints:
   - before_session_message
   - after_session_message
 enable: true
 # 启动客户端程序的命令
-# 编译后的可执行文件路径，相对于 config.rootDir/hooks/message/
 command: ./token_usage_grpc
-# gRPC 服务地址（客户端程序监听的地址）
-endpoint: localhost:50051
 extra:
   # 以下配置传递给 gRPC 服务端（通过环境变量）
   base_url: http://112.15.190.110:8085

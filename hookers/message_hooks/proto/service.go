@@ -29,259 +29,257 @@ func init() {
 	encoding.RegisterCodec(JSONCodec{})
 }
 
-// ---------- MessageHookService 服务定义 ----------
+// ---------- HookRegistry 服务定义（服务端实现，客户端调用注册） ----------
 
-const MessageHookServiceName = "hook.MessageHookService"
+const HookRegistryServiceName = "hook.HookRegistry"
 
-// MessageHookServiceServer 服务端接口
+// HookRegistryServer 服务端接口
 // gRPC 服务器需要实现此接口
-type MessageHookServiceServer interface {
-	// BeforeSessionMessage SessionMessage 运行前钩子
-	BeforeSessionMessage(ctx context.Context, req *UserSessionContext) (*HookResponse, error)
-	// AfterSessionMessage SessionMessage 运行后钩子
-	AfterSessionMessage(ctx context.Context, req *UserSessionContext) (*HookResponse, error)
-	// BeforeTool 工具调用前钩子
-	BeforeTool(ctx context.Context, req *HookToolCallContext) (*HookResponse, error)
-	// AfterTool 工具调用后钩子
-	AfterTool(ctx context.Context, req *HookToolCallContext) (*HookResponse, error)
+type HookRegistryServer interface {
+	// Register 客户端注册（流式）
+	Register(stream HookRegistry_RegisterServer) error
 }
 
-// MessageHookServiceClient 客户端接口
-type MessageHookServiceClient interface {
-	BeforeSessionMessage(ctx context.Context, req *UserSessionContext, opts ...grpc.CallOption) (*HookResponse, error)
-	AfterSessionMessage(ctx context.Context, req *UserSessionContext, opts ...grpc.CallOption) (*HookResponse, error)
-	BeforeTool(ctx context.Context, req *HookToolCallContext, opts ...grpc.CallOption) (*HookResponse, error)
-	AfterTool(ctx context.Context, req *HookToolCallContext, opts ...grpc.CallOption) (*HookResponse, error)
+// HookRegistry_RegisterServer 注册流服务端
+type HookRegistry_RegisterServer interface {
+	Send(*RegisterResponse) error
+	Recv() (*RegisterRequest, error)
+	grpc.ServerStream
 }
 
-// ---------- 客户端实现 ----------
+// HookRegistry_RegisterClient 注册流客户端
+type HookRegistry_RegisterClient interface {
+	Send(*RegisterRequest) error
+	Recv() (*RegisterResponse, error)
+	grpc.ClientStream
+}
 
-type messageHookServiceClient struct {
+// HookRegistryClient 客户端接口
+type HookRegistryClient interface {
+	// Register 客户端注册
+	Register(ctx context.Context, opts ...grpc.CallOption) (HookRegistry_RegisterClient, error)
+}
+
+// ---------- HookRegistry 客户端实现 ----------
+
+type hookRegistryClient struct {
 	cc *grpc.ClientConn
 }
 
-// NewMessageHookServiceClient 创建 gRPC 客户端
-func NewMessageHookServiceClient(cc *grpc.ClientConn) MessageHookServiceClient {
-	return &messageHookServiceClient{cc}
+// NewHookRegistryClient 创建 HookRegistry 客户端
+func NewHookRegistryClient(cc *grpc.ClientConn) HookRegistryClient {
+	return &hookRegistryClient{cc}
 }
 
-func (c *messageHookServiceClient) BeforeSessionMessage(ctx context.Context, req *UserSessionContext, opts ...grpc.CallOption) (*HookResponse, error) {
-	out := new(HookResponse)
-	err := c.cc.Invoke(ctx, "/"+MessageHookServiceName+"/BeforeSessionMessage", req, out, opts...)
+func (c *hookRegistryClient) Register(ctx context.Context, opts ...grpc.CallOption) (HookRegistry_RegisterClient, error) {
+	stream, err := c.cc.NewStream(ctx, &HookRegistry_ServiceDesc.Streams[0], "/"+HookRegistryServiceName+"/Register", opts...)
 	if err != nil {
 		return nil, err
 	}
-	return out, nil
+	x := &hookRegistryRegisterClient{stream}
+	return x, nil
 }
 
-func (c *messageHookServiceClient) AfterSessionMessage(ctx context.Context, req *UserSessionContext, opts ...grpc.CallOption) (*HookResponse, error) {
-	out := new(HookResponse)
-	err := c.cc.Invoke(ctx, "/"+MessageHookServiceName+"/AfterSessionMessage", req, out, opts...)
-	if err != nil {
+type hookRegistryRegisterClient struct {
+	grpc.ClientStream
+}
+
+func (x *hookRegistryRegisterClient) Send(m *RegisterRequest) error {
+	return x.ClientStream.SendMsg(m)
+}
+
+func (x *hookRegistryRegisterClient) Recv() (*RegisterResponse, error) {
+	m := new(RegisterResponse)
+	if err := x.ClientStream.RecvMsg(m); err != nil {
 		return nil, err
 	}
-	return out, nil
+	return m, nil
 }
 
-func (c *messageHookServiceClient) BeforeTool(ctx context.Context, req *HookToolCallContext, opts ...grpc.CallOption) (*HookResponse, error) {
-	out := new(HookResponse)
-	err := c.cc.Invoke(ctx, "/"+MessageHookServiceName+"/BeforeTool", req, out, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
+// ---------- HookRegistry 服务注册 ----------
+
+// RegisterHookRegistryServer 注册 HookRegistry 服务到服务器
+func RegisterHookRegistryServer(s *grpc.Server, srv HookRegistryServer) {
+	s.RegisterService(&HookRegistry_ServiceDesc, srv)
 }
 
-func (c *messageHookServiceClient) AfterTool(ctx context.Context, req *HookToolCallContext, opts ...grpc.CallOption) (*HookResponse, error) {
-	out := new(HookResponse)
-	err := c.cc.Invoke(ctx, "/"+MessageHookServiceName+"/AfterTool", req, out, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// ---------- 服务注册 ----------
-
-// _MessageHookService_Handler 服务方法处理器包装
-type _MessageHookService_Handler struct {
-	srv MessageHookServiceServer
-}
-
-// RegisterMessageHookServiceServer 注册 gRPC 服务到服务器
-func RegisterMessageHookServiceServer(s *grpc.Server, srv MessageHookServiceServer) {
-	s.RegisterService(&MessageHookService_ServiceDesc, srv)
-}
-
-// MessageHookService_ServiceDesc gRPC 服务描述符
-var MessageHookService_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: MessageHookServiceName,
-	HandlerType: (*MessageHookServiceServer)(nil),
-	Methods: []grpc.MethodDesc{
+// HookRegistry_ServiceDesc HookRegistry 服务描述符
+var HookRegistry_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: HookRegistryServiceName,
+	HandlerType: (*HookRegistryServer)(nil),
+	Methods:     []grpc.MethodDesc{},
+	Streams: []grpc.StreamDesc{
 		{
-			MethodName: "BeforeSessionMessage",
-			Handler:    _messageHookService_BeforeSessionMessage_Handler,
-		},
-		{
-			MethodName: "AfterSessionMessage",
-			Handler:    _messageHookService_AfterSessionMessage_Handler,
-		},
-		{
-			MethodName: "BeforeTool",
-			Handler:    _messageHookService_BeforeTool_Handler,
-		},
-		{
-			MethodName: "AfterTool",
-			Handler:    _messageHookService_AfterTool_Handler,
+			StreamName:    "Register",
+			Handler:       _hookRegistry_Register_Handler,
+			ServerStreams: true,
+			ClientStreams: true,
 		},
 	},
 }
 
-func _messageHookService_BeforeSessionMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(UserSessionContext)
-	if err := dec(in); err != nil {
+func _hookRegistry_Register_Handler(srv interface{}, stream grpc.ServerStream) error {
+	return srv.(HookRegistryServer).Register(&hookRegistryRegisterServer{stream})
+}
+
+type hookRegistryRegisterServer struct {
+	grpc.ServerStream
+}
+
+func (x *hookRegistryRegisterServer) Send(m *RegisterResponse) error {
+	return x.ServerStream.SendMsg(m)
+}
+
+func (x *hookRegistryRegisterServer) Recv() (*RegisterRequest, error) {
+	m := new(RegisterRequest)
+	if err := x.ServerStream.RecvMsg(m); err != nil {
 		return nil, err
 	}
-	if interceptor == nil {
-		return srv.(MessageHookServiceServer).BeforeSessionMessage(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: "/" + MessageHookServiceName + "/BeforeSessionMessage",
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(MessageHookServiceServer).BeforeSessionMessage(ctx, req.(*UserSessionContext))
-	}
-	return interceptor(ctx, in, info, handler)
+	return m, nil
 }
 
-func _messageHookService_AfterSessionMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(UserSessionContext)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(MessageHookServiceServer).AfterSessionMessage(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: "/" + MessageHookServiceName + "/AfterSessionMessage",
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(MessageHookServiceServer).AfterSessionMessage(ctx, req.(*UserSessionContext))
-	}
-	return interceptor(ctx, in, info, handler)
+// ---------- HookExecutor 服务定义（客户端实现，服务端调用执行） ----------
+
+const HookExecutorServiceName = "hook.HookExecutor"
+
+// HookExecutorClient 客户端接口
+// 服务端通过此接口调用客户端执行钩子
+type HookExecutorClient interface {
+	// GetInfo 获取客户端信息
+	GetInfo(ctx context.Context, in *GetInfoRequest, opts ...grpc.CallOption) (*GetInfoResponse, error)
+	// ExecuteMessageHook 执行消息钩子方法
+	ExecuteMessageHook(ctx context.Context, in *ExecuteMessageHookRequest, opts ...grpc.CallOption) (*ExecuteMessageHookResponse, error)
+	// ExecuteTenantHook 执行租户钩子方法
+	ExecuteTenantHook(ctx context.Context, in *ExecuteTenantHookRequest, opts ...grpc.CallOption) (*ExecuteTenantHookResponse, error)
 }
 
-func _messageHookService_BeforeTool_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(HookToolCallContext)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(MessageHookServiceServer).BeforeTool(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: "/" + MessageHookServiceName + "/BeforeTool",
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(MessageHookServiceServer).BeforeTool(ctx, req.(*HookToolCallContext))
-	}
-	return interceptor(ctx, in, info, handler)
+// HookExecutorServer 服务端接口
+// 客户端需要实现此接口
+type HookExecutorServer interface {
+	// GetInfo 获取客户端信息
+	GetInfo(ctx context.Context, in *GetInfoRequest) (*GetInfoResponse, error)
+	// ExecuteMessageHook 执行消息钩子方法
+	ExecuteMessageHook(ctx context.Context, in *ExecuteMessageHookRequest) (*ExecuteMessageHookResponse, error)
+	// ExecuteTenantHook 执行租户钩子方法
+	ExecuteTenantHook(ctx context.Context, in *ExecuteTenantHookRequest) (*ExecuteTenantHookResponse, error)
 }
 
-func _messageHookService_AfterTool_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(HookToolCallContext)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(MessageHookServiceServer).AfterTool(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: "/" + MessageHookServiceName + "/AfterTool",
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(MessageHookServiceServer).AfterTool(ctx, req.(*HookToolCallContext))
-	}
-	return interceptor(ctx, in, info, handler)
-}
+// ---------- HookExecutor 客户端实现 ----------
 
-// ---------- TenantHookService 服务定义 ----------
-
-const TenantHookServiceName = "hook.TenantHookService"
-
-// TenantHookServiceServer 租户钩子服务端接口
-type TenantHookServiceServer interface {
-	// Authenticate 验证租户 token 并返回用户信息
-	Authenticate(ctx context.Context, req *AuthenticateRequest) (*AuthenticateResponse, error)
-}
-
-// TenantHookServiceClient 租户钩子客户端接口
-type TenantHookServiceClient interface {
-	Authenticate(ctx context.Context, req *AuthenticateRequest, opts ...grpc.CallOption) (*AuthenticateResponse, error)
-}
-
-// ---------- TenantHookService 客户端实现 ----------
-
-type tenantHookServiceClient struct {
+type hookExecutorClient struct {
 	cc *grpc.ClientConn
 }
 
-// NewTenantHookServiceClient 创建租户钩子 gRPC 客户端
-func NewTenantHookServiceClient(cc *grpc.ClientConn) TenantHookServiceClient {
-	return &tenantHookServiceClient{cc}
+// NewHookExecutorClient 创建 HookExecutor 客户端
+func NewHookExecutorClient(cc *grpc.ClientConn) HookExecutorClient {
+	return &hookExecutorClient{cc}
 }
 
-func (c *tenantHookServiceClient) Authenticate(ctx context.Context, req *AuthenticateRequest, opts ...grpc.CallOption) (*AuthenticateResponse, error) {
-	out := new(AuthenticateResponse)
-	err := c.cc.Invoke(ctx, "/"+TenantHookServiceName+"/Authenticate", req, out, opts...)
+func (c *hookExecutorClient) GetInfo(ctx context.Context, in *GetInfoRequest, opts ...grpc.CallOption) (*GetInfoResponse, error) {
+	out := new(GetInfoResponse)
+	err := c.cc.Invoke(ctx, "/"+HookExecutorServiceName+"/GetInfo", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// ---------- TenantHookService 服务注册 ----------
-
-// _TenantHookService_Handler 服务方法处理器包装
-type _TenantHookService_Handler struct {
-	srv TenantHookServiceServer
+func (c *hookExecutorClient) ExecuteMessageHook(ctx context.Context, in *ExecuteMessageHookRequest, opts ...grpc.CallOption) (*ExecuteMessageHookResponse, error) {
+	out := new(ExecuteMessageHookResponse)
+	err := c.cc.Invoke(ctx, "/"+HookExecutorServiceName+"/ExecuteMessageHook", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
-// RegisterTenantHookServiceServer 注册租户钩子 gRPC 服务到服务器
-func RegisterTenantHookServiceServer(s *grpc.Server, srv TenantHookServiceServer) {
-	s.RegisterService(&TenantHookService_ServiceDesc, srv)
+func (c *hookExecutorClient) ExecuteTenantHook(ctx context.Context, in *ExecuteTenantHookRequest, opts ...grpc.CallOption) (*ExecuteTenantHookResponse, error) {
+	out := new(ExecuteTenantHookResponse)
+	err := c.cc.Invoke(ctx, "/"+HookExecutorServiceName+"/ExecuteTenantHook", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
-// TenantHookService_ServiceDesc 租户钩子 gRPC 服务描述符
-var TenantHookService_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: TenantHookServiceName,
-	HandlerType: (*TenantHookServiceServer)(nil),
+// ---------- HookExecutor 服务注册 ----------
+
+// RegisterHookExecutorServer 注册 HookExecutor 服务到服务器
+func RegisterHookExecutorServer(s *grpc.Server, srv HookExecutorServer) {
+	s.RegisterService(&HookExecutor_ServiceDesc, srv)
+}
+
+// HookExecutor_ServiceDesc HookExecutor 服务描述符
+var HookExecutor_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: HookExecutorServiceName,
+	HandlerType: (*HookExecutorServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
-			MethodName: "Authenticate",
-			Handler:    _tenantHookService_Authenticate_Handler,
+			MethodName: "GetInfo",
+			Handler:    _hookExecutor_GetInfo_Handler,
+		},
+		{
+			MethodName: "ExecuteMessageHook",
+			Handler:    _hookExecutor_ExecuteMessageHook_Handler,
+		},
+		{
+			MethodName: "ExecuteTenantHook",
+			Handler:    _hookExecutor_ExecuteTenantHook_Handler,
 		},
 	},
+	Streams: []grpc.StreamDesc{},
 }
 
-func _tenantHookService_Authenticate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(AuthenticateRequest)
+func _hookExecutor_GetInfo_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetInfoRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(TenantHookServiceServer).Authenticate(ctx, in)
+		return srv.(HookExecutorServer).GetInfo(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: "/" + TenantHookServiceName + "/Authenticate",
+		FullMethod: "/" + HookExecutorServiceName + "/GetInfo",
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(TenantHookServiceServer).Authenticate(ctx, req.(*AuthenticateRequest))
+		return srv.(HookExecutorServer).GetInfo(ctx, req.(*GetInfoRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _hookExecutor_ExecuteMessageHook_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ExecuteMessageHookRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HookExecutorServer).ExecuteMessageHook(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/" + HookExecutorServiceName + "/ExecuteMessageHook",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HookExecutorServer).ExecuteMessageHook(ctx, req.(*ExecuteMessageHookRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _hookExecutor_ExecuteTenantHook_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ExecuteTenantHookRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HookExecutorServer).ExecuteTenantHook(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/" + HookExecutorServiceName + "/ExecuteTenantHook",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HookExecutorServer).ExecuteTenantHook(ctx, req.(*ExecuteTenantHookRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }

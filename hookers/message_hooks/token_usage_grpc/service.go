@@ -23,7 +23,6 @@ import (
 
 // HookServiceImpl gRPC 钩子服务实现
 type HookServiceImpl struct {
-	hookproto.MessageHookServiceServer
 	config *Config
 }
 
