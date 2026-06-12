@@ -69,12 +69,7 @@ func (s *TenantHookServiceImpl) Authenticate(ctx context.Context, req *hookproto
 		Username:  userInfo.UserName,
 		Role:      "tenant",
 		IsEnabled: true,
-	}
-
-	// 如果有现有用户信息，保留 TenantId
-	if req.User != nil && req.User.TenantId != "" {
-		user.TenantId = req.User.TenantId
-		logger.Debug("[Authenticate] 保留原有 TenantId: %s", user.TenantId)
+		TenantId:  req.User.TenantId,
 	}
 
 	logger.Debug("[Authenticate] 处理完成: userId=%s, username=%s", user.Id, user.Username)
