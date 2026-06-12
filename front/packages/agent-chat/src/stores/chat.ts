@@ -69,6 +69,9 @@ export const useChatStore = defineStore('chat', () => {
     // 是否正在连接中（防止重复调用 connect）
     let isConnecting = false;
 
+    // 指定的会话 ID（连接时可选传入）
+    let pendingSessionId: string | null = null;
+
     // Token 异常回调
     let onTokenExpiredCallback: ((code: AuthErrorCode, message: string) => void) | null = null;
 
@@ -624,13 +627,17 @@ export const useChatStore = defineStore('chat', () => {
     /**
      * 连接到 WebSocket 服务器并进行认证
      * @param accessToken 可选的访问令牌，如果不提供则使用 userStore 中的 token
+     * @param sessionId 可选的会话 ID，如果提供则连接后直接使用该会话
      */
-    const connect = async (accessToken?: string) => {
+    const connect = async (accessToken?: string, sessionId?: string | null) => {
         // 避免重复连接
         if ((isConnected.value && isAuthenticated) || isConnecting) return;
 
+        // 存储指定的会话 ID
+        pendingSessionId = sessionId || null;
+
         isConnecting = true;
-        console.log('[Chat] Connecting...');
+        console.log('[Chat] Connecting...', pendingSessionId ? `with sessionId: ${pendingSessionId}` : '');
         connectionError.value = null;
         authErrorCode.value = null;
 
@@ -781,9 +788,16 @@ export const useChatStore = defineStore('chat', () => {
         if (!transport) return;
 
         try {
+            // 构建认证参数，将 pendingSessionId 传递给后端
+            // 如果 pendingSessionId 为 undefined、null 或 ""，都传入 "" 字符串
+            const sessionIdParam = pendingSessionId || '';
+
             // 调用 handleAuth 进行认证（后端会自动获取或创建会话）
             // console.log('[Chat] Authenticating with token:', accessToken);
-            const result = await transport.request<AuthResult>('messageChannel/handleAuth', [accessToken]);
+            const result = await transport.request<AuthResult>('messageChannel/handleAuth', [accessToken, sessionIdParam]);
+
+            // 清除 pendingSessionId（已传递给后端）
+            pendingSessionId = null;
             if (result.success && result.sessionId) {
                 isAuthenticated = true;
                 authErrorCode.value = null;
