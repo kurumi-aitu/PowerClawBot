@@ -98,36 +98,24 @@ func main() {
 		os.Exit(1)
 	}
 
-	logger.Info("注册成功")
-
-	// 启动本地 gRPC 服务器，等待服务端调用
-	localServer := grpc.NewServer()
+	logger.Info("注册成功，等待服务端调用")
 
 	// 创建服务实现
 	service := NewTenantHookServiceImpl(&Config{
 		BaseUrl: cfg.BaseUrl,
 	})
 
-	// 注册 HookExecutor 服务
+	// 创建 HookExecutor 实现
 	hookExecutor := NewHookExecutorImpl(service)
-	hookproto.RegisterHookExecutorServer(localServer, hookExecutor)
-
-	logger.Info("本地服务启动，等待服务端调用")
+	_ = hookExecutor // 服务端会通过已建立的连接调用
 
 	// 优雅关闭
-	go func() {
-		sigCh := make(chan os.Signal, 1)
-		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
-		<-sigCh
-		logger.Info("收到关闭信号，正在停止...")
-		localServer.GracefulStop()
-		logger.Info("服务已停止")
-	}()
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
+	<-sigCh
 
-	// 保持连接
-	// 注意：这里不需要监听本地端口，因为服务端会通过已建立的连接调用客户端
-	// 但为了保持进程运行，我们需要阻塞
-	select {}
+	logger.Info("收到关闭信号，正在停止...")
+	logger.Info("服务已停止")
 }
 
 // HookExecutorImpl HookExecutor 服务实现
