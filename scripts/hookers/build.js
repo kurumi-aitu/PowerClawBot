@@ -168,14 +168,19 @@ function discoverModules() {
     const hasHookYaml = fs.existsSync(hookYamlPath);
     const hasMainGo = fs.existsSync(mainGoPath);
 
-    // 读取 hook.yaml 获取模块类型
+    // 读取 hook.yaml 获取模块类型和分类
     let hookType = 'library';
+    let hookCategory = '';
     if (hasHookYaml) {
       try {
         const yamlContent = fs.readFileSync(hookYamlPath, 'utf-8');
-        const match = yamlContent.match(/hookType:\s*(\S+)/);
-        if (match) {
-          hookType = match[1];
+        const typeMatch = yamlContent.match(/hookType:\s*(\S+)/);
+        if (typeMatch) {
+          hookType = typeMatch[1];
+        }
+        const categoryMatch = yamlContent.match(/hookCategory:\s*(\S+)/);
+        if (categoryMatch) {
+          hookCategory = categoryMatch[1];
         }
       } catch {
         // 忽略解析错误
@@ -197,6 +202,7 @@ function discoverModules() {
       hasMainGo,
       hasHookYaml,
       hookType,
+      hookCategory,
       moduleType,
     });
   }
@@ -211,7 +217,9 @@ function discoverModules() {
  * 输出可执行文件
  */
 function buildGrpc(module, outputDir) {
-  const moduleOutputDir = path.join(outputDir, module.name);
+  // 使用 hookCategory 作为目录结构的一部分
+  const categoryDir = module.hookCategory || 'uncategorized';
+  const moduleOutputDir = path.join(outputDir, categoryDir, module.name);
   const execName = process.platform === 'win32' ? `${module.name}.exe` : module.name;
   const execPath = path.join(moduleOutputDir, execName);
 
@@ -219,7 +227,7 @@ function buildGrpc(module, outputDir) {
     fs.mkdirSync(moduleOutputDir, { recursive: true });
   }
 
-  step(`编译 gRPC 服务: ${module.name}`);
+  step(`编译 gRPC 服务: ${categoryDir}/${module.name}`);
 
   try {
     execSync('go mod download', {
@@ -330,7 +338,8 @@ function main() {
     for (const module of allModules) {
       const yamlStatus = module.hasHookYaml ? '✓' : '✗';
       const typeLabel = module.moduleType.padEnd(10);
-      log(`  ${yamlStatus} [${typeLabel}] ${module.name}`, colors.cyan);
+      const categoryLabel = module.hookCategory || 'uncategorized';
+      log(`  ${yamlStatus} [${typeLabel}] ${categoryLabel}/${module.name}`, colors.cyan);
     }
     process.exit(0);
   }
@@ -359,10 +368,11 @@ function main() {
   if (opts.clean) {
     step('清理旧产物');
     for (const module of modulesToBuild) {
-      const moduleOutputDir = path.join(outputDir, module.name);
+      const categoryDir = module.hookCategory || 'uncategorized';
+      const moduleOutputDir = path.join(outputDir, categoryDir, module.name);
       if (fs.existsSync(moduleOutputDir)) {
         fs.rmSync(moduleOutputDir, { recursive: true, force: true });
-        ok(`已删除: ${module.name}/`);
+        ok(`已删除: ${categoryDir}/${module.name}/`);
       }
     }
   }
