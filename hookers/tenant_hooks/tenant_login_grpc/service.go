@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"time"
 
@@ -112,6 +113,8 @@ func (s *TenantHookServiceImpl) authenticateWithTenantPlatform(token string, ten
 	}
 
 	logger.Debug("[authenticateWithTenantPlatform] 响应状态码: %d, body 长度: %d", resp.StatusCode, len(body))
+
+	log.Printf("响应体: %s", string(body))
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("HTTP 状态码 %d: %s", resp.StatusCode, string(body))

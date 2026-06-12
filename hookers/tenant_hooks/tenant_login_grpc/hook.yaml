@@ -14,4 +14,4 @@ command: ./tenant_login_grpc
 listenPort: 50053
 extra:
   # 租户平台 API 地址
-  base_url: http://112.15.190.110:8085
+  base_url: http://112.15.190.110:8088
