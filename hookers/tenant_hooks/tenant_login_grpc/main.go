@@ -16,9 +16,10 @@ import (
 
 const (
 	// 客户端标识
-	clientId       = "tenant_login"
-	clientHookType = "tenant"
-	clientName     = "tenant_login_grpc"
+	clientId         = "tenant_login"
+	clientHookCategory = "tenant"
+	clientHookType   = "grpc"
+	clientName       = "tenant_login_grpc"
 )
 
 // 全局日志实例
@@ -76,15 +77,16 @@ func main() {
 
 	// 发送注册信息
 	err = stream.Send(&hookproto.RegisterRequest{
-		Id:       clientId,
-		HookType: clientHookType,
-		Name:     clientName,
+		Id:           clientId,
+		HookCategory: clientHookCategory,
+		HookType:     clientHookType,
+		Name:         clientName,
 	})
 	if err != nil {
 		logger.Error("发送注册信息失败: %v", err)
 		os.Exit(1)
 	}
-	logger.Info("注册信息已发送: id=%s, hookType=%s, name=%s", clientId, clientHookType, clientName)
+	logger.Info("注册信息已发送: id=%s, hookCategory=%s, hookType=%s, name=%s", clientId, clientHookCategory, clientHookType, clientName)
 
 	// 接收注册响应
 	resp, err := stream.Recv()
@@ -133,9 +135,10 @@ func NewHookExecutorImpl(service *TenantHookServiceImpl) *HookExecutorImpl {
 func (e *HookExecutorImpl) GetInfo(ctx context.Context, req *hookproto.GetInfoRequest) (*hookproto.GetInfoResponse, error) {
 	logger.Debug("GetInfo 被调用")
 	return &hookproto.GetInfoResponse{
-		Id:       clientId,
-		HookType: clientHookType,
-		Name:     clientName,
+		Id:           clientId,
+		HookCategory: clientHookCategory,
+		HookType:     clientHookType,
+		Name:         clientName,
 	}, nil
 }
 

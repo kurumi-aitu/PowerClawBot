@@ -18,32 +18,32 @@ import (
 // 负责加载消息钩子配置、创建钩子实例、执行钩子生命周期
 // 实现 interfaces.IHookManager 接口
 type MessageHookManager struct {
-	config    interfaces.IPowerClawConfig
-	hookType  HookType // "message"
-	hooks     map[string]*HookRegistration // id -> 钩子配置
-	hookers   map[string]IMessageHooker    // id -> 钩子实例
-	server    *HookServerManager           // 共享的服务器实例
-	mu        sync.RWMutex
-	logger    interfaces.ILogger
-	loaded    bool
+	config      interfaces.IPowerClawConfig
+	hookCategory HookCategory // "message"
+	hooks       map[string]*HookRegistration // id -> 钩子配置
+	hookers     map[string]IMessageHooker    // id -> 钩子实例
+	server      *HookServerManager           // 共享的服务器实例
+	mu          sync.RWMutex
+	logger      interfaces.ILogger
+	loaded      bool
 	userManager interfaces.IUserManager
 }
 
 // NewMessageHookManager 创建消息钩子管理器
 func NewMessageHookManager(config interfaces.IPowerClawConfig, logger interfaces.ILogger, server *HookServerManager) *MessageHookManager {
 	return &MessageHookManager{
-		config:      config,
-		hookType:    HookType(HookCategoryMessage),
-		hooks:       make(map[string]*HookRegistration),
-		hookers:     make(map[string]IMessageHooker),
-		server:      server,
-		logger:      logger,
-		userManager: serverids.GetUserManager(),
+		config:       config,
+		hookCategory: HookCategoryMessage,
+		hooks:        make(map[string]*HookRegistration),
+		hookers:      make(map[string]IMessageHooker),
+		server:       server,
+		logger:       logger,
+		userManager:  serverids.GetUserManager(),
 	}
 }
 
 // Initialize 初始化管理器
-// 1. 扫描 hooks/<hookType> 目录加载所有钩子配置
+// 1. 扫描 hooks/<hookCategory> 目录加载所有钩子配置
 // 2. 通过 hook_factory 创建实例
 // 3. 调用 Start() 启动钩子
 func (hm *MessageHookManager) Initialize() error {
@@ -74,9 +74,9 @@ func (hm *MessageHookManager) Initialize() error {
 	return nil
 }
 
-// loadHooks 从 hooks/<hookType> 目录加载所有钩子配置
+// loadHooks 从 hooks/<hookCategory> 目录加载所有钩子配置
 func (hm *MessageHookManager) loadHooks() error {
-	hooksDir := filepath.Join(hm.config.GetRootDir(), "hooks", string(hm.hookType))
+	hooksDir := filepath.Join(hm.config.GetRootDir(), "hooks", string(hm.hookCategory))
 
 	// 确保 hooks 目录存在
 	if err := os.MkdirAll(hooksDir, 0755); err != nil {
@@ -98,7 +98,7 @@ func (hm *MessageHookManager) loadHooks() error {
 		hookName := entry.Name()
 		hookDir := filepath.Join(hooksDir, hookName)
 
-		hookReg, err := loadHookFromDir(hookName, hookDir, hm.hookType)
+		hookReg, err := loadHookFromDir(hookName, hookDir, hm.hookCategory)
 		if err != nil {
 			if hm.logger != nil {
 				hm.logger.Error(fmt.Sprintf("[MessageHookManager] 加载钩子 %s 失败", hookName), err)
@@ -314,7 +314,7 @@ func (hm *MessageHookManager) toToolCallContext(workflowCtx interfaces.IUserWork
 }
 
 // loadHookFromDir 从目录加载钩子配置（共享函数）
-func loadHookFromDir(hookName string, hookDir string, hookType HookType) (*HookRegistration, error) {
+func loadHookFromDir(hookName string, hookDir string, hookCategory HookCategory) (*HookRegistration, error) {
 	configPath := filepath.Join(hookDir, "hook.yaml")
 
 	// 读取 YAML 配置
@@ -345,7 +345,7 @@ func loadHookFromDir(hookName string, hookDir string, hookType HookType) (*HookR
 
 	// 设置钩子分类（根据目录路径）
 	if hookConfig.HookCategory == "" {
-		hookConfig.HookCategory = HookCategory(hookType)
+		hookConfig.HookCategory = hookCategory
 	}
 
 	// enable 是必填字段，必须明确设置

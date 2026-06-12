@@ -13,30 +13,30 @@ import (
 // 负责加载租户钩子配置、管理租户钩子实例
 // 实现 interfaces.ITenantHookManager 接口
 type TenantHookManager struct {
-	config  interfaces.IPowerClawConfig
-	hookType HookType // "tenant"
-	hooks   map[string]*HookRegistration // id -> 钩子配置
-	hookers map[string]ITenantHooker     // id -> 钩子实例
-	server  *HookServerManager           // 共享的服务器实例
-	mu      sync.RWMutex
-	logger  interfaces.ILogger
-	loaded  bool
+	config       interfaces.IPowerClawConfig
+	hookCategory HookCategory // "tenant"
+	hooks        map[string]*HookRegistration // id -> 钩子配置
+	hookers      map[string]ITenantHooker     // id -> 钩子实例
+	server       *HookServerManager           // 共享的服务器实例
+	mu           sync.RWMutex
+	logger       interfaces.ILogger
+	loaded       bool
 }
 
 // NewTenantHookManager 创建租户钩子管理器
 func NewTenantHookManager(config interfaces.IPowerClawConfig, logger interfaces.ILogger, server *HookServerManager) *TenantHookManager {
 	return &TenantHookManager{
-		config:   config,
-		hookType: HookType(HookCategoryTenant),
-		hooks:    make(map[string]*HookRegistration),
-		hookers:  make(map[string]ITenantHooker),
-		server:   server,
-		logger:   logger,
+		config:       config,
+		hookCategory: HookCategoryTenant,
+		hooks:        make(map[string]*HookRegistration),
+		hookers:      make(map[string]ITenantHooker),
+		server:       server,
+		logger:       logger,
 	}
 }
 
 // Initialize 初始化管理器
-// 1. 扫描 hooks/<hookType> 目录加载所有钩子配置
+// 1. 扫描 hooks/<hookCategory> 目录加载所有钩子配置
 // 2. 通过 hook_factory 创建实例
 // 3. 调用 Start() 启动钩子
 func (m *TenantHookManager) Initialize() error {
@@ -67,9 +67,9 @@ func (m *TenantHookManager) Initialize() error {
 	return nil
 }
 
-// loadHooks 从 hooks/<hookType> 目录加载所有钩子配置
+// loadHooks 从 hooks/<hookCategory> 目录加载所有钩子配置
 func (m *TenantHookManager) loadHooks() error {
-	hooksDir := filepath.Join(m.config.GetRootDir(), "hooks", string(m.hookType))
+	hooksDir := filepath.Join(m.config.GetRootDir(), "hooks", string(m.hookCategory))
 
 	// 确保 hooks 目录存在
 	if err := os.MkdirAll(hooksDir, 0755); err != nil {
@@ -91,7 +91,7 @@ func (m *TenantHookManager) loadHooks() error {
 		hookName := entry.Name()
 		hookDir := filepath.Join(hooksDir, hookName)
 
-		hookReg, err := loadHookFromDir(hookName, hookDir, m.hookType)
+		hookReg, err := loadHookFromDir(hookName, hookDir, m.hookCategory)
 		if err != nil {
 			if m.logger != nil {
 				m.logger.Error(fmt.Sprintf("[TenantHookManager] 加载钩子 %s 失败", hookName), err)

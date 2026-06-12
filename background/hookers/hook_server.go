@@ -101,7 +101,8 @@ func (s *HookServerManager) startGrpcServer() error {
 }
 
 // Register 客户端注册方法（实现 HookRegistryServer 接口）
-// 通过流式通信获取客户端的 Id 和 HookType，并根据 HookType + Id 的方式获取对应的 hooker 实例
+// 通过流式通信获取客户端的 HookCategory、Id、HookType 等信息
+// 根据 HookCategory + Id 的方式获取对应的 hooker 实例
 func (s *HookServerManager) Register(stream hookproto.HookRegistry_RegisterServer) error {
 	// 接收客户端注册信息
 	req, err := stream.Recv()
@@ -110,19 +111,20 @@ func (s *HookServerManager) Register(stream hookproto.HookRegistry_RegisterServe
 	}
 
 	clientId := req.Id
-	hookType := req.HookType // proto 中使用 HookType 字段表示 hookType（message/tenant）
+	hookCategory := req.HookCategory // 钩子分类（message/tenant）
+	hookType := req.HookType         // 钩子类型（grpc/goPlugin/webhook）
 	clientName := req.Name
 
 	if s.logger != nil {
-		s.logger.Info(fmt.Sprintf("[HookServerManager] 客户端注册: id=%s, hookType=%s, name=%s", clientId, hookType, clientName))
+		s.logger.Info(fmt.Sprintf("[HookServerManager] 客户端注册: id=%s, hookCategory=%s, hookType=%s, name=%s", clientId, hookCategory, hookType, clientName))
 	}
 
-	// 根据 hookType 查找对应的 Manager，获取 hooker 实例
+	// 根据 hookCategory 查找对应的 Manager，获取 hooker 实例
 	var hooker interface{}
 	var found bool
 
-	switch HookType(hookType) {
-	case HookType(HookCategoryMessage):
+	switch HookCategory(hookCategory) {
+	case HookCategoryMessage:
 		if s.messageHookManager == nil {
 			return stream.Send(&hookproto.RegisterResponse{
 				Success: false,
@@ -137,7 +139,7 @@ func (s *HookServerManager) Register(stream hookproto.HookRegistry_RegisterServe
 			})
 		}
 
-	case HookType(HookCategoryTenant):
+	case HookCategoryTenant:
 		if s.tenantHookManager == nil {
 			return stream.Send(&hookproto.RegisterResponse{
 				Success: false,
@@ -155,7 +157,7 @@ func (s *HookServerManager) Register(stream hookproto.HookRegistry_RegisterServe
 	default:
 		return stream.Send(&hookproto.RegisterResponse{
 			Success: false,
-			Error:   fmt.Sprintf("无效的 hookType: %s", hookType),
+			Error:   fmt.Sprintf("无效的 hookCategory: %s", hookCategory),
 		})
 	}
 
@@ -169,7 +171,7 @@ func (s *HookServerManager) Register(stream hookproto.HookRegistry_RegisterServe
 	s.mu.Lock()
 	s.connectedClients[clientId] = &ConnectedClientInfo{
 		Id:           clientId,
-		HookCategory: HookCategory(hookType),
+		HookCategory: HookCategory(hookCategory),
 		HookType:     HookType(hookType),
 		Name:         clientName,
 		ConnectedAt:  time.Now().UnixMilli(),
@@ -200,7 +202,7 @@ func (s *HookServerManager) Register(stream hookproto.HookRegistry_RegisterServe
 	}
 
 	// 尝试重启
-	if err := s.restartHook(clientId, hookType); err != nil {
+	if err := s.restartHook(clientId, hookCategory); err != nil {
 		if s.logger != nil {
 			s.logger.Error(fmt.Sprintf("[HookServerManager] 钩子 %s 重启失败", clientId), err)
 		}
@@ -210,9 +212,9 @@ func (s *HookServerManager) Register(stream hookproto.HookRegistry_RegisterServe
 }
 
 // restartHook 重启钩子
-func (s *HookServerManager) restartHook(clientId string, hookType string) error {
-	switch HookType(hookType) {
-	case HookType(HookCategoryMessage):
+func (s *HookServerManager) restartHook(clientId string, hookCategory string) error {
+	switch HookCategory(hookCategory) {
+	case HookCategoryMessage:
 		if s.messageHookManager == nil {
 			return fmt.Errorf("消息钩子管理器未初始化")
 		}
@@ -222,7 +224,7 @@ func (s *HookServerManager) restartHook(clientId string, hookType string) error 
 		}
 		return hooker.Restart()
 
-	case HookType(HookCategoryTenant):
+	case HookCategoryTenant:
 		if s.tenantHookManager == nil {
 			return fmt.Errorf("租户钩子管理器未初始化")
 		}
@@ -233,7 +235,7 @@ func (s *HookServerManager) restartHook(clientId string, hookType string) error 
 		return hooker.Restart()
 
 	default:
-		return fmt.Errorf("无效的 hookType: %s", hookType)
+		return fmt.Errorf("无效的 hookCategory: %s", hookCategory)
 	}
 }
 
