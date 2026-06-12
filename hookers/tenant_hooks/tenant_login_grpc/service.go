@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"time"
 
@@ -32,7 +31,7 @@ type tenantUserResp struct {
 
 // tenantUserInfo 租户平台返回的用户信息
 type tenantUserInfo struct {
-	Id       int64  `json:"id"`
+	Id       string `json:"id"`
 	UserName string `json:"userName"`
 	Avatar   string `json:"avatar,omitempty"`
 }
@@ -60,13 +59,13 @@ func (s *TenantHookServiceImpl) Authenticate(ctx context.Context, req *hookproto
 		}, nil
 	}
 
-	logger.Info("[Authenticate] 认证成功: userId=%d, userName=%s", userInfo.Id, userInfo.UserName)
+	logger.Info("[Authenticate] 认证成功: userId=%s, userName=%s", userInfo.Id, userInfo.UserName)
 
 	// 构建用户信息
 	// 使用租户平台的用户 ID 作为用户名（因为租户平台没有用户名概念）
 	// 如果有现有用户信息，保留原有用户名
 	user := &hookproto.User{
-		Id:        fmt.Sprintf("%d", userInfo.Id),
+		Id:        userInfo.Id,
 		Username:  userInfo.UserName,
 		Role:      "tenant",
 		IsEnabled: true,
@@ -113,9 +112,7 @@ func (s *TenantHookServiceImpl) authenticateWithTenantPlatform(token string, ten
 	}
 
 	logger.Debug("[authenticateWithTenantPlatform] 响应状态码: %d, body 长度: %d", resp.StatusCode, len(body))
-
-	log.Printf("响应体: %s", string(body))
-
+	// log.Printf("响应体: %s", string(body))
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("HTTP 状态码 %d: %s", resp.StatusCode, string(body))
 	}

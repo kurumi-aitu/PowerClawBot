@@ -42,5 +42,5 @@ func TestAuthenticateWithTenantPlatform(t *testing.T) {
 		t.Fatalf("认证失败: %v", err)
 	}
 
-	t.Logf("认证成功: userId=%d, userName=%s", userInfo.Id, userInfo.UserName)
+	t.Logf("认证成功: userId=%s, userName=%s", userInfo.Id, userInfo.UserName)
 }
