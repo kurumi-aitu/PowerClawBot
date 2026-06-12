@@ -8,6 +8,7 @@ import '@xyxandwxx/agent-chat/style.css'
 
 const props = defineProps<{
   disabled?: boolean
+  sessionId?: string
 }>()
 
 const chatStore = useChatStore()
@@ -25,22 +26,21 @@ onMounted(() => {
     console.warn('[CodingAgent] Token 失效:', code, message)
     ElMessage.error('登录已过期，请重新登录')
     logout()
-    // 路由跳转由 App.vue 的登录状态判断自动处理
   })
 
-  // 检查是否有 token，如果有则连接 WebSocket
+  // 检查是否有 token，如果有则连接 WebSocket（指定 sessionId）
   const token = getToken()
   if (token && !chatStore.isConnected) {
-    console.log('[ChatPanel] 检测到 token，开始连接 WebSocket')
-    chatStore.connect(token)
+    console.log('[ChatPanel] 检测到 token，开始连接 WebSocket，sessionId:', props.sessionId)
+    chatStore.connect(token, props.sessionId)
   }
 })
 
 // 监听 token 变化，登录后立即连接 WebSocket
 watch(() => localStorage.getItem('power_claw_access_token'), (token) => {
   if (token && !chatStore.isConnected) {
-    console.log('[ChatPanel] 用户已登录，开始连接 WebSocket')
-    chatStore.connect(token)
+    console.log('[ChatPanel] 用户已登录，开始连接 WebSocket，sessionId:', props.sessionId)
+    chatStore.connect(token, props.sessionId)
   }
 })
 
