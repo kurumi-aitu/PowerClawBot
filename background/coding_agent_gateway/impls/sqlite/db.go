@@ -21,17 +21,16 @@ type SqliteDB struct {
 }
 
 // NewSqliteDB 创建 SQLite 数据库实例
-// baseDir: exe 所在目录，数据库文件存储在 users/<userId>/coding_agent.db
-func NewSqliteDB(baseDir string) (*SqliteDB, error) {
-	usersDir := filepath.Join(baseDir, "users")
+// rootDir: 根目录，数据库文件存储在 rootDir/data/data.db
+func NewSqliteDB(rootDir string) (*SqliteDB, error) {
+	dataDir := filepath.Join(rootDir, "data")
 
-	// 确保 users 目录存在
-	if err := os.MkdirAll(usersDir, 0755); err != nil {
-		return nil, fmt.Errorf("创建 users 目录失败: %w", err)
+	// 确保 data 目录存在
+	if err := os.MkdirAll(dataDir, 0755); err != nil {
+		return nil, fmt.Errorf("创建 data 目录失败: %w", err)
 	}
 
-	// 使用全局数据库文件（所有用户共享一个库，通过 user_id 区分）
-	dbPath := filepath.Join(usersDir, "coding_agent.db")
+	dbPath := filepath.Join(dataDir, "data.db")
 
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {

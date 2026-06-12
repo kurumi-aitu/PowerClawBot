@@ -23,6 +23,8 @@ const (
 
 // Config coding_agent_gateway 全局配置
 type Config struct {
+	// 根目录（所有数据存放位置）
+	RootDir string
 	// 服务端口
 	Port int
 	// 服务主机
@@ -92,7 +94,17 @@ func LoadEnvFile() {
 
 // Load 从环境变量加载配置
 func Load() *Config {
+	// 获取 exe 所在目录
+	exePath, err := os.Executable()
+	if err != nil {
+		exePath = "."
+	}
+	exeDir := filepath.Dir(exePath)
+	// 默认 RootDir 为 exe 所在目录下的 RootDir
+	defaultRootDir := filepath.Join(exeDir, "RootDir")
+
 	cfg := &Config{
+		RootDir:               getEnvStr("CODING_AGENT_ROOT_DIR", defaultRootDir),
 		Port:                  getEnvInt("CODING_AGENT_PORT", 3001),
 		Host:                  getEnvStr("CODING_AGENT_HOST", "0.0.0.0"),
 		CorsEnabled:           getEnvBool("CODING_AGENT_CORS_ENABLED", true),
@@ -104,6 +116,9 @@ func Load() *Config {
 		GitEmail:              getEnvStr("GIT_EMAIL", ""),
 		GitPassword:           getEnvStr("GIT_PASSWORD", ""),
 	}
+
+	// 确保 RootDir 存在
+	os.MkdirAll(cfg.RootDir, 0755)
 
 	globalConfig = cfg
 	return cfg
@@ -121,8 +136,8 @@ func Get() *Config {
 // 注意：密码不输出到日志
 func (c *Config) String() string {
 	return fmt.Sprintf(
-		"Port=%d, Host=%s, CorsEnabled=%v, GatewayBaseURL=%s, GitType=%s, GitBaseURL=%s, GitUserName=%s, GitEmail=%s",
-		c.Port, c.Host, c.CorsEnabled, c.GatewayBaseURL, c.GitType, c.GitBaseURL, c.GitUserName, c.GitEmail,
+		"RootDir=%s, Port=%d, Host=%s, CorsEnabled=%v, GatewayBaseURL=%s, GitType=%s, GitBaseURL=%s, GitUserName=%s, GitEmail=%s",
+		c.RootDir, c.Port, c.Host, c.CorsEnabled, c.GatewayBaseURL, c.GitType, c.GitBaseURL, c.GitUserName, c.GitEmail,
 	)
 }
 

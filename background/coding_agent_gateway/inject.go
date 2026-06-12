@@ -1,9 +1,6 @@
 package main
 
 import (
-	"fmt"
-	"os"
-	"path/filepath"
 	"power-claw-bot/coding_agent_gateway/config"
 	gwimpls "power-claw-bot/coding_agent_gateway/impls/sqlite"
 	"power-claw-bot/coding_agent_gateway/service"
@@ -41,8 +38,6 @@ var applicationService *service.ApplicationService
 var sqliteDB *gwimpls.SqliteDB
 
 // registerServices 注册所有服务
-// 注册顺序有依赖关系：IPowerClawConfig 必须在 ILogger 之前注册，
-// 因为 logger 的初始化需要从配置中获取 rootDir。
 func registerServices() {
 	// 注册配置实现（IPowerClawConfig）
 	impls.Register()
@@ -69,7 +64,6 @@ func registerServices() {
 		gitService = service.NewCnbGitService(log, appConfig)
 		log.Info("[CodingAgentGateway] 使用 CNB Git 服务")
 	default:
-		// 默认使用 GitHub
 		gitService = service.NewGitHubGitService(log, appConfig)
 		log.Info("[CodingAgentGateway] 使用 GitHub Git 服务")
 	}
@@ -77,22 +71,14 @@ func registerServices() {
 	// 创建会话服务
 	sessionService = service.NewSessionService(log)
 
-	// 获取 exe 所在目录
-	exePath, err := os.Executable()
-	if err != nil {
-		log.Error("[CodingAgentGateway] 获取 exe 路径失败: " + err.Error())
-		exePath = "."
-	}
-	baseDir := filepath.Dir(exePath)
-
-	// 初始化 SQLite 数据库
-	sqliteDB, err = gwimpls.NewSqliteDB(baseDir)
+	// 初始化 SQLite 数据库（使用 RootDir）
+	var err error
+	sqliteDB, err = gwimpls.NewSqliteDB(appConfig.RootDir)
 	if err != nil {
 		log.Error("[CodingAgentGateway] SQLite 数据库初始化失败: " + err.Error())
-		// 降级处理：不使用数据库
 		sqliteDB = nil
 	} else {
-		log.Info("[CodingAgentGateway] SQLite 数据库已初始化: " + filepath.Join(baseDir, "users", "coding_agent.db"))
+		log.Info("[CodingAgentGateway] SQLite 数据库已初始化")
 	}
 
 	// 创建存储层实现
@@ -112,17 +98,16 @@ func registerServices() {
 	if userStore != nil {
 		userService = service.NewUserService(log, userStore)
 	} else {
-		// 降级：传 nil，UserService 内部会处理
 		log.Warn("[CodingAgentGateway] 用户服务降级模式（无数据库）")
 		userService = service.NewUserService(log, nil)
 	}
 	log.Info("[CodingAgentGateway] 用户服务已初始化")
 
 	// 创建模板服务
-	templateService = service.NewTemplateService(log, baseDir, userService, templateStore)
-	log.Info("[CodingAgentGateway] 模板服务已初始化，用户目录: " + templateService.GetUsersDir())
+	templateService = service.NewTemplateService(log, userService, templateStore)
+	log.Info("[CodingAgentGateway] 模板服务已初始化，根目录: " + templateService.GetRootDir())
 
-	// 创建预览服务（与 API 服务同域）
+	// 创建预览服务
 	previewService = service.NewPreviewService(log)
 	log.Info("[CodingAgentGateway] 预览服务已初始化")
 
@@ -141,6 +126,4 @@ func registerServices() {
 	} else {
 		log.Warn("[CodingAgentGateway] 应用服务未初始化（数据库不可用）")
 	}
-
-	_ = fmt.Sprintf("baseDir: %s", baseDir)
 }
