@@ -115,18 +115,13 @@ export const useUserStore = defineStore('user', () => {
     /**
      * 租户登录
      */
-    const tenantLogin = async (tenantId : string) => {
+    const tenantLogin = async (data: TenantLoginRequest) => {
         try {
             isLoading.value = true;
-            const response = await usersApi.tenantLogin(tenantId);
+            const response = await usersApi.tenantLogin(data);
 
             if (response.success && response.data) {
-                user.value = response.data.user;
-                accessToken.value = response.data.accessToken;
-                saveToStorage(response.data.refreshToken);
-                // 同步到全局配置，使请求拦截器立即生效
-                setAccessToken(response.data.accessToken);
-                setRefreshToken(response.data.refreshToken);
+                user.value = response.data;
                 return response.data;
             }
             console.error('Tenant login failed:', response);
