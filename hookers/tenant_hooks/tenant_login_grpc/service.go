@@ -50,7 +50,7 @@ func (s *TenantHookServiceImpl) Authenticate(ctx context.Context, req *hookproto
 
 	// 调用租户平台 API 验证 token
 	logger.Debug("[Authenticate] 调用租户平台验证 token")
-	userInfo, err := s.authenticateWithTenantPlatform(req.Token)
+	userInfo, err := s.authenticateWithTenantPlatform(req.Token, req.User.TenantId)
 	if err != nil {
 		logger.Error("[Authenticate] 认证失败: %v", err)
 		return &hookproto.AuthenticateResponse{
@@ -85,7 +85,7 @@ func (s *TenantHookServiceImpl) Authenticate(ctx context.Context, req *hookproto
 }
 
 // authenticateWithTenantPlatform 调用租户平台 API 验证 token
-func (s *TenantHookServiceImpl) authenticateWithTenantPlatform(token string) (*tenantUserInfo, error) {
+func (s *TenantHookServiceImpl) authenticateWithTenantPlatform(token string, tenantId string) (*tenantUserInfo, error) {
 	// 构建请求 URL
 	reqUrl := fmt.Sprintf("%s/user/info", s.config.BaseUrl)
 	logger.Debug("[authenticateWithTenantPlatform] 请求 URL: %s", reqUrl)
@@ -97,6 +97,7 @@ func (s *TenantHookServiceImpl) authenticateWithTenantPlatform(token string) (*t
 
 	// 添加 Server-Token 请求头
 	req.Header.Set("Server-Token", token)
+	req.Header.Set("Tenant-Id", tenantId)
 
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
