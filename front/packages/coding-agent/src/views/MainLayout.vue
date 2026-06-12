@@ -2,6 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useChatStore } from '@xyxandwxx/agent-chat'
+import AppHeader from '../components/AppHeader.vue'
 import ChatPanel from '../components/ChatPanel.vue'
 import WorkspacePanel from '../components/WorkspacePanel.vue'
 import { useWorkspaceStore } from '../stores/workspace'
