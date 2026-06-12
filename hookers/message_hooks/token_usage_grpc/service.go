@@ -135,10 +135,13 @@ func (s *HookServiceImpl) AfterSessionMessage(ctx context.Context, req *hookprot
 		return &hookproto.HookResponse{}, nil
 	}
 
-	// 删除缓存
-	sessionCache.Lock()
-	delete(sessionCache.data, req.SessionId)
-	sessionCache.Unlock()
+	// 确保函数结束时清理缓存
+	defer func() {
+		sessionCache.Lock()
+		delete(sessionCache.data, req.SessionId)
+		sessionCache.Unlock()
+		logger.Debug("[AfterSessionMessage] 已清理缓存: sessionId=%s", req.SessionId)
+	}()
 
 	// 计算消耗量
 	consumedTokens := req.TokensUsage - cached.BeforeTokens
