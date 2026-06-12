@@ -810,6 +810,15 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 		// 提交当前更改并推送
 		agentRouter.POST("/history", func(c *gin.Context) {
+			userId, err := getUserIdFromToken(c)
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "认证失败: " + err.Error(),
+				})
+				return
+			}
+
 			var req models.CreateCommitRequest
 			if err := c.ShouldBindJSON(&req); err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -827,6 +836,17 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 					"error":   err.Error(),
 				})
 				return
+			}
+
+			// 检查是否有远程仓库，如果没有则先初始化
+			remoteURL, _ := gitSvc.GetRemoteURL(workspacePath)
+			if remoteURL == "" {
+				logger.Info("[CodingAgentRoutes] 远程仓库未配置，开始初始化: sessionId=" + req.SessionId)
+				repoName := fmt.Sprintf("session-%s", req.SessionId)
+				if initErr := gitSvc.InitWorkspace(workspacePath, repoName); initErr != nil {
+					logger.Error("[CodingAgentRoutes] 初始化远程仓库失败: " + initErr.Error())
+					// 初始化失败不阻塞提交，继续本地提交
+				}
 			}
 
 			// 检查是否有未提交的更改
@@ -853,6 +873,8 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				})
 				return
 			}
+
+			_ = userId
 
 			c.JSON(http.StatusCreated, gin.H{
 				"success": true,
@@ -889,9 +911,11 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 			history, err := gitSvc.GetHistory(workspacePath, limit)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "获取提交历史失败: " + err.Error(),
+				// git log 失败可能是没有提交记录，返回空数组
+				logger.Warn(fmt.Sprintf("[CodingAgentRoutes] 获取提交历史失败（可能是空仓库）: %v", err))
+				c.JSON(http.StatusOK, gin.H{
+					"success": true,
+					"data":    []interface{}{},
 				})
 				return
 			}

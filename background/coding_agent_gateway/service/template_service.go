@@ -584,14 +584,42 @@ func (t *TemplateService) installDependencies(workspacePath, packageManager stri
 	return nil
 }
 
-// initGitRepo 初始化 git 仓库
+// initGitRepo 初始化 git 仓库并创建初始提交
 func (t *TemplateService) initGitRepo(workspacePath string) error {
+	// git init
 	cmd := exec.Command("git", "init")
 	cmd.Dir = workspacePath
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("git init 失败: %s", string(output))
 	}
+
+	// 配置 git 用户信息（如果已配置）
+	cfg := config.Get()
+	if cfg.GitUserName != "" {
+		exec.Command("git", "config", "user.name", cfg.GitUserName).Run()
+	}
+	if cfg.GitEmail != "" {
+		exec.Command("git", "config", "user.email", cfg.GitEmail).Run()
+	}
+
+	// git add -A
+	cmd = exec.Command("git", "add", "-A")
+	cmd.Dir = workspacePath
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.logger.Warn(fmt.Sprintf("[TemplateService] git add 失败: %s", string(output)))
+		return nil // 非关键错误，继续
+	}
+
+	// git commit -m "初始版本"
+	cmd = exec.Command("git", "commit", "-m", "初始版本")
+	cmd.Dir = workspacePath
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.logger.Warn(fmt.Sprintf("[TemplateService] git commit 失败（可能是空仓库）: %s", string(output)))
+		return nil // 非关键错误，继续
+	}
+
+	t.logger.Info("[TemplateService] Git 仓库初始化完成并创建初始提交")
 	return nil
 }
 
