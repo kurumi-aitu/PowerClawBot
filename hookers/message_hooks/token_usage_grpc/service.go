@@ -23,7 +23,8 @@ import (
 
 // HookServiceImpl gRPC 钩子服务实现
 type HookServiceImpl struct {
-	config *Config
+	config     *Config
+	httpClient *http.Client
 }
 
 // sessionCache 会话级缓存，用于 before/after 之间的数据传递
@@ -40,9 +41,45 @@ type cachedSession struct {
 	RecordedAt time.Time
 }
 
+// 缓存过期时间
+const sessionCacheTTL = 30 * time.Minute
+
+// 缓存清理间隔
+const cacheCleanupInterval = 5 * time.Minute
+
+func init() {
+	// 启动定期清理过期缓存的 goroutine
+	go func() {
+		ticker := time.NewTicker(cacheCleanupInterval)
+		defer ticker.Stop()
+		for range ticker.C {
+			cleanupExpiredSessions()
+		}
+	}()
+}
+
+// cleanupExpiredSessions 清理过期的会话缓存
+func cleanupExpiredSessions() {
+	sessionCache.Lock()
+	defer sessionCache.Unlock()
+
+	now := time.Now()
+	for id, session := range sessionCache.data {
+		if now.Sub(session.RecordedAt) > sessionCacheTTL {
+			delete(sessionCache.data, id)
+			logger.Debug("[cleanupExpiredSessions] 清理过期缓存: sessionId=%s", id)
+		}
+	}
+}
+
 // NewHookServiceImpl 创建服务实例
 func NewHookServiceImpl(cfg *Config) *HookServiceImpl {
-	return &HookServiceImpl{config: cfg}
+	return &HookServiceImpl{
+		config: cfg,
+		httpClient: &http.Client{
+			Timeout: 10 * time.Second,
+		},
+	}
 }
 
 // BeforeSessionMessage SessionMessage 运行前钩子
@@ -62,7 +99,7 @@ func (s *HookServiceImpl) BeforeSessionMessage(ctx context.Context, req *hookpro
 
 	// 检查租户余额
 	logger.Debug("[BeforeSessionMessage] 查询租户余额: tenantId=%s", s.config.TenantId)
-	balance, err := getBalance(s.config.BaseUrl, s.config.PlatformId, s.config.TenantId, s.config.SecretKey)
+	balance, err := getBalance(s.httpClient, s.config.BaseUrl, s.config.PlatformId, s.config.TenantId, s.config.SecretKey)
 	if err != nil {
 		logger.Error("[BeforeSessionMessage] 查询余额失败: %v", err)
 		return &hookproto.HookResponse{
@@ -115,7 +152,7 @@ func (s *HookServiceImpl) AfterSessionMessage(ctx context.Context, req *hookprot
 
 	// 提交消耗（consumedTokens 作为金额）
 	logger.Debug("[AfterSessionMessage] 提交用量消耗: tenantId=%s, amount=%.0f", s.config.TenantId, float64(consumedTokens))
-	err := consumeUsage(s.config.BaseUrl, s.config.PlatformId, s.config.TenantId, s.config.SecretKey, float64(consumedTokens), "api_call", req.SessionId, req.Title)
+	err := consumeUsage(s.httpClient, s.config.BaseUrl, s.config.PlatformId, s.config.TenantId, s.config.SecretKey, float64(consumedTokens), "api_call", req.SessionId, req.Title)
 	if err != nil {
 		logger.Error("[AfterSessionMessage] 提交用量消耗失败: %v", err)
 		return &hookproto.HookResponse{
@@ -208,7 +245,7 @@ func processApiResponse(body []byte, secretKey string) (map[string]interface{}, 
 }
 
 // getBalance 查询租户余额
-func getBalance(baseUrl, platformId, tenantId, secretKey string) (float64, error) {
+func getBalance(client *http.Client, baseUrl, platformId, tenantId, secretKey string) (float64, error) {
 	timestamp := fmt.Sprint(time.Now().UnixMilli())
 
 	// 使用 RSA 私钥对 timestamp 签名
@@ -231,7 +268,6 @@ func getBalance(baseUrl, platformId, tenantId, secretKey string) (float64, error
 	req.Header.Set("Platform-Id", platformId)
 	req.Header.Set("Tenant-Id", tenantId)
 
-	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
 		return 0, fmt.Errorf("请求失败: %w", err)
@@ -265,7 +301,7 @@ func getBalance(baseUrl, platformId, tenantId, secretKey string) (float64, error
 }
 
 // consumeUsage 提交用量消耗到租户平台
-func consumeUsage(baseUrl, platformId, tenantId, secretKey string, amount float64, bizType, sessionId, sessionTitle string) error {
+func consumeUsage(client *http.Client, baseUrl, platformId, tenantId, secretKey string, amount float64, bizType, sessionId, sessionTitle string) error {
 	timestamp := fmt.Sprint(time.Now().UnixMilli())
 
 	// 使用 RSA 私钥对 timestamp 签名
@@ -305,7 +341,6 @@ func consumeUsage(baseUrl, platformId, tenantId, secretKey string, amount float6
 	req.Header.Set("Platform-Id", platformId)
 	req.Header.Set("Tenant-Id", tenantId)
 
-	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("请求失败: %w", err)

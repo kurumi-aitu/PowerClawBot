@@ -124,8 +124,10 @@ func (h *BaseGrpcHooker) Start() error {
 		if err := h.startProcess(); err != nil {
 			return err
 		}
-		// 等待子模块启动
-		time.Sleep(2 * time.Second)
+		// 等待子模块就绪（健康检查重试机制）
+		if err := h.waitForReady(10 * time.Second); err != nil {
+			return fmt.Errorf("等待子模块就绪失败: %w", err)
+		}
 	}
 
 	// 2. 连接到子模块 gRPC 服务器
@@ -134,6 +136,33 @@ func (h *BaseGrpcHooker) Start() error {
 	}
 
 	return nil
+}
+
+// waitForReady 等待子模块就绪（健康检查重试机制）
+// maxWait: 最大等待时间
+func (h *BaseGrpcHooker) waitForReady(maxWait time.Duration) error {
+	deadline := time.Now().Add(maxWait)
+	retryInterval := 500 * time.Millisecond
+
+	for time.Now().Before(deadline) {
+		// 尝试连接
+		if err := h.Connect(); err == nil {
+			return nil
+		}
+
+		// 检查子进程是否还在运行
+		h.Mu.RLock()
+		process := h.Process
+		h.Mu.RUnlock()
+
+		if process == nil {
+			return fmt.Errorf("子进程已退出")
+		}
+
+		time.Sleep(retryInterval)
+	}
+
+	return fmt.Errorf("等待超时（%v）", maxWait)
 }
 
 // startProcess 启动子进程
