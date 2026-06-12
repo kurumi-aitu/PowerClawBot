@@ -240,7 +240,9 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			// 调用钩子进行认证
-			authenticatedUser, err := tenantHookManager.Authenticate(token, interfaces.IUser{})
+			authenticatedUser, err := tenantHookManager.Authenticate(token, interfaces.IUser{
+				TenantId: req.TenantId,
+			})
 			if err != nil {
 				c.JSON(http.StatusUnauthorized, gin.H{
 					"success": false,
