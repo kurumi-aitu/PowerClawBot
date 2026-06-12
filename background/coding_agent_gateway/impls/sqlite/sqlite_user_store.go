@@ -23,12 +23,12 @@ func (s *SqliteUserStore) GetUserById(userId string) (*models.User, error) {
 	defer s.db.mu.RUnlock()
 
 	var user models.User
-	var lastActiveAt, createdAt int64
+	var lastActiveAt int64
 
 	err := s.db.GetDB().QueryRow(
-		"SELECT user_id, username, template_name, last_active_at, created_at FROM users WHERE user_id = ?",
+		"SELECT user_id, username, role, last_active_at FROM users WHERE user_id = ?",
 		userId,
-	).Scan(&user.UserId, &user.Username, &user.TemplateName, &lastActiveAt, &createdAt)
+	).Scan(&user.UserId, &user.Username, &user.Role, &lastActiveAt)
 
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -38,7 +38,6 @@ func (s *SqliteUserStore) GetUserById(userId string) (*models.User, error) {
 	}
 
 	user.LastActiveAt = time.Unix(lastActiveAt, 0)
-	user.CreatedAt = time.Unix(createdAt, 0)
 
 	return &user, nil
 }
@@ -48,13 +47,12 @@ func (s *SqliteUserStore) GetOrCreateUser(userId string) (*models.User, error) {
 	s.db.mu.Lock()
 	defer s.db.mu.Unlock()
 
-	now := time.Now()
-	nowUnix := now.Unix()
+	now := time.Now().Unix()
 
 	// 尝试插入，如果已存在则忽略
 	_, err := s.db.GetDB().Exec(
-		"INSERT OR IGNORE INTO users (user_id, last_active_at, created_at) VALUES (?, ?, ?)",
-		userId, nowUnix, nowUnix,
+		"INSERT OR IGNORE INTO users (user_id, last_active_at) VALUES (?, ?)",
+		userId, now,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("创建用户失败: %w", err)
@@ -62,17 +60,16 @@ func (s *SqliteUserStore) GetOrCreateUser(userId string) (*models.User, error) {
 
 	// 查询用户
 	var user models.User
-	var lastActiveAt, createdAt int64
+	var lastActiveAt int64
 	err = s.db.GetDB().QueryRow(
-		"SELECT user_id, username, template_name, last_active_at, created_at FROM users WHERE user_id = ?",
+		"SELECT user_id, username, role, last_active_at FROM users WHERE user_id = ?",
 		userId,
-	).Scan(&user.UserId, &user.Username, &user.TemplateName, &lastActiveAt, &createdAt)
+	).Scan(&user.UserId, &user.Username, &user.Role, &lastActiveAt)
 	if err != nil {
 		return nil, fmt.Errorf("查询用户失败: %w", err)
 	}
 
 	user.LastActiveAt = time.Unix(lastActiveAt, 0)
-	user.CreatedAt = time.Unix(createdAt, 0)
 
 	return &user, nil
 }
@@ -92,28 +89,32 @@ func (s *SqliteUserStore) UpdateUserActive(userId string) error {
 	return nil
 }
 
-// UpdateUserTemplate 更新用户的模板名称
-func (s *SqliteUserStore) UpdateUserTemplate(userId, templateName string) error {
+// UpdateUserName 更新用户名
+func (s *SqliteUserStore) UpdateUserName(userId, username string) error {
 	s.db.mu.Lock()
 	defer s.db.mu.Unlock()
 
-	// 确保用户存在
-	now := time.Now().Unix()
 	_, err := s.db.GetDB().Exec(
-		"INSERT OR IGNORE INTO users (user_id, template_name, last_active_at, created_at) VALUES (?, ?, ?, ?)",
-		userId, templateName, now, now,
+		"UPDATE users SET username = ? WHERE user_id = ?",
+		username, userId,
 	)
 	if err != nil {
-		return fmt.Errorf("创建用户失败: %w", err)
+		return fmt.Errorf("更新用户名失败: %w", err)
 	}
+	return nil
+}
 
-	// 更新模板名称
-	_, err = s.db.GetDB().Exec(
-		"UPDATE users SET template_name = ?, last_active_at = ? WHERE user_id = ?",
-		templateName, now, userId,
+// UpdateUserRole 更新用户角色
+func (s *SqliteUserStore) UpdateUserRole(userId, role string) error {
+	s.db.mu.Lock()
+	defer s.db.mu.Unlock()
+
+	_, err := s.db.GetDB().Exec(
+		"UPDATE users SET role = ? WHERE user_id = ?",
+		role, userId,
 	)
 	if err != nil {
-		return fmt.Errorf("更新用户模板失败: %w", err)
+		return fmt.Errorf("更新用户角色失败: %w", err)
 	}
 	return nil
 }

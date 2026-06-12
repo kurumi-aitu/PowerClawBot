@@ -69,12 +69,23 @@ func (s *UserService) GetUserInfoByToken(token string) (*models.User, error) {
 		return nil, fmt.Errorf("创建/获取本地用户失败: %w", err)
 	}
 
-	// 更新用户名
+	// 更新用户名和角色
+	needUpdate := false
 	if userInfo.Username != "" && dbUser.Username != userInfo.Username {
-		// 用户名变化时更新活跃时间
-		s.userStore.UpdateUserActive(userInfo.UserId)
+		dbUser.Username = userInfo.Username
+		needUpdate = true
 	}
-	dbUser.Username = userInfo.Username
+	if userInfo.Role != "" && dbUser.Role != userInfo.Role {
+		dbUser.Role = userInfo.Role
+		needUpdate = true
+	}
+	if needUpdate {
+		s.userStore.UpdateUserName(userInfo.UserId, userInfo.Username)
+		s.userStore.UpdateUserRole(userInfo.UserId, userInfo.Role)
+	}
+
+	// 更新活跃时间
+	s.userStore.UpdateUserActive(userInfo.UserId)
 
 	// 存入缓存
 	s.tokenCache.Store(token, &TokenCacheItem{
@@ -134,6 +145,7 @@ func (s *UserService) fetchUserFromGateway(token string) (*models.User, error) {
 	return &models.User{
 		UserId:   result.Data.Id,
 		Username: result.Data.Username,
+		Role:     result.Data.Role,
 	}, nil
 }
 
@@ -152,31 +164,12 @@ func (s *UserService) GetOrCreateUser(userId string) (*models.User, error) {
 	return s.userStore.GetOrCreateUser(userId)
 }
 
-// UpdateUserTemplate 更新用户的模板信息
-func (s *UserService) UpdateUserTemplate(userId, templateName string) error {
-	return s.userStore.UpdateUserTemplate(userId, templateName)
-}
-
 // UpdateUserActive 更新用户最后活跃时间
 func (s *UserService) UpdateUserActive(userId string) error {
 	return s.userStore.UpdateUserActive(userId)
 }
 
-// HasTemplate 检查用户是否有模板
-func (s *UserService) HasTemplate(userId string) (bool, error) {
-	user, err := s.userStore.GetUserById(userId)
-	if err != nil {
-		return false, err
-	}
-	if user == nil {
-		return false, nil
-	}
-	return user.TemplateName != "", nil
-}
-
 // UpdateSessionPackageManager 更新会话的包管理器
-// 注意：此方法已简化，session 信息不再存储在用户数据中
 func (s *UserService) UpdateSessionPackageManager(userId, sessionId, packageManager string) error {
-	// 仅更新用户活跃时间
 	return s.userStore.UpdateUserActive(userId)
 }

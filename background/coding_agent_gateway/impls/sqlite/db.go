@@ -76,10 +76,22 @@ func (s *SqliteDB) createTables() error {
 		`CREATE TABLE IF NOT EXISTS users (
 			user_id       TEXT PRIMARY KEY,
 			username      TEXT NOT NULL DEFAULT '',
-			template_name TEXT NOT NULL DEFAULT '',
-			last_active_at INTEGER NOT NULL DEFAULT 0,
-			created_at    INTEGER NOT NULL DEFAULT 0
+			role          TEXT NOT NULL DEFAULT 'user',
+			last_active_at INTEGER NOT NULL DEFAULT 0
 		)`,
+		`CREATE TABLE IF NOT EXISTS templates (
+			template_id   TEXT PRIMARY KEY,
+			user_id       TEXT NOT NULL,
+			name          TEXT NOT NULL DEFAULT '',
+			description   TEXT NOT NULL DEFAULT '',
+			file_name     TEXT NOT NULL DEFAULT '',
+			file_path     TEXT NOT NULL DEFAULT '',
+			file_size     INTEGER NOT NULL DEFAULT 0,
+			created_at    INTEGER NOT NULL DEFAULT 0,
+			updated_at    INTEGER NOT NULL DEFAULT 0,
+			FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_templates_user_id ON templates(user_id)`,
 		`CREATE TABLE IF NOT EXISTS projects (
 			project_id   TEXT PRIMARY KEY,
 			user_id      TEXT NOT NULL,
@@ -126,6 +138,7 @@ func (s *SqliteDB) createTables() error {
 // migrateTables 执行数据库表迁移
 // 检查并添加缺失的列
 func (s *SqliteDB) migrateTables() error {
+	// 应用表迁移
 	// 检查 applications 表是否有 workspace_dir 列
 	hasColumn, err := s.hasColumn("applications", "workspace_dir")
 	if err != nil {

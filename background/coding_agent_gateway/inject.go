@@ -97,11 +97,13 @@ func registerServices() {
 
 	// 创建存储层实现
 	var userStore *gwimpls.SqliteUserStore
+	var templateStore *gwimpls.SqliteTemplateStore
 	var projectStore *gwimpls.SqliteProjectStore
 	var appStore *gwimpls.SqliteApplicationStore
 
 	if sqliteDB != nil {
 		userStore = gwimpls.NewSqliteUserStore(sqliteDB)
+		templateStore = gwimpls.NewSqliteTemplateStore(sqliteDB)
 		projectStore = gwimpls.NewSqliteProjectStore(sqliteDB)
 		appStore = gwimpls.NewSqliteApplicationStore(sqliteDB)
 	}
@@ -117,7 +119,7 @@ func registerServices() {
 	log.Info("[CodingAgentGateway] 用户服务已初始化")
 
 	// 创建模板服务
-	templateService = service.NewTemplateService(log, baseDir, userService)
+	templateService = service.NewTemplateService(log, baseDir, userService, templateStore)
 	log.Info("[CodingAgentGateway] 模板服务已初始化，用户目录: " + templateService.GetUsersDir())
 
 	// 创建预览服务（与 API 服务同域）

@@ -10,12 +10,10 @@ type User struct {
 	UserId string `json:"userId"`
 	// 用户名
 	Username string `json:"username"`
-	// 模板名称
-	TemplateName string `json:"templateName"`
+	// 角色（admin/user）
+	Role string `json:"role"`
 	// 最后活跃时间
 	LastActiveAt time.Time `json:"lastActiveAt"`
-	// 创建时间
-	CreatedAt time.Time `json:"createdAt"`
 }
 
 // Project 项目信息
@@ -178,12 +176,38 @@ type DeleteRepoRequest struct {
 
 // ==================== 模板管理相关 ====================
 
-// TemplateInfo 模板信息
+// Template 模板信息（数据库存储）
+type Template struct {
+	// 模板 ID
+	TemplateId string `json:"templateId"`
+	// 用户 ID
+	UserId string `json:"userId"`
+	// 模板名称
+	Name string `json:"name"`
+	// 模板描述
+	Description string `json:"description"`
+	// 文件名
+	FileName string `json:"fileName"`
+	// 文件路径（服务器本地路径，不返回给前端）
+	FilePath string `json:"-"`
+	// 文件大小（字节）
+	FileSize int64 `json:"fileSize"`
+	// 创建时间
+	CreatedAt time.Time `json:"createdAt"`
+	// 更新时间
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// TemplateInfo 模板信息（API 返回）
 type TemplateInfo struct {
+	// 模板 ID
+	TemplateId string `json:"templateId"`
+	// 模板名称
+	Name string `json:"name"`
+	// 模板描述
+	Description string `json:"description"`
 	// 模板文件名
 	FileName string `json:"fileName"`
-	// 备注
-	Remark string `json:"remark,omitempty"`
 	// 文件大小（字节）
 	Size int64 `json:"size"`
 	// 上传时间

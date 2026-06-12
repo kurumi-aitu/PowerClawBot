@@ -104,6 +104,30 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 
+			// 登录成功后，获取用户信息并保存到本地数据库
+			if resp.StatusCode == http.StatusOK {
+				// 解析登录响应获取 token
+				var loginResult struct {
+					Success bool `json:"success"`
+					Data    struct {
+						AccessToken string `json:"accessToken"`
+						User        struct {
+							Id       string `json:"id"`
+							Username string `json:"username"`
+							Role     string `json:"role"`
+						} `json:"user"`
+					} `json:"data"`
+				}
+				if err := json.Unmarshal(respBody, &loginResult); err == nil && loginResult.Success {
+					// 保存用户信息到本地数据库
+					go func() {
+						if _, err := userSvc.GetUserInfoByToken(loginResult.Data.AccessToken); err != nil {
+							logger.Error(fmt.Sprintf("[Auth] 同步用户信息失败: %v", err))
+						}
+					}()
+				}
+			}
+
 			// 返回 gateway 的响应
 			c.Data(resp.StatusCode, "application/json", respBody)
 		})
