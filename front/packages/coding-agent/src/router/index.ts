@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { useUserStore } from '@xyxandwxx/agent-chat'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -45,9 +44,10 @@ const router = createRouter({
 })
 
 // 导航守卫：未登录重定向到 /login
+// 使用 localStorage 检查登录状态，与 App.vue 保持一致
 router.beforeEach((to, _from, next) => {
-  const userStore = useUserStore()
-  if (to.meta.requiresAuth && !userStore.isLoggedIn) {
+  const isLoggedIn = !!localStorage.getItem('power_claw_access_token')
+  if (to.meta.requiresAuth && !isLoggedIn) {
     next('/login')
   } else {
     next()

@@ -2,7 +2,8 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { WarningFilled } from '@element-plus/icons-vue'
-import { TimelineChatLayout, useChatStore, useUserStore } from '@xyxandwxx/agent-chat'
+import { TimelineChatLayout, useChatStore } from '@xyxandwxx/agent-chat'
+import { logout } from '../api/codingAgent'
 import '@xyxandwxx/agent-chat/style.css'
 
 const props = defineProps<{
@@ -10,31 +11,38 @@ const props = defineProps<{
 }>()
 
 const chatStore = useChatStore()
-const userStore = useUserStore()
 const chatLayoutRef = ref<InstanceType<typeof TimelineChatLayout> | null>(null)
 
 // 是否禁用聊天
 const isDisabled = computed(() => props.disabled ?? false)
+
+// 从 localStorage 获取 token
+const getToken = () => localStorage.getItem('power_claw_access_token') || undefined
 
 // 注册 token 失效回调：WebSocket 认证失败或 HTTP 401/403 时自动登出，回到登录页
 onMounted(() => {
   chatStore.setOnTokenExpired((code, message) => {
     console.warn('[CodingAgent] Token 失效:', code, message)
     ElMessage.error('登录已过期，请重新登录')
-    userStore.logout()
+    logout()
+    // 路由跳转由 App.vue 的登录状态判断自动处理
   })
 
-  // 初始化用户状态
-  userStore.initFromStorage()
+  // 检查是否有 token，如果有则连接 WebSocket
+  const token = getToken()
+  if (token && !chatStore.isConnected) {
+    console.log('[ChatPanel] 检测到 token，开始连接 WebSocket')
+    chatStore.connect(token)
+  }
 })
 
-// 监听登录状态，登录后立即连接 WebSocket（不依赖 TimelineChatLayout）
-watch(() => userStore.isLoggedIn, (loggedIn) => {
-  if (loggedIn && !chatStore.isConnected) {
+// 监听 token 变化，登录后立即连接 WebSocket
+watch(() => localStorage.getItem('power_claw_access_token'), (token) => {
+  if (token && !chatStore.isConnected) {
     console.log('[ChatPanel] 用户已登录，开始连接 WebSocket')
-    chatStore.connect(userStore.accessToken || undefined)
+    chatStore.connect(token)
   }
-}, { immediate: true })
+})
 
 // 新建会话
 const handleNewSession = async () => {

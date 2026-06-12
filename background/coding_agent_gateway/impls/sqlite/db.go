@@ -115,7 +115,55 @@ func (s *SqliteDB) createTables() error {
 		}
 	}
 
+	// 执行数据库迁移
+	if err := s.migrateTables(); err != nil {
+		return fmt.Errorf("数据库迁移失败: %w", err)
+	}
+
 	return nil
+}
+
+// migrateTables 执行数据库表迁移
+// 检查并添加缺失的列
+func (s *SqliteDB) migrateTables() error {
+	// 检查 applications 表是否有 workspace_dir 列
+	hasColumn, err := s.hasColumn("applications", "workspace_dir")
+	if err != nil {
+		return fmt.Errorf("检查 workspace_dir 列失败: %w", err)
+	}
+	if !hasColumn {
+		if _, err := s.db.Exec("ALTER TABLE applications ADD COLUMN workspace_dir TEXT NOT NULL DEFAULT ''"); err != nil {
+			return fmt.Errorf("添加 workspace_dir 列失败: %w", err)
+		}
+	}
+
+	return nil
+}
+
+// hasColumn 检查表是否有指定列
+func (s *SqliteDB) hasColumn(tableName, columnName string) (bool, error) {
+	rows, err := s.db.Query(fmt.Sprintf("PRAGMA table_info(%s)", tableName))
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var cid int
+		var name string
+		var typ string
+		var notnull int
+		var dfltValue interface{}
+		var pk int
+		if err := rows.Scan(&cid, &name, &typ, &notnull, &dfltValue, &pk); err != nil {
+			return false, err
+		}
+		if name == columnName {
+			return true, nil
+		}
+	}
+
+	return false, nil
 }
 
 // GetDB 获取数据库连接

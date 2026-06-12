@@ -30,7 +30,7 @@ const goDashboard = () => router.push('/dashboard')
 const goTemplates = () => router.push('/templates')
 const handleLogout = () => {
   logout()
-  window.location.reload()
+  router.push('/login')
 }
 </script>
 

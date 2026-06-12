@@ -43,7 +43,7 @@ const handleMenuSelect = (index: string) => {
 // 退出登录
 const handleLogout = () => {
   logout()
-  window.location.reload()
+  router.push('/login')
 }
 </script>
 

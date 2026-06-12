@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { setAccessToken, setRefreshToken, clearAccessToken, clearRefreshToken } from '@xyxandwxx/agent-chat'
 
 // 登录请求类型
 export interface LoginRequest {
@@ -120,6 +121,13 @@ export async function login(data: LoginRequest): Promise<LoginResponse> {
     // 保存 token 到 localStorage
     localStorage.setItem('power_claw_access_token', res.data.accessToken)
     localStorage.setItem('power_claw_refresh_token', res.data.refreshToken)
+    // 同步 token 到 agent-chat 配置
+    setAccessToken(res.data.accessToken)
+    setRefreshToken(res.data.refreshToken)
+    // 保存用户信息
+    if (res.data.user) {
+      localStorage.setItem('power_claw_user_info', JSON.stringify(res.data.user))
+    }
     return res.data
   }
   throw new Error(res.error || '登录失败')
@@ -131,6 +139,10 @@ export async function login(data: LoginRequest): Promise<LoginResponse> {
 export function logout(): void {
   localStorage.removeItem('power_claw_access_token')
   localStorage.removeItem('power_claw_refresh_token')
+  localStorage.removeItem('power_claw_user_info')
+  // 清除 agent-chat 配置中的 token
+  clearAccessToken()
+  clearRefreshToken()
 }
 
 /**

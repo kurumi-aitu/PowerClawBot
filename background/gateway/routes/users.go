@@ -186,8 +186,8 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				logger.Info("[UserRoute] 用户 " + req.Username + " 登录成功")
 			}
 
-			logger.Info("[UserRoute] AccessToken " + tokens.AccessToken)
-			logger.Info("[UserRoute] RefreshToken " + tokens.RefreshToken)
+			// logger.Info("[UserRoute] AccessToken " + tokens.AccessToken)
+			// logger.Info("[UserRoute] RefreshToken " + tokens.RefreshToken)
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
 				"message": "用户登录成功",

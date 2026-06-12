@@ -67,8 +67,17 @@ const displayUrl = computed(() => {
   }
 })
 
-// 用户是否绑定了智能体
-const hasAgent = computed(() => !!userStore.user?.agent)
+// 用户是否绑定了智能体（从 localStorage 获取）
+const hasAgent = computed(() => {
+  try {
+    const userInfo = localStorage.getItem('power_claw_user_info')
+    if (userInfo) {
+      const parsed = JSON.parse(userInfo)
+      return !!parsed.agent
+    }
+  } catch {}
+  return false
+})
 
 // 从 store 获取工作空间初始化状态
 const isWorkspaceInited = computed(() => workspaceStore.isWorkspaceInited)
@@ -147,7 +156,7 @@ const isReady = computed(() =>
 
 // 未绑定智能体时显示提示
 watch(hasAgent, (bound) => {
-  if (!bound && userStore.isLoggedIn) {
+  if (!bound && !!localStorage.getItem('power_claw_access_token')) {
     ElMessage.error('当前用户未绑定智能体，请联系管理员配置')
   }
 }, { immediate: true })
@@ -272,7 +281,7 @@ const handleUserCommand = (command: string) => {
   if (command === 'logout') {
     logout()
     chatStore.disconnect()
-    window.location.reload()
+    // 路由跳转由 App.vue 的登录状态判断自动处理
   }
 }
 
@@ -381,14 +390,13 @@ watch(isReady, (ready) => {
         <!-- 用户头像下拉 -->
         <el-dropdown trigger="hover" @command="handleUserCommand">
           <div class="workspace__avatar">
-            {{ userStore.user?.username?.slice(0, 2)?.toUpperCase() || 'U' }}
+            {{ username.slice(0, 2).toUpperCase() }}
           </div>
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item disabled>
                 <span class="workspace__user-info">
-                  {{ userStore.user?.username }}
-                  <el-tag size="small" type="info">{{ userStore.user?.role }}</el-tag>
+                  {{ username }}
                 </span>
               </el-dropdown-item>
               <el-dropdown-item divided command="logout">
