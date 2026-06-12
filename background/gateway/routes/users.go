@@ -208,7 +208,9 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		// 租户登录
 		userRouter.POST("/tenant-login", func(c *gin.Context) {
 			var req struct {
-				TenantId string `json:"tenantId" binding:"required"`
+				TenantId  string `json:"tenantId" binding:"required"`
+				Agent     string `json:"agent"`
+				AgentType string `json:"agentType"`
 			}
 
 			if err := c.ShouldBindJSON(&req); err != nil {
@@ -217,6 +219,48 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 					"error":   "参数无效: " + err.Error(),
 				})
 				return
+			}
+
+			// 验证 agentType
+			if req.AgentType != "" && req.AgentType != "agent" && req.AgentType != "group" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "agentType 必须是 agent 或 group",
+				})
+				return
+			}
+
+			// 当 agent 和 agentType 都不为空时，验证智能体/组是否存在
+			if req.Agent != "" && req.AgentType != "" {
+				agentManager := serverids.GetAgentManager()
+				if agentManager == nil {
+					c.JSON(http.StatusInternalServerError, gin.H{
+						"success": false,
+						"error":   "智能体管理器未初始化",
+					})
+					return
+				}
+
+				switch req.AgentType {
+				case "agent":
+					agent := agentManager.GetAgent(req.Agent)
+					if agent == nil {
+						c.JSON(http.StatusBadRequest, gin.H{
+							"success": false,
+							"error":   "指定的智能体不存在: " + req.Agent,
+						})
+						return
+					}
+				case "group":
+					group := agentManager.GetGroup(req.Agent)
+					if group == nil {
+						c.JSON(http.StatusBadRequest, gin.H{
+							"success": false,
+							"error":   "指定的智能体组不存在: " + req.Agent,
+						})
+						return
+					}
+				}
 			}
 
 			// 从请求头获取 token
@@ -291,6 +335,13 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 				// 更新 TenantId
 				user.TenantId = req.TenantId
+
+				// 当 agent 和 agentType 都不为空时，更新用户绑定的智能体
+				if req.Agent != "" && req.AgentType != "" {
+					user.Agent = req.Agent
+					user.AgentType = req.AgentType
+				}
+
 				_, err := userManager.UpdateUser(*user)
 				if err != nil {
 					c.JSON(http.StatusInternalServerError, gin.H{
@@ -302,6 +353,9 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 				if logger != nil {
 					logger.Info("[UserRoute] 更新租户 TenantId: " + tenantName + " -> " + req.TenantId)
+					if req.Agent != "" && req.AgentType != "" {
+						logger.Info("[UserRoute] 更新租户 Agent 绑定: " + tenantName + " -> " + req.Agent + " (" + req.AgentType + ")")
+					}
 				}
 			} else {
 				// 创建新租户，使用默认密码
@@ -326,6 +380,8 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 					Role:         "tenant",
 					IsEnabled:    true,
 					TenantId:     req.TenantId,
+					Agent:        req.Agent,
+					AgentType:    req.AgentType,
 				})
 
 				if err != nil {
