@@ -48,6 +48,14 @@ func (s *TenantHookServiceImpl) Authenticate(ctx context.Context, req *hookproto
 		}, nil
 	}
 
+	if req.User == nil || req.User.TenantId == "" {
+		logger.Warn("[Authenticate] TenantId 为空")
+		return &hookproto.AuthenticateResponse{
+			Success: false,
+			Error:   "TenantId 不能为空",
+		}, nil
+	}
+
 	// 调用租户平台 API 验证 token
 	logger.Debug("[Authenticate] 调用租户平台验证 token")
 	userInfo, err := s.authenticateWithTenantPlatform(req.Token, req.User.TenantId)
