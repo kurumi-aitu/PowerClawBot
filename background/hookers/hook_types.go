@@ -3,6 +3,8 @@ package hookers
 import (
 	"power-claw-bot/common/messages"
 	hookproto "power-claw-bot/hookers/proto"
+
+	"google.golang.org/grpc"
 )
 
 // HookTriggerType 钩子触发点类型
@@ -162,3 +164,10 @@ type UserSessionContext struct {
 // HookToolCallContext 钩子工具调用上下文
 // 类型别名，统一使用 proto 包中的定义
 type HookToolCallContext = hookproto.HookToolCallContext
+
+// IGrpcHooker gRPC 钩子接口
+// 用于在注册时识别 gRPC 类型的钩子并设置连接
+type IGrpcHooker interface {
+	// SetConn 设置 gRPC 连接
+	SetConn(conn *grpc.ClientConn)
+}

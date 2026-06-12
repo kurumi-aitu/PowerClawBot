@@ -162,10 +162,23 @@ func (s *HookServerManager) Register(stream hookproto.HookRegistry_RegisterServe
 	}
 
 	// 判断类型是否是 GRPC 的实现类，如果是则转换类型调用对应的 SetConn 方法设置连接对象
-	// 注意：这里需要从 stream 中获取连接信息
-	// 由于 gRPC stream 不直接暴露连接，我们需要使用其他方式
-	// 这里假设客户端会主动建立连接
-	_ = hooker
+	if HookType(hookType) == HookTypeGrpc {
+		if grpcHooker, ok := hooker.(IGrpcHooker); ok {
+			// TODO: 需要从注册信息中获取客户端地址，建立到客户端的 gRPC 连接
+			// conn, err := grpc.NewClient(endpoint, grpc.WithTransportCredentials(insecure.NewCredentials()))
+			// if err != nil {
+			//     return stream.Send(&hookproto.RegisterResponse{
+			//         Success: false,
+			//         Error:   fmt.Sprintf("连接客户端失败: %v", err),
+			//     })
+			// }
+			// grpcHooker.SetConn(conn)
+			_ = grpcHooker
+			if s.logger != nil {
+				s.logger.Info(fmt.Sprintf("[HookServerManager] 钩子 %s 是 gRPC 类型，需要建立到客户端的连接", clientId))
+			}
+		}
+	}
 
 	// 记录已连接客户端
 	s.mu.Lock()
