@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"power-claw-bot/common/interfaces"
 	hookproto "power-claw-bot/hookers/proto"
 
 	"google.golang.org/grpc"
@@ -29,10 +30,11 @@ type BaseGrpcHooker struct {
 	Conn    *grpc.ClientConn               `json:"-"`
 	Client  hookproto.HookExecutorClient   `json:"-"`
 	Mu      sync.RWMutex                   `json:"-"`
+	Logger  interfaces.ILogger             `json:"-"`
 }
 
 // NewBaseGrpcHooker 创建基类实例
-func NewBaseGrpcHooker(reg *HookRegistration) BaseGrpcHooker {
+func NewBaseGrpcHooker(reg *HookRegistration, logger interfaces.ILogger) BaseGrpcHooker {
 	hookPoints := make([]string, len(reg.HookPoints))
 	for i, point := range reg.HookPoints {
 		hookPoints[i] = string(point)
@@ -46,6 +48,7 @@ func NewBaseGrpcHooker(reg *HookRegistration) BaseGrpcHooker {
 		HookPoints: hookPoints,
 		Command:    reg.Command,
 		ListenPort: reg.ListenPort,
+		Logger:     logger,
 	}
 }
 
@@ -95,12 +98,20 @@ func (h *BaseGrpcHooker) Connect() error {
 		grpc.WithDefaultCallOptions(grpc.ForceCodec(hookproto.JSONCodec{})),
 	)
 	if err != nil {
+		if h.Logger != nil {
+			h.Logger.Error(fmt.Sprintf("[BaseGrpcHooker] 连接到 %s 失败: %s", addr, h.Name), err)
+		}
 		return fmt.Errorf("连接到 %s 失败: %w", addr, err)
 	}
 
 	h.Conn = conn
 	h.Client = hookproto.NewHookExecutorClient(conn)
 	h.Ready = true
+
+	if h.Logger != nil {
+		h.Logger.Info(fmt.Sprintf("[BaseGrpcHooker] 已连接到 %s (%s)", addr, h.Name))
+	}
+
 	return nil
 }
 
@@ -114,11 +125,19 @@ func (h *BaseGrpcHooker) Disconnect() {
 		h.Conn = nil
 		h.Client = nil
 		h.Ready = false
+
+		if h.Logger != nil {
+			h.Logger.Info(fmt.Sprintf("[BaseGrpcHooker] 已断开连接: %s", h.Name))
+		}
 	}
 }
 
 // Start 启动钩子（启动子进程 + 连接到子模块）
 func (h *BaseGrpcHooker) Start() error {
+	if h.Logger != nil {
+		h.Logger.Info(fmt.Sprintf("[BaseGrpcHooker] 正在启动钩子: %s", h.Name))
+	}
+
 	// 1. 启动子进程（如果配置了 command）
 	if h.Command != "" {
 		if err := h.startProcess(); err != nil {
@@ -135,6 +154,10 @@ func (h *BaseGrpcHooker) Start() error {
 		return err
 	}
 
+	if h.Logger != nil {
+		h.Logger.Info(fmt.Sprintf("[BaseGrpcHooker] 钩子启动成功: %s", h.Name))
+	}
+
 	return nil
 }
 
@@ -144,9 +167,16 @@ func (h *BaseGrpcHooker) waitForReady(maxWait time.Duration) error {
 	deadline := time.Now().Add(maxWait)
 	retryInterval := 500 * time.Millisecond
 
+	if h.Logger != nil {
+		h.Logger.Info(fmt.Sprintf("[BaseGrpcHooker] 等待子模块就绪: %s (超时: %v)", h.Name, maxWait))
+	}
+
 	for time.Now().Before(deadline) {
 		// 尝试连接
 		if err := h.Connect(); err == nil {
+			if h.Logger != nil {
+				h.Logger.Info(fmt.Sprintf("[BaseGrpcHooker] 子模块已就绪: %s", h.Name))
+			}
 			return nil
 		}
 
@@ -185,6 +215,10 @@ func (h *BaseGrpcHooker) startProcess() error {
 	cmdName := parts[0]
 	cmdArgs := parts[1:]
 
+	if h.Logger != nil {
+		h.Logger.Info(fmt.Sprintf("[BaseGrpcHooker] 启动子进程: %s (命令: %s)", h.Name, command))
+	}
+
 	// 创建命令
 	cmd := exec.Command(cmdName, cmdArgs...)
 
@@ -197,10 +231,17 @@ func (h *BaseGrpcHooker) startProcess() error {
 
 	// 启动子进程
 	if err := cmd.Start(); err != nil {
+		if h.Logger != nil {
+			h.Logger.Error(fmt.Sprintf("[BaseGrpcHooker] 启动子进程失败: %s", h.Name), err)
+		}
 		return fmt.Errorf("启动子进程失败: %w", err)
 	}
 
 	h.Process = cmd.Process
+
+	if h.Logger != nil {
+		h.Logger.Info(fmt.Sprintf("[BaseGrpcHooker] 子进程已启动: %s (PID: %d)", h.Name, cmd.Process.Pid))
+	}
 
 	// 等待子进程结束（非阻塞）
 	go func() {

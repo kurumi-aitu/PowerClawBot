@@ -105,16 +105,25 @@ func initializeModules() error {
 		}
 	}
 
-	// 10. 设置租户钩子认证函数
-	logger.Info("[Gateway] 设置租户钩子认证函数...")
+	// 10. 初始化消息钩子管理器
+	logger.Info("[Gateway] Initializing MessageHookManager...")
+	hookManager := serverids.GetHookManager()
+	if hookManager != nil {
+		logger.Info("[Gateway] MessageHookManager 初始化完成")
+	} else {
+		logger.Info("[Gateway] MessageHookManager 未初始化，跳过")
+	}
+
+	// 11. 初始化租户钩子管理器并设置认证函数
+	logger.Info("[Gateway] Initializing TenantHookManager...")
 	tenantHookManager := serverids.GetTenantHookManager()
 	if tenantHookManager != nil {
 		utils.TenantAuthFunc = func(token string) (interfaces.IUser, error) {
 			return tenantHookManager.Authenticate(token, interfaces.IUser{})
 		}
-		logger.Info("[Gateway] 租户钩子认证函数已设置")
+		logger.Info("[Gateway] TenantHookManager 初始化完成，认证函数已设置")
 	} else {
-		logger.Info("[Gateway] 租户钩子管理器未初始化，跳过设置")
+		logger.Info("[Gateway] TenantHookManager 未初始化，跳过设置")
 	}
 
 	logger.Info("[Gateway] All resources loaded successfully")

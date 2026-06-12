@@ -16,9 +16,9 @@ type TenantGrpcHooker struct {
 }
 
 // NewTenantGrpcHooker 创建租户 gRPC 钩子实例
-func NewTenantGrpcHooker(reg *HookRegistration) *TenantGrpcHooker {
+func NewTenantGrpcHooker(reg *HookRegistration, logger interfaces.ILogger) *TenantGrpcHooker {
 	return &TenantGrpcHooker{
-		BaseGrpcHooker: NewBaseGrpcHooker(reg),
+		BaseGrpcHooker: NewBaseGrpcHooker(reg, logger),
 	}
 }
 

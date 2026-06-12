@@ -55,7 +55,7 @@ func (hm *MessageHookManager) Initialize() error {
 
 	// 通过 hook_factory 创建实例
 	for id, reg := range hm.hooks {
-		hooker, err := CreateMessageHooker(reg)
+		hooker, err := CreateMessageHooker(reg, hm.logger)
 		if err != nil {
 			if hm.logger != nil {
 				hm.logger.Error(fmt.Sprintf("[MessageHookManager] 创建钩子 %s 失败", id), err)

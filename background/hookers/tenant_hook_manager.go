@@ -48,7 +48,7 @@ func (m *TenantHookManager) Initialize() error {
 
 	// 通过 hook_factory 创建实例
 	for id, reg := range m.hooks {
-		hooker, err := CreateTenantHooker(reg)
+		hooker, err := CreateTenantHooker(reg, m.logger)
 		if err != nil {
 			if m.logger != nil {
 				m.logger.Error(fmt.Sprintf("[TenantHookManager] 创建钩子 %s 失败", id), err)

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"power-claw-bot/common/interfaces"
 	hookproto "power-claw-bot/hookers/proto"
 )
 
@@ -15,9 +16,9 @@ type MessageGrpcHooker struct {
 }
 
 // NewMessageGrpcHooker 创建消息 gRPC 钩子实例
-func NewMessageGrpcHooker(reg *HookRegistration) *MessageGrpcHooker {
+func NewMessageGrpcHooker(reg *HookRegistration, logger interfaces.ILogger) *MessageGrpcHooker {
 	return &MessageGrpcHooker{
-		BaseGrpcHooker: NewBaseGrpcHooker(reg),
+		BaseGrpcHooker: NewBaseGrpcHooker(reg, logger),
 	}
 }
 
