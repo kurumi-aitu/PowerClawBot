@@ -288,6 +288,7 @@ function connectSSH(config) {
   });
 }
 
+// 执行远程命令（静默模式，不输出到控制台）
 function execRemoteSilent(conn, command) {
   return new Promise((resolve, reject) => {
     conn.exec(command, (err, stream) => {
@@ -313,18 +314,35 @@ function execRemoteSilent(conn, command) {
   });
 }
 
-function mkdirRemote(sftp, dir) {
+// 执行远程命令（输出到控制台）
+function execRemote(conn, command) {
   return new Promise((resolve, reject) => {
-    sftp.mkdir(dir, (err) => {
-      if (err && err.code !== 4) {
+    conn.exec(command, (err, stream) => {
+      if (err) {
         reject(err);
-      } else {
-        resolve();
+        return;
       }
+
+      let stdout = '';
+      let stderr = '';
+
+      stream
+        .on('close', (code) => {
+          resolve({ code, stdout, stderr });
+        })
+        .on('data', (data) => {
+          stdout += data.toString();
+          process.stdout.write(data);
+        })
+        .stderr.on('data', (data) => {
+          stderr += data.toString();
+          process.stderr.write(data);
+        });
     });
   });
 }
 
+// 上传单个文件
 function uploadFile(sftp, localPath, remotePath) {
   return new Promise((resolve, reject) => {
     sftp.fastPut(localPath, remotePath, (err) => {
@@ -434,17 +452,17 @@ async function main() {
     // 获取服务器架构信息
     step('获取服务器架构信息');
 
-    const unameResult = await execRemoteSilent(conn, 'uname -s');
+    const unameResult = await execRemote(conn, 'uname -s');
     if (unameResult.code !== 0) {
       error('无法获取服务器系统信息');
       process.exit(1);
     }
 
-    const osName = unameResult.stdout.toLowerCase();
+    const osName = unameResult.stdout.trim().toLowerCase();
     const goos = osName === 'darwin' ? 'darwin' : osName === 'windows' ? 'windows' : 'linux';
 
-    const archResult = await execRemoteSilent(conn, 'uname -m');
-    const archName = archResult.stdout.toLowerCase();
+    const archResult = await execRemote(conn, 'uname -m');
+    const archName = archResult.stdout.trim().toLowerCase();
 
     // 映射架构名到 Go GOARCH
     const archMap = {
@@ -516,8 +534,8 @@ async function main() {
       const hookCategory = module.hookCategory || 'uncategorized';
       const remoteDir = path.posix.join(config.hooksDir, hookCategory, module.name);
 
-      // 创建远程目录
-      await mkdirRemote(sftp, remoteDir).catch(() => {});
+      // 创建远程目录（使用 mkdir -p 递归创建）
+      await execRemote(conn, `mkdir -p "${remoteDir}"`);
 
       // 上传程序
       const execName = path.basename(outputPath);
@@ -533,6 +551,9 @@ async function main() {
         await uploadFile(sftp, module.hookYamlPath, remoteYamlPath);
         ok('配置上传完成: hook.yaml');
       }
+
+      // 设置可执行权限
+      await execRemote(conn, `chmod +x "${remoteExecPath}"`);
     }
 
     sftp.end();
