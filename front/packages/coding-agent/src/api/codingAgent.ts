@@ -1,5 +1,23 @@
 import axios from 'axios'
 
+// 登录请求类型
+export interface LoginRequest {
+  username: string
+  password: string
+}
+
+// 登录响应类型
+export interface LoginResponse {
+  accessToken: string
+  refreshToken: string
+  expiresIn: number
+  user: {
+    id: string
+    username: string
+    role: string
+  }
+}
+
 // 快照信息类型
 export interface Snapshot {
   name: string
@@ -91,6 +109,29 @@ api.interceptors.response.use(
     return Promise.reject(new Error(message))
   }
 )
+
+/**
+ * 用户登录（转发到 gateway）
+ * @param data 登录信息
+ */
+export async function login(data: LoginRequest): Promise<LoginResponse> {
+  const res: ApiResponse<LoginResponse> = await api.post('/coding-agent/auth/login', data)
+  if (res.success && res.data) {
+    // 保存 token 到 localStorage
+    localStorage.setItem('power_claw_access_token', res.data.accessToken)
+    localStorage.setItem('power_claw_refresh_token', res.data.refreshToken)
+    return res.data
+  }
+  throw new Error(res.error || '登录失败')
+}
+
+/**
+ * 用户登出
+ */
+export function logout(): void {
+  localStorage.removeItem('power_claw_access_token')
+  localStorage.removeItem('power_claw_refresh_token')
+}
 
 /**
  * 获取快照列表

@@ -134,7 +134,7 @@ func registerServices() {
 
 	// 创建应用服务
 	if appStore != nil {
-		applicationService = service.NewApplicationService(log, appStore, userService)
+		applicationService = service.NewApplicationService(log, appStore)
 		log.Info("[CodingAgentGateway] 应用服务已初始化")
 	} else {
 		log.Warn("[CodingAgentGateway] 应用服务未初始化（数据库不可用）")

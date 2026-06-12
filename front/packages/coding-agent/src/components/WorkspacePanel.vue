@@ -5,10 +5,10 @@ import {
   DArrowLeft, DArrowRight, Loading, Refresh, SetUp,
   Monitor as MonitorIcon, Iphone, FolderChecked, Clock, Link, FullScreen, WarningFilled, SwitchButton
 } from '@element-plus/icons-vue'
-import { useChatStore, useUserStore } from '@xyxandwxx/agent-chat'
+import { useChatStore } from '@xyxandwxx/agent-chat'
 import {
   getSnapshots, createSnapshot, deleteSnapshot,
-  getHistory, commitAndPush, getPreviewUrl, buildProject,
+  getHistory, commitAndPush, getPreviewUrl, buildProject, logout,
   type Snapshot, type CommitHistory
 } from '../api/codingAgent'
 import { useWorkspaceStore } from '../stores/workspace'
@@ -25,12 +25,19 @@ const emit = defineEmits<{
 }>()
 
 const chatStore = useChatStore()
-const userStore = useUserStore()
 const workspaceStore = useWorkspaceStore()
 
-// 调试：检查用户信息
-console.log('[WorkspacePanel] userStore.user:', userStore.user)
-console.log('[WorkspacePanel] userId:', userStore.user?.id)
+// 从 localStorage 获取用户名
+const username = computed(() => {
+  try {
+    const userInfo = localStorage.getItem('power_claw_user_info')
+    if (userInfo) {
+      const parsed = JSON.parse(userInfo)
+      return parsed.username || parsed.id || '用户'
+    }
+  } catch {}
+  return '用户'
+})
 
 // 状态
 const deviceView = ref<'desktop' | 'mobile'>('desktop')
@@ -263,8 +270,9 @@ const handleOpenInNewWindow = () => {
 // 用户下拉菜单命令
 const handleUserCommand = (command: string) => {
   if (command === 'logout') {
-    userStore.logout()
+    logout()
     chatStore.disconnect()
+    window.location.reload()
   }
 }
 

@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { useUserStore } from '@xyxandwxx/agent-chat'
-
-const userStore = useUserStore()
+import { login, type LoginRequest } from '../api/codingAgent'
 
 const username = ref('')
 const password = ref('')
@@ -17,11 +15,14 @@ const handleLogin = async () => {
 
   isSubmitting.value = true
   try {
-    await userStore.login({
+    const data: LoginRequest = {
       username: username.value.trim(),
       password: password.value.trim()
-    })
+    }
+    await login(data)
     ElMessage.success('登录成功')
+    // 登录成功后刷新页面，让 App.vue 重新判断登录状态
+    window.location.reload()
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '登录失败')
   } finally {

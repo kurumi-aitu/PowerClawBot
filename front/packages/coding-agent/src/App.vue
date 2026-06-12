@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useUserStore } from '@xyxandwxx/agent-chat'
 import LoginPage from './views/LoginPage.vue'
 
-const userStore = useUserStore()
-const isLoggedIn = computed(() => userStore.isLoggedIn)
+// 检查是否已登录（通过 localStorage 中的 token 判断）
+const isLoggedIn = computed(() => {
+  const token = localStorage.getItem('power_claw_access_token')
+  return !!token
+})
 </script>
 
 <template>

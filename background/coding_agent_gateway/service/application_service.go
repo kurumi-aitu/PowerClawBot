@@ -10,7 +10,6 @@ import (
 	"power-claw-bot/coding_agent_gateway/models"
 	"power-claw-bot/coding_agent_gateway/utils"
 	"power-claw-bot/common/interfaces"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -18,41 +17,25 @@ import (
 
 // ApplicationService 应用业务服务
 type ApplicationService struct {
-	logger      interfaces.ILogger
-	appSt       gwinterfaces.IApplicationStore
-	userService *UserService
+	logger interfaces.ILogger
+	appSt  gwinterfaces.IApplicationStore
 }
 
 // NewApplicationService 创建应用服务实例
-func NewApplicationService(logger interfaces.ILogger, appSt gwinterfaces.IApplicationStore, userService *UserService) *ApplicationService {
+func NewApplicationService(logger interfaces.ILogger, appSt gwinterfaces.IApplicationStore) *ApplicationService {
 	return &ApplicationService{
-		logger:      logger,
-		appSt:       appSt,
-		userService: userService,
+		logger: logger,
+		appSt:  appSt,
 	}
 }
 
 // CreateApplication 创建应用
 // 流程：1. 调用 gateway 创建会话获取 sessionId 和 workspaceDir -> 2. 保存应用到数据库
-func (s *ApplicationService) CreateApplication(userId, projectId, name, remark string) (*models.Application, error) {
+func (s *ApplicationService) CreateApplication(userId, projectId, name, remark, token string) (*models.Application, error) {
 	now := time.Now()
 
-	// 获取用户信息（用于调用 gateway 创建会话）
-	var username string
-	if s.userService != nil {
-		user, err := s.userService.GetUserById(userId)
-		if err != nil || user == nil {
-			s.logger.Warn(fmt.Sprintf("[ApplicationService] 获取用户信息失败，使用 userId 作为 username: %v", err))
-			username = userId
-		} else {
-			username = user.Username
-		}
-	} else {
-		username = userId
-	}
-
 	// 调用 gateway 创建会话
-	sessionId, workspaceDir, err := s.createSessionFromGateway(username)
+	sessionId, workspaceDir, err := s.createSessionFromGateway(token)
 	if err != nil {
 		return nil, fmt.Errorf("创建会话失败: %w", err)
 	}
@@ -88,17 +71,17 @@ func (s *ApplicationService) CreateApplication(userId, projectId, name, remark s
 
 // createSessionFromGateway 调用 gateway 创建会话
 // 返回 sessionId, workspaceDir, error
-func (s *ApplicationService) createSessionFromGateway(username string) (string, string, error) {
+func (s *ApplicationService) createSessionFromGateway(token string) (string, string, error) {
 	cfg := config.Get()
 	url := fmt.Sprintf("%s/session/create", cfg.GatewayBaseURL)
 
-	// 构建请求体
-	reqBody := fmt.Sprintf(`{"username": "%s"}`, username)
-	req, err := http.NewRequest("POST", url, strings.NewReader(reqBody))
+	// 创建请求（不需要请求体，用户信息从 token 中获取）
+	req, err := http.NewRequest("POST", url, nil)
 	if err != nil {
 		return "", "", fmt.Errorf("创建请求失败: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
 
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)

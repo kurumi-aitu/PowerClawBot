@@ -6,10 +6,12 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"power-claw-bot/coding_agent_gateway/config"
 	"power-claw-bot/coding_agent_gateway/models"
 	"power-claw-bot/coding_agent_gateway/service"
 	"power-claw-bot/common/interfaces"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -53,6 +55,59 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 	}
 
 	{
+		// ==================== 用户认证相关路由 ====================
+
+		// 登录接口（转发到 gateway）
+		agentRouter.POST("/auth/login", func(c *gin.Context) {
+			// 读取请求体
+			body, err := io.ReadAll(c.Request.Body)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "读取请求体失败: " + err.Error(),
+				})
+				return
+			}
+
+			// 转发到 gateway 登录接口
+			cfg := config.Get()
+			loginURL := fmt.Sprintf("%s/users/login", cfg.GatewayBaseURL)
+
+			req, err := http.NewRequest("POST", loginURL, strings.NewReader(string(body)))
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "创建请求失败: " + err.Error(),
+				})
+				return
+			}
+			req.Header.Set("Content-Type", "application/json")
+
+			client := &http.Client{Timeout: 10 * time.Second}
+			resp, err := client.Do(req)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "请求 gateway 失败: " + err.Error(),
+				})
+				return
+			}
+			defer resp.Body.Close()
+
+			// 读取响应
+			respBody, err := io.ReadAll(resp.Body)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "读取响应失败: " + err.Error(),
+				})
+				return
+			}
+
+			// 返回 gateway 的响应
+			c.Data(resp.StatusCode, "application/json", respBody)
+		})
+
 		// ==================== 会话（Session）相关路由 ====================
 
 		// 初始化会话，获取工作空间信息
@@ -1024,6 +1079,12 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 
+			// 获取 token（用于调用 gateway 创建会话）
+			token := c.GetHeader("Authorization")
+			if len(token) > 7 && token[:7] == "Bearer " {
+				token = token[7:]
+			}
+
 			projectId := c.Param("projectId")
 			var req models.CreateApplicationRequest
 			if err := c.ShouldBindJSON(&req); err != nil {
@@ -1034,7 +1095,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 
-			app, err := appSvc.CreateApplication(userId, projectId, req.Name, req.Remark)
+			app, err := appSvc.CreateApplication(userId, projectId, req.Name, req.Remark, token)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,

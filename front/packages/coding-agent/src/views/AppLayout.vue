@@ -1,16 +1,25 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { useUserStore } from '@xyxandwxx/agent-chat'
+import { logout } from '../api/codingAgent'
 
 const router = useRouter()
 const route = useRoute()
-const userStore = useUserStore()
 
 // 侧边栏是否折叠
 const isCollapsed = ref(false)
 
-const username = computed(() => userStore.user?.username || userStore.user?.id || '用户')
+// 从 localStorage 获取用户名
+const username = computed(() => {
+  try {
+    const userInfo = localStorage.getItem('power_claw_user_info')
+    if (userInfo) {
+      const parsed = JSON.parse(userInfo)
+      return parsed.username || parsed.id || '用户'
+    }
+  } catch {}
+  return '用户'
+})
 
 // 当前激活的菜单
 const activeMenu = computed(() => {
@@ -32,9 +41,9 @@ const handleMenuSelect = (index: string) => {
 }
 
 // 退出登录
-const handleLogout = async () => {
-  await userStore.logout()
-  router.push('/login')
+const handleLogout = () => {
+  logout()
+  window.location.reload()
 }
 </script>
 
