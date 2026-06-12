@@ -72,9 +72,6 @@ export const useChatStore = defineStore('chat', () => {
     // Token 异常回调
     let onTokenExpiredCallback: ((code: AuthErrorCode, message: string) => void) | null = null;
 
-    // 问题看板回复消息回调
-    let onIssueBoardReplyCallback: ((data: IssueBoardRelpyMessageEventData) => void) | null = null;
-
     // 会话变更回调
     let onSessionChangedCallback: ((sessionId: string, type: SessionChangeType) => void) | null = null;
 
@@ -88,15 +85,6 @@ export const useChatStore = defineStore('chat', () => {
         onTokenExpiredCallback = callback;
         // 同步注册到 HTTP API 拦截器
         setApiTokenExpired(() => callback('TOKEN_EXPIRED', '登录已过期'));
-    };
-
-    /**
-     * 设置问题看板回复消息回调
-     * 当后端推送 onWeb/issueBoardReplyMessage 事件时触发
-     * @param callback 回调函数
-     */
-    const setOnIssueBoardReply = (callback: (data: IssueBoardRelpyMessageEventData) => void) => {
-        onIssueBoardReplyCallback = callback;
     };
 
     /**
@@ -529,9 +517,7 @@ export const useChatStore = defineStore('chat', () => {
 
         // 处理问题看板回复消息
         transport.registerHandleMethod('onWeb/issueBoardReplyMessage', (data: IssueBoardRelpyMessageEventData) => {
-            if (onIssueBoardReplyCallback) {
-                onIssueBoardReplyCallback(data);
-            }
+            // 暂时不处理
         });
 
         // 处理智能体思考消息（流式接收）
@@ -1217,7 +1203,6 @@ export const useChatStore = defineStore('chat', () => {
         terminateSession,
         loadMoreMessages,
         setOnTokenExpired,
-        setOnIssueBoardReply,
         setOnSessionChanged
     };
 });

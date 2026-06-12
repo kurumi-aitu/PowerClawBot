@@ -46,8 +46,8 @@ importers:
         specifier: ^1.17.0
         version: 1.17.0(vue@3.5.35(typescript@5.9.3))
       '@xyxandwxx/api-gateway':
-        specifier: ^1.0.4
-        version: 1.0.4
+        specifier: ^1.0.6
+        version: 1.0.6
       axios:
         specifier: ^1.16.1
         version: 1.17.0
@@ -1169,8 +1169,8 @@ packages:
     peerDependencies:
       vue: ^3.5.0
 
-  '@xyxandwxx/api-gateway@1.0.4':
-    resolution: {integrity: sha512-Jr7tHgLXQqsvwysQaFWCpnDrrqfmrLVNG6v3zlB8lrkQS8UAcs2BeZ628wXnHCiy6aK0wsiWvOgTPdJcC+cMUg==, tarball: https://npm.cnb.cool/brain-cook/agent-chat/-/packages/@xyxandwxx/api-gateway/-/@xyxandwxx/api-gateway-1.0.4.tgz}
+  '@xyxandwxx/api-gateway@1.0.6':
+    resolution: {integrity: sha512-ylSov2MRuRlzAOj1akP/4gJb0Lxnt2hd2XqU//lcuTn0hiIRbELMFGJl6NLDXK8lMlTuC59VDE9LYuvl6fyb0g==, tarball: https://npm.cnb.cool/brain-cook/agent-chat/-/packages/@xyxandwxx/api-gateway/-/@xyxandwxx/api-gateway-1.0.6.tgz}
 
   '@xyxandwxx/autofac@0.0.2':
     resolution: {integrity: sha512-WmAiHJQb6UUWRWPrrunqDB2iULMCrpJJb/VoYz2Kun+jaGzqiSO1LTdWdx7TDSByH0m2EpPXhhDlBmCefRxRjg==}
@@ -3093,7 +3093,7 @@ snapshots:
     dependencies:
       vue: 3.5.35(typescript@5.9.3)
 
-  '@xyxandwxx/api-gateway@1.0.4':
+  '@xyxandwxx/api-gateway@1.0.6':
     dependencies:
       axios: 1.17.0
     transitivePeerDependencies:
