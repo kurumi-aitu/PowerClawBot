@@ -1,9 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"power-claw-bot/coding_agent_gateway/config"
+	gwimpls "power-claw-bot/coding_agent_gateway/impls/sqlite"
 	"power-claw-bot/coding_agent_gateway/service"
 	serverids "power-claw-bot/common/serverIds"
 
@@ -28,6 +30,15 @@ var userService *service.UserService
 
 // previewService 全局预览服务实例
 var previewService *service.PreviewService
+
+// projectService 全局项目服务实例
+var projectService *service.ProjectService
+
+// applicationService 全局应用服务实例
+var applicationService *service.ApplicationService
+
+// sqliteDB 全局 SQLite 数据库实例
+var sqliteDB *gwimpls.SqliteDB
 
 // registerServices 注册所有服务
 // 注册顺序有依赖关系：IPowerClawConfig 必须在 ILogger 之前注册，
@@ -74,9 +85,36 @@ func registerServices() {
 	}
 	baseDir := filepath.Dir(exePath)
 
+	// 初始化 SQLite 数据库
+	sqliteDB, err = gwimpls.NewSqliteDB(baseDir)
+	if err != nil {
+		log.Error("[CodingAgentGateway] SQLite 数据库初始化失败: " + err.Error())
+		// 降级处理：不使用数据库
+		sqliteDB = nil
+	} else {
+		log.Info("[CodingAgentGateway] SQLite 数据库已初始化: " + filepath.Join(baseDir, "users", "coding_agent.db"))
+	}
+
+	// 创建存储层实现
+	var userStore *gwimpls.SqliteUserStore
+	var projectStore *gwimpls.SqliteProjectStore
+	var appStore *gwimpls.SqliteApplicationStore
+
+	if sqliteDB != nil {
+		userStore = gwimpls.NewSqliteUserStore(sqliteDB)
+		projectStore = gwimpls.NewSqliteProjectStore(sqliteDB)
+		appStore = gwimpls.NewSqliteApplicationStore(sqliteDB)
+	}
+
 	// 创建用户服务
-	userService = service.NewUserService(log, baseDir)
-	log.Info("[CodingAgentGateway] 用户服务已初始化，用户数据文件: " + filepath.Join(baseDir, "users", "users.json"))
+	if userStore != nil {
+		userService = service.NewUserService(log, userStore)
+	} else {
+		// 降级：传 nil，UserService 内部会处理
+		log.Warn("[CodingAgentGateway] 用户服务降级模式（无数据库）")
+		userService = service.NewUserService(log, nil)
+	}
+	log.Info("[CodingAgentGateway] 用户服务已初始化")
 
 	// 创建模板服务
 	templateService = service.NewTemplateService(log, baseDir, userService)
@@ -85,4 +123,22 @@ func registerServices() {
 	// 创建预览服务（与 API 服务同域）
 	previewService = service.NewPreviewService(log)
 	log.Info("[CodingAgentGateway] 预览服务已初始化")
+
+	// 创建项目服务
+	if projectStore != nil && appStore != nil {
+		projectService = service.NewProjectService(log, projectStore, appStore)
+		log.Info("[CodingAgentGateway] 项目服务已初始化")
+	} else {
+		log.Warn("[CodingAgentGateway] 项目服务未初始化（数据库不可用）")
+	}
+
+	// 创建应用服务
+	if appStore != nil {
+		applicationService = service.NewApplicationService(log, appStore)
+		log.Info("[CodingAgentGateway] 应用服务已初始化")
+	} else {
+		log.Warn("[CodingAgentGateway] 应用服务未初始化（数据库不可用）")
+	}
+
+	_ = fmt.Sprintf("baseDir: %s", baseDir)
 }

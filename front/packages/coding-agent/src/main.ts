@@ -6,6 +6,7 @@ import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import { initAgentChatConfig } from '@xyxandwxx/agent-chat'
 import { setNotifyHandler } from '@xyxandwxx/api-gateway'
 import { useWorkspaceStore } from './stores/workspace'
+import router from './router'
 import App from './App.vue'
 import './style.css'
 
@@ -70,6 +71,7 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 // 使用插件
 app.use(pinia)
 app.use(ElementPlus)
+app.use(router)
 
 // 注册会话变更回调（需要在 pinia 挂载后执行）
 const workspaceStore = useWorkspaceStore()

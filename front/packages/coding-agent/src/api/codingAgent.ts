@@ -356,6 +356,179 @@ export async function getUserInfo(userId: string): Promise<UserInfo> {
   throw new Error(res.error || '获取用户信息失败')
 }
 
+// ==================== 项目管理 ====================
+
+// 项目信息类型
+export interface Project {
+  projectId: string
+  userId: string
+  name: string
+  description: string
+  createdAt: string
+  updatedAt: string
+}
+
+// 应用信息类型
+export interface Application {
+  appId: string
+  projectId: string
+  userId: string
+  name: string
+  remark: string
+  sessionId: string
+  previewUrl: string
+  tokenUsage: number
+  createdAt: string
+  updatedAt: string
+}
+
+// 统计响应类型
+export interface StatsResponse {
+  totalTokenUsage: number
+  recentActivity: Application[]
+  projectCount: number
+  appCount: number
+}
+
+/**
+ * 获取用户项目列表
+ */
+export async function listProjects(): Promise<Project[]> {
+  const res: ApiResponse<Project[]> = await api.get('/coding-agent/projects')
+  if (res.success && res.data) {
+    return res.data
+  }
+  throw new Error(res.error || '获取项目列表失败')
+}
+
+/**
+ * 创建项目
+ * @param name 项目名称
+ * @param description 项目描述
+ */
+export async function createProject(name: string, description?: string): Promise<Project> {
+  const res: ApiResponse<Project> = await api.post('/coding-agent/projects', {
+    name,
+    description: description || ''
+  })
+  if (res.success && res.data) {
+    return res.data
+  }
+  throw new Error(res.error || '创建项目失败')
+}
+
+/**
+ * 获取项目详情
+ * @param projectId 项目 ID
+ */
+export async function getProject(projectId: string): Promise<Project> {
+  const res: ApiResponse<Project> = await api.get(`/coding-agent/projects/${projectId}`)
+  if (res.success && res.data) {
+    return res.data
+  }
+  throw new Error(res.error || '获取项目详情失败')
+}
+
+/**
+ * 更新项目
+ * @param projectId 项目 ID
+ * @param name 项目名称
+ * @param description 项目描述
+ */
+export async function updateProject(projectId: string, name?: string, description?: string): Promise<Project> {
+  const res: ApiResponse<Project> = await api.put(`/coding-agent/projects/${projectId}`, {
+    name,
+    description
+  })
+  if (res.success && res.data) {
+    return res.data
+  }
+  throw new Error(res.error || '更新项目失败')
+}
+
+/**
+ * 删除项目
+ * @param projectId 项目 ID
+ * @param force 是否级联删除
+ */
+export async function deleteProject(projectId: string, force = false): Promise<void> {
+  const res: ApiResponse = await api.delete(`/coding-agent/projects/${projectId}`, {
+    params: { force: force ? 'true' : 'false' }
+  })
+  if (!res.success) {
+    throw new Error(res.error || '删除项目失败')
+  }
+}
+
+/**
+ * 获取项目下的应用列表
+ * @param projectId 项目 ID
+ */
+export async function listApplications(projectId: string): Promise<Application[]> {
+  const res: ApiResponse<Application[]> = await api.get(`/coding-agent/projects/${projectId}/apps`)
+  if (res.success && res.data) {
+    return res.data
+  }
+  throw new Error(res.error || '获取应用列表失败')
+}
+
+/**
+ * 创建应用
+ * @param projectId 项目 ID
+ * @param name 应用名称
+ * @param remark 备注
+ * @param sessionId 会话 ID
+ */
+export async function createApplication(projectId: string, name: string, remark: string, sessionId: string): Promise<Application> {
+  const res: ApiResponse<Application> = await api.post(`/coding-agent/projects/${projectId}/apps`, {
+    name,
+    remark,
+    sessionId
+  })
+  if (res.success && res.data) {
+    return res.data
+  }
+  throw new Error(res.error || '创建应用失败')
+}
+
+/**
+ * 删除应用
+ * @param projectId 项目 ID
+ * @param appId 应用 ID
+ */
+export async function deleteApplication(projectId: string, appId: string): Promise<void> {
+  const res: ApiResponse = await api.delete(`/coding-agent/projects/${projectId}/apps/${appId}`)
+  if (!res.success) {
+    throw new Error(res.error || '删除应用失败')
+  }
+}
+
+/**
+ * 更新 Token 用量
+ * @param projectId 项目 ID
+ * @param appId 应用 ID
+ * @param tokenUsage Token 使用量
+ */
+export async function updateTokenUsage(projectId: string, appId: string, tokenUsage: number): Promise<void> {
+  const res: ApiResponse = await api.patch(`/coding-agent/projects/${projectId}/apps/${appId}/token-usage`, {
+    tokenUsage
+  })
+  if (!res.success) {
+    throw new Error(res.error || '更新 Token 用量失败')
+  }
+}
+
+/**
+ * 获取用户统计数据
+ */
+export async function getStats(): Promise<StatsResponse> {
+  const res: ApiResponse<StatsResponse> = await api.get('/coding-agent/stats')
+  if (res.success && res.data) {
+    return res.data
+  }
+  throw new Error(res.error || '获取统计数据失败')
+}
+
 // ==================== 预览管理 ====================
 
 // 预览信息类型

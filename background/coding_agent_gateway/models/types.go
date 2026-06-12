@@ -2,6 +2,108 @@ package models
 
 import "time"
 
+// ==================== 用户/项目/应用 模型 ====================
+
+// User 用户信息
+type User struct {
+	// 用户 ID
+	UserId string `json:"userId"`
+	// 用户名
+	Username string `json:"username"`
+	// 模板名称
+	TemplateName string `json:"templateName"`
+	// 最后活跃时间
+	LastActiveAt time.Time `json:"lastActiveAt"`
+	// 创建时间
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// Project 项目信息
+type Project struct {
+	// 项目 ID
+	ProjectId string `json:"projectId"`
+	// 用户 ID
+	UserId string `json:"userId"`
+	// 项目名称
+	Name string `json:"name"`
+	// 项目描述
+	Description string `json:"description"`
+	// 创建时间
+	CreatedAt time.Time `json:"createdAt"`
+	// 更新时间
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// Application 应用信息
+type Application struct {
+	// 应用 ID
+	AppId string `json:"appId"`
+	// 项目 ID
+	ProjectId string `json:"projectId"`
+	// 用户 ID
+	UserId string `json:"userId"`
+	// 应用名称
+	Name string `json:"name"`
+	// 备注
+	Remark string `json:"remark"`
+	// 会话 ID
+	SessionId string `json:"sessionId"`
+	// 预览地址
+	PreviewUrl string `json:"previewUrl"`
+	// Token 使用量
+	TokenUsage int64 `json:"tokenUsage"`
+	// 创建时间
+	CreatedAt time.Time `json:"createdAt"`
+	// 更新时间
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// ==================== 请求/响应 模型 ====================
+
+// CreateProjectRequest 创建项目请求
+type CreateProjectRequest struct {
+	// 项目名称
+	Name string `json:"name" binding:"required"`
+	// 项目描述
+	Description string `json:"description"`
+}
+
+// UpdateProjectRequest 更新项目请求
+type UpdateProjectRequest struct {
+	// 项目名称
+	Name string `json:"name"`
+	// 项目描述
+	Description string `json:"description"`
+}
+
+// CreateApplicationRequest 创建应用请求
+type CreateApplicationRequest struct {
+	// 应用名称
+	Name string `json:"name" binding:"required"`
+	// 备注
+	Remark string `json:"remark"`
+	// 会话 ID
+	SessionId string `json:"sessionId" binding:"required"`
+}
+
+// UpdateTokenUsageRequest 更新 Token 使用量请求
+type UpdateTokenUsageRequest struct {
+	// Token 使用量
+	TokenUsage int64 `json:"tokenUsage" binding:"required"`
+}
+
+// StatsResponse 统计响应
+type StatsResponse struct {
+	// Token 总用量
+	TotalTokenUsage int64 `json:"totalTokenUsage"`
+	// 最近活跃应用列表
+	RecentActivity []*Application `json:"recentActivity"`
+	// 项目数
+	ProjectCount int `json:"projectCount"`
+	// 应用数
+	AppCount int `json:"appCount"`
+}
+
 // ==================== 快照和历史相关 ====================
 
 // Snapshot 快照信息（对应 git tag）

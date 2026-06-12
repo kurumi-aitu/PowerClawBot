@@ -1,46 +1,77 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import ChatPanel from '../components/ChatPanel.vue'
 import WorkspacePanel from '../components/WorkspacePanel.vue'
+import AppHeader from '../components/AppHeader.vue'
 import { useWorkspaceStore } from '../stores/workspace'
 
+const route = useRoute()
 const workspaceStore = useWorkspaceStore()
 
 // 左侧聊天面板是否展开
 const isSidebarOpen = ref(true)
 
+// 从路由参数获取 sessionId
+const sessionId = computed(() => route.params.sessionId as string)
+
 // 工作空间是否已就绪（允许聊天）
 const isWorkspaceReady = computed(() => workspaceStore.isWorkspaceInited)
+
+// 初始化会话
+onMounted(async () => {
+  if (sessionId.value) {
+    await workspaceStore.initWorkspace(sessionId.value)
+  }
+})
+
+// 监听路由参数变化
+watch(() => route.params.sessionId, async (newSessionId) => {
+  if (newSessionId && typeof newSessionId === 'string') {
+    await workspaceStore.initWorkspace(newSessionId)
+  }
+})
 </script>
 
 <template>
-  <div class="main-layout">
-    <!-- 左侧聊天面板（支持折叠） -->
-    <div
-      class="sidebar"
-      :class="{ 'sidebar--collapsed': !isSidebarOpen }"
-    >
-      <div class="sidebar__inner">
-        <ChatPanel :disabled="!isWorkspaceReady" />
-      </div>
-    </div>
+  <div class="chat-page">
+    <AppHeader />
 
-    <!-- 右侧工作区面板 -->
-    <WorkspacePanel
-      :is-sidebar-open="isSidebarOpen"
-      @toggle-sidebar="isSidebarOpen = !isSidebarOpen"
-    />
+    <div class="chat-page__body">
+      <!-- 左侧聊天面板（支持折叠） -->
+      <div
+        class="sidebar"
+        :class="{ 'sidebar--collapsed': !isSidebarOpen }"
+      >
+        <div class="sidebar__inner">
+          <ChatPanel :disabled="!isWorkspaceReady" />
+        </div>
+      </div>
+
+      <!-- 右侧工作区面板 -->
+      <WorkspacePanel
+        :is-sidebar-open="isSidebarOpen"
+        @toggle-sidebar="isSidebarOpen = !isSidebarOpen"
+      />
+    </div>
   </div>
 </template>
 
 <style scoped>
-.main-layout {
+.chat-page {
   display: flex;
+  flex-direction: column;
   height: 100vh;
   width: 100%;
   background-color: #0E1117;
   color: #c9d1d9;
   font-family: system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+}
+
+.chat-page__body {
+  display: flex;
+  flex: 1;
   overflow: hidden;
 }
 

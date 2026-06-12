@@ -21,7 +21,7 @@ func isTemplateFile(filename string) bool {
 }
 
 // RegisterCodingAgentRoutes 注册 coding agent 相关路由
-func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger, gitSvc service.IGitService, sessionSvc *service.SessionService, templateSvc *service.TemplateService, userSvc *service.UserService, previewSvc *service.PreviewService) {
+func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger, gitSvc service.IGitService, sessionSvc *service.SessionService, templateSvc *service.TemplateService, userSvc *service.UserService, previewSvc *service.PreviewService, projectSvc *service.ProjectService, appSvc *service.ApplicationService) {
 	agentRouter := router.Group("/coding-agent")
 
 	// 辅助函数：从 sessionId 获取工作空间路径
@@ -214,7 +214,14 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			}
 
 			// 获取或创建用户
-			user := userSvc.GetOrCreateUser(userId)
+			user, err := userSvc.GetOrCreateUser(userId)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "获取用户信息失败: " + err.Error(),
+				})
+				return
+			}
 			// 更新活跃时间
 			userSvc.UpdateUserActive(userId)
 
@@ -813,6 +820,357 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
 				"data":    history,
+			})
+		})
+
+		// ==================== 项目（Project）相关路由 ====================
+
+		// 获取用户项目列表
+		agentRouter.GET("/projects", func(c *gin.Context) {
+			userId, err := getUserIdFromToken(c)
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "认证失败: " + err.Error(),
+				})
+				return
+			}
+
+			projects, err := projectSvc.ListProjects(userId)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "获取项目列表失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data":    projects,
+			})
+		})
+
+		// 创建项目
+		agentRouter.POST("/projects", func(c *gin.Context) {
+			userId, err := getUserIdFromToken(c)
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "认证失败: " + err.Error(),
+				})
+				return
+			}
+
+			var req models.CreateProjectRequest
+			if err := c.ShouldBindJSON(&req); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "参数无效: " + err.Error(),
+				})
+				return
+			}
+
+			project, err := projectSvc.CreateProject(userId, req.Name, req.Description)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "创建项目失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusCreated, gin.H{
+				"success": true,
+				"data":    project,
+			})
+		})
+
+		// 获取项目详情
+		agentRouter.GET("/projects/:projectId", func(c *gin.Context) {
+			userId, err := getUserIdFromToken(c)
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "认证失败: " + err.Error(),
+				})
+				return
+			}
+
+			projectId := c.Param("projectId")
+			project, err := projectSvc.GetProject(userId, projectId)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "获取项目详情失败: " + err.Error(),
+				})
+				return
+			}
+			if project == nil {
+				c.JSON(http.StatusNotFound, gin.H{
+					"success": false,
+					"error":   "项目不存在",
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data":    project,
+			})
+		})
+
+		// 更新项目
+		agentRouter.PUT("/projects/:projectId", func(c *gin.Context) {
+			userId, err := getUserIdFromToken(c)
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "认证失败: " + err.Error(),
+				})
+				return
+			}
+
+			projectId := c.Param("projectId")
+			var req models.UpdateProjectRequest
+			if err := c.ShouldBindJSON(&req); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "参数无效: " + err.Error(),
+				})
+				return
+			}
+
+			project, err := projectSvc.UpdateProject(userId, projectId, req.Name, req.Description)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "更新项目失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data":    project,
+			})
+		})
+
+		// 删除项目
+		agentRouter.DELETE("/projects/:projectId", func(c *gin.Context) {
+			userId, err := getUserIdFromToken(c)
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "认证失败: " + err.Error(),
+				})
+				return
+			}
+
+			projectId := c.Param("projectId")
+			force := c.Query("force") == "true"
+
+			if err := projectSvc.DeleteProject(userId, projectId, force); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "删除项目失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"message": "项目已删除",
+			})
+		})
+
+		// ==================== 应用（Application）相关路由 ====================
+
+		// 获取项目下的应用列表
+		agentRouter.GET("/projects/:projectId/apps", func(c *gin.Context) {
+			userId, err := getUserIdFromToken(c)
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "认证失败: " + err.Error(),
+				})
+				return
+			}
+
+			projectId := c.Param("projectId")
+			apps, err := appSvc.ListApplications(userId, projectId)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "获取应用列表失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data":    apps,
+			})
+		})
+
+		// 创建应用
+		agentRouter.POST("/projects/:projectId/apps", func(c *gin.Context) {
+			userId, err := getUserIdFromToken(c)
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "认证失败: " + err.Error(),
+				})
+				return
+			}
+
+			projectId := c.Param("projectId")
+			var req models.CreateApplicationRequest
+			if err := c.ShouldBindJSON(&req); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "参数无效: " + err.Error(),
+				})
+				return
+			}
+
+			app, err := appSvc.CreateApplication(userId, projectId, req.Name, req.Remark, req.SessionId)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "创建应用失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusCreated, gin.H{
+				"success": true,
+				"data":    app,
+			})
+		})
+
+		// 删除应用
+		agentRouter.DELETE("/projects/:projectId/apps/:appId", func(c *gin.Context) {
+			userId, err := getUserIdFromToken(c)
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "认证失败: " + err.Error(),
+				})
+				return
+			}
+
+			appId := c.Param("appId")
+			if err := appSvc.DeleteApplication(userId, appId); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "删除应用失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"message": "应用已删除",
+			})
+		})
+
+		// 更新 Token 用量
+		agentRouter.PATCH("/projects/:projectId/apps/:appId/token-usage", func(c *gin.Context) {
+			userId, err := getUserIdFromToken(c)
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "认证失败: " + err.Error(),
+				})
+				return
+			}
+
+			appId := c.Param("appId")
+			var req models.UpdateTokenUsageRequest
+			if err := c.ShouldBindJSON(&req); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "参数无效: " + err.Error(),
+				})
+				return
+			}
+
+			if err := appSvc.UpdateTokenUsage(userId, appId, req.TokenUsage); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "更新 Token 用量失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"message": "Token 用量已更新",
+			})
+		})
+
+		// ==================== 统计（Stats）相关路由 ====================
+
+		// 获取用户统计数据
+		agentRouter.GET("/stats", func(c *gin.Context) {
+			userId, err := getUserIdFromToken(c)
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "认证失败: " + err.Error(),
+				})
+				return
+			}
+
+			// 获取 Token 总用量
+			totalTokenUsage, err := appSvc.SumTokenUsage(userId)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "获取 Token 统计失败: " + err.Error(),
+				})
+				return
+			}
+
+			// 获取最近活跃
+			recentActivity, err := appSvc.GetRecentActivity(userId, 5)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "获取最近活跃失败: " + err.Error(),
+				})
+				return
+			}
+
+			// 获取项目数
+			projectCount, err := projectSvc.CountProjects(userId)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "获取项目数失败: " + err.Error(),
+				})
+				return
+			}
+
+			// 获取应用数
+			appCount, err := appSvc.CountApplications(userId)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "获取应用数失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data": models.StatsResponse{
+					TotalTokenUsage: totalTokenUsage,
+					RecentActivity:  recentActivity,
+					ProjectCount:    projectCount,
+					AppCount:        appCount,
+				},
 			})
 		})
 	}
