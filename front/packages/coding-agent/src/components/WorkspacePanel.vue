@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, inject } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   DArrowLeft, DArrowRight, Loading, Refresh, SetUp,
@@ -24,8 +25,10 @@ const emit = defineEmits<{
   toggleSidebar: []
 }>()
 
+const router = useRouter()
 const chatStore = useChatStore()
 const workspaceStore = useWorkspaceStore()
+const checkLoginStatus = inject<() => void>('checkLoginStatus')
 
 // 从 localStorage 获取用户名
 const username = computed(() => {
@@ -281,7 +284,8 @@ const handleUserCommand = (command: string) => {
   if (command === 'logout') {
     logout()
     chatStore.disconnect()
-    // 路由跳转由 App.vue 的登录状态判断自动处理
+    checkLoginStatus?.()
+    router.push('/login')
   }
 }
 

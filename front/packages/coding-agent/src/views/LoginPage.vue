@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, inject } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { login, type LoginRequest } from '../api/codingAgent'
 
 const router = useRouter()
+const checkLoginStatus = inject<() => void>('checkLoginStatus')
 
 const username = ref('')
 const password = ref('')
@@ -24,7 +25,9 @@ const handleLogin = async () => {
     }
     await login(data)
     ElMessage.success('登录成功')
-    // 登录成功后跳转到主页
+    // 更新登录状态
+    checkLoginStatus?.()
+    // 跳转到主页
     router.push('/dashboard')
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '登录失败')

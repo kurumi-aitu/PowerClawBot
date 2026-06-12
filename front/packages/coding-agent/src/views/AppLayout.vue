@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, inject } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { logout } from '../api/codingAgent'
 
 const router = useRouter()
 const route = useRoute()
+const checkLoginStatus = inject<() => void>('checkLoginStatus')
 
 // 侧边栏是否折叠
 const isCollapsed = ref(false)
@@ -43,6 +44,7 @@ const handleMenuSelect = (index: string) => {
 // 退出登录
 const handleLogout = () => {
   logout()
+  checkLoginStatus?.()
   router.push('/login')
 }
 </script>

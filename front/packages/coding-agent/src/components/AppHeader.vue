@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { logout } from '../api/codingAgent'
 
 const router = useRouter()
 const route = useRoute()
+const checkLoginStatus = inject<() => void>('checkLoginStatus')
 
 // 从 localStorage 获取用户名
 const username = computed(() => {
@@ -30,6 +31,7 @@ const goDashboard = () => router.push('/dashboard')
 const goTemplates = () => router.push('/templates')
 const handleLogout = () => {
   logout()
+  checkLoginStatus?.()
   router.push('/login')
 }
 </script>
