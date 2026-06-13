@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { WarningFilled } from '@element-plus/icons-vue'
@@ -14,7 +14,6 @@ const props = defineProps<{
 
 const router = useRouter()
 const chatStore = useChatStore()
-const chatLayoutRef = ref<InstanceType<typeof TimelineChatLayout> | null>(null)
 
 // 是否禁用聊天
 const isDisabled = computed(() => props.disabled ?? false)
@@ -55,12 +54,6 @@ watch(() => localStorage.getItem('power_claw_access_token'), (token) => {
     chatStore.connect(token, props.sessionId)
   }
 })
-
-// 新建会话
-const handleNewSession = async () => {
-  if (isDisabled.value) return
-  chatLayoutRef.value?.newSession()
-}
 </script>
 
 <template>
@@ -90,16 +83,6 @@ const handleNewSession = async () => {
         <!-- 连接状态 -->
         <el-tag v-if="chatStore.isConnected" type="success" size="small" effect="dark">已连接</el-tag>
         <el-tag v-else type="info" size="small" effect="dark">未连接</el-tag>
-
-        <el-button
-          circle
-          size="small"
-          :disabled="!chatStore.isConnected || isDisabled"
-          @click="handleNewSession"
-          title="新建会话"
-        >
-          <el-icon><Plus /></el-icon>
-        </el-button>
       </div>
     </header>
 
