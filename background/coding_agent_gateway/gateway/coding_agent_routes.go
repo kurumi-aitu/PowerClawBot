@@ -486,17 +486,11 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// SSE 方式启动工作空间初始化（流式推送步骤进度）
-		agentRouter.POST("/workspace/init-sse", func(c *gin.Context) {
-			// 从 Header 获取 token
-			token := c.GetHeader("Authorization")
-			if len(token) > 7 && token[:7] == "Bearer " {
-				token = token[7:]
-			}
-			if token == "" {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "未提供认证 token",
-				})
+		authRouter.POST("/workspace/init-sse", func(c *gin.Context) {
+			// 从认证上下文获取用户 ID
+			userId, err := getUserId(c)
+			if err != nil {
+				respondUnauthorized(c)
 				return
 			}
 
@@ -508,13 +502,6 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				respondBadRequest(c, err)
 				return
 			}
-
-			userInfo, err := userSvc.GetUserInfoByToken(token)
-			if err != nil {
-				respondUnauthorized(c)
-				return
-			}
-			userId := userInfo.UserId
 
 			// 通过 sessionId 获取工作空间路径
 			workspacePath, err := getWorkspacePath(req.SessionId)
@@ -813,12 +800,6 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 		// 提交当前更改并推送
 		authRouter.POST("/history", func(c *gin.Context) {
-			userId, err := getUserId(c)
-			if err != nil {
-				respondUnauthorized(c)
-				return
-			}
-
 			var req models.CreateCommitRequest
 			if err := c.ShouldBindJSON(&req); err != nil {
 				respondBadRequest(c, err)
@@ -881,8 +862,6 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 					logger.Warn("[CodingAgentRoutes] 推送失败（可能没有未推送的提交）: " + err.Error())
 				}
 			}
-
-			_ = userId
 
 			c.JSON(http.StatusCreated, gin.H{
 				"success": true,

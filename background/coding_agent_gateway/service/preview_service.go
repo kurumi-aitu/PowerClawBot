@@ -1,8 +1,6 @@
 package service
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"fmt"
 	"net/http"
 	"os"
@@ -103,7 +101,7 @@ func (p *PreviewService) GetOrCreatePreview(sessionId, workspacePath string) (*m
 	}
 
 	// 生成预览 ID
-	previewId, err := generatePreviewId()
+	previewId, err := utils.GeneratePreviewId()
 	if err != nil {
 		return nil, fmt.Errorf("生成预览 ID 失败: %w", err)
 	}
@@ -228,13 +226,4 @@ func (p *PreviewService) findDistPath(workspacePath string) string {
 	}
 
 	return ""
-}
-
-// generatePreviewId 生成随机预览 ID
-func generatePreviewId() (string, error) {
-	bytes := make([]byte, 8)
-	if _, err := rand.Read(bytes); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(bytes), nil
 }

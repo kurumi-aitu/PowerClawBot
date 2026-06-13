@@ -18,7 +18,7 @@ import (
 var appConfig *config.Config
 
 // gitService 全局 git 操作服务实例
-var gitService service.IGitService
+var gitService interfaces.IGitService
 
 // sqliteDB 全局 SQLite 数据库实例
 var sqliteDB *gwimpls.SqliteDB

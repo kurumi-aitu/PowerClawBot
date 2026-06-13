@@ -116,7 +116,10 @@ func (b *BaseGitService) ListTags(workspacePath string) ([]models.Snapshot, erro
 			continue
 		}
 
-		createdAt, _ := time.Parse(time.RFC3339, parts[1])
+		createdAt, err := time.Parse(time.RFC3339, parts[1])
+		if err != nil {
+			b.Logger.Warn(fmt.Sprintf("[%s] 解析 tag 时间失败: %s, %v", b.ServiceName, parts[1], err))
+		}
 
 		// 判断 tag 是否已推送到远程
 		isPushed := remoteTags[parts[0]]
@@ -223,7 +226,10 @@ func (b *BaseGitService) GetHistory(workspacePath string, limit int) ([]models.C
 			continue
 		}
 
-		createdAt, _ := time.Parse("2006-01-02 15:04:05 -0700", parts[2])
+		createdAt, err := time.Parse("2006-01-02 15:04:05 -0700", parts[2])
+		if err != nil {
+			b.Logger.Warn(fmt.Sprintf("[%s] 解析提交时间失败: %s, %v", b.ServiceName, parts[2], err))
+		}
 
 		// 判断是否已推送：如果远程分支存在，检查该 commit 是否是远程分支的祖先
 		isPushed := false
@@ -367,23 +373,6 @@ func (b *BaseGitService) RunGitOutput(workspacePath string, args ...string) (str
 }
 
 // ==================== 需要各平台实现的方法（接口）====================
-
-// GitPlatformService Git 平台服务接口
-// 各平台需要实现这些方法
-type GitPlatformService interface {
-	// InitWorkspace 初始化工作空间
-	InitWorkspace(workspacePath, repoName string) error
-	// DeleteRemoteRepo 删除远程仓库
-	DeleteRemoteRepo(repoPath string) error
-	// GetAuthPushURL 获取带认证的推送 URL
-	GetAuthPushURL(workspacePath string) (string, error)
-	// BuildRemoteURL 构建远程仓库 URL
-	BuildRemoteURL(repoName string) string
-	// CommitAndPush 提交所有更改并推送到远程
-	CommitAndPush(workspacePath, message string) error
-	// Push 推送本地提交到远程
-	Push(workspacePath string) error
-}
 
 // CommitAndPushHelper 提交并推送的通用实现
 // 各平台的 CommitAndPush 方法可以调用此辅助函数

@@ -365,7 +365,6 @@ func (t *TemplateService) emitStep(sessionId, step, status, message, errMsg stri
 	if !found {
 		task.Steps = append(task.Steps, initStep)
 	}
-	t.tasks.Store(sessionId, task)
 
 	task.Mu.Unlock()
 
@@ -391,7 +390,6 @@ func (t *TemplateService) runInitTask(sessionId, userId, workspacePath string) {
 	task.Mu.Lock()
 	task.Status = "running"
 	task.Mu.Unlock()
-	t.tasks.Store(sessionId, task)
 
 	t.logger.Info("[TemplateService] ========== 开始执行初始化任务 ==========")
 
@@ -418,7 +416,10 @@ func (t *TemplateService) runInitTask(sessionId, userId, workspacePath string) {
 
 	if err := t.installDependencies(workspacePath, packageManager); err != nil {
 		t.emitStep(sessionId, "安装依赖", "failed", "", err.Error())
+		// 清理工作空间中已解压的文件（保留 .git）
+		t.emitStep(sessionId, "清理工作空间", "running", "正在清理工作空间...", "")
 		t.cleanWorkspace(workspacePath)
+		t.emitStep(sessionId, "清理工作空间", "completed", "工作空间已清理", "")
 		t.failTask(sessionId, fmt.Sprintf("安装依赖失败: %v", err))
 		return
 	}
@@ -681,10 +682,11 @@ func (t *TemplateService) buildProject(workspacePath, packageManager string) err
 	return nil
 }
 
-// cleanWorkspace 清理工作空间
+// cleanWorkspace 清理工作空间（保留 .git 目录）
 func (t *TemplateService) cleanWorkspace(workspacePath string) {
 	entries, err := os.ReadDir(workspacePath)
 	if err != nil {
+		t.logger.Warn(fmt.Sprintf("[TemplateService] 读取工作空间目录失败: %v", err))
 		return
 	}
 
@@ -692,7 +694,9 @@ func (t *TemplateService) cleanWorkspace(workspacePath string) {
 		if entry.Name() == ".git" {
 			continue
 		}
-		os.RemoveAll(filepath.Join(workspacePath, entry.Name()))
+		if err := os.RemoveAll(filepath.Join(workspacePath, entry.Name())); err != nil {
+			t.logger.Warn(fmt.Sprintf("[TemplateService] 清理工作空间文件失败: %s, %v", entry.Name(), err))
+		}
 	}
 }
 
@@ -710,7 +714,6 @@ func (t *TemplateService) failTask(sessionId, errMsg string) {
 	task.Status = "failed"
 	task.Error = errMsg
 	task.CompletedAt = &now
-	t.tasks.Store(sessionId, task)
 }
 
 // completeTask 标记任务完成
@@ -726,7 +729,6 @@ func (t *TemplateService) completeTask(sessionId string) {
 	now := time.Now()
 	task.Status = "completed"
 	task.CompletedAt = &now
-	t.tasks.Store(sessionId, task)
 }
 
 // ==================== 辅助方法 ====================

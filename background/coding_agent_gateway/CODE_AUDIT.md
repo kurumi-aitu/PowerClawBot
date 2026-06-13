@@ -2,35 +2,35 @@
 
 ## 一、BUG 类
 
-### BUG-1：`IGitService` 接口定义重复
+### BUG-1：`IGitService` 接口定义重复 ✅ 已修复
 
 - `interfaces/services.go:152-177` 和 `service/igit_service.go:5-73` **都定义了** `IGitService` 接口
 - `inject.go:73` 注册的是 `interfaces.IGitService`，`igit_service.go` 中的定义完全没被使用
 - 且两者的 `IGitService` 方法集不一致（`interfaces` 版本多了 `PushTag`），容易造成维护混乱
 
-### BUG-2：`generatePreviewId` 函数重复定义
+### BUG-2：`generatePreviewId` 函数重复定义 ✅ 已修复
 
 - `utils/preview_id.go:9-14` 和 `preview_service.go:234-239` 功能完全相同，重复代码
 
-### BUG-3：`runInitTask` 中 `cleanWorkspace` 调用后未标记失败步骤
+### BUG-3：`runInitTask` 中 `cleanWorkspace` 调用后未标记失败步骤 ✅ 已修复
 
 - `template_service.go:421` 安装依赖失败时调用了 `t.cleanWorkspace(workspacePath)`，但函数体内 `.git` 目录被跳过（`692` 行），且清理后没有向用户说明原因
 - 更严重的是：`cleanWorkspace` 在 `685` 行定义，但 `runInitTask` 在 `421` 行实际使用它时，如果清理本身失败会静默忽略
 
-### BUG-4：SSE 初始化路由绕过认证中间件
+### BUG-4：SSE 初始化路由绕过认证中间件 ✅ 已修复
 
 - `coding_agent_routes.go:489-500` 中 `/workspace/init-sse` 路由手动从 Header 获取 token 并调用 `userSvc.GetUserInfoByToken`
 - 但该路由在 `agentRouter`（无 auth 中间件）下，与其他需要认证的路由（`authRouter`）认证方式不一致
 - 如果 `userSvc.GetUserInfoByToken` 失败，返回的错误信息直接暴露给客户端
 
-### BUG-5：`InitStatus.Mu` 并发安全问题
+### BUG-5：`InitStatus.Mu` 并发安全问题 ✅ 已修复
 
 - `models/types.go:244` 中 `InitStatus.Mu` 是值类型 `sync.Mutex`
 - `template_service.go:346-370` 中 `emitStep` 方法加锁后操作 `task.Steps`，然后 `t.tasks.Store(sessionId, task)` 存储的是同一个指针
 - 但 `runInitTask` 中 `391-394` 行也加锁修改 `task.Status` 后调用 `t.tasks.Store`
 - 虽然用的是同一指针，但 `sync.Map` 不保证指针语义的原子性，存在数据竞争风险
 
-### BUG-6：`ListTags` 时间解析静默丢弃错误
+### BUG-6：`ListTags` 时间解析静默丢弃错误 ✅ 已修复
 
 - `base_git_service.go:119`：`createdAt, _ := time.Parse(time.RFC3339, parts[1])`
 - 解析失败时 `createdAt` 为零值，前端会显示错误的时间
@@ -41,7 +41,7 @@
 - 实际代码中是 `POST /repos`（`coding_agent_routes.go:605`）和 `DELETE /repos/:sessionId`（`coding_agent_routes.go:633`）
 - 文档中写 `GET /api/coding-agent/template?userId=xxx`，实际是 `GET /templates`（需认证）
 
-### BUG-8：`history` 路由中 `userId` 被获取但未使用
+### BUG-8：`history` 路由中 `userId` 被获取但未使用 ✅ 已修复
 
 - `coding_agent_routes.go:816` 获取了 `userId`，`885` 行用 `_ = userId` 消除编译警告
 - 说明该路由设计上应该需要用户信息但实际未使用
