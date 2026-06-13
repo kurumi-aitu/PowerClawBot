@@ -72,6 +72,26 @@ func cleanupExpiredSessions() {
 	}
 }
 
+// checkTenantUser 检查用户是否是租户用户，并验证 TenantId
+// 返回值：
+//   - isTenant: 是否是租户用户
+//   - error: 如果是租户但缺少 TenantId 则返回错误，否则返回 nil
+func checkTenantUser(user hookproto.User, methodName string) (bool, error) {
+	if user.Role != "tenant" {
+		logger.Debug("[%s] 非租户用户，跳过处理: userId=%s, username=%s, role=%s", methodName, user.Id, user.Username, user.Role)
+		return false, nil
+	}
+
+	logger.Debug("[%s] 租户用户: userId=%s, username=%s, tenantId=%s", methodName, user.Id, user.Username, user.TenantId)
+
+	if user.TenantId == "" {
+		logger.Error("[%s] 租户用户缺少 TenantId: userId=%s, username=%s", methodName, user.Id, user.Username)
+		return true, fmt.Errorf("租户用户缺少 TenantId")
+	}
+
+	return true, nil
+}
+
 // NewHookServiceImpl 创建服务实例
 func NewHookServiceImpl(cfg *Config) *HookServiceImpl {
 	return &HookServiceImpl{
@@ -87,6 +107,15 @@ func NewHookServiceImpl(cfg *Config) *HookServiceImpl {
 // 2. 检查租户余额，余额不足则拦截
 func (s *HookServiceImpl) BeforeSessionMessage(ctx context.Context, req *hookproto.UserSessionContext) (*hookproto.HookResponse, error) {
 	logger.Debug("[BeforeSessionMessage] 开始处理: sessionId=%s, tokensUsage=%d", req.SessionId, req.TokensUsage)
+
+	// 检查用户是否是租户
+	isTenant, err := checkTenantUser(req.User, "BeforeSessionMessage")
+	if !isTenant {
+		return &hookproto.HookResponse{}, nil
+	}
+	if err != nil {
+		return &hookproto.HookResponse{Error: err.Error()}, nil
+	}
 
 	// 记录 before 时的 token 用量
 	sessionCache.Lock()
@@ -125,6 +154,15 @@ func (s *HookServiceImpl) BeforeSessionMessage(ctx context.Context, req *hookpro
 func (s *HookServiceImpl) AfterSessionMessage(ctx context.Context, req *hookproto.UserSessionContext) (*hookproto.HookResponse, error) {
 	logger.Debug("[AfterSessionMessage] 开始处理: sessionId=%s, tokensUsage=%d", req.SessionId, req.TokensUsage)
 
+	// 检查用户是否是租户
+	isTenant, err := checkTenantUser(req.User, "AfterSessionMessage")
+	if !isTenant {
+		return &hookproto.HookResponse{}, nil
+	}
+	if err != nil {
+		return &hookproto.HookResponse{Error: err.Error()}, nil
+	}
+
 	// 从缓存获取 before 时的记录
 	sessionCache.RLock()
 	cached, exists := sessionCache.data[req.SessionId]
@@ -155,7 +193,7 @@ func (s *HookServiceImpl) AfterSessionMessage(ctx context.Context, req *hookprot
 
 	// 提交消耗（consumedTokens 作为金额）
 	logger.Debug("[AfterSessionMessage] 提交用量消耗: tenantId=%s, amount=%.0f", req.User.TenantId, float64(consumedTokens))
-	err := consumeUsage(s.httpClient, s.config.BaseUrl, s.config.PlatformId, req.User.TenantId, s.config.SecretKey, float64(consumedTokens), "api_call", req.SessionId, req.Title)
+	err = consumeUsage(s.httpClient, s.config.BaseUrl, s.config.PlatformId, req.User.TenantId, s.config.SecretKey, float64(consumedTokens), "api_call", req.SessionId, req.Title)
 	if err != nil {
 		logger.Error("[AfterSessionMessage] 提交用量消耗失败: %v", err)
 		return &hookproto.HookResponse{
