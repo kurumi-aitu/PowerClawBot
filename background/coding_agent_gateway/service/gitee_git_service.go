@@ -265,15 +265,15 @@ func (g *GiteeGitService) CommitAndPush(workspacePath, message string) error {
 	}
 
 	if !hasRemoteBranch {
-		// 没有远程分支，使用 -u 参数创建并推送
-		g.logger.Info("[GiteeGitService] 远程分支不存在，创建并推送: workspace=" + workspacePath)
+		// 没有远程分支，推送到 master 分支
+		g.logger.Info("[GiteeGitService] 远程分支不存在，创建 master 分支并推送: workspace=" + workspacePath)
 		if pushURL != "" {
-			if err := g.runGit(workspacePath, "push", "-u", pushURL, "HEAD"); err != nil {
-				return fmt.Errorf("git push -u 失败: %w", err)
+			if err := g.runGit(workspacePath, "push", "-u", pushURL, "HEAD:refs/heads/master"); err != nil {
+				return fmt.Errorf("git push 失败: %w", err)
 			}
 		} else {
-			if err := g.runGit(workspacePath, "push", "-u", "origin", "HEAD"); err != nil {
-				return fmt.Errorf("git push -u 失败: %w", err)
+			if err := g.runGit(workspacePath, "push", "-u", "origin", "HEAD:refs/heads/master"); err != nil {
+				return fmt.Errorf("git push 失败: %w", err)
 			}
 		}
 	} else {
@@ -320,17 +320,19 @@ func (g *GiteeGitService) Push(workspacePath string) error {
 	}
 
 	if !hasRemoteBranch {
-		g.logger.Info("[GiteeGitService] 远程分支不存在，创建并推送: workspace=" + workspacePath)
+		// 没有远程分支，推送到 master 分支
+		g.logger.Info("[GiteeGitService] 远程分支不存在，创建 master 分支并推送: workspace=" + workspacePath)
 		if pushURL != "" {
-			if err := g.runGit(workspacePath, "push", "-u", pushURL, "HEAD"); err != nil {
-				return fmt.Errorf("git push -u 失败: %w", err)
+			if err := g.runGit(workspacePath, "push", "-u", pushURL, "HEAD:refs/heads/master"); err != nil {
+				return fmt.Errorf("git push 失败: %w", err)
 			}
 		} else {
-			if err := g.runGit(workspacePath, "push", "-u", "origin", "HEAD"); err != nil {
-				return fmt.Errorf("git push -u 失败: %w", err)
+			if err := g.runGit(workspacePath, "push", "-u", "origin", "HEAD:refs/heads/master"); err != nil {
+				return fmt.Errorf("git push 失败: %w", err)
 			}
 		}
 	} else {
+		// 有远程分支，直接推送
 		if pushURL != "" {
 			if err := g.runGit(workspacePath, "push", pushURL, "HEAD"); err != nil {
 				return fmt.Errorf("git push 失败: %w", err)
@@ -363,11 +365,16 @@ func (g *GiteeGitService) GetHistory(workspacePath string, limit int) ([]models.
 		return nil, fmt.Errorf("获取提交历史失败: %w", err)
 	}
 
-	// 获取远程分支的最新 commit hash
+	// 获取远程分支的最新 commit hash（使用当前分支的远程跟踪分支）
 	remoteHead := ""
-	remoteOutput, err := g.runGitOutput(workspacePath, "rev-parse", "refs/remotes/origin/HEAD")
-	if err == nil {
-		remoteHead = strings.TrimSpace(remoteOutput)
+	branchName, _ := g.runGitOutput(workspacePath, "rev-parse", "--abbrev-ref", "HEAD")
+	branchName = strings.TrimSpace(branchName)
+	if branchName != "" {
+		remoteRef := fmt.Sprintf("refs/remotes/origin/%s", branchName)
+		remoteOutput, err := g.runGitOutput(workspacePath, "rev-parse", remoteRef)
+		if err == nil {
+			remoteHead = strings.TrimSpace(remoteOutput)
+		}
 	}
 
 	var history []models.CommitHistory

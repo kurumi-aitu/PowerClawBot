@@ -238,15 +238,15 @@ func (c *CnbGitService) CommitAndPush(workspacePath, message string) error {
 	}
 
 	if !hasRemoteBranch {
-		// 没有远程分支，使用 -u 参数创建并推送
-		c.logger.Info("[CnbGitService] 远程分支不存在，创建并推送: workspace=" + workspacePath)
+		// 没有远程分支，推送到 master 分支
+		c.logger.Info("[CnbGitService] 远程分支不存在，创建 master 分支并推送: workspace=" + workspacePath)
 		if pushURL != "" {
-			if err := c.runGit(workspacePath, "push", "-u", pushURL, "HEAD"); err != nil {
-				return fmt.Errorf("git push -u 失败: %w", err)
+			if err := c.runGit(workspacePath, "push", "-u", pushURL, "HEAD:refs/heads/master"); err != nil {
+				return fmt.Errorf("git push 失败: %w", err)
 			}
 		} else {
-			if err := c.runGit(workspacePath, "push", "-u", "origin", "HEAD"); err != nil {
-				return fmt.Errorf("git push -u 失败: %w", err)
+			if err := c.runGit(workspacePath, "push", "-u", "origin", "HEAD:refs/heads/master"); err != nil {
+				return fmt.Errorf("git push 失败: %w", err)
 			}
 		}
 	} else {
@@ -298,17 +298,19 @@ func (c *CnbGitService) Push(workspacePath string) error {
 	}
 
 	if !hasRemoteBranch {
-		// 没有远程分支，使用 -u 参数创建并推送
+		// 没有远程分支，推送到 master 分支
+		c.logger.Info("[CnbGitService] 远程分支不存在，创建 master 分支并推送: workspace=" + workspacePath)
 		if pushURL != "" {
-			if err := c.runGit(workspacePath, "push", "-u", pushURL, "HEAD"); err != nil {
-				return fmt.Errorf("git push -u 失败: %w", err)
+			if err := c.runGit(workspacePath, "push", "-u", pushURL, "HEAD:refs/heads/master"); err != nil {
+				return fmt.Errorf("git push 失败: %w", err)
 			}
 		} else {
-			if err := c.runGit(workspacePath, "push", "-u", "origin", "HEAD"); err != nil {
-				return fmt.Errorf("git push -u 失败: %w", err)
+			if err := c.runGit(workspacePath, "push", "-u", "origin", "HEAD:refs/heads/master"); err != nil {
+				return fmt.Errorf("git push 失败: %w", err)
 			}
 		}
 	} else {
+		// 有远程分支，直接推送
 		if pushURL != "" {
 			if err := c.runGit(workspacePath, "push", pushURL, "HEAD"); err != nil {
 				return fmt.Errorf("git push 失败: %w", err)
@@ -341,11 +343,16 @@ func (c *CnbGitService) GetHistory(workspacePath string, limit int) ([]models.Co
 		return nil, fmt.Errorf("获取提交历史失败: %w", err)
 	}
 
-	// 获取远程分支的最新 commit hash，用于判断哪些提交已推送
+	// 获取远程分支的最新 commit hash（使用当前分支的远程跟踪分支）
 	remoteHead := ""
-	remoteOutput, err := c.runGitOutput(workspacePath, "rev-parse", "refs/remotes/origin/HEAD")
-	if err == nil {
-		remoteHead = strings.TrimSpace(remoteOutput)
+	branchName, _ := c.runGitOutput(workspacePath, "rev-parse", "--abbrev-ref", "HEAD")
+	branchName = strings.TrimSpace(branchName)
+	if branchName != "" {
+		remoteRef := fmt.Sprintf("refs/remotes/origin/%s", branchName)
+		remoteOutput, err := c.runGitOutput(workspacePath, "rev-parse", remoteRef)
+		if err == nil {
+			remoteHead = strings.TrimSpace(remoteOutput)
+		}
 	}
 
 	var history []models.CommitHistory
@@ -469,16 +476,20 @@ func (c *CnbGitService) repoExists(repoPath string) (bool, error) {
 func (c *CnbGitService) createRepo(orgSlug, repoName string) error {
 	url := fmt.Sprintf("%s/%s/-/repos", c.config.GitBaseURL, orgSlug)
 
-	reqBody := map[string]string{
-		"name":       repoName,
-		"description": fmt.Sprintf("由 Power Claw Bot 自动创建: %s", repoName),
-		"visibility": "private",
+	// CNB API 要求的参数格式
+	reqBody := map[string]interface{}{
+		"name":        repoName,
+		"description": fmt.Sprintf("Power Claw Bot: %s", repoName),
+		"visibility":  "private",
+		"initialize":  false, // 不自动初始化，由本地推送
 	}
 
 	jsonData, err := json.Marshal(reqBody)
 	if err != nil {
 		return fmt.Errorf("序列化请求失败: %w", err)
 	}
+
+	c.logger.Info(fmt.Sprintf("[CnbGitService] 创建远程仓库: url=%s, body=%s", url, string(jsonData)))
 
 	req, err := http.NewRequest("POST", url, bytes.NewBuffer(jsonData))
 	if err != nil {
@@ -495,11 +506,14 @@ func (c *CnbGitService) createRepo(orgSlug, repoName string) error {
 	}
 	defer resp.Body.Close()
 
+	body, _ := io.ReadAll(resp.Body)
+
 	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		c.logger.Error(fmt.Sprintf("[CnbGitService] 创建仓库失败: status=%d, body=%s", resp.StatusCode, string(body)))
 		return fmt.Errorf("创建仓库失败: status=%d, body=%s", resp.StatusCode, string(body))
 	}
 
+	c.logger.Info(fmt.Sprintf("[CnbGitService] 远程仓库已创建: %s/%s", orgSlug, repoName))
 	return nil
 }
 
