@@ -121,26 +121,26 @@
 
 ## 四、代码重复
 
-### DUP-1：三个 Git 平台服务的 `CommitAndPush`、`Push` 方法完全相同
+### DUP-1：三个 Git 平台服务的 `CommitAndPush`、`Push` 方法完全相同 ✅ 已修复
 
 - `github_git_service.go:78-85`
 - `gitee_git_service.go:77-84`
 - `cnb_git_service.go:77-84`
 - 都是调用 `CommitAndPushHelper`/`PushHelper`，应该在 `BaseGitService` 中统一实现
 
-### DUP-2：`getOwner`/`getOrgSlug` 方法重复
+### DUP-2：`getOwner`/`getOrgSlug` 方法重复 ✅ 已修复
 
 - `github_git_service.go:117-125`（`getOwner`）
 - `gitee_git_service.go:116-124`（`getOwner`）
 - `cnb_git_service.go:128-136`（`getOrgSlug`）
 - 逻辑完全相同
 
-### DUP-3：`repoExists`、`createRepo`、`isUserOwner` 三个平台高度相似
+### DUP-3：`repoExists`、`createRepo`、`isUserOwner` 三个平台高度相似 ✅ 已修复
 
 - GitHub 和 Gitee 的实现几乎一模一样，只是 URL 和认证方式不同
 - 应该抽象为通用方法
 
-### DUP-4：路由中的错误响应模式重复
+### DUP-4：路由中的错误响应模式重复 ✅ 已修复
 
 - `coding_agent_routes.go` 中大量重复的错误处理代码：
   ```go

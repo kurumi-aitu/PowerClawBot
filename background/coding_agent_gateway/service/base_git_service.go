@@ -1,7 +1,10 @@
 package service
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,9 +18,11 @@ import (
 // BaseGitService Git 服务基础实现
 // 包含所有 Git 平台共用的方法，各平台服务通过嵌入此结构体复用代码
 type BaseGitService struct {
-	Logger      interfaces.ILogger
-	Config      *config.Config
-	ServiceName string // 服务名称，用于日志前缀，如 "[GitHubGitService]"
+	Logger         interfaces.ILogger
+	Config         *config.Config
+	ServiceName    string                                  // 服务名称，用于日志前缀
+	Client         *http.Client                            // HTTP 客户端（供远程 API 调用）
+	GetAuthPushURL func(workspacePath string) (string, error) // 获取带认证的推送 URL（各平台实现不同）
 }
 
 // ==================== 仓库管理 ====================
@@ -185,6 +190,89 @@ func (b *BaseGitService) HasChanges(workspacePath string) (bool, error) {
 		return false, fmt.Errorf("检查变更状态失败: %w", err)
 	}
 	return strings.TrimSpace(output) != "", nil
+}
+
+// CommitAndPush 提交所有更改并推送到远程
+func (b *BaseGitService) CommitAndPush(workspacePath, message string) error {
+	return b.CommitAndPushHelper(workspacePath, message, b.GetAuthPushURL)
+}
+
+// Push 推送本地提交到远程
+func (b *BaseGitService) Push(workspacePath string) error {
+	return b.PushHelper(workspacePath, b.GetAuthPushURL)
+}
+
+// GetOwner 从 GIT_BASE_URL 配置中提取所有者（用户名/组织名）
+// 即 URL 路径的最后一段，如 https://github.com/myorg -> myorg
+func (b *BaseGitService) GetOwner() string {
+	if b.Config.GitBaseURL != "" {
+		parts := strings.Split(strings.TrimRight(b.Config.GitBaseURL, "/"), "/")
+		if len(parts) > 0 {
+			return parts[len(parts)-1]
+		}
+	}
+	return ""
+}
+
+// ==================== 远程 API 通用辅助 ====================
+
+// apiGet 发送 GET 请求并返回状态码
+func (b *BaseGitService) apiGet(url string, headers map[string]string) (int, []byte, error) {
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return 0, nil, fmt.Errorf("创建请求失败: %w", err)
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	resp, err := b.Client.Do(req)
+	if err != nil {
+		return 0, nil, fmt.Errorf("请求失败: %w", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, body, nil
+}
+
+// apiDelete 发送 DELETE 请求并返回状态码
+func (b *BaseGitService) apiDelete(url string, headers map[string]string) (int, []byte, error) {
+	req, err := http.NewRequest("DELETE", url, nil)
+	if err != nil {
+		return 0, nil, fmt.Errorf("创建请求失败: %w", err)
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	resp, err := b.Client.Do(req)
+	if err != nil {
+		return 0, nil, fmt.Errorf("请求失败: %w", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, body, nil
+}
+
+// apiPostJSON 发送 POST JSON 请求并返回状态码
+func (b *BaseGitService) apiPostJSON(url string, payload interface{}, headers map[string]string) (int, []byte, error) {
+	jsonData, err := json.Marshal(payload)
+	if err != nil {
+		return 0, nil, fmt.Errorf("序列化请求失败: %w", err)
+	}
+	req, err := http.NewRequest("POST", url, strings.NewReader(string(jsonData)))
+	if err != nil {
+		return 0, nil, fmt.Errorf("创建请求失败: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	resp, err := b.Client.Do(req)
+	if err != nil {
+		return 0, nil, fmt.Errorf("请求失败: %w", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, body, nil
 }
 
 // GetHistory 获取提交历史

@@ -41,9 +41,14 @@ func respondError(c *gin.Context, statusCode int, publicMsg string, err error, l
 
 // respondBadRequest 返回参数错误响应
 func respondBadRequest(c *gin.Context, err error) {
+	respondBadRequestMsg(c, "请求参数无效")
+}
+
+// respondBadRequestMsg 返回参数错误响应（自定义消息）
+func respondBadRequestMsg(c *gin.Context, msg string) {
 	c.JSON(http.StatusBadRequest, gin.H{
 		"success": false,
-		"error":   "请求参数无效",
+		"error":   msg,
 	})
 }
 
@@ -58,6 +63,14 @@ func respondUnauthorized(c *gin.Context) {
 // respondInternalError 返回内部错误响应
 func respondInternalError(c *gin.Context, err error, logger interfaces.ILogger, logPrefix string) {
 	respondError(c, http.StatusInternalServerError, "服务器内部错误", err, logger, logPrefix)
+}
+
+// respondNotFound 返回资源不存在响应
+func respondNotFound(c *gin.Context, msg string) {
+	c.JSON(http.StatusNotFound, gin.H{
+		"success": false,
+		"error":   msg,
+	})
 }
 
 // RegisterCodingAgentRoutes 注册 coding agent 相关路由
@@ -218,10 +231,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 			// 检查文件扩展名
 			if !isTemplateFile(header.Filename) {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "只支持 .rar 或 .zip 格式的模板文件",
-				})
+				respondBadRequestMsg(c, "只支持 .rar 或 .zip 格式的模板文件")
 				return
 			}
 
@@ -320,10 +330,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		authRouter.GET("/preview", func(c *gin.Context) {
 			sessionId := c.Query("sessionId")
 			if sessionId == "" {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "sessionId 参数不能为空",
-				})
+				respondBadRequestMsg(c, "sessionId 参数不能为空")
 				return
 			}
 
@@ -354,10 +361,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		authRouter.DELETE("/preview", func(c *gin.Context) {
 			sessionId := c.Query("sessionId")
 			if sessionId == "" {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "sessionId 参数不能为空",
-				})
+				respondBadRequestMsg(c, "sessionId 参数不能为空")
 				return
 			}
 
@@ -413,10 +417,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		agentRouter.GET("/workspace/init-status", func(c *gin.Context) {
 			sessionId := c.Query("sessionId")
 			if sessionId == "" {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "sessionId 参数不能为空",
-				})
+				respondBadRequestMsg(c, "sessionId 参数不能为空")
 				return
 			}
 
@@ -566,10 +567,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		agentRouter.GET("/workspace/init-task", func(c *gin.Context) {
 			sessionId := c.Query("sessionId")
 			if sessionId == "" {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "sessionId 参数不能为空",
-				})
+				respondBadRequestMsg(c, "sessionId 参数不能为空")
 				return
 			}
 
@@ -700,10 +698,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		authRouter.GET("/snapshots", func(c *gin.Context) {
 			sessionId := c.Query("sessionId")
 			if sessionId == "" {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "sessionId 参数不能为空",
-				})
+				respondBadRequestMsg(c, "sessionId 参数不能为空")
 				return
 			}
 
@@ -734,10 +729,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			name := c.Param("name")
 			sessionId := c.Query("sessionId")
 			if sessionId == "" {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "sessionId 参数不能为空",
-				})
+				respondBadRequestMsg(c, "sessionId 参数不能为空")
 				return
 			}
 
@@ -779,10 +771,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			}
 
 			if req.SessionId == "" {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "sessionId 参数不能为空",
-				})
+				respondBadRequestMsg(c, "sessionId 参数不能为空")
 				return
 			}
 
@@ -885,10 +874,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		authRouter.GET("/history", func(c *gin.Context) {
 			sessionId := c.Query("sessionId")
 			if sessionId == "" {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "sessionId 参数不能为空",
-				})
+				respondBadRequestMsg(c, "sessionId 参数不能为空")
 				return
 			}
 
@@ -1037,10 +1023,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 			if project == nil {
-				c.JSON(http.StatusNotFound, gin.H{
-					"success": false,
-					"error":   "项目不存在",
-				})
+				respondNotFound(c, "项目不存在")
 				return
 			}
 
