@@ -51,5 +51,15 @@ func checkGitEnvironment() error {
 // shutdownModules 关闭所有模块
 func shutdownModules() {
 	logger := serverids.GetLogger()
+
+	// 关闭数据库连接
+	if sqliteDB != nil {
+		if err := sqliteDB.Close(); err != nil {
+			logger.Error(fmt.Sprintf("[CodingAgentGateway] 关闭数据库失败: %v", err))
+		} else {
+			logger.Info("[CodingAgentGateway] 数据库已关闭")
+		}
+	}
+
 	logger.Info("[CodingAgentGateway] 所有模块已关闭")
 }

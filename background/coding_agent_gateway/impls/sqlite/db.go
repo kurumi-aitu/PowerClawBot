@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -18,6 +19,16 @@ type SqliteDB struct {
 	dbPath string
 	// 互斥锁
 	mu sync.RWMutex
+}
+
+// Migration 数据库迁移
+type Migration struct {
+	// 版本号
+	Version int
+	// 描述
+	Description string
+	// 执行函数
+	Up func(db *sql.DB) error
 }
 
 // NewSqliteDB 创建 SQLite 数据库实例
@@ -60,135 +71,149 @@ func NewSqliteDB(rootDir string) (*SqliteDB, error) {
 		dbPath: dbPath,
 	}
 
-	// 创建表
-	if err := sdb.createTables(); err != nil {
+	// 执行迁移
+	if err := sdb.runMigrations(); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("创建表失败: %w", err)
+		return nil, fmt.Errorf("数据库迁移失败: %w", err)
 	}
 
 	return sdb, nil
 }
 
-// createTables 创建数据表
-func (s *SqliteDB) createTables() error {
-	queries := []string{
-		`CREATE TABLE IF NOT EXISTS users (
-			user_id       TEXT PRIMARY KEY,
-			username      TEXT NOT NULL DEFAULT '',
-			role          TEXT NOT NULL DEFAULT 'user',
-			last_active_at INTEGER NOT NULL DEFAULT 0
-		)`,
-		`CREATE TABLE IF NOT EXISTS templates (
-			template_id   TEXT PRIMARY KEY,
-			user_id       TEXT NOT NULL,
-			name          TEXT NOT NULL DEFAULT '',
-			description   TEXT NOT NULL DEFAULT '',
-			file_name     TEXT NOT NULL DEFAULT '',
-			file_path     TEXT NOT NULL DEFAULT '',
-			file_size     INTEGER NOT NULL DEFAULT 0,
-			created_at    INTEGER NOT NULL DEFAULT 0,
-			updated_at    INTEGER NOT NULL DEFAULT 0,
-			FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
-		)`,
-		`CREATE INDEX IF NOT EXISTS idx_templates_user_id ON templates(user_id)`,
-		`CREATE TABLE IF NOT EXISTS projects (
-			project_id   TEXT PRIMARY KEY,
-			user_id      TEXT NOT NULL,
-			name         TEXT NOT NULL,
-			description  TEXT NOT NULL DEFAULT '',
-			created_at   INTEGER NOT NULL DEFAULT 0,
-			updated_at   INTEGER NOT NULL DEFAULT 0,
-			FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
-		)`,
-		`CREATE INDEX IF NOT EXISTS idx_projects_user_id ON projects(user_id)`,
-		`CREATE TABLE IF NOT EXISTS applications (
-			app_id        TEXT PRIMARY KEY,
-			project_id    TEXT NOT NULL,
-			user_id       TEXT NOT NULL,
-			name          TEXT NOT NULL,
-			remark        TEXT NOT NULL DEFAULT '',
-			session_id    TEXT NOT NULL DEFAULT '',
-			workspace_dir TEXT NOT NULL DEFAULT '',
-			repo_name     TEXT NOT NULL DEFAULT '',
-			preview_url   TEXT NOT NULL DEFAULT '',
-			token_usage   INTEGER NOT NULL DEFAULT 0,
-			created_at    INTEGER NOT NULL DEFAULT 0,
-			updated_at    INTEGER NOT NULL DEFAULT 0,
-			FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE CASCADE,
-			FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
-		)`,
-		`CREATE INDEX IF NOT EXISTS idx_applications_project_id ON applications(project_id)`,
-		`CREATE INDEX IF NOT EXISTS idx_applications_user_id ON applications(user_id)`,
-		`CREATE INDEX IF NOT EXISTS idx_applications_session_id ON applications(session_id)`,
+// getMigrations 获取所有迁移
+func (s *SqliteDB) getMigrations() []Migration {
+	return []Migration{
+		{
+			Version:     1,
+			Description: "创建基础表结构",
+			Up: func(db *sql.DB) error {
+				queries := []string{
+					`CREATE TABLE IF NOT EXISTS users (
+						user_id       TEXT PRIMARY KEY,
+						username      TEXT NOT NULL DEFAULT '',
+						role          TEXT NOT NULL DEFAULT 'user',
+						last_active_at INTEGER NOT NULL DEFAULT 0
+					)`,
+					`CREATE TABLE IF NOT EXISTS templates (
+						template_id   TEXT PRIMARY KEY,
+						user_id       TEXT NOT NULL,
+						name          TEXT NOT NULL DEFAULT '',
+						description   TEXT NOT NULL DEFAULT '',
+						file_name     TEXT NOT NULL DEFAULT '',
+						file_path     TEXT NOT NULL DEFAULT '',
+						file_size     INTEGER NOT NULL DEFAULT 0,
+						created_at    INTEGER NOT NULL DEFAULT 0,
+						updated_at    INTEGER NOT NULL DEFAULT 0,
+						FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+					)`,
+					`CREATE INDEX IF NOT EXISTS idx_templates_user_id ON templates(user_id)`,
+					`CREATE TABLE IF NOT EXISTS projects (
+						project_id   TEXT PRIMARY KEY,
+						user_id      TEXT NOT NULL,
+						name         TEXT NOT NULL,
+						description  TEXT NOT NULL DEFAULT '',
+						created_at   INTEGER NOT NULL DEFAULT 0,
+						updated_at   INTEGER NOT NULL DEFAULT 0,
+						FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+					)`,
+					`CREATE INDEX IF NOT EXISTS idx_projects_user_id ON projects(user_id)`,
+					`CREATE TABLE IF NOT EXISTS applications (
+						app_id        TEXT PRIMARY KEY,
+						project_id    TEXT NOT NULL,
+						user_id       TEXT NOT NULL,
+						name          TEXT NOT NULL,
+						remark        TEXT NOT NULL DEFAULT '',
+						session_id    TEXT NOT NULL DEFAULT '',
+						workspace_dir TEXT NOT NULL DEFAULT '',
+						repo_name     TEXT NOT NULL DEFAULT '',
+						preview_url   TEXT NOT NULL DEFAULT '',
+						token_usage   INTEGER NOT NULL DEFAULT 0,
+						created_at    INTEGER NOT NULL DEFAULT 0,
+						updated_at    INTEGER NOT NULL DEFAULT 0,
+						FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE CASCADE,
+						FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+					)`,
+					`CREATE INDEX IF NOT EXISTS idx_applications_project_id ON applications(project_id)`,
+					`CREATE INDEX IF NOT EXISTS idx_applications_user_id ON applications(user_id)`,
+					`CREATE INDEX IF NOT EXISTS idx_applications_session_id ON applications(session_id)`,
+				}
+
+				for _, query := range queries {
+					if _, err := db.Exec(query); err != nil {
+						return fmt.Errorf("执行 SQL 失败: %s, 错误: %w", query, err)
+					}
+				}
+				return nil
+			},
+		},
+	}
+}
+
+// runMigrations 执行数据库迁移
+func (s *SqliteDB) runMigrations() error {
+	// 创建迁移版本表
+	if _, err := s.db.Exec(`
+		CREATE TABLE IF NOT EXISTS schema_migrations (
+			version INTEGER PRIMARY KEY,
+			description TEXT NOT NULL DEFAULT '',
+			applied_at INTEGER NOT NULL DEFAULT 0
+		)
+	`); err != nil {
+		return fmt.Errorf("创建迁移版本表失败: %w", err)
 	}
 
-	for _, query := range queries {
-		if _, err := s.db.Exec(query); err != nil {
-			return fmt.Errorf("执行 SQL 失败: %s, 错误: %w", query, err)
+	// 获取已应用的迁移版本
+	appliedVersions, err := s.getAppliedVersions()
+	if err != nil {
+		return fmt.Errorf("获取已应用版本失败: %w", err)
+	}
+
+	// 获取所有迁移
+	migrations := s.getMigrations()
+
+	// 执行未应用的迁移
+	for _, m := range migrations {
+		if _, applied := appliedVersions[m.Version]; applied {
+			continue
 		}
-	}
 
-	// 执行数据库迁移
-	if err := s.migrateTables(); err != nil {
-		return fmt.Errorf("数据库迁移失败: %w", err)
+		// 执行迁移
+		if err := m.Up(s.db); err != nil {
+			return fmt.Errorf("执行迁移 v%d (%s) 失败: %w", m.Version, m.Description, err)
+		}
+
+		// 记录迁移
+		if _, err := s.db.Exec(
+			"INSERT INTO schema_migrations (version, description, applied_at) VALUES (?, ?, ?)",
+			m.Version, m.Description, time.Now().Unix(),
+		); err != nil {
+			return fmt.Errorf("记录迁移版本失败: %w", err)
+		}
+
+		fmt.Printf("[SQLite] 迁移 v%d 已应用: %s\n", m.Version, m.Description)
 	}
 
 	return nil
 }
 
-// migrateTables 执行数据库表迁移
-// 检查并添加缺失的列
-func (s *SqliteDB) migrateTables() error {
-	// 应用表迁移
-	// 检查 applications 表是否有 workspace_dir 列
-	hasColumn, err := s.hasColumn("applications", "workspace_dir")
+// getAppliedVersions 获取已应用的迁移版本
+func (s *SqliteDB) getAppliedVersions() (map[int]bool, error) {
+	rows, err := s.db.Query("SELECT version FROM schema_migrations")
 	if err != nil {
-		return fmt.Errorf("检查 workspace_dir 列失败: %w", err)
-	}
-	if !hasColumn {
-		if _, err := s.db.Exec("ALTER TABLE applications ADD COLUMN workspace_dir TEXT NOT NULL DEFAULT ''"); err != nil {
-			return fmt.Errorf("添加 workspace_dir 列失败: %w", err)
-		}
-	}
-
-	// 检查 applications 表是否有 repo_name 列
-	hasColumn, err = s.hasColumn("applications", "repo_name")
-	if err != nil {
-		return fmt.Errorf("检查 repo_name 列失败: %w", err)
-	}
-	if !hasColumn {
-		if _, err := s.db.Exec("ALTER TABLE applications ADD COLUMN repo_name TEXT NOT NULL DEFAULT ''"); err != nil {
-			return fmt.Errorf("添加 repo_name 列失败: %w", err)
-		}
-	}
-
-	return nil
-}
-
-// hasColumn 检查表是否有指定列
-func (s *SqliteDB) hasColumn(tableName, columnName string) (bool, error) {
-	rows, err := s.db.Query(fmt.Sprintf("PRAGMA table_info(%s)", tableName))
-	if err != nil {
-		return false, err
+		return nil, err
 	}
 	defer rows.Close()
 
+	versions := make(map[int]bool)
 	for rows.Next() {
-		var cid int
-		var name string
-		var typ string
-		var notnull int
-		var dfltValue interface{}
-		var pk int
-		if err := rows.Scan(&cid, &name, &typ, &notnull, &dfltValue, &pk); err != nil {
-			return false, err
+		var version int
+		if err := rows.Scan(&version); err != nil {
+			return nil, err
 		}
-		if name == columnName {
-			return true, nil
-		}
+		versions[version] = true
 	}
 
-	return false, nil
+	return versions, nil
 }
 
 // GetDB 获取数据库连接
