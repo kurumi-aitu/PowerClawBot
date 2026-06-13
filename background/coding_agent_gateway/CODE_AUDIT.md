@@ -225,7 +225,7 @@
 - `template_service.go:489`：`context.WithTimeout(ctx, 60*time.Second)`
 - 大模板解压可能超过 60 秒
 
-### OTHER-3：`exec.Command` 无超时控制
+### OTHER-3：`exec.Command` 无超时控制 ✅ 已修复
 
 - `template_service.go:569-592`（`installDependencies`）、`645-682`（`buildProject`）
 - `bun install`、`npm run build` 等命令可能长时间运行
@@ -247,7 +247,7 @@
 - `db.go:49`：`PRAGMA journal_mode=WAL`
 - Windows 上的 SQLite WAL 模式与 Linux 行为不同，可能在多进程访问时出问题
 
-### OTHER-7：`DeleteApplication` 未删除预览挂载
+### OTHER-7：`DeleteApplication` 未删除预览挂载 ✅ 已修复（LOGIC-6 中一并处理）
 
 - `application_service.go:138-154`：删除应用时不调用 `previewSvc.DeletePreview(sessionId)`
 - 预览服务中的挂载点会残留，占用内存

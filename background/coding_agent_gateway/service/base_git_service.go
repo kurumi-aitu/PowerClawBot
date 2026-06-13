@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -381,7 +382,7 @@ func (b *BaseGitService) IsCommitPushed(workspacePath, commitHash, remoteHead st
 	return false
 }
 
-// CloneRepo 克隆远程仓库
+// CloneRepo 克隆远程仓库（5 分钟超时）
 func (b *BaseGitService) CloneRepo(remoteURL, workspacePath string) error {
 	// 确保父目录存在
 	parentDir := filepath.Dir(workspacePath)
@@ -389,8 +390,14 @@ func (b *BaseGitService) CloneRepo(remoteURL, workspacePath string) error {
 		return fmt.Errorf("创建父目录失败: %w", err)
 	}
 
-	cmd := exec.Command("git", "clone", remoteURL, workspacePath)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "git", "clone", remoteURL, workspacePath)
 	output, err := cmd.CombinedOutput()
+	if ctx.Err() == context.DeadlineExceeded {
+		return fmt.Errorf("克隆超时（超过 5 分钟）")
+	}
 	if err != nil {
 		return fmt.Errorf("克隆失败: %s", string(output))
 	}
@@ -440,11 +447,18 @@ func (b *BaseGitService) ConfigureGitUser(workspacePath string) {
 	}
 }
 
-// RunGit 执行 git 命令（不关心输出）
+// RunGit 执行 git 命令（不关心输出，默认 2 分钟超时）
 func (b *BaseGitService) RunGit(workspacePath string, args ...string) error {
-	cmd := exec.Command("git", args...)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = workspacePath
 	output, err := cmd.CombinedOutput()
+	if ctx.Err() == context.DeadlineExceeded {
+		b.Logger.Error(fmt.Sprintf("[%s] git 命令超时: git %s", b.ServiceName, strings.Join(args, " ")))
+		return fmt.Errorf("git %s 超时（超过 2 分钟）", strings.Join(args, " "))
+	}
 	if err != nil {
 		b.Logger.Error(fmt.Sprintf("[%s] git 命令执行失败: git %s, output: %s, error: %v",
 			b.ServiceName, strings.Join(args, " "), string(output), err))
@@ -453,11 +467,18 @@ func (b *BaseGitService) RunGit(workspacePath string, args ...string) error {
 	return nil
 }
 
-// RunGitOutput 执行 git 命令并返回输出
+// RunGitOutput 执行 git 命令并返回输出（默认 2 分钟超时）
 func (b *BaseGitService) RunGitOutput(workspacePath string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = workspacePath
 	output, err := cmd.CombinedOutput()
+	if ctx.Err() == context.DeadlineExceeded {
+		b.Logger.Error(fmt.Sprintf("[%s] git 命令超时: git %s", b.ServiceName, strings.Join(args, " ")))
+		return "", fmt.Errorf("git %s 超时（超过 2 分钟）", strings.Join(args, " "))
+	}
 	if err != nil {
 		b.Logger.Error(fmt.Sprintf("[%s] git 命令执行失败: git %s, output: %s, error: %v",
 			b.ServiceName, strings.Join(args, " "), string(output), err))

@@ -564,25 +564,31 @@ func (t *TemplateService) detectPackageManager(workspacePath string) string {
 	return "bun"
 }
 
-// installDependencies 安装依赖
+// installDependencies 安装依赖（5 分钟超时）
 func (t *TemplateService) installDependencies(workspacePath, packageManager string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+
 	var cmd *exec.Cmd
 
 	switch packageManager {
 	case "bun":
-		cmd = exec.Command("bun", "install")
+		cmd = exec.CommandContext(ctx, "bun", "install")
 	case "pnpm":
-		cmd = exec.Command("pnpm", "install")
+		cmd = exec.CommandContext(ctx, "pnpm", "install")
 	case "yarn":
-		cmd = exec.Command("yarn", "install")
+		cmd = exec.CommandContext(ctx, "yarn", "install")
 	case "npm":
-		cmd = exec.Command("npm", "install")
+		cmd = exec.CommandContext(ctx, "npm", "install")
 	default:
 		return fmt.Errorf("不支持的包管理器: %s", packageManager)
 	}
 
 	cmd.Dir = workspacePath
 	output, err := cmd.CombinedOutput()
+	if ctx.Err() == context.DeadlineExceeded {
+		return fmt.Errorf("%s install 超时（超过 5 分钟）", packageManager)
+	}
 	if err != nil {
 		return fmt.Errorf("%s install 失败: %s", packageManager, string(output))
 	}
@@ -640,7 +646,7 @@ func (t *TemplateService) createInitedFile(workspacePath string) error {
 	return os.WriteFile(initedPath, []byte("isInited=true\n"), 0644)
 }
 
-// buildProject 构建项目
+// buildProject 构建项目（10 分钟超时）
 func (t *TemplateService) buildProject(workspacePath, packageManager string) error {
 	packageJsonPath := filepath.Join(workspacePath, "package.json")
 	if _, err := os.Stat(packageJsonPath); os.IsNotExist(err) {
@@ -656,23 +662,29 @@ func (t *TemplateService) buildProject(workspacePath, packageManager string) err
 		return nil
 	}
 
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+
 	var cmd *exec.Cmd
 
 	switch packageManager {
 	case "bun":
-		cmd = exec.Command("bun", "run", "build")
+		cmd = exec.CommandContext(ctx, "bun", "run", "build")
 	case "pnpm":
-		cmd = exec.Command("pnpm", "run", "build")
+		cmd = exec.CommandContext(ctx, "pnpm", "run", "build")
 	case "yarn":
-		cmd = exec.Command("yarn", "build")
+		cmd = exec.CommandContext(ctx, "yarn", "build")
 	case "npm":
-		cmd = exec.Command("npm", "run", "build")
+		cmd = exec.CommandContext(ctx, "npm", "run", "build")
 	default:
 		return fmt.Errorf("不支持的包管理器: %s", packageManager)
 	}
 
 	cmd.Dir = workspacePath
 	output, err := cmd.CombinedOutput()
+	if ctx.Err() == context.DeadlineExceeded {
+		return fmt.Errorf("构建超时（超过 10 分钟）")
+	}
 	if err != nil {
 		return fmt.Errorf("构建失败: %s", string(output))
 	}
