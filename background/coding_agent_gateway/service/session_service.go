@@ -17,18 +17,50 @@ type SessionWorkspace struct {
 	WorkspaceDir string `json:"workspaceDir"`
 }
 
+// sessionCacheItem 会话缓存项
+type sessionCacheItem struct {
+	workspace *SessionWorkspace
+	expireAt  time.Time
+}
+
 // SessionService 会话服务
 // 管理会话的工作空间信息缓存
 type SessionService struct {
 	logger interfaces.ILogger
-	// 会话工作空间信息缓存 (sessionId -> SessionWorkspace)
+	// 会话工作空间信息缓存 (sessionId -> *sessionCacheItem)
 	cache sync.Map
 }
 
+// 缓存过期时间：1 小时
+const sessionCacheExpiration = 1 * time.Hour
+
 // NewSessionService 创建会话服务实例
 func NewSessionService(logger interfaces.ILogger) *SessionService {
-	return &SessionService{
+	svc := &SessionService{
 		logger: logger,
+	}
+
+	// 启动定期清理过期缓存的 goroutine
+	go svc.cleanExpiredCache()
+
+	return svc
+}
+
+// cleanExpiredCache 定期清理过期缓存
+func (s *SessionService) cleanExpiredCache() {
+	ticker := time.NewTicker(10 * time.Minute)
+	defer ticker.Stop()
+
+	for range ticker.C {
+		now := time.Now()
+		s.cache.Range(func(key, value interface{}) bool {
+			item := value.(*sessionCacheItem)
+			if now.After(item.expireAt) {
+				s.cache.Delete(key)
+				s.logger.Debug(fmt.Sprintf("[SessionService] 清理过期缓存: sessionId=%s", key))
+			}
+			return true
+		})
 	}
 }
 
@@ -37,29 +69,44 @@ func NewSessionService(logger interfaces.ILogger) *SessionService {
 func (s *SessionService) GetWorkspace(sessionId, token string) (*SessionWorkspace, error) {
 	// 先从缓存中查找
 	if cached, ok := s.cache.Load(sessionId); ok {
-		s.logger.Debug(fmt.Sprintf("[SessionService] 从缓存获取工作空间信息: sessionId=%s", sessionId))
-		return cached.(*SessionWorkspace), nil
+		item := cached.(*sessionCacheItem)
+		// 检查是否过期
+		if time.Now().Before(item.expireAt) {
+			s.logger.Debug(fmt.Sprintf("[SessionService] 从缓存获取工作空间信息: sessionId=%s", sessionId))
+			return item.workspace, nil
+		}
+		// 过期了，删除
+		s.cache.Delete(sessionId)
 	}
 
-	// 缓存中没有，从主 gateway 获取
+	// 缓存中没有或已过期，从主 gateway 获取
 	s.logger.Info(fmt.Sprintf("[SessionService] 缓存未命中，从主 gateway 获取工作空间信息: sessionId=%s", sessionId))
 	workspace, err := s.fetchWorkspaceFromGateway(sessionId, token)
 	if err != nil {
 		return nil, fmt.Errorf("从主 gateway 获取工作空间信息失败: %w", err)
 	}
 
-	// 存入缓存
-	s.cache.Store(sessionId, workspace)
+	// 存入缓存（带过期时间）
+	s.cache.Store(sessionId, &sessionCacheItem{
+		workspace: workspace,
+		expireAt:  time.Now().Add(sessionCacheExpiration),
+	})
 	s.logger.Info(fmt.Sprintf("[SessionService] 工作空间信息已缓存: sessionId=%s, workspaceDir=%s", sessionId, workspace.WorkspaceDir))
 
 	return workspace, nil
 }
 
 // GetWorkspaceFromCache 从缓存获取会话的工作空间信息
-// 如果缓存中没有，返回 nil
+// 如果缓存中没有或已过期，返回 nil
 func (s *SessionService) GetWorkspaceFromCache(sessionId string) *SessionWorkspace {
 	if cached, ok := s.cache.Load(sessionId); ok {
-		return cached.(*SessionWorkspace)
+		item := cached.(*sessionCacheItem)
+		// 检查是否过期
+		if time.Now().Before(item.expireAt) {
+			return item.workspace
+		}
+		// 过期了，删除
+		s.cache.Delete(sessionId)
 	}
 	return nil
 }

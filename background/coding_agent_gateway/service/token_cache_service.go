@@ -35,9 +35,24 @@ const defaultCacheExpiration = 10 * 24 * time.Hour
 
 // NewTokenCacheService 创建 Token 缓存服务实例
 func NewTokenCacheService(logger interfaces.ILogger) *TokenCacheService {
-	return &TokenCacheService{
+	svc := &TokenCacheService{
 		logger: logger,
 		client: &http.Client{Timeout: 10 * time.Second},
+	}
+
+	// 启动定期清理过期缓存的 goroutine
+	go svc.cleanExpiredCacheRoutine()
+
+	return svc
+}
+
+// cleanExpiredCacheRoutine 定期清理过期缓存
+func (s *TokenCacheService) cleanExpiredCacheRoutine() {
+	ticker := time.NewTicker(30 * time.Minute)
+	defer ticker.Stop()
+
+	for range ticker.C {
+		s.CleanExpired()
 	}
 }
 

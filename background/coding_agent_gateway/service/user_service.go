@@ -17,6 +17,7 @@ import (
 type UserService struct {
 	logger    interfaces.ILogger
 	userStore gwinterfaces.IUserStore
+	client    *http.Client
 }
 
 // NewUserService 创建用户服务实例
@@ -24,6 +25,7 @@ func NewUserService(logger interfaces.ILogger, userStore gwinterfaces.IUserStore
 	return &UserService{
 		logger:    logger,
 		userStore: userStore,
+		client:    &http.Client{Timeout: 10 * time.Second},
 	}
 }
 
@@ -78,8 +80,7 @@ func (s *UserService) fetchUserFromGateway(token string) (*models.User, error) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := s.client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("请求 gateway 失败: %w", err)
 	}
