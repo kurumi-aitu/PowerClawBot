@@ -291,8 +291,15 @@ func (b *BaseGitService) InitLocalRepo(workspacePath, remoteURL string) error {
 
 // EnsureRemoteConfig 确保远程配置正确
 func (b *BaseGitService) EnsureRemoteConfig(workspacePath, remoteURL string) {
-	// 更新远程 URL（如果需要）
-	b.RunGit(workspacePath, "remote", "set-url", "origin", remoteURL)
+	// 先检查是否有 origin 远程仓库
+	_, err := b.RunGitOutput(workspacePath, "remote", "get-url", "origin")
+	if err != nil {
+		// 远程仓库不存在，添加它
+		b.RunGit(workspacePath, "remote", "add", "origin", remoteURL)
+	} else {
+		// 远程仓库存在，更新 URL
+		b.RunGit(workspacePath, "remote", "set-url", "origin", remoteURL)
+	}
 }
 
 // ConfigureGitUser 配置 git 用户信息
