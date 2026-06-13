@@ -99,7 +99,7 @@ func (s *GatewayServer) setupStaticFiles(logger interfaces.ILogger) {
 	mainDistPath := filepath.Join(rootDir, "dist")
 	if mountErr := previewService.MountMainFrontend(mainDistPath); mountErr != nil {
 		if logger != nil {
-			logger.Error(fmt.Sprintf("[CodingAgentGateway] 挂载主前端失败: %v", err))
+			logger.Error(fmt.Sprintf("[CodingAgentGateway] 挂载主前端失败: %v", mountErr))
 		}
 	} else {
 		if logger != nil {

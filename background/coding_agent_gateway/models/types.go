@@ -1,6 +1,9 @@
 package models
 
-import "time"
+import (
+	"sync"
+	"time"
+)
 
 // ==================== 用户/项目/应用 模型 ====================
 
@@ -236,6 +239,7 @@ type InitStep struct {
 
 // InitStatus 初始化任务状态
 type InitStatus struct {
+	Mu sync.Mutex `json:"-"`
 	// 任务 ID（与 sessionId 相同）
 	TaskId string `json:"taskId"`
 	// 会话 ID

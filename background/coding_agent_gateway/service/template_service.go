@@ -351,6 +351,9 @@ func (t *TemplateService) emitStep(sessionId, step, status, message, errMsg stri
 		return
 	}
 
+	// 加锁保护数据访问
+	task.Mu.Lock()
+
 	now := time.Now()
 	initStep := models.InitStep{
 		Step:      step,
@@ -373,6 +376,8 @@ func (t *TemplateService) emitStep(sessionId, step, status, message, errMsg stri
 	}
 	t.tasks.Store(sessionId, task)
 
+	task.Mu.Unlock()
+
 	if cb, ok := t.stepCallbacks.Load(sessionId); ok {
 		event := InitStepEvent{
 			Step:      step,
@@ -391,7 +396,10 @@ func (t *TemplateService) runInitTask(sessionId, userId, workspacePath string) {
 	if task == nil {
 		return
 	}
+
+	task.Mu.Lock()
 	task.Status = "running"
+	task.Mu.Unlock()
 	t.tasks.Store(sessionId, task)
 
 	t.logger.Info("[TemplateService] ========== 开始执行初始化任务 ==========")
@@ -699,6 +707,9 @@ func (t *TemplateService) failTask(sessionId, errMsg string) {
 		return
 	}
 
+	task.Mu.Lock()
+	defer task.Mu.Unlock()
+
 	now := time.Now()
 	task.Status = "failed"
 	task.Error = errMsg
@@ -712,6 +723,9 @@ func (t *TemplateService) completeTask(sessionId string) {
 	if task == nil {
 		return
 	}
+
+	task.Mu.Lock()
+	defer task.Mu.Unlock()
 
 	now := time.Now()
 	task.Status = "completed"

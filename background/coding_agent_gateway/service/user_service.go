@@ -141,8 +141,3 @@ func (s *UserService) UpdateUserActive(userId string) error {
 	}
 	return s.userStore.UpdateUserActive(userId)
 }
-
-// UpdateSessionPackageManager 更新会话的包管理器
-func (s *UserService) UpdateSessionPackageManager(userId, sessionId, packageManager string) error {
-	return s.userStore.UpdateUserActive(userId)
-}

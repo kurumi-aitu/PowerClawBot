@@ -353,7 +353,7 @@ func (c *CnbGitService) GetHistory(workspacePath string, limit int) ([]models.Co
 	output, err := c.runGitOutput(workspacePath,
 		"log",
 		"--format=%H|%h|%ai|%an|%s",
-		fmt.Sprintf("-n %d", limit),
+		"-n", fmt.Sprintf("%d", limit),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("获取提交历史失败: %w", err)
@@ -556,7 +556,7 @@ func (c *CnbGitService) createRepo(orgSlug, repoName string) error {
 // cloneRepo 克隆远程仓库
 func (c *CnbGitService) cloneRepo(remoteURL, workspacePath string) error {
 	// 确保父目录存在
-	parentDir := workspacePath[:strings.LastIndex(workspacePath, "/")]
+	parentDir := filepath.Dir(workspacePath)
 	if err := os.MkdirAll(parentDir, 0755); err != nil {
 		return fmt.Errorf("创建父目录失败: %w", err)
 	}

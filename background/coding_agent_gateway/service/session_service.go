@@ -8,6 +8,7 @@ import (
 	"power-claw-bot/coding_agent_gateway/config"
 	"power-claw-bot/common/interfaces"
 	"sync"
+	"time"
 )
 
 // SessionWorkspace 会话工作空间信息
@@ -84,7 +85,7 @@ func (s *SessionService) fetchWorkspaceFromGateway(sessionId, token string) (*Se
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{}
+	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("请求主 gateway 失败: %w", err)

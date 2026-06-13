@@ -119,6 +119,7 @@ func (s *SqliteDB) createTables() error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_applications_project_id ON applications(project_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_applications_user_id ON applications(user_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_applications_session_id ON applications(session_id)`,
 	}
 
 	for _, query := range queries {
