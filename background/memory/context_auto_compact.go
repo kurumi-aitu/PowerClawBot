@@ -220,7 +220,7 @@ func (c *ContextAutoCompact) generateSummary(agentContext interfaces.IAgentBuild
 		messagesText += fmt.Sprintf("%s : \n%s\n\n", msg.Role, msg.Content)
 	}
 
-	summary, err := commonUtils.FakeAgentToAsk(compactAgent.SystemPrompt, messagesText, agentContext, compactAgent.Name, compactAgent.Describe)
+	summary, err := commonUtils.FakeAgentToAsk(compactAgent.SystemPrompt, messagesText, agentContext, compactAgent.Name, compactAgent.Describe, true)
 	if err != nil {
 		return "", err
 	}

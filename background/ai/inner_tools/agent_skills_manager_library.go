@@ -385,6 +385,7 @@ func (l *AgentAndSkillsManagerLibrary) handleLoadAgentKnowledge(ctx *interfaces.
 		ctx.Context,
 		"knowledge_filter",
 		"从知识库中筛选与用户查询相关的片段",
+		true,
 	)
 	if err != nil {
 		return nil, err
