@@ -679,6 +679,18 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 
+			// 检查是否有未提交的更改，如果有则先提交
+			hasChanges, err := gitSvc.HasChanges(workspacePath)
+			if err != nil {
+				logger.Warn(fmt.Sprintf("[CodingAgentRoutes] 检查变更状态失败: %v", err))
+			}
+			if hasChanges {
+				commitMsg := fmt.Sprintf("快照前自动提交: %s", req.Name)
+				if err := gitSvc.CommitAll(workspacePath, commitMsg); err != nil {
+					logger.Warn(fmt.Sprintf("[CodingAgentRoutes] 自动提交失败: %v", err))
+				}
+			}
+
 			if err := gitSvc.CreateTag(workspacePath, req.Name, req.Message); err != nil {
 				respondInternalError(c, err, logger, "[CodingAgentRoutes] 创建快照失败")
 				return
@@ -753,6 +765,47 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
 				"message": "快照已删除",
+			})
+		})
+
+		// 推送快照到远程
+		authRouter.POST("/snapshots/:name/push", func(c *gin.Context) {
+			name := c.Param("name")
+			var req struct {
+				SessionId string `json:"sessionId"`
+			}
+			if err := c.ShouldBindJSON(&req); err != nil {
+				respondBadRequest(c, err)
+				return
+			}
+
+			if req.SessionId == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "sessionId 参数不能为空",
+				})
+				return
+			}
+
+			// 通过 sessionId 获取工作空间路径
+			workspacePath, err := getWorkspacePath(req.SessionId)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   err.Error(),
+				})
+				return
+			}
+
+			// 推送 tag 到远程
+			if err := gitSvc.PushTag(workspacePath, name); err != nil {
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 推送快照失败")
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"message": "快照已推送到远程",
 			})
 		})
 

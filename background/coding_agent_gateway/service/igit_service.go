@@ -38,6 +38,11 @@ type IGitService interface {
 	// name: tag 名称
 	DeleteTag(workspacePath, name string) error
 
+	// PushTag 推送 git tag 到远程
+	// workspacePath: 本地工作空间路径
+	// name: tag 名称
+	PushTag(workspacePath, name string) error
+
 	// ==================== 提交管理 ====================
 
 	// CommitAll 提交所有更改（不推送）

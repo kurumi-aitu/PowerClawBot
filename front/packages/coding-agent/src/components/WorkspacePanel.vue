@@ -8,7 +8,7 @@ import {
 } from '@element-plus/icons-vue'
 import { useChatStore } from '@xyxandwxx/agent-chat'
 import {
-  getSnapshots, createSnapshot, deleteSnapshot,
+  getSnapshots, createSnapshot, deleteSnapshot, pushSnapshot,
   getHistory, commitAndPush, pushCommits, getPreviewUrl, buildProject, logout,
   type Snapshot, type CommitHistory
 } from '../api/codingAgent'
@@ -251,6 +251,18 @@ const handleDeleteSnapshot = async (name: string) => {
     await loadSnapshots()
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '删除快照失败')
+  }
+}
+
+// 推送快照到远程
+const handlePushSnapshot = async (name: string) => {
+  if (!chatStore.sessionId) return
+  try {
+    await pushSnapshot(chatStore.sessionId, name)
+    ElMessage.success('快照已推送到远程')
+    await loadSnapshots()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '推送快照失败')
   }
 }
 
@@ -511,6 +523,7 @@ watch(isReady, (ready) => {
         @close="isHistoryOpen = false"
         @refresh="() => { loadSnapshots(); loadHistory() }"
         @delete-snapshot="handleDeleteSnapshot"
+        @push-snapshot="handlePushSnapshot"
         @commit="handleCommit"
         @push="handlePush"
       />
@@ -519,6 +532,7 @@ watch(isReady, (ready) => {
     <!-- 保存快照 Modal -->
     <SaveSnapshotModal
       :is-open="isSaveModalOpen"
+      :snapshots="snapshots"
       @close="isSaveModalOpen = false"
       @save="handleSaveSnapshot"
     />

@@ -119,6 +119,8 @@ type Snapshot struct {
 	CreatedAt time.Time `json:"createdAt"`
 	// 关联的 commit hash
 	CommitHash string `json:"commitHash"`
+	// 是否已推送到远程
+	IsPushed bool `json:"isPushed"`
 }
 
 // CommitHistory 提交历史记录

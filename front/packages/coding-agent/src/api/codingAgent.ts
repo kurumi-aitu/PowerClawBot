@@ -25,6 +25,7 @@ export interface Snapshot {
   message: string
   createdAt: string
   commitHash: string
+  isPushed: boolean
 }
 
 // 提交历史类型
@@ -205,6 +206,18 @@ export async function deleteSnapshot(sessionId: string, name: string): Promise<v
   })
   if (!res.success) {
     throw new Error(res.error || '删除快照失败')
+  }
+}
+
+/**
+ * 推送快照到远程
+ * @param sessionId 会话 ID
+ * @param name 快照名称
+ */
+export async function pushSnapshot(sessionId: string, name: string): Promise<void> {
+  const res: ApiResponse = await api.post(`/coding-agent/snapshots/${encodeURIComponent(name)}/push`, { sessionId })
+  if (!res.success) {
+    throw new Error(res.error || '推送快照失败')
   }
 }
 

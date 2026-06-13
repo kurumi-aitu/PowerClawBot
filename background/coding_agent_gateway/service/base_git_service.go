@@ -63,6 +63,11 @@ func (b *BaseGitService) CreateTag(workspacePath, name, message string) error {
 		return fmt.Errorf("创建快照失败: %w", err)
 	}
 
+	// 推送 tag 到远程
+	if err := b.RunGit(workspacePath, "push", "origin", name); err != nil {
+		b.Logger.Warn(fmt.Sprintf("[%s] 推送 tag 到远程失败（可能远程仓库未配置）: %v", b.ServiceName, err))
+	}
+
 	b.Logger.Info(fmt.Sprintf("[%s] 快照已创建: name=%s, workspace=%s", b.ServiceName, name, workspacePath))
 	return nil
 }
@@ -76,6 +81,26 @@ func (b *BaseGitService) ListTags(workspacePath string) ([]models.Snapshot, erro
 	)
 	if err != nil {
 		return nil, fmt.Errorf("获取快照列表失败: %w", err)
+	}
+
+	// 获取远程 tag 列表
+	remoteTagsOutput, _ := b.RunGitOutput(workspacePath, "ls-remote", "--tags", "origin")
+	remoteTags := make(map[string]bool)
+	if remoteTagsOutput != "" {
+		for _, line := range strings.Split(remoteTagsOutput, "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+			parts := strings.Fields(line)
+			if len(parts) >= 2 {
+				// 提取 tag 名称（去掉 refs/tags/ 前缀）
+				tagName := strings.TrimPrefix(parts[1], "refs/tags/")
+				// 去掉可能的 ^{} 后缀（轻量级 tag 的解引用）
+				tagName = strings.TrimSuffix(tagName, "^{}")
+				remoteTags[tagName] = true
+			}
+		}
 	}
 
 	var snapshots []models.Snapshot
@@ -93,11 +118,15 @@ func (b *BaseGitService) ListTags(workspacePath string) ([]models.Snapshot, erro
 
 		createdAt, _ := time.Parse(time.RFC3339, parts[1])
 
+		// 判断 tag 是否已推送到远程
+		isPushed := remoteTags[parts[0]]
+
 		snapshots = append(snapshots, models.Snapshot{
 			Name:       parts[0],
 			CreatedAt:  createdAt,
 			CommitHash: parts[2],
 			Message:    parts[3],
+			IsPushed:   isPushed,
 		})
 	}
 
@@ -111,6 +140,16 @@ func (b *BaseGitService) DeleteTag(workspacePath, name string) error {
 	}
 
 	b.Logger.Info(fmt.Sprintf("[%s] 快照已删除: name=%s, workspace=%s", b.ServiceName, name, workspacePath))
+	return nil
+}
+
+// PushTag 推送 git tag 到远程
+func (b *BaseGitService) PushTag(workspacePath, name string) error {
+	if err := b.RunGit(workspacePath, "push", "origin", name); err != nil {
+		return fmt.Errorf("推送快照到远程失败: %w", err)
+	}
+
+	b.Logger.Info(fmt.Sprintf("[%s] 快照已推送到远程: name=%s, workspace=%s", b.ServiceName, name, workspacePath))
 	return nil
 }
 

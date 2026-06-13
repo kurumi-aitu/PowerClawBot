@@ -162,6 +162,8 @@ type IGitService interface {
 	ListTags(workspacePath string) ([]models.Snapshot, error)
 	// DeleteTag 删除 git tag（删除快照）
 	DeleteTag(workspacePath, name string) error
+	// PushTag 推送 git tag 到远程
+	PushTag(workspacePath, name string) error
 	// CommitAll 提交所有更改（不推送）
 	CommitAll(workspacePath, message string) error
 	// HasChanges 检查工作目录是否有未提交的更改
