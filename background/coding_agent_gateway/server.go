@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"os"
@@ -171,9 +172,13 @@ func (s *GatewayServer) Start() error {
 	return s.httpServer.ListenAndServe()
 }
 
-// Stop 停止服务器
+// Stop 停止服务器（优雅关闭，等待正在处理的请求完成）
 func (s *GatewayServer) Stop() error {
 	logger := serverids.GetLogger()
 	logger.Info("[CodingAgentGateway] 正在停止服务器...")
-	return s.httpServer.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	return s.httpServer.Shutdown(ctx)
 }
