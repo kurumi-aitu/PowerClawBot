@@ -51,11 +51,26 @@ func registerServices() {
 	// 从 exe 同级目录的 .env 文件加载环境变量（仅当环境变量未设置时生效）
 	config.LoadEnvFile()
 
-	// 加载本模块配置
-	appConfig = config.Load()
+	// 加载并校验配置
+	warnings, errors := config.Load().Validate()
+	appConfig = config.Get()
 
 	// 获取日志记录器
 	log := serverids.GetLogger()
+
+	// 打印配置警告
+	for _, w := range warnings {
+		log.Warn("[CodingAgentGateway] 配置警告: " + w)
+	}
+
+	// 打印配置错误并 panic
+	if len(errors) > 0 {
+		for _, e := range errors {
+			log.Error("[CodingAgentGateway] 配置错误: " + e)
+		}
+		panic("配置校验失败，请检查环境变量或 .env 文件")
+	}
+
 	log.Info("[CodingAgentGateway] 配置已加载: " + appConfig.String())
 
 	// 根据 GIT_TYPE 配置创建对应的 git 操作服务

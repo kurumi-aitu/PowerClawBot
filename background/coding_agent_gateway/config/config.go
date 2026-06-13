@@ -1,12 +1,12 @@
 package config
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
+
+	"github.com/joho/godotenv"
 )
 
 // GitType Git 平台类型
@@ -53,8 +53,8 @@ type Config struct {
 var globalConfig *Config
 
 // LoadEnvFile 从 exe 同级目录下的 .env 文件加载环境变量
-// 如果 .env 文件不存在则跳过，不报错
-// 文件格式：KEY=VALUE，支持 # 注释，支持空行
+// 使用 godotenv 库，支持多行值、转义字符等标准 dotenv 语法
+// 仅当对应环境变量未设置时生效，不会覆盖已有环境变量
 func LoadEnvFile() {
 	exePath, err := os.Executable()
 	if err != nil {
@@ -62,36 +62,8 @@ func LoadEnvFile() {
 	}
 	envPath := filepath.Join(filepath.Dir(exePath), ".env")
 
-	file, err := os.Open(envPath)
-	if err != nil {
-		// .env 文件不存在时静默跳过
-		return
-	}
-	defer file.Close()
-
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		// 跳过空行和注释
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		// 解析 KEY=VALUE
-		idx := strings.Index(line, "=")
-		if idx <= 0 {
-			continue
-		}
-		key := strings.TrimSpace(line[:idx])
-		value := strings.TrimSpace(line[idx+1:])
-		// 去除值两端的引号
-		if len(value) >= 2 && ((value[0] == '"' && value[len(value)-1] == '"') || (value[0] == '\'' && value[len(value)-1] == '\'')) {
-			value = value[1 : len(value)-1]
-		}
-		// 仅当环境变量未设置时才写入，避免覆盖已有环境变量
-		if os.Getenv(key) == "" {
-			os.Setenv(key, value)
-		}
-	}
+	// 使用 godotenv 加载，SetEnviron 表示不覆盖已有环境变量
+	_ = godotenv.Load(envPath)
 }
 
 // Load 从环境变量加载配置
@@ -124,6 +96,60 @@ func Load() *Config {
 	os.MkdirAll(cfg.RootDir, 0755)
 
 	globalConfig = cfg
+	return cfg
+}
+
+// Validate 校验配置是否完整
+// 返回所有警告和错误信息
+func (c *Config) Validate() (warnings []string, errors []string) {
+	// 必需配置
+	if c.GatewayBaseURL == "" {
+		errors = append(errors, "GATEWAY_BASE_URL 未配置")
+	}
+
+	// Git 相关配置（如果启用了 Git 功能）
+	if c.GitType != "" {
+		if c.GitBaseURL == "" {
+			warnings = append(warnings, "GIT_BASE_URL 未配置，Git 功能将不可用")
+		}
+		if c.GitUserName == "" {
+			warnings = append(warnings, "GIT_USER_NAME 未配置，Git 提交将使用默认用户")
+		}
+		if c.GitEmail == "" {
+			warnings = append(warnings, "GIT_EMAIL 未配置，Git 提交将使用默认邮箱")
+		}
+		if c.GitPassword == "" {
+			warnings = append(warnings, "GIT_PASSWORD 未配置，Git 推送功能将不可用")
+		}
+	}
+
+	// 端口范围校验
+	if c.Port < 1 || c.Port > 65535 {
+		errors = append(errors, fmt.Sprintf("CODING_AGENT_PORT 端口无效: %d", c.Port))
+	}
+
+	return warnings, errors
+}
+
+// MustLoad 加载配置并校验，如果有错误则 panic
+func MustLoad() *Config {
+	cfg := Load()
+
+	warnings, errors := cfg.Validate()
+
+	// 打印警告
+	for _, w := range warnings {
+		fmt.Printf("[配置警告] %s\n", w)
+	}
+
+	// 如果有错误，panic
+	if len(errors) > 0 {
+		for _, e := range errors {
+			fmt.Printf("[配置错误] %s\n", e)
+		}
+		panic("配置校验失败，请检查环境变量或 .env 文件")
+	}
+
 	return cfg
 }
 
