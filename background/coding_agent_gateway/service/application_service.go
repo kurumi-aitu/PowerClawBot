@@ -31,7 +31,8 @@ func NewApplicationService(logger interfaces.ILogger, appSt gwinterfaces.IApplic
 
 // CreateApplication 创建应用
 // 流程：1. 调用 gateway 创建会话获取 sessionId 和 workspaceDir -> 2. 保存应用到数据库
-func (s *ApplicationService) CreateApplication(userId, projectId, name, remark, token string) (*models.Application, error) {
+// username: 用户名，projectName: 项目名称，name: 应用名称
+func (s *ApplicationService) CreateApplication(userId, projectId, username, projectName, name, remark, token string) (*models.Application, error) {
 	now := time.Now()
 
 	// 调用 gateway 创建会话
@@ -39,6 +40,9 @@ func (s *ApplicationService) CreateApplication(userId, projectId, name, remark, 
 	if err != nil {
 		return nil, fmt.Errorf("创建会话失败: %w", err)
 	}
+
+	// 生成仓库名称: username_projectName_applicationName
+	repoName := utils.GenerateRepoName(username, projectName, name)
 
 	// 生成预览地址
 	previewId, err := utils.GeneratePreviewId()
@@ -55,6 +59,7 @@ func (s *ApplicationService) CreateApplication(userId, projectId, name, remark, 
 		Remark:       remark,
 		SessionId:    sessionId,
 		WorkspaceDir: workspaceDir,
+		RepoName:     repoName,
 		PreviewUrl:   previewUrl,
 		TokenUsage:   0,
 		CreatedAt:    now,
@@ -65,7 +70,7 @@ func (s *ApplicationService) CreateApplication(userId, projectId, name, remark, 
 		return nil, fmt.Errorf("创建应用失败: %w", err)
 	}
 
-	s.logger.Info(fmt.Sprintf("[ApplicationService] 应用已创建: %s (%s), 项目: %s, 会话: %s, 工作空间: %s", name, app.AppId, projectId, sessionId, workspaceDir))
+	s.logger.Info(fmt.Sprintf("[ApplicationService] 应用已创建: %s (%s), 项目: %s, 仓库: %s, 会话: %s", name, app.AppId, projectId, repoName, sessionId))
 	return app, nil
 }
 
@@ -161,6 +166,11 @@ func (s *ApplicationService) SumTokenUsage(userId string) (int64, error) {
 // CountApplications 统计用户的应用数
 func (s *ApplicationService) CountApplications(userId string) (int, error) {
 	return s.appSt.CountApplications(userId)
+}
+
+// GetApplicationBySessionId 通过会话 ID 获取应用信息
+func (s *ApplicationService) GetApplicationBySessionId(sessionId string) (*models.Application, error) {
+	return s.appSt.GetApplicationBySessionId(sessionId)
 }
 
 // GetRecentActivity 获取用户最近活跃的应用列表

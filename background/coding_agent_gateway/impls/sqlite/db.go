@@ -109,6 +109,7 @@ func (s *SqliteDB) createTables() error {
 			remark        TEXT NOT NULL DEFAULT '',
 			session_id    TEXT NOT NULL DEFAULT '',
 			workspace_dir TEXT NOT NULL DEFAULT '',
+			repo_name     TEXT NOT NULL DEFAULT '',
 			preview_url   TEXT NOT NULL DEFAULT '',
 			token_usage   INTEGER NOT NULL DEFAULT 0,
 			created_at    INTEGER NOT NULL DEFAULT 0,
@@ -146,6 +147,17 @@ func (s *SqliteDB) migrateTables() error {
 	if !hasColumn {
 		if _, err := s.db.Exec("ALTER TABLE applications ADD COLUMN workspace_dir TEXT NOT NULL DEFAULT ''"); err != nil {
 			return fmt.Errorf("添加 workspace_dir 列失败: %w", err)
+		}
+	}
+
+	// 检查 applications 表是否有 repo_name 列
+	hasColumn, err = s.hasColumn("applications", "repo_name")
+	if err != nil {
+		return fmt.Errorf("检查 repo_name 列失败: %w", err)
+	}
+	if !hasColumn {
+		if _, err := s.db.Exec("ALTER TABLE applications ADD COLUMN repo_name TEXT NOT NULL DEFAULT ''"); err != nil {
+			return fmt.Errorf("添加 repo_name 列失败: %w", err)
 		}
 	}
 

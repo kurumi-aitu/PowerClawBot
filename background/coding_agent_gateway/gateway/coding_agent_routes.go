@@ -839,10 +839,17 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 
+			// 获取应用信息，获取仓库名称
+			repoName := req.SessionId // 默认使用 sessionId 作为仓库名
+			app, _ := appSvc.GetApplicationBySessionId(req.SessionId)
+			if app != nil && app.RepoName != "" {
+				repoName = app.RepoName
+			}
+
 			// 1. 检查是否已初始化 git 仓库，如果没有则初始化
 			if _, err := os.Stat(filepath.Join(workspacePath, ".git")); os.IsNotExist(err) {
 				logger.Info("[CodingAgentRoutes] Git 仓库未初始化，开始初始化: sessionId=" + req.SessionId)
-				if initErr := gitSvc.InitWorkspace(workspacePath, req.SessionId); initErr != nil {
+				if initErr := gitSvc.InitWorkspace(workspacePath, repoName); initErr != nil {
 					logger.Error("[CodingAgentRoutes] 初始化仓库失败: " + initErr.Error())
 					c.JSON(http.StatusInternalServerError, gin.H{
 						"success": false,
@@ -855,8 +862,8 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			// 2. 检查是否有远程仓库，如果没有则创建
 			remoteURL, _ := gitSvc.GetRemoteURL(workspacePath)
 			if remoteURL == "" {
-				logger.Info("[CodingAgentRoutes] 远程仓库未配置，开始创建: sessionId=" + req.SessionId)
-				if initErr := gitSvc.InitWorkspace(workspacePath, req.SessionId); initErr != nil {
+				logger.Info("[CodingAgentRoutes] 远程仓库未配置，开始创建: repoName=" + repoName)
+				if initErr := gitSvc.InitWorkspace(workspacePath, repoName); initErr != nil {
 					logger.Error("[CodingAgentRoutes] 创建远程仓库失败: " + initErr.Error())
 					// 创建远程仓库失败不阻塞本地提交
 				}
@@ -963,11 +970,17 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 
+			// 获取应用信息，获取仓库名称
+			repoName := req.SessionId // 默认使用 sessionId 作为仓库名
+			app, _ := appSvc.GetApplicationBySessionId(req.SessionId)
+			if app != nil && app.RepoName != "" {
+				repoName = app.RepoName
+			}
+
 			// 检查是否有远程仓库，如果没有则先初始化
 			remoteURL, _ := gitSvc.GetRemoteURL(workspacePath)
 			if remoteURL == "" {
-				logger.Info("[CodingAgentRoutes] 远程仓库未配置，开始初始化: sessionId=" + req.SessionId)
-				repoName := req.SessionId
+				logger.Info("[CodingAgentRoutes] 远程仓库未配置，开始初始化: repoName=" + repoName)
 				if initErr := gitSvc.InitWorkspace(workspacePath, repoName); initErr != nil {
 					c.JSON(http.StatusInternalServerError, gin.H{
 						"success": false,
@@ -1209,7 +1222,21 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 
-			app, err := appSvc.CreateApplication(userId, projectId, req.Name, req.Remark, token)
+			// 获取用户信息
+			userInfo, _ := userSvc.GetUserInfoByToken(token)
+			username := ""
+			if userInfo != nil {
+				username = userInfo.Username
+			}
+
+			// 获取项目信息
+			project, _ := projectSvc.GetProject(userId, projectId)
+			projectName := ""
+			if project != nil {
+				projectName = project.Name
+			}
+
+			app, err := appSvc.CreateApplication(userId, projectId, username, projectName, req.Name, req.Remark, token)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,

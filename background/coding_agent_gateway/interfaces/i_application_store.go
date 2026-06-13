@@ -10,6 +10,8 @@ type IApplicationStore interface {
 	ListApplications(userId, projectId string) ([]*models.Application, error)
 	// GetApplication 获取应用详情
 	GetApplication(userId, appId string) (*models.Application, error)
+	// GetApplicationBySessionId 通过会话 ID 获取应用
+	GetApplicationBySessionId(sessionId string) (*models.Application, error)
 	// DeleteApplication 删除应用
 	DeleteApplication(userId, appId string) error
 	// DeleteApplicationsByProject 删除项目下的所有应用

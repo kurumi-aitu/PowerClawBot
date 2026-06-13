@@ -48,6 +48,8 @@ type Application struct {
 	SessionId string `json:"sessionId"`
 	// 工作空间目录（仅后端使用，不返回给前端）
 	WorkspaceDir string `json:"-"`
+	// 远程仓库名称（仅后端使用，不返回给前端）
+	RepoName string `json:"-"`
 	// 预览地址
 	PreviewUrl string `json:"previewUrl"`
 	// Token 使用量
