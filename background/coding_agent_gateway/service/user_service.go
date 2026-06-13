@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -8,30 +9,15 @@ import (
 	gwinterfaces "power-claw-bot/coding_agent_gateway/interfaces"
 	"power-claw-bot/coding_agent_gateway/models"
 	"power-claw-bot/common/interfaces"
-	"sync"
 	"time"
-
-	"encoding/json"
 )
 
-// TokenCacheItem token 缓存项
-type TokenCacheItem struct {
-	// 用户信息
-	User *models.User
-	// 过期时间
-	ExpireAt time.Time
-}
-
 // UserService 用户管理服务
-// 管理用户信息的持久化存储和 token 缓存
+// 管理用户信息的持久化存储
 type UserService struct {
-	logger     interfaces.ILogger
-	userStore  gwinterfaces.IUserStore
-	tokenCache sync.Map // token -> *TokenCacheItem
+	logger    interfaces.ILogger
+	userStore gwinterfaces.IUserStore
 }
-
-// 缓存过期时间
-const tokenCacheExpiration = 30 * time.Minute
 
 // NewUserService 创建用户服务实例
 func NewUserService(logger interfaces.ILogger, userStore gwinterfaces.IUserStore) *UserService {
@@ -41,59 +27,42 @@ func NewUserService(logger interfaces.ILogger, userStore gwinterfaces.IUserStore
 	}
 }
 
-// GetUserInfoByToken 通过 token 获取用户信息
-// 先查缓存，缓存未命中则调用 gateway /me 接口
+// GetUserInfoByToken 通过 token 从 gateway 获取用户信息
 func (s *UserService) GetUserInfoByToken(token string) (*models.User, error) {
-	// 先从缓存查找
-	if cached, ok := s.tokenCache.Load(token); ok {
-		item := cached.(*TokenCacheItem)
-		// 检查是否过期
-		if time.Now().Before(item.ExpireAt) {
-			s.logger.Debug("[UserService] 从缓存获取用户信息")
-			return item.User, nil
-		}
-		// 过期了，删除缓存
-		s.tokenCache.Delete(token)
-	}
-
-	// 缓存未命中，从 gateway 获取
-	s.logger.Info("[UserService] 缓存未命中，从 gateway 获取用户信息")
+	// 从 gateway 获取
+	s.logger.Info("[UserService] 从 gateway 获取用户信息")
 	userInfo, err := s.fetchUserFromGateway(token)
 	if err != nil {
 		return nil, err
 	}
 
 	// 存入数据库
-	dbUser, err := s.userStore.GetOrCreateUser(userInfo.UserId)
-	if err != nil {
-		return nil, fmt.Errorf("创建/获取本地用户失败: %w", err)
+	if s.userStore != nil {
+		dbUser, err := s.userStore.GetOrCreateUser(userInfo.UserId)
+		if err != nil {
+			return nil, fmt.Errorf("创建/获取本地用户失败: %w", err)
+		}
+
+		// 更新用户名和角色
+		needUpdate := false
+		if userInfo.Username != "" && dbUser.Username != userInfo.Username {
+			dbUser.Username = userInfo.Username
+			needUpdate = true
+		}
+		if userInfo.Role != "" && dbUser.Role != userInfo.Role {
+			dbUser.Role = userInfo.Role
+			needUpdate = true
+		}
+		if needUpdate {
+			s.userStore.UpdateUserName(userInfo.UserId, userInfo.Username)
+			s.userStore.UpdateUserRole(userInfo.UserId, userInfo.Role)
+		}
+
+		// 更新活跃时间
+		s.userStore.UpdateUserActive(userInfo.UserId)
 	}
 
-	// 更新用户名和角色
-	needUpdate := false
-	if userInfo.Username != "" && dbUser.Username != userInfo.Username {
-		dbUser.Username = userInfo.Username
-		needUpdate = true
-	}
-	if userInfo.Role != "" && dbUser.Role != userInfo.Role {
-		dbUser.Role = userInfo.Role
-		needUpdate = true
-	}
-	if needUpdate {
-		s.userStore.UpdateUserName(userInfo.UserId, userInfo.Username)
-		s.userStore.UpdateUserRole(userInfo.UserId, userInfo.Role)
-	}
-
-	// 更新活跃时间
-	s.userStore.UpdateUserActive(userInfo.UserId)
-
-	// 存入缓存
-	s.tokenCache.Store(token, &TokenCacheItem{
-		User:     dbUser,
-		ExpireAt: time.Now().Add(tokenCacheExpiration),
-	})
-
-	return dbUser, nil
+	return userInfo, nil
 }
 
 // fetchUserFromGateway 从主 gateway 获取用户信息
@@ -149,23 +118,27 @@ func (s *UserService) fetchUserFromGateway(token string) (*models.User, error) {
 	}, nil
 }
 
-// InvalidateTokenCache 使 token 缓存失效
-func (s *UserService) InvalidateTokenCache(token string) {
-	s.tokenCache.Delete(token)
-}
-
 // GetUserById 通过用户 ID 获取用户信息
 func (s *UserService) GetUserById(userId string) (*models.User, error) {
+	if s.userStore == nil {
+		return nil, fmt.Errorf("用户存储未初始化")
+	}
 	return s.userStore.GetUserById(userId)
 }
 
 // GetOrCreateUser 获取或创建用户
 func (s *UserService) GetOrCreateUser(userId string) (*models.User, error) {
+	if s.userStore == nil {
+		return nil, fmt.Errorf("用户存储未初始化")
+	}
 	return s.userStore.GetOrCreateUser(userId)
 }
 
 // UpdateUserActive 更新用户最后活跃时间
 func (s *UserService) UpdateUserActive(userId string) error {
+	if s.userStore == nil {
+		return nil
+	}
 	return s.userStore.UpdateUserActive(userId)
 }
 

@@ -500,6 +500,14 @@ func (t *TemplateService) extractTemplate(templatePath, workspacePath string) er
 
 		destPath := filepath.Join(workspacePath, f.NameInArchive)
 
+		// 安全检查：确保目标路径在工作空间目录内（防止 Zip Slip 攻击）
+		// 清理路径后检查前缀
+		cleanDestPath := filepath.Clean(destPath)
+		cleanWorkspacePath := filepath.Clean(workspacePath)
+		if !strings.HasPrefix(cleanDestPath, cleanWorkspacePath+string(os.PathSeparator)) && cleanDestPath != cleanWorkspacePath {
+			return fmt.Errorf("非法路径: %s (试图写入工作空间外)", f.NameInArchive)
+		}
+
 		if f.IsDir() {
 			return os.MkdirAll(destPath, 0755)
 		}

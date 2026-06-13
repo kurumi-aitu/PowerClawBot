@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"power-claw-bot/coding_agent_gateway/config"
+	"power-claw-bot/coding_agent_gateway/middleware"
 	"power-claw-bot/coding_agent_gateway/models"
 	"power-claw-bot/coding_agent_gateway/service"
 	"power-claw-bot/common/interfaces"
@@ -23,9 +24,47 @@ func isTemplateFile(filename string) bool {
 	return ext == ".rar" || ext == ".zip"
 }
 
+// respondError 返回错误响应，详细错误记录到日志
+func respondError(c *gin.Context, statusCode int, publicMsg string, err error, logger interfaces.ILogger, logPrefix string) {
+	if logger != nil && err != nil {
+		logger.Error(fmt.Sprintf("%s: %v", logPrefix, err))
+	}
+	c.JSON(statusCode, gin.H{
+		"success": false,
+		"error":   publicMsg,
+	})
+}
+
+// respondBadRequest 返回参数错误响应
+func respondBadRequest(c *gin.Context, err error) {
+	c.JSON(http.StatusBadRequest, gin.H{
+		"success": false,
+		"error":   "请求参数无效",
+	})
+}
+
+// respondUnauthorized 返回认证失败响应
+func respondUnauthorized(c *gin.Context) {
+	c.JSON(http.StatusUnauthorized, gin.H{
+		"success": false,
+		"error":   "认证失败，请重新登录",
+	})
+}
+
+// respondInternalError 返回内部错误响应
+func respondInternalError(c *gin.Context, err error, logger interfaces.ILogger, logPrefix string) {
+	respondError(c, http.StatusInternalServerError, "服务器内部错误", err, logger, logPrefix)
+}
+
 // RegisterCodingAgentRoutes 注册 coding agent 相关路由
-func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger, gitSvc service.IGitService, sessionSvc *service.SessionService, templateSvc *service.TemplateService, userSvc *service.UserService, previewSvc *service.PreviewService, projectSvc *service.ProjectService, appSvc *service.ApplicationService) {
+func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger, gitSvc service.IGitService, sessionSvc *service.SessionService, templateSvc *service.TemplateService, userSvc *service.UserService, previewSvc *service.PreviewService, projectSvc *service.ProjectService, appSvc *service.ApplicationService, tokenCacheSvc *service.TokenCacheService) {
 	agentRouter := router.Group("/coding-agent")
+
+	// 创建认证中间件
+	authMiddleware := middleware.AuthMiddleware(tokenCacheSvc)
+
+	// 需要认证的路由组
+	authRouter := agentRouter.Group("", authMiddleware)
 
 	// 辅助函数：从 sessionId 获取工作空间路径
 	getWorkspacePath := func(sessionId string) (string, error) {
@@ -36,23 +75,13 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		return workspace.WorkspaceDir, nil
 	}
 
-	// 辅助函数：从请求中获取 token 并获取用户信息
-	getUserIdFromToken := func(c *gin.Context) (string, error) {
-		token := c.GetHeader("Authorization")
-		if token == "" {
-			return "", fmt.Errorf("未提供 Authorization 头")
+	// 辅助函数：从上下文获取已认证的用户 ID
+	getUserId := func(c *gin.Context) (string, error) {
+		user := middleware.GetAuthUser(c)
+		if user == nil {
+			return "", fmt.Errorf("用户未认证")
 		}
-		// 去掉 Bearer 前缀
-		if len(token) > 7 && token[:7] == "Bearer " {
-			token = token[7:]
-		}
-
-		// 使用 UserService 获取用户信息（带缓存）
-		userInfo, err := userSvc.GetUserInfoByToken(token)
-		if err != nil {
-			return "", fmt.Errorf("获取用户信息失败: %w", err)
-		}
-		return userInfo.UserId, nil
+		return user.UserId, nil
 	}
 
 	{
@@ -63,10 +92,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			// 读取请求体
 			body, err := io.ReadAll(c.Request.Body)
 			if err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "读取请求体失败: " + err.Error(),
-				})
+				respondBadRequest(c, err)
 				return
 			}
 
@@ -76,10 +102,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 			req, err := http.NewRequest("POST", loginURL, strings.NewReader(string(body)))
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "创建请求失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[Auth] 创建登录请求失败")
 				return
 			}
 			req.Header.Set("Content-Type", "application/json")
@@ -87,10 +110,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			client := &http.Client{Timeout: 10 * time.Second}
 			resp, err := client.Do(req)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "请求 gateway 失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[Auth] 请求 gateway 登录接口失败")
 				return
 			}
 			defer resp.Body.Close()
@@ -98,16 +118,12 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			// 读取响应
 			respBody, err := io.ReadAll(resp.Body)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "读取响应失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[Auth] 读取登录响应失败")
 				return
 			}
 
-			// 登录成功后，获取用户信息并保存到本地数据库
+			// 登录成功后，缓存 token 和用户信息
 			if resp.StatusCode == http.StatusOK {
-				// 解析登录响应获取 token
 				var loginResult struct {
 					Success bool `json:"success"`
 					Data    struct {
@@ -120,6 +136,16 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 					} `json:"data"`
 				}
 				if err := json.Unmarshal(respBody, &loginResult); err == nil && loginResult.Success {
+					// 构建用户信息
+					user := &models.User{
+						UserId:   loginResult.Data.User.Id,
+						Username: loginResult.Data.User.Username,
+						Role:     loginResult.Data.User.Role,
+					}
+
+					// 缓存 token 和用户信息
+					tokenCacheSvc.SetToken(loginResult.Data.AccessToken, user)
+
 					// 保存用户信息到本地数据库
 					go func() {
 						if _, err := userSvc.GetUserInfoByToken(loginResult.Data.AccessToken); err != nil {
@@ -139,21 +165,14 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		agentRouter.POST("/session/init", func(c *gin.Context) {
 			var req models.InitSessionRequest
 			if err := c.ShouldBindJSON(&req); err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "参数无效: " + err.Error(),
-				})
+				respondBadRequest(c, err)
 				return
 			}
 
 			// 获取会话的工作空间信息（优先从缓存获取）
 			workspace, err := sessionSvc.GetWorkspace(req.SessionId, req.Token)
 			if err != nil {
-				logger.Error(fmt.Sprintf("[CodingAgentRoutes] 获取工作空间信息失败: %v", err))
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "获取工作空间信息失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 获取工作空间信息失败")
 				return
 			}
 
@@ -168,24 +187,18 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		// ==================== 模板（Template）相关路由 ====================
 
 		// 上传模板
-		agentRouter.POST("/template/upload", func(c *gin.Context) {
+		authRouter.POST("/template/upload", func(c *gin.Context) {
 			// 从 token 获取用户 ID
-			userId, err := getUserIdFromToken(c)
+			userId, err := getUserId(c)
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "认证失败: " + err.Error(),
-				})
+				respondUnauthorized(c)
 				return
 			}
 
 			// 获取上传的文件
 			file, header, err := c.Request.FormFile("file")
 			if err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "获取上传文件失败: " + err.Error(),
-				})
+				respondBadRequest(c, err)
 				return
 			}
 			defer file.Close()
@@ -204,11 +217,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 			// 保存模板
 			if err := templateSvc.SaveTemplate(userId, header.Filename, remark, file); err != nil {
-				logger.Error(fmt.Sprintf("[CodingAgentRoutes] 保存模板失败: %v", err))
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "保存模板失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 保存模板失败")
 				return
 			}
 
@@ -219,23 +228,17 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 获取用户模板列表
-		agentRouter.GET("/templates", func(c *gin.Context) {
+		authRouter.GET("/templates", func(c *gin.Context) {
 			// 从 token 获取用户 ID
-			userId, err := getUserIdFromToken(c)
+			userId, err := getUserId(c)
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "认证失败: " + err.Error(),
-				})
+				respondUnauthorized(c)
 				return
 			}
 
 			templates, err := templateSvc.ListTemplates(userId)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "获取模板列表失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 获取模板列表失败")
 				return
 			}
 
@@ -246,14 +249,11 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 删除用户模板
-		agentRouter.DELETE("/template", func(c *gin.Context) {
+		authRouter.DELETE("/template", func(c *gin.Context) {
 			// 从 token 获取用户 ID
-			userId, err := getUserIdFromToken(c)
+			userId, err := getUserId(c)
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "认证失败: " + err.Error(),
-				})
+				respondUnauthorized(c)
 				return
 			}
 
@@ -283,7 +283,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		// ==================== 用户（User）相关路由 ====================
 
 		// 获取用户信息
-		agentRouter.GET("/user", func(c *gin.Context) {
+		authRouter.GET("/user", func(c *gin.Context) {
 			userId := c.Query("userId")
 			if userId == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -296,10 +296,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			// 获取或创建用户
 			user, err := userSvc.GetOrCreateUser(userId)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "获取用户信息失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 获取用户信息失败")
 				return
 			}
 			// 更新活跃时间
@@ -314,7 +311,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		// ==================== 预览（Preview）相关路由 ====================
 
 		// 获取预览地址
-		agentRouter.GET("/preview", func(c *gin.Context) {
+		authRouter.GET("/preview", func(c *gin.Context) {
 			sessionId := c.Query("sessionId")
 			if sessionId == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -351,7 +348,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 删除预览
-		agentRouter.DELETE("/preview", func(c *gin.Context) {
+		authRouter.DELETE("/preview", func(c *gin.Context) {
 			sessionId := c.Query("sessionId")
 			if sessionId == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -370,16 +367,13 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 构建项目
-		agentRouter.POST("/build", func(c *gin.Context) {
+		authRouter.POST("/build", func(c *gin.Context) {
 			var req struct {
 				SessionId      string `json:"sessionId" binding:"required"`
 				PackageManager string `json:"packageManager"`
 			}
 			if err := c.ShouldBindJSON(&req); err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "参数无效: " + err.Error(),
-				})
+				respondBadRequest(c, err)
 				return
 			}
 
@@ -451,12 +445,9 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		// 启动工作空间初始化任务
 		agentRouter.POST("/workspace/init", func(c *gin.Context) {
 			// 从 token 获取用户 ID
-			userId, err := getUserIdFromToken(c)
+			userId, err := getUserId(c)
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "认证失败: " + err.Error(),
-				})
+				respondUnauthorized(c)
 				return
 			}
 
@@ -464,10 +455,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				SessionId string `json:"sessionId" binding:"required"`
 			}
 			if err := c.ShouldBindJSON(&req); err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "参数无效: " + err.Error(),
-				})
+				respondBadRequest(c, err)
 				return
 			}
 
@@ -500,14 +488,11 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// SSE 方式启动工作空间初始化（流式推送步骤进度）
-		agentRouter.GET("/workspace/init-sse", func(c *gin.Context) {
-			// 从 query 参数或 Header 获取 token（EventSource 不支持自定义 Header）
-			token := c.Query("token")
-			if token == "" {
-				token = c.GetHeader("Authorization")
-				if len(token) > 7 && token[:7] == "Bearer " {
-					token = token[7:]
-				}
+		agentRouter.POST("/workspace/init-sse", func(c *gin.Context) {
+			// 从 Header 获取 token
+			token := c.GetHeader("Authorization")
+			if len(token) > 7 && token[:7] == "Bearer " {
+				token = token[7:]
 			}
 			if token == "" {
 				c.JSON(http.StatusUnauthorized, gin.H{
@@ -517,27 +502,24 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 
+			// 解析请求体
+			var req struct {
+				SessionId string `json:"sessionId" binding:"required"`
+			}
+			if err := c.ShouldBindJSON(&req); err != nil {
+				respondBadRequest(c, err)
+				return
+			}
+
 			userInfo, err := userSvc.GetUserInfoByToken(token)
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "认证失败: " + err.Error(),
-				})
+				respondUnauthorized(c)
 				return
 			}
 			userId := userInfo.UserId
 
-			sessionId := c.Query("sessionId")
-			if sessionId == "" {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "sessionId 参数不能为空",
-				})
-				return
-			}
-
 			// 通过 sessionId 获取工作空间路径
-			workspacePath, err := getWorkspacePath(sessionId)
+			workspacePath, err := getWorkspacePath(req.SessionId)
 			if err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
@@ -550,21 +532,20 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			c.Header("Content-Type", "text/event-stream")
 			c.Header("Cache-Control", "no-cache")
 			c.Header("Connection", "keep-alive")
-			c.Header("Access-Control-Allow-Origin", "*")
 			c.Header("X-Accel-Buffering", "no")
 
 			// 创建事件通道
 			stepCh := make(chan service.InitStepEvent, 50)
 
 			// 启动初始化任务，通过回调推送步骤事件
-			if err := templateSvc.RunInitTaskWithSSE(sessionId, userId, workspacePath, func(event service.InitStepEvent) {
+			if err := templateSvc.RunInitTaskWithSSE(req.SessionId, userId, workspacePath, func(event service.InitStepEvent) {
 				stepCh <- event
 			}); err != nil {
 				// 启动失败，发送错误事件后返回
 				errEvent := service.InitStepEvent{
-					Step:    "启动",
-					Status:  "failed",
-					Error:   err.Error(),
+					Step:   "启动",
+					Status: "failed",
+					Error:  err.Error(),
 				}
 				data, _ := json.Marshal(errEvent)
 				fmt.Fprintf(c.Writer, "event: error\ndata: %s\n\n", data)
@@ -622,13 +603,10 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 创建仓库（初始化工作空间 + git init + 配置远程仓库）
-		agentRouter.POST("/repo/create", func(c *gin.Context) {
+		authRouter.POST("/repo/create", func(c *gin.Context) {
 			var req models.CreateRepoRequest
 			if err := c.ShouldBindJSON(&req); err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "参数无效: " + err.Error(),
-				})
+				respondBadRequest(c, err)
 				return
 			}
 
@@ -644,11 +622,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 			// 初始化工作空间
 			if err := gitSvc.InitWorkspace(workspacePath, req.RepoName); err != nil {
-				logger.Error(fmt.Sprintf("[CodingAgentRoutes] 创建仓库失败: %v", err))
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "创建仓库失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 创建仓库失败")
 				return
 			}
 
@@ -659,7 +633,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 删除仓库（删除工作空间目录）
-		agentRouter.DELETE("/repo", func(c *gin.Context) {
+		authRouter.DELETE("/repo", func(c *gin.Context) {
 			sessionId := c.Query("sessionId")
 			if sessionId == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -681,11 +655,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 			// 删除工作空间
 			if err := gitSvc.DeleteWorkspace(workspacePath); err != nil {
-				logger.Error(fmt.Sprintf("[CodingAgentRoutes] 删除仓库失败: %v", err))
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "删除仓库失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 删除仓库失败")
 				return
 			}
 
@@ -701,13 +671,10 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		// ==================== 快照（Snapshot）相关路由 ====================
 
 		// 创建快照
-		agentRouter.POST("/snapshots", func(c *gin.Context) {
+		authRouter.POST("/snapshots", func(c *gin.Context) {
 			var req models.CreateSnapshotRequest
 			if err := c.ShouldBindJSON(&req); err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "参数无效: " + err.Error(),
-				})
+				respondBadRequest(c, err)
 				return
 			}
 
@@ -722,10 +689,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			}
 
 			if err := gitSvc.CreateTag(workspacePath, req.Name, req.Message); err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "创建快照失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 创建快照失败")
 				return
 			}
 
@@ -736,7 +700,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 获取快照列表
-		agentRouter.GET("/snapshots", func(c *gin.Context) {
+		authRouter.GET("/snapshots", func(c *gin.Context) {
 			sessionId := c.Query("sessionId")
 			if sessionId == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -758,10 +722,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 			snapshots, err := gitSvc.ListTags(workspacePath)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "获取快照列表失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 获取快照列表失败")
 				return
 			}
 
@@ -772,7 +733,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 删除快照
-		agentRouter.DELETE("/snapshots/:name", func(c *gin.Context) {
+		authRouter.DELETE("/snapshots/:name", func(c *gin.Context) {
 			name := c.Param("name")
 			sessionId := c.Query("sessionId")
 			if sessionId == "" {
@@ -794,10 +755,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			}
 
 			if err := gitSvc.DeleteTag(workspacePath, name); err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "删除快照失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 删除快照失败")
 				return
 			}
 
@@ -810,22 +768,16 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		// ==================== 历史（History）相关路由 ====================
 
 		// 提交当前更改并推送
-		agentRouter.POST("/history", func(c *gin.Context) {
-			userId, err := getUserIdFromToken(c)
+		authRouter.POST("/history", func(c *gin.Context) {
+			userId, err := getUserId(c)
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "认证失败: " + err.Error(),
-				})
+				respondUnauthorized(c)
 				return
 			}
 
 			var req models.CreateCommitRequest
 			if err := c.ShouldBindJSON(&req); err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "参数无效: " + err.Error(),
-				})
+				respondBadRequest(c, err)
 				return
 			}
 
@@ -882,10 +834,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			// 4. 如果有更改则提交并推送，如果没有更改则只推送
 			if hasChanges {
 				if err := gitSvc.CommitAndPush(workspacePath, req.Message); err != nil {
-					c.JSON(http.StatusInternalServerError, gin.H{
-						"success": false,
-						"error":   "提交失败: " + err.Error(),
-					})
+					respondInternalError(c, err, logger, "[CodingAgentRoutes] 提交失败")
 					return
 				}
 			} else {
@@ -904,7 +853,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 获取提交历史
-		agentRouter.GET("/history", func(c *gin.Context) {
+		authRouter.GET("/history", func(c *gin.Context) {
 			sessionId := c.Query("sessionId")
 			if sessionId == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -948,15 +897,12 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 推送本地提交到远程
-		agentRouter.POST("/history/push", func(c *gin.Context) {
+		authRouter.POST("/history/push", func(c *gin.Context) {
 			var req struct {
 				SessionId string `json:"sessionId" binding:"required"`
 			}
 			if err := c.ShouldBindJSON(&req); err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "参数无效: " + err.Error(),
-				})
+				respondBadRequest(c, err)
 				return
 			}
 
@@ -992,10 +938,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 			// 推送
 			if err := gitSvc.Push(workspacePath); err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "推送失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 推送失败")
 				return
 			}
 
@@ -1008,22 +951,16 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		// ==================== 项目（Project）相关路由 ====================
 
 		// 获取用户项目列表
-		agentRouter.GET("/projects", func(c *gin.Context) {
-			userId, err := getUserIdFromToken(c)
+		authRouter.GET("/projects", func(c *gin.Context) {
+			userId, err := getUserId(c)
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "认证失败: " + err.Error(),
-				})
+				respondUnauthorized(c)
 				return
 			}
 
 			projects, err := projectSvc.ListProjects(userId)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "获取项目列表失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 获取项目列表失败")
 				return
 			}
 
@@ -1034,31 +971,22 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 创建项目
-		agentRouter.POST("/projects", func(c *gin.Context) {
-			userId, err := getUserIdFromToken(c)
+		authRouter.POST("/projects", func(c *gin.Context) {
+			userId, err := getUserId(c)
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "认证失败: " + err.Error(),
-				})
+				respondUnauthorized(c)
 				return
 			}
 
 			var req models.CreateProjectRequest
 			if err := c.ShouldBindJSON(&req); err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "参数无效: " + err.Error(),
-				})
+				respondBadRequest(c, err)
 				return
 			}
 
 			project, err := projectSvc.CreateProject(userId, req.Name, req.Description)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "创建项目失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 创建项目失败")
 				return
 			}
 
@@ -1069,23 +997,17 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 获取项目详情
-		agentRouter.GET("/projects/:projectId", func(c *gin.Context) {
-			userId, err := getUserIdFromToken(c)
+		authRouter.GET("/projects/:projectId", func(c *gin.Context) {
+			userId, err := getUserId(c)
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "认证失败: " + err.Error(),
-				})
+				respondUnauthorized(c)
 				return
 			}
 
 			projectId := c.Param("projectId")
 			project, err := projectSvc.GetProject(userId, projectId)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "获取项目详情失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 获取项目详情失败")
 				return
 			}
 			if project == nil {
@@ -1103,32 +1025,23 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 更新项目
-		agentRouter.PUT("/projects/:projectId", func(c *gin.Context) {
-			userId, err := getUserIdFromToken(c)
+		authRouter.PUT("/projects/:projectId", func(c *gin.Context) {
+			userId, err := getUserId(c)
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "认证失败: " + err.Error(),
-				})
+				respondUnauthorized(c)
 				return
 			}
 
 			projectId := c.Param("projectId")
 			var req models.UpdateProjectRequest
 			if err := c.ShouldBindJSON(&req); err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "参数无效: " + err.Error(),
-				})
+				respondBadRequest(c, err)
 				return
 			}
 
 			project, err := projectSvc.UpdateProject(userId, projectId, req.Name, req.Description)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "更新项目失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 更新项目失败")
 				return
 			}
 
@@ -1139,13 +1052,10 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 删除项目
-		agentRouter.DELETE("/projects/:projectId", func(c *gin.Context) {
-			userId, err := getUserIdFromToken(c)
+		authRouter.DELETE("/projects/:projectId", func(c *gin.Context) {
+			userId, err := getUserId(c)
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "认证失败: " + err.Error(),
-				})
+				respondUnauthorized(c)
 				return
 			}
 
@@ -1153,10 +1063,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			force := c.Query("force") == "true"
 
 			if err := projectSvc.DeleteProject(userId, projectId, force); err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "删除项目失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 删除项目失败")
 				return
 			}
 
@@ -1169,23 +1076,17 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		// ==================== 应用（Application）相关路由 ====================
 
 		// 获取项目下的应用列表
-		agentRouter.GET("/projects/:projectId/apps", func(c *gin.Context) {
-			userId, err := getUserIdFromToken(c)
+		authRouter.GET("/projects/:projectId/apps", func(c *gin.Context) {
+			userId, err := getUserId(c)
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "认证失败: " + err.Error(),
-				})
+				respondUnauthorized(c)
 				return
 			}
 
 			projectId := c.Param("projectId")
 			apps, err := appSvc.ListApplications(userId, projectId)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "获取应用列表失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 获取应用列表失败")
 				return
 			}
 
@@ -1196,13 +1097,10 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 创建应用
-		agentRouter.POST("/projects/:projectId/apps", func(c *gin.Context) {
-			userId, err := getUserIdFromToken(c)
+		authRouter.POST("/projects/:projectId/apps", func(c *gin.Context) {
+			userId, err := getUserId(c)
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "认证失败: " + err.Error(),
-				})
+				respondUnauthorized(c)
 				return
 			}
 
@@ -1215,10 +1113,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			projectId := c.Param("projectId")
 			var req models.CreateApplicationRequest
 			if err := c.ShouldBindJSON(&req); err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "参数无效: " + err.Error(),
-				})
+				respondBadRequest(c, err)
 				return
 			}
 
@@ -1238,10 +1133,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 			app, err := appSvc.CreateApplication(userId, projectId, username, projectName, req.Name, req.Remark, token)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "创建应用失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 创建应用失败")
 				return
 			}
 
@@ -1252,22 +1144,16 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 删除应用
-		agentRouter.DELETE("/projects/:projectId/apps/:appId", func(c *gin.Context) {
-			userId, err := getUserIdFromToken(c)
+		authRouter.DELETE("/projects/:projectId/apps/:appId", func(c *gin.Context) {
+			userId, err := getUserId(c)
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "认证失败: " + err.Error(),
-				})
+				respondUnauthorized(c)
 				return
 			}
 
 			appId := c.Param("appId")
 			if err := appSvc.DeleteApplication(userId, appId); err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "删除应用失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 删除应用失败")
 				return
 			}
 
@@ -1278,31 +1164,22 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 更新 Token 用量
-		agentRouter.PATCH("/projects/:projectId/apps/:appId/token-usage", func(c *gin.Context) {
-			userId, err := getUserIdFromToken(c)
+		authRouter.PATCH("/projects/:projectId/apps/:appId/token-usage", func(c *gin.Context) {
+			userId, err := getUserId(c)
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "认证失败: " + err.Error(),
-				})
+				respondUnauthorized(c)
 				return
 			}
 
 			appId := c.Param("appId")
 			var req models.UpdateTokenUsageRequest
 			if err := c.ShouldBindJSON(&req); err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "参数无效: " + err.Error(),
-				})
+				respondBadRequest(c, err)
 				return
 			}
 
 			if err := appSvc.UpdateTokenUsage(userId, appId, req.TokenUsage); err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "更新 Token 用量失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 更新 Token 用量失败")
 				return
 			}
 
@@ -1315,53 +1192,38 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		// ==================== 统计（Stats）相关路由 ====================
 
 		// 获取用户统计数据
-		agentRouter.GET("/stats", func(c *gin.Context) {
-			userId, err := getUserIdFromToken(c)
+		authRouter.GET("/stats", func(c *gin.Context) {
+			userId, err := getUserId(c)
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "认证失败: " + err.Error(),
-				})
+				respondUnauthorized(c)
 				return
 			}
 
 			// 获取 Token 总用量
 			totalTokenUsage, err := appSvc.SumTokenUsage(userId)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "获取 Token 统计失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 获取 Token 统计失败")
 				return
 			}
 
 			// 获取最近活跃
 			recentActivity, err := appSvc.GetRecentActivity(userId, 5)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "获取最近活跃失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 获取最近活跃失败")
 				return
 			}
 
 			// 获取项目数
 			projectCount, err := projectSvc.CountProjects(userId)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "获取项目数失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 获取项目数失败")
 				return
 			}
 
 			// 获取应用数
 			appCount, err := appSvc.CountApplications(userId)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "获取应用数失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 获取应用数失败")
 				return
 			}
 

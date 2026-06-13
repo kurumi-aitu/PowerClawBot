@@ -34,6 +34,9 @@ var projectService *service.ProjectService
 // applicationService 全局应用服务实例
 var applicationService *service.ApplicationService
 
+// tokenCacheService 全局 Token 缓存服务实例
+var tokenCacheService *service.TokenCacheService
+
 // sqliteDB 全局 SQLite 数据库实例
 var sqliteDB *gwimpls.SqliteDB
 
@@ -126,4 +129,8 @@ func registerServices() {
 	} else {
 		log.Warn("[CodingAgentGateway] 应用服务未初始化（数据库不可用）")
 	}
+
+	// 创建 Token 缓存服务
+	tokenCacheService = service.NewTokenCacheService(log)
+	log.Info("[CodingAgentGateway] Token 缓存服务已初始化")
 }

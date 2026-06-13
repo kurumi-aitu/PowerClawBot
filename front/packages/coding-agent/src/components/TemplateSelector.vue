@@ -36,8 +36,8 @@ const showUpload = ref(false)
 
 // SSE 步骤列表
 const initSteps = ref<InitStepEvent[]>([])
-// SSE 连接实例
-let sseInstance: EventSource | null = null
+// SSE 控制器实例
+let sseController: AbortController | null = null
 
 // 是否已初始化
 const isInitialized = computed(() => initStatus.value?.isInited ?? false)
@@ -148,7 +148,7 @@ const handleStartInit = () => {
     createdAt: new Date().toISOString()
   }
 
-  sseInstance = initWorkspaceSSE(
+  sseController = initWorkspaceSSE(
     props.sessionId,
     // onStep
     (event) => {
@@ -167,7 +167,7 @@ const handleStartInit = () => {
       workspaceStore.setWorkspaceInited()
       emit('initialized')
       ElMessage.success('工作空间初始化完成！')
-      sseInstance = null
+      sseController = null
     },
     // onError
     (error) => {
@@ -181,7 +181,7 @@ const handleStartInit = () => {
         initStatus.value.hasRunningTask = false
       }
       ElMessage.error(`初始化失败: ${error}`)
-      sseInstance = null
+      sseController = null
     }
   )
 }
@@ -195,10 +195,10 @@ const handleTemplateUploaded = async () => {
 // 监听 sessionId 变化
 watch(() => props.sessionId, (newVal, oldVal) => {
   if (newVal && newVal !== oldVal) {
-    // 切换会话时关闭 SSE 连接
-    if (sseInstance) {
-      sseInstance.close()
-      sseInstance = null
+    // 切换会话时取消 SSE 请求
+    if (sseController) {
+      sseController.abort()
+      sseController = null
     }
     initSteps.value = []
     loadInitStatus()
@@ -210,9 +210,9 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  if (sseInstance) {
-    sseInstance.close()
-    sseInstance = null
+  if (sseController) {
+    sseController.abort()
+    sseController = null
   }
 })
 </script>

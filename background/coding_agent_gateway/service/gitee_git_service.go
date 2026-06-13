@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"power-claw-bot/coding_agent_gateway/config"
 	"power-claw-bot/coding_agent_gateway/models"
 	"power-claw-bot/common/interfaces"
@@ -110,6 +111,14 @@ func (g *GiteeGitService) InitWorkspace(workspacePath, repoName string) error {
 
 // DeleteWorkspace 删除本地工作空间目录
 func (g *GiteeGitService) DeleteWorkspace(workspacePath string) error {
+	// 安全检查：确保路径在 RootDir 内
+	cfg := config.Get()
+	cleanWorkspace := filepath.Clean(workspacePath)
+	cleanRootDir := filepath.Clean(cfg.RootDir)
+	if !strings.HasPrefix(cleanWorkspace, cleanRootDir+string(os.PathSeparator)) && cleanWorkspace != cleanRootDir {
+		return fmt.Errorf("非法路径: 不允许删除工作空间外的目录")
+	}
+
 	if err := os.RemoveAll(workspacePath); err != nil {
 		return fmt.Errorf("删除工作空间失败: %w", err)
 	}

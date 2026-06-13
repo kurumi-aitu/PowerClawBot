@@ -349,54 +349,85 @@ export async function getInitTaskStatus(sessionId: string): Promise<InitStatus |
  * @param onStep 收到步骤事件时的回调
  * @param onDone 初始化完成时的回调
  * @param onError 出错时的回调
- * @returns EventSource 实例，调用方可通过 close() 取消
+ * @returns AbortController 实例，调用方可通过 abort() 取消
  */
 export function initWorkspaceSSE(
   sessionId: string,
   onStep: (event: InitStepEvent) => void,
   onDone: (event: InitStepEvent) => void,
   onError: (error: string) => void
-): EventSource {
+): AbortController {
   const token = localStorage.getItem('power_claw_access_token') || ''
-  const url = `/api/coding-agent/workspace/init-sse?sessionId=${encodeURIComponent(sessionId)}&token=${encodeURIComponent(token)}`
+  const controller = new AbortController()
 
-  const es = new EventSource(url)
+  const url = `${api.defaults.baseURL}/coding-agent/workspace/init-sse`
 
-  es.addEventListener('step', (e) => {
-    try {
-      const data: InitStepEvent = JSON.parse(e.data)
-      onStep(data)
-    } catch {
-      console.error('[SSE] 解析 step 事件失败:', e.data)
+  fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`
+    },
+    body: JSON.stringify({ sessionId }),
+    signal: controller.signal
+  }).then(async (response) => {
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}))
+      onError(errorData.error || `请求失败: ${response.status}`)
+      return
     }
-  })
 
-  es.addEventListener('done', (e) => {
-    try {
-      const data: InitStepEvent = JSON.parse(e.data)
-      onDone(data)
-    } catch {
-      onDone({ step: '完成初始化', status: 'completed', timestamp: new Date().toISOString() })
+    const reader = response.body?.getReader()
+    if (!reader) {
+      onError('无法读取响应流')
+      return
     }
-    es.close()
-  })
 
-  es.addEventListener('error', (e) => {
-    // EventSource 的 error 事件没有 data，检查是否是 SSE 协议错误事件
-    if ((e as MessageEvent).data) {
-      try {
-        const data: InitStepEvent = JSON.parse((e as MessageEvent).data)
-        onError(data.error || '初始化失败')
-      } catch {
-        onError('初始化连接异常')
+    const decoder = new TextDecoder()
+    let buffer = ''
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+
+        buffer += decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop() || ''
+
+        let eventType = ''
+        for (const line of lines) {
+          if (line.startsWith('event: ')) {
+            eventType = line.substring(7).trim()
+          } else if (line.startsWith('data: ')) {
+            const data = line.substring(6)
+            try {
+              const parsed: InitStepEvent = JSON.parse(data)
+              if (eventType === 'step') {
+                onStep(parsed)
+              } else if (eventType === 'done') {
+                onDone(parsed)
+              } else if (eventType === 'error') {
+                onError(parsed.error || '初始化失败')
+              }
+            } catch {
+              console.error('[SSE] 解析数据失败:', data)
+            }
+          }
+        }
       }
-    } else {
-      onError('初始化连接已断开')
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        onError(err instanceof Error ? err.message : '读取响应流失效')
+      }
     }
-    es.close()
+  }).catch((err) => {
+    if (!controller.signal.aborted) {
+      onError(err instanceof Error ? err.message : '请求失败')
+    }
   })
 
-  return es
+  return controller
 }
 
 // ==================== 用户管理 ====================
