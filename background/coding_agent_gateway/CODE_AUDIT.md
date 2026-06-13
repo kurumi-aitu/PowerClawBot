@@ -215,7 +215,7 @@
 
 ## 七、其他问题
 
-### OTHER-1：文件上传无大小限制
+### OTHER-1：文件上传无大小限制 ✅ 已修复
 
 - `template_service.go:78`：`io.Copy(file, reader)` 没有限制大小
 - 恶意用户可上传超大文件耗尽磁盘

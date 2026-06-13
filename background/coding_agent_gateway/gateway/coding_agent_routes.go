@@ -221,10 +221,14 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 
+			// 限制上传大小
+			cfg := config.Get()
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, cfg.MaxUploadSize)
+
 			// 获取上传的文件
 			file, header, err := c.Request.FormFile("file")
 			if err != nil {
-				respondBadRequest(c, err)
+				respondBadRequestMsg(c, fmt.Sprintf("文件上传失败（最大允许 %dMB）", cfg.MaxUploadSize/1024/1024))
 				return
 			}
 			defer file.Close()

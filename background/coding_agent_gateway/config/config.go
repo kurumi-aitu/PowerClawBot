@@ -49,6 +49,8 @@ type Config struct {
 	GitEmail string
 	// Git 密码/token
 	GitPassword string
+	// 文件上传大小限制（字节），默认 10MB
+	MaxUploadSize int64
 }
 
 // 全局配置实例
@@ -93,6 +95,7 @@ func Load() *Config {
 		GitUserName:           getEnvStr("GIT_USER_NAME", ""),
 		GitEmail:              getEnvStr("GIT_EMAIL", ""),
 		GitPassword:           getEnvStr("GIT_PASSWORD", ""),
+		MaxUploadSize:         getEnvInt64("MAX_UPLOAD_SIZE", 10*1024*1024),
 	}
 
 	// 确保 RootDir 存在
@@ -168,8 +171,8 @@ func Get() *Config {
 // 注意：密码不输出到日志
 func (c *Config) String() string {
 	return fmt.Sprintf(
-		"RootDir=%s, Port=%d, Host=%s, CorsEnabled=%v, CorsOrigins=%s, GatewayBaseURL=%s, GitType=%s, GitBaseURL=%s, GitAPIURL=%s, GitUserName=%s, GitEmail=%s",
-		c.RootDir, c.Port, c.Host, c.CorsEnabled, c.CorsOrigins, c.GatewayBaseURL, c.GitType, c.GitBaseURL, c.GitAPIURL, c.GitUserName, c.GitEmail,
+		"RootDir=%s, Port=%d, Host=%s, CorsEnabled=%v, CorsOrigins=%s, GatewayBaseURL=%s, GitType=%s, GitBaseURL=%s, GitAPIURL=%s, GitUserName=%s, GitEmail=%s, MaxUploadSize=%d",
+		c.RootDir, c.Port, c.Host, c.CorsEnabled, c.CorsOrigins, c.GatewayBaseURL, c.GitType, c.GitBaseURL, c.GitAPIURL, c.GitUserName, c.GitEmail, c.MaxUploadSize,
 	)
 }
 
@@ -196,6 +199,16 @@ func getEnvBool(key string, defaultVal bool) bool {
 	if val := os.Getenv(key); val != "" {
 		if boolVal, err := strconv.ParseBool(val); err == nil {
 			return boolVal
+		}
+	}
+	return defaultVal
+}
+
+// getEnvInt64 从环境变量获取 64 位整数值，如果不存在或解析失败返回默认值
+func getEnvInt64(key string, defaultVal int64) int64 {
+	if val := os.Getenv(key); val != "" {
+		if intVal, err := strconv.ParseInt(val, 10, 64); err == nil {
+			return intVal
 		}
 	}
 	return defaultVal
