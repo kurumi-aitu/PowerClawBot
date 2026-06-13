@@ -37,11 +37,11 @@ const handleUpload = async (file: File) => {
 const handleDelete = async (template: TemplateInfo) => {
   try {
     await ElMessageBox.confirm(
-      `确定删除模板 "${template.fileName}"？`,
+      `确定删除模板 "${template.name}"？`,
       '删除确认',
       { type: 'warning' }
     )
-    await deleteTemplate(template.fileName)
+    await deleteTemplate(template.templateId)
     ElMessage.success('模板已删除')
     await loadTemplates()
   } catch (error) {
@@ -104,18 +104,18 @@ onMounted(() => {
       <div class="template-list" v-loading="loading">
         <div
           v-for="template in templates"
-          :key="template.fileName"
+          :key="template.templateId"
           class="template-card"
         >
           <div class="template-card__icon">
             <el-icon :size="32"><Files /></el-icon>
           </div>
           <div class="template-card__info">
-            <h3 class="template-card__name">{{ template.fileName }}</h3>
+            <h3 class="template-card__name">{{ template.name }}</h3>
             <p class="template-card__meta">
               {{ formatSize(template.size) }} · {{ formatDate(template.uploadedAt) }}
             </p>
-            <p v-if="template.remark" class="template-card__remark">{{ template.remark }}</p>
+            <p v-if="template.description" class="template-card__remark">{{ template.description }}</p>
           </div>
           <el-button
             type="danger"

@@ -44,10 +44,21 @@ export interface InitSessionResponse {
 
 // 模板信息类型
 export interface TemplateInfo {
+  templateId: string
+  name: string
+  description: string
   fileName: string
-  remark?: string
   size: number
   uploadedAt: string
+}
+
+// 初始化步骤类型
+export interface InitStep {
+  step: string
+  status: 'pending' | 'running' | 'completed' | 'failed'
+  message?: string
+  error?: string
+  timestamp: string
 }
 
 // 初始化任务状态类型
@@ -56,6 +67,7 @@ export interface InitStatus {
   sessionId: string
   status: 'pending' | 'running' | 'completed' | 'failed'
   error?: string
+  steps?: InitStep[]
   createdAt: string
   completedAt?: string
 }
@@ -433,20 +445,16 @@ export function initWorkspaceSSE(
 // 用户信息类型
 export interface UserInfo {
   userId: string
-  username?: string
-  templateName?: string
+  username: string
+  role: string
   lastActiveAt: string
-  createdAt: string
 }
 
 /**
- * 获取用户信息
- * @param userId 用户 ID
+ * 获取当前用户信息
  */
-export async function getUserInfo(userId: string): Promise<UserInfo> {
-  const res: ApiResponse<UserInfo> = await api.get('/coding-agent/user', {
-    params: { userId }
-  })
+export async function getUserInfo(): Promise<UserInfo> {
+  const res: ApiResponse<UserInfo> = await api.get('/coding-agent/users/me')
   if (res.success && res.data) {
     return res.data
   }

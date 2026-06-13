@@ -121,7 +121,7 @@ const handleDeleteTemplate = async () => {
   if (!templateInfo.value) return
 
   try {
-    await deleteTemplate(templateInfo.value.fileName)
+    await deleteTemplate(templateInfo.value.templateId)
     templateInfo.value = null
     showUpload.value = true
     ElMessage.success('模板已删除')

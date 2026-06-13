@@ -78,10 +78,10 @@ const confirmUpload = async () => {
 }
 
 // 删除模板
-const handleDelete = async (fileName: string) => {
+const handleDelete = async (templateId: string) => {
   isDeleting.value = true
   try {
-    await deleteTemplate(fileName)
+    await deleteTemplate(templateId)
     ElMessage.success('模板已删除')
     await loadTemplates()
   } catch (error) {
@@ -124,15 +124,15 @@ onMounted(() => {
     <div v-if="templates.length > 0" class="template-upload__list">
       <div
         v-for="item in templates"
-        :key="item.fileName"
+        :key="item.templateId"
         class="template-upload__info"
       >
         <div class="template-upload__file">
           <el-icon :size="24" color="#409eff"><Document /></el-icon>
           <div class="template-upload__details">
             <span class="template-upload__name">
-              {{ item.fileName }}
-              <el-tag v-if="item.remark" size="small" type="info">{{ item.remark }}</el-tag>
+              {{ item.name }}
+              <el-tag v-if="item.description" size="small" type="info">{{ item.description }}</el-tag>
             </span>
             <span class="template-upload__meta">
               {{ formatSize(item.size) }} · {{ formatTime(item.uploadedAt) }}
@@ -143,7 +143,7 @@ onMounted(() => {
             text
             :icon="Delete"
             :loading="isDeleting"
-            @click="handleDelete(item.fileName)"
+            @click="handleDelete(item.templateId)"
             title="删除模板"
           />
         </div>
