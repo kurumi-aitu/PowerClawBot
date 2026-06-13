@@ -11,6 +11,15 @@ import (
 	"time"
 )
 
+// readTools 读取操作的工具名称列表
+var readTools = []string{
+	"read",       // 文件读取
+	"grep",       // 内容搜索
+	"glob",       // 文件模式匹配
+	"lsDir",      // 列出目录
+	"pathExists", // 判断路径是否存在
+}
+
 // NewPlanToolLibrary 创建计划工具库
 // 提供 plan 工具，用于生成任务计划并保存为 markdown 文件
 func NewPlanToolLibrary() interfaces.IToolsLibrary {
@@ -83,7 +92,7 @@ func handlePlan(context *interfaces.ToolCallContext, args map[string]interface{}
 		agentCtx = context.Context.ForkEmptyContext()
 	}
 
-	// 设置智能体
+	// 设置智能体（带读取工具）
 	agentCtx.SetAgent(&messages.Agent{
 		IsFake:               false,
 		IsEnableLoadAgentDoc: false,
@@ -92,7 +101,7 @@ func handlePlan(context *interfaces.ToolCallContext, args map[string]interface{}
 		SystemPrompt:         systemPrompt,
 		IsEnabled:            true,
 		Temperature:          1,
-		Tools:                make([]string, 0, 1),
+		Tools:                readTools,
 	})
 
 	agentCtx.AppendMessage(messages.NewUserMessage(prompt, agentCtx.GetAgent().Name, nil))
