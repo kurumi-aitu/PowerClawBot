@@ -75,10 +75,10 @@ type CreateProjectRequest struct {
 
 // UpdateProjectRequest 更新项目请求
 type UpdateProjectRequest struct {
-	// 项目名称
-	Name string `json:"name"`
-	// 项目描述
-	Description string `json:"description"`
+	// 项目名称（nil 表示不更新，空指针表示清空）
+	Name *string `json:"name"`
+	// 项目描述（nil 表示不更新，空指针表示清空）
+	Description *string `json:"description"`
 }
 
 // CreateApplicationRequest 创建应用请求

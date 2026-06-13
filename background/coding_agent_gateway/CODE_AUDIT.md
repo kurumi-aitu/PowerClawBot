@@ -81,18 +81,18 @@
 
 ## 三、逻辑问题
 
-### LOGIC-1：`CreateTag` 自动推送到远程但失败只 warn
+### LOGIC-1：`CreateTag` 自动推送到远程但失败只 warn ✅ 已修复
 
 - `base_git_service.go:66-69`：创建 tag 后自动 push，失败只记录 warn
 - 调用方（`coding_agent_routes.go:694`）不知道 push 是否成功
 - 应该让调用方决定是否推送
 
-### LOGIC-2：`DeleteTag` 只删本地不删远程
+### LOGIC-2：`DeleteTag` 只删本地不删远程 ✅ 已修复
 
 - `base_git_service.go:137-143`：只执行 `git tag -d`
 - 远程 tag 永远不会被清理，导致本地/远程状态不一致
 
-### LOGIC-3：`cleanExpiredCache` goroutine 无法退出
+### LOGIC-3：`cleanExpiredCache` goroutine 无法退出 ✅ 已修复
 
 - `session_service.go:45-60`：使用 `for range ticker.C` 循环，没有退出信号
 - `token_cache_service.go:50-57`：同样问题
@@ -103,17 +103,17 @@
 - `middleware/auth.go:44-48`：`"认证失败: " + err.Error()` 直接暴露内部错误
 - `err` 可能包含网络错误、数据库错误等敏感信息
 
-### LOGIC-5：`UpdateProject` 无法清空字段
+### LOGIC-5：`UpdateProject` 无法清空字段 ✅ 已修复
 
 - `project_service.go:71-76`：只在 `name != ""` 和 `description != ""` 时更新
 - 用户无法将名称或描述清空
 
-### LOGIC-6：`DeleteApplication` 不清理工作空间和远程仓库
+### LOGIC-6：`DeleteApplication` 不清理工作空间和远程仓库 ✅ 已修复
 
 - `application_service.go:138-154`：只删除数据库记录
 - 工作空间目录和远程仓库都不会被清理，造成资源泄漏
 
-### LOGIC-7：`CreateApplication` 创建会话失败时不回滚
+### LOGIC-7：`CreateApplication` 创建会话失败时不回滚 ✅ 已修复
 
 - `application_service.go:35-75`：如果 `createSessionFromGateway` 成功但后续步骤失败，已创建的会话不会被清理
 

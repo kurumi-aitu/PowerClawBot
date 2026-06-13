@@ -57,7 +57,8 @@ func (s *ProjectService) GetProject(userId, projectId string) (*models.Project, 
 }
 
 // UpdateProject 更新项目信息
-func (s *ProjectService) UpdateProject(userId, projectId, name, description string) (*models.Project, error) {
+// name 和 description 为 nil 时表示不更新，空指针表示清空为 ""
+func (s *ProjectService) UpdateProject(userId, projectId string, name, description *string) (*models.Project, error) {
 	// 检查项目是否存在
 	project, err := s.projectSt.GetProject(userId, projectId)
 	if err != nil {
@@ -67,12 +68,12 @@ func (s *ProjectService) UpdateProject(userId, projectId, name, description stri
 		return nil, fmt.Errorf("项目不存在")
 	}
 
-	// 更新字段
-	if name != "" {
-		project.Name = name
+	// 更新字段（nil 表示不更新）
+	if name != nil {
+		project.Name = *name
 	}
-	if description != "" {
-		project.Description = description
+	if description != nil {
+		project.Description = *description
 	}
 	project.UpdatedAt = time.Now()
 

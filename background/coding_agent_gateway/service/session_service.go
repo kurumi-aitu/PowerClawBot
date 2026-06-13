@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -25,6 +26,7 @@ type SessionService struct {
 	// 会话工作空间信息缓存 (sessionId -> *sessionCacheItem)
 	cache  sync.Map
 	client *http.Client
+	cancel context.CancelFunc
 }
 
 // 缓存过期时间：1 小时
@@ -32,32 +34,43 @@ const sessionCacheExpiration = 1 * time.Hour
 
 // NewSessionService 创建会话服务实例
 func NewSessionService(logger interfaces.ILogger) *SessionService {
+	ctx, cancel := context.WithCancel(context.Background())
 	svc := &SessionService{
 		logger: logger,
 		client: &http.Client{Timeout: 10 * time.Second},
+		cancel: cancel,
 	}
 
 	// 启动定期清理过期缓存的 goroutine
-	go svc.cleanExpiredCache()
+	go svc.cleanExpiredCache(ctx)
 
 	return svc
 }
 
+// Close 关闭服务，停止清理 goroutine
+func (s *SessionService) Close() {
+	s.cancel()
+}
+
 // cleanExpiredCache 定期清理过期缓存
-func (s *SessionService) cleanExpiredCache() {
+func (s *SessionService) cleanExpiredCache(ctx context.Context) {
 	ticker := time.NewTicker(10 * time.Minute)
 	defer ticker.Stop()
 
-	for range ticker.C {
-		now := time.Now()
-		s.cache.Range(func(key, value interface{}) bool {
-			item := value.(*sessionCacheItem)
-			if now.After(item.expireAt) {
-				s.cache.Delete(key)
-				s.logger.Debug(fmt.Sprintf("[SessionService] 清理过期缓存: sessionId=%s", key))
-			}
-			return true
-		})
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			s.cache.Range(func(key, value interface{}) bool {
+				item := value.(*sessionCacheItem)
+				if now.After(item.expireAt) {
+					s.cache.Delete(key)
+					s.logger.Debug(fmt.Sprintf("[SessionService] 清理过期缓存: sessionId=%s", key))
+				}
+				return true
+			})
+		}
 	}
 }
 

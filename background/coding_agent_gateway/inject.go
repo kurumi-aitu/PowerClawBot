@@ -174,6 +174,12 @@ func registerServices() {
 	var applicationService *service.ApplicationService
 	if appStore != nil {
 		applicationService = service.NewApplicationService(log, appStore)
+		// 注入依赖：Git 服务（用于删除工作空间和远程仓库）
+		applicationService.SetGitService(gitService)
+		// 注入依赖：会话服务（用于清除会话缓存）
+		applicationService.SetSessionService(sessionService)
+		// 注入依赖：预览服务（用于删除预览）
+		applicationService.SetPreviewService(previewService)
 		log.Info("[CodingAgentGateway] 应用服务已初始化")
 	} else {
 		log.Warn("[CodingAgentGateway] 应用服务未初始化（数据库不可用）")

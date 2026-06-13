@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os/exec"
+	"power-claw-bot/coding_agent_gateway/interfaces"
 	"strings"
 
 	serverids "power-claw-bot/common/serverIds"
+
+	"github.com/firasdarwish/ore"
 )
 
 // initializeModules 初始化所有模块
@@ -51,6 +55,18 @@ func checkGitEnvironment() error {
 // shutdownModules 关闭所有模块
 func shutdownModules() {
 	logger := serverids.GetLogger()
+
+	// 关闭 Token 缓存服务（停止清理 goroutine）
+	if tokenCacheSvc, err := ore.Get[interfaces.ITokenCacheService](context.Background()); err == nil && tokenCacheSvc != nil {
+		tokenCacheSvc.Close()
+		logger.Info("[CodingAgentGateway] Token 缓存服务已关闭")
+	}
+
+	// 关闭会话服务（停止清理 goroutine）
+	if sessionSvc, err := ore.Get[interfaces.ISessionService](context.Background()); err == nil && sessionSvc != nil {
+		sessionSvc.Close()
+		logger.Info("[CodingAgentGateway] 会话服务已关闭")
+	}
 
 	// 关闭数据库连接
 	if sqliteDB != nil {

@@ -51,6 +51,7 @@ func (b *BaseGitService) GetRemoteURL(workspacePath string) (string, error) {
 // ==================== 快照管理（Tag）====================
 
 // CreateTag 创建 git tag（快照）
+// 仅创建本地 tag，不自动推送远程；调用方需自行调用 PushTag 推送
 func (b *BaseGitService) CreateTag(workspacePath, name, message string) error {
 	args := []string{"tag", "-a", name}
 	if message != "" {
@@ -61,11 +62,6 @@ func (b *BaseGitService) CreateTag(workspacePath, name, message string) error {
 
 	if err := b.RunGit(workspacePath, args...); err != nil {
 		return fmt.Errorf("创建快照失败: %w", err)
-	}
-
-	// 推送 tag 到远程
-	if err := b.RunGit(workspacePath, "push", "origin", name); err != nil {
-		b.Logger.Warn(fmt.Sprintf("[%s] 推送 tag 到远程失败（可能远程仓库未配置）: %v", b.ServiceName, err))
 	}
 
 	b.Logger.Info(fmt.Sprintf("[%s] 快照已创建: name=%s, workspace=%s", b.ServiceName, name, workspacePath))
@@ -143,6 +139,16 @@ func (b *BaseGitService) DeleteTag(workspacePath, name string) error {
 	}
 
 	b.Logger.Info(fmt.Sprintf("[%s] 快照已删除: name=%s, workspace=%s", b.ServiceName, name, workspacePath))
+	return nil
+}
+
+// DeleteRemoteTag 删除远程 git tag
+func (b *BaseGitService) DeleteRemoteTag(workspacePath, name string) error {
+	if err := b.RunGit(workspacePath, "push", "origin", "--delete", name); err != nil {
+		return fmt.Errorf("删除远程快照失败: %w", err)
+	}
+
+	b.Logger.Info(fmt.Sprintf("[%s] 远程快照已删除: name=%s, workspace=%s", b.ServiceName, name, workspacePath))
 	return nil
 }
 

@@ -34,6 +34,8 @@ type ISessionService interface {
 	GetWorkspaceFromCache(sessionId string) *models.SessionWorkspace
 	// InvalidateCache 使指定会话的缓存失效
 	InvalidateCache(sessionId string)
+	// Close 关闭服务，释放资源
+	Close()
 }
 
 // IUserService 用户服务接口
@@ -90,8 +92,8 @@ type IProjectService interface {
 	ListProjects(userId string) ([]*models.Project, error)
 	// GetProject 获取项目详情
 	GetProject(userId, projectId string) (*models.Project, error)
-	// UpdateProject 更新项目信息
-	UpdateProject(userId, projectId, name, description string) (*models.Project, error)
+	// UpdateProject 更新项目信息（name/description 为 nil 表示不更新）
+	UpdateProject(userId, projectId string, name, description *string) (*models.Project, error)
 	// DeleteProject 删除项目
 	DeleteProject(userId, projectId string, force bool) error
 	// CountProjects 统计用户项目数
@@ -146,6 +148,8 @@ type ITokenCacheService interface {
 	InvalidateToken(token string)
 	// CleanExpired 清理过期缓存
 	CleanExpired()
+	// Close 关闭服务，释放资源
+	Close()
 }
 
 // IGitService Git 操作服务接口
@@ -160,8 +164,10 @@ type IGitService interface {
 	CreateTag(workspacePath, name, message string) error
 	// ListTags 列出所有 git tag（快照列表）
 	ListTags(workspacePath string) ([]models.Snapshot, error)
-	// DeleteTag 删除 git tag（删除快照）
+	// DeleteTag 删除 git tag（删除本地快照）
 	DeleteTag(workspacePath, name string) error
+	// DeleteRemoteTag 删除远程 git tag
+	DeleteRemoteTag(workspacePath, name string) error
 	// PushTag 推送 git tag 到远程
 	PushTag(workspacePath, name string) error
 	// CommitAll 提交所有更改（不推送）

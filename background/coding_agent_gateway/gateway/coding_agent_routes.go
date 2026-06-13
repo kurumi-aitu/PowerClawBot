@@ -685,6 +685,11 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 
+			// 尝试推送到远程（非关键操作，失败仅记录警告）
+			if err := gitSvc.PushTag(workspacePath, req.Name); err != nil {
+				logger.Warn(fmt.Sprintf("[CodingAgentRoutes] 推送快照到远程失败: %v", err))
+			}
+
 			c.JSON(http.StatusCreated, gin.H{
 				"success": true,
 				"message": "快照创建成功",
@@ -749,6 +754,11 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			if err := gitSvc.DeleteTag(workspacePath, name); err != nil {
 				respondInternalError(c, err, logger, "[CodingAgentRoutes] 删除快照失败")
 				return
+			}
+
+			// 尝试删除远程 tag（非关键操作，失败仅记录警告）
+			if err := gitSvc.DeleteRemoteTag(workspacePath, name); err != nil {
+				logger.Warn(fmt.Sprintf("[CodingAgentRoutes] 删除远程快照失败: %v", err))
 			}
 
 			c.JSON(http.StatusOK, gin.H{

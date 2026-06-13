@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"fmt"
 	"power-claw-bot/coding_agent_gateway/models"
 	"power-claw-bot/common/interfaces"
@@ -24,6 +25,7 @@ type TokenCacheService struct {
 	logger      interfaces.ILogger
 	cache       sync.Map // token -> *TokenCacheItem
 	userService *UserService
+	cancel      context.CancelFunc
 }
 
 // 默认缓存过期时间：10 天
@@ -31,14 +33,21 @@ const defaultCacheExpiration = 10 * 24 * time.Hour
 
 // NewTokenCacheService 创建 Token 缓存服务实例
 func NewTokenCacheService(logger interfaces.ILogger) *TokenCacheService {
+	ctx, cancel := context.WithCancel(context.Background())
 	svc := &TokenCacheService{
 		logger: logger,
+		cancel: cancel,
 	}
 
 	// 启动定期清理过期缓存的 goroutine
-	go svc.cleanExpiredCacheRoutine()
+	go svc.cleanExpiredCacheRoutine(ctx)
 
 	return svc
+}
+
+// Close 关闭服务，停止清理 goroutine
+func (s *TokenCacheService) Close() {
+	s.cancel()
 }
 
 // SetUserService 设置用户服务（用于从 gateway 获取用户信息）
@@ -47,12 +56,17 @@ func (s *TokenCacheService) SetUserService(userService *UserService) {
 }
 
 // cleanExpiredCacheRoutine 定期清理过期缓存
-func (s *TokenCacheService) cleanExpiredCacheRoutine() {
+func (s *TokenCacheService) cleanExpiredCacheRoutine(ctx context.Context) {
 	ticker := time.NewTicker(30 * time.Minute)
 	defer ticker.Stop()
 
-	for range ticker.C {
-		s.CleanExpired()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			s.CleanExpired()
+		}
 	}
 }
 

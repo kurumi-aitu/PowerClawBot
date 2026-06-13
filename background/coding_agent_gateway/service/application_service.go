@@ -17,9 +17,12 @@ import (
 
 // ApplicationService 应用业务服务
 type ApplicationService struct {
-	logger interfaces.ILogger
-	appSt  gwinterfaces.IApplicationStore
-	client *http.Client
+	logger      interfaces.ILogger
+	appSt       gwinterfaces.IApplicationStore
+	gitSvc      gwinterfaces.IGitService
+	sessionSvc  gwinterfaces.ISessionService
+	previewSvc  gwinterfaces.IPreviewService
+	client      *http.Client
 }
 
 // NewApplicationService 创建应用服务实例
@@ -29,6 +32,21 @@ func NewApplicationService(logger interfaces.ILogger, appSt gwinterfaces.IApplic
 		appSt:  appSt,
 		client: &http.Client{Timeout: 10 * time.Second},
 	}
+}
+
+// SetGitService 设置 Git 服务（用于清理工作空间和远程仓库）
+func (s *ApplicationService) SetGitService(gitSvc gwinterfaces.IGitService) {
+	s.gitSvc = gitSvc
+}
+
+// SetSessionService 设置会话服务（用于清理会话缓存）
+func (s *ApplicationService) SetSessionService(sessionSvc gwinterfaces.ISessionService) {
+	s.sessionSvc = sessionSvc
+}
+
+// SetPreviewService 设置预览服务（用于清理预览）
+func (s *ApplicationService) SetPreviewService(previewSvc gwinterfaces.IPreviewService) {
+	s.previewSvc = previewSvc
 }
 
 // CreateApplication 创建应用
@@ -49,6 +67,8 @@ func (s *ApplicationService) CreateApplication(userId, projectId, username, proj
 	// 生成预览地址
 	previewId, err := utils.GeneratePreviewId()
 	if err != nil {
+		// 回滚：清除会话缓存（gateway 侧会话会因 TTL 自动过期）
+		s.rollbackSession(sessionId)
 		return nil, fmt.Errorf("生成预览 ID 失败: %w", err)
 	}
 	previewUrl := fmt.Sprintf("/pages/%s/", previewId)
@@ -69,11 +89,21 @@ func (s *ApplicationService) CreateApplication(userId, projectId, username, proj
 	}
 
 	if err := s.appSt.CreateApplication(app); err != nil {
+		// 回滚：清除会话缓存
+		s.rollbackSession(sessionId)
 		return nil, fmt.Errorf("创建应用失败: %w", err)
 	}
 
 	s.logger.Info(fmt.Sprintf("[ApplicationService] 应用已创建: %s (%s), 项目: %s, 仓库: %s, 会话: %s", name, app.AppId, projectId, repoName, sessionId))
 	return app, nil
+}
+
+// rollbackSession 回滚已创建的会话（清除本地缓存）
+func (s *ApplicationService) rollbackSession(sessionId string) {
+	if s.sessionSvc != nil {
+		s.sessionSvc.InvalidateCache(sessionId)
+	}
+	s.logger.Warn(fmt.Sprintf("[ApplicationService] 已回滚会话: sessionId=%s", sessionId))
 }
 
 // createSessionFromGateway 调用 gateway 创建会话
@@ -135,7 +165,7 @@ func (s *ApplicationService) GetApplication(userId, appId string) (*models.Appli
 	return s.appSt.GetApplication(userId, appId)
 }
 
-// DeleteApplication 删除应用
+// DeleteApplication 删除应用（同时清理工作空间、远程仓库、预览和会话缓存）
 func (s *ApplicationService) DeleteApplication(userId, appId string) error {
 	// 检查应用是否存在
 	app, err := s.appSt.GetApplication(userId, appId)
@@ -146,11 +176,29 @@ func (s *ApplicationService) DeleteApplication(userId, appId string) error {
 		return fmt.Errorf("应用不存在")
 	}
 
+	// 1. 删除预览（非关键，失败仅记录日志）
+	if s.previewSvc != nil && app.SessionId != "" {
+		s.previewSvc.DeletePreview(app.SessionId)
+	}
+
+	// 2. 清除会话缓存（非关键）
+	if s.sessionSvc != nil && app.SessionId != "" {
+		s.sessionSvc.InvalidateCache(app.SessionId)
+	}
+
+	// 3. 删除工作空间目录（非关键，失败仅记录日志）
+	if s.gitSvc != nil && app.WorkspaceDir != "" {
+		if err := s.gitSvc.DeleteWorkspace(app.WorkspaceDir); err != nil {
+			s.logger.Warn(fmt.Sprintf("[ApplicationService] 删除工作空间失败: %v", err))
+		}
+	}
+
+	// 4. 删除数据库记录
 	if err := s.appSt.DeleteApplication(userId, appId); err != nil {
 		return fmt.Errorf("删除应用失败: %w", err)
 	}
 
-	s.logger.Info(fmt.Sprintf("[ApplicationService] 应用已删除: %s (%s)", app.Name, appId))
+	s.logger.Info(fmt.Sprintf("[ApplicationService] 应用已删除: %s (%s), sessionId=%s", app.Name, appId, app.SessionId))
 	return nil
 }
 
