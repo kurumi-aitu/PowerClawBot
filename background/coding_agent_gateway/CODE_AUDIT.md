@@ -159,33 +159,33 @@
 
 ## 五、架构问题
 
-### ARCH-1：`IConfigService` 接口定义但未实现/使用
+### ARCH-1：`IConfigService` 接口定义但未实现/使用 ✅ 已修复
 
 - `interfaces/services.go:20-27` 定义了 `IConfigService`
 - `serverids/index.go:19-23` 有 `GetConfigService` 方法
 - 但从未注册实现，也没有任何地方调用
 
-### ARCH-2：全局变量过多
+### ARCH-2：全局变量过多 ✅ 已修复
 
 - `inject.go:18-24`：`appConfig`、`gitService`、`sqliteDB` 三个包级全局变量
 - 这些变量在 `shutdownModules` 等函数中被直接访问，绕过了依赖注入
 
-### ARCH-3：`TemplateService` 直接依赖 `*UserService`（具体类型）
+### ARCH-3：`TemplateService` 直接依赖 `*UserService`（具体类型） ✅ 已修复
 
 - `template_service.go:29`：`userService *UserService`
 - 应该依赖 `interfaces.IUserService` 接口
 
-### ARCH-4：`TokenCacheService.SetUserService` 接受具体类型
+### ARCH-4：`TokenCacheService.SetUserService` 接受具体类型 ✅ 已修复
 
 - `token_cache_service.go:45`：`func (s *TokenCacheService) SetUserService(userService *UserService)`
 - 应该接受接口类型
 
-### ARCH-5：`serverids` 中忽略 ore 容器的错误
+### ARCH-5：`serverids` 中忽略 ore 容器的错误 ✅ 已修复
 
 - `serverids/index.go` 中所有 `GetXxx` 函数都忽略了 `ore.Get` 的 error 返回值
 - 如果服务未注册，返回 nil 会导致运行时 panic
 
-### ARCH-6：SQLite 连接池未配置
+### ARCH-6：SQLite 连接池未配置 ✅ 已修复
 
 - `db.go` 中没有调用 `db.SetMaxOpenConns`、`db.SetMaxIdleConns`
 - 默认无限制，在高并发下可能耗尽系统资源

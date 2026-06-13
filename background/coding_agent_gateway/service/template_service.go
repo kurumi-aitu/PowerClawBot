@@ -26,7 +26,6 @@ type TemplateService struct {
 	rootDir       string                  // 根目录
 	uploadsDir    string                  // 上传临时目录
 	templatesDir  string                  // 模板存放目录
-	userService   *UserService            // 用户服务
 	templateStore interfaces.ITemplateStore // 模板存储
 	tasks         sync.Map                // 初始化任务状态 (sessionId -> *InitStatus)
 	taskMutex     sync.Mutex
@@ -34,7 +33,7 @@ type TemplateService struct {
 }
 
 // NewTemplateService 创建模板服务实例
-func NewTemplateService(logger commonInterfaces.ILogger, userService *UserService, templateStore interfaces.ITemplateStore) *TemplateService {
+func NewTemplateService(logger commonInterfaces.ILogger, templateStore interfaces.ITemplateStore) *TemplateService {
 	cfg := config.Get()
 	rootDir := cfg.RootDir
 	uploadsDir := filepath.Join(rootDir, "uploads")
@@ -49,7 +48,6 @@ func NewTemplateService(logger commonInterfaces.ILogger, userService *UserServic
 		rootDir:       rootDir,
 		uploadsDir:    uploadsDir,
 		templatesDir:  templatesDir,
-		userService:   userService,
 		templateStore: templateStore,
 	}
 }

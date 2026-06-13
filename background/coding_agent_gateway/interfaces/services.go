@@ -3,7 +3,6 @@ package interfaces
 import (
 	"io"
 	"net/http"
-	"power-claw-bot/coding_agent_gateway/config"
 	"power-claw-bot/coding_agent_gateway/models"
 )
 
@@ -14,16 +13,6 @@ type InitStepEvent struct {
 	Message   string `json:"message,omitempty"`
 	Error     string `json:"error,omitempty"`
 	Timestamp string `json:"timestamp"`
-}
-
-// IConfigService 配置服务接口
-type IConfigService interface {
-	// Get 获取配置
-	Get() *config.Config
-	// GetRootDir 获取根目录
-	GetRootDir() string
-	// GetGatewayBaseURL 获取 gateway 基础 URL
-	GetGatewayBaseURL() string
 }
 
 // ISessionService 会话服务接口

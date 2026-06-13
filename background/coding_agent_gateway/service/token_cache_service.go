@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	gwinterfaces "power-claw-bot/coding_agent_gateway/interfaces"
 	"power-claw-bot/coding_agent_gateway/models"
 	"power-claw-bot/common/interfaces"
 	"sync"
@@ -24,7 +25,7 @@ type TokenCacheItem struct {
 type TokenCacheService struct {
 	logger      interfaces.ILogger
 	cache       sync.Map // token -> *TokenCacheItem
-	userService *UserService
+	userService gwinterfaces.IUserService
 	cancel      context.CancelFunc
 }
 
@@ -51,7 +52,7 @@ func (s *TokenCacheService) Close() {
 }
 
 // SetUserService 设置用户服务（用于从 gateway 获取用户信息）
-func (s *TokenCacheService) SetUserService(userService *UserService) {
+func (s *TokenCacheService) SetUserService(userService gwinterfaces.IUserService) {
 	s.userService = userService
 }
 

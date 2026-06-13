@@ -63,6 +63,11 @@ func NewSqliteDB(rootDir string) (*SqliteDB, error) {
 		return nil, fmt.Errorf("启用外键约束失败: %w", err)
 	}
 
+	// 配置连接池
+	db.SetMaxOpenConns(5)                  // SQLite WAL 模式下允许少量并发读
+	db.SetMaxIdleConns(2)                  // 保持少量空闲连接
+	db.SetConnMaxLifetime(5 * time.Minute) // 连接最大存活时间
+
 	sdb := &SqliteDB{
 		db:     db,
 		dbPath: dbPath,

@@ -17,10 +17,7 @@ import (
 // appConfig 全局配置实例
 var appConfig *config.Config
 
-// gitService 全局 git 操作服务实例
-var gitService interfaces.IGitService
-
-// sqliteDB 全局 SQLite 数据库实例
+// sqliteDB 全局 SQLite 数据库实例（需要在 shutdownModules 中关闭）
 var sqliteDB *gwimpls.SqliteDB
 
 // registerServices 注册所有服务
@@ -57,6 +54,7 @@ func registerServices() {
 	log.Info("[CodingAgentGateway] 配置已加载: " + appConfig.String())
 
 	// 根据 GIT_TYPE 配置创建对应的 git 操作服务
+	var gitService interfaces.IGitService
 	switch appConfig.GitType {
 	case config.GitTypeGitee:
 		gitService = service.NewGiteeGitService(log, appConfig)
@@ -130,7 +128,7 @@ func registerServices() {
 	)
 
 	// 创建模板服务
-	templateService := service.NewTemplateService(log, userService, templateStore)
+	templateService := service.NewTemplateService(log, templateStore)
 	log.Info("[CodingAgentGateway] 模板服务已初始化，根目录: " + templateService.GetRootDir())
 
 	// 注册模板服务到 ore 容器
