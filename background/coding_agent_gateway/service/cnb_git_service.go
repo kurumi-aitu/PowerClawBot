@@ -41,7 +41,7 @@ func (c *CnbGitService) InitWorkspace(workspacePath, repoName string) error {
 	// 获取组织 slug（从 GitBaseURL 中提取）
 	orgSlug := c.getOrgSlug()
 	if orgSlug == "" {
-		return fmt.Errorf("未配置组织信息，请设置 GIT_ORG_SLUG 环境变量")
+		return fmt.Errorf("未配置组织信息，请设置 GIT_BASE_URL 环境变量")
 	}
 
 	// 检查远程仓库是否存在，不存在则创建
@@ -60,18 +60,18 @@ func (c *CnbGitService) InitWorkspace(workspacePath, repoName string) error {
 
 	// 检查本地目录是否已经初始化
 	if _, err := os.Stat(workspacePath + "/.git"); os.IsNotExist(err) {
-		// 尝试克隆远程仓库
-		remoteURL := c.buildRemoteURL(repoPath)
+		// 尝试克隆远程仓库（使用 repoName 构建 URL）
+		remoteURL := c.buildRemoteURL(repoName)
 		if err := c.cloneRepo(remoteURL, workspacePath); err != nil {
 			// 克隆失败，初始化新的本地仓库
 			c.logger.Info(fmt.Sprintf("[CnbGitService] 克隆失败，初始化新仓库: %v", err))
-			if err := c.initLocalRepo(workspacePath, repoPath); err != nil {
+			if err := c.initLocalRepo(workspacePath, repoName); err != nil {
 				return err
 			}
 		}
 	} else {
 		// 已有本地仓库，确保远程配置正确
-		c.ensureRemoteConfig(workspacePath, repoPath)
+		c.ensureRemoteConfig(workspacePath, repoName)
 	}
 
 	// 配置用户信息
@@ -90,8 +90,15 @@ func (c *CnbGitService) DeleteWorkspace(workspacePath string) error {
 }
 
 // DeleteRemoteRepo 删除远程仓库
+// CNB API: DELETE https://api.cnb.cool/{orgSlug}/{repoName}
 func (c *CnbGitService) DeleteRemoteRepo(repoPath string) error {
-	url := fmt.Sprintf("%s/%s", c.config.GitBaseURL, repoPath)
+	// 从 repoPath 中提取 repoName
+	parts := strings.Split(repoPath, "/")
+	repoName := parts[len(parts)-1]
+
+	// 使用 API 地址（api.cnb.cool）
+	apiBaseURL := c.getAPIBaseURL()
+	url := fmt.Sprintf("%s/%s", strings.TrimRight(apiBaseURL, "/"), repoName)
 
 	req, err := http.NewRequest("DELETE", url, nil)
 	if err != nil {
@@ -419,12 +426,12 @@ func (c *CnbGitService) getOrgSlug() string {
 }
 
 // buildRemoteURL 构建远程仓库 URL
-// CNB 格式: https://cnb.cool/{orgSlug}/{repoName}.git
-func (c *CnbGitService) buildRemoteURL(repoPath string) string {
-	// 从 api.cnb.cool 转换到 cnb.cool（git 克隆地址）
-	gitBaseURL := strings.Replace(c.config.GitBaseURL, "api.cnb.cool", "cnb.cool", 1)
-	gitBaseURL = strings.TrimRight(gitBaseURL, "/")
-	return fmt.Sprintf("%s/%s.git", gitBaseURL, repoPath)
+// CNB 格式: https://cnb.cool/{orgPath}/{repoName}.git
+// repoName: 仓库名称（不含组织路径）
+func (c *CnbGitService) buildRemoteURL(repoName string) string {
+	// GIT_BASE_URL 已经包含完整的组织路径，直接拼接仓库名
+	gitBaseURL := strings.TrimRight(c.config.GitBaseURL, "/")
+	return fmt.Sprintf("%s/%s.git", gitBaseURL, repoName)
 }
 
 // getAuthPushURL 获取带认证的推送 URL
@@ -452,8 +459,15 @@ func (c *CnbGitService) getAuthPushURL(workspacePath string) (string, error) {
 }
 
 // repoExists 检查远程仓库是否存在
+// CNB API: GET https://api.cnb.cool/{orgSlug}/{repoName}
 func (c *CnbGitService) repoExists(repoPath string) (bool, error) {
-	url := fmt.Sprintf("%s/%s", c.config.GitBaseURL, repoPath)
+	// 从 repoPath 中提取 repoName
+	parts := strings.Split(repoPath, "/")
+	repoName := parts[len(parts)-1]
+
+	// 使用 API 地址（api.cnb.cool）
+	apiBaseURL := c.getAPIBaseURL()
+	url := fmt.Sprintf("%s/%s", strings.TrimRight(apiBaseURL, "/"), repoName)
 
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
@@ -472,9 +486,22 @@ func (c *CnbGitService) repoExists(repoPath string) (bool, error) {
 	return resp.StatusCode == http.StatusOK, nil
 }
 
+// getAPIBaseURL 获取 CNB API 基础地址
+// 优先使用 GIT_API_URL，如果没有则从 GIT_BASE_URL 转换
+func (c *CnbGitService) getAPIBaseURL() string {
+	if c.config.GitAPIURL != "" {
+		return c.config.GitAPIURL
+	}
+	// 兜底：将 cnb.cool 转换为 api.cnb.cool
+	return strings.Replace(c.config.GitBaseURL, "cnb.cool", "api.cnb.cool", 1)
+}
+
 // createRepo 在 CNB 平台创建仓库
+// CNB API: POST https://api.cnb.cool/{orgSlug}/-/repos
 func (c *CnbGitService) createRepo(orgSlug, repoName string) error {
-	url := fmt.Sprintf("%s/%s/-/repos", c.config.GitBaseURL, orgSlug)
+	// 使用 API 地址（api.cnb.cool）
+	apiBaseURL := c.getAPIBaseURL()
+	url := fmt.Sprintf("%s/-/repos", strings.TrimRight(apiBaseURL, "/"))
 
 	// CNB API 要求的参数格式
 	reqBody := map[string]interface{}{
@@ -536,7 +563,8 @@ func (c *CnbGitService) cloneRepo(remoteURL, workspacePath string) error {
 }
 
 // initLocalRepo 初始化本地仓库并关联远程
-func (c *CnbGitService) initLocalRepo(workspacePath, repoPath string) error {
+// repoName: 仓库名称（不含组织路径）
+func (c *CnbGitService) initLocalRepo(workspacePath, repoName string) error {
 	if err := os.MkdirAll(workspacePath, 0755); err != nil {
 		return fmt.Errorf("创建工作目录失败: %w", err)
 	}
@@ -545,7 +573,7 @@ func (c *CnbGitService) initLocalRepo(workspacePath, repoPath string) error {
 		return fmt.Errorf("git init 失败: %w", err)
 	}
 
-	remoteURL := c.buildRemoteURL(repoPath)
+	remoteURL := c.buildRemoteURL(repoName)
 	if err := c.runGit(workspacePath, "remote", "add", "origin", remoteURL); err != nil {
 		return fmt.Errorf("添加远程仓库失败: %w", err)
 	}
@@ -555,8 +583,9 @@ func (c *CnbGitService) initLocalRepo(workspacePath, repoPath string) error {
 }
 
 // ensureRemoteConfig 确保远程配置正确
-func (c *CnbGitService) ensureRemoteConfig(workspacePath, repoPath string) {
-	remoteURL := c.buildRemoteURL(repoPath)
+// repoName: 仓库名称（不含组织路径）
+func (c *CnbGitService) ensureRemoteConfig(workspacePath, repoName string) {
+	remoteURL := c.buildRemoteURL(repoName)
 	// 更新远程 URL（如果需要）
 	c.runGit(workspacePath, "remote", "set-url", "origin", remoteURL)
 }

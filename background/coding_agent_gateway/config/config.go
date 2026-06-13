@@ -37,8 +37,10 @@ type Config struct {
 	DefaultPackageManager string
 	// Git 平台类型（github、gitee、cnb）
 	GitType GitType
-	// Git 仓库基础地址（如 https://github.com/{owner}）
+	// Git 仓库基础地址（如 https://cnb.cool/{org}）
 	GitBaseURL string
+	// Git API 地址（如 https://api.cnb.cool/{org}）
+	GitAPIURL string
 	// Git 用户名
 	GitUserName string
 	// Git 邮箱
@@ -112,6 +114,7 @@ func Load() *Config {
 		DefaultPackageManager: getEnvStr("DEFAULT_PACKAGE_MANAGER", "bun"),
 		GitType:               GitType(getEnvStr("GIT_TYPE", "github")),
 		GitBaseURL:            getEnvStr("GIT_BASE_URL", ""),
+		GitAPIURL:             getEnvStr("GIT_API_URL", ""),
 		GitUserName:           getEnvStr("GIT_USER_NAME", ""),
 		GitEmail:              getEnvStr("GIT_EMAIL", ""),
 		GitPassword:           getEnvStr("GIT_PASSWORD", ""),
@@ -136,8 +139,8 @@ func Get() *Config {
 // 注意：密码不输出到日志
 func (c *Config) String() string {
 	return fmt.Sprintf(
-		"RootDir=%s, Port=%d, Host=%s, CorsEnabled=%v, GatewayBaseURL=%s, GitType=%s, GitBaseURL=%s, GitUserName=%s, GitEmail=%s",
-		c.RootDir, c.Port, c.Host, c.CorsEnabled, c.GatewayBaseURL, c.GitType, c.GitBaseURL, c.GitUserName, c.GitEmail,
+		"RootDir=%s, Port=%d, Host=%s, CorsEnabled=%v, GatewayBaseURL=%s, GitType=%s, GitBaseURL=%s, GitAPIURL=%s, GitUserName=%s, GitEmail=%s",
+		c.RootDir, c.Port, c.Host, c.CorsEnabled, c.GatewayBaseURL, c.GitType, c.GitBaseURL, c.GitAPIURL, c.GitUserName, c.GitEmail,
 	)
 }
 
