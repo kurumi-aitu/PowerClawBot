@@ -169,35 +169,7 @@ func (b *BaseGitService) GetHistory(workspacePath string, limit int) ([]models.C
 	var history []models.CommitHistory
 	lines := strings.Split(strings.TrimSpace(output), "\n")
 
-	// 收集所有 commit hash
-	var commitHashes []string
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		parts := strings.SplitN(line, "|", 5)
-		if len(parts) < 5 {
-			continue
-		}
-		commitHashes = append(commitHashes, parts[0])
-	}
-
-	// 批量判断哪些 commit 已推送（优化 N+1 查询）
-	// 策略：找到最后一个已推送的 commit 位置，之前的都标记为已推送
-	pushedIndex := -1
-	if remoteHead != "" && len(commitHashes) > 0 {
-		// 从最新的 commit 开始检查，找到第一个已推送的
-		for i, hash := range commitHashes {
-			if b.IsCommitPushed(workspacePath, hash, remoteHead) {
-				pushedIndex = i
-				break
-			}
-		}
-	}
-
 	// 构建历史记录
-	currentIndex := 0
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" {
@@ -211,8 +183,11 @@ func (b *BaseGitService) GetHistory(workspacePath string, limit int) ([]models.C
 
 		createdAt, _ := time.Parse("2006-01-02 15:04:05 -0700", parts[2])
 
-		// 判断是否已推送：如果找到了已推送的位置，该位置及之前的都标记为已推送
-		isPushed := pushedIndex >= 0 && currentIndex <= pushedIndex
+		// 判断是否已推送：如果远程分支存在，检查该 commit 是否是远程分支的祖先
+		isPushed := false
+		if remoteHead != "" {
+			isPushed = b.IsCommitPushed(workspacePath, parts[0], remoteHead)
+		}
 
 		history = append(history, models.CommitHistory{
 			Hash:      parts[1],
@@ -222,7 +197,6 @@ func (b *BaseGitService) GetHistory(workspacePath string, limit int) ([]models.C
 			CreatedAt: createdAt,
 			IsPushed:  isPushed,
 		})
-		currentIndex++
 	}
 
 	return history, nil
