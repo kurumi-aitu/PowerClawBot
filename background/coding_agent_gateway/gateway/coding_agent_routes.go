@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"power-claw-bot/coding_agent_gateway/config"
 	"power-claw-bot/coding_agent_gateway/models"
@@ -838,19 +839,30 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 
-			// 检查是否有远程仓库，如果没有则先初始化
-			remoteURL, _ := gitSvc.GetRemoteURL(workspacePath)
-			if remoteURL == "" {
-				logger.Info("[CodingAgentRoutes] 远程仓库未配置，开始初始化: sessionId=" + req.SessionId)
-				// 使用 GIT_BASE_URL 作为父路径，repoName 使用 sessionId
-				repoName := req.SessionId
-				if initErr := gitSvc.InitWorkspace(workspacePath, repoName); initErr != nil {
-					logger.Error("[CodingAgentRoutes] 初始化远程仓库失败: " + initErr.Error())
-					// 初始化失败不阻塞提交，继续本地提交
+			// 1. 检查是否已初始化 git 仓库，如果没有则初始化
+			if _, err := os.Stat(filepath.Join(workspacePath, ".git")); os.IsNotExist(err) {
+				logger.Info("[CodingAgentRoutes] Git 仓库未初始化，开始初始化: sessionId=" + req.SessionId)
+				if initErr := gitSvc.InitWorkspace(workspacePath, req.SessionId); initErr != nil {
+					logger.Error("[CodingAgentRoutes] 初始化仓库失败: " + initErr.Error())
+					c.JSON(http.StatusInternalServerError, gin.H{
+						"success": false,
+						"error":   "初始化仓库失败: " + initErr.Error(),
+					})
+					return
 				}
 			}
 
-			// 检查是否有未提交的更改
+			// 2. 检查是否有远程仓库，如果没有则创建
+			remoteURL, _ := gitSvc.GetRemoteURL(workspacePath)
+			if remoteURL == "" {
+				logger.Info("[CodingAgentRoutes] 远程仓库未配置，开始创建: sessionId=" + req.SessionId)
+				if initErr := gitSvc.InitWorkspace(workspacePath, req.SessionId); initErr != nil {
+					logger.Error("[CodingAgentRoutes] 创建远程仓库失败: " + initErr.Error())
+					// 创建远程仓库失败不阻塞本地提交
+				}
+			}
+
+			// 3. 检查是否有未提交的更改
 			hasChanges, err := gitSvc.HasChanges(workspacePath)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
@@ -859,20 +871,21 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				})
 				return
 			}
-			if !hasChanges {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "当前没有变更无需提交",
-				})
-				return
-			}
 
-			if err := gitSvc.CommitAndPush(workspacePath, req.Message); err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "提交失败: " + err.Error(),
-				})
-				return
+			// 4. 如果有更改则提交并推送，如果没有更改则只推送
+			if hasChanges {
+				if err := gitSvc.CommitAndPush(workspacePath, req.Message); err != nil {
+					c.JSON(http.StatusInternalServerError, gin.H{
+						"success": false,
+						"error":   "提交失败: " + err.Error(),
+					})
+					return
+				}
+			} else {
+				// 没有更改，尝试直接推送（可能有未推送的提交）
+				if err := gitSvc.Push(workspacePath); err != nil {
+					logger.Warn("[CodingAgentRoutes] 推送失败（可能没有未推送的提交）: " + err.Error())
+				}
 			}
 
 			_ = userId
