@@ -91,7 +91,15 @@
                           智能体思考 <span class="text-emerald-400/60">· {{ step.msg.agent }}</span>
                         </span>
                       </div>
-                      <ChevronRight :size="12" class="msglist-chevron" />
+                      <div class="msglist-tool-card-right">
+                        <template v-if="isReasonPending(step, tIdx, i)">
+                          <Loader2 :size="12" class="text-emerald-400 msglist-spin" />
+                        </template>
+                        <template v-else>
+                          <Check :size="12" class="text-green-500" />
+                        </template>
+                        <ChevronRight :size="12" class="msglist-chevron" />
+                      </div>
                     </summary>
                     <div class="msglist-tool-detail-body">{{ step.msg.reasonContent }}</div>
                   </details>
@@ -220,7 +228,7 @@
         <div class="msglist-header-row msglist-header-row--ai">
           <div class="msglist-header-left">
             <div class="msglist-ai-avatar-icon">
-              <Loader2 :size="14" class="text-white animate-spin" />
+              <Loader2 :size="14" class="text-white msglist-spin" />
             </div>
             <span class="msglist-header-name">AI</span>
           </div>
@@ -272,7 +280,7 @@ const ToolStatusIcon = defineComponent({
     return () => {
       if (props.status === 'success') return h(Check, { size: 12, class: 'text-green-500' });
       if (props.status === 'failed') return h(XCircle, { size: 12, class: 'text-red-500' });
-      return h(Loader2, { size: 12, class: 'text-blue-500 animate-spin' });
+      return h(Loader2, { size: 12, class: 'text-blue-500 msglist-spin' });
     };
   }
 });
@@ -329,6 +337,23 @@ const {
   entryAgent: toRef(props, 'entryAgent'),
   groups: toRef(props, 'groups'),
 });
+
+// ==================== 状态判断方法 ====================
+
+/** 判断智能体思考是否正在进行中 */
+const isReasonPending = (step: InternalStep, turnIndex: number, stepIndex: number): boolean => {
+  // 如果消息正在流式传输，说明思考中
+  if (step.msg.isStreaming) return true;
+  // 如果是最后一个 turn，且正在加载，且当前步骤是最后一个 reason 步骤
+  if (turnIndex === turns.value.length - 1 && props.isLoading) {
+    const currentTurn = turns.value[turnIndex];
+    // 查找当前步骤之后是否还有 content 步骤
+    const hasContentAfter = currentTurn.steps.slice(stepIndex + 1).some(s => s.type === 'content');
+    // 如果没有 content 步骤在后面，说明思考还没结束
+    return !hasContentAfter;
+  }
+  return false;
+};
 
 // ==================== 用户头像 ====================
 
@@ -1031,6 +1056,16 @@ details.msglist-tool-card[open] .msglist-chevron {
 @keyframes cursor-blink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
+}
+
+/* 旋转动画 */
+.msglist-spin {
+  animation: msglist-spin 1s linear infinite;
+}
+
+@keyframes msglist-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 /* 操作栏（hover 显示） */

@@ -302,8 +302,11 @@ const handlePush = async () => {
 
 // 在新窗口打开预览
 const handleOpenInNewWindow = () => {
-  const url = import.meta.env.VITE_PREVIEW_URL || '#'
-  window.open(url, '_blank', 'noopener,noreferrer')
+  if (!previewUrl.value) {
+    ElMessage.warning('预览地址暂未就绪')
+    return
+  }
+  window.open(previewUrl.value, '_blank', 'noopener,noreferrer')
 }
 
 // 用户下拉菜单命令
