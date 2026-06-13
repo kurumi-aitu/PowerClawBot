@@ -23,7 +23,8 @@ type sessionCacheItem struct {
 type SessionService struct {
 	logger interfaces.ILogger
 	// 会话工作空间信息缓存 (sessionId -> *sessionCacheItem)
-	cache sync.Map
+	cache  sync.Map
+	client *http.Client
 }
 
 // 缓存过期时间：1 小时
@@ -33,6 +34,7 @@ const sessionCacheExpiration = 1 * time.Hour
 func NewSessionService(logger interfaces.ILogger) *SessionService {
 	svc := &SessionService{
 		logger: logger,
+		client: &http.Client{Timeout: 10 * time.Second},
 	}
 
 	// 启动定期清理过期缓存的 goroutine
@@ -127,8 +129,7 @@ func (s *SessionService) fetchWorkspaceFromGateway(sessionId, token string) (*mo
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := s.client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("请求主 gateway 失败: %w", err)
 	}

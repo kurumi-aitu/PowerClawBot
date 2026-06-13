@@ -61,18 +61,18 @@
 - `base_git_service.go:87`：这是一个网络请求，会显著增加响应时间
 - 应该缓存远程 tag 列表
 
-### PERF-3：HTTP Client 未复用
+### PERF-3：HTTP Client 未复用 ✅ 已修复
 
 - `session_service.go:130`：每次请求创建新 `http.Client`
 - `application_service.go:91`：每次请求创建新 `http.Client`
 - 应该在服务结构体中复用 `*http.Client`
 
-### PERF-4：正则表达式未预编译
+### PERF-4：正则表达式未预编译 ✅ 已修复
 
 - `utils/repo_name.go:18` 和 `47`：每次调用 `SanitizeRepoName`/`GenerateRepoName` 都重新编译正则
 - 应该预编译为包级变量
 
-### PERF-5：`html_injector.go` 全量缓冲响应体
+### PERF-5：`html_injector.go` 全量缓冲响应体 ✅ 已修复
 
 - `html_injector.go:46-60`：将整个响应体读入 `bytes.Buffer`
 - 对大文件（如图片、JS bundle）会占用大量内存

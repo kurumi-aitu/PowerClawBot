@@ -19,6 +19,7 @@ import (
 type ApplicationService struct {
 	logger interfaces.ILogger
 	appSt  gwinterfaces.IApplicationStore
+	client *http.Client
 }
 
 // NewApplicationService 创建应用服务实例
@@ -26,6 +27,7 @@ func NewApplicationService(logger interfaces.ILogger, appSt gwinterfaces.IApplic
 	return &ApplicationService{
 		logger: logger,
 		appSt:  appSt,
+		client: &http.Client{Timeout: 10 * time.Second},
 	}
 }
 
@@ -88,8 +90,7 @@ func (s *ApplicationService) createSessionFromGateway(token string) (string, str
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
 
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := s.client.Do(req)
 	if err != nil {
 		return "", "", fmt.Errorf("请求 gateway 失败: %w", err)
 	}

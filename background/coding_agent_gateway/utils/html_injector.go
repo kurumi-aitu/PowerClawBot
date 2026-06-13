@@ -7,6 +7,10 @@ import (
 	"strings"
 )
 
+// maxHTMLBufferSize 缓冲 HTML 响应体的最大字节数（512KB）
+// 超过此大小的响应直接透传，不进行注入
+const maxHTMLBufferSize = 512 * 1024
+
 // NewPreviewHandler 创建带 HTML 注入的预览 Handler
 // 会拦截 HTML 响应，注入 <base> 标签和路由重写脚本，
 // 使前端 SPA 框架（如 React Router）能正确识别应用基路径
@@ -17,7 +21,6 @@ func NewPreviewHandler(innerHandler http.Handler, previewId string) http.Handler
 	baseHref := fmt.Sprintf("/pages/%s/", previewId)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// 用缓冲 Writer 拦截响应
 		buf := &previewResponseWriter{
 			ResponseWriter: w,
 			statusCode:     http.StatusOK,
@@ -25,9 +28,19 @@ func NewPreviewHandler(innerHandler http.Handler, previewId string) http.Handler
 
 		innerHandler.ServeHTTP(buf, r)
 
-		// 检查是否为 HTML 响应，决定是否注入
+		// 如果已切换到直通模式，无需处理
+		if buf.passthrough {
+			return
+		}
+
 		contentType := w.Header().Get("Content-Type")
 		if strings.Contains(contentType, "text/html") && buf.body.Len() > 0 {
+			// 响应体过大，直接透传不注入
+			if buf.body.Len() > maxHTMLBufferSize {
+				w.WriteHeader(buf.statusCode)
+				w.Write(buf.body.Bytes())
+				return
+			}
 			modified := injectBaseTag(buf.body.String(), baseHref)
 			w.Header().Set("Content-Length", fmt.Sprintf("%d", len(modified)))
 			w.WriteHeader(buf.statusCode)
@@ -45,8 +58,9 @@ func NewPreviewHandler(innerHandler http.Handler, previewId string) http.Handler
 // previewResponseWriter 缓冲 HTTP 响应，用于拦截并修改响应内容
 type previewResponseWriter struct {
 	http.ResponseWriter
-	statusCode int
-	body       bytes.Buffer
+	statusCode  int
+	body        bytes.Buffer
+	passthrough bool // 已切换到直通模式，直接写入真实 writer
 }
 
 // WriteHeader 记录状态码（不立即写入真实 ResponseWriter）
@@ -55,8 +69,25 @@ func (pw *previewResponseWriter) WriteHeader(code int) {
 }
 
 // Write 将内容写入缓冲区（不写入真实 ResponseWriter）
+// 如果缓冲区超过限制，切换到直通模式
 func (pw *previewResponseWriter) Write(b []byte) (int, error) {
-	return pw.body.Write(b)
+	if pw.passthrough {
+		return pw.ResponseWriter.Write(b)
+	}
+
+	n, err := pw.body.Write(b)
+
+	// 缓冲区超过限制，切换到直通模式：先刷缓冲区，后续直接写
+	if pw.body.Len() > maxHTMLBufferSize && !pw.passthrough {
+		pw.passthrough = true
+		if pw.statusCode != http.StatusOK {
+			pw.ResponseWriter.WriteHeader(pw.statusCode)
+		}
+		pw.ResponseWriter.Write(pw.body.Bytes())
+		pw.body.Reset()
+	}
+
+	return n, err
 }
 
 // injectBaseTag 在 HTML 的 <head> 标签后注入 <base> 标签和路由重写脚本

@@ -19,6 +19,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// httpClient 路由层复用的 HTTP 客户端
+var httpClient = &http.Client{Timeout: 10 * time.Second}
+
 // isTemplateFile 检查文件是否是模板文件（.rar 或 .zip）
 func isTemplateFile(filename string) bool {
 	ext := strings.ToLower(filepath.Ext(filename))
@@ -118,8 +121,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			}
 			req.Header.Set("Content-Type", "application/json")
 
-			client := &http.Client{Timeout: 10 * time.Second}
-			resp, err := client.Do(req)
+			resp, err := httpClient.Do(req)
 			if err != nil {
 				respondInternalError(c, err, logger, "[Auth] 请求 gateway 登录接口失败")
 				return
