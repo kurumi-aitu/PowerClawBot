@@ -18,14 +18,14 @@ import (
 // 负责加载消息钩子配置、创建钩子实例、执行钩子生命周期
 // 实现 interfaces.IHookManager 接口
 type MessageHookManager struct {
-	config      interfaces.IPowerClawConfig
-	hookCategory HookCategory // "message"
-	hooks       map[string]*HookRegistration // id -> 钩子配置
-	hookers     map[string]IMessageHooker    // id -> 钩子实例
-	mu          sync.RWMutex
-	logger      interfaces.ILogger
-	loaded      bool
-	userManager interfaces.IUserManager
+	config       interfaces.IPowerClawConfig
+	hookCategory HookCategory                 // "message"
+	hooks        map[string]*HookRegistration // id -> 钩子配置
+	hookers      map[string]IMessageHooker    // id -> 钩子实例
+	mu           sync.RWMutex
+	logger       interfaces.ILogger
+	loaded       bool
+	userManager  interfaces.IUserManager
 }
 
 // NewMessageHookManager 创建消息钩子管理器

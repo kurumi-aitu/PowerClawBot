@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/firasdarwish/ore"
-
 )
 
 // WorkflowPromptContextManager 工作流上下文管理器，实现 IWorkflowPromptContextManager 接口
@@ -517,20 +516,6 @@ func extractUsernameFromSessionId(sessionId string) string {
 // startsWith 检查字符串是否以指定前缀开头
 func startsWith(s, prefix string) bool {
 	return len(s) >= len(prefix) && s[:len(prefix)] == prefix
-}
-
-// NewUserSessionMessageContext 创建用户会话消息上下文
-func NewUserSessionMessageContext() *UserSessionMessageContext {
-	return &UserSessionMessageContext{
-		AgentContexts:               make([]interfaces.IAgentBuildMessageContext, 0),
-		AgentGroups:                 make([]string, 0),
-		IssureBoards:                make([]interfaces.IIssueBoard, 0),
-		IssureBoardMessageQueue:     make(map[string][]interfaces.IIssueBoardSessionMessage),
-		IssureBoardExecuteStack:     make(map[string][]interfaces.IssureBoardStack),
-		RunAgentOrGroupMessageQueue: make([]interfaces.AgentOrGroupSessionMessage, 0),
-		RunAgentOrGroupMessageStack: make([]messages.IWorkflowStack, 0),
-		UsedModels:                  make(map[string]config.TokensUsage),
-	}
 }
 
 // Register 将 prompt 相关服务注册到 ore 容器

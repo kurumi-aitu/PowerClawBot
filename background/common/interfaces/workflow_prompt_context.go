@@ -124,6 +124,9 @@ type IUserWorkflowSessionContext interface {
 	// GetUsername 获取用户名
 	GetUsername() string
 
+	// GetUser 获取用户信息
+	GetUser() *messages.User
+
 	// GetStartTime 获取开始时间
 	GetStartTime() int64
 

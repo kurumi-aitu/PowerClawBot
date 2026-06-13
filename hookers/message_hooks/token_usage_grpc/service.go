@@ -219,6 +219,7 @@ type apiResponse struct {
 func processApiResponse(body []byte, secretKey string) (map[string]interface{}, error) {
 	var resp apiResponse
 	if err := json.Unmarshal(body, &resp); err != nil {
+		logger.Error("[processApiResponse] 解析响应失败，原始 body: %s, 错误: %v", string(body), err)
 		return nil, fmt.Errorf("解析响应失败: %w", err)
 	}
 
@@ -291,6 +292,7 @@ func getBalance(client *http.Client, baseUrl, platformId, tenantId, secretKey st
 	// 使用通用响应处理函数
 	data, err := processApiResponse(body, secretKey)
 	if err != nil {
+		logger.Error("[getBalance] 查询余额失败，原始响应: %s, 参数: baseUrl=%s, platformId=%s, tenantId=%s", string(body), baseUrl, platformId, tenantId)
 		return 0, fmt.Errorf("查询余额失败: %w", err)
 	}
 
@@ -364,6 +366,7 @@ func consumeUsage(client *http.Client, baseUrl, platformId, tenantId, secretKey 
 	// 使用通用响应处理函数
 	_, err = processApiResponse(body, secretKey)
 	if err != nil {
+		logger.Error("[consumeUsage] 提交用量消耗失败，原始响应: %s, 参数: baseUrl=%s, platformId=%s, tenantId=%s, amount=%.0f, bizType=%s, sessionId=%s, sessionTitle=%s", string(body), baseUrl, platformId, tenantId, amount, bizType, sessionId, sessionTitle)
 		return fmt.Errorf("提交用量消耗失败: %w", err)
 	}
 
