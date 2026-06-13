@@ -7,6 +7,15 @@ import (
 	"power-claw-bot/coding_agent_gateway/models"
 )
 
+// InitStepEvent SSE 推送的步骤事件
+type InitStepEvent struct {
+	Step      string `json:"step"`
+	Status    string `json:"status"`
+	Message   string `json:"message,omitempty"`
+	Error     string `json:"error,omitempty"`
+	Timestamp string `json:"timestamp"`
+}
+
 // IConfigService 配置服务接口
 type IConfigService interface {
 	// Get 获取配置
@@ -59,8 +68,12 @@ type ITemplateService interface {
 	CheckWorkspaceInit(workspacePath string) bool
 	// GetWorkspaceInitStatus 获取工作空间初始化状态
 	GetWorkspaceInitStatus(sessionId, workspacePath string) *models.WorkspaceInitStatus
+	// GetInitStatus 获取初始化任务状态
+	GetInitStatus(sessionId string) *models.InitStatus
 	// StartInitTask 启动初始化任务
 	StartInitTask(sessionId, userId, workspacePath string) error
+	// RunInitTaskWithSSE 启动初始化任务并通过回调推送步骤事件
+	RunInitTaskWithSSE(sessionId, userId, workspacePath string, onStep func(InitStepEvent)) error
 	// BuildProjectForSession 为指定会话构建项目
 	BuildProjectForSession(workspacePath, packageManager string) error
 	// GetRootDir 获取根目录
@@ -109,8 +122,8 @@ type IApplicationService interface {
 
 // IPreviewService 预览服务接口
 type IPreviewService interface {
-	// GetPreviewUrl 获取预览地址
-	GetPreviewUrl(sessionId string) (*models.PreviewInfo, error)
+	// GetOrCreatePreview 获取或创建预览
+	GetOrCreatePreview(sessionId, workspacePath string) (*models.PreviewInfo, error)
 	// DeletePreview 删除预览
 	DeletePreview(sessionId string)
 	// MountMainFrontend 挂载主前端

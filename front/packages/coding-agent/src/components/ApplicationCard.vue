@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Coin, VideoPlay, Delete } from '@element-plus/icons-vue'
 import type { Application } from '../api/codingAgent'
 
 defineProps<{

@@ -1,13 +1,17 @@
 package main
 
 import (
+	"context"
 	"power-claw-bot/coding_agent_gateway/config"
 	gwimpls "power-claw-bot/coding_agent_gateway/impls/sqlite"
+	"power-claw-bot/coding_agent_gateway/interfaces"
 	"power-claw-bot/coding_agent_gateway/service"
 	serverids "power-claw-bot/common/serverIds"
 
 	"power-claw-bot/impls"
 	"power-claw-bot/logger"
+
+	"github.com/firasdarwish/ore"
 )
 
 // appConfig 全局配置实例
@@ -15,27 +19,6 @@ var appConfig *config.Config
 
 // gitService 全局 git 操作服务实例
 var gitService service.IGitService
-
-// sessionService 全局会话服务实例
-var sessionService *service.SessionService
-
-// templateService 全局模板服务实例
-var templateService *service.TemplateService
-
-// userService 全局用户服务实例
-var userService *service.UserService
-
-// previewService 全局预览服务实例
-var previewService *service.PreviewService
-
-// projectService 全局项目服务实例
-var projectService *service.ProjectService
-
-// applicationService 全局应用服务实例
-var applicationService *service.ApplicationService
-
-// tokenCacheService 全局 Token 缓存服务实例
-var tokenCacheService *service.TokenCacheService
 
 // sqliteDB 全局 SQLite 数据库实例
 var sqliteDB *gwimpls.SqliteDB
@@ -86,8 +69,24 @@ func registerServices() {
 		log.Info("[CodingAgentGateway] 使用 GitHub Git 服务")
 	}
 
+	// 注册 Git 服务到 ore 容器
+	ore.RegisterFunc[interfaces.IGitService](
+		ore.Singleton,
+		func(ctx context.Context) (interfaces.IGitService, context.Context) {
+			return gitService, ctx
+		},
+	)
+
 	// 创建会话服务
-	sessionService = service.NewSessionService(log)
+	sessionService := service.NewSessionService(log)
+
+	// 注册会话服务到 ore 容器
+	ore.RegisterFunc[interfaces.ISessionService](
+		ore.Singleton,
+		func(ctx context.Context) (interfaces.ISessionService, context.Context) {
+			return sessionService, ctx
+		},
+	)
 
 	// 初始化 SQLite 数据库（使用 RootDir）
 	var err error
@@ -113,6 +112,7 @@ func registerServices() {
 	}
 
 	// 创建用户服务
+	var userService *service.UserService
 	if userStore != nil {
 		userService = service.NewUserService(log, userStore)
 	} else {
@@ -121,15 +121,40 @@ func registerServices() {
 	}
 	log.Info("[CodingAgentGateway] 用户服务已初始化")
 
+	// 注册用户服务到 ore 容器
+	ore.RegisterFunc[interfaces.IUserService](
+		ore.Singleton,
+		func(ctx context.Context) (interfaces.IUserService, context.Context) {
+			return userService, ctx
+		},
+	)
+
 	// 创建模板服务
-	templateService = service.NewTemplateService(log, userService, templateStore)
+	templateService := service.NewTemplateService(log, userService, templateStore)
 	log.Info("[CodingAgentGateway] 模板服务已初始化，根目录: " + templateService.GetRootDir())
 
+	// 注册模板服务到 ore 容器
+	ore.RegisterFunc[interfaces.ITemplateService](
+		ore.Singleton,
+		func(ctx context.Context) (interfaces.ITemplateService, context.Context) {
+			return templateService, ctx
+		},
+	)
+
 	// 创建预览服务
-	previewService = service.NewPreviewService(log)
+	previewService := service.NewPreviewService(log)
 	log.Info("[CodingAgentGateway] 预览服务已初始化")
 
+	// 注册预览服务到 ore 容器
+	ore.RegisterFunc[interfaces.IPreviewService](
+		ore.Singleton,
+		func(ctx context.Context) (interfaces.IPreviewService, context.Context) {
+			return previewService, ctx
+		},
+	)
+
 	// 创建项目服务
+	var projectService *service.ProjectService
 	if projectStore != nil && appStore != nil {
 		projectService = service.NewProjectService(log, projectStore, appStore)
 		log.Info("[CodingAgentGateway] 项目服务已初始化")
@@ -137,7 +162,16 @@ func registerServices() {
 		log.Warn("[CodingAgentGateway] 项目服务未初始化（数据库不可用）")
 	}
 
+	// 注册项目服务到 ore 容器
+	ore.RegisterFunc[interfaces.IProjectService](
+		ore.Singleton,
+		func(ctx context.Context) (interfaces.IProjectService, context.Context) {
+			return projectService, ctx
+		},
+	)
+
 	// 创建应用服务
+	var applicationService *service.ApplicationService
 	if appStore != nil {
 		applicationService = service.NewApplicationService(log, appStore)
 		log.Info("[CodingAgentGateway] 应用服务已初始化")
@@ -145,7 +179,26 @@ func registerServices() {
 		log.Warn("[CodingAgentGateway] 应用服务未初始化（数据库不可用）")
 	}
 
+	// 注册应用服务到 ore 容器
+	ore.RegisterFunc[interfaces.IApplicationService](
+		ore.Singleton,
+		func(ctx context.Context) (interfaces.IApplicationService, context.Context) {
+			return applicationService, ctx
+		},
+	)
+
 	// 创建 Token 缓存服务
-	tokenCacheService = service.NewTokenCacheService(log)
+	tokenCacheService := service.NewTokenCacheService(log)
+
+	// 设置用户服务（用于从 gateway 获取用户信息）
+	tokenCacheService.SetUserService(userService)
 	log.Info("[CodingAgentGateway] Token 缓存服务已初始化")
+
+	// 注册 Token 缓存服务到 ore 容器
+	ore.RegisterFunc[interfaces.ITokenCacheService](
+		ore.Singleton,
+		func(ctx context.Context) (interfaces.ITokenCacheService, context.Context) {
+			return tokenCacheService, ctx
+		},
+	)
 }

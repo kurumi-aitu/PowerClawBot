@@ -487,7 +487,7 @@ watch(isReady, (ready) => {
               :src="previewUrl"
               class="workspace__iframe"
               title="预览"
-              sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+              sandbox="allow-scripts allow-forms allow-popups"
             />
             <div v-else-if="isLoadingPreview" class="workspace__preview-empty">
               <el-icon class="is-loading" :size="24"><Loading /></el-icon>

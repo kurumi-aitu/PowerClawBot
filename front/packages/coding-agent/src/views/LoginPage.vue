@@ -2,6 +2,7 @@
 import { ref, inject } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { Monitor } from '@element-plus/icons-vue'
 import { login, type LoginRequest } from '../api/codingAgent'
 
 const router = useRouter()

@@ -6,20 +6,15 @@ import (
 	"io"
 	"net/http"
 	"power-claw-bot/coding_agent_gateway/config"
+	"power-claw-bot/coding_agent_gateway/models"
 	"power-claw-bot/common/interfaces"
 	"sync"
 	"time"
 )
 
-// SessionWorkspace 会话工作空间信息
-type SessionWorkspace struct {
-	// 工作空间目录路径
-	WorkspaceDir string `json:"workspaceDir"`
-}
-
 // sessionCacheItem 会话缓存项
 type sessionCacheItem struct {
-	workspace *SessionWorkspace
+	workspace *models.SessionWorkspace
 	expireAt  time.Time
 }
 
@@ -66,7 +61,7 @@ func (s *SessionService) cleanExpiredCache() {
 
 // GetWorkspace 获取会话的工作空间信息
 // 如果缓存中没有，则从主 gateway 获取
-func (s *SessionService) GetWorkspace(sessionId, token string) (*SessionWorkspace, error) {
+func (s *SessionService) GetWorkspace(sessionId, token string) (*models.SessionWorkspace, error) {
 	// 先从缓存中查找
 	if cached, ok := s.cache.Load(sessionId); ok {
 		item := cached.(*sessionCacheItem)
@@ -98,7 +93,7 @@ func (s *SessionService) GetWorkspace(sessionId, token string) (*SessionWorkspac
 
 // GetWorkspaceFromCache 从缓存获取会话的工作空间信息
 // 如果缓存中没有或已过期，返回 nil
-func (s *SessionService) GetWorkspaceFromCache(sessionId string) *SessionWorkspace {
+func (s *SessionService) GetWorkspaceFromCache(sessionId string) *models.SessionWorkspace {
 	if cached, ok := s.cache.Load(sessionId); ok {
 		item := cached.(*sessionCacheItem)
 		// 检查是否过期
@@ -119,7 +114,7 @@ func (s *SessionService) InvalidateCache(sessionId string) {
 
 // fetchWorkspaceFromGateway 从主 gateway 获取工作空间信息
 // 调用 GET /api/messages/:sessionId/workspace
-func (s *SessionService) fetchWorkspaceFromGateway(sessionId, token string) (*SessionWorkspace, error) {
+func (s *SessionService) fetchWorkspaceFromGateway(sessionId, token string) (*models.SessionWorkspace, error) {
 	cfg := config.Get()
 	url := fmt.Sprintf("%s/messages/%s/workspace", cfg.GatewayBaseURL, sessionId)
 
@@ -164,7 +159,7 @@ func (s *SessionService) fetchWorkspaceFromGateway(sessionId, token string) (*Se
 		return nil, fmt.Errorf("主 gateway 返回失败: %s", result.Error)
 	}
 
-	return &SessionWorkspace{
+	return &models.SessionWorkspace{
 		WorkspaceDir: result.Data.WorkspaceDir,
 	}, nil
 }

@@ -19,9 +19,6 @@ func NewSqliteProjectStore(db *SqliteDB) *SqliteProjectStore {
 
 // CreateProject 创建项目
 func (s *SqliteProjectStore) CreateProject(project *models.Project) error {
-	s.db.mu.Lock()
-	defer s.db.mu.Unlock()
-
 	now := time.Now().Unix()
 	if project.CreatedAt.IsZero() {
 		project.CreatedAt = time.Now()
@@ -45,9 +42,6 @@ func (s *SqliteProjectStore) CreateProject(project *models.Project) error {
 
 // ListProjects 获取用户的项目列表
 func (s *SqliteProjectStore) ListProjects(userId string) ([]*models.Project, error) {
-	s.db.mu.RLock()
-	defer s.db.mu.RUnlock()
-
 	rows, err := s.db.GetDB().Query(
 		"SELECT project_id, user_id, name, description, created_at, updated_at FROM projects WHERE user_id = ? ORDER BY created_at DESC",
 		userId,
@@ -74,9 +68,6 @@ func (s *SqliteProjectStore) ListProjects(userId string) ([]*models.Project, err
 
 // GetProject 获取项目详情
 func (s *SqliteProjectStore) GetProject(userId, projectId string) (*models.Project, error) {
-	s.db.mu.RLock()
-	defer s.db.mu.RUnlock()
-
 	var p models.Project
 	var createdAt, updatedAt int64
 
@@ -100,9 +91,6 @@ func (s *SqliteProjectStore) GetProject(userId, projectId string) (*models.Proje
 
 // UpdateProject 更新项目信息
 func (s *SqliteProjectStore) UpdateProject(userId, projectId, name, description string) error {
-	s.db.mu.Lock()
-	defer s.db.mu.Unlock()
-
 	_, err := s.db.GetDB().Exec(
 		"UPDATE projects SET name = ?, description = ?, updated_at = ? WHERE user_id = ? AND project_id = ?",
 		name, description, time.Now().Unix(), userId, projectId,
@@ -115,9 +103,6 @@ func (s *SqliteProjectStore) UpdateProject(userId, projectId, name, description 
 
 // DeleteProject 删除项目
 func (s *SqliteProjectStore) DeleteProject(userId, projectId string) error {
-	s.db.mu.Lock()
-	defer s.db.mu.Unlock()
-
 	_, err := s.db.GetDB().Exec(
 		"DELETE FROM projects WHERE user_id = ? AND project_id = ?",
 		userId, projectId,
@@ -130,9 +115,6 @@ func (s *SqliteProjectStore) DeleteProject(userId, projectId string) error {
 
 // CountProjects 统计用户项目数
 func (s *SqliteProjectStore) CountProjects(userId string) (int, error) {
-	s.db.mu.RLock()
-	defer s.db.mu.RUnlock()
-
 	var count int
 	err := s.db.GetDB().QueryRow(
 		"SELECT COUNT(*) FROM projects WHERE user_id = ?",

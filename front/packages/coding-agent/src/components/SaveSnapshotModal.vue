@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { FolderChecked } from '@element-plus/icons-vue'
 
 defineProps<{
   isOpen: boolean

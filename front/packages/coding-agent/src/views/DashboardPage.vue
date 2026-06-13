@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { Plus, Files, Coin, Folder, Monitor } from '@element-plus/icons-vue'
 import { useDashboardStore } from '../stores/dashboard'
 import { createProject, type Application } from '../api/codingAgent'
 import { ElMessage } from 'element-plus'
@@ -57,9 +58,9 @@ onMounted(() => {
     <div class="dashboard-content">
       <!-- 统计卡片 -->
       <div class="dashboard-stats">
-        <StatsCard title="Token 总用量" :value="totalToken" icon="Coin" />
-        <StatsCard title="项目数" :value="projectCount" icon="Folder" />
-        <StatsCard title="应用数" :value="appCount" icon="Monitor" />
+        <StatsCard title="Token 总用量" :value="totalToken" :icon="Coin" />
+        <StatsCard title="项目数" :value="projectCount" :icon="Folder" />
+        <StatsCard title="应用数" :value="appCount" :icon="Monitor" />
       </div>
 
       <!-- 最近活跃 -->

@@ -19,9 +19,6 @@ func NewSqliteUserStore(db *SqliteDB) *SqliteUserStore {
 
 // GetUserById 根据 ID 获取用户
 func (s *SqliteUserStore) GetUserById(userId string) (*models.User, error) {
-	s.db.mu.RLock()
-	defer s.db.mu.RUnlock()
-
 	var user models.User
 	var lastActiveAt int64
 
@@ -44,9 +41,6 @@ func (s *SqliteUserStore) GetUserById(userId string) (*models.User, error) {
 
 // GetOrCreateUser 获取或创建用户
 func (s *SqliteUserStore) GetOrCreateUser(userId string) (*models.User, error) {
-	s.db.mu.Lock()
-	defer s.db.mu.Unlock()
-
 	now := time.Now().Unix()
 
 	// 尝试插入，如果已存在则忽略
@@ -76,9 +70,6 @@ func (s *SqliteUserStore) GetOrCreateUser(userId string) (*models.User, error) {
 
 // UpdateUserActive 更新用户最后活跃时间
 func (s *SqliteUserStore) UpdateUserActive(userId string) error {
-	s.db.mu.Lock()
-	defer s.db.mu.Unlock()
-
 	_, err := s.db.GetDB().Exec(
 		"UPDATE users SET last_active_at = ? WHERE user_id = ?",
 		time.Now().Unix(), userId,
@@ -91,9 +82,6 @@ func (s *SqliteUserStore) UpdateUserActive(userId string) error {
 
 // UpdateUserName 更新用户名
 func (s *SqliteUserStore) UpdateUserName(userId, username string) error {
-	s.db.mu.Lock()
-	defer s.db.mu.Unlock()
-
 	_, err := s.db.GetDB().Exec(
 		"UPDATE users SET username = ? WHERE user_id = ?",
 		username, userId,
@@ -106,9 +94,6 @@ func (s *SqliteUserStore) UpdateUserName(userId, username string) error {
 
 // UpdateUserRole 更新用户角色
 func (s *SqliteUserStore) UpdateUserRole(userId, role string) error {
-	s.db.mu.Lock()
-	defer s.db.mu.Unlock()
-
 	_, err := s.db.GetDB().Exec(
 		"UPDATE users SET role = ? WHERE user_id = ?",
 		role, userId,

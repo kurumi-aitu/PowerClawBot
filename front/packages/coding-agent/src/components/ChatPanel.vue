@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { WarningFilled } from '@element-plus/icons-vue'
+import { WarningFilled, Monitor, ArrowLeft, HomeFilled } from '@element-plus/icons-vue'
 import { TimelineChatLayout, useChatStore } from '@xyxandwxx/agent-chat'
 import { logout } from '../api/codingAgent'
 import '@xyxandwxx/agent-chat/style.css'
@@ -21,6 +21,9 @@ const isDisabled = computed(() => props.disabled ?? false)
 // 从 localStorage 获取 token
 const getToken = () => localStorage.getItem('power_claw_access_token') || undefined
 
+// 定时器引用
+let tokenCheckTimer: ReturnType<typeof setInterval> | null = null
+
 // 返回项目详情
 const goBack = () => {
   router.push('/dashboard')
@@ -31,6 +34,15 @@ const goHome = () => {
   router.push('/dashboard')
 }
 
+// 检查 token 并连接 WebSocket
+const checkTokenAndConnect = () => {
+  const token = getToken()
+  if (token && !chatStore.isConnected) {
+    console.log('[ChatPanel] 检测到 token，开始连接 WebSocket，sessionId:', props.sessionId)
+    chatStore.connect(token, props.sessionId)
+  }
+}
+
 // 注册 token 失效回调：WebSocket 认证失败或 HTTP 401/403 时自动登出，回到登录页
 onMounted(() => {
   chatStore.setOnTokenExpired((code, message) => {
@@ -39,19 +51,17 @@ onMounted(() => {
     logout()
   })
 
-  // 检查是否有 token，如果有则连接 WebSocket（指定 sessionId）
-  const token = getToken()
-  if (token && !chatStore.isConnected) {
-    console.log('[ChatPanel] 检测到 token，开始连接 WebSocket，sessionId:', props.sessionId)
-    chatStore.connect(token, props.sessionId)
-  }
+  // 初始检查
+  checkTokenAndConnect()
+
+  // 定时检查 token 变化（localStorage 不是响应式的，需要轮询）
+  tokenCheckTimer = setInterval(checkTokenAndConnect, 1000)
 })
 
-// 监听 token 变化，登录后立即连接 WebSocket
-watch(() => localStorage.getItem('power_claw_access_token'), (token) => {
-  if (token && !chatStore.isConnected) {
-    console.log('[ChatPanel] 用户已登录，开始连接 WebSocket，sessionId:', props.sessionId)
-    chatStore.connect(token, props.sessionId)
+onUnmounted(() => {
+  if (tokenCheckTimer) {
+    clearInterval(tokenCheckTimer)
+    tokenCheckTimer = null
   }
 })
 </script>

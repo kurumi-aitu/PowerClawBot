@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -17,8 +16,6 @@ type SqliteDB struct {
 	db *sql.DB
 	// 数据库文件路径
 	dbPath string
-	// 互斥锁
-	mu sync.RWMutex
 }
 
 // Migration 数据库迁移

@@ -31,6 +31,8 @@ type Config struct {
 	Host string
 	// CORS 是否启用
 	CorsEnabled bool
+	// CORS 允许的来源列表（逗号分隔），为空时允许所有来源
+	CorsOrigins string
 	// 主 gateway 服务地址
 	GatewayBaseURL string
 	// 默认包管理器
@@ -82,6 +84,7 @@ func Load() *Config {
 		Port:                  getEnvInt("CODING_AGENT_PORT", 3001),
 		Host:                  getEnvStr("CODING_AGENT_HOST", "0.0.0.0"),
 		CorsEnabled:           getEnvBool("CODING_AGENT_CORS_ENABLED", true),
+		CorsOrigins:           getEnvStr("CODING_AGENT_CORS_ORIGINS", ""),
 		GatewayBaseURL:        getEnvStr("GATEWAY_BASE_URL", "http://localhost:3000/api"),
 		DefaultPackageManager: getEnvStr("DEFAULT_PACKAGE_MANAGER", "bun"),
 		GitType:               GitType(getEnvStr("GIT_TYPE", "github")),
@@ -165,8 +168,8 @@ func Get() *Config {
 // 注意：密码不输出到日志
 func (c *Config) String() string {
 	return fmt.Sprintf(
-		"RootDir=%s, Port=%d, Host=%s, CorsEnabled=%v, GatewayBaseURL=%s, GitType=%s, GitBaseURL=%s, GitAPIURL=%s, GitUserName=%s, GitEmail=%s",
-		c.RootDir, c.Port, c.Host, c.CorsEnabled, c.GatewayBaseURL, c.GitType, c.GitBaseURL, c.GitAPIURL, c.GitUserName, c.GitEmail,
+		"RootDir=%s, Port=%d, Host=%s, CorsEnabled=%v, CorsOrigins=%s, GatewayBaseURL=%s, GitType=%s, GitBaseURL=%s, GitAPIURL=%s, GitUserName=%s, GitEmail=%s",
+		c.RootDir, c.Port, c.Host, c.CorsEnabled, c.CorsOrigins, c.GatewayBaseURL, c.GitType, c.GitBaseURL, c.GitAPIURL, c.GitUserName, c.GitEmail,
 	)
 }
 

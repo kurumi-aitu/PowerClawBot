@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { Delete, Plus } from '@element-plus/icons-vue'
 import { useProjectStore } from '../stores/project'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import ApplicationCard from '../components/ApplicationCard.vue'

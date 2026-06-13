@@ -6,9 +6,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"power-claw-bot/coding_agent_gateway/config"
 	"power-claw-bot/coding_agent_gateway/gateway"
+	"power-claw-bot/coding_agent_gateway/serverids"
 	"power-claw-bot/common/interfaces"
-	serverids "power-claw-bot/common/serverIds"
+	"strings"
 	"time"
 
 	"github.com/gin-contrib/cors"
@@ -64,8 +66,26 @@ func (s *GatewayServer) setupMiddlewares(logger interfaces.ILogger) {
 	// CORS 跨域支持
 	if appConfig.CorsEnabled {
 		logger.Info("[CodingAgentGateway] CORS 跨域支持已启用")
+
+		// 解析允许的来源列表
+		allowAllOrigins := true
+		var allowOrigins []string
+		if appConfig.CorsOrigins != "" {
+			for _, origin := range strings.Split(appConfig.CorsOrigins, ",") {
+				origin = strings.TrimSpace(origin)
+				if origin != "" {
+					allowOrigins = append(allowOrigins, origin)
+				}
+			}
+			if len(allowOrigins) > 0 {
+				allowAllOrigins = false
+				logger.Info(fmt.Sprintf("[CodingAgentGateway] CORS 允许的来源: %v", allowOrigins))
+			}
+		}
+
 		s.engine.Use(cors.New(cors.Config{
-			AllowAllOrigins: true,
+			AllowAllOrigins: allowAllOrigins,
+			AllowOrigins:    allowOrigins,
 			AllowMethods:    []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 			AllowHeaders:    []string{"Origin", "Content-Type", "Authorization", "Accept", "X-Requested-With"},
 			ExposeHeaders:   []string{"Content-Length"},
@@ -83,6 +103,9 @@ func (s *GatewayServer) setupMiddlewares(logger interfaces.ILogger) {
 
 // setupStaticFiles 设置静态文件服务
 func (s *GatewayServer) setupStaticFiles(logger interfaces.ILogger) {
+	// 获取预览服务
+	previewSvc := serverids.GetPreviewService()
+
 	// 获取当前可执行文件所在目录
 	exePath, err := os.Executable()
 	if err != nil {
@@ -95,7 +118,7 @@ func (s *GatewayServer) setupStaticFiles(logger interfaces.ILogger) {
 
 	// 挂载主前端到 /main/
 	mainDistPath := filepath.Join(rootDir, "dist")
-	if mountErr := previewService.MountMainFrontend(mainDistPath); mountErr != nil {
+	if mountErr := previewSvc.MountMainFrontend(mainDistPath); mountErr != nil {
 		if logger != nil {
 			logger.Error(fmt.Sprintf("[CodingAgentGateway] 挂载主前端失败: %v", mountErr))
 		}
@@ -106,7 +129,7 @@ func (s *GatewayServer) setupStaticFiles(logger interfaces.ILogger) {
 	}
 
 	// 获取 staticweb 的统一 handler
-	handler := previewService.GetHandler()
+	handler := previewSvc.GetHandler()
 
 	// 处理 /main/*filepath（主前端）
 	s.engine.GET("/main/*filepath", func(c *gin.Context) {
@@ -121,7 +144,7 @@ func (s *GatewayServer) setupStaticFiles(logger interfaces.ILogger) {
 	// 处理 /pages/:previewId/*filepath（预览页面）
 	s.engine.GET("/pages/:previewId/*filepath", func(c *gin.Context) {
 		previewId := c.Param("previewId")
-		previewHandler := previewService.GetPreviewHandler(previewId)
+		previewHandler := previewSvc.GetPreviewHandler(previewId)
 		previewHandler.ServeHTTP(c.Writer, c.Request)
 	})
 
@@ -141,7 +164,7 @@ func (s *GatewayServer) RegisterRoutes() {
 	logger := serverids.GetLogger()
 
 	apiRouter := s.engine.Group("/api")
-	gateway.RegisterCodingAgentRoutes(apiRouter, logger, gitService, sessionService, templateService, userService, previewService, projectService, applicationService, tokenCacheService)
+	gateway.RegisterCodingAgentRoutes(apiRouter, logger)
 
 	// 健康检查端点
 	apiRouter.GET("/health", func(c *gin.Context) {
@@ -160,7 +183,8 @@ func (s *GatewayServer) GetEngine() *gin.Engine {
 
 // Start 启动服务器
 func (s *GatewayServer) Start() error {
-	addr := fmt.Sprintf("%s:%d", appConfig.Host, appConfig.Port)
+	cfg := config.Get()
+	addr := fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)
 	s.httpServer = &http.Server{
 		Addr:    addr,
 		Handler: s.engine,

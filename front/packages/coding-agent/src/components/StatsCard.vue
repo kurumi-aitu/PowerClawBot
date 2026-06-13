@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { type Component } from 'vue'
+import { DataLine } from '@element-plus/icons-vue'
+
 defineProps<{
   title: string
   value: string | number
-  icon?: string
+  icon?: Component
 }>()
 </script>
 
@@ -10,7 +13,7 @@ defineProps<{
   <div class="stats-card">
     <div class="stats-card__icon">
       <el-icon :size="28">
-        <component :is="icon || 'DataLine'" />
+        <component :is="icon || DataLine" />
       </el-icon>
     </div>
     <div class="stats-card__content">

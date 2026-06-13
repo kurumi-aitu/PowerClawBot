@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"power-claw-bot/coding_agent_gateway/models"
 	"power-claw-bot/coding_agent_gateway/utils"
 	"power-claw-bot/common/interfaces"
 	"sync"
@@ -14,23 +15,11 @@ import (
 	"github.com/bitechdev/ResolveSpec/pkg/server/staticweb"
 )
 
-// PreviewInfo 预览信息
-type PreviewInfo struct {
-	// 预览 ID
-	PreviewId string `json:"previewId"`
-	// 预览 URL 路径（相对路径，前端拼接域名）
-	URLPath string `json:"urlPath"`
-	// 工作空间路径
-	WorkspacePath string `json:"workspacePath"`
-	// dist 目录路径
-	DistPath string `json:"distPath"`
-}
-
 // PreviewService 预览服务
 // 管理静态文件服务和预览地址
 type PreviewService struct {
 	logger        interfaces.ILogger
-	previews      sync.Map // sessionId -> *PreviewInfo
+	previews      sync.Map // sessionId -> *models.PreviewInfo
 	staticService staticweb.StaticFileService
 	mountPrefixes sync.Map // previewId -> urlPrefix (用于跟踪已挂载的前缀)
 }
@@ -95,10 +84,10 @@ func (p *PreviewService) MountMainFrontend(distPath string) error {
 }
 
 // GetOrCreatePreview 获取或创建预览
-func (p *PreviewService) GetOrCreatePreview(sessionId, workspacePath string) (*PreviewInfo, error) {
+func (p *PreviewService) GetOrCreatePreview(sessionId, workspacePath string) (*models.PreviewInfo, error) {
 	// 检查是否已有预览
 	if info, ok := p.previews.Load(sessionId); ok {
-		preview := info.(*PreviewInfo)
+		preview := info.(*models.PreviewInfo)
 		// 验证 dist 目录是否还存在
 		if _, err := os.Stat(preview.DistPath); err == nil {
 			return preview, nil
@@ -141,7 +130,7 @@ func (p *PreviewService) GetOrCreatePreview(sessionId, workspacePath string) (*P
 	}
 
 	// 创建预览信息
-	preview := &PreviewInfo{
+	preview := &models.PreviewInfo{
 		PreviewId:     previewId,
 		URLPath:       urlPrefix,
 		WorkspacePath: workspacePath,
@@ -158,18 +147,18 @@ func (p *PreviewService) GetOrCreatePreview(sessionId, workspacePath string) (*P
 }
 
 // GetPreview 获取预览信息（通过 sessionId）
-func (p *PreviewService) GetPreview(sessionId string) *PreviewInfo {
+func (p *PreviewService) GetPreview(sessionId string) *models.PreviewInfo {
 	if info, ok := p.previews.Load(sessionId); ok {
-		return info.(*PreviewInfo)
+		return info.(*models.PreviewInfo)
 	}
 	return nil
 }
 
 // GetPage 获取页面配置（通过 previewId）- 用于 setupCustomPages
-func (p *PreviewService) GetPage(previewId string) *PreviewInfo {
-	var result *PreviewInfo
+func (p *PreviewService) GetPage(previewId string) *models.PreviewInfo {
+	var result *models.PreviewInfo
 	p.previews.Range(func(key, value any) bool {
-		preview := value.(*PreviewInfo)
+		preview := value.(*models.PreviewInfo)
 		if preview.PreviewId == previewId {
 			result = preview
 			return false
@@ -188,7 +177,7 @@ func (p *PreviewService) DeletePreview(sessionId string) {
 // removeMount 移除挂载点
 func (p *PreviewService) removeMount(sessionId string) {
 	if info, ok := p.previews.Load(sessionId); ok {
-		preview := info.(*PreviewInfo)
+		preview := info.(*models.PreviewInfo)
 		urlPrefix := fmt.Sprintf("/pages/%s/", preview.PreviewId)
 
 		// 从 staticweb 服务卸载

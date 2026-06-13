@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { Clock, Refresh, Close, FolderChecked, Loading, Delete, Link, Upload, User } from '@element-plus/icons-vue'
 import type { Snapshot, CommitHistory } from '../api/codingAgent'
 
 defineProps<{

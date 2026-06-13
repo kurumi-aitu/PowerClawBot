@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { HomeFilled, Files, SwitchButton } from '@element-plus/icons-vue'
 import { logout } from '../api/codingAgent'
 
 const router = useRouter()

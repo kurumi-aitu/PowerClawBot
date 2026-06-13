@@ -2,8 +2,8 @@ package middleware
 
 import (
 	"net/http"
+	"power-claw-bot/coding_agent_gateway/interfaces"
 	"power-claw-bot/coding_agent_gateway/models"
-	"power-claw-bot/coding_agent_gateway/service"
 
 	"github.com/gin-gonic/gin"
 )
@@ -20,7 +20,7 @@ const (
 
 // AuthMiddleware 认证中间件
 // 从请求头获取 token，验证并获取用户信息，存入上下文
-func AuthMiddleware(tokenCacheSvc *service.TokenCacheService) gin.HandlerFunc {
+func AuthMiddleware(tokenCacheSvc interfaces.ITokenCacheService) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// 从 Authorization 头获取 token
 		token := c.GetHeader("Authorization")

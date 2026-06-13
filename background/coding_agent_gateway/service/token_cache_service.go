@@ -1,11 +1,7 @@
 package service
 
 import (
-	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
-	"power-claw-bot/coding_agent_gateway/config"
 	"power-claw-bot/coding_agent_gateway/models"
 	"power-claw-bot/common/interfaces"
 	"sync"
@@ -25,9 +21,9 @@ type TokenCacheItem struct {
 // TokenCacheService Token 缓存服务
 // 管理用户 token 和信息的缓存
 type TokenCacheService struct {
-	logger  interfaces.ILogger
-	cache   sync.Map // token -> *TokenCacheItem
-	client  *http.Client
+	logger      interfaces.ILogger
+	cache       sync.Map // token -> *TokenCacheItem
+	userService *UserService
 }
 
 // 默认缓存过期时间：10 天
@@ -37,13 +33,17 @@ const defaultCacheExpiration = 10 * 24 * time.Hour
 func NewTokenCacheService(logger interfaces.ILogger) *TokenCacheService {
 	svc := &TokenCacheService{
 		logger: logger,
-		client: &http.Client{Timeout: 10 * time.Second},
 	}
 
 	// 启动定期清理过期缓存的 goroutine
 	go svc.cleanExpiredCacheRoutine()
 
 	return svc
+}
+
+// SetUserService 设置用户服务（用于从 gateway 获取用户信息）
+func (s *TokenCacheService) SetUserService(userService *UserService) {
+	s.userService = userService
 }
 
 // cleanExpiredCacheRoutine 定期清理过期缓存
@@ -90,8 +90,12 @@ func (s *TokenCacheService) GetUserByToken(token string) (*models.User, error) {
 		s.cache.Delete(token)
 	}
 
-	// 缓存未命中，从 gateway 获取
-	user, err := s.fetchUserFromGateway(token)
+	// 缓存未命中，从 gateway 获取（通过 UserService）
+	if s.userService == nil {
+		return nil, fmt.Errorf("用户服务未初始化")
+	}
+
+	user, err := s.userService.GetUserInfoByToken(token)
 	if err != nil {
 		return nil, err
 	}
@@ -132,56 +136,4 @@ func (s *TokenCacheService) CleanExpired() {
 		}
 		return true
 	})
-}
-
-// fetchUserFromGateway 从主 gateway 获取用户信息
-func (s *TokenCacheService) fetchUserFromGateway(token string) (*models.User, error) {
-	cfg := config.Get()
-	url := fmt.Sprintf("%s/users/me", cfg.GatewayBaseURL)
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return nil, fmt.Errorf("创建请求失败: %w", err)
-	}
-
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := s.client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("请求 gateway 失败: %w", err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("读取响应失败: %w", err)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("gateway 返回错误: status=%d", resp.StatusCode)
-	}
-
-	// 解析响应
-	var result struct {
-		Success bool `json:"success"`
-		Data    struct {
-			Id       string `json:"id"`
-			Username string `json:"username"`
-			Role     string `json:"role"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(body, &result); err != nil {
-		return nil, fmt.Errorf("解析响应失败: %w", err)
-	}
-
-	if !result.Success {
-		return nil, fmt.Errorf("gateway 返回失败")
-	}
-
-	return &models.User{
-		UserId:   result.Data.Id,
-		Username: result.Data.Username,
-		Role:     result.Data.Role,
-	}, nil
 }

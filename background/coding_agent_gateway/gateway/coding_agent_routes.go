@@ -8,9 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"power-claw-bot/coding_agent_gateway/config"
+	gwInterfaces "power-claw-bot/coding_agent_gateway/interfaces"
 	"power-claw-bot/coding_agent_gateway/middleware"
 	"power-claw-bot/coding_agent_gateway/models"
-	"power-claw-bot/coding_agent_gateway/service"
+	"power-claw-bot/coding_agent_gateway/serverids"
 	"power-claw-bot/common/interfaces"
 	"strings"
 	"time"
@@ -57,7 +58,17 @@ func respondInternalError(c *gin.Context, err error, logger interfaces.ILogger, 
 }
 
 // RegisterCodingAgentRoutes 注册 coding agent 相关路由
-func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger, gitSvc service.IGitService, sessionSvc *service.SessionService, templateSvc *service.TemplateService, userSvc *service.UserService, previewSvc *service.PreviewService, projectSvc *service.ProjectService, appSvc *service.ApplicationService, tokenCacheSvc *service.TokenCacheService) {
+func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
+	// 从 ore 容器获取服务接口
+	gitSvc := serverids.GetGitService()
+	sessionSvc := serverids.GetSessionService()
+	templateSvc := serverids.GetTemplateService()
+	userSvc := serverids.GetUserService()
+	previewSvc := serverids.GetPreviewService()
+	projectSvc := serverids.GetProjectService()
+	appSvc := serverids.GetApplicationService()
+	tokenCacheSvc := serverids.GetTokenCacheService()
+
 	agentRouter := router.Group("/coding-agent")
 
 	// 创建认证中间件
@@ -327,10 +338,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			// 获取或创建预览
 			preview, err := previewSvc.GetOrCreatePreview(sessionId, workspacePath)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "获取预览地址失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 获取预览地址失败")
 				return
 			}
 
@@ -389,10 +397,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 			// 执行构建
 			if err := templateSvc.BuildProjectForSession(workspacePath, packageManager); err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "构建失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 构建失败")
 				return
 			}
 
@@ -528,14 +533,14 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			c.Header("X-Accel-Buffering", "no")
 
 			// 创建事件通道
-			stepCh := make(chan service.InitStepEvent, 50)
+			stepCh := make(chan gwInterfaces.InitStepEvent, 50)
 
 			// 启动初始化任务，通过回调推送步骤事件
-			if err := templateSvc.RunInitTaskWithSSE(req.SessionId, userId, workspacePath, func(event service.InitStepEvent) {
+			if err := templateSvc.RunInitTaskWithSSE(req.SessionId, userId, workspacePath, func(event gwInterfaces.InitStepEvent) {
 				stepCh <- event
 			}); err != nil {
 				// 启动失败，发送错误事件后返回
-				errEvent := service.InitStepEvent{
+				errEvent := gwInterfaces.InitStepEvent{
 					Step:   "启动",
 					Status: "failed",
 					Error:  err.Error(),
@@ -789,10 +794,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				logger.Info("[CodingAgentRoutes] Git 仓库未初始化，开始初始化: sessionId=" + req.SessionId)
 				if initErr := gitSvc.InitWorkspace(workspacePath, repoName); initErr != nil {
 					logger.Error("[CodingAgentRoutes] 初始化仓库失败: " + initErr.Error())
-					c.JSON(http.StatusInternalServerError, gin.H{
-						"success": false,
-						"error":   "初始化仓库失败: " + initErr.Error(),
-					})
+					respondInternalError(c, initErr, logger, "[CodingAgentRoutes] 初始化仓库失败")
 					return
 				}
 			}
@@ -810,10 +812,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			// 3. 检查是否有未提交的更改
 			hasChanges, err := gitSvc.HasChanges(workspacePath)
 			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "检查变更状态失败: " + err.Error(),
-				})
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 检查变更状态失败")
 				return
 			}
 
@@ -914,10 +913,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			if remoteURL == "" {
 				logger.Info("[CodingAgentRoutes] 远程仓库未配置，开始初始化: repoName=" + repoName)
 				if initErr := gitSvc.InitWorkspace(workspacePath, repoName); initErr != nil {
-					c.JSON(http.StatusInternalServerError, gin.H{
-						"success": false,
-						"error":   "初始化远程仓库失败: " + initErr.Error(),
-					})
+					respondInternalError(c, initErr, logger, "[CodingAgentRoutes] 初始化远程仓库失败")
 					return
 				}
 			}

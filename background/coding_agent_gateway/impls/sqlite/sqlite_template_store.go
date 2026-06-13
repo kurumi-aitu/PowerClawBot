@@ -19,9 +19,6 @@ func NewSqliteTemplateStore(db *SqliteDB) *SqliteTemplateStore {
 
 // CreateTemplate 创建模板
 func (s *SqliteTemplateStore) CreateTemplate(template *models.Template) error {
-	s.db.mu.Lock()
-	defer s.db.mu.Unlock()
-
 	now := time.Now()
 	if template.CreatedAt.IsZero() {
 		template.CreatedAt = now
@@ -45,9 +42,6 @@ func (s *SqliteTemplateStore) CreateTemplate(template *models.Template) error {
 
 // ListTemplates 获取用户的模板列表
 func (s *SqliteTemplateStore) ListTemplates(userId string) ([]*models.Template, error) {
-	s.db.mu.RLock()
-	defer s.db.mu.RUnlock()
-
 	rows, err := s.db.GetDB().Query(
 		`SELECT template_id, user_id, name, description, file_name, file_path, file_size, created_at, updated_at
 		 FROM templates WHERE user_id = ? ORDER BY created_at DESC`,
@@ -76,9 +70,6 @@ func (s *SqliteTemplateStore) ListTemplates(userId string) ([]*models.Template, 
 
 // GetTemplate 获取模板详情
 func (s *SqliteTemplateStore) GetTemplate(userId, templateId string) (*models.Template, error) {
-	s.db.mu.RLock()
-	defer s.db.mu.RUnlock()
-
 	var t models.Template
 	var createdAt, updatedAt int64
 
@@ -104,9 +95,6 @@ func (s *SqliteTemplateStore) GetTemplate(userId, templateId string) (*models.Te
 
 // GetTemplateByFileName 通过文件名获取模板
 func (s *SqliteTemplateStore) GetTemplateByFileName(userId, fileName string) (*models.Template, error) {
-	s.db.mu.RLock()
-	defer s.db.mu.RUnlock()
-
 	var t models.Template
 	var createdAt, updatedAt int64
 
@@ -132,9 +120,6 @@ func (s *SqliteTemplateStore) GetTemplateByFileName(userId, fileName string) (*m
 
 // DeleteTemplate 删除模板
 func (s *SqliteTemplateStore) DeleteTemplate(userId, templateId string) error {
-	s.db.mu.Lock()
-	defer s.db.mu.Unlock()
-
 	_, err := s.db.GetDB().Exec(
 		"DELETE FROM templates WHERE user_id = ? AND template_id = ?",
 		userId, templateId,
@@ -147,9 +132,6 @@ func (s *SqliteTemplateStore) DeleteTemplate(userId, templateId string) error {
 
 // DeleteTemplatesByUser 删除用户的所有模板
 func (s *SqliteTemplateStore) DeleteTemplatesByUser(userId string) error {
-	s.db.mu.Lock()
-	defer s.db.mu.Unlock()
-
 	_, err := s.db.GetDB().Exec(
 		"DELETE FROM templates WHERE user_id = ?",
 		userId,

@@ -33,15 +33,6 @@ type TemplateService struct {
 	stepCallbacks sync.Map // 步骤回调 (sessionId -> chan models.InitStep)
 }
 
-// InitStepEvent SSE 推送的步骤事件
-type InitStepEvent struct {
-	Step      string `json:"step"`
-	Status    string `json:"status"`
-	Message   string `json:"message,omitempty"`
-	Error     string `json:"error,omitempty"`
-	Timestamp string `json:"timestamp"`
-}
-
 // NewTemplateService 创建模板服务实例
 func NewTemplateService(logger commonInterfaces.ILogger, userService *UserService, templateStore interfaces.ITemplateStore) *TemplateService {
 	cfg := config.Get()
@@ -314,7 +305,7 @@ func (t *TemplateService) StartInitTask(sessionId, userId, workspacePath string)
 }
 
 // RunInitTaskWithSSE 启动初始化任务并通过回调推送步骤事件
-func (t *TemplateService) RunInitTaskWithSSE(sessionId, userId, workspacePath string, onStep func(InitStepEvent)) error {
+func (t *TemplateService) RunInitTaskWithSSE(sessionId, userId, workspacePath string, onStep func(interfaces.InitStepEvent)) error {
 	if existing := t.GetInitStatus(sessionId); existing != nil && (existing.Status == "pending" || existing.Status == "running") {
 		return fmt.Errorf("已有初始化任务正在运行")
 	}
@@ -379,14 +370,14 @@ func (t *TemplateService) emitStep(sessionId, step, status, message, errMsg stri
 	task.Mu.Unlock()
 
 	if cb, ok := t.stepCallbacks.Load(sessionId); ok {
-		event := InitStepEvent{
+		event := interfaces.InitStepEvent{
 			Step:      step,
 			Status:    status,
 			Message:   message,
 			Error:     errMsg,
 			Timestamp: now.Format(time.RFC3339),
 		}
-		cb.(func(InitStepEvent))(event)
+		cb.(func(interfaces.InitStepEvent))(event)
 	}
 }
 
@@ -611,12 +602,17 @@ func (t *TemplateService) initGitRepo(workspacePath string) error {
 	}
 
 	// 配置 git 用户信息（如果已配置）
+	// 必须在工作空间目录下执行 git config
 	cfg := config.Get()
 	if cfg.GitUserName != "" {
-		exec.Command("git", "config", "user.name", cfg.GitUserName).Run()
+		cmd = exec.Command("git", "config", "user.name", cfg.GitUserName)
+		cmd.Dir = workspacePath
+		cmd.Run()
 	}
 	if cfg.GitEmail != "" {
-		exec.Command("git", "config", "user.email", cfg.GitEmail).Run()
+		cmd = exec.Command("git", "config", "user.email", cfg.GitEmail)
+		cmd.Dir = workspacePath
+		cmd.Run()
 	}
 
 	// git add -A

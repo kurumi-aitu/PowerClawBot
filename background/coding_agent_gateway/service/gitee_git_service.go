@@ -85,12 +85,15 @@ func (g *GiteeGitService) Push(workspacePath string) error {
 
 // DeleteRemoteRepo 删除远程仓库
 func (g *GiteeGitService) DeleteRemoteRepo(repoFullName string) error {
-	url := fmt.Sprintf("https://gitee.com/api/v5/repos/%s?access_token=%s", repoFullName, g.Config.GitPassword)
+	url := fmt.Sprintf("https://gitee.com/api/v5/repos/%s", repoFullName)
 
 	req, err := http.NewRequest("DELETE", url, nil)
 	if err != nil {
 		return fmt.Errorf("创建请求失败: %w", err)
 	}
+
+	// 使用 Authorization header 传递 token，避免 URL 泄露
+	req.Header.Set("Authorization", "Bearer "+g.Config.GitPassword)
 
 	resp, err := g.client.Do(req)
 	if err != nil {
@@ -148,12 +151,15 @@ func (g *GiteeGitService) GetAuthPushURL(workspacePath string) (string, error) {
 
 // repoExists 检查远程仓库是否存在
 func (g *GiteeGitService) repoExists(repoFullName string) (bool, error) {
-	url := fmt.Sprintf("https://gitee.com/api/v5/repos/%s?access_token=%s", repoFullName, g.Config.GitPassword)
+	url := fmt.Sprintf("https://gitee.com/api/v5/repos/%s", repoFullName)
 
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return false, err
 	}
+
+	// 使用 Authorization header 传递 token
+	req.Header.Set("Authorization", "Bearer "+g.Config.GitPassword)
 
 	resp, err := g.client.Do(req)
 	if err != nil {
@@ -171,9 +177,9 @@ func (g *GiteeGitService) createRepo(owner, repoName string) error {
 
 	var url string
 	if isUser {
-		url = fmt.Sprintf("https://gitee.com/api/v5/user/repos?access_token=%s", g.Config.GitPassword)
+		url = "https://gitee.com/api/v5/user/repos"
 	} else {
-		url = fmt.Sprintf("https://gitee.com/api/v5/orgs/%s/repos?access_token=%s", owner, g.Config.GitPassword)
+		url = fmt.Sprintf("https://gitee.com/api/v5/orgs/%s/repos", owner)
 	}
 
 	reqBody := map[string]interface{}{
@@ -196,6 +202,8 @@ func (g *GiteeGitService) createRepo(owner, repoName string) error {
 	}
 
 	req.Header.Set("Content-Type", "application/json")
+	// 使用 Authorization header 传递 token
+	req.Header.Set("Authorization", "Bearer "+g.Config.GitPassword)
 
 	resp, err := g.client.Do(req)
 	if err != nil {
@@ -216,12 +224,15 @@ func (g *GiteeGitService) createRepo(owner, repoName string) error {
 
 // isUserOwner 判断是否为用户（而非组织）
 func (g *GiteeGitService) isUserOwner(owner string) (bool, error) {
-	url := fmt.Sprintf("https://gitee.com/api/v5/users/%s?access_token=%s", owner, g.Config.GitPassword)
+	url := fmt.Sprintf("https://gitee.com/api/v5/users/%s", owner)
 
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return false, err
 	}
+
+	// 使用 Authorization header 传递 token
+	req.Header.Set("Authorization", "Bearer "+g.Config.GitPassword)
 
 	resp, err := g.client.Do(req)
 	if err != nil {

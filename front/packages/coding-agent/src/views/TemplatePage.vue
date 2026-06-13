@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { Upload, Files, Delete } from '@element-plus/icons-vue'
 import { listTemplates, uploadTemplate, deleteTemplate, type TemplateInfo } from '../api/codingAgent'
 import { ElMessage, ElMessageBox } from 'element-plus'
 

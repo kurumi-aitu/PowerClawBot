@@ -19,9 +19,6 @@ func NewSqliteApplicationStore(db *SqliteDB) *SqliteApplicationStore {
 
 // CreateApplication 创建应用
 func (s *SqliteApplicationStore) CreateApplication(app *models.Application) error {
-	s.db.mu.Lock()
-	defer s.db.mu.Unlock()
-
 	now := time.Now()
 	if app.CreatedAt.IsZero() {
 		app.CreatedAt = now
@@ -45,9 +42,6 @@ func (s *SqliteApplicationStore) CreateApplication(app *models.Application) erro
 
 // ListApplications 获取项目下的应用列表
 func (s *SqliteApplicationStore) ListApplications(userId, projectId string) ([]*models.Application, error) {
-	s.db.mu.RLock()
-	defer s.db.mu.RUnlock()
-
 	rows, err := s.db.GetDB().Query(
 		`SELECT app_id, project_id, user_id, name, remark, session_id, workspace_dir, repo_name, preview_url, token_usage, created_at, updated_at
 		 FROM applications WHERE user_id = ? AND project_id = ? ORDER BY created_at DESC`,
@@ -76,9 +70,6 @@ func (s *SqliteApplicationStore) ListApplications(userId, projectId string) ([]*
 
 // GetApplication 获取应用详情
 func (s *SqliteApplicationStore) GetApplication(userId, appId string) (*models.Application, error) {
-	s.db.mu.RLock()
-	defer s.db.mu.RUnlock()
-
 	var a models.Application
 	var createdAt, updatedAt int64
 
@@ -104,9 +95,6 @@ func (s *SqliteApplicationStore) GetApplication(userId, appId string) (*models.A
 
 // GetApplicationBySessionId 通过会话 ID 获取应用
 func (s *SqliteApplicationStore) GetApplicationBySessionId(sessionId string) (*models.Application, error) {
-	s.db.mu.RLock()
-	defer s.db.mu.RUnlock()
-
 	var a models.Application
 	var createdAt, updatedAt int64
 
@@ -132,9 +120,6 @@ func (s *SqliteApplicationStore) GetApplicationBySessionId(sessionId string) (*m
 
 // DeleteApplication 删除应用
 func (s *SqliteApplicationStore) DeleteApplication(userId, appId string) error {
-	s.db.mu.Lock()
-	defer s.db.mu.Unlock()
-
 	_, err := s.db.GetDB().Exec(
 		"DELETE FROM applications WHERE user_id = ? AND app_id = ?",
 		userId, appId,
@@ -147,9 +132,6 @@ func (s *SqliteApplicationStore) DeleteApplication(userId, appId string) error {
 
 // DeleteApplicationsByProject 删除项目下的所有应用
 func (s *SqliteApplicationStore) DeleteApplicationsByProject(userId, projectId string) error {
-	s.db.mu.Lock()
-	defer s.db.mu.Unlock()
-
 	_, err := s.db.GetDB().Exec(
 		"DELETE FROM applications WHERE user_id = ? AND project_id = ?",
 		userId, projectId,
@@ -162,9 +144,6 @@ func (s *SqliteApplicationStore) DeleteApplicationsByProject(userId, projectId s
 
 // UpdateTokenUsage 更新应用的 Token 使用量
 func (s *SqliteApplicationStore) UpdateTokenUsage(userId, appId string, tokenUsage int64) error {
-	s.db.mu.Lock()
-	defer s.db.mu.Unlock()
-
 	_, err := s.db.GetDB().Exec(
 		"UPDATE applications SET token_usage = ?, updated_at = ? WHERE user_id = ? AND app_id = ?",
 		tokenUsage, time.Now().Unix(), userId, appId,
@@ -177,9 +156,6 @@ func (s *SqliteApplicationStore) UpdateTokenUsage(userId, appId string, tokenUsa
 
 // UpdatePreviewUrl 更新应用的预览地址
 func (s *SqliteApplicationStore) UpdatePreviewUrl(userId, appId, previewUrl string) error {
-	s.db.mu.Lock()
-	defer s.db.mu.Unlock()
-
 	_, err := s.db.GetDB().Exec(
 		"UPDATE applications SET preview_url = ?, updated_at = ? WHERE user_id = ? AND app_id = ?",
 		previewUrl, time.Now().Unix(), userId, appId,
@@ -192,9 +168,6 @@ func (s *SqliteApplicationStore) UpdatePreviewUrl(userId, appId, previewUrl stri
 
 // SumTokenUsage 统计用户所有应用的 Token 总用量
 func (s *SqliteApplicationStore) SumTokenUsage(userId string) (int64, error) {
-	s.db.mu.RLock()
-	defer s.db.mu.RUnlock()
-
 	var total int64
 	err := s.db.GetDB().QueryRow(
 		"SELECT COALESCE(SUM(token_usage), 0) FROM applications WHERE user_id = ?",
@@ -208,9 +181,6 @@ func (s *SqliteApplicationStore) SumTokenUsage(userId string) (int64, error) {
 
 // CountApplications 统计用户的应用数
 func (s *SqliteApplicationStore) CountApplications(userId string) (int, error) {
-	s.db.mu.RLock()
-	defer s.db.mu.RUnlock()
-
 	var count int
 	err := s.db.GetDB().QueryRow(
 		"SELECT COUNT(*) FROM applications WHERE user_id = ?",
@@ -224,9 +194,6 @@ func (s *SqliteApplicationStore) CountApplications(userId string) (int, error) {
 
 // GetRecentActivity 获取用户最近活跃的应用列表
 func (s *SqliteApplicationStore) GetRecentActivity(userId string, limit int) ([]*models.Application, error) {
-	s.db.mu.RLock()
-	defer s.db.mu.RUnlock()
-
 	rows, err := s.db.GetDB().Query(
 		`SELECT app_id, project_id, user_id, name, remark, session_id, workspace_dir, repo_name, preview_url, token_usage, created_at, updated_at
 		 FROM applications WHERE user_id = ? ORDER BY updated_at DESC LIMIT ?`,
