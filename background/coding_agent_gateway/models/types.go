@@ -265,3 +265,41 @@ type WorkspaceInitStatus struct {
 	// 运行中的任务信息
 	RunningTask *InitStatus `json:"runningTask,omitempty"`
 }
+
+// ==================== 会话相关 ====================
+
+// SessionWorkspace 会话工作空间信息
+type SessionWorkspace struct {
+	// 工作空间目录路径
+	WorkspaceDir string `json:"workspaceDir"`
+}
+
+// ==================== 预览相关 ====================
+
+// PreviewInfo 预览信息
+type PreviewInfo struct {
+	// 预览 ID
+	PreviewId string `json:"previewId"`
+	// 预览 URL 路径（相对路径，前端拼接域名）
+	URLPath string `json:"urlPath"`
+	// 工作空间路径
+	WorkspacePath string `json:"workspacePath"`
+	// dist 目录路径
+	DistPath string `json:"distPath"`
+}
+
+// ==================== 配置相关 ====================
+
+// Config coding_agent_gateway 全局配置（用于接口返回）
+type Config struct {
+	// 根目录（所有数据存放位置）
+	RootDir string
+	// 服务端口
+	Port int
+	// 服务主机
+	Host string
+	// CORS 是否启用
+	CorsEnabled bool
+	// 主 gateway 服务地址
+	GatewayBaseURL string
+}

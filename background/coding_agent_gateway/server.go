@@ -81,9 +81,6 @@ func (s *GatewayServer) setupMiddlewares(logger interfaces.ILogger) {
 }
 
 // setupStaticFiles 设置静态文件服务
-// 统一由 staticweb 处理：
-//   - 主前端: /main/ -> exe目录/dist
-//   - 预览页面: /pages/<previewId>/ -> 动态挂载
 func (s *GatewayServer) setupStaticFiles(logger interfaces.ILogger) {
 	// 获取当前可执行文件所在目录
 	exePath, err := os.Executable()
@@ -120,7 +117,7 @@ func (s *GatewayServer) setupStaticFiles(logger interfaces.ILogger) {
 		c.Redirect(http.StatusMovedPermanently, "/main/")
 	})
 
-	// 处理 /pages/:previewId/*filepath（预览页面，带 <base> 标签注入）
+	// 处理 /pages/:previewId/*filepath（预览页面）
 	s.engine.GET("/pages/:previewId/*filepath", func(c *gin.Context) {
 		previewId := c.Param("previewId")
 		previewHandler := previewService.GetPreviewHandler(previewId)
