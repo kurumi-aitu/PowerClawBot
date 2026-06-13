@@ -249,7 +249,8 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 删除用户模板
-		authRouter.DELETE("/template", func(c *gin.Context) {
+		// DELETE /templates/:templateId
+		authRouter.DELETE("/templates/:templateId", func(c *gin.Context) {
 			// 从 token 获取用户 ID
 			userId, err := getUserId(c)
 			if err != nil {
@@ -257,20 +258,14 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 				return
 			}
 
-			fileName := c.Query("fileName")
-			if fileName == "" {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "fileName 参数不能为空",
-				})
+			templateId := c.Param("templateId")
+			if templateId == "" {
+				respondBadRequest(c, fmt.Errorf("templateId 不能为空"))
 				return
 			}
 
-			if err := templateSvc.DeleteTemplate(userId, fileName); err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "删除模板失败: " + err.Error(),
-				})
+			if err := templateSvc.DeleteTemplate(userId, templateId); err != nil {
+				respondInternalError(c, err, logger, "[CodingAgentRoutes] 删除模板失败")
 				return
 			}
 
@@ -282,14 +277,12 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 		// ==================== 用户（User）相关路由 ====================
 
-		// 获取用户信息
-		authRouter.GET("/user", func(c *gin.Context) {
-			userId := c.Query("userId")
-			if userId == "" {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "userId 参数不能为空",
-				})
+		// 获取当前用户信息
+		// GET /users/me
+		authRouter.GET("/users/me", func(c *gin.Context) {
+			userId, err := getUserId(c)
+			if err != nil {
+				respondUnauthorized(c)
 				return
 			}
 
@@ -603,7 +596,8 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 创建仓库（初始化工作空间 + git init + 配置远程仓库）
-		authRouter.POST("/repo/create", func(c *gin.Context) {
+		// POST /repos
+		authRouter.POST("/repos", func(c *gin.Context) {
 			var req models.CreateRepoRequest
 			if err := c.ShouldBindJSON(&req); err != nil {
 				respondBadRequest(c, err)
@@ -613,10 +607,7 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 			// 通过 sessionId 获取工作空间路径
 			workspacePath, err := getWorkspacePath(req.SessionId)
 			if err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   err.Error(),
-				})
+				respondBadRequest(c, err)
 				return
 			}
 
@@ -633,23 +624,18 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 		})
 
 		// 删除仓库（删除工作空间目录）
-		authRouter.DELETE("/repo", func(c *gin.Context) {
-			sessionId := c.Query("sessionId")
+		// DELETE /repos/:sessionId
+		authRouter.DELETE("/repos/:sessionId", func(c *gin.Context) {
+			sessionId := c.Param("sessionId")
 			if sessionId == "" {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "sessionId 参数不能为空",
-				})
+				respondBadRequest(c, fmt.Errorf("sessionId 不能为空"))
 				return
 			}
 
 			// 通过 sessionId 获取工作空间路径
 			workspacePath, err := getWorkspacePath(sessionId)
 			if err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   err.Error(),
-				})
+				respondBadRequest(c, err)
 				return
 			}
 
@@ -1191,8 +1177,9 @@ func RegisterCodingAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogge
 
 		// ==================== 统计（Stats）相关路由 ====================
 
-		// 获取用户统计数据
-		authRouter.GET("/stats", func(c *gin.Context) {
+		// 获取当前用户统计数据
+		// GET /users/me/stats
+		authRouter.GET("/users/me/stats", func(c *gin.Context) {
 			userId, err := getUserId(c)
 			if err != nil {
 				respondUnauthorized(c)

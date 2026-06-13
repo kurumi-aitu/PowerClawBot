@@ -289,13 +289,11 @@ export async function listTemplates(): Promise<TemplateInfo[]> {
 }
 
 /**
- * 删除用户模板（通过 token 自动识别用户）
- * @param fileName 模板文件名
+ * 删除用户模板
+ * @param templateId 模板 ID
  */
-export async function deleteTemplate(fileName: string): Promise<void> {
-  const res: ApiResponse = await api.delete('/coding-agent/template', {
-    params: { fileName }
-  })
+export async function deleteTemplate(templateId: string): Promise<void> {
+  const res: ApiResponse = await api.delete(`/coding-agent/templates/${encodeURIComponent(templateId)}`)
   if (!res.success) {
     throw new Error(res.error || '删除模板失败')
   }
@@ -616,10 +614,10 @@ export async function updateTokenUsage(projectId: string, appId: string, tokenUs
 }
 
 /**
- * 获取用户统计数据
+ * 获取当前用户统计数据
  */
 export async function getStats(): Promise<StatsResponse> {
-  const res: ApiResponse<StatsResponse> = await api.get('/coding-agent/stats')
+  const res: ApiResponse<StatsResponse> = await api.get('/coding-agent/users/me/stats')
   if (res.success && res.data) {
     return res.data
   }
