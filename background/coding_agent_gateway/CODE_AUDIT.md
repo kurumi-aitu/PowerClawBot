@@ -35,7 +35,7 @@
 - `base_git_service.go:119`：`createdAt, _ := time.Parse(time.RFC3339, parts[1])`
 - 解析失败时 `createdAt` 为零值，前端会显示错误的时间
 
-### BUG-7：路由文档与实际路径严重不一致
+### BUG-7：路由文档与实际路径严重不一致 ✅ 已修复
 
 - AGENTS.md 文档中写的是 `POST /api/coding-agent/repo/create`、`DELETE /api/coding-agent/repo`
 - 实际代码中是 `POST /repos`（`coding_agent_routes.go:605`）和 `DELETE /repos/:sessionId`（`coding_agent_routes.go:633`）

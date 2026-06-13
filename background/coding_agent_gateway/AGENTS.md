@@ -62,83 +62,95 @@ coding_agent_gateway/
 
 ## API 路由
 
+> 所有路由前缀为 `/api/coding-agent`，下表省略此前缀。
+> 标注 `🔐` 的路由需要 Bearer Token 认证（`Authorization: Bearer <token>`）。
+
+### 认证
+
+| 方法 | 路径 | 说明 | 请求体/参数 |
+|------|------|------|------------|
+| POST | `/auth/login` | 登录（转发到主 gateway） | `{ username, password }` |
+
 ### 会话管理
 
 | 方法 | 路径 | 说明 | 请求体/参数 |
 |------|------|------|------------|
-| POST | `/api/coding-agent/session/init` | 初始化会话，获取工作空间信息 | `{ sessionId, token }` |
+| POST | `/session/init` | 初始化会话，获取工作空间信息 | `{ sessionId, token }` |
 
-### 模板管理
-
-| 方法 | 路径 | 说明 | 请求体/参数 |
-|------|------|------|------------|
-| POST | `/api/coding-agent/template/upload` | 上传模板文件 | FormData: `userId`, `file` |
-| GET | `/api/coding-agent/template` | 获取用户模板信息 | `?userId=xxx` |
-| DELETE | `/api/coding-agent/template` | 删除用户模板 | `?userId=xxx` |
-| GET | `/api/coding-agent/workspace/init-status` | 检查工作空间初始化状态 | `?sessionId=xxx` |
-| POST | `/api/coding-agent/workspace/init` | 启动工作空间初始化任务 | `{ sessionId, userId }` |
-| GET | `/api/coding-agent/workspace/init-task` | 获取初始化任务状态 | `?sessionId=xxx` |
-
-### 仓库管理
+### 模板管理 🔐
 
 | 方法 | 路径 | 说明 | 请求体/参数 |
 |------|------|------|------------|
-| POST | `/api/coding-agent/repo/create` | 创建仓库（远程+本地） | `{ sessionId, repoName }` |
-| DELETE | `/api/coding-agent/repo` | 删除仓库 | `?sessionId=xxx` |
+| POST | `/template/upload` | 上传模板文件 | FormData: `file`, `remark` |
+| GET | `/templates` | 获取当前用户的模板列表 | — |
+| DELETE | `/templates/:templateId` | 删除指定模板 | — |
 
-### 快照管理（git tag）
-
-| 方法 | 路径 | 说明 | 请求体/参数 |
-|------|------|------|------------|
-| POST | `/api/coding-agent/snapshots` | 创建快照 | `{ sessionId, name, message? }` |
-| GET | `/api/coding-agent/snapshots` | 获取快照列表 | `?sessionId=xxx` |
-| DELETE | `/api/coding-agent/snapshots/:name` | 删除快照 | `?sessionId=xxx` |
-
-### 提交历史（git commit）
+### 工作空间管理
 
 | 方法 | 路径 | 说明 | 请求体/参数 |
 |------|------|------|------------|
-| POST | `/api/coding-agent/history` | 提交并推送 | `{ sessionId, message }` |
-| GET | `/api/coding-agent/history` | 获取提交历史 | `?sessionId=xxx&limit=50` |
+| GET | `/workspace/init-status` | 检查工作空间初始化状态 | `?sessionId=xxx` |
+| POST | `/workspace/init` | 启动工作空间初始化任务 | `{ sessionId }` 🔐 |
+| POST | `/workspace/init-sse` | SSE 方式启动初始化（流式推送步骤进度） | `{ sessionId }` 🔐 |
+| GET | `/workspace/init-task` | 获取初始化任务状态 | `?sessionId=xxx` |
 
-### 项目管理
-
-| 方法 | 路径 | 说明 | 请求体/参数 |
-|------|------|------|------------|
-| GET | `/api/coding-agent/projects` | 获取用户项目列表 | Bearer Token 认证 |
-| POST | `/api/coding-agent/projects` | 创建项目 | `{ name, description }` |
-| GET | `/api/coding-agent/projects/:projectId` | 获取项目详情 | Bearer Token 认证 |
-| PUT | `/api/coding-agent/projects/:projectId` | 更新项目 | `{ name, description }` |
-| DELETE | `/api/coding-agent/projects/:projectId` | 删除项目 | `?force=true/false` |
-
-### 应用管理
+### 仓库管理 🔐
 
 | 方法 | 路径 | 说明 | 请求体/参数 |
 |------|------|------|------------|
-| GET | `/api/coding-agent/projects/:projectId/apps` | 获取项目下的应用列表 | Bearer Token 认证 |
-| POST | `/api/coding-agent/projects/:projectId/apps` | 创建应用 | `{ name, remark, sessionId }` |
-| DELETE | `/api/coding-agent/projects/:projectId/apps/:appId` | 删除应用 | Bearer Token 认证 |
-| PATCH | `/api/coding-agent/projects/:projectId/apps/:appId/token-usage` | 更新 Token 用量 | `{ tokenUsage }` |
+| POST | `/repos` | 创建仓库（远程+本地） | `{ sessionId, repoName }` |
+| DELETE | `/repos/:sessionId` | 删除仓库 | — |
 
-### 用户管理
+### 快照管理（git tag）🔐
 
 | 方法 | 路径 | 说明 | 请求体/参数 |
 |------|------|------|------------|
-| GET | `/api/coding-agent/user` | 获取用户信息 | `?userId=xxx` |
+| POST | `/snapshots` | 创建快照 | `{ sessionId, name, message? }` |
+| GET | `/snapshots` | 获取快照列表 | `?sessionId=xxx` |
+| DELETE | `/snapshots/:name` | 删除快照 | `?sessionId=xxx` |
+| POST | `/snapshots/:name/push` | 推送快照到远程 | `{ sessionId }` |
 
-### 预览管理
-
-| 方法 | 路径 | 说明 | 请求体/参数 |
-|------|------|------|------------|
-| GET | `/api/coding-agent/preview` | 获取预览地址 | `?sessionId=xxx` |
-| DELETE | `/api/coding-agent/preview` | 删除预览 | `?sessionId=xxx` |
-| POST | `/api/coding-agent/build` | 构建项目 | `{ sessionId, packageManager? }` |
-
-### 统计数据
+### 提交历史（git commit）🔐
 
 | 方法 | 路径 | 说明 | 请求体/参数 |
 |------|------|------|------------|
-| GET | `/api/coding-agent/stats` | 获取用户统计数据 | Bearer Token 认证 |
+| POST | `/history` | 提交并推送 | `{ sessionId, message }` |
+| GET | `/history` | 获取提交历史 | `?sessionId=xxx&limit=50` |
+| POST | `/history/push` | 推送本地提交到远程 | `{ sessionId }` |
+
+### 项目管理 🔐
+
+| 方法 | 路径 | 说明 | 请求体/参数 |
+|------|------|------|------------|
+| GET | `/projects` | 获取用户项目列表 | — |
+| POST | `/projects` | 创建项目 | `{ name, description }` |
+| GET | `/projects/:projectId` | 获取项目详情 | — |
+| PUT | `/projects/:projectId` | 更新项目 | `{ name, description }` |
+| DELETE | `/projects/:projectId` | 删除项目 | `?force=true/false` |
+
+### 应用管理 🔐
+
+| 方法 | 路径 | 说明 | 请求体/参数 |
+|------|------|------|------------|
+| GET | `/projects/:projectId/apps` | 获取项目下的应用列表 | — |
+| POST | `/projects/:projectId/apps` | 创建应用 | `{ name, remark }` |
+| DELETE | `/projects/:projectId/apps/:appId` | 删除应用 | — |
+| PATCH | `/projects/:projectId/apps/:appId/token-usage` | 更新 Token 用量 | `{ tokenUsage }` |
+
+### 用户管理 🔐
+
+| 方法 | 路径 | 说明 | 请求体/参数 |
+|------|------|------|------------|
+| GET | `/users/me` | 获取当前用户信息 | — |
+| GET | `/users/me/stats` | 获取当前用户统计数据 | — |
+
+### 预览管理 🔐
+
+| 方法 | 路径 | 说明 | 请求体/参数 |
+|------|------|------|------------|
+| GET | `/preview` | 获取预览地址 | `?sessionId=xxx` |
+| DELETE | `/preview` | 删除预览 | `?sessionId=xxx` |
+| POST | `/build` | 构建项目 | `{ sessionId, packageManager? }` |
 
 ## IGitService 接口
 
@@ -148,17 +160,19 @@ type IGitService interface {
     InitWorkspace(workspacePath, repoName string) error
     DeleteWorkspace(workspacePath string) error
     GetRemoteURL(workspacePath string) (string, error)
-    
+
     // 快照管理（Tag）
     CreateTag(workspacePath, name, message string) error
     ListTags(workspacePath string) ([]models.Snapshot, error)
     DeleteTag(workspacePath, name string) error
-    
+    PushTag(workspacePath, name string) error
+
     // 提交管理
     CommitAll(workspacePath, message string) error
     HasChanges(workspacePath string) (bool, error)
     CommitAndPush(workspacePath, message string) error
-    
+    Push(workspacePath string) error
+
     // 历史记录
     GetHistory(workspacePath string, limit int) ([]models.CommitHistory, error)
 }
@@ -188,10 +202,11 @@ type IGitService interface {
 
 ```go
 type Snapshot struct {
-    Name       string    // tag 名称
-    Message    string    // tag 描述
-    CreatedAt  time.Time // 创建时间
-    CommitHash string    // 关联的 commit hash
+    Name       string    `json:"name"`       // tag 名称
+    Message    string    `json:"message"`    // tag 描述
+    CreatedAt  time.Time `json:"createdAt"`  // 创建时间
+    CommitHash string    `json:"commitHash"` // 关联的 commit hash
+    IsPushed   bool      `json:"isPushed"`   // 是否已推送到远程
 }
 ```
 
@@ -199,10 +214,12 @@ type Snapshot struct {
 
 ```go
 type CommitHistory struct {
-    Hash      string    // commit hash（短格式）
-    Message   string    // 提交消息
-    Author    string    // 作者
-    CreatedAt time.Time // 提交时间
+    Hash      string    `json:"hash"`      // commit hash（短格式）
+    FullHash  string    `json:"fullHash"`  // 完整 commit hash
+    Message   string    `json:"message"`   // 提交消息
+    Author    string    `json:"author"`    // 作者
+    CreatedAt time.Time `json:"createdAt"` // 提交时间
+    IsPushed  bool      `json:"isPushed"`  // 是否已推送到远程
 }
 ```
 
@@ -210,7 +227,7 @@ type CommitHistory struct {
 
 ```go
 type InitSessionResponse struct {
-    WorkspaceDir string // 工作空间目录路径
+    WorkspaceDir string `json:"workspaceDir"` // 工作空间目录路径
 }
 ```
 
@@ -218,9 +235,24 @@ type InitSessionResponse struct {
 
 ```go
 type TemplateInfo struct {
-    FileName   string    // 模板文件名
-    Size       int64     // 文件大小（字节）
-    UploadedAt time.Time // 上传时间
+    TemplateId  string    `json:"templateId"`  // 模板 ID
+    Name        string    `json:"name"`        // 模板名称
+    Description string    `json:"description"` // 模板描述
+    FileName    string    `json:"fileName"`    // 模板文件名
+    Size        int64     `json:"size"`        // 文件大小（字节）
+    UploadedAt  time.Time `json:"uploadedAt"`  // 上传时间
+}
+```
+
+### InitStep（初始化步骤）
+
+```go
+type InitStep struct {
+    Step      string    `json:"step"`                // 步骤名称
+    Status    string    `json:"status"`              // 步骤状态: pending, running, completed, failed
+    Message   string    `json:"message,omitempty"`   // 步骤消息
+    Error     string    `json:"error,omitempty"`     // 错误信息（失败时）
+    Timestamp time.Time `json:"timestamp"`           // 时间戳
 }
 ```
 
@@ -228,12 +260,13 @@ type TemplateInfo struct {
 
 ```go
 type InitStatus struct {
-    TaskId      string     // 任务 ID（与 sessionId 相同）
-    SessionId   string     // 会话 ID
-    Status      string     // 任务状态: pending, running, completed, failed
-    Error       string     // 错误信息（失败时）
-    CreatedAt   time.Time  // 创建时间
-    CompletedAt *time.Time // 完成时间
+    TaskId      string     `json:"taskId"`              // 任务 ID（与 sessionId 相同）
+    SessionId   string     `json:"sessionId"`           // 会话 ID
+    Status      string     `json:"status"`              // 任务状态: pending, running, completed, failed
+    Error       string     `json:"error,omitempty"`     // 错误信息（失败时）
+    Steps       []InitStep `json:"steps,omitempty"`     // 初始化步骤列表
+    CreatedAt   time.Time  `json:"createdAt"`           // 创建时间
+    CompletedAt *time.Time `json:"completedAt,omitempty"` // 完成时间
 }
 ```
 
@@ -241,9 +274,9 @@ type InitStatus struct {
 
 ```go
 type WorkspaceInitStatus struct {
-    IsInited       bool        // 是否已初始化
-    HasRunningTask bool        // 是否有正在运行的初始化任务
-    RunningTask    *InitStatus // 运行中的任务信息
+    IsInited       bool        `json:"isInited"`                 // 是否已初始化
+    HasRunningTask bool        `json:"hasRunningTask"`           // 是否有正在运行的初始化任务
+    RunningTask    *InitStatus `json:"runningTask,omitempty"`    // 运行中的任务信息
 }
 ```
 
@@ -251,11 +284,10 @@ type WorkspaceInitStatus struct {
 
 ```go
 type User struct {
-    UserId       string    // 用户 ID
-    Username     string    // 用户名
-    TemplateName string    // 模板名称
-    LastActiveAt time.Time // 最后活跃时间
-    CreatedAt    time.Time // 创建时间
+    UserId       string    `json:"userId"`       // 用户 ID
+    Username     string    `json:"username"`     // 用户名
+    Role         string    `json:"role"`         // 角色（admin/user）
+    LastActiveAt time.Time `json:"lastActiveAt"` // 最后活跃时间
 }
 ```
 
@@ -263,12 +295,12 @@ type User struct {
 
 ```go
 type Project struct {
-    ProjectId   string    // 项目 ID
-    UserId      string    // 用户 ID
-    Name        string    // 项目名称
-    Description string    // 项目描述
-    CreatedAt   time.Time // 创建时间
-    UpdatedAt   time.Time // 更新时间
+    ProjectId   string    `json:"projectId"`   // 项目 ID
+    UserId      string    `json:"userId"`      // 用户 ID
+    Name        string    `json:"name"`        // 项目名称
+    Description string    `json:"description"` // 项目描述
+    CreatedAt   time.Time `json:"createdAt"`   // 创建时间
+    UpdatedAt   time.Time `json:"updatedAt"`   // 更新时间
 }
 ```
 
@@ -276,16 +308,16 @@ type Project struct {
 
 ```go
 type Application struct {
-    AppId       string    // 应用 ID
-    ProjectId   string    // 项目 ID
-    UserId      string    // 用户 ID
-    Name        string    // 应用名称
-    Remark      string    // 备注
-    SessionId   string    // 会话 ID
-    PreviewUrl  string    // 预览地址
-    TokenUsage  int64     // Token 使用量
-    CreatedAt   time.Time // 创建时间
-    UpdatedAt   time.Time // 更新时间
+    AppId       string    `json:"appId"`       // 应用 ID
+    ProjectId   string    `json:"projectId"`   // 项目 ID
+    UserId      string    `json:"userId"`      // 用户 ID
+    Name        string    `json:"name"`        // 应用名称
+    Remark      string    `json:"remark"`      // 备注
+    SessionId   string    `json:"sessionId"`   // 会话 ID
+    PreviewUrl  string    `json:"previewUrl"`  // 预览地址
+    TokenUsage  int64     `json:"tokenUsage"`  // Token 使用量
+    CreatedAt   time.Time `json:"createdAt"`   // 创建时间
+    UpdatedAt   time.Time `json:"updatedAt"`   // 更新时间
 }
 ```
 
@@ -293,10 +325,10 @@ type Application struct {
 
 ```go
 type StatsResponse struct {
-    TotalTokenUsage int64          // Token 总用量
-    RecentActivity  []*Application // 最近活跃应用列表
-    ProjectCount    int            // 项目数
-    AppCount        int            // 应用数
+    TotalTokenUsage int64          `json:"totalTokenUsage"` // Token 总用量
+    RecentActivity  []*Application `json:"recentActivity"`  // 最近活跃应用列表
+    ProjectCount    int            `json:"projectCount"`    // 项目数
+    AppCount        int            `json:"appCount"`        // 应用数
 }
 ```
 
