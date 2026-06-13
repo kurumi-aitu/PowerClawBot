@@ -187,7 +187,7 @@ const handleCommit = () => {
                     <span class="history-drawer__card-name history-drawer__card-name--mono">
                       {{ item.hash }}
                     </span>
-                    <el-tag v-if="item.isPushed" type="success" size="small" effect="dark">已推送</el-tag>
+                    <el-tag v-if="item.isPushed" type="success" size="small" effect="dark">远程</el-tag>
                     <el-tag v-else type="warning" size="small" effect="dark">本地</el-tag>
                   </div>
 

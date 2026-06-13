@@ -145,6 +145,9 @@ func (b *BaseGitService) GetHistory(workspacePath string, limit int) ([]models.C
 		limit = 50
 	}
 
+	// 先 fetch 远程分支信息，确保远程跟踪分支是最新的
+	b.RunGit(workspacePath, "fetch", "origin")
+
 	output, err := b.RunGitOutput(workspacePath,
 		"log",
 		"--format=%H|%h|%ai|%an|%s",
@@ -223,8 +226,20 @@ func (b *BaseGitService) IsCommitPushed(workspacePath, commitHash, remoteHead st
 	if remoteHead == "" {
 		return false
 	}
+
+	// 方法1：使用 merge-base --is-ancestor 检查
 	err := b.RunGit(workspacePath, "merge-base", "--is-ancestor", commitHash, remoteHead)
-	return err == nil
+	if err == nil {
+		return true
+	}
+
+	// 方法2：检查远程分支是否包含该 commit
+	output, err := b.RunGitOutput(workspacePath, "branch", "-r", "--contains", commitHash)
+	if err == nil && strings.TrimSpace(output) != "" {
+		return true
+	}
+
+	return false
 }
 
 // CloneRepo 克隆远程仓库
