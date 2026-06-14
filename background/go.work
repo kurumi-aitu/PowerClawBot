@@ -15,8 +15,10 @@ use (
 	./mcps
 	./memory
 	./node-manager
+	./postgresql
 	./prompt
 	./python-manager
 	./rag
+	./sqlite
 	./tasks
 )

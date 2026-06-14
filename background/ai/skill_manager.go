@@ -1,138 +1,92 @@
 package ai
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
-	"os"
 	"path/filepath"
+	"sync"
+	"time"
+
+	sq "github.com/Masterminds/squirrel"
+
+	"power-claw-bot/common/database"
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
-	"sync"
 )
 
-// skillsConfig skills.json 配置文件结构
-type skillsConfig struct {
-	DisabledSkills []string `json:"disabledSkills,omitempty"`
+// skillRow 技能数据库行（对应 skills 表）
+type skillRow struct {
+	ID            int64   `db:"id"`
+	Name          string  `db:"name"`
+	Description   *string `db:"description"`
+	Prompt        *string `db:"prompt"`
+	RootDir       *string `db:"root_dir"`
+	SkillFileName *string `db:"skill_file_name"`
+	IsGlobal      bool    `db:"is_global"`
+	IsEnabled     bool    `db:"is_enabled"`
+	CreatedAt     int64   `db:"created_at"`
+	UpdatedAt     int64   `db:"updated_at"`
 }
 
-// SkillManager 技能管理器实现
+// SkillManager 技能管理器实现（数据库版本）
 type SkillManager struct {
-	skills         []messages.Skill
-	disabledSkills []string
-	config         interfaces.IPowerClawConfig
-	logger         interfaces.ILogger
-	mu             sync.Mutex
+	db     database.IDatabase
+	config interfaces.IPowerClawConfig
+	logger interfaces.ILogger
+	skills []messages.Skill
+	mu     sync.Mutex
 }
 
 // NewSkillManager 创建技能管理器
 func NewSkillManager() *SkillManager {
 	config := serverids.GetPowerClawConfig()
 	logger := serverids.GetLogger()
+	db := serverids.GetDataBase()
 
 	return &SkillManager{
-		skills:         make([]messages.Skill, 0),
-		disabledSkills: make([]string, 0),
-		config:         config,
-		logger:         logger,
+		db:     db,
+		config: config,
+		logger: logger,
+		skills: make([]messages.Skill, 0),
 	}
+}
+
+// LoadSkillsToMemory 从数据库加载技能到内存
+func (sm *SkillManager) LoadSkillsToMemory() error {
+	ctx := context.Background()
+	b := database.NewBuilder(sm.db.GetDialect())
+
+	query, args, err := b.Select("*").From("skills").OrderBy("name ASC").ToSql()
+	if err != nil {
+		return err
+	}
+	var rows []*skillRow
+	if err := sm.db.SelectContext(ctx, &rows, query, args...); err != nil {
+		return fmt.Errorf("加载技能失败: %w", err)
+	}
+
+	for _, row := range rows {
+		sm.skills = append(sm.skills, skillRowToMessage(row))
+	}
+
+	if sm.logger != nil {
+		sm.logger.Info(fmt.Sprintf("[SkillManager] 加载 %d 个技能", len(sm.skills)))
+	}
+	return nil
 }
 
 // GetSkills 获取已加载的技能
 func (sm *SkillManager) GetSkills() []messages.Skill {
+	sm.mu.Lock()
+	defer sm.mu.Unlock()
 	return sm.skills
-}
-
-// LoadSkillsToMemory 加载技能到内存
-func (sm *SkillManager) LoadSkillsToMemory() error {
-	skillsDir := filepath.Join(sm.config.GetRootDir(), "skills")
-
-	// 确保目录存在
-	if _, err := os.Stat(skillsDir); os.IsNotExist(err) {
-		if err := os.MkdirAll(skillsDir, 0755); err != nil {
-			return err
-		}
-		if sm.logger != nil {
-			sm.logger.Info(fmt.Sprintf("创建技能目录: %s", skillsDir))
-		}
-	}
-
-	// 读取技能目录下的所有子目录
-	entries, err := os.ReadDir(skillsDir)
-	if err != nil {
-		return err
-	}
-
-	// 加载每个技能
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		skillPath := filepath.Join(skillsDir, entry.Name())
-		skill, err := LoadSkill(skillPath)
-		if err != nil {
-			if sm.logger != nil {
-				sm.logger.Error(fmt.Sprintf("加载技能失败 %s", skillPath), err)
-			}
-			continue
-		}
-		sm.skills = append(sm.skills, skill)
-	}
-
-	// 读取 skills.json 配置文件
-	skillsJsonPath := filepath.Join(skillsDir, "skills.json")
-	sm.loadSkillsConfig(skillsJsonPath)
-
-	return nil
-}
-
-// loadSkillsConfig 加载 skills.json 配置
-func (sm *SkillManager) loadSkillsConfig(skillsJsonPath string) {
-	// 检查文件是否存在
-	if _, err := os.Stat(skillsJsonPath); os.IsNotExist(err) {
-		emptyConfig := skillsConfig{DisabledSkills: []string{}}
-		data, _ := json.MarshalIndent(emptyConfig, "", "  ")
-		os.WriteFile(skillsJsonPath, data, 0644)
-		if sm.logger != nil {
-			sm.logger.Info(fmt.Sprintf("创建空配置文件: %s", skillsJsonPath))
-		}
-		sm.disabledSkills = []string{}
-		return
-	}
-
-	data, err := os.ReadFile(skillsJsonPath)
-	if err != nil {
-		sm.disabledSkills = []string{}
-		return
-	}
-
-	var cfg skillsConfig
-	if err := json.Unmarshal(data, &cfg); err != nil {
-		sm.disabledSkills = []string{}
-		return
-	}
-
-	sm.disabledSkills = cfg.DisabledSkills
-	if sm.disabledSkills == nil {
-		sm.disabledSkills = []string{}
-	}
-
-	// 设置技能的 isEnabled 状态
-	for _, disabledName := range sm.disabledSkills {
-		for i := range sm.skills {
-			if sm.skills[i].Name == disabledName {
-				sm.skills[i].IsEnabled = false
-				if sm.logger != nil {
-					sm.logger.Info(fmt.Sprintf("技能 %s 已被禁用", disabledName))
-				}
-				break
-			}
-		}
-	}
 }
 
 // GetSkill 获取技能
 func (sm *SkillManager) GetSkill(skillName string) (*messages.Skill, error) {
+	sm.mu.Lock()
+	defer sm.mu.Unlock()
 	for i := range sm.skills {
 		if sm.skills[i].Name == skillName {
 			return &sm.skills[i], nil
@@ -143,6 +97,8 @@ func (sm *SkillManager) GetSkill(skillName string) (*messages.Skill, error) {
 
 // GetEnabledSkills 获取所有启用的技能
 func (sm *SkillManager) GetEnabledSkills() []messages.Skill {
+	sm.mu.Lock()
+	defer sm.mu.Unlock()
 	var result []messages.Skill
 	for _, skill := range sm.skills {
 		if skill.IsEnabled {
@@ -157,44 +113,52 @@ func (sm *SkillManager) CreateSkill(skill messages.Skill) (*messages.Skill, erro
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
 
-	// 检查是否已存在同名技能
 	for _, s := range sm.skills {
 		if s.Name == skill.Name {
 			return nil, fmt.Errorf("技能已存在: %s", skill.Name)
 		}
 	}
 
-	// 创建技能目录
-	skillDir := filepath.Join(sm.config.GetRootDir(), "skills", skill.Name)
-	if err := os.MkdirAll(skillDir, 0755); err != nil {
-		return nil, err
-	}
+	ctx := context.Background()
+	b := database.NewBuilder(sm.db.GetDialect())
+	now := time.Now().UnixMilli()
 
-	// 保存 SKILL.md
-	skillContent := GenerateSkillContent(skill)
-	skillMdPath := filepath.Join(skillDir, "SKILL.md")
-	if err := os.WriteFile(skillMdPath, []byte(skillContent), 0644); err != nil {
-		return nil, err
-	}
+	row := messageToSkillRow(skill)
+	row.CreatedAt = now
+	row.UpdatedAt = now
 
-	// 重新加载技能
-	loadedSkill, err := LoadSkill(skillDir)
+	query, args, err := b.Insert("skills").
+		Columns("name", "description", "prompt", "root_dir", "skill_file_name", "is_global", "is_enabled", "created_at", "updated_at").
+		Values(row.Name, row.Description, row.Prompt, row.RootDir, row.SkillFileName, row.IsGlobal, row.IsEnabled, row.CreatedAt, row.UpdatedAt).
+		ToSql()
 	if err != nil {
 		return nil, err
 	}
-
-	sm.skills = append(sm.skills, loadedSkill)
-	if sm.logger != nil {
-		sm.logger.Info(fmt.Sprintf("技能已创建: %s", loadedSkill.Name))
+	if _, err := sm.db.ExecContext(ctx, query, args...); err != nil {
+		return nil, err
 	}
 
-	return &loadedSkill, nil
+	sm.skills = append(sm.skills, skill)
+	if sm.logger != nil {
+		sm.logger.Info(fmt.Sprintf("[SkillManager] 技能已创建: %s", skill.Name))
+	}
+	return &skill, nil
 }
 
 // DeleteSkill 删除技能
 func (sm *SkillManager) DeleteSkill(skillName string) error {
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
+
+	ctx := context.Background()
+	b := database.NewBuilder(sm.db.GetDialect())
+	query, args, err := b.Delete("skills").Where(sq.Eq{"name": skillName}).ToSql()
+	if err != nil {
+		return err
+	}
+	if _, err := sm.db.ExecContext(ctx, query, args...); err != nil {
+		return err
+	}
 
 	for i, s := range sm.skills {
 		if s.Name == skillName {
@@ -203,12 +167,9 @@ func (sm *SkillManager) DeleteSkill(skillName string) error {
 		}
 	}
 
-	skillDir := filepath.Join(sm.config.GetRootDir(), "skills", skillName)
-	os.RemoveAll(skillDir)
 	if sm.logger != nil {
-		sm.logger.Info(fmt.Sprintf("技能已删除: %s", skillName))
+		sm.logger.Info(fmt.Sprintf("[SkillManager] 技能已删除: %s", skillName))
 	}
-
 	return nil
 }
 
@@ -217,27 +178,46 @@ func (sm *SkillManager) UpdateSkill(skill messages.Skill) (*messages.Skill, erro
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
 
-	found := false
+	ctx := context.Background()
+	b := database.NewBuilder(sm.db.GetDialect())
+	row := messageToSkillRow(skill)
+	row.UpdatedAt = time.Now().UnixMilli()
+
+	query, args, err := b.Update("skills").
+		Set("description", row.Description).
+		Set("prompt", row.Prompt).
+		Set("root_dir", row.RootDir).
+		Set("skill_file_name", row.SkillFileName).
+		Set("is_global", row.IsGlobal).
+		Set("is_enabled", row.IsEnabled).
+		Set("updated_at", row.UpdatedAt).
+		Where(sq.Eq{"name": skill.Name}).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+	result, err := sm.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	affected, _ := result.RowsAffected()
+	if affected == 0 {
+		return nil, fmt.Errorf("技能不存在: %s", skill.Name)
+	}
+
 	for i := range sm.skills {
 		if sm.skills[i].Name == skill.Name {
 			sm.skills[i].Describe = skill.Describe
 			sm.skills[i].Prompt = skill.Prompt
 			sm.skills[i].IsEnabled = skill.IsEnabled
-			found = true
+			sm.skills[i].Global = skill.Global
 			break
 		}
 	}
-	if !found {
-		return nil, fmt.Errorf("技能不存在: %s", skill.Name)
+
+	if sm.logger != nil {
+		sm.logger.Info(fmt.Sprintf("[SkillManager] 技能已更新: %s", skill.Name))
 	}
-
-	// 更新文件
-	skillDir := filepath.Join(sm.config.GetRootDir(), "skills", skill.Name)
-	skillContent := GenerateSkillContent(skill)
-	skillMdPath := filepath.Join(skillDir, skill.SkillFileName)
-	os.WriteFile(skillMdPath, []byte(skillContent), 0644)
-
-	sm.logger.Info(fmt.Sprintf("技能已更新: %s", skill.Name))
 	return &skill, nil
 }
 
@@ -251,10 +231,23 @@ func (sm *SkillManager) EnableSkill(skillName string) error {
 	return sm.modifyState(skillName, true)
 }
 
-// modifyState 修改技能状态
 func (sm *SkillManager) modifyState(skillName string, isEnabled bool) error {
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
+
+	ctx := context.Background()
+	b := database.NewBuilder(sm.db.GetDialect())
+	query, args, err := b.Update("skills").
+		Set("is_enabled", isEnabled).
+		Set("updated_at", time.Now().UnixMilli()).
+		Where(sq.Eq{"name": skillName}).
+		ToSql()
+	if err != nil {
+		return err
+	}
+	if _, err := sm.db.ExecContext(ctx, query, args...); err != nil {
+		return err
+	}
 
 	found := false
 	for i := range sm.skills {
@@ -268,59 +261,20 @@ func (sm *SkillManager) modifyState(skillName string, isEnabled bool) error {
 		return fmt.Errorf("技能不存在: %s", skillName)
 	}
 
-	// 更新禁用列表
-	if isEnabled {
-		for i, name := range sm.disabledSkills {
-			if name == skillName {
-				sm.disabledSkills = append(sm.disabledSkills[:i], sm.disabledSkills[i+1:]...)
-				break
-			}
-		}
-	} else {
-		has := false
-		for _, name := range sm.disabledSkills {
-			if name == skillName {
-				has = true
-				break
-			}
-		}
-		if !has {
-			sm.disabledSkills = append(sm.disabledSkills, skillName)
-		}
-	}
-
-	// 更新配置文件
-	sm.saveDisabledSkills()
-
 	if sm.logger != nil {
-		sm.logger.Info(fmt.Sprintf("技能 %s 已被%s", skillName, map[bool]string{true: "启用", false: "禁用"}[isEnabled]))
+		sm.logger.Info(fmt.Sprintf("[SkillManager] 技能 %s 已被%s", skillName, map[bool]string{true: "启用", false: "禁用"}[isEnabled]))
 	}
-
 	return nil
-}
-
-// saveDisabledSkills 保存禁用的技能列表到配置文件
-func (sm *SkillManager) saveDisabledSkills() {
-	skillsDir := filepath.Join(sm.config.GetRootDir(), "skills")
-	skillsJsonPath := filepath.Join(skillsDir, "skills.json")
-
-	cfg := skillsConfig{DisabledSkills: sm.disabledSkills}
-	data, _ := json.MarshalIndent(cfg, "", "  ")
-	os.WriteFile(skillsJsonPath, data, 0644)
 }
 
 // GetSkillsForAgent 获取智能体的技能
 func (sm *SkillManager) GetSkillsForAgent(agent messages.Agent) []messages.Skill {
-	// 如果允许调用所有技能，返回所有启用的技能
 	if agent.AllowAllSkills {
 		return sm.GetEnabledSkills()
 	}
-
-	// 如果没有配置技能列表，返回空数组
 	if len(agent.Skills) == 0 {
 		return []messages.Skill{}
 	}
-
 	var result []messages.Skill
 	for _, skillName := range agent.Skills {
 		skill, err := sm.GetSkill(skillName)
@@ -329,43 +283,94 @@ func (sm *SkillManager) GetSkillsForAgent(agent messages.Agent) []messages.Skill
 		}
 		result = append(result, *skill)
 	}
-
 	return result
 }
 
-// AddByDir 从目录添加技能
+// AddByDir 从目录添加技能（读取文件后存入数据库）
 func (sm *SkillManager) AddByDir(dir string) error {
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
 
 	skillName := filepath.Base(dir)
-
-	// 检查是否存在同名技能
 	for _, s := range sm.skills {
 		if s.Name == skillName {
 			return fmt.Errorf("技能 %s 已存在", skillName)
 		}
 	}
 
-	// 目标目录
-	skillsDir := filepath.Join(sm.config.GetRootDir(), "skills")
-	targetDir := filepath.Join(skillsDir, skillName)
-
-	// 复制目录
-	if err := copyDirectory(dir, targetDir); err != nil {
-		return err
-	}
-
-	// 加载技能到内存
-	skill, err := LoadSkill(targetDir)
+	skill, err := LoadSkill(dir)
 	if err != nil {
 		return err
 	}
-	sm.skills = append(sm.skills, skill)
 
-	if sm.logger != nil {
-		sm.logger.Info(fmt.Sprintf("技能已从目录添加: %s", skillName))
+	ctx := context.Background()
+	b := database.NewBuilder(sm.db.GetDialect())
+	now := time.Now().UnixMilli()
+	row := messageToSkillRow(skill)
+	row.CreatedAt = now
+	row.UpdatedAt = now
+
+	query, args, err := b.Insert("skills").
+		Columns("name", "description", "prompt", "root_dir", "skill_file_name", "is_global", "is_enabled", "created_at", "updated_at").
+		Values(row.Name, row.Description, row.Prompt, row.RootDir, row.SkillFileName, row.IsGlobal, row.IsEnabled, row.CreatedAt, row.UpdatedAt).
+		ToSql()
+	if err != nil {
+		return err
+	}
+	if _, err := sm.db.ExecContext(ctx, query, args...); err != nil {
+		return err
 	}
 
+	sm.skills = append(sm.skills, skill)
+	if sm.logger != nil {
+		sm.logger.Info(fmt.Sprintf("[SkillManager] 技能已从目录添加: %s", skillName))
+	}
 	return nil
 }
+
+// ---------------------------------------------------------------------------
+// 数据转换
+// ---------------------------------------------------------------------------
+
+func skillRowToMessage(row *skillRow) messages.Skill {
+	skill := messages.Skill{
+		IsEnabled: row.IsEnabled,
+		Global:    row.IsGlobal,
+		Name:      row.Name,
+	}
+	if row.Description != nil {
+		skill.Describe = *row.Description
+	}
+	if row.Prompt != nil {
+		skill.Prompt = *row.Prompt
+	}
+	if row.RootDir != nil {
+		skill.RootDir = *row.RootDir
+	}
+	if row.SkillFileName != nil {
+		skill.SkillFileName = *row.SkillFileName
+	}
+	return skill
+}
+
+func messageToSkillRow(skill messages.Skill) *skillRow {
+	row := &skillRow{
+		Name:      skill.Name,
+		IsGlobal:  skill.Global,
+		IsEnabled: skill.IsEnabled,
+	}
+	if skill.Describe != "" {
+		row.Description = &skill.Describe
+	}
+	if skill.Prompt != "" {
+		row.Prompt = &skill.Prompt
+	}
+	if skill.RootDir != "" {
+		row.RootDir = &skill.RootDir
+	}
+	if skill.SkillFileName != "" {
+		row.SkillFileName = &skill.SkillFileName
+	}
+	return row
+}
+

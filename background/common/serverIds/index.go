@@ -55,9 +55,9 @@ func GetPowerClawConfig() interfaces.IPowerClawConfig {
 	return v
 }
 
-func GetDataBase() interfaces.IDataBase {
+func GetDataBase() interfaces.IDatabase {
 	ctx := context.Background()
-	v, _ := ore.Get[interfaces.IDataBase](ctx)
+	v, _ := ore.Get[interfaces.IDatabase](ctx)
 	return v
 }
 

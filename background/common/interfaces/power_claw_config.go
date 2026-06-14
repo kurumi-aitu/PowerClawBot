@@ -78,4 +78,7 @@ type IPowerClawConfig interface {
 
 	// AppendModelTokenUsage adds token usage stats for a model.
 	AppendModelTokenUsage(modelId string, tokenUsage config.TokensUsage)
+
+	// GetDatabaseConfig 获取数据库配置
+	GetDatabaseConfig() config.DatabaseConfig
 }

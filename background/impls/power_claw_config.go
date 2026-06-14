@@ -26,6 +26,7 @@ type PowerClawConfig struct {
 	FileAccessConfig             config.FileAccessConfig      `json:"fileAccessConfig"`
 	EmbeddingConfig              config.EmbedConfig           `json:"embeddingConfig"`
 	RegistrationWhitelist        config.RegistrationWhitelist `json:"registrationWhitelist"`
+	DatabaseConfig               config.DatabaseConfig        `json:"databaseConfig"`
 }
 
 // NewPowerClawConfig 创建一个新的 PowerClawConfig 实例。
@@ -42,6 +43,7 @@ func NewPowerClawConfig(configPath string) *PowerClawConfig {
 		ToolCallConfig:               config.DefaultToolCallConfig(),
 		ChatSettings:                 config.DefaultChatSettings(),
 		RegistrationWhitelist:        config.DefaultRegistrationWhitelist(),
+		DatabaseConfig:               config.DefaultDatabaseConfig(),
 	}
 
 	c.LoadConfig(configPath)
@@ -239,6 +241,11 @@ func (c *PowerClawConfig) SaveCustomModels() {
 		return
 	}
 	_ = os.WriteFile(customModelsPath, data, 0644)
+}
+
+// GetDatabaseConfig 获取数据库配置
+func (c *PowerClawConfig) GetDatabaseConfig() config.DatabaseConfig {
+	return c.DatabaseConfig
 }
 
 // AppendModelTokenUsage 追加模型的 Token 用量统计。
