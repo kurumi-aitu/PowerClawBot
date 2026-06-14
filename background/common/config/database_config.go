@@ -32,7 +32,7 @@ type DatabaseConfig struct {
 func DefaultDatabaseConfig() DatabaseConfig {
 	return DatabaseConfig{
 		Type:         DatabaseTypeSQLite,
-		URL:          "./data/power-claw.db",
+		URL:          "",
 		MaxOpenConns: 25,
 		MaxIdleConns: 5,
 		AutoMigrate:  true,

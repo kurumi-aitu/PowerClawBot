@@ -71,6 +71,10 @@ func NewPowerClawConfig(configPath string) *PowerClawConfig {
 		c.EmbeddingConfig = config.DefaultEmbedConfig
 	}
 
+	if c.DatabaseConfig.URL == "" && c.DatabaseConfig.Type == config.DatabaseTypeSQLite {
+		c.DatabaseConfig.URL = filepath.Join(c.RootDir, "data/power-claw.db")
+	}
+
 	// 如果配置未从文件加载，则保存一份默认配置
 	if !c.IsLoaded {
 		c.IsLoaded = true
