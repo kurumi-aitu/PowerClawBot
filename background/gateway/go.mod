@@ -9,12 +9,14 @@ require (
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.3
+	github.com/tetratelabs/wazero v1.9.0
 	golang.org/x/crypto v0.51.0
 	power-claw-bot/ai v0.0.0-00010101000000-000000000000
 	power-claw-bot/common v0.0.0
 	power-claw-bot/embed v0.0.0-00010101000000-000000000000
 	power-claw-bot/env v0.0.0
 	power-claw-bot/execute v0.0.0
+	power-claw-bot/hookers v0.0.0
 	power-claw-bot/impls v0.0.0
 	power-claw-bot/jsonrpc_transport v0.0.0
 	power-claw-bot/logger v0.0.0
@@ -40,11 +42,11 @@ require (
 	github.com/json-iterator/go v1.1.12 // indirect
 	github.com/klauspost/cpuid/v2 v2.3.0 // indirect
 	github.com/leodido/go-urn v1.4.0 // indirect
-	github.com/mattn/go-isatty v0.0.20 // indirect
+	github.com/mattn/go-isatty v0.0.22 // indirect
 	github.com/modelcontextprotocol/go-sdk v1.6.1 // indirect
 	github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd // indirect
 	github.com/modern-go/reflect2 v1.0.2 // indirect
-	github.com/pelletier/go-toml/v2 v2.2.4 // indirect
+	github.com/pelletier/go-toml/v2 v2.3.1 // indirect
 	github.com/quic-go/qpack v0.6.0 // indirect
 	github.com/quic-go/quic-go v0.59.0 // indirect
 	github.com/robfig/cron/v3 v3.0.1 // indirect
@@ -57,10 +59,11 @@ require (
 	go.mongodb.org/mongo-driver/v2 v2.5.0 // indirect
 	golang.org/x/arch v0.23.0 // indirect
 	golang.org/x/net v0.55.0 // indirect
-	golang.org/x/oauth2 v0.35.0 // indirect
+	golang.org/x/oauth2 v0.36.0 // indirect
 	golang.org/x/sys v0.45.0 // indirect
 	golang.org/x/text v0.37.0 // indirect
-	google.golang.org/protobuf v1.36.10 // indirect
+	google.golang.org/protobuf v1.36.11 // indirect
+	gopkg.in/yaml.v3 v3.0.1 // indirect
 	power-claw-bot/mcps v0.0.0 // indirect
 	power-claw-bot/node-manager v0.0.0 // indirect
 	power-claw-bot/python-manager v0.0.0 // indirect
@@ -72,6 +75,7 @@ replace (
 	power-claw-bot/embed => ../embed
 	power-claw-bot/env => ../env
 	power-claw-bot/execute => ../execute
+	power-claw-bot/hookers => ../hookers
 	power-claw-bot/impls => ../impls
 	power-claw-bot/jsonrpc_transport => ../jsonrpc_transport
 	power-claw-bot/logger => ../logger

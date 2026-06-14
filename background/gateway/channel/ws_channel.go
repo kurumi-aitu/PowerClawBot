@@ -166,7 +166,7 @@ func (ch *WebSocketChannel) OnEvent(event messages.ChannelMessageEvent) error {
 }
 
 // handleAuth 处理认证请求
-func (ch *WebSocketChannel) handleAuth(accessToken string) (interface{}, error) {
+func (ch *WebSocketChannel) handleAuth(accessToken string, sessionId string) (interface{}, error) {
 	if accessToken == "" {
 		return map[string]interface{}{
 			"success": false,
@@ -206,12 +206,19 @@ func (ch *WebSocketChannel) handleAuth(accessToken string) (interface{}, error) 
 	}
 	ch.user = user
 
+	// 如果传入了 sessionId，则使用指定的会话
+	if sessionId != "" {
+		ch.sessionId = sessionId
+		ch.logger.Info("[WebSocketChannel] 使用指定的会话: %s", sessionId)
+	}
+
 	// 获取或创建工作流会话
 	if err := ch.getOrCreateWorkflowSession(); err != nil {
+		ch.logger.Error("[WebSocketChannel] 获取会话失败: %v", err)
 		return map[string]interface{}{
 			"success": false,
 			"code":    "SESSION_ERROR",
-			"message": "创建会话失败: " + err.Error(),
+			"message": err.Error(),
 		}, nil
 	}
 
@@ -500,6 +507,20 @@ func (ch *WebSocketChannel) handleSwitchToHistory(targetSessionId string) (inter
 
 // getOrCreateWorkflowSession 获取或创建工作流会话
 func (ch *WebSocketChannel) getOrCreateWorkflowSession() error {
+	// 如果已指定 sessionId，验证该会话是否存在
+	if ch.sessionId != "" && ch.contextManager != nil {
+		// 尝试获取指定的会话上下文
+		ctx, err := ch.contextManager.GetContext(ch.sessionId)
+		if err != nil || ctx == nil {
+			// 会话不存在，返回错误
+			return fmt.Errorf("指定的会话不存在: %s", ch.sessionId)
+		}
+		// 会话存在，直接使用
+		ch.logger.Info("[WebSocketChannel] 使用指定的会话: %s", ch.sessionId)
+		return nil
+	}
+
+	// 未指定 sessionId，获取用户最新会话或创建新会话
 	if ch.sessionId == "" && ch.contextManager != nil {
 		sessionId, err := ch.contextManager.GetUserLatestSession(ch.user.Username)
 		if err != nil {

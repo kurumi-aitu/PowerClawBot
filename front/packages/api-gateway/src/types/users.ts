@@ -67,12 +67,15 @@ export interface RefreshTokenResponse {
 
 /**
  * 租户登录请求
+ * token 通过请求头 Authorization 传递
  */
 export interface TenantLoginRequest {
-    tenantName: string;
-    tenantSecret: string;
-    /** 租户ID（创建新租户时必填） */
+    /** 租户ID */
     tenantId: string;
+    /** 绑定的智能体名称（可选，与 agentType 同时提供时验证并更新） */
+    agent?: string;
+    /** 绑定类型：agent 或 group（可选，与 agent 同时提供时验证并更新） */
+    agentType?: 'agent' | 'group';
 }
 
 /**

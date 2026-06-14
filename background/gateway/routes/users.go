@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"net"
 	"net/http"
 	"power-claw-bot/common/interfaces"
 	serverids "power-claw-bot/common/serverIds"
@@ -29,6 +30,22 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 					"error":   "参数无效: " + err.Error(),
 				})
 				return
+			}
+
+			// 检查注册白名单
+			powerClawConfig := serverids.GetPowerClawConfig()
+			if powerClawConfig != nil {
+				whitelist := powerClawConfig.GetRegistrationWhitelist()
+				if whitelist.Enabled {
+					clientIP := c.ClientIP()
+					if !isIPInWhitelist(clientIP, whitelist.Entries) {
+						c.JSON(http.StatusForbidden, gin.H{
+							"success": false,
+							"error":   "注册被拒绝: 当前 IP 不在白名单中",
+						})
+						return
+					}
+				}
 			}
 
 			// 验证用户名格式
@@ -169,8 +186,8 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				logger.Info("[UserRoute] 用户 " + req.Username + " 登录成功")
 			}
 
-			logger.Info("[UserRoute] AccessToken " + tokens.AccessToken)
-			logger.Info("[UserRoute] RefreshToken " + tokens.RefreshToken)
+			// logger.Info("[UserRoute] AccessToken " + tokens.AccessToken)
+			// logger.Info("[UserRoute] RefreshToken " + tokens.RefreshToken)
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
 				"message": "用户登录成功",
@@ -191,9 +208,9 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		// 租户登录
 		userRouter.POST("/tenant-login", func(c *gin.Context) {
 			var req struct {
-				TenantName   string `json:"tenantName" binding:"required,min=3,max=30"`
-				TenantSecret string `json:"tenantSecret"`
-				TenantId     string `json:"tenantId"`
+				TenantId  string `json:"tenantId" binding:"required"`
+				Agent     string `json:"agent"`
+				AgentType string `json:"agentType"`
 			}
 
 			if err := c.ShouldBindJSON(&req); err != nil {
@@ -204,32 +221,111 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return
 			}
 
-			// 验证租户名格式（支持中文、字母、数字、下划线）
-			if !isValidTenantName(req.TenantName) {
+			// 验证 agentType
+			if req.AgentType != "" && req.AgentType != "agent" && req.AgentType != "group" {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "租户名只能包含中文、字母、数字和下划线",
+					"error":   "agentType 必须是 agent 或 group",
+				})
+				return
+			}
+
+			// 当 agent 和 agentType 都不为空时，验证智能体/组是否存在
+			if req.Agent != "" && req.AgentType != "" {
+				agentManager := serverids.GetAgentManager()
+				if agentManager == nil {
+					c.JSON(http.StatusInternalServerError, gin.H{
+						"success": false,
+						"error":   "智能体管理器未初始化",
+					})
+					return
+				}
+
+				switch req.AgentType {
+				case "agent":
+					agent := agentManager.GetAgent(req.Agent)
+					if agent == nil {
+						c.JSON(http.StatusBadRequest, gin.H{
+							"success": false,
+							"error":   "指定的智能体不存在: " + req.Agent,
+						})
+						return
+					}
+				case "group":
+					group := agentManager.GetGroup(req.Agent)
+					if group == nil {
+						c.JSON(http.StatusBadRequest, gin.H{
+							"success": false,
+							"error":   "指定的智能体组不存在: " + req.Agent,
+						})
+						return
+					}
+				}
+			}
+
+			// 从请求头获取 token
+			token := middleware.GetTokenFromRequest(c)
+			if token == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "请求头中缺少 token",
+				})
+				return
+			}
+
+			// 获取租户钩子管理器
+			tenantHookManager := serverids.GetTenantHookManager()
+			if tenantHookManager == nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "租户钩子管理器未初始化",
+				})
+				return
+			}
+
+			// 调用钩子进行认证
+			authenticatedUser, err := tenantHookManager.Authenticate(token, interfaces.IUser{
+				TenantId: req.TenantId,
+			})
+			if err != nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "认证失败: " + err.Error(),
+				})
+				return
+			}
+
+			// 使用认证返回的用户名
+			tenantName := authenticatedUser.Username
+			if tenantName == "" {
+				// 如果钩子没有返回用户名，使用 ID 作为用户名
+				tenantName = "tenant_" + authenticatedUser.Id
+			}
+
+			// 验证租户名格式
+			if !isValidTenantName(tenantName) {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "租户名格式无效: " + tenantName,
 				})
 				return
 			}
 
 			userManager := serverids.GetUserManager()
-			var tenant *interfaces.IUser
-
 			// 尝试获取已存在的租户
-			existingUser, _ := userManager.GetUser(req.TenantName)
-			if existingUser != nil {
+			user, _ := userManager.GetUser(tenantName)
+			if user != nil {
 				// 验证租户角色
-				if existingUser.Role != "tenant" {
+				if user.Role != "tenant" {
 					c.JSON(http.StatusForbidden, gin.H{
 						"success": false,
-						"error":   "用户不是租户",
+						"error":   "用户不是租户, 改名称已经被本地注册!",
 					})
 					return
 				}
 
 				// 检查租户是否被禁用
-				if !existingUser.IsEnabled {
+				if !user.IsEnabled {
 					c.JSON(http.StatusForbidden, gin.H{
 						"success": false,
 						"error":   "租户账号已被禁用",
@@ -237,54 +333,55 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 					return
 				}
 
-				// 验证密码（如果提供了密码）
-				if req.TenantSecret != "" {
-					valid, _ := userManager.VerifyPassword(req.TenantName, req.TenantSecret)
-					if !valid {
-						c.JSON(http.StatusUnauthorized, gin.H{
-							"success": false,
-							"error":   "租户凭据无效",
-						})
-						return
-					}
+				// 更新 TenantId
+				user.TenantId = req.TenantId
+
+				// 当 agent 和 agentType 都不为空时，更新用户绑定的智能体
+				if req.Agent != "" && req.AgentType != "" {
+					user.Agent = req.Agent
+					user.AgentType = req.AgentType
 				}
 
-				tenant = existingUser
-			} else {
-				// 创建新租户时必须提供租户ID
-				if req.TenantId == "" {
-					c.JSON(http.StatusBadRequest, gin.H{
+				_, err := userManager.UpdateUser(*user)
+				if err != nil {
+					c.JSON(http.StatusInternalServerError, gin.H{
 						"success": false,
-						"error":   "创建租户时必须提供租户ID",
+						"error":   "更新租户信息失败",
 					})
 					return
 				}
 
-				// 自动创建租户
 				if logger != nil {
-					logger.Info("[UserRoute] 创建新租户: " + req.TenantName)
-				}
-
-				// 处理密码（允许为空）
-				var passwordHash string
-				if req.TenantSecret != "" {
-					var err error
-					passwordHash, err = utils.HashPassword(req.TenantSecret)
-					if err != nil {
-						c.JSON(http.StatusInternalServerError, gin.H{
-							"success": false,
-							"error":   "密码哈希失败",
-						})
-						return
+					logger.Info("[UserRoute] 更新租户 TenantId: " + tenantName + " -> " + req.TenantId)
+					if req.Agent != "" && req.AgentType != "" {
+						logger.Info("[UserRoute] 更新租户 Agent 绑定: " + tenantName + " -> " + req.Agent + " (" + req.AgentType + ")")
 					}
 				}
+			} else {
+				// 创建新租户，使用默认密码
+				if logger != nil {
+					logger.Info("[UserRoute] 创建新租户: " + tenantName)
+				}
 
-				newTenant, err := userManager.CreateUser(interfaces.IUser{
-					Username:     req.TenantName,
+				// 使用默认密码 qwer123456__
+				defaultPassword := "qwer123456__"
+				passwordHash, err := utils.HashPassword(defaultPassword)
+				if err != nil {
+					c.JSON(http.StatusInternalServerError, gin.H{
+						"success": false,
+						"error":   "密码哈希失败",
+					})
+					return
+				}
+
+				user, err = userManager.CreateUser(interfaces.IUser{
+					Username:     tenantName,
 					PasswordHash: passwordHash,
 					Role:         "tenant",
 					IsEnabled:    true,
 					TenantId:     req.TenantId,
+					Agent:        req.Agent,
+					AgentType:    req.AgentType,
 				})
 
 				if err != nil {
@@ -294,39 +391,23 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 					})
 					return
 				}
-
-				tenant = newTenant
-			}
-
-			// 生成 token
-			tokens, err := utils.GenerateTokenPair(tenant.Id, tenant.Username, tenant.Role)
-			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "生成令牌失败",
-				})
-				return
 			}
 
 			if logger != nil {
-				logger.Info("[UserRoute] 租户 " + req.TenantName + " 登录成功")
+				logger.Info("[UserRoute] 租户 " + tenantName + " 登录成功")
 			}
 
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
-				"message": "租户登录成功",
 				"data": gin.H{
-					"user": gin.H{
-						"id":        tenant.Id,
-						"username":  tenant.Username,
-						"role":      tenant.Role,
-						"agent":     tenant.Agent,
-						"agentType": getAgentTypeWithDefault(tenant.AgentType),
-						"tenantId":  tenant.TenantId,
-					},
-					"accessToken":  tokens.AccessToken,
-					"refreshToken": tokens.RefreshToken,
+					"id":        user.Id,
+					"username":  user.Username,
+					"role":      user.Role,
+					"agent":     user.Agent,
+					"agentType": getAgentTypeWithDefault(user.AgentType),
+					"tenantId":  req.TenantId,
 				},
+				"message": "租户登录成功",
 			})
 		})
 
@@ -691,7 +772,7 @@ func isValidUsername(username string) bool {
 
 // isValidTenantName 验证租户名格式（支持中文、字母、数字、下划线）
 func isValidTenantName(name string) bool {
-	if len(name) < 3 || len(name) > 30 {
+	if len(name) < 1 || len(name) > 30 {
 		return false
 	}
 	for _, c := range name {
@@ -701,4 +782,31 @@ func isValidTenantName(name string) bool {
 		}
 	}
 	return true
+}
+
+// isIPInWhitelist 检查 IP 是否在白名单中（支持 IP 地址和域名）
+func isIPInWhitelist(clientIP string, whitelist []string) bool {
+	// 清理 IP 地址（去除端口）
+	host, _, err := net.SplitHostPort(clientIP)
+	if err != nil {
+		host = clientIP
+	}
+
+	for _, entry := range whitelist {
+		// 直接匹配 IP
+		if host == entry {
+			return true
+		}
+		// 解析域名对应的 IP 并匹配
+		ips, err := net.LookupIP(entry)
+		if err != nil {
+			continue
+		}
+		for _, ip := range ips {
+			if host == ip.String() {
+				return true
+			}
+		}
+	}
+	return false
 }

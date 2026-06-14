@@ -8,11 +8,11 @@ import (
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
+	"power-claw-bot/gateway/middleware"
 	"power-claw-bot/gateway/services"
 	"strings"
 
 	"github.com/gin-gonic/gin"
-
 )
 
 // RegisterAgentRoutes 注册智能体相关路由
@@ -20,7 +20,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 	agentRouter := router.Group("/agents")
 	{
 		// 获取所有智能体列表
-		agentRouter.GET("", func(c *gin.Context) {
+		agentRouter.GET("", middleware.AuthenticateToken(), func(c *gin.Context) {
 			agentManager := getAgentManager()
 			agents := agentManager.GetAgents()
 			c.JSON(http.StatusOK, gin.H{
@@ -30,7 +30,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 创建智能体
-		agentRouter.POST("/", func(c *gin.Context) {
+		agentRouter.POST("/", middleware.AuthenticateToken(), func(c *gin.Context) {
 			var agentData messages.Agent
 			if err := c.ShouldBindJSON(&agentData); err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -74,7 +74,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 获取单个智能体详情
-		agentRouter.GET("/:name", func(c *gin.Context) {
+		agentRouter.GET("/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			agentManager := getAgentManager()
 			agent := agentManager.GetAgent(name)
@@ -93,7 +93,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 更新智能体
-		agentRouter.PUT("/:name", func(c *gin.Context) {
+		agentRouter.PUT("/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			var agentData messages.Agent
 			if err := c.ShouldBindJSON(&agentData); err != nil {
@@ -144,7 +144,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 删除智能体
-		agentRouter.DELETE("/:name", func(c *gin.Context) {
+		agentRouter.DELETE("/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			agentManager := getAgentManager()
 			if err := agentManager.DeleteAgent(name); err != nil {
@@ -163,7 +163,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 禁用/启用智能体
-		agentRouter.POST("/:name/disable", func(c *gin.Context) {
+		agentRouter.POST("/:name/disable", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			var req struct {
 				Disabled bool `json:"disabled"`
@@ -203,7 +203,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 克隆智能体
-		agentRouter.POST("/:name/clone", func(c *gin.Context) {
+		agentRouter.POST("/:name/clone", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			var req struct {
 				NewName string `json:"newName" binding:"required"`
@@ -258,7 +258,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		// ============ 智能体组相关接口 ============
 
 		// 获取所有智能体组
-		agentRouter.GET("/groups/list", func(c *gin.Context) {
+		agentRouter.GET("/groups/list", middleware.AuthenticateToken(), func(c *gin.Context) {
 			agentManager := getAgentManager()
 			groups := agentManager.GetGroups()
 			c.JSON(http.StatusOK, gin.H{
@@ -268,7 +268,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 创建智能体组
-		agentRouter.POST("/groups/create", func(c *gin.Context) {
+		agentRouter.POST("/groups/create", middleware.AuthenticateToken(), func(c *gin.Context) {
 			var req struct {
 				Name       string `json:"name" binding:"required"`
 				Describe   string `json:"describe"`
@@ -307,7 +307,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 删除智能体组
-		agentRouter.DELETE("/groups/:name", func(c *gin.Context) {
+		agentRouter.DELETE("/groups/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			agentManager := getAgentManager()
 			if err := agentManager.DeleteGroup(name); err != nil {
@@ -326,7 +326,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 获取指定组的所有成员
-		agentRouter.GET("/groups/:name/members", func(c *gin.Context) {
+		agentRouter.GET("/groups/:name/members", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			agentManager := getAgentManager()
 			members, err := agentManager.GetGroupMembers(name)
@@ -345,7 +345,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 添加成员到组
-		agentRouter.POST("/groups/:name/members", func(c *gin.Context) {
+		agentRouter.POST("/groups/:name/members", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			var req struct {
 				AgentName string `json:"agentName" binding:"required"`
@@ -376,7 +376,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 从组中移除成员
-		agentRouter.DELETE("/groups/:name/members/:agentName", func(c *gin.Context) {
+		agentRouter.DELETE("/groups/:name/members/:agentName", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			agentName := c.Param("agentName")
 			agentManager := getAgentManager()
@@ -397,7 +397,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 导出智能体组
-		agentRouter.GET("/groups/:name/export", func(c *gin.Context) {
+		agentRouter.GET("/groups/:name/export", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 
 			exportService := services.NewGroupExportService()
@@ -446,7 +446,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 导入智能体组
-		agentRouter.POST("/groups/import", func(c *gin.Context) {
+		agentRouter.POST("/groups/import", middleware.AuthenticateToken(), func(c *gin.Context) {
 			file, err := c.FormFile("file")
 			if err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{

@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/firasdarwish/ore"
-
 )
 
 // WorkflowPromptContextManager 工作流上下文管理器，实现 IWorkflowPromptContextManager 接口
@@ -451,6 +450,59 @@ func (m *WorkflowPromptContextManager) GetUserHistorySessions(username string) (
 	return historySessions, nil
 }
 
+// DeleteSession 删除指定会话及其本地文件
+func (m *WorkflowPromptContextManager) DeleteSession(sessionId string) error {
+	m.logger.Info(fmt.Sprintf("[WorkflowPromptContextManager] 删除会话: %s", sessionId))
+
+	contextDir := filepath.Join(m.config.GetRootDir(), "workflow_contexts", sessionId)
+
+	// 检查会话目录是否存在
+	if _, err := os.Stat(contextDir); os.IsNotExist(err) {
+		return fmt.Errorf("会话不存在: %s", sessionId)
+	}
+
+	// 从上下文缓存中移除
+	m.contextCache.Delete(sessionId)
+
+	// 清理消息中间件中注册的会话（停止消费线程、清理通道和消息队列）
+	messageMiddleware := serverids.GetMessageOrientedMiddleware()
+	messageMiddleware.ClearSessionMessages(sessionId)
+	messageMiddleware.UnregisterMessageChannel(sessionId)
+
+	// 删除整个会话目录（包括 workspace 子目录）
+	if err := os.RemoveAll(contextDir); err != nil {
+		return fmt.Errorf("删除会话目录失败: %w", err)
+	}
+
+	m.logger.Info(fmt.Sprintf("[WorkflowPromptContextManager] 会话已删除: %s", sessionId))
+	return nil
+}
+
+// UpdateSessionTitle 更新会话标题
+func (m *WorkflowPromptContextManager) UpdateSessionTitle(sessionId string, title string) error {
+	m.logger.Info(fmt.Sprintf("[WorkflowPromptContextManager] 更新会话标题: %s, 新标题: %s", sessionId, title))
+
+	// 加载会话上下文
+	sessionCtx, err := m.loadContext(sessionId)
+	if err != nil {
+		return fmt.Errorf("加载会话失败: %w", err)
+	}
+	if sessionCtx == nil {
+		return fmt.Errorf("会话不存在: %s", sessionId)
+	}
+
+	// 更新标题
+	sessionCtx.SetTitle(title)
+
+	// 保存上下文
+	if err := m.SaveContext(sessionCtx); err != nil {
+		return fmt.Errorf("保存会话失败: %w", err)
+	}
+
+	m.logger.Info(fmt.Sprintf("[WorkflowPromptContextManager] 会话标题已更新: %s", sessionId))
+	return nil
+}
+
 // extractUsernameFromSessionId 从 sessionId 中提取用户名
 func extractUsernameFromSessionId(sessionId string) string {
 	re := regexp.MustCompile(`^(.+?)(\d+)$`)
@@ -464,20 +516,6 @@ func extractUsernameFromSessionId(sessionId string) string {
 // startsWith 检查字符串是否以指定前缀开头
 func startsWith(s, prefix string) bool {
 	return len(s) >= len(prefix) && s[:len(prefix)] == prefix
-}
-
-// NewUserSessionMessageContext 创建用户会话消息上下文
-func NewUserSessionMessageContext() *UserSessionMessageContext {
-	return &UserSessionMessageContext{
-		AgentContexts:               make([]interfaces.IAgentBuildMessageContext, 0),
-		AgentGroups:                 make([]string, 0),
-		IssureBoards:                make([]interfaces.IIssueBoard, 0),
-		IssureBoardMessageQueue:     make(map[string][]interfaces.IIssueBoardSessionMessage),
-		IssureBoardExecuteStack:     make(map[string][]interfaces.IssureBoardStack),
-		RunAgentOrGroupMessageQueue: make([]interfaces.AgentOrGroupSessionMessage, 0),
-		RunAgentOrGroupMessageStack: make([]messages.IWorkflowStack, 0),
-		UsedModels:                  make(map[string]config.TokensUsage),
-	}
 }
 
 // Register 将 prompt 相关服务注册到 ore 容器

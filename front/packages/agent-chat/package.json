@@ -1,6 +1,6 @@
 {
   "name": "@xyxandwxx/agent-chat",
-  "version": "1.0.11",
+  "version": "1.0.17",
   "description": "Agent Chat UI 组件库",
   "type": "module",
   "main": "dist/index.js",
@@ -15,6 +15,9 @@
       "default": "./dist/index.css"
     }
   },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "vue-tsc -b && vite build",
     "dev": "vite build --watch",
@@ -22,7 +25,7 @@
   },
   "dependencies": {
     "@lucide/vue": "^1.17.0",
-    "@xyxandwxx/api-gateway": "workspace:*",
+    "@xyxandwxx/api-gateway": "^1.0.9",
     "axios": "^1.16.1",
     "dompurify": "^3.4.8",
     "markdown-it": "^14.1.0"

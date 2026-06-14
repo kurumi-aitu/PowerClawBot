@@ -23,23 +23,25 @@ type PowerClawConfig struct {
 	ToolCallConfig               config.ToolCallConfig               `json:"toolCallConfig"`
 	ChatSettings                 config.ChatSettings                 `json:"chatSettings"`
 	CorsEnabled                  bool
-	FileAccessConfig             config.FileAccessConfig         `json:"fileAccessConfig"`
-	EmbeddingConfig              config.EmbedConfig              `json:"embeddingConfig"`
+	FileAccessConfig             config.FileAccessConfig      `json:"fileAccessConfig"`
+	EmbeddingConfig              config.EmbedConfig           `json:"embeddingConfig"`
+	RegistrationWhitelist        config.RegistrationWhitelist `json:"registrationWhitelist"`
 }
 
 // NewPowerClawConfig 创建一个新的 PowerClawConfig 实例。
 // configPath 为可选的配置文件路径，传空字符串则使用默认路径。
 func NewPowerClawConfig(configPath string) *PowerClawConfig {
 	c := &PowerClawConfig{
-		Port:        3000,
-		Host:        "0.0.0.0",
-		CorsEnabled: true,
-		Version:     "2026.04.11",
-		EmbeddingConfig: config.DefaultEmbedConfig,
-		KnowledgeRagConfig: config.KnowledgeRagConfig{},
+		Port:                         3000,
+		Host:                         "0.0.0.0",
+		CorsEnabled:                  true,
+		Version:                      "2026.04.11",
+		EmbeddingConfig:              config.DefaultEmbedConfig,
+		KnowledgeRagConfig:           config.KnowledgeRagConfig{},
 		ContextCompactStrategyConfig: config.DefaultContextCompactStrategyConfig(),
 		ToolCallConfig:               config.DefaultToolCallConfig(),
 		ChatSettings:                 config.DefaultChatSettings(),
+		RegistrationWhitelist:        config.DefaultRegistrationWhitelist(),
 	}
 
 	c.LoadConfig(configPath)
@@ -181,14 +183,20 @@ func (c *PowerClawConfig) GetContextCompactStrategyConfig() config.ContextCompac
 func (c *PowerClawConfig) SetContextCompactStrategyConfig(cfg config.ContextCompactStrategyConfig) {
 	c.ContextCompactStrategyConfig = cfg
 }
-func (c *PowerClawConfig) GetToolCallConfig() config.ToolCallConfig    { return c.ToolCallConfig }
-func (c *PowerClawConfig) SetToolCallConfig(cfg config.ToolCallConfig) { c.ToolCallConfig = cfg }
-func (c *PowerClawConfig) GetChatSettings() config.ChatSettings        { return c.ChatSettings }
-func (c *PowerClawConfig) SetChatSettings(cfg config.ChatSettings)     { c.ChatSettings = cfg }
-func (c *PowerClawConfig) GetCorsEnabled() bool                        { return c.CorsEnabled }
-func (c *PowerClawConfig) SetCorsEnabled(enabled bool)                 { c.CorsEnabled = enabled }
-func (c *PowerClawConfig) GetFileAccessConfig() config.FileAccessConfig { return c.FileAccessConfig }
+func (c *PowerClawConfig) GetToolCallConfig() config.ToolCallConfig        { return c.ToolCallConfig }
+func (c *PowerClawConfig) SetToolCallConfig(cfg config.ToolCallConfig)     { c.ToolCallConfig = cfg }
+func (c *PowerClawConfig) GetChatSettings() config.ChatSettings            { return c.ChatSettings }
+func (c *PowerClawConfig) SetChatSettings(cfg config.ChatSettings)         { c.ChatSettings = cfg }
+func (c *PowerClawConfig) GetCorsEnabled() bool                            { return c.CorsEnabled }
+func (c *PowerClawConfig) SetCorsEnabled(enabled bool)                     { c.CorsEnabled = enabled }
+func (c *PowerClawConfig) GetFileAccessConfig() config.FileAccessConfig    { return c.FileAccessConfig }
 func (c *PowerClawConfig) SetFileAccessConfig(cfg config.FileAccessConfig) { c.FileAccessConfig = cfg }
+func (c *PowerClawConfig) GetRegistrationWhitelist() config.RegistrationWhitelist {
+	return c.RegistrationWhitelist
+}
+func (c *PowerClawConfig) SetRegistrationWhitelist(cfg config.RegistrationWhitelist) {
+	c.RegistrationWhitelist = cfg
+}
 
 // ---------------------------------------------------------------------------
 // 配置文件操作

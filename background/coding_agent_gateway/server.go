@@ -1,11 +1,16 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
+	"power-claw-bot/coding_agent_gateway/config"
 	"power-claw-bot/coding_agent_gateway/gateway"
+	"power-claw-bot/coding_agent_gateway/serverids"
 	"power-claw-bot/common/interfaces"
-	serverids "power-claw-bot/common/serverIds"
+	"strings"
 	"time"
 
 	"github.com/gin-contrib/cors"
@@ -39,6 +44,9 @@ func NewGatewayServer() *GatewayServer {
 	// 设置中间件
 	server.setupMiddlewares(logger)
 
+	// 设置静态文件服务
+	server.setupStaticFiles(logger)
+
 	return server
 }
 
@@ -58,13 +66,96 @@ func (s *GatewayServer) setupMiddlewares(logger interfaces.ILogger) {
 	// CORS 跨域支持
 	if appConfig.CorsEnabled {
 		logger.Info("[CodingAgentGateway] CORS 跨域支持已启用")
+
+		// 解析允许的来源列表
+		allowAllOrigins := true
+		var allowOrigins []string
+		if appConfig.CorsOrigins != "" {
+			for _, origin := range strings.Split(appConfig.CorsOrigins, ",") {
+				origin = strings.TrimSpace(origin)
+				if origin != "" {
+					allowOrigins = append(allowOrigins, origin)
+				}
+			}
+			if len(allowOrigins) > 0 {
+				allowAllOrigins = false
+				logger.Info(fmt.Sprintf("[CodingAgentGateway] CORS 允许的来源: %v", allowOrigins))
+			}
+		}
+
 		s.engine.Use(cors.New(cors.Config{
-			AllowAllOrigins: true,
+			AllowAllOrigins: allowAllOrigins,
+			AllowOrigins:    allowOrigins,
 			AllowMethods:    []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 			AllowHeaders:    []string{"Origin", "Content-Type", "Authorization", "Accept", "X-Requested-With"},
 			ExposeHeaders:   []string{"Content-Length"},
 			MaxAge:          12 * time.Hour,
 		}))
+	}
+
+	// 允许 iframe 嵌入（用于预览功能）
+	s.engine.Use(func(c *gin.Context) {
+		c.Header("X-Frame-Options", "ALLOWALL")
+		c.Header("Content-Security-Policy", "frame-ancestors *")
+		c.Next()
+	})
+}
+
+// setupStaticFiles 设置静态文件服务
+func (s *GatewayServer) setupStaticFiles(logger interfaces.ILogger) {
+	// 获取预览服务
+	previewSvc := serverids.GetPreviewService()
+
+	// 获取当前可执行文件所在目录
+	exePath, err := os.Executable()
+	if err != nil {
+		if logger != nil {
+			logger.Error(fmt.Sprintf("[CodingAgentGateway] 获取可执行文件路径失败: %v", err))
+		}
+		return
+	}
+	rootDir := filepath.Dir(exePath)
+
+	// 挂载主前端到 /main/
+	mainDistPath := filepath.Join(rootDir, "dist")
+	if mountErr := previewSvc.MountMainFrontend(mainDistPath); mountErr != nil {
+		if logger != nil {
+			logger.Error(fmt.Sprintf("[CodingAgentGateway] 挂载主前端失败: %v", mountErr))
+		}
+	} else {
+		if logger != nil {
+			logger.Info(fmt.Sprintf("[CodingAgentGateway] 主前端服务已注册: /main/ -> %s", mainDistPath))
+		}
+	}
+
+	// 获取 staticweb 的统一 handler
+	handler := previewSvc.GetHandler()
+
+	// 处理 /main/*filepath（主前端）
+	s.engine.GET("/main/*filepath", func(c *gin.Context) {
+		handler.ServeHTTP(c.Writer, c.Request)
+	})
+
+	// 重定向 /main 到 /main/
+	s.engine.GET("/main", func(c *gin.Context) {
+		c.Redirect(http.StatusMovedPermanently, "/main/")
+	})
+
+	// 处理 /pages/:previewId/*filepath（预览页面）
+	s.engine.GET("/pages/:previewId/*filepath", func(c *gin.Context) {
+		previewId := c.Param("previewId")
+		previewHandler := previewSvc.GetPreviewHandler(previewId)
+		previewHandler.ServeHTTP(c.Writer, c.Request)
+	})
+
+	// 重定向 /pages/:previewId 到 /pages/:previewId/
+	s.engine.GET("/pages/:previewId", func(c *gin.Context) {
+		previewId := c.Param("previewId")
+		c.Redirect(http.StatusMovedPermanently, "/pages/"+previewId+"/")
+	})
+
+	if logger != nil {
+		logger.Info("[CodingAgentGateway] 静态文件服务已注册: /main/, /pages/:previewId/ (staticweb 统一处理)")
 	}
 }
 
@@ -73,7 +164,7 @@ func (s *GatewayServer) RegisterRoutes() {
 	logger := serverids.GetLogger()
 
 	apiRouter := s.engine.Group("/api")
-	gateway.RegisterCodingAgentRoutes(apiRouter, logger, gitService)
+	gateway.RegisterCodingAgentRoutes(apiRouter, logger)
 
 	// 健康检查端点
 	apiRouter.GET("/health", func(c *gin.Context) {
@@ -92,7 +183,8 @@ func (s *GatewayServer) GetEngine() *gin.Engine {
 
 // Start 启动服务器
 func (s *GatewayServer) Start() error {
-	addr := fmt.Sprintf("%s:%d", appConfig.Host, appConfig.Port)
+	cfg := config.Get()
+	addr := fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)
 	s.httpServer = &http.Server{
 		Addr:    addr,
 		Handler: s.engine,
@@ -104,9 +196,13 @@ func (s *GatewayServer) Start() error {
 	return s.httpServer.ListenAndServe()
 }
 
-// Stop 停止服务器
+// Stop 停止服务器（优雅关闭，等待正在处理的请求完成）
 func (s *GatewayServer) Stop() error {
 	logger := serverids.GetLogger()
 	logger.Info("[CodingAgentGateway] 正在停止服务器...")
-	return s.httpServer.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	return s.httpServer.Shutdown(ctx)
 }

@@ -149,6 +149,8 @@ export default {
         allow_all_tools_desc: 'When enabled, automatically grants access to all enabled tools',
         allow_all_skills: 'Allow All Skills',
         allow_all_skills_desc: 'When enabled, automatically grants access to all enabled skills',
+        isEnableLoadAgentDoc: 'Load Local Doc',
+        isEnableLoadAgentDoc_desc: 'When enabled, automatically loads agents.md from workspace directory into system prompt',
         skills_search_placeholder: 'Search by skill name or description...',
         configured_skills: 'Configured Skills',
         no_skills_configured: 'No skills configured yet, use search to add',

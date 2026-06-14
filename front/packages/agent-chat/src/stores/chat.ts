@@ -69,11 +69,11 @@ export const useChatStore = defineStore('chat', () => {
     // 是否正在连接中（防止重复调用 connect）
     let isConnecting = false;
 
+    // 指定的会话 ID（连接时可选传入）
+    let pendingSessionId: string | null = null;
+
     // Token 异常回调
     let onTokenExpiredCallback: ((code: AuthErrorCode, message: string) => void) | null = null;
-
-    // 问题看板回复消息回调
-    let onIssueBoardReplyCallback: ((data: IssueBoardRelpyMessageEventData) => void) | null = null;
 
     // 会话变更回调
     let onSessionChangedCallback: ((sessionId: string, type: SessionChangeType) => void) | null = null;
@@ -88,15 +88,6 @@ export const useChatStore = defineStore('chat', () => {
         onTokenExpiredCallback = callback;
         // 同步注册到 HTTP API 拦截器
         setApiTokenExpired(() => callback('TOKEN_EXPIRED', '登录已过期'));
-    };
-
-    /**
-     * 设置问题看板回复消息回调
-     * 当后端推送 onWeb/issueBoardReplyMessage 事件时触发
-     * @param callback 回调函数
-     */
-    const setOnIssueBoardReply = (callback: (data: IssueBoardRelpyMessageEventData) => void) => {
-        onIssueBoardReplyCallback = callback;
     };
 
     /**
@@ -234,7 +225,6 @@ export const useChatStore = defineStore('chat', () => {
         // 设置连接事件
         transport.onConnectedEvent = () => {
             console.log('[Chat] WebSocket connected');
-            isConnected.value = true;
             connectionError.value = null;
 
             // 重新认证
@@ -261,16 +251,6 @@ export const useChatStore = defineStore('chat', () => {
         // ------------------ 注册消息处理器 ------------------
         transport.registerHandleMethod('onWeb/userMessage', (userMessage: UserMessage) => {
             console.log('[Chat] UserMessage:', userMessage);
-            
-             // 先添加用户消息到列表
-            const userMessageHistory: HistoryMessage = {
-                id: userMessage.id,
-                role: MessageRole.User,
-                content: userMessage.content,
-                agent: userMessage.agent,
-                timestamp: userMessage.timestamp
-            };
-            addMessage(userMessageHistory);
         });
 
         // 处理智能体间消息
@@ -296,7 +276,7 @@ export const useChatStore = defineStore('chat', () => {
             const askUserMessage: HistoryMessage = {
                 id: `${sessionId.value}-${Date.now()}-ask-user`,
                 role: MessageRole.AskUser,
-                content: data.askMessage,
+                content: data.askMessage + '\n\n' + data.items?.join('\n\n') || '',
                 agent: data.agent,
                 timestamp: Date.now()
             };
@@ -540,9 +520,7 @@ export const useChatStore = defineStore('chat', () => {
 
         // 处理问题看板回复消息
         transport.registerHandleMethod('onWeb/issueBoardReplyMessage', (data: IssueBoardRelpyMessageEventData) => {
-            if (onIssueBoardReplyCallback) {
-                onIssueBoardReplyCallback(data);
-            }
+            // 暂时不处理
         });
 
         // 处理智能体思考消息（流式接收）
@@ -649,13 +627,17 @@ export const useChatStore = defineStore('chat', () => {
     /**
      * 连接到 WebSocket 服务器并进行认证
      * @param accessToken 可选的访问令牌，如果不提供则使用 userStore 中的 token
+     * @param sessionId 可选的会话 ID，如果提供则连接后直接使用该会话
      */
-    const connect = async (accessToken?: string) => {
+    const connect = async (accessToken?: string, sessionId?: string | null) => {
         // 避免重复连接
         if ((isConnected.value && isAuthenticated) || isConnecting) return;
 
+        // 存储指定的会话 ID
+        pendingSessionId = sessionId || null;
+
         isConnecting = true;
-        console.log('[Chat] Connecting...');
+        console.log('[Chat] Connecting...', pendingSessionId ? `with sessionId: ${pendingSessionId}` : '');
         connectionError.value = null;
         authErrorCode.value = null;
 
@@ -806,9 +788,16 @@ export const useChatStore = defineStore('chat', () => {
         if (!transport) return;
 
         try {
+            // 构建认证参数，将 pendingSessionId 传递给后端
+            // 如果 pendingSessionId 为 undefined、null 或 ""，都传入 "" 字符串
+            const sessionIdParam = pendingSessionId || '';
+
             // 调用 handleAuth 进行认证（后端会自动获取或创建会话）
             // console.log('[Chat] Authenticating with token:', accessToken);
-            const result = await transport.request<AuthResult>('messageChannel/handleAuth', [accessToken]);
+            const result = await transport.request<AuthResult>('messageChannel/handleAuth', [accessToken, sessionIdParam]);
+
+            // 清除 pendingSessionId（已传递给后端）
+            pendingSessionId = null;
             if (result.success && result.sessionId) {
                 isAuthenticated = true;
                 authErrorCode.value = null;
@@ -825,6 +814,7 @@ export const useChatStore = defineStore('chat', () => {
 
                 // 触发会话变更回调（首次加载）
                 onSessionChangedCallback?.(sessionId.value, 'init');
+                isConnected.value = true;
             } else {
                 // 认证失败，记录错误码
                 authErrorCode.value = result.code || 'AUTH_FAILED';
@@ -886,6 +876,21 @@ export const useChatStore = defineStore('chat', () => {
         if (!content.trim()) {
             return;
         }
+
+        // 检查是否正在加载中
+        if (isLoading.value) {
+            return;
+        }
+
+        // 先添加用户消息到列表
+        const userMessageHistory: HistoryMessage = {
+            id: `${sessionId.value}-${Date.now()}`,
+            role: MessageRole.User,
+            content: content,
+            agent: agentName,
+            timestamp: Date.now()
+        };
+        addMessage(userMessageHistory);
 
         try {
             // 确保该 agent 已添加到列表中
@@ -1212,7 +1217,6 @@ export const useChatStore = defineStore('chat', () => {
         terminateSession,
         loadMoreMessages,
         setOnTokenExpired,
-        setOnIssueBoardReply,
         setOnSessionChanged
     };
 });

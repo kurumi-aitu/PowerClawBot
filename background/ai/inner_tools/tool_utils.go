@@ -10,7 +10,7 @@ import (
 )
 
 // ValidateWritePath 校验写入路径是否合法
-// 规则：路径必须在工作空间目录或白名单路径下，且不能包含路径逃逸（如 ../）
+// 规则：路径必须在用户会话的工作空间目录或白名单路径下，且不能包含路径逃逸（如 ../）
 // 返回：解析后的绝对路径、是否合法、错误信息
 func ValidateWritePath(context *interfaces.ToolCallContext, inputPath string) (string, bool, string) {
 	// 检测路径逃逸：不允许包含 ..
@@ -22,12 +22,15 @@ func ValidateWritePath(context *interfaces.ToolCallContext, inputPath string) (s
 	resolvedPath := ResolvePath(context, inputPath)
 	resolvedPath = filepath.Clean(resolvedPath)
 
-	// 获取工作空间目录
-	workspaceDir := context.Context.GetWorkspaceDir()
-	if workspaceDir != "" {
-		absWorkspace, _ := filepath.Abs(workspaceDir)
-		if strings.HasPrefix(resolvedPath, absWorkspace+string(filepath.Separator)) || resolvedPath == absWorkspace {
-			return resolvedPath, true, ""
+	// 检查用户会话的工作空间目录（允许写入该目录下的任意层级）
+	userSessionContext := context.Context.GetUserSessionContext()
+	if userSessionContext != nil {
+		userWorkspaceDir := userSessionContext.GetWorkspaceDir()
+		if userWorkspaceDir != "" {
+			absUserWorkspace, _ := filepath.Abs(userWorkspaceDir)
+			if strings.HasPrefix(resolvedPath, absUserWorkspace+string(filepath.Separator)) || resolvedPath == absUserWorkspace {
+				return resolvedPath, true, ""
+			}
 		}
 	}
 

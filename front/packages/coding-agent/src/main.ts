@@ -2,9 +2,10 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import 'element-plus/dist/index.css'
-import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import { initAgentChatConfig } from '@xyxandwxx/agent-chat'
 import { setNotifyHandler } from '@xyxandwxx/api-gateway'
+import { useWorkspaceStore } from './stores/workspace'
+import router from './router'
 import App from './App.vue'
 import './style.css'
 
@@ -61,14 +62,14 @@ initAgentChatConfig({
 const app = createApp(App)
 const pinia = createPinia()
 
-// 注册 Element Plus 图标
-for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
-  app.component(key, component)
-}
-
 // 使用插件
 app.use(pinia)
 app.use(ElementPlus)
+app.use(router)
+
+// 注册会话变更回调（需要在 pinia 挂载后执行）
+const workspaceStore = useWorkspaceStore()
+workspaceStore.registerSessionCallback()
 
 // 挂载应用
 app.mount('#app')

@@ -30,6 +30,8 @@ type Runner struct {
 	logger interfaces.ILogger
 	// 上下文
 	context interfaces.IUserWorkflowSessionContext
+	// 钩子管理器
+	hookManager interfaces.IMessageHookManager
 }
 
 // NewRunner 创建执行引擎
@@ -52,6 +54,7 @@ func NewRunner(workflowContext interfaces.IUserWorkflowSessionContext) *Runner {
 		agentMemorySystem:      agentMemorySystem,
 		logger:                 logger,
 		context:                workflowContext,
+		hookManager:            serverids.GetMessageHookManager(),
 	}
 }
 
@@ -74,8 +77,16 @@ func (r *Runner) Run(stacks *[]messages.IWorkflowStack, session interfaces.IMess
 		})
 		r.messageMiddleware.ClearSessionMessages(r.context.GetSessionId())
 		r.state = enums.WorkflowStateFinished
+		// 执行 after_session_message 钩子
+		r.hookManager.AfterSessionMessage(&r.context)
+		// 保存上下文
 		r.workflowContextManager.SaveContext(r.context)
 	}()
+
+	// 执行 before_session_message 钩子
+	if err := r.hookManager.BeforeSessionMessage(&r.context, session.GetNewMessage()); err != nil {
+		return err
+	}
 
 	current := PeekStack(stacks)
 
@@ -124,6 +135,8 @@ func (r *Runner) Run(stacks *[]messages.IWorkflowStack, session interfaces.IMess
 			AgentName:  agentContext.GetAgent().Name,
 			UserAnswer: session.GetNewMessage(),
 		})
+		// 删除询问用户的当前执行堆栈
+		PopStack(stacks)
 	}
 
 	// 启动或恢复消息池
@@ -192,7 +205,7 @@ func (r *Runner) createTitleHandle(userMessage string, agentContext interfaces.I
 
 // createTitleByLLM 使用 LLM 创建标题
 func (r *Runner) createTitleByLLM(userMessage string, agentContext interfaces.IAgentBuildMessageContext) (string, error) {
-	return utils.FakeAgentToAsk("# 请为以下用户消息创建一个简短的标题，要求能概括消息的主要内容，且不超过10个字:\n\n## 注意\n1. 只需要返回标题文本，不要任何解释说明。除了标题任何多余的字符都不需要.", userMessage, agentContext, "TitleCreator", "TitleCreator")
+	return utils.FakeAgentToAsk("# 请为以下用户消息创建一个简短的标题，要求能概括消息的主要内容，且不超过10个字:\n\n## 注意\n1. 只需要返回标题文本，不要任何解释说明。除了标题任何多余的字符都不需要.", userMessage, agentContext, "TitleCreator", "TitleCreator", true)
 }
 
 // runAgent 运行智能体
@@ -400,14 +413,7 @@ func (r *Runner) callFunction(stacks *[]messages.IWorkflowStack, agentContext in
 
 // handleAskForUserMessage 处理询问用户的消息
 func (r *Runner) handleAskForUserMessage(ask messages.WorkflowStackMessage, agentContext interfaces.IAgentBuildMessageContext) {
-	askMessageContent := ask.AskMessage + "\n\n"
-	if len(ask.Items) > 0 {
-		for _, item := range ask.Items {
-			askMessageContent += item + "\n\n"
-		}
-	}
-
-	askUserMessage := messages.NewAskUserMessage(askMessageContent, agentContext.GetAgent().Name)
+	askUserMessage := messages.NewAskUserMessage(ask.AskMessage, agentContext.GetAgent().Name, ask.Items)
 	agentContext.AppendMessage(askUserMessage)
 	r.messageMiddleware.SendMessageEvent(r.context.GetSessionId(), agentContext.GetAgent(), enums.ChannelMessageTypeAskUserMessage, ask)
 }

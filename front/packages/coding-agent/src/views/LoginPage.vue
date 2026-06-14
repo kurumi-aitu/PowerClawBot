@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, inject } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { useUserStore } from '@xyxandwxx/agent-chat'
+import { Monitor } from '@element-plus/icons-vue'
+import { login, type LoginRequest } from '../api/codingAgent'
 
-const userStore = useUserStore()
+const router = useRouter()
+const checkLoginStatus = inject<() => void>('checkLoginStatus')
 
 const username = ref('')
 const password = ref('')
@@ -17,11 +20,16 @@ const handleLogin = async () => {
 
   isSubmitting.value = true
   try {
-    await userStore.login({
+    const data: LoginRequest = {
       username: username.value.trim(),
       password: password.value.trim()
-    })
+    }
+    await login(data)
     ElMessage.success('登录成功')
+    // 更新登录状态
+    checkLoginStatus?.()
+    // 跳转到主页
+    router.push('/dashboard')
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '登录失败')
   } finally {

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"power-claw-bot/common/config"
 	"power-claw-bot/common/interfaces"
+	"power-claw-bot/gateway/middleware"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -65,7 +66,7 @@ func RegisterConfigRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 	{
 		// 获取配置信息
 		// GET /api/config
-		configRouter.GET("", func(c *gin.Context) {
+		configRouter.GET("", middleware.AuthenticateToken(), func(c *gin.Context) {
 			cfg := getConfig()
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
@@ -75,7 +76,7 @@ func RegisterConfigRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 		// 更新配置信息
 		// PUT /api/config
-		configRouter.PUT("", func(c *gin.Context) {
+		configRouter.PUT("", middleware.AuthenticateToken(), func(c *gin.Context) {
 			cfg := getConfig()
 			var req struct {
 				KnowledgeRagConfig           *config.KnowledgeRagConfig           `json:"knowledgeRagConfig"`

@@ -61,6 +61,8 @@ export interface IAgent {
     allowAllAgents?: boolean;
     allowAllTools?: boolean;
     allowAllSkills?: boolean;
+    /** 是否允许加载本地智能体文档（agents.md） */
+    isEnableLoadAgentDoc?: boolean;
 }
 
 /**

@@ -3,9 +3,12 @@
  * 允许外部组件传入 API、WebSocket、Token 存储等配置
  */
 
-import { setApiInstance } from '@xyxandwxx/api-gateway';
+import { setApiInstance, getApiInstance } from '@xyxandwxx/api-gateway';
 import axios, { type AxiosInstance } from 'axios';
 import { ElMessage } from 'element-plus';
+
+/** 重新导出 getApiInstance，统一使用 api-gateway 的实例管理 */
+export { getApiInstance } from '@xyxandwxx/api-gateway';
 
 /** Token 存储配置 */
 export interface TokenStorageConfig {
@@ -24,7 +27,9 @@ export interface TokenStorageConfig {
 /** API 配置 */
 export interface ApiConfig {
   /** REST API 基础 URL */
-  baseUrl: string;
+  baseUrl?: string;
+  /** 已有的 axios 实例（如果提供，将直接使用而不创建新实例） */
+  instance?: AxiosInstance;
 }
 
 /** WebSocket 配置 */
@@ -77,9 +82,6 @@ let globalConfig: AgentChatConfig = {
   api: DEFAULT_API_CONFIG,
   websocket: DEFAULT_WEBSOCKET_CONFIG
 };
-
-/** 全局 axios 实例 */
-let apiInstance: AxiosInstance | null = null;
 
 /** Token 异常回调（401/403 时触发） */
 let onTokenExpiredCallback: (() => void) | null = null;
@@ -173,22 +175,12 @@ function createApiInstance(): AxiosInstance {
 }
 
 /**
- * 获取 axios 实例
- * 如果未初始化则自动创建
- */
-export function getApiInstance(): AxiosInstance {
-  if (!apiInstance) {
-    apiInstance = createApiInstance();
-  }
-  return apiInstance;
-}
-
-/**
  * 初始化模块配置
  * 应在使用模块前调用，通常在应用入口处
  * @param config 模块配置（部分或完整）
+ * @returns 返回使用的 axios 实例
  */
-export function initAgentChatConfig(config: Partial<AgentChatConfig>): void {
+export function initAgentChatConfig(config: Partial<AgentChatConfig>): AxiosInstance {
   globalConfig = {
     ...globalConfig,
     ...config,
@@ -200,17 +192,24 @@ export function initAgentChatConfig(config: Partial<AgentChatConfig>): void {
       ...globalConfig.api,
       ...config.api
     },
+    // @ts-ignore
     websocket: {
-      ...globalConfig.websocket,
       ...config.websocket
     }
   };
 
-  // 重新创建 axios 实例以应用新配置
-  if(globalConfig.api && globalConfig.api.baseUrl) {
-    apiInstance = createApiInstance();
-    setApiInstance(apiInstance);
+  // 如果传入了已有的 axios 实例，直接使用；否则创建新实例
+  let instance: AxiosInstance;
+  if (config.api?.instance) {
+    instance = config.api.instance;
+  } else {
+    instance = createApiInstance();
   }
+
+  // 将实例注入到 api-gateway，统一全局实例管理
+  setApiInstance(instance);
+
+  return instance;
 }
 
 /**

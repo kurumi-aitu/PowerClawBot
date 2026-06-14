@@ -134,6 +134,17 @@
           <!-- Tab 1: Role Configuration -->
           <el-tab-pane :label="t('agents.role_config')" name="role">
             <div class="tab-content">
+              <div class="tab-control-section">
+                <el-alert type="info" :closable="false" show-icon>
+                  <div class="control-row">
+                    <div class="control-info">
+                      <span class="control-label">{{ t('agents.isEnableLoadAgentDoc') }}</span>
+                      <span class="control-desc">{{ t('agents.isEnableLoadAgentDoc_desc') }}</span>
+                    </div>
+                    <el-switch v-model="editForm.isEnableLoadAgentDoc" />
+                  </div>
+                </el-alert>
+              </div>
               <!-- 预览模式 -->
               <div v-if="!isEditingRole" class="role-preview-mode">
                 <div class="role-preview-header">
@@ -670,7 +681,8 @@ const editForm = reactive({
   subAgents: [] as string[],
   allowAllAgents: false,
   allowAllTools: true,
-  allowAllSkills: true
+  allowAllSkills: true,
+  isEnableLoadAgentDoc: false
 });
 
 // ===== 可用资源 =====
@@ -802,6 +814,7 @@ const openEditPanel = async (agent: IAgent) => {
   editForm.allowAllAgents = agent.allowAllAgents ?? false;
   editForm.allowAllTools = agent.allowAllTools ?? true;
   editForm.allowAllSkills = agent.allowAllSkills ?? true;
+  editForm.isEnableLoadAgentDoc = agent.isEnableLoadAgentDoc ?? false;
 
   // 重置搜索和分页
   skillsSearch.value = '';
@@ -1239,7 +1252,8 @@ const saveAgent = async () => {
       subAgents: editForm.subAgents,
       allowAllAgents: editForm.allowAllAgents,
       allowAllTools: editForm.allowAllTools,
-      allowAllSkills: editForm.allowAllSkills
+      allowAllSkills: editForm.allowAllSkills,
+      isEnableLoadAgentDoc: editForm.isEnableLoadAgentDoc
     };
 
     const res = await agentsApi.update(editingAgent.value.name, updateData);
@@ -1286,7 +1300,8 @@ const createAgent = async () => {
       allowAllAgents: false,
       allowAllTools: true,
       allowAllSkills: true,
-      isEnabled: true
+      isEnabled: true,
+      isEnableLoadAgentDoc: false
     };
 
     const res = await agentsApi.create(newAgent);

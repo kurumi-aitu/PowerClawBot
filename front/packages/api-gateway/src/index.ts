@@ -11,7 +11,9 @@ export type {
     Agent,
     CallUsageData,
     SessionOverview,
-    HistoryMessage
+    HistoryMessage,
+    CreateSessionResponse,
+    KnowledgeQueryResponse
 } from './types/gateway.js';
 
 export type {
@@ -65,6 +67,7 @@ export {
 
 export type {
     KnowledgeGroup,
+    ListKnowledgeGroupsResponse,
 } from './api/knowledge.js';
 
 export type {

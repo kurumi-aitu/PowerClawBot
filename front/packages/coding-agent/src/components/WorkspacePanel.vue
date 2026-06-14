@@ -1,18 +1,21 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, inject } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  DArrowLeft, DArrowRight,
+  DArrowLeft, DArrowRight, Loading, Refresh, SetUp,
   Monitor as MonitorIcon, Iphone, FolderChecked, Clock, Link, FullScreen, WarningFilled, SwitchButton
 } from '@element-plus/icons-vue'
-import { useChatStore, useUserStore } from '@xyxandwxx/agent-chat'
+import { useChatStore } from '@xyxandwxx/agent-chat'
 import {
-  getSnapshots, createSnapshot, deleteSnapshot,
-  getHistory, commitAndPush,
+  getSnapshots, createSnapshot, deleteSnapshot, pushSnapshot,
+  getHistory, commitAndPush, pushCommits, getPreviewUrl, buildProject, logout,
   type Snapshot, type CommitHistory
 } from '../api/codingAgent'
+import { useWorkspaceStore } from '../stores/workspace'
 import HistoryDrawer from './HistoryDrawer.vue'
 import SaveSnapshotModal from './SaveSnapshotModal.vue'
+import TemplateSelector from './TemplateSelector.vue'
 
 defineProps<{
   isSidebarOpen: boolean
@@ -22,8 +25,22 @@ const emit = defineEmits<{
   toggleSidebar: []
 }>()
 
+const router = useRouter()
 const chatStore = useChatStore()
-const userStore = useUserStore()
+const workspaceStore = useWorkspaceStore()
+const checkLoginStatus = inject<() => void>('checkLoginStatus')
+
+// 从 localStorage 获取用户名
+const username = computed(() => {
+  try {
+    const userInfo = localStorage.getItem('power_claw_user_info')
+    if (userInfo) {
+      const parsed = JSON.parse(userInfo)
+      return parsed.username || parsed.id || '用户'
+    }
+  } catch {}
+  return '用户'
+})
 
 // 状态
 const deviceView = ref<'desktop' | 'mobile'>('desktop')
@@ -38,24 +55,121 @@ const snapshots = ref<Snapshot[]>([])
 // 提交历史列表（来自后端）
 const commitHistory = ref<CommitHistory[]>([])
 
-// 预览 URL
-const previewUrl = import.meta.env.VITE_PREVIEW_URL || ''
+// 预览 URL（从后端动态获取）
+const previewUrl = ref('')
+const isLoadingPreview = ref(false)
 
-// 工作目录路径（从环境变量获取）
-const workspacePath = computed(() => import.meta.env.VITE_WORKSPACE_PATH || '')
+// 地址栏显示的 URL（去掉协议前缀）
+const displayUrl = computed(() => {
+  if (!previewUrl.value) return 'localhost'
+  try {
+    const url = new URL(previewUrl.value)
+    return url.host + url.pathname
+  } catch {
+    return previewUrl.value
+  }
+})
 
-// 用户是否绑定了智能体
-const hasAgent = computed(() => !!userStore.user?.agent)
+// 用户是否绑定了智能体（从 localStorage 获取）
+const hasAgent = computed(() => {
+  try {
+    const userInfo = localStorage.getItem('power_claw_user_info')
+    if (userInfo) {
+      const parsed = JSON.parse(userInfo)
+      return !!parsed.agent
+    }
+  } catch {}
+  return false
+})
 
-// 是否已就绪（已连接、sessionId 已获取、用户已绑定智能体）
-const isReady = computed(() => chatStore.isConnected && !!chatStore.sessionId && hasAgent.value)
+// 从 store 获取工作空间初始化状态
+const isWorkspaceInited = computed(() => workspaceStore.isWorkspaceInited)
+const isCheckingInit = computed(() => workspaceStore.isCheckingInit)
+
+// 调试：监控状态变化
+watch([isWorkspaceInited, isCheckingInit], ([inited, checking]) => {
+  console.log('[WorkspacePanel] 状态变化:', { isWorkspaceInited: inited, isCheckingInit: checking })
+}, { immediate: true })
+
+// 处理初始化完成
+const handleInitialized = () => {
+  workspaceStore.setWorkspaceInited()
+  ElMessage.success('工作空间初始化完成！')
+  // 获取预览地址
+  loadPreviewUrl()
+}
+
+// 加载预览地址
+const loadPreviewUrl = async () => {
+  if (!chatStore.sessionId) return
+
+  isLoadingPreview.value = true
+  try {
+    const preview = await getPreviewUrl(chatStore.sessionId)
+    // 开发环境直接使用后端端口，避免资源路径问题
+    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL
+      || `http://${window.location.hostname}:3001/api`
+    const backendOrigin = apiBaseUrl.replace(/\/api$/, '')
+    previewUrl.value = backendOrigin + preview.urlPath
+    console.log('[WorkspacePanel] 预览地址:', previewUrl.value)
+  } catch (error) {
+    console.warn('[WorkspacePanel] 获取预览地址失败:', error)
+    // 静默失败，不影响正常使用
+  } finally {
+    isLoadingPreview.value = false
+  }
+}
+
+// 刷新预览
+const handleRefreshPreview = () => {
+  previewUrl.value = ''
+  loadPreviewUrl()
+}
+
+// 构建状态
+const isBuilding = ref(false)
+
+// 构建项目
+const handleBuild = async () => {
+  if (!chatStore.sessionId) {
+    ElMessage.error('会话未初始化')
+    return
+  }
+
+  isBuilding.value = true
+  try {
+    await buildProject(chatStore.sessionId)
+    ElMessage.success('构建成功')
+    // 构建后刷新预览
+    await loadPreviewUrl()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '构建失败')
+  } finally {
+    isBuilding.value = false
+  }
+}
+
+// 是否已就绪（已连接、sessionId 已获取、用户已绑定智能体、工作空间已初始化）
+const isReady = computed(() =>
+  chatStore.isConnected &&
+  !!chatStore.sessionId &&
+  hasAgent.value &&
+  workspaceStore.isReady
+)
 
 // 未绑定智能体时显示提示
 watch(hasAgent, (bound) => {
-  if (!bound && userStore.isLoggedIn) {
+  if (!bound && !!localStorage.getItem('power_claw_access_token')) {
     ElMessage.error('当前用户未绑定智能体，请联系管理员配置')
   }
 }, { immediate: true })
+
+// 监听工作空间初始化状态，自动加载预览地址
+watch(isWorkspaceInited, (inited) => {
+  if (inited && chatStore.sessionId) {
+    loadPreviewUrl()
+  }
+})
 
 // 格式化时间
 const formatTime = (isoStr: string) => {
@@ -73,10 +187,10 @@ const formatTime = (isoStr: string) => {
 
 // 加载快照列表
 const loadSnapshots = async () => {
-  if (!workspacePath.value) return
+  if (!chatStore.sessionId) return
   isLoadingSnapshots.value = true
   try {
-    snapshots.value = await getSnapshots(workspacePath.value)
+    snapshots.value = await getSnapshots(chatStore.sessionId)
   } catch (error) {
     console.error('[Workspace] 加载快照失败:', error)
   } finally {
@@ -86,10 +200,10 @@ const loadSnapshots = async () => {
 
 // 加载提交历史
 const loadHistory = async () => {
-  if (!workspacePath.value) return
+  if (!chatStore.sessionId) return
   isLoadingHistory.value = true
   try {
-    commitHistory.value = await getHistory(workspacePath.value, 30)
+    commitHistory.value = await getHistory(chatStore.sessionId, 30)
   } catch (error) {
     console.error('[Workspace] 加载历史失败:', error)
   } finally {
@@ -112,12 +226,12 @@ const handleSaveSnapshot = async (name: string, desc: string) => {
     ElMessage.warning('请先连接服务器')
     return
   }
-  if (!workspacePath.value) {
-    ElMessage.error('未配置工作目录路径')
+  if (!chatStore.sessionId) {
+    ElMessage.error('会话未初始化')
     return
   }
   try {
-    await createSnapshot(workspacePath.value, name, desc || undefined)
+    await createSnapshot(chatStore.sessionId, name, desc || undefined)
     ElMessage.success('快照创建成功')
     isSaveModalOpen.value = false
     // 刷新快照列表
@@ -130,13 +244,25 @@ const handleSaveSnapshot = async (name: string, desc: string) => {
 
 // 删除快照
 const handleDeleteSnapshot = async (name: string) => {
-  if (!workspacePath.value) return
+  if (!chatStore.sessionId) return
   try {
-    await deleteSnapshot(workspacePath.value, name)
+    await deleteSnapshot(chatStore.sessionId, name)
     ElMessage.success('快照已删除')
     await loadSnapshots()
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '删除快照失败')
+  }
+}
+
+// 推送快照到远程
+const handlePushSnapshot = async (name: string) => {
+  if (!chatStore.sessionId) return
+  try {
+    await pushSnapshot(chatStore.sessionId, name)
+    ElMessage.success('快照已推送到远程')
+    await loadSnapshots()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '推送快照失败')
   }
 }
 
@@ -146,12 +272,12 @@ const handleCommit = async (message: string) => {
     ElMessage.warning('请先连接服务器')
     return
   }
-  if (!workspacePath.value) {
-    ElMessage.error('未配置工作目录路径')
+  if (!chatStore.sessionId) {
+    ElMessage.error('会话未初始化')
     return
   }
   try {
-    await commitAndPush(workspacePath.value, message)
+    await commitAndPush(chatStore.sessionId, message)
     ElMessage.success('提交并推送成功')
     await loadHistory()
   } catch (error) {
@@ -159,17 +285,37 @@ const handleCommit = async (message: string) => {
   }
 }
 
+// 推送本地提交到远程
+const handlePush = async () => {
+  if (!chatStore.sessionId) {
+    ElMessage.error('会话未初始化')
+    return
+  }
+  try {
+    await pushCommits(chatStore.sessionId)
+    ElMessage.success('推送成功')
+    await loadHistory()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '推送失败')
+  }
+}
+
 // 在新窗口打开预览
 const handleOpenInNewWindow = () => {
-  const url = import.meta.env.VITE_PREVIEW_URL || '#'
-  window.open(url, '_blank', 'noopener,noreferrer')
+  if (!previewUrl.value) {
+    ElMessage.warning('预览地址暂未就绪')
+    return
+  }
+  window.open(previewUrl.value, '_blank', 'noopener,noreferrer')
 }
 
 // 用户下拉菜单命令
 const handleUserCommand = (command: string) => {
   if (command === 'logout') {
-    userStore.logout()
+    logout()
     chatStore.disconnect()
+    checkLoginStatus?.()
+    router.push('/login')
   }
 }
 
@@ -278,14 +424,13 @@ watch(isReady, (ready) => {
         <!-- 用户头像下拉 -->
         <el-dropdown trigger="hover" @command="handleUserCommand">
           <div class="workspace__avatar">
-            {{ userStore.user?.username?.slice(0, 2)?.toUpperCase() || 'U' }}
+            {{ username.slice(0, 2).toUpperCase() }}
           </div>
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item disabled>
                 <span class="workspace__user-info">
-                  {{ userStore.user?.username }}
-                  <el-tag size="small" type="info">{{ userStore.user?.role }}</el-tag>
+                  {{ username }}
                 </span>
               </el-dropdown-item>
               <el-dropdown-item divided command="logout">
@@ -300,12 +445,27 @@ watch(isReady, (ready) => {
 
     <!-- 内容区 -->
     <div class="workspace__content">
+      <!-- 未连接提示 -->
+      <div v-if="!chatStore.isConnected" class="workspace__connecting">
+        <el-icon class="is-loading" :size="48" color="#909399"><Loading /></el-icon>
+        <h3>正在连接服务器</h3>
+        <p>请稍候，正在建立连接...</p>
+      </div>
+
       <!-- 未绑定智能体提示 -->
-      <div v-if="!hasAgent" class="workspace__no-agent">
+      <div v-else-if="!hasAgent" class="workspace__no-agent">
         <el-icon :size="48" color="#f59e0b"><WarningFilled /></el-icon>
         <h3>未绑定智能体</h3>
         <p>当前用户尚未绑定智能体，无法使用快照和历史功能。</p>
         <p>请联系管理员为您配置绑定智能体后再试。</p>
+      </div>
+
+      <!-- 工作空间未初始化：显示模板选择器 -->
+      <div v-else-if="!isWorkspaceInited && !isCheckingInit" class="workspace__init">
+        <TemplateSelector
+          :session-id="chatStore.sessionId"
+          @initialized="handleInitialized"
+        />
       </div>
 
       <!-- 主工作区：预览 -->
@@ -316,12 +476,25 @@ watch(isReady, (ready) => {
         >
           <!-- 桌面视图：模拟浏览器地址栏 -->
           <div v-if="deviceView === 'desktop'" class="workspace__address-bar">
-            <div class="workspace__traffic-lights">
-              <span class="workspace__traffic-light workspace__traffic-light--red" />
-              <span class="workspace__traffic-light workspace__traffic-light--yellow" />
-              <span class="workspace__traffic-light workspace__traffic-light--green" />
+            <div class="workspace__url-bar">{{ displayUrl }}</div>
+            <div class="workspace__address-actions">
+              <el-button
+                text
+                size="small"
+                :icon="Refresh"
+                :loading="isLoadingPreview"
+                @click="handleRefreshPreview"
+                title="刷新预览"
+              />
+              <el-button
+                text
+                size="small"
+                :icon="SetUp"
+                :loading="isBuilding"
+                @click="handleBuild"
+                title="重新构建"
+              />
             </div>
-            <div class="workspace__url-bar">localhost:5174</div>
           </div>
           <div class="workspace__preview-body">
             <iframe
@@ -329,10 +502,14 @@ watch(isReady, (ready) => {
               :src="previewUrl"
               class="workspace__iframe"
               title="预览"
-              sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+              sandbox="allow-scripts allow-forms allow-popups"
             />
+            <div v-else-if="isLoadingPreview" class="workspace__preview-empty">
+              <el-icon class="is-loading" :size="24"><Loading /></el-icon>
+              <span>正在加载预览...</span>
+            </div>
             <div v-else class="workspace__preview-empty">
-              请配置 VITE_PREVIEW_URL 环境变量
+              <span>暂无预览，请等待项目构建完成</span>
             </div>
           </div>
         </div>
@@ -349,13 +526,16 @@ watch(isReady, (ready) => {
         @close="isHistoryOpen = false"
         @refresh="() => { loadSnapshots(); loadHistory() }"
         @delete-snapshot="handleDeleteSnapshot"
+        @push-snapshot="handlePushSnapshot"
         @commit="handleCommit"
+        @push="handlePush"
       />
     </div>
 
     <!-- 保存快照 Modal -->
     <SaveSnapshotModal
       :is-open="isSaveModalOpen"
+      :snapshots="snapshots"
       @close="isSaveModalOpen = false"
       @save="handleSaveSnapshot"
     />
@@ -443,24 +623,8 @@ watch(isReady, (ready) => {
   display: flex;
   align-items: center;
   padding: 0 16px;
-  gap: 8px;
   flex-shrink: 0;
 }
-
-.workspace__traffic-lights {
-  display: flex;
-  gap: 6px;
-}
-
-.workspace__traffic-light {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-}
-
-.workspace__traffic-light--red { background-color: #f87171; }
-.workspace__traffic-light--yellow { background-color: #fbbf24; }
-.workspace__traffic-light--green { background-color: #34d399; }
 
 .workspace__url-bar {
   flex: 1;
@@ -472,6 +636,12 @@ watch(isReady, (ready) => {
   border-radius: 6px;
   border: 1px solid #d1d5db;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.workspace__address-actions {
+  display: flex;
+  gap: 4px;
+  margin-left: 8px;
 }
 
 .workspace__preview-body {
@@ -547,5 +717,40 @@ watch(isReady, (ready) => {
   margin: 0;
   font-size: 13px;
   color: #8b949e;
+}
+
+/* 连接中提示 */
+.workspace__connecting {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #8b949e;
+}
+
+.workspace__connecting h3 {
+  margin: 8px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #909399;
+}
+
+.workspace__connecting p {
+  margin: 0;
+  font-size: 13px;
+  color: #8b949e;
+}
+
+/* 工作空间未初始化 */
+.workspace__init {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #0E1117;
 }
 </style>

@@ -62,6 +62,9 @@ type IPowerClawConfig interface {
 	GetCorsEnabled() bool
 	SetCorsEnabled(enabled bool)
 
+	GetRegistrationWhitelist() config.RegistrationWhitelist
+	SetRegistrationWhitelist(cfg config.RegistrationWhitelist)
+
 	// --- behaviour ---
 
 	// LoadConfig reads configuration from the given path.

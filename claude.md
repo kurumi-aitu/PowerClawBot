@@ -32,11 +32,13 @@ power-claw-bot/
 | --------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | **background**  | Go 后端服务，基于 ore 依赖注入 + gin 网关，提供 AI 模型调用、消息执行、RAG 知识检索、MCP 工具协议等能力 | [background/AGENTS.md](background/AGENTS.md)                                 |
 | **api-gateway** | 前后端共享的 TypeScript 包，定义 API 请求封装、类型定义和枚举                                           | —                                                                        |
-| **web-ui**      | Vue 3 + Element Plus 管理界面，提供配置管理、智能体/技能/工具的可视化操作                               | —                                                                        |
+| **web-ui**      | Vue 3 + Element Plus 管理界面，提供配置管理、智能体/技能/工具的可视化操作                               | [front/packages/web-ui/AGENTS.md](front/packages/web-ui/AGENTS.md)             |
 | **agent-chat**  | Vue 3 聊天 UI 组件库，支持多智能体对话、WebSocket 实时通信、工具调用可视化                              | [front/packages/agent-chat/AGENTS.md](front/packages/agent-chat/AGENTS.md)   |
 | **vibe-coding** | React 18 AI 编程助手前端，对话式编程 + Monaco 编辑器 + 实时预览                                         | [front/packages/vibe-coding/AGENTS.md](front/packages/vibe-coding/AGENTS.md) |
 | **coding-agent** | Vue 3 AI 编程助手前端，对话式编程 + Monaco 编辑器 + 实时预览（Vue 版）                                | [front/packages/coding-agent/AGENTS.md](front/packages/coding-agent/AGENTS.md) |
 | **coding_agent_gateway** | Go 后端网关，为 coding-agent 提供会话管理、消息发送、心跳保活、快照和提交历史 | [background/coding_agent_gateway/AGENTS.md](background/coding_agent_gateway/AGENTS.md) |
+| **hookers** | Go 插件钩子系统，支持 WASM/Go 原生插件，提供会话消息拦截和处理能力 | — |
+| └ **token_usage** | Go 插件，用于与租户平台交互，提供用户登录信息获取、租户余额查询、用量消耗提交等功能 | [hookers/token_usage/AGENTS.md](hookers/token_usage/AGENTS.md) |
 
 ---
 
@@ -118,6 +120,7 @@ const loadConfig = async () => { ... }
 | 模块        | 详细文档路径                                                              |
 | ----------- | ------------------------------------------------------------------------- |
 | background  | [background/AGENTS.md](background/AGENTS.md)                                 |
+| web-ui      | [front/packages/web-ui/AGENTS.md](front/packages/web-ui/AGENTS.md)             |
 | agent-chat  | [front/packages/agent-chat/AGENTS.md](front/packages/agent-chat/AGENTS.md)   |
 | vibe-coding | [front/packages/vibe-coding/AGENTS.md](front/packages/vibe-coding/AGENTS.md) |
 | coding-agent | [front/packages/coding-agent/AGENTS.md](front/packages/coding-agent/AGENTS.md) |

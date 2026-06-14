@@ -149,6 +149,8 @@ export default {
         allow_all_tools_desc: '开启后将自动获取所有启用的工具，无需手动选择',
         allow_all_skills: '允许调用所有技能',
         allow_all_skills_desc: '开启后将自动获取所有启用的技能，无需手动选择',
+        isEnableLoadAgentDoc: '加载本地文档',
+        isEnableLoadAgentDoc_desc: '开启后将在系统提示中自动加载工作目录下的 agents.md 文件',
         skills_search_placeholder: '输入技能名称或描述进行搜索...',
         configured_skills: '已配置的技能',
         no_skills_configured: '暂未配置技能，请通过搜索添加',

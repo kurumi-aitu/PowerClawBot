@@ -23,7 +23,7 @@ export interface ToolCall {
 
 /** 内部步骤 */
 export interface InternalStep {
-  type: 'ask' | 'reason' | 'tool' | 'step' | 'content';
+  type: 'ask' | 'askUser' | 'reason' | 'tool' | 'step' | 'content';
   msg: HistoryMessage;
   tool?: ToolCall;
 }
@@ -72,7 +72,7 @@ export function useMessageList(options: UseMessageListOptions) {
 
   /** 是否为用户消息（标记新 Turn 开始） */
   const isUserLike = (msg: HistoryMessage): boolean => {
-    return msg.role === MessageRole.User || msg.role === MessageRole.AskUser;
+    return msg.role === MessageRole.User || msg.role === MessageRole.UserAnswer;
   };
 
   /** 格式化时间（完整格式） */
@@ -185,7 +185,9 @@ export function useMessageList(options: UseMessageListOptions) {
       } else {
         if (!current) current = { userMsg: null, steps: [] };
 
-        if (msg.role === MessageRole.AskAgent) {
+        if (msg.role === MessageRole.AskUser) {
+          current.steps.push({ type: 'askUser', msg });
+        } else if (msg.role === MessageRole.AskAgent) {
           current.steps.push({ type: 'ask', msg });
         } else if (msg.role === MessageRole.Assistant) {
           if (msg.reasonContent) {

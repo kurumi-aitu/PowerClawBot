@@ -79,7 +79,56 @@ func BuildSystemPrompt(
 	sb.WriteString("\n")
 	sb.WriteString(agent.SystemPrompt)
 
+	// 如果启用了加载本地智能体文档，尝试加载工作目录下的 agents.md 文件
+	if agent.IsEnableLoadAgentDoc {
+		workspaceDir := agentContext.GetUserSessionContext().GetWorkspaceDir()
+		if workspaceDir != "" {
+			agentDocContent, err := loadAgentDocIgnoreCase(workspaceDir)
+			if err == nil && agentDocContent != "" {
+				sb.WriteString("\n")
+				sb.WriteString(agentDocContent)
+			}
+		}
+	}
+
 	return sb.String(), nil
+}
+
+// loadAgentDocIgnoreCase 在工作目录中查找 agents.md 文件（忽略大小写），并返回其内容
+// 优先直接尝试最常见的路径，失败后再遍历目录查找
+func loadAgentDocIgnoreCase(workspaceDir string) (string, error) {
+	// 优先直接尝试小写路径（最常见情况）
+	data, err := os.ReadFile(filepath.Join(workspaceDir, "agents.md"))
+	if err == nil {
+		return string(data), nil
+	}
+
+	// 尝试大写变体
+	data, err = os.ReadFile(filepath.Join(workspaceDir, "AGENTS.md"))
+	if err == nil {
+		return string(data), nil
+	}
+
+	// 回退：遍历目录查找（处理其他大小写变体，如 Agents.md）
+	entries, err := os.ReadDir(workspaceDir)
+	if err != nil {
+		return "", err
+	}
+
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		if strings.EqualFold(entry.Name(), "agents.md") {
+			data, err := os.ReadFile(filepath.Join(workspaceDir, entry.Name()))
+			if err != nil {
+				return "", err
+			}
+			return string(data), nil
+		}
+	}
+
+	return "", fmt.Errorf("未找到 agents.md 文件")
 }
 
 // BuildTools 构建工具列表

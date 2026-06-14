@@ -1,4 +1,4 @@
-go 1.25.0
+go 1.25.7
 
 use (
 	./ai
@@ -8,6 +8,7 @@ use (
 	./env
 	./execute
 	./gateway
+	./hookers
 	./impls
 	./jsonrpc_transport
 	./logger

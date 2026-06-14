@@ -116,7 +116,7 @@
     </div>
 
     <!-- 输入框容器：文本区域 + 底部图标行 -->
-    <div class="input-container">
+    <div class="input-container" :style="containerStyle">
       <textarea
         ref="textareaRef"
         v-model="inputMessage"
@@ -169,6 +169,10 @@
       :agent-name="tokensBarAgentName"
       :tokens="tokensBarValue"
     />
+    <!-- 无智能体配置时的提示 -->
+    <div v-else-if="showTokensBar" class="ia-no-agent-tip">
+      <span>暂无配置智能体</span>
+    </div>
   </div>
 </template>
 
@@ -210,6 +214,12 @@ interface Props {
   currentAgentName?: string;
   /** 各智能体的 token 数量映射 */
   agentTokens?: Record<string, number>;
+  /** 水平对齐方式：Left（左对齐）、Center（居中）、Right（右对齐）、Full（填充） */
+  horizontalAlignment?: 'Left' | 'Center' | 'Right' | 'Full';
+  /** 边距，格式 '左 右'，如 '10px 10px'，分别表示距离左边和右边的距离 */
+  margin?: string;
+  /** 输入框宽度，如 '600px'、'80%' */
+  inputWidth?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -219,7 +229,10 @@ const props = withDefaults(defineProps<Props>(), {
   placeholder: '',
   showTokensBar: false,
   currentAgentName: '',
-  agentTokens: () => ({})
+  agentTokens: () => ({}),
+  horizontalAlignment: 'Full',
+  margin: '',
+  inputWidth: ''
 });
 
 const emit = defineEmits<{
@@ -232,8 +245,19 @@ const inputMessage = ref('');
 const uploadedFiles = ref<Array<{ name: string; size: number; file: File }>>([]);
 const uploading = ref(false);
 
-/** 能量条显示的智能体名称 */
-const tokensBarAgentName = computed(() => props.currentAgentName || boundAgent.value || '');
+/** 能量条显示的智能体名称（优先：输入框选择 > 当前智能体 > 默认绑定） */
+const tokensBarAgentName = computed(() => {
+  // 优先使用用户在输入框中通过 @ 选择的智能体
+  if (selectedMention.value) {
+    return selectedMention.value.name;
+  }
+  // 其次使用父组件传入的当前智能体
+  if (props.currentAgentName) {
+    return props.currentAgentName;
+  }
+  // 最后使用默认绑定的智能体
+  return boundAgent.value || '';
+});
 
 /** 能量条显示的 token 数量 */
 const tokensBarValue = computed(() => {
@@ -242,6 +266,55 @@ const tokensBarValue = computed(() => {
 });
 const uploadRef = ref();
 const textareaRef = ref<HTMLTextAreaElement>();
+
+/**
+ * 解析 margin 属性，返回 [左边距, 右边距]
+ * 格式：'左 右'，如 '10px 20px'；只写一个值时左右相同
+ */
+const marginParts = computed(() => {
+  if (!props.margin) return ['', ''];
+  const parts = props.margin.trim().split(/\s+/);
+  return [parts[0] || '', parts[1] || parts[0] || ''];
+});
+
+/**
+ * 输入框容器的布局样式，根据 horizontalAlignment / margin / inputWidth 计算
+ * 仅作用于带边框的 .input-container 区域
+ */
+const containerStyle = computed(() => {
+  const [marginLeft, marginRight] = marginParts.value;
+  const width = props.inputWidth;
+
+  switch (props.horizontalAlignment) {
+    case 'Left':
+      // 左对齐：锚定左边距离，设置输入框宽度
+      return {
+        alignSelf: 'flex-start',
+        ...(marginLeft ? { marginLeft } : {}),
+        ...(width ? { width } : {}),
+      };
+    case 'Center':
+      // 居中：仅根据 inputWidth 锚定输入框宽度，不考虑 margin
+      return {
+        alignSelf: 'center',
+        ...(width ? { width } : {}),
+      };
+    case 'Right':
+      // 右对齐：锚定右边距离，设置输入框宽度
+      return {
+        alignSelf: 'flex-end',
+        ...(marginRight ? { marginRight } : {}),
+        ...(width ? { width } : {}),
+      };
+    case 'Full':
+    default:
+      // 填充：仅根据 margin 进行布局
+      return {
+        ...(marginLeft ? { marginLeft } : {}),
+        ...(marginRight ? { marginRight } : {}),
+      };
+  }
+});
 
 // 当前用户绑定的智能体
 const boundAgent = computed(() => userStore.user?.agent || null);
@@ -1277,5 +1350,15 @@ defineExpose({
   background: var(--el-color-danger-light-3);
   color: #fff;
   box-shadow: 0 2px 8px rgba(245, 108, 108, 0.4);
+}
+
+/* 无智能体配置提示 */
+.ia-no-agent-tip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--ia-text-muted, #656d76);
 }
 </style>

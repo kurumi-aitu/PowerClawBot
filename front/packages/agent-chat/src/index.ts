@@ -9,7 +9,190 @@ export { default as SampleChatLayout } from './layout/SampleChatLayout.vue';
 
 // 导出全局配置
 export { initAgentChatConfig, getTokenStorageConfig, setAccessToken, clearAccessToken, setRefreshToken, clearRefreshToken } from './config.js';
-export type { AgentChatConfig } from './config.js';
+export type { AgentChatConfig, ApiConfig } from './config.js';
 
 // 导出 Store
 export { useChatStore, useUserStore } from './stores/index.js';
+
+// 重新导出 @xyxandwxx/api-gateway 的所有导出
+export {
+  // Client
+  setApiInstance,
+  getApiInstance,
+  createStandardInstance,
+  type ApiResponse,
+
+  // API Modules
+  usersApi,
+  agentsApi,
+  agentGroupsApi,
+  configApi,
+  modelsApi,
+  skillsApi,
+  toolsApi,
+  sessionApi,
+  messagesApi,
+  uploadApi,
+  workspaceApi,
+  mcpsApi,
+  issuesApi,
+  tasksApi,
+  knowledgeApi,
+
+  // Config
+  setWebSocketConfig,
+  getWebSocketConfig,
+  type WebSocketConfig,
+
+  // Utils
+  setNotifyHandler,
+  getNotifyHandler,
+  notify,
+  type NotifyHandler,
+  type NotifyType,
+
+  // Enums
+  MessageRole,
+  LogLevel,
+  PreCallFunctionStatus,
+  WorkflowState,
+  ChannelMessageType,
+  WorkflowAction,
+  RunAgentType,
+  MessageRunChannelType,
+  MessageFromChannelType,
+  TaskType,
+  ToolsLibraryType,
+  MCPTransportType,
+  ContextCompactStrategy,
+
+  // Message classes
+  BaseMessage,
+  TimerMessage,
+  AssistantMessage,
+  UserMessage,
+  AskAgentMessage,
+  ToolResultMessage,
+  AskUserMessage,
+  UserAnswer,
+  CommandMessage,
+  ErrorMessage,
+  OptionMessage,
+  createWorkflowStackMessage,
+  pushToWorkflowStackMessage,
+
+  // Utility classes
+  CallUsage,
+  defaultContextCompactStrategyConfig,
+  defaultToolCallConfig,
+  defaultChatSettings,
+} from '@xyxandwxx/api-gateway';
+
+// 重新导出 @xyxandwxx/api-gateway 的类型
+export type {
+  // Gateway types
+  Agent,
+  CallUsageData,
+  SessionOverview,
+  HistoryMessage,
+  CreateSessionResponse,
+  KnowledgeQueryResponse,
+
+  // User types
+  User,
+  LoginRequest,
+  LoginResponse,
+  RegisterRequest,
+  RegisterResponse,
+  RefreshTokenRequest,
+  RefreshTokenResponse,
+  TenantLoginRequest,
+  UserListItem,
+  UpdateUserAgentRequest,
+
+  // Message types
+  MessagesResponse,
+
+  // Upload types
+  UploadFileResult,
+
+  // MCP types
+  McpService,
+
+  // Issue types
+  IssueBoardSummary,
+  IssueBoardDetail,
+
+  // Knowledge types
+  KnowledgeGroup,
+  ListKnowledgeGroupsResponse,
+
+  // Workspace types
+  FileItem,
+
+  // Common message types
+  CallFunction,
+  TokensUsage,
+  DocumentInfo,
+  RunAgentInfo,
+  MessageSession,
+  AgentOrGroupSessionMessage,
+  IIssueBoardSessionMessage,
+  UserAnswerSessionMessage,
+  IssureBoardStack,
+  WorkflowStackMessage,
+  WorkflowActionRunUserMessage,
+  WorkflowActionRunAgentMessage,
+  WorkflowActionRunAskUserMessage,
+  WorkflowActionMessageDataType,
+  IWorkflowStack,
+  MessageConsumePosition,
+  ChannelStartEventData,
+  OnceDoneEventData,
+  AssistantMessageEventData,
+  ErrorEventData,
+  DoneEventData,
+  ToolCallBeforeEventData,
+  ToolCallSuccessEventData,
+  ToolCallFailedEventData,
+  AskAgentMessageEventData,
+  UserAnswerEventData,
+  IssueBoardRelpyMessageEventData,
+  UpdateAgentTokensEventData,
+  ThinkingMessageEventData,
+  ThinkingDoneEventData,
+  ChannelMessageDataType,
+  ChannelMessageEvent,
+
+  // Common interface types
+  ModelAbility,
+  ModelInfo,
+  UseModelContext,
+  RuntimeInfo,
+  IAgent,
+  AgentGroup,
+  ISkill,
+  IParamInfo,
+  AgentUseModel,
+  ToolCallContext,
+  WorkflowContextHistoryHeader,
+  IToolsLibrary,
+  ITools,
+  ITask,
+  ITaskResult,
+  IIssueBoard,
+  IUser,
+  IJwtPayload,
+  ITokenResponse,
+  KnowledgeRagConfig,
+  PowerClawRagServer,
+  ContextCompactStrategyConfig,
+  ToolCallConfig,
+  ChatSettings,
+  MCPClientConfig,
+  IPowerClawConfig,
+  AskUserData,
+  IAgentBuildMessageContext,
+  IUserWorkflowSessionContext,
+  UserTable,
+} from '@xyxandwxx/api-gateway';

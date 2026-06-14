@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"power-claw-bot/common/interfaces"
 	serverids "power-claw-bot/common/serverIds"
+	"power-claw-bot/gateway/middleware"
 
 	"github.com/gin-gonic/gin"
 )
@@ -13,7 +14,7 @@ func RegisterMcpRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 	mcpRouter := router.Group("/mcps")
 	{
 		// 获取所有 MCP 服务列表
-		mcpRouter.GET("", func(c *gin.Context) {
+		mcpRouter.GET("", middleware.AuthenticateToken(), func(c *gin.Context) {
 			toolManager := serverids.GetToolsManager()
 			services, err := toolManager.GetAllMcpServices()
 			if err != nil {
@@ -31,7 +32,7 @@ func RegisterMcpRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 添加 MCP 服务
-		mcpRouter.POST("", func(c *gin.Context) {
+		mcpRouter.POST("", middleware.AuthenticateToken(), func(c *gin.Context) {
 			var req interfaces.MCPClientConfig
 			if err := c.ShouldBindJSON(&req); err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -67,7 +68,7 @@ func RegisterMcpRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 更新 MCP 服务配置
-		mcpRouter.PUT("/:name", func(c *gin.Context) {
+		mcpRouter.PUT("/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			var req interfaces.MCPClientConfig
 			if err := c.ShouldBindJSON(&req); err != nil {
@@ -103,7 +104,7 @@ func RegisterMcpRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 删除 MCP 服务
-		mcpRouter.DELETE("/:name", func(c *gin.Context) {
+		mcpRouter.DELETE("/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			toolManager := serverids.GetToolsManager()
 			library, err := toolManager.RemoveMcpClient(name)
@@ -130,7 +131,7 @@ func RegisterMcpRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 获取 MCP 服务状态
-		mcpRouter.GET("/:name/status", func(c *gin.Context) {
+		mcpRouter.GET("/:name/status", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			toolManager := serverids.GetToolsManager()
 			connected, err := toolManager.GetMcpClientStatus(name)

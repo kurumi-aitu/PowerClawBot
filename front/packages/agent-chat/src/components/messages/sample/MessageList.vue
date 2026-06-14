@@ -110,12 +110,14 @@
                   <AlertCircle :size="14" />
                   <span>{{ getLastContentMsg(turn)?.content }}</span>
                 </div>
+                <span class="sml-final-time">{{ getLastStepMsg(turn) ? formatTime(getLastStepMsg(turn)!.timestamp) : '' }}</span>
               </div>
               <!-- 正常内容消息 -->
               <div v-else-if="getLastContentMsg(turn)" class="sml-final-body">
                 <div class="sml-final-text">
                   <div v-html="renderMarkdown(getLastContentMsg(turn)?.content || '')"></div>
                 </div>
+                <span class="sml-final-time">{{ getLastStepMsg(turn) ? formatTime(getLastStepMsg(turn)!.timestamp) : '' }}</span>
               </div>
             </div>
 
@@ -255,6 +257,12 @@ const getLastContentMsg = (turn: Turn): HistoryMessage | null => {
     }
   }
   return null;
+};
+
+/** 获取 Turn 中最后一步的消息（用于时间戳显示） */
+const getLastStepMsg = (turn: Turn): HistoryMessage | null => {
+  if (turn.steps.length === 0) return null;
+  return turn.steps[turn.steps.length - 1].msg;
 };
 
 // ==================== 思考中...（组件独有） ====================
@@ -800,6 +808,15 @@ defineExpose({
 .sml-final-text :deep(pre code) {
   background: none;
   padding: 0;
+}
+
+.sml-final-time {
+  display: block;
+  font-size: 10px;
+  color: var(--ml-text-time);
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  margin-top: 6px;
+  padding-left: 2px;
 }
 
 /* 错误消息 */
