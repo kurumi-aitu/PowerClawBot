@@ -31,7 +31,7 @@ func NewEditorToolLibrary() interfaces.IToolsLibrary {
 	})
 	handlers["editor"] = handleEditor
 
-	lib := inner_tools.NewSimpleToolsLibrary("editorToolLibrary", "文件编辑工具库，提供精确查找替换功能", tools, handlers)
+	lib := inner_tools.NewSimpleToolsLibrary(inner_tools.ToolLibraryIdFiles, "editorToolLibrary", "文件编辑工具库，提供精确查找替换功能", tools, handlers)
 	// 绑定工具库引用
 	for i := range lib.GetTools() {
 		tools[i].ToolLibrary = lib

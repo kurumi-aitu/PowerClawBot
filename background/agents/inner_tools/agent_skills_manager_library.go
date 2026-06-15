@@ -14,6 +14,7 @@ import (
 
 // AgentAndSkillsManagerLibrary 智能体和技能管理工具库
 type AgentAndSkillsManagerLibrary struct {
+	id       string
 	name     string
 	describe string
 	tools    []interfaces.ITools
@@ -52,6 +53,7 @@ func NewAgentAndSkillsManagerLibrary(
 	agentMemorySystem interfaces.IAgentMemorySystem,
 ) *AgentAndSkillsManagerLibrary {
 	lib := &AgentAndSkillsManagerLibrary{
+		id:                ToolLibraryIdAgentSkills,
 		name:              "agentAndSkillsManagerLibrary",
 		describe:          "提供代理(Agent)和技能(Skill)的加载和卸载管理",
 		skillManager:      skillManager,
@@ -66,6 +68,9 @@ func NewAgentAndSkillsManagerLibrary(
 	lib.initTools()
 	return lib
 }
+
+// GetId 获取工具库 ID
+func (l *AgentAndSkillsManagerLibrary) GetId() string { return l.id }
 
 // GetName 获取工具库名称
 func (l *AgentAndSkillsManagerLibrary) GetName() string { return l.name }
@@ -91,6 +96,12 @@ func (l *AgentAndSkillsManagerLibrary) Call(context *interfaces.ToolCallContext,
 		}
 	}
 	return nil, fmt.Errorf("工具未找到: %s", context.ToolName)
+}
+
+// Fork 分叉工具库（创建一个新的工具库实例，使用提供的环境变量）
+func (l *AgentAndSkillsManagerLibrary) Fork(envs map[string]string) interfaces.IToolsLibrary {
+	// 智能体技能管理工具库不支持分叉，返回自身
+	return l
 }
 
 // getHandlers 获取所有工具的处理函数映射

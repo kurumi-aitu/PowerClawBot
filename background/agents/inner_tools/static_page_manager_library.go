@@ -150,7 +150,7 @@ func NewStaticPageManagerLibrary(pageRouterManager interfaces.IPageRouterManager
 		}, nil
 	}
 
-	lib := NewSimpleToolsLibrary("staticPageManagerLibrary", "提供静态页面路由的动态管理，包括添加、删除、列出和重载静态页面", tools, handlers)
+	lib := NewSimpleToolsLibrary(ToolLibraryIdStaticPage, "staticPageManagerLibrary", "提供静态页面路由的动态管理，包括添加、删除、列出和重载静态页面", tools, handlers)
 	for i := range lib.tools {
 		lib.tools[i].ToolLibrary = lib
 	}

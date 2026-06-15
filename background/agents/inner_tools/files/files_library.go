@@ -78,7 +78,7 @@ func NewFilesToolLibrary() interfaces.IToolsLibrary {
 	})
 	handlers["grep"] = handleGrep
 
-	lib := inner_tools.NewSimpleToolsLibrary("filesToolLibrary", "文件操作工具库，提供文件读写、编辑、搜索功能", tools, handlers)
+	lib := inner_tools.NewSimpleToolsLibrary(inner_tools.ToolLibraryIdFiles, "filesToolLibrary", "文件操作工具库，提供文件读写、编辑、搜索功能", tools, handlers)
 	// 绑定工具库引用
 	for i := range lib.GetTools() {
 		tools[i].ToolLibrary = lib

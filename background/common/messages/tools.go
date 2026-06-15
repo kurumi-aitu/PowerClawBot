@@ -28,6 +28,8 @@ const (
 
 // MCPClientConfig MCP 客户端配置
 type MCPClientConfig struct {
+	// 唯一标识（必填，用于标识 MCP 服务实例）
+	ID string `json:"id"`
 	// 依赖的python 或者 node 的版本
 	Version string `json:"version,omitempty"`
 	// 依赖项 是否依赖 python 或 node

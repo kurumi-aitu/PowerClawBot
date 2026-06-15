@@ -107,7 +107,7 @@ func NewEnvManagerToolLibrary(envManager interfaces.IProcessEnvManager) interfac
 		}, nil
 	}
 
-	lib := NewSimpleToolsLibrary("envManagerLibrary", "提供Python、Node.js和Shell命令的环境管理和执行功能，包括版本列表查询、命令执行等", tools, handlers)
+	lib := NewSimpleToolsLibrary(ToolLibraryIdEnvManager, "envManagerLibrary", "提供Python、Node.js和Shell命令的环境管理和执行功能，包括版本列表查询、命令执行等", tools, handlers)
 	for i := range lib.tools {
 		lib.tools[i].ToolLibrary = lib
 	}

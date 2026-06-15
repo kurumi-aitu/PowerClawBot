@@ -28,7 +28,7 @@ func NewReadToolLibrary() interfaces.IToolsLibrary {
 	})
 	handlers["read"] = handleRead
 
-	lib := inner_tools.NewSimpleToolsLibrary("readToolLibrary", "文件读取工具库，提供文件内容读取功能", tools, handlers)
+	lib := inner_tools.NewSimpleToolsLibrary(inner_tools.ToolLibraryIdFiles, "readToolLibrary", "文件读取工具库，提供文件内容读取功能", tools, handlers)
 	// 绑定工具库引用
 	for i := range lib.GetTools() {
 		tools[i].ToolLibrary = lib

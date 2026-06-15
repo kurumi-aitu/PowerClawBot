@@ -9,6 +9,7 @@ import (
 // BaseMCPClient MCP 客户端基类
 type BaseMCPClient struct {
 	config        interfaces.MCPClientConfig
+	id            string
 	name          string
 	describe      string
 	tools         []interfaces.ITools
@@ -22,12 +23,18 @@ type BaseMCPClient struct {
 func NewBaseMCPClient(config interfaces.MCPClientConfig) *BaseMCPClient {
 	return &BaseMCPClient{
 		config:        config,
+		id:            config.ID,
 		name:          config.Name,
 		describe:      config.Describe,
 		transportType: config.TransportType,
 		tools:         make([]interfaces.ITools, 0),
 		eventHandlers: make(map[string][]func(...interface{})),
 	}
+}
+
+// GetId 获取工具库 ID
+func (c *BaseMCPClient) GetId() string {
+	return c.id
 }
 
 // GetName 获取工具库名称
@@ -123,4 +130,10 @@ func (c *BaseMCPClient) updateTools(mcpTools []MCPTool) {
 		}
 	}
 	c.tools = tools
+}
+
+// Fork 分叉工具库（MCP 客户端不支持分叉，返回自身）
+func (c *BaseMCPClient) Fork(envs map[string]string) interfaces.IToolsLibrary {
+	// MCP 客户端不支持分叉，返回自身
+	return c
 }

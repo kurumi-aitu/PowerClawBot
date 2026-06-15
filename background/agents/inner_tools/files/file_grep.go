@@ -42,7 +42,7 @@ func NewGrepToolLibrary() interfaces.IToolsLibrary {
 	})
 	handlers["grep"] = handleGrep
 
-	lib := inner_tools.NewSimpleToolsLibrary("grepToolLibrary", "内容搜索工具库，提供文件内容搜索功能", tools, handlers)
+	lib := inner_tools.NewSimpleToolsLibrary(inner_tools.ToolLibraryIdFiles, "grepToolLibrary", "内容搜索工具库，提供文件内容搜索功能", tools, handlers)
 	// 绑定工具库引用
 	for i := range lib.GetTools() {
 		tools[i].ToolLibrary = lib

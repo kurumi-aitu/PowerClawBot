@@ -30,7 +30,7 @@ func NewGlobToolLibrary() interfaces.IToolsLibrary {
 	})
 	handlers["glob"] = handleGlob
 
-	lib := inner_tools.NewSimpleToolsLibrary("globToolLibrary", "文件查找工具库，提供按文件名搜索功能", tools, handlers)
+	lib := inner_tools.NewSimpleToolsLibrary(inner_tools.ToolLibraryIdFiles, "globToolLibrary", "文件查找工具库，提供按文件名搜索功能", tools, handlers)
 	// 绑定工具库引用
 	for i := range lib.GetTools() {
 		tools[i].ToolLibrary = lib

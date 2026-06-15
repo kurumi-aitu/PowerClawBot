@@ -192,7 +192,7 @@ func NewFileOperatorToolLibrary() interfaces.IToolsLibrary {
 		return map[string]interface{}{"success": true, "message": fmt.Sprintf("目录 %s 下的文件和子目录: %v", dirPath, files), "files": files}, nil
 	}
 
-	lib := NewSimpleToolsLibrary("fileOperatorToolLibrary", "提供文件和目录操作的工具集合", tools, handlers)
+	lib := NewSimpleToolsLibrary(ToolLibraryIdFileOperator, "fileOperatorToolLibrary", "提供文件和目录操作的工具集合", tools, handlers)
 	// 绑定工具库引用
 	for i := range lib.tools {
 		lib.tools[i].ToolLibrary = lib

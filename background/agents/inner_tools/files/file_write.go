@@ -26,7 +26,7 @@ func NewWriteToolLibrary() interfaces.IToolsLibrary {
 	})
 	handlers["write"] = handleWrite
 
-	lib := inner_tools.NewSimpleToolsLibrary("writeToolLibrary", "文件写入工具库，提供文件内容写入功能", tools, handlers)
+	lib := inner_tools.NewSimpleToolsLibrary(inner_tools.ToolLibraryIdFiles, "writeToolLibrary", "文件写入工具库，提供文件内容写入功能", tools, handlers)
 	// 绑定工具库引用
 	for i := range lib.GetTools() {
 		tools[i].ToolLibrary = lib

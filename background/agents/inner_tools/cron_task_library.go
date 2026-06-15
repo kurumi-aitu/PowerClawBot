@@ -350,7 +350,7 @@ func NewCronTaskToolLibrary(taskManager interfaces.ITaskManager) interfaces.IToo
 		}, nil
 	}
 
-	lib := NewSimpleToolsLibrary("cronTaskToolLibrary", "提供定时任务管理的工具集合，支持创建、查询、更新和删除定时任务", tools, handlers)
+	lib := NewSimpleToolsLibrary(ToolLibraryIdCronTask, "cronTaskToolLibrary", "提供定时任务管理的工具集合，支持创建、查询、更新和删除定时任务", tools, handlers)
 	for i := range lib.tools {
 		lib.tools[i].ToolLibrary = lib
 	}

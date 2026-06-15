@@ -81,6 +81,10 @@ func (t ITools) MarshalJSON() ([]byte, error) {
 
 // IToolsLibrary 工具库接口
 type IToolsLibrary interface {
+
+	// GetId 获取工具库 ID
+	GetId() string
+
 	// GetName 获取工具库名称
 	GetName() string
 
@@ -95,6 +99,9 @@ type IToolsLibrary interface {
 
 	// Call 调用工具
 	Call(context *ToolCallContext, args map[string]interface{}) (interface{}, error)
+
+	// Fork 分叉工具库
+	Fork(envs map[string]string) IToolsLibrary
 }
 
 // IMcpToolsLibrary MCP工具库接口

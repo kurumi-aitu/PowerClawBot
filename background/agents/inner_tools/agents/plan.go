@@ -37,7 +37,7 @@ func NewPlanToolLibrary() interfaces.IToolsLibrary {
 	})
 	handlers["plan"] = handlePlan
 
-	lib := inner_tools.NewSimpleToolsLibrary("planToolLibrary", "计划工具库，提供任务计划生成功能", tools, handlers)
+	lib := inner_tools.NewSimpleToolsLibrary(inner_tools.ToolLibraryIdPlan, "planToolLibrary", "计划工具库，提供任务计划生成功能", tools, handlers)
 	// 绑定工具库引用
 	for i := range lib.GetTools() {
 		tools[i].ToolLibrary = lib
