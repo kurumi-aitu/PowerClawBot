@@ -16,6 +16,7 @@ type UserToolsLibraryManager struct {
 	toolsManager    interfaces.IToolsManager
 	agentManager    interfaces.IAgentManager
 	userEnvsManager interfaces.IUserEnvsManager
+	userManager     interfaces.IUserManager
 }
 
 // NewUserToolsLibraryManager 创建用户工具库池管理器
@@ -25,7 +26,35 @@ func NewUserToolsLibraryManager() *UserToolsLibraryManager {
 		toolsManager:    serverids.GetToolsManager(),
 		agentManager:    serverids.GetAgentManager(),
 		userEnvsManager: serverids.GetUserEnvsManager(),
+		userManager:     serverids.GetUserManager(),
 	}
+}
+
+// buildForkEnvs 构建 fork 所用的环境变量：
+// 先将用户字段以 UPPER_SNAKE_CASE 写入 map，再用用户自定义环境变量覆盖，允许用户值优先。
+func (m *UserToolsLibraryManager) buildForkEnvs(userId string) map[string]string {
+	envs := make(map[string]string)
+
+	// 将用户结构体字段写入环境变量（UPPER_SNAKE_CASE）
+	user, err := m.userManager.GetUserById(userId)
+	if err == nil && user != nil {
+		envs["USER_ID"] = user.Id
+		envs["USER_NAME"] = user.Username
+		envs["USER_ROLE"] = user.Role
+		envs["USER_AGENT"] = user.Agent
+		envs["USER_AGENT_TYPE"] = user.AgentType
+		envs["USER_TENANT_ID"] = user.TenantId
+	}
+
+	// 用用户自定义环境变量覆盖，用户配置优先
+	userEnvs, err := m.userEnvsManager.GetEnvsByUserId(userId)
+	if err == nil {
+		for k, v := range userEnvs {
+			envs[k] = v
+		}
+	}
+
+	return envs
 }
 
 // findInPool 从用户池中查找指定 ID 的工具库（调用方持有读锁）
@@ -73,12 +102,7 @@ func (m *UserToolsLibraryManager) GetToolsForUserByAgent(userId string, agent *m
 		m.mu.RUnlock()
 
 		if found == nil {
-			// 获取用户环境变量并 fork
-			envs, err := m.userEnvsManager.GetEnvsByUserId(userId)
-			if err != nil {
-				envs = map[string]string{}
-			}
-			forked := originalLib.Fork(envs)
+			forked := originalLib.Fork(m.buildForkEnvs(userId))
 
 			m.mu.Lock()
 			// 双重检查，防止并发重复 fork
@@ -156,11 +180,7 @@ func (m *UserToolsLibraryManager) GetToolForUserByToolName(userId string, toolNa
 	libId := originalLib.GetId()
 
 	// fork 并写入用户池（双重检查）
-	envs, err := m.userEnvsManager.GetEnvsByUserId(userId)
-	if err != nil {
-		envs = map[string]string{}
-	}
-	forked := originalLib.Fork(envs)
+	forked := originalLib.Fork(m.buildForkEnvs(userId))
 
 	m.mu.Lock()
 	if m.findInPool(userId, libId) == nil {
