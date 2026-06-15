@@ -64,7 +64,14 @@ export {
     tasksApi,
     knowledgeApi,
     userEnvsApi,
+    logsApi,
 } from './api/index.js';
+
+export type {
+    LogStreamOptions,
+    LogStreamController,
+    LogBuffer,
+} from './api/logs.js';
 
 export type {
     KnowledgeGroup,
