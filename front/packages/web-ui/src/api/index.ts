@@ -18,7 +18,11 @@ export {
     mcpsApi,
     tasksApi,
     userEnvsApi,
-    type McpService
+    logsApi,
+    type McpService,
+    type LogStreamOptions,
+    type LogStreamController,
+    type LogBuffer
 } from '@xyxandwxx/api-gateway';
 
 // 重新导出数据类型

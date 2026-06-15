@@ -13,3 +13,4 @@ export { issuesApi, type IssueBoardSummary, type IssueBoardDetail } from './issu
 export { tasksApi } from './tasks.js';
 export { knowledgeApi, type KnowledgeGroup, type ListKnowledgeGroupsResponse } from './knowledge.js';
 export { userEnvsApi, type UserEnvs } from './user-envs.js';
+export { logsApi, type LogStreamOptions, type LogStreamController, type LogBuffer } from './logs.js';
