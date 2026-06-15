@@ -3,6 +3,7 @@ package agents
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"power-claw-bot/common/database"
 	"power-claw-bot/common/interfaces"
@@ -52,10 +53,35 @@ func NewSkillManager() *SkillManager {
 }
 
 // LoadSkillsToMemory 从数据库加载技能到内存
+// 如果数据库表为空，则从本地 skills 目录加载技能到数据库
 func (sm *SkillManager) LoadSkillsToMemory() error {
 	ctx := context.Background()
 	b := database.NewBuilder(sm.db.GetDialect())
 
+	// 快速检查技能表是否为空（使用 COUNT 查询，比 SELECT * 更高效）
+	countQuery, countArgs, err := b.Select("COUNT(*)").From("skills").ToSql()
+	if err != nil {
+		return err
+	}
+	var count int
+	if err := sm.db.GetContext(ctx, &count, countQuery, countArgs...); err != nil {
+		return fmt.Errorf("检查技能表失败: %w", err)
+	}
+
+	// 如果数据库为空，从本地目录加载
+	if count == 0 {
+		if sm.logger != nil {
+			sm.logger.Info("[SkillManager] 技能表为空，从本地目录加载...")
+		}
+		if err := sm.loadSkillsFromDirectory(); err != nil {
+			if sm.logger != nil {
+				sm.logger.Error("[SkillManager] 从本地目录加载技能失败", err)
+			}
+			// 不返回错误，允许继续启动
+		}
+	}
+
+	// 查询所有技能加载到内存
 	query, args, err := b.Select("*").From("skills").OrderBy("name ASC").ToSql()
 	if err != nil {
 		return err
@@ -73,6 +99,90 @@ func (sm *SkillManager) LoadSkillsToMemory() error {
 		sm.logger.Info(fmt.Sprintf("[SkillManager] 加载 %d 个技能", len(sm.skills)))
 	}
 	return nil
+}
+
+// loadSkillsFromDirectory 从本地 skills 目录加载技能到数据库
+func (sm *SkillManager) loadSkillsFromDirectory() error {
+	// 获取 rootDir
+	rootDir := sm.config.GetRootDir()
+	skillsDir := filepath.Join(rootDir, "skills")
+
+	// 检查 skills 目录是否存在
+	if _, err := os.Stat(skillsDir); os.IsNotExist(err) {
+		if sm.logger != nil {
+			sm.logger.Info(fmt.Sprintf("[SkillManager] 技能目录不存在: %s", skillsDir))
+		}
+		return nil
+	}
+
+	// 读取 skills 目录下的子目录
+	entries, err := os.ReadDir(skillsDir)
+	if err != nil {
+		return fmt.Errorf("读取技能目录失败: %w", err)
+	}
+
+	loadedCount := 0
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+
+		skillDir := filepath.Join(skillsDir, entry.Name())
+		skill, err := LoadSkill(skillDir)
+		if err != nil {
+			if sm.logger != nil {
+				sm.logger.Error(fmt.Sprintf("[SkillManager] 加载技能 %s 失败", entry.Name()), err)
+			}
+			continue
+		}
+
+		// 跳过没有名称和描述的技能
+		if skill.Name == "" && skill.Describe == "" {
+			continue
+		}
+
+		// 保存到数据库
+		if _, err := sm.createSkillInDB(skill); err != nil {
+			if sm.logger != nil {
+				sm.logger.Error(fmt.Sprintf("[SkillManager] 保存技能 %s 到数据库失败", skill.Name), err)
+			}
+			continue
+		}
+
+		loadedCount++
+		if sm.logger != nil {
+			sm.logger.Info(fmt.Sprintf("[SkillManager] 已从目录加载技能: %s", skill.Name))
+		}
+	}
+
+	if sm.logger != nil {
+		sm.logger.Info(fmt.Sprintf("[SkillManager] 从本地目录加载了 %d 个技能", loadedCount))
+	}
+	return nil
+}
+
+// createSkillInDB 在数据库中创建技能
+func (sm *SkillManager) createSkillInDB(skill messages.Skill) (*messages.Skill, error) {
+	ctx := context.Background()
+	b := database.NewBuilder(sm.db.GetDialect())
+	now := time.Now().UnixMilli()
+
+	row := messageToSkillRow(skill)
+	row.CreatedAt = now
+	row.UpdatedAt = now
+
+	query, args, err := b.Insert("skills").
+		Columns("name", "description", "prompt", "root_dir", "skill_file_name", "is_global", "is_enabled", "created_at", "updated_at").
+		Values(row.Name, row.Description, row.Prompt, row.RootDir, row.SkillFileName, row.IsGlobal, row.IsEnabled, row.CreatedAt, row.UpdatedAt).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := sm.db.ExecContext(ctx, query, args...); err != nil {
+		return nil, err
+	}
+
+	return &skill, nil
 }
 
 // GetSkills 获取已加载的技能
