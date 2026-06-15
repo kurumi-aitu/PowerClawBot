@@ -12,6 +12,7 @@ import (
 	serverids "power-claw-bot/common/serverIds"
 	"strconv"
 	"sync"
+
 )
 
 const maxMemoryItems = 200
@@ -36,12 +37,13 @@ type AgentBuildMessageContext struct {
 	SkillUsage           messages.CallUsage
 	MessageVersion       int32 // 消息版本
 
-	logger       interfaces.ILogger
-	toolsManager interfaces.IToolsManager
-	config       interfaces.IPowerClawConfig
-	agentManager interfaces.IAgentManager
-	hookManager  interfaces.IMessageHookManager
-	messageMutex sync.Mutex
+	logger                  interfaces.ILogger
+	toolsManager            interfaces.IToolsManager
+	userToolsLibraryManager interfaces.IUserToolsLibraryManager
+	config                  interfaces.IPowerClawConfig
+	agentManager            interfaces.IAgentManager
+	hookManager             interfaces.IMessageHookManager
+	messageMutex            sync.Mutex
 }
 
 // NewAgentBuildMessageContext 创建智能体构建消息上下文
@@ -54,15 +56,16 @@ func NewAgentBuildMessageContext() *AgentBuildMessageContext {
 	skillUsage := messages.NewCallUsage()
 
 	return &AgentBuildMessageContext{
-		Messages:       make([]messages.BaseMessage, 0),
-		ToolUsage:      toolUsage,
-		SkillUsage:     skillUsage,
-		logger:         logger,
-		toolsManager:   toolsManager,
-		config:         config,
-		agentManager:   agentManager,
-		MessageVersion: CurrentMessageVersion,
-		hookManager:    serverids.GetMessageHookManager(),
+		Messages:                make([]messages.BaseMessage, 0),
+		ToolUsage:               toolUsage,
+		SkillUsage:              skillUsage,
+		logger:                  logger,
+		toolsManager:            toolsManager,
+		config:                  config,
+		agentManager:            agentManager,
+		MessageVersion:          CurrentMessageVersion,
+		hookManager:             serverids.GetMessageHookManager(),
+		userToolsLibraryManager: serverids.GetUserToolsLibraryManager(),
 	}
 }
 
@@ -297,23 +300,11 @@ func (c *AgentBuildMessageContext) CallTool(stacks *[]messages.IWorkflowStack, t
 		return "", fmt.Errorf("工具管理器未初始化")
 	}
 
+	user := c.UserSessionContext.GetUser()
 	// 获取工具列表
-	tools := c.toolsManager.GetTools()
-	if len(tools) == 0 {
-		return "", fmt.Errorf("未找到工具: %s", toolName)
-	}
-
-	// 查找工具
-	var foundTool *interfaces.ITools
-	for i, tool := range tools {
-		if tool.Name == toolName {
-			foundTool = &tools[i]
-			break
-		}
-	}
-
-	if foundTool == nil {
-		return "", fmt.Errorf("工具 %s 不存在", toolName)
+	foundTool, err := c.userToolsLibraryManager.GetToolForUserByToolName(user.Id, toolName)
+	if err != nil {
+		return "", fmt.Errorf("未找到工具: %s, 错误: %w", toolName, err)
 	}
 
 	// 构建调用上下文

@@ -2,15 +2,15 @@ package agents
 
 import (
 	"fmt"
-	"sync"
-
 	"power-claw-bot/common/interfaces"
+	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
+	"sync"
 )
 
 // UserToolsLibraryManager 用户工具库池管理器实现
 type UserToolsLibraryManager struct {
-	mu              sync.RWMutex
+	mu sync.RWMutex
 	// userPools 用户工具库池：userId -> 已 fork 的工具库列表
 	userPools       map[string][]interfaces.IToolsLibrary
 	toolsManager    interfaces.IToolsManager
@@ -43,6 +43,14 @@ func (m *UserToolsLibraryManager) GetToolsForUser(userId string, agentName strin
 	agent := m.agentManager.GetAgent(agentName)
 	if agent == nil {
 		return nil, fmt.Errorf("智能体不存在: %s", agentName)
+	}
+	return m.GetToolsForUserByAgent(userId, agent)
+}
+
+// GetToolsForUser 获取指定用户在指定智能体下可用的工具列表
+func (m *UserToolsLibraryManager) GetToolsForUserByAgent(userId string, agent *messages.Agent) ([]interfaces.ITools, error) {
+	if agent == nil {
+		return nil, fmt.Errorf("智能体不存在")
 	}
 
 	// 收集该智能体所需工具库（按库 ID 去重）
@@ -105,6 +113,74 @@ func (m *UserToolsLibraryManager) GetToolsForUser(userId string, agentName strin
 		}
 	}
 	return result, nil
+}
+
+// GetToolForUserByToolName 根据工具名获取指定用户的工具（含用户 fork 的工具库）
+// 优先从用户池中查找，命中则直接返回；未命中则从全局工具库 fork 后加入用户池再返回。
+func (m *UserToolsLibraryManager) GetToolForUserByToolName(userId string, toolName string) (interfaces.ITools, error) {
+	// 优先从用户池中查找
+	m.mu.RLock()
+	for _, lib := range m.userPools[userId] {
+		for _, t := range lib.GetTools() {
+			if t.Name == toolName {
+				tool := interfaces.ITools{
+					Name:        t.Name,
+					Describe:    t.Describe,
+					Params:      t.Params,
+					ToolLibrary: lib,
+				}
+				m.mu.RUnlock()
+				return tool, nil
+			}
+		}
+	}
+	m.mu.RUnlock()
+
+	// 用户池未命中，从全局工具库找到包含该工具的原始工具库
+	var originalLib interfaces.IToolsLibrary
+	for _, lib := range m.toolsManager.GetToolLibrarys() {
+		for _, t := range lib.GetTools() {
+			if t.Name == toolName {
+				originalLib = lib
+				break
+			}
+		}
+		if originalLib != nil {
+			break
+		}
+	}
+	if originalLib == nil {
+		return interfaces.ITools{}, fmt.Errorf("工具不存在: %s", toolName)
+	}
+
+	libId := originalLib.GetId()
+
+	// fork 并写入用户池（双重检查）
+	envs, err := m.userEnvsManager.GetEnvsByUserId(userId)
+	if err != nil {
+		envs = map[string]string{}
+	}
+	forked := originalLib.Fork(envs)
+
+	m.mu.Lock()
+	if m.findInPool(userId, libId) == nil {
+		m.userPools[userId] = append(m.userPools[userId], forked)
+	}
+	forkedLib := m.findInPool(userId, libId)
+	m.mu.Unlock()
+
+	// 从 forked 库中返回目标工具
+	for _, t := range forkedLib.GetTools() {
+		if t.Name == toolName {
+			return interfaces.ITools{
+				Name:        t.Name,
+				Describe:    t.Describe,
+				Params:      t.Params,
+				ToolLibrary: forkedLib,
+			}, nil
+		}
+	}
+	return interfaces.ITools{}, fmt.Errorf("工具库 fork 后未找到工具: %s", toolName)
 }
 
 // GetUserPool 获取指定用户的整个工具库池
