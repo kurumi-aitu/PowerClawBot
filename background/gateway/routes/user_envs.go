@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"power-claw-bot/common/interfaces"
+	"power-claw-bot/gateway/middleware"
 	serverids "power-claw-bot/common/serverIds"
 
 	"github.com/gin-gonic/gin"
@@ -15,15 +16,16 @@ func RegisterUserEnvsRoutes(router *gin.RouterGroup, logger interfaces.ILogger) 
 	envsRouter := router.Group("/user-envs")
 	{
 		// 获取当前用户的所有环境变量
-		envsRouter.GET("", func(c *gin.Context) {
-			userID := c.GetString("userId")
-			if userID == "" {
+		envsRouter.GET("", middleware.AuthenticateToken(), func(c *gin.Context) {
+			user := middleware.GetAuthUser(c)
+			if user == nil || user.UserId == "" {
 				c.JSON(http.StatusUnauthorized, gin.H{
 					"success": false,
-					"error":   "未授权",
+					"error":   "用户未认证",
 				})
 				return
 			}
+			userID := user.UserId
 
 			envsManager := serverids.GetUserEnvsManager()
 			if envsManager == nil {
@@ -50,15 +52,16 @@ func RegisterUserEnvsRoutes(router *gin.RouterGroup, logger interfaces.ILogger) 
 		})
 
 		// 添加或更新环境变量
-		envsRouter.PUT("", func(c *gin.Context) {
-			userID := c.GetString("userId")
-			if userID == "" {
+		envsRouter.PUT("", middleware.AuthenticateToken(), func(c *gin.Context) {
+			user := middleware.GetAuthUser(c)
+			if user == nil || user.UserId == "" {
 				c.JSON(http.StatusUnauthorized, gin.H{
 					"success": false,
-					"error":   "未授权",
+					"error":   "用户未认证",
 				})
 				return
 			}
+			userID := user.UserId
 
 			var req struct {
 				Key   string `json:"key" binding:"required"`
@@ -101,15 +104,16 @@ func RegisterUserEnvsRoutes(router *gin.RouterGroup, logger interfaces.ILogger) 
 		})
 
 		// 批量添加或更新环境变量
-		envsRouter.PUT("/batch", func(c *gin.Context) {
-			userID := c.GetString("userId")
-			if userID == "" {
+		envsRouter.PUT("/batch", middleware.AuthenticateToken(), func(c *gin.Context) {
+			user := middleware.GetAuthUser(c)
+			if user == nil || user.UserId == "" {
 				c.JSON(http.StatusUnauthorized, gin.H{
 					"success": false,
-					"error":   "未授权",
+					"error":   "用户未认证",
 				})
 				return
 			}
+			userID := user.UserId
 
 			var req struct {
 				Envs map[string]string `json:"envs" binding:"required"`
@@ -161,15 +165,16 @@ func RegisterUserEnvsRoutes(router *gin.RouterGroup, logger interfaces.ILogger) 
 		})
 
 		// 删除环境变量
-		envsRouter.DELETE("/:key", func(c *gin.Context) {
-			userID := c.GetString("userId")
-			if userID == "" {
+		envsRouter.DELETE("/:key", middleware.AuthenticateToken(), func(c *gin.Context) {
+			user := middleware.GetAuthUser(c)
+			if user == nil || user.UserId == "" {
 				c.JSON(http.StatusUnauthorized, gin.H{
 					"success": false,
-					"error":   "未授权",
+					"error":   "用户未认证",
 				})
 				return
 			}
+			userID := user.UserId
 
 			key := c.Param("key")
 			if key == "" {
@@ -208,7 +213,7 @@ func RegisterUserEnvsRoutes(router *gin.RouterGroup, logger interfaces.ILogger) 
 		})
 
 		// 管理员接口：获取指定用户的环境变量
-		envsRouter.GET("/admin/:userId", func(c *gin.Context) {
+		envsRouter.GET("/admin/:userId", middleware.AuthenticateToken(), func(c *gin.Context) {
 			// 检查管理员权限
 			role := c.GetString("role")
 			if role != "admin" {
