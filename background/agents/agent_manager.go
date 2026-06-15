@@ -71,25 +71,15 @@ func NewAgentManager() *AgentManager {
 }
 
 // LoadAgentsToMemory 从数据库加载智能体到内存
-// 如果数据库表为空，则从本地 agents 目录加载智能体到数据库
+// 如果 IsInitDatabase 为 false，则从本地 agents 目录加载智能体到数据库
 func (am *AgentManager) LoadAgentsToMemory() error {
 	ctx := context.Background()
 	b := database.NewBuilder(am.db.GetDialect())
 
-	// 快速检查智能体表是否为空
-	countQuery, countArgs, err := b.Select("COUNT(*)").From("agents").ToSql()
-	if err != nil {
-		return err
-	}
-	var count int
-	if err := am.db.GetContext(ctx, &count, countQuery, countArgs...); err != nil {
-		return fmt.Errorf("检查智能体表失败: %w", err)
-	}
-
-	// 如果数据库为空，从本地目录加载
-	if count == 0 {
+	// 检查是否需要从本地目录初始化数据库
+	if !am.config.GetIsInitDatabase() {
 		if am.logger != nil {
-			am.logger.Info("[AgentManager] 智能体表为空，从本地目录加载...")
+			am.logger.Info("[AgentManager] 首次初始化，从本地目录加载智能体...")
 		}
 		if err := am.loadAgentsFromDirectory(); err != nil {
 			if am.logger != nil {
@@ -199,7 +189,7 @@ func (am *AgentManager) loadAgentsFromDirectory() error {
 	return nil
 }
 
-// createAgentInDB 在数据库中创建智能体
+// createAgentInDB 在数据库中创建智能体（如果已存在则更新）
 func (am *AgentManager) createAgentInDB(agent messages.Agent) (*messages.Agent, error) {
 	ctx := context.Background()
 	now := time.Now().UnixMilli()
@@ -212,6 +202,45 @@ func (am *AgentManager) createAgentInDB(agent messages.Agent) (*messages.Agent, 
 		sysPrompt = &agent.SystemPrompt
 	}
 
+	// 检查是否已存在同名智能体
+	existingID, err := am.dbGetAgentID(ctx, agent.Name)
+	if err == nil && existingID > 0 {
+		// 已存在，更新
+		b := database.NewBuilder(am.db.GetDialect())
+		query, args, err := b.Update("agents").
+			Set("description", desc).
+			Set("system_prompt", sysPrompt).
+			Set("temperature", agent.Temperature).
+			Set("allow_all_agents", agent.AllowAllAgents).
+			Set("allow_all_tools", agent.AllowAllTools).
+			Set("allow_all_skills", agent.AllowAllSkills).
+			Set("is_enable_load_agent_doc", agent.IsEnableLoadAgentDoc).
+			Set("is_enabled", agent.IsEnabled).
+			Set("is_fake", agent.IsFake).
+			Set("updated_at", now).
+			Where(sq.Eq{"name": agent.Name}).
+			ToSql()
+		if err != nil {
+			return nil, err
+		}
+		if _, err := am.db.ExecContext(ctx, query, args...); err != nil {
+			return nil, err
+		}
+
+		// 更新关联关系
+		if err := am.dbSetRelations(ctx, existingID, agent); err != nil {
+			if am.logger != nil {
+				am.logger.Error(fmt.Sprintf("[AgentManager] 更新智能体 %s 关联关系失败", agent.Name), err)
+			}
+		}
+
+		if am.logger != nil {
+			am.logger.Info(fmt.Sprintf("[AgentManager] 智能体已更新: %s", agent.Name))
+		}
+		return &agent, nil
+	}
+
+	// 不存在，创建
 	b := database.NewBuilder(am.db.GetDialect())
 	query, args, err := b.Insert("agents").
 		Columns("name", "description", "system_prompt", "temperature",
@@ -241,6 +270,9 @@ func (am *AgentManager) createAgentInDB(agent messages.Agent) (*messages.Agent, 
 		}
 	}
 
+	if am.logger != nil {
+		am.logger.Info(fmt.Sprintf("[AgentManager] 智能体已创建: %s", agent.Name))
+	}
 	return &agent, nil
 }
 

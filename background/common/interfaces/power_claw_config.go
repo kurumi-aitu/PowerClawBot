@@ -84,4 +84,10 @@ type IPowerClawConfig interface {
 
 	// GetDefaultAdminPassword 获取默认管理员密码
 	GetDefaultAdminPassword() string
+
+	// GetIsInitDatabase 获取是否已初始化数据库
+	GetIsInitDatabase() bool
+
+	// SetIsInitDatabase 设置是否已初始化数据库
+	SetIsInitDatabase(val bool)
 }

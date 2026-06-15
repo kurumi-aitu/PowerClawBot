@@ -125,6 +125,14 @@ func initializeModules() error {
 		logger.Info("[Gateway] TenantHookManager 未初始化，跳过设置")
 	}
 
+	// 12. 标记数据库已初始化（下次启动不再从本地文件加载）
+	logger.Info("[Gateway] Setting IsInitDatabase to true...")
+	config := serverids.GetPowerClawConfig()
+	config.SetIsInitDatabase(true)
+	if err := config.SaveConfig(); err != nil {
+		logger.Error(fmt.Sprintf("[Gateway] 保存配置失败: %v", err))
+	}
+
 	logger.Info("[Gateway] All resources loaded successfully")
 	return nil
 }

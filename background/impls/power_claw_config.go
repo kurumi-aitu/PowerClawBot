@@ -28,6 +28,7 @@ type PowerClawConfig struct {
 	RegistrationWhitelist        config.RegistrationWhitelist `json:"registrationWhitelist"`
 	DatabaseConfig               config.DatabaseConfig        `json:"databaseConfig"`
 	DefaultAdminPassword         string                       `json:"defaultAdminPassword,omitempty"`
+	IsInitDatabase               bool                         `json:"isInitDatabase"`
 }
 
 // NewPowerClawConfig 创建一个新的 PowerClawConfig 实例。
@@ -260,6 +261,16 @@ func (c *PowerClawConfig) GetDefaultAdminPassword() string {
 		return "qwer123456__"
 	}
 	return c.DefaultAdminPassword
+}
+
+// GetIsInitDatabase 获取是否已初始化数据库
+func (c *PowerClawConfig) GetIsInitDatabase() bool {
+	return c.IsInitDatabase
+}
+
+// SetIsInitDatabase 设置是否已初始化数据库
+func (c *PowerClawConfig) SetIsInitDatabase(val bool) {
+	c.IsInitDatabase = val
 }
 
 // AppendModelTokenUsage 追加模型的 Token 用量统计。
