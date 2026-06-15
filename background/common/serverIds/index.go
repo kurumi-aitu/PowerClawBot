@@ -192,3 +192,9 @@ func GetUserEnvsManager() interfaces.IUserEnvsManager {
 	v, _ := ore.Get[interfaces.IUserEnvsManager](ctx)
 	return v
 }
+
+func GetUserToolsLibraryManager() interfaces.IUserToolsLibraryManager {
+	ctx := context.Background()
+	v, _ := ore.Get[interfaces.IUserToolsLibraryManager](ctx)
+	return v
+}

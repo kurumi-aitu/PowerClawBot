@@ -23,4 +23,9 @@ func Register() {
 	ore.RegisterFunc[interfaces.IToolsManager](ore.Singleton, func(ctx context.Context) (interfaces.IToolsManager, context.Context) {
 		return NewToolsManager(), ctx
 	})
+
+	// 注册用户工具库池管理器
+	ore.RegisterFunc[interfaces.IUserToolsLibraryManager](ore.Singleton, func(ctx context.Context) (interfaces.IUserToolsLibraryManager, context.Context) {
+		return NewUserToolsLibraryManager(), ctx
+	})
 }
