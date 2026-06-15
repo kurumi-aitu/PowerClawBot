@@ -151,9 +151,8 @@
             </el-form-item>
 
             <el-form-item label="请求头">
-              <el-input
+              <JsonEditor
                 v-model="headersInput"
-                type="textarea"
                 :rows="3"
                 placeholder='JSON格式: {"Content-Type": "application/json"}'
               />
@@ -161,9 +160,8 @@
           </template>
 
           <el-form-item label="环境变量">
-            <el-input
+            <JsonEditor
               v-model="envInput"
-              type="textarea"
               :rows="3"
               placeholder='JSON格式: {"KEY": "value"}'
             />
@@ -191,6 +189,7 @@ import { ElMessage } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 import { mcpsApi } from '../../../api/index.js';
 import type { MCPClientConfig } from '@xyxandwxx/api-gateway';
+import JsonEditor from '@/components/JsonEditor.vue';
 
 interface Props {
   modelValue: boolean;
@@ -402,7 +401,7 @@ const handleSubmit = async () => {
           return;
         }
       } else {
-        const res = await mcpsApi.create(formData.value.name, config);
+        const res = await mcpsApi.create(config);
         if (res.success) {
           ElMessage.success(res.warning || res.message || '添加成功');
         } else {
