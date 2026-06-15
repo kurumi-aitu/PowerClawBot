@@ -301,6 +301,8 @@ export const defaultChatSettings: ChatSettings = {
  * MCP 客户端配置
  */
 export interface MCPClientConfig {
+    /** 唯一标识（必填） */
+    id: string;
     version?: string;
     dependency?: 'python' | 'node';
     transportType: MCPTransportType;

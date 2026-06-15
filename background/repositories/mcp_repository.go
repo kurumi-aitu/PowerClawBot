@@ -65,9 +65,9 @@ func (r *mcpRepository) Create(ctx context.Context, service *MCPServiceRow) (int
 	service.UpdatedAt = now
 
 	query, args, err := b.Insert("mcp_services").
-		Columns("name", "description", "transport_type", "command", "args", "url",
+		Columns("id", "name", "description", "transport_type", "command", "args", "url",
 			"headers", "env", "timeout", "shell", "dependency", "version", "is_enabled", "created_at", "updated_at").
-		Values(service.Name, service.Description, service.TransportType, service.Command, service.Args, service.URL,
+		Values(service.ID, service.Name, service.Description, service.TransportType, service.Command, service.Args, service.URL,
 			service.Headers, service.Env, service.Timeout, service.Shell, service.Dependency, service.Version,
 			service.IsEnabled, service.CreatedAt, service.UpdatedAt).
 		ToSql()

@@ -17,7 +17,7 @@ import (
 
 // mcpServiceRow MCP 服务数据库行（对应 mcp_services 表）
 type mcpServiceRow struct {
-	ID            int64   `db:"id"`
+	ID            string  `db:"id"`
 	Name          string  `db:"name"`
 	Description   *string `db:"description"`
 	TransportType string  `db:"transport_type"`
@@ -421,6 +421,7 @@ func (m *McpManager) dbDelete(ctx context.Context, name string) error {
 
 func rowToMCPClientConfig(row *mcpServiceRow) interfaces.MCPClientConfig {
 	cfg := interfaces.MCPClientConfig{
+		ID:            row.ID,
 		Name:          row.Name,
 		TransportType: interfaces.MCPTransportType(row.TransportType),
 		Timeout:       row.Timeout,
@@ -455,6 +456,7 @@ func rowToMCPClientConfig(row *mcpServiceRow) interfaces.MCPClientConfig {
 
 func mcpClientConfigToRow(config interfaces.MCPClientConfig, now int64) *mcpServiceRow {
 	row := &mcpServiceRow{
+		ID:            config.ID,
 		Name:          config.Name,
 		TransportType: string(config.TransportType),
 		Timeout:       config.Timeout,

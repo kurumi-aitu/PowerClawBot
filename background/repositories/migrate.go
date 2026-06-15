@@ -162,8 +162,8 @@ func MigrateAll(db database.IDatabase) error {
 		)`, autoInc),
 
 		// MCP 服务表
-		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS mcp_services (
-			id %s,
+		`CREATE TABLE IF NOT EXISTS mcp_services (
+			id VARCHAR(128) PRIMARY KEY,
 			name VARCHAR(128) UNIQUE NOT NULL,
 			description TEXT,
 			transport_type VARCHAR(32) NOT NULL,
@@ -179,7 +179,7 @@ func MigrateAll(db database.IDatabase) error {
 			is_enabled BOOLEAN DEFAULT TRUE,
 			created_at BIGINT NOT NULL,
 			updated_at BIGINT NOT NULL
-		)`, autoInc),
+		)`,
 
 		// 环境变量表
 		`CREATE TABLE IF NOT EXISTS envs (

@@ -130,7 +130,7 @@ type ToolRow struct {
 
 // MCPServiceRow MCP 服务表行（对应 mcp_services 表）
 type MCPServiceRow struct {
-	ID            int64   `db:"id"`
+	ID            string  `db:"id"`
 	Name          string  `db:"name"`
 	Description   *string `db:"description"`
 	TransportType string  `db:"transport_type"`
