@@ -86,11 +86,7 @@ func (tm *ToolsManager) LoadToolsToMemory() error {
 	}
 
 	tm.addToolLibrary(inner_tools.NewFileOperatorToolLibrary())
-	tm.addToolLibrary(inner_tools_files.NewReadToolLibrary())
-	tm.addToolLibrary(inner_tools_files.NewWriteToolLibrary())
-	tm.addToolLibrary(inner_tools_files.NewEditorToolLibrary())
-	tm.addToolLibrary(inner_tools_files.NewGrepToolLibrary())
-	tm.addToolLibrary(inner_tools_files.NewGlobToolLibrary())
+	tm.addToolLibrary(inner_tools_files.NewFilesToolLibrary())
 	tm.addToolLibrary(inner_tools_agents.NewPlanToolLibrary())
 	tm.addToolLibrary(inner_tools.NewEnvManagerToolLibrary(envManager))
 	tm.addToolLibrary(inner_tools.NewStaticPageManagerLibrary(pageRouterManager))
