@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/jmoiron/sqlx"
-	_ "github.com/mattn/go-sqlite3"
+	_ "modernc.org/sqlite"
 
 	"power-claw-bot/common/database"
 )
@@ -31,7 +31,7 @@ func NewSQLiteDatabase(dbPath string, debug bool) *SQLiteDatabase {
 // Init 初始化数据库连接，启用 WAL 模式提升并发性能
 func (s *SQLiteDatabase) Init() error {
 	dsn := fmt.Sprintf("%s?_journal_mode=WAL&_busy_timeout=5000&_foreign_keys=on", s.dbPath)
-	db, err := sqlx.Open("sqlite3", dsn)
+	db, err := sqlx.Open("sqlite", dsn)
 	if err != nil {
 		return fmt.Errorf("打开 SQLite 数据库失败: %w", err)
 	}
