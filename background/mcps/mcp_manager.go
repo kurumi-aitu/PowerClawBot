@@ -45,7 +45,6 @@ type McpManager struct {
 	config       interfaces.IPowerClawConfig
 	logger       interfaces.ILogger
 	envManager   *env.EnvManager
-	factory      *clients.MCPClientFactory
 	mu           sync.RWMutex
 }
 
@@ -67,24 +66,9 @@ func NewMcpManager() *McpManager {
 		db:           db,
 		clients:      make(map[string]clients.MCPClient),
 		clientStatus: make(map[string]interfaces.McpClientStatus),
-		config:       config,
-		logger:       logger,
-		envManager:   em,
-		factory:      &clients.MCPClientFactory{},
-	}
-}
-
-// setClientFactory 为客户端设置工厂函数（用于 Fork）
-func (m *McpManager) setClientFactory(client clients.MCPClient) {
-	// 检查客户端是否支持设置工厂函数
-	if setter, ok := client.(interface {
-		SetFactory(clients.MCPClientFactoryFunc)
-	}); ok {
-		factoryFunc := func(config interfaces.MCPClientConfig) (clients.MCPClient, error) {
-			mcpDir := filepath.Join(m.config.GetRootDir(), "mcps")
-			return m.factory.CreateClient(mcpDir, config, m.envManager)
-		}
-		setter.SetFactory(factoryFunc)
+		config:     config,
+		logger:     logger,
+		envManager: em,
 	}
 }
 
@@ -116,7 +100,7 @@ func (m *McpManager) LoadServices() error {
 			config := rowToMCPClientConfig(svcRow)
 			name := svcRow.Name
 
-			client, err := m.factory.CreateClient(mcpDir, config, m.envManager)
+			client, err := (&clients.MCPClientFactory{}).CreateClient(mcpDir, config, m.envManager)
 			if err != nil {
 				if m.logger != nil {
 					m.logger.Error(fmt.Sprintf("[McpManager] 创建 MCP 客户端失败 %s", name), err)
@@ -126,9 +110,6 @@ func (m *McpManager) LoadServices() error {
 				mu.Unlock()
 				return
 			}
-
-			// 设置工厂函数，用于 Fork 时创建新实例
-			m.setClientFactory(client)
 
 			if err := client.Connect(); err != nil {
 				if m.logger != nil {
@@ -171,14 +152,11 @@ func (m *McpManager) AddService(config interfaces.MCPClientConfig) (interfaces.I
 	}
 
 	mcpDir := filepath.Join(m.config.GetRootDir(), "mcps")
-	client, err := m.factory.CreateClient(mcpDir, config, m.envManager)
+	client, err := (&clients.MCPClientFactory{}).CreateClient(mcpDir, config, m.envManager)
 	if err != nil {
 		m.clientStatus[name] = interfaces.McpClientStatus{Connected: false, Error: err.Error()}
 		return nil, err
 	}
-
-	// 设置工厂函数，用于 Fork 时创建新实例
-	m.setClientFactory(client)
 
 	if err := client.Connect(); err != nil {
 		m.clientStatus[name] = interfaces.McpClientStatus{Connected: false, Error: err.Error()}
@@ -210,7 +188,7 @@ func (m *McpManager) UpdateService(name string, config interfaces.MCPClientConfi
 	}
 
 	mcpDir := filepath.Join(m.config.GetRootDir(), "mcps")
-	client, err := m.factory.CreateClient(mcpDir, config, m.envManager)
+	client, err := (&clients.MCPClientFactory{}).CreateClient(mcpDir, config, m.envManager)
 	if err != nil {
 		m.clientStatus[name] = interfaces.McpClientStatus{Connected: false, Error: err.Error()}
 		return false, err

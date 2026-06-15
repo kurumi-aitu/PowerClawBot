@@ -31,6 +31,15 @@ func NewHTTPMCPClient(config interfaces.MCPClientConfig) (*HTTPMCPClient, error)
 	}, nil
 }
 
+// Fork 用叠加后的环境变量创建新的 HTTP 客户端实例
+func (c *HTTPMCPClient) Fork(envs map[string]string) interfaces.IToolsLibrary {
+	newClient, err := NewHTTPMCPClient(mergeEnvs(c.config, envs))
+	if err != nil {
+		return c
+	}
+	return newClient
+}
+
 // Connect 连接
 func (c *HTTPMCPClient) Connect() error {
 	return c.sdkMCPClient.Connect()

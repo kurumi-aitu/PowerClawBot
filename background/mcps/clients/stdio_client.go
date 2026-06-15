@@ -46,6 +46,15 @@ func NewStdioMCPClient(baseDir string, config interfaces.MCPClientConfig, envMan
 	return c, nil
 }
 
+// Fork 用叠加后的环境变量创建新的 Stdio 客户端实例
+func (c *StdioMCPClient) Fork(envs map[string]string) interfaces.IToolsLibrary {
+	newClient, err := NewStdioMCPClient(c.baseDir, mergeEnvs(c.config, envs), c.envManager)
+	if err != nil {
+		return c
+	}
+	return newClient
+}
+
 // Connect 连接（先检测依赖，再调用基类连接）
 func (c *StdioMCPClient) Connect() error {
 	if c.IsConnected() {

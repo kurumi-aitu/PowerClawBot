@@ -31,6 +31,15 @@ func NewStreamableHTTPMCPClient(config interfaces.MCPClientConfig) (*StreamableH
 	}, nil
 }
 
+// Fork 用叠加后的环境变量创建新的 StreamableHTTP 客户端实例
+func (c *StreamableHTTPMCPClient) Fork(envs map[string]string) interfaces.IToolsLibrary {
+	newClient, err := NewStreamableHTTPMCPClient(mergeEnvs(c.config, envs))
+	if err != nil {
+		return c
+	}
+	return newClient
+}
+
 // Connect 连接
 func (c *StreamableHTTPMCPClient) Connect() error {
 	return c.sdkMCPClient.Connect()

@@ -53,6 +53,15 @@ func NewWebSocketMCPClient(config interfaces.MCPClientConfig) (*WebSocketMCPClie
 	}, nil
 }
 
+// Fork 用叠加后的环境变量创建新的 WebSocket 客户端实例
+func (c *WebSocketMCPClient) Fork(envs map[string]string) interfaces.IToolsLibrary {
+	newClient, err := NewWebSocketMCPClient(mergeEnvs(c.config, envs))
+	if err != nil {
+		return c
+	}
+	return newClient
+}
+
 // Connect 连接
 func (c *WebSocketMCPClient) Connect() error {
 	if c.IsConnected() {

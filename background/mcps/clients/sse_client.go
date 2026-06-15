@@ -31,6 +31,15 @@ func NewSSEMCPClient(config interfaces.MCPClientConfig) (*SSEMCPClient, error) {
 	}, nil
 }
 
+// Fork 用叠加后的环境变量创建新的 SSE 客户端实例
+func (c *SSEMCPClient) Fork(envs map[string]string) interfaces.IToolsLibrary {
+	newClient, err := NewSSEMCPClient(mergeEnvs(c.config, envs))
+	if err != nil {
+		return c
+	}
+	return newClient
+}
+
 // Connect 连接
 func (c *SSEMCPClient) Connect() error {
 	return c.sdkMCPClient.Connect()
