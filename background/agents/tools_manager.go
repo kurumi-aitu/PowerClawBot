@@ -1,4 +1,4 @@
-package ai
+package agents
 
 import (
 	"fmt"
@@ -9,6 +9,7 @@ import (
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/mcps"
+
 )
 
 // ToolsManager 工具管理器实现

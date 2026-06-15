@@ -1,18 +1,17 @@
-package ai
+package agents
 
 import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"sync"
-	"time"
-
-	sq "github.com/Masterminds/squirrel"
-
 	"power-claw-bot/common/database"
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
+	"sync"
+	"time"
+
+	sq "github.com/Masterminds/squirrel"
 )
 
 // skillRow 技能数据库行（对应 skills 表）
@@ -373,4 +372,3 @@ func messageToSkillRow(skill messages.Skill) *skillRow {
 	}
 	return row
 }
-

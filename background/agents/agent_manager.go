@@ -1,21 +1,20 @@
-package ai
+package agents
 
 import (
 	"context"
 	"fmt"
 	"os"
 	"path/filepath"
+	"power-claw-bot/common/database"
+	"power-claw-bot/common/interfaces"
+	"power-claw-bot/common/messages"
+	serverids "power-claw-bot/common/serverIds"
 	"strings"
 	"sync"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/jmoiron/sqlx"
-
-	"power-claw-bot/common/database"
-	"power-claw-bot/common/interfaces"
-	"power-claw-bot/common/messages"
-	serverids "power-claw-bot/common/serverIds"
 )
 
 // agentRow 智能体数据库行（对应 agents 表）
@@ -704,9 +703,9 @@ func (am *AgentManager) dbSetRelations(ctx context.Context, agentID int64, agent
 	}()
 
 	type relation struct {
-		table    string
-		nameCol  string
-		values   []string
+		table   string
+		nameCol string
+		values  []string
 	}
 
 	relations := []relation{

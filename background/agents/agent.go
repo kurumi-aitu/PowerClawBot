@@ -1,10 +1,11 @@
-package ai
+package agents
 
 import (
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"power-claw-bot/common/messages"
+
 )
 
 // LoadAgent 从目录加载智能体
@@ -55,4 +56,3 @@ func SaveAgentConfig(agentDir string, agent messages.Agent) error {
 	roleMdPath := filepath.Join(agentDir, "role.md")
 	return os.WriteFile(roleMdPath, []byte(systemPrompt), 0644)
 }
-

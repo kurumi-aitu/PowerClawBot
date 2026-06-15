@@ -1,4 +1,4 @@
-package ai
+package agents
 
 import (
 	"os"
@@ -6,6 +6,7 @@ import (
 	"power-claw-bot/common/messages"
 	"regexp"
 	"strings"
+
 )
 
 // LoadSkill 从目录加载技能
