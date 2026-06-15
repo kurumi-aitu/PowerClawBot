@@ -17,6 +17,7 @@ export {
     workspaceApi,
     mcpsApi,
     tasksApi,
+    userEnvsApi,
     type McpService
 } from '@xyxandwxx/api-gateway';
 
@@ -37,5 +38,6 @@ export type {
     UserListItem,
     UpdateUserAgentRequest,
     MessagesResponse,
-    UploadFileResult
+    UploadFileResult,
+    UserEnvs
 } from '@xyxandwxx/api-gateway';

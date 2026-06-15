@@ -252,18 +252,83 @@
             </el-form-item>
           </el-form>
         </el-card>
+
+        <!-- 用户环境变量配置 -->
+        <el-card class="settings-card">
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">用户环境变量</span>
+              <span class="card-subtitle">管理您的环境变量，可在智能体和工具中使用</span>
+            </div>
+          </template>
+
+          <div class="env-actions">
+            <el-button type="primary" @click="showAddEnvDialog">
+              <el-icon><Plus /></el-icon>
+              添加环境变量
+            </el-button>
+            <el-button @click="loadEnvs" :loading="loadingEnvs">
+              <el-icon><Refresh /></el-icon>
+              刷新
+            </el-button>
+          </div>
+
+          <el-table :data="envList" style="width: 100%" v-loading="loadingEnvs">
+            <el-table-column prop="key" label="变量名" min-width="200" />
+            <el-table-column label="变量值" min-width="300">
+              <template #default="{ row }">
+                <span class="env-value">{{ maskValue(row.value) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="160" fixed="right">
+              <template #default="{ row }">
+                <el-button size="small" @click="showEditEnvDialog(row)">编辑</el-button>
+                <el-button size="small" type="danger" @click="deleteEnv(row.key)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-card>
       </template>
     </el-skeleton>
+
+    <!-- 环境变量编辑对话框 -->
+    <el-dialog
+      v-model="envDialogVisible"
+      :title="envDialogMode === 'add' ? '添加环境变量' : '编辑环境变量'"
+      width="500px"
+    >
+      <el-form :model="envForm" label-width="100px">
+        <el-form-item label="变量名" required>
+          <el-input
+            v-model="envForm.key"
+            placeholder="请输入变量名，如 API_KEY"
+            :disabled="envDialogMode === 'edit'"
+          />
+        </el-form-item>
+        <el-form-item label="变量值" required>
+          <el-input
+            v-model="envForm.value"
+            type="textarea"
+            :rows="3"
+            placeholder="请输入变量值"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="envDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveEnv">确定</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { configApi } from '../../api/index.js';
-import type { ContextCompactStrategyConfig, ContextCompactStrategy, ToolCallConfig, ChatSettings, KnowledgeRagConfig } from '@xyxandwxx/api-gateway';
-import { ElMessage } from 'element-plus';
-import { Refresh } from '@element-plus/icons-vue';
+import { configApi, userEnvsApi } from '../../api/index.js';
+import type { ContextCompactStrategyConfig, ContextCompactStrategy, ToolCallConfig, ChatSettings, KnowledgeRagConfig, UserEnvs } from '@xyxandwxx/api-gateway';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { Refresh, Plus } from '@element-plus/icons-vue';
 
 const { t } = useI18n();
 
@@ -315,8 +380,16 @@ const ragForm = ref<KnowledgeRagConfig>({
   }
 });
 
+// 环境变量相关状态
+const loadingEnvs = ref(false);
+const envDialogVisible = ref(false);
+const envDialogMode = ref<'add' | 'edit'>('add');
+const envForm = ref({ key: '', value: '' });
+const envList = ref<Array<{ key: string; value: string }>>([]);
+
 onMounted(() => {
   loadConfig();
+  loadEnvs();
 });
 
 const loadConfig = async () => {
@@ -472,6 +545,86 @@ const saveRagConfig = async () => {
     savingRag.value = false;
   }
 };
+
+// 加载环境变量
+const loadEnvs = async () => {
+  loadingEnvs.value = true;
+  try {
+    const res = await userEnvsApi.getEnvs();
+    if (res.success && res.data) {
+      envList.value = Object.entries(res.data).map(([key, value]) => ({ key, value }));
+    }
+  } catch (error) {
+    console.error('Failed to load envs:', error);
+  } finally {
+    loadingEnvs.value = false;
+  }
+};
+
+// 显示添加环境变量对话框
+const showAddEnvDialog = () => {
+  envDialogMode.value = 'add';
+  envForm.value = { key: '', value: '' };
+  envDialogVisible.value = true;
+};
+
+// 显示编辑环境变量对话框
+const showEditEnvDialog = (row: { key: string; value: string }) => {
+  envDialogMode.value = 'edit';
+  envForm.value = { key: row.key, value: row.value };
+  envDialogVisible.value = true;
+};
+
+// 保存环境变量
+const saveEnv = async () => {
+  if (!envForm.value.key.trim()) {
+    ElMessage.warning('请输入变量名');
+    return;
+  }
+
+  try {
+    const res = await userEnvsApi.putEnv(envForm.value.key.trim(), envForm.value.value);
+    if (res.success) {
+      ElMessage.success(envDialogMode.value === 'add' ? '环境变量已添加' : '环境变量已更新');
+      envDialogVisible.value = false;
+      await loadEnvs();
+    } else {
+      ElMessage.error(res.error || '操作失败');
+    }
+  } catch (error) {
+    console.error('Failed to save env:', error);
+    ElMessage.error('操作失败');
+  }
+};
+
+// 删除环境变量
+const deleteEnv = async (key: string) => {
+  try {
+    await ElMessageBox.confirm(`确定要删除环境变量 "${key}" 吗？`, '确认删除', {
+      type: 'warning',
+    });
+
+    const res = await userEnvsApi.deleteEnv(key);
+    if (res.success) {
+      ElMessage.success('环境变量已删除');
+      await loadEnvs();
+    } else {
+      ElMessage.error(res.error || '删除失败');
+    }
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('Failed to delete env:', error);
+      ElMessage.error('删除失败');
+    }
+  }
+};
+
+// 遮罩显示敏感值
+const maskValue = (value: string) => {
+  if (!value) return '';
+  if (value.length <= 4) return '****';
+  return value.substring(0, 2) + '****' + value.substring(value.length - 2);
+};
 </script>
 
 <style scoped>
@@ -531,5 +684,16 @@ const saveRagConfig = async () => {
   font-size: 12px;
   color: var(--el-text-color-secondary);
   line-height: 1.4;
+}
+
+.env-actions {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.env-value {
+  font-family: monospace;
+  color: var(--el-text-color-regular);
 }
 </style>

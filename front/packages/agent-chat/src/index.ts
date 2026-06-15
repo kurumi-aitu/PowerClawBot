@@ -38,6 +38,7 @@ export {
   issuesApi,
   tasksApi,
   knowledgeApi,
+  userEnvsApi,
 
   // Config
   setWebSocketConfig,
@@ -126,6 +127,9 @@ export type {
   // Knowledge types
   KnowledgeGroup,
   ListKnowledgeGroupsResponse,
+
+  // User Envs types
+  UserEnvs,
 
   // Workspace types
   FileItem,
