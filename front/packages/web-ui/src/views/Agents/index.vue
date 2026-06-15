@@ -206,10 +206,7 @@
                   @input="handleSkillsSearchInput"
                   @focus="showSkillsDropdown = true"
                   @blur="handleSkillsSearchBlur"
-                  @keydown.enter.prevent="handleSkillEnterSelect"
-                  @keydown.up.prevent="navigateSkillDropdown(-1)"
-                  @keydown.down.prevent="navigateSkillDropdown(1)"
-                  @keydown.escape="showSkillsDropdown = false"
+                  @keydown="handleSkillKeydown"
                 >
                   <template #prefix>
                     <el-icon><Search /></el-icon>
@@ -298,10 +295,7 @@
                   @input="handleToolsSearchInput"
                   @focus="showToolsDropdown = true"
                   @blur="handleToolsSearchBlur"
-                  @keydown.enter.prevent="handleToolEnterSelect"
-                  @keydown.up.prevent="navigateToolDropdown(-1)"
-                  @keydown.down.prevent="navigateToolDropdown(1)"
-                  @keydown.escape="showToolsDropdown = false"
+                  @keydown="handleToolKeydown"
                 >
                   <template #prefix>
                     <el-icon><Search /></el-icon>
@@ -424,10 +418,7 @@
                   @input="handleSubAgentsSearchInput"
                   @focus="showSubAgentsDropdown = true"
                   @blur="handleSubAgentsSearchBlur"
-                  @keydown.enter.prevent="handleSubAgentEnterSelect"
-                  @keydown.up.prevent="navigateSubAgentDropdown(-1)"
-                  @keydown.down.prevent="navigateSubAgentDropdown(1)"
-                  @keydown.escape="showSubAgentsDropdown = false"
+                  @keydown="handleSubAgentKeydown"
                 >
                   <template #prefix>
                     <el-icon><Search /></el-icon>
@@ -944,6 +935,22 @@ const handleSkillsSearchBlur = () => {
   }, 200);
 };
 
+// 统一的技能搜索键盘事件处理
+const handleSkillKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    handleSkillEnterSelect();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    navigateSkillDropdown(-1);
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    navigateSkillDropdown(1);
+  } else if (e.key === 'Escape') {
+    showSkillsDropdown.value = false;
+  }
+};
+
 // 键盘导航下拉框
 const navigateSkillDropdown = (direction: number) => {
   const options = filteredSkillOptions.value;
@@ -1022,6 +1029,22 @@ const handleToolsSearchBlur = () => {
   setTimeout(() => {
     showToolsDropdown.value = false;
   }, 200);
+};
+
+// 统一的工具搜索键盘事件处理
+const handleToolKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    handleToolEnterSelect();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    navigateToolDropdown(-1);
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    navigateToolDropdown(1);
+  } else if (e.key === 'Escape') {
+    showToolsDropdown.value = false;
+  }
 };
 
 // 键盘导航下拉框
@@ -1104,6 +1127,22 @@ const handleSubAgentsSearchBlur = () => {
   setTimeout(() => {
     showSubAgentsDropdown.value = false;
   }, 200);
+};
+
+// 统一的子智能体搜索键盘事件处理
+const handleSubAgentKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    handleSubAgentEnterSelect();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    navigateSubAgentDropdown(-1);
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    navigateSubAgentDropdown(1);
+  } else if (e.key === 'Escape') {
+    showSubAgentsDropdown.value = false;
+  }
 };
 
 // 键盘导航下拉框

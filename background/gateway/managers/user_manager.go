@@ -17,16 +17,19 @@ import (
 // UserManager 用户管理器实现（数据库版本）
 type UserManager struct {
 	userRepo repositories.IUserRepository
+	config   interfaces.IPowerClawConfig
 	logger   interfaces.ILogger
 }
 
 // NewUserManager 创建用户管理器实例
 func NewUserManager() *UserManager {
 	db := serverids.GetDataBase()
+	config := serverids.GetPowerClawConfig()
 	logger := serverids.GetLogger()
 
 	return &UserManager{
 		userRepo: repositories.NewUserRepository(db.GetDB(), db.GetDialect()),
+		config:   config,
 		logger:   logger,
 	}
 }
@@ -42,7 +45,9 @@ func (m *UserManager) LoadUsersToMemory() error {
 
 	if !exists {
 		now := time.Now().UnixMilli()
-		passwordHash, err := utils.HashPassword("123456")
+		// 从配置获取默认管理员密码
+		defaultPassword := m.config.GetDefaultAdminPassword()
+		passwordHash, err := utils.HashPassword(defaultPassword)
 		if err != nil {
 			return fmt.Errorf("哈希默认密码失败: %w", err)
 		}

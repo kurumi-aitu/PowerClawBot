@@ -81,4 +81,7 @@ type IPowerClawConfig interface {
 
 	// GetDatabaseConfig 获取数据库配置
 	GetDatabaseConfig() config.DatabaseConfig
+
+	// GetDefaultAdminPassword 获取默认管理员密码
+	GetDefaultAdminPassword() string
 }

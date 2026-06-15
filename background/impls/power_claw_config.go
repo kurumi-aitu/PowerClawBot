@@ -27,6 +27,7 @@ type PowerClawConfig struct {
 	EmbeddingConfig              config.EmbedConfig           `json:"embeddingConfig"`
 	RegistrationWhitelist        config.RegistrationWhitelist `json:"registrationWhitelist"`
 	DatabaseConfig               config.DatabaseConfig        `json:"databaseConfig"`
+	DefaultAdminPassword         string                       `json:"defaultAdminPassword,omitempty"`
 }
 
 // NewPowerClawConfig 创建一个新的 PowerClawConfig 实例。
@@ -44,6 +45,7 @@ func NewPowerClawConfig(configPath string) *PowerClawConfig {
 		ChatSettings:                 config.DefaultChatSettings(),
 		RegistrationWhitelist:        config.DefaultRegistrationWhitelist(),
 		DatabaseConfig:               config.DefaultDatabaseConfig(),
+		DefaultAdminPassword:         "qwer123456__",
 	}
 
 	c.LoadConfig(configPath)
@@ -250,6 +252,14 @@ func (c *PowerClawConfig) SaveCustomModels() {
 // GetDatabaseConfig 获取数据库配置
 func (c *PowerClawConfig) GetDatabaseConfig() config.DatabaseConfig {
 	return c.DatabaseConfig
+}
+
+// GetDefaultAdminPassword 获取默认管理员密码
+func (c *PowerClawConfig) GetDefaultAdminPassword() string {
+	if c.DefaultAdminPassword == "" {
+		return "qwer123456__"
+	}
+	return c.DefaultAdminPassword
 }
 
 // AppendModelTokenUsage 追加模型的 Token 用量统计。
