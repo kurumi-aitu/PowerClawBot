@@ -30,9 +30,13 @@ const connectLogStream = async () => {
   abortController = new AbortController();
   const url = `/api/logs/stream`;
 
+  // 从本地存储获取 token
+  const token = localStorage.getItem('power_claw_access_token');
+
   try {
     const response = await fetch(url, {
-      signal: abortController.signal
+      signal: abortController.signal,
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
     });
 
     if (!response.ok) {

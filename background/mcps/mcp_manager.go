@@ -74,6 +74,20 @@ func NewMcpManager() *McpManager {
 	}
 }
 
+// setClientFactory 为客户端设置工厂函数（用于 Fork）
+func (m *McpManager) setClientFactory(client clients.MCPClient) {
+	// 检查客户端是否支持设置工厂函数
+	if setter, ok := client.(interface {
+		SetFactory(clients.MCPClientFactoryFunc)
+	}); ok {
+		factoryFunc := func(config interfaces.MCPClientConfig) (clients.MCPClient, error) {
+			mcpDir := filepath.Join(m.config.GetRootDir(), "mcps")
+			return m.factory.CreateClient(mcpDir, config, m.envManager)
+		}
+		setter.SetFactory(factoryFunc)
+	}
+}
+
 // LoadServices 从数据库加载所有启用的 MCP 服务并连接
 func (m *McpManager) LoadServices() error {
 	ctx := context.Background()
@@ -112,6 +126,9 @@ func (m *McpManager) LoadServices() error {
 				mu.Unlock()
 				return
 			}
+
+			// 设置工厂函数，用于 Fork 时创建新实例
+			m.setClientFactory(client)
 
 			if err := client.Connect(); err != nil {
 				if m.logger != nil {
@@ -159,6 +176,9 @@ func (m *McpManager) AddService(config interfaces.MCPClientConfig) (interfaces.I
 		m.clientStatus[name] = interfaces.McpClientStatus{Connected: false, Error: err.Error()}
 		return nil, err
 	}
+
+	// 设置工厂函数，用于 Fork 时创建新实例
+	m.setClientFactory(client)
 
 	if err := client.Connect(); err != nil {
 		m.clientStatus[name] = interfaces.McpClientStatus{Connected: false, Error: err.Error()}

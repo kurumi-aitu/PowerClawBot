@@ -6,6 +6,9 @@ import (
 	"sync"
 )
 
+// MCPClientFactoryFunc MCP 客户端工厂函数类型（用于 Fork 时创建新实例）
+type MCPClientFactoryFunc func(config interfaces.MCPClientConfig) (MCPClient, error)
+
 // BaseMCPClient MCP 客户端基类
 type BaseMCPClient struct {
 	config        interfaces.MCPClientConfig
@@ -17,6 +20,8 @@ type BaseMCPClient struct {
 	transportType interfaces.MCPTransportType
 	eventHandlers map[string][]func(...interface{})
 	mu            sync.RWMutex
+	// 工厂函数，用于 Fork 时创建新实例
+	factory MCPClientFactoryFunc
 }
 
 // NewBaseMCPClient 创建 MCP 客户端基类
@@ -30,6 +35,11 @@ func NewBaseMCPClient(config interfaces.MCPClientConfig) *BaseMCPClient {
 		tools:         make([]interfaces.ITools, 0),
 		eventHandlers: make(map[string][]func(...interface{})),
 	}
+}
+
+// SetFactory 设置工厂函数
+func (c *BaseMCPClient) SetFactory(factory MCPClientFactoryFunc) {
+	c.factory = factory
 }
 
 // GetId 获取工具库 ID
@@ -132,8 +142,63 @@ func (c *BaseMCPClient) updateTools(mcpTools []MCPTool) {
 	c.tools = tools
 }
 
-// Fork 分叉工具库（MCP 客户端不支持分叉，返回自身）
+// Fork 分叉工具库
+// 根据传输类型选择不同的 Fork 策略：
+// - HTTP/SSE/Streamable HTTP: 复用连接，修改 Header
+// - STDIO/WebSocket: 创建新实例
 func (c *BaseMCPClient) Fork(envs map[string]string) interfaces.IToolsLibrary {
-	// MCP 客户端不支持分叉，返回自身
+	// 合并环境变量
+	newConfig := mergeConfig(c.config, envs)
+
+	// 对于 HTTP 类型，直接修改 Header 即可
+	if c.isHTTPType() {
+		return c.forkWithNewHeaders(newConfig)
+	}
+
+	// 对于其他类型，使用工厂函数创建新实例
+	if c.factory != nil {
+		newClient, err := c.factory(newConfig)
+		if err == nil {
+			return newClient
+		}
+	}
+
+	// 降级：返回自身
 	return c
+}
+
+// isHTTPType 判断是否是 HTTP 类型传输
+func (c *BaseMCPClient) isHTTPType() bool {
+	return c.transportType == interfaces.MCPTransportTypeHTTP ||
+		c.transportType == interfaces.MCPTransportTypeSSE ||
+		c.transportType == interfaces.MCPTransportTypeSTREAMABLE_HTTP
+}
+
+// forkWithNewHeaders 创建带有新环境变量的 HTTP 客户端（子类应覆盖）
+func (c *BaseMCPClient) forkWithNewHeaders(newConfig interfaces.MCPClientConfig) interfaces.IToolsLibrary {
+	// 基类默认实现：使用工厂函数
+	if c.factory != nil {
+		newClient, err := c.factory(newConfig)
+		if err == nil {
+			return newClient
+		}
+	}
+	return c
+}
+
+// mergeConfig 合并环境变量到配置中
+func mergeConfig(config interfaces.MCPClientConfig, envs map[string]string) interfaces.MCPClientConfig {
+	newConfig := config
+	if newConfig.Env == nil {
+		newConfig.Env = make(map[string]string)
+	}
+	// 复制原有环境变量
+	for k, v := range config.Env {
+		newConfig.Env[k] = v
+	}
+	// 合并新环境变量（覆盖）
+	for k, v := range envs {
+		newConfig.Env[k] = v
+	}
+	return newConfig
 }
