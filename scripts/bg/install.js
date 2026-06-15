@@ -73,6 +73,7 @@ const modules = [
   'rag',
   'embed',
   'prompt',
+  'agents',
   'ai',
   'execute',
   'tasks',

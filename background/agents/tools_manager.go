@@ -2,14 +2,13 @@ package agents
 
 import (
 	"fmt"
-	"power-claw-bot/ai/inner_tools"
-	inner_tools_agents "power-claw-bot/ai/inner_tools/agents"
-	inner_tools_files "power-claw-bot/ai/inner_tools/files"
+	"power-claw-bot/agents/inner_tools"
+	inner_tools_agents "power-claw-bot/agents/inner_tools/agents"
+	inner_tools_files "power-claw-bot/agents/inner_tools/files"
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/mcps"
-
 )
 
 // ToolsManager 工具管理器实现

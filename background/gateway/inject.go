@@ -6,6 +6,7 @@ import (
 
 	"github.com/firasdarwish/ore"
 
+	"power-claw-bot/agents"
 	"power-claw-bot/ai"
 	"power-claw-bot/common/config"
 	"power-claw-bot/common/interfaces"
@@ -45,7 +46,10 @@ func registerServices() {
 	// 注册记忆管理服务
 	memory.Register()
 
-	// 注册 AI 相关服务（IAgentManager、ISkillManager 等）
+	// 注册智能体相关服务（IAgentManager、ISkillManager、IToolsManager）
+	agents.Register()
+
+	// 注册 AI 模型服务（IModel）
 	ai.Register()
 
 	// 注册知识库管理服务（IKnowledgeManager）

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"power-claw-bot/ai/inner_tools"
+	"power-claw-bot/agents/inner_tools"
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	"regexp"

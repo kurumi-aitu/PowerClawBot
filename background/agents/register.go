@@ -1,5 +1,13 @@
 package agents
 
+import (
+	"context"
+
+	"github.com/firasdarwish/ore"
+
+	"power-claw-bot/common/interfaces"
+)
+
 func Register() {
 	// 注册智能体管理器
 	ore.RegisterFunc[interfaces.IAgentManager](ore.Singleton, func(ctx context.Context) (interfaces.IAgentManager, context.Context) {
