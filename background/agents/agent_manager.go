@@ -71,11 +71,35 @@ func NewAgentManager() *AgentManager {
 }
 
 // LoadAgentsToMemory 从数据库加载智能体到内存
+// 如果数据库表为空，则从本地 agents 目录加载智能体到数据库
 func (am *AgentManager) LoadAgentsToMemory() error {
 	ctx := context.Background()
 	b := database.NewBuilder(am.db.GetDialect())
 
-	// 加载所有智能体
+	// 快速检查智能体表是否为空
+	countQuery, countArgs, err := b.Select("COUNT(*)").From("agents").ToSql()
+	if err != nil {
+		return err
+	}
+	var count int
+	if err := am.db.GetContext(ctx, &count, countQuery, countArgs...); err != nil {
+		return fmt.Errorf("检查智能体表失败: %w", err)
+	}
+
+	// 如果数据库为空，从本地目录加载
+	if count == 0 {
+		if am.logger != nil {
+			am.logger.Info("[AgentManager] 智能体表为空，从本地目录加载...")
+		}
+		if err := am.loadAgentsFromDirectory(); err != nil {
+			if am.logger != nil {
+				am.logger.Error("[AgentManager] 从本地目录加载智能体失败", err)
+			}
+			// 不返回错误，允许继续启动
+		}
+	}
+
+	// 加载所有智能体到内存
 	query, args, err := b.Select("*").From("agents").OrderBy("name ASC").ToSql()
 	if err != nil {
 		return err
@@ -113,6 +137,111 @@ func (am *AgentManager) LoadAgentsToMemory() error {
 		am.logger.Info(fmt.Sprintf("[AgentManager] 加载 %d 个智能体, %d 个组", len(am.agents), len(am.groups)))
 	}
 	return nil
+}
+
+// loadAgentsFromDirectory 从本地 agents 目录加载智能体到数据库
+func (am *AgentManager) loadAgentsFromDirectory() error {
+	// 获取 rootDir
+	rootDir := am.config.GetRootDir()
+	agentsDir := filepath.Join(rootDir, "agents")
+
+	// 检查 agents 目录是否存在
+	if _, err := os.Stat(agentsDir); os.IsNotExist(err) {
+		if am.logger != nil {
+			am.logger.Info(fmt.Sprintf("[AgentManager] 智能体目录不存在: %s", agentsDir))
+		}
+		return nil
+	}
+
+	// 读取 agents 目录下的子目录
+	entries, err := os.ReadDir(agentsDir)
+	if err != nil {
+		return fmt.Errorf("读取智能体目录失败: %w", err)
+	}
+
+	loadedCount := 0
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+
+		agentDir := filepath.Join(agentsDir, entry.Name())
+		agent, err := LoadAgent(agentDir)
+		if err != nil {
+			if am.logger != nil {
+				am.logger.Error(fmt.Sprintf("[AgentManager] 加载智能体 %s 失败", entry.Name()), err)
+			}
+			continue
+		}
+
+		// 跳过没有名称的智能体
+		if agent.Name == "" {
+			continue
+		}
+
+		// 保存到数据库
+		if _, err := am.createAgentInDB(agent); err != nil {
+			if am.logger != nil {
+				am.logger.Error(fmt.Sprintf("[AgentManager] 保存智能体 %s 到数据库失败", agent.Name), err)
+			}
+			continue
+		}
+
+		loadedCount++
+		if am.logger != nil {
+			am.logger.Info(fmt.Sprintf("[AgentManager] 已从目录加载智能体: %s", agent.Name))
+		}
+	}
+
+	if am.logger != nil {
+		am.logger.Info(fmt.Sprintf("[AgentManager] 从本地目录加载了 %d 个智能体", loadedCount))
+	}
+	return nil
+}
+
+// createAgentInDB 在数据库中创建智能体
+func (am *AgentManager) createAgentInDB(agent messages.Agent) (*messages.Agent, error) {
+	ctx := context.Background()
+	now := time.Now().UnixMilli()
+
+	var desc, sysPrompt *string
+	if agent.Describe != "" {
+		desc = &agent.Describe
+	}
+	if agent.SystemPrompt != "" {
+		sysPrompt = &agent.SystemPrompt
+	}
+
+	b := database.NewBuilder(am.db.GetDialect())
+	query, args, err := b.Insert("agents").
+		Columns("name", "description", "system_prompt", "temperature",
+			"allow_all_agents", "allow_all_tools", "allow_all_skills",
+			"is_enable_load_agent_doc", "is_enabled", "is_fake", "created_at", "updated_at").
+		Values(agent.Name, desc, sysPrompt, agent.Temperature,
+			agent.AllowAllAgents, agent.AllowAllTools, agent.AllowAllSkills,
+			agent.IsEnableLoadAgentDoc, agent.IsEnabled, agent.IsFake, now, now).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+	result, err := am.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+
+	agentID, err := result.LastInsertId()
+	if err != nil {
+		return nil, err
+	}
+
+	// 保存关联关系
+	if err := am.dbSetRelations(ctx, agentID, agent); err != nil {
+		if am.logger != nil {
+			am.logger.Error(fmt.Sprintf("[AgentManager] 保存智能体 %s 关联关系失败", agent.Name), err)
+		}
+	}
+
+	return &agent, nil
 }
 
 // loadAgentRelations 加载智能体关联关系（工具/技能/模型/子代理/知识库）
