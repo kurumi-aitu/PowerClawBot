@@ -147,3 +147,13 @@ type MCPServiceRow struct {
 	CreatedAt     int64   `db:"created_at"`
 	UpdatedAt     int64   `db:"updated_at"`
 }
+
+// EnvRow 环境变量表行（对应 envs 表）
+type EnvRow struct {
+	ID        string  `db:"id"`
+	Key       string  `db:"key"`
+	Value     string  `db:"value"`
+	UserID    string  `db:"user_id"`
+	CreatedAt int64   `db:"created_at"`
+	UpdatedAt int64   `db:"updated_at"`
+}

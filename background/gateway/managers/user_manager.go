@@ -10,8 +10,8 @@ import (
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
-	"power-claw-bot/gateway/repositories"
 	"power-claw-bot/gateway/utils"
+	"power-claw-bot/repositories"
 )
 
 // UserManager 用户管理器实现（数据库版本）

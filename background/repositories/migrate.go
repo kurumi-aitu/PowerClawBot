@@ -3,7 +3,6 @@ package repositories
 import (
 	"context"
 	"fmt"
-
 	"power-claw-bot/common/database"
 )
 
@@ -20,7 +19,7 @@ func MigrateAll(db database.IDatabase) error {
 
 	sqls := []string{
 		// 用户表
-		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS users (
+		`CREATE TABLE IF NOT EXISTS users (
 			id VARCHAR(36) PRIMARY KEY,
 			username VARCHAR(64) UNIQUE NOT NULL,
 			password_hash VARCHAR(128) NOT NULL,
@@ -32,12 +31,12 @@ func MigrateAll(db database.IDatabase) error {
 			last_login_at BIGINT,
 			created_at BIGINT NOT NULL,
 			updated_at BIGINT NOT NULL
-		)`),
+		)`,
 		`CREATE INDEX IF NOT EXISTS idx_users_username ON users(username)`,
 		`CREATE INDEX IF NOT EXISTS idx_users_role ON users(role)`,
 
 		// 用户任务表
-		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS user_tasks (
+		`CREATE TABLE IF NOT EXISTS user_tasks (
 			id VARCHAR(36) PRIMARY KEY,
 			user_id VARCHAR(36) NOT NULL,
 			name VARCHAR(128) NOT NULL,
@@ -52,7 +51,7 @@ func MigrateAll(db database.IDatabase) error {
 			last_run_at BIGINT,
 			created_at BIGINT NOT NULL,
 			updated_at BIGINT NOT NULL
-		)`),
+		)`,
 		`CREATE INDEX IF NOT EXISTS idx_user_tasks_user_id ON user_tasks(user_id)`,
 
 		// 智能体表
@@ -181,6 +180,18 @@ func MigrateAll(db database.IDatabase) error {
 			created_at BIGINT NOT NULL,
 			updated_at BIGINT NOT NULL
 		)`, autoInc),
+
+		// 环境变量表
+		`CREATE TABLE IF NOT EXISTS envs (
+			id VARCHAR(36) PRIMARY KEY,
+			key TEXT NOT NULL,
+			value TEXT NOT NULL,
+			user_id VARCHAR(36) NOT NULL,
+			created_at BIGINT NOT NULL,
+			updated_at BIGINT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_envs_user_id ON envs(user_id)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_envs_user_key ON envs(user_id, key)`,
 	}
 
 	for _, sql := range sqls {

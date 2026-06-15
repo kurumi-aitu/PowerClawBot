@@ -15,7 +15,7 @@ import (
 	"power-claw-bot/env"
 	"power-claw-bot/execute"
 	"power-claw-bot/gateway/managers"
-	"power-claw-bot/gateway/repositories"
+	"power-claw-bot/repositories"
 	"power-claw-bot/hookers"
 	"power-claw-bot/impls"
 	"power-claw-bot/logger"

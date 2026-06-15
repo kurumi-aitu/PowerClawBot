@@ -20,6 +20,7 @@ use (
 	./prompt
 	./python-manager
 	./rag
+	./repositories
 	./sqlite
 	./tasks
 )

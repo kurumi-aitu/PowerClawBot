@@ -186,3 +186,9 @@ func GetTenantHookManager() interfaces.ITenantHookManager {
 	v, _ := ore.Get[interfaces.ITenantHookManager](ctx)
 	return v
 }
+
+func GetUserEnvsManager() interfaces.IUserEnvsManager {
+	ctx := context.Background()
+	v, _ := ore.Get[interfaces.IUserEnvsManager](ctx)
+	return v
+}

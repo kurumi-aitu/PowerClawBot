@@ -26,6 +26,7 @@ require (
 	power-claw-bot/postgresql v0.0.0
 	power-claw-bot/prompt v0.0.0-00010101000000-000000000000
 	power-claw-bot/rag v0.0.0-00010101000000-000000000000
+	power-claw-bot/repositories v0.0.0
 	power-claw-bot/sqlite v0.0.0
 	power-claw-bot/tasks v0.0.0
 )
@@ -90,6 +91,7 @@ replace (
 	power-claw-bot/prompt => ../prompt
 	power-claw-bot/python-manager => ../python-manager
 	power-claw-bot/rag => ../rag
+	power-claw-bot/repositories => ../repositories
 	power-claw-bot/sqlite => ../sqlite
 	power-claw-bot/tasks => ../tasks
 )

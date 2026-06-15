@@ -171,7 +171,11 @@
       "Bash(GONOSUMCHECK=* GONOSUMDB=* GOFLAGS=-mod=mod GOPROXY=https://goproxy.cn,direct go mod tidy)",
       "Bash(GONOSUMCHECK=* GONOSUMDB=* GOPROXY=https://goproxy.cn,direct go mod download google.golang.org/genproto/googleapis/rpc@v0.0.0-20260519071638-aa98bba5eb94)",
       "Bash(GONOSUMCHECK=* GONOSUMDB=* GOPROXY=https://goproxy.cn,direct go mod tidy)",
-      "Bash(go test *)"
+      "Bash(go test *)",
+      "Bash(cp \"f:/workspace/nodejs/power-claw-bot/background/gateway/repositories/\"*.go \"f:/workspace/nodejs/power-claw-bot/background/repositories/\")"
+    ],
+    "additionalDirectories": [
+      "f:\\workspace\\nodejs\\power-claw-bot\\background\\gateway\\repositories"
     ]
   }
 }
