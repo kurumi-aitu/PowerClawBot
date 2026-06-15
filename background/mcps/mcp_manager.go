@@ -4,17 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"path/filepath"
-	"sync"
-	"time"
-
-	sq "github.com/Masterminds/squirrel"
-
 	"power-claw-bot/common/database"
 	"power-claw-bot/common/interfaces"
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/env"
 	"power-claw-bot/mcps/clients"
+	"sync"
+	"time"
+
+	sq "github.com/Masterminds/squirrel"
 )
 
 // mcpServiceRow MCP 服务数据库行（对应 mcp_services 表）
@@ -42,7 +40,6 @@ type McpManager struct {
 	db           database.IDatabase
 	clients      map[string]clients.MCPClient
 	clientStatus map[string]interfaces.McpClientStatus
-	config       interfaces.IPowerClawConfig
 	logger       interfaces.ILogger
 	envManager   *env.EnvManager
 	mu           sync.RWMutex
@@ -50,7 +47,6 @@ type McpManager struct {
 
 // NewMcpManager 创建 MCP 客户端管理器
 func NewMcpManager() *McpManager {
-	config := serverids.GetPowerClawConfig()
 	logger := serverids.GetLogger()
 	db := serverids.GetDataBase()
 	envManager := serverids.GetProcessEnvManager()
@@ -66,9 +62,8 @@ func NewMcpManager() *McpManager {
 		db:           db,
 		clients:      make(map[string]clients.MCPClient),
 		clientStatus: make(map[string]interfaces.McpClientStatus),
-		config:     config,
-		logger:     logger,
-		envManager: em,
+		logger:       logger,
+		envManager:   em,
 	}
 }
 
@@ -87,8 +82,6 @@ func (m *McpManager) LoadServices() error {
 		return nil
 	}
 
-	mcpDir := filepath.Join(m.config.GetRootDir(), "mcps")
-
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 
@@ -100,7 +93,7 @@ func (m *McpManager) LoadServices() error {
 			config := rowToMCPClientConfig(svcRow)
 			name := svcRow.Name
 
-			client, err := (&clients.MCPClientFactory{}).CreateClient(mcpDir, config, m.envManager)
+			client, err := (&clients.MCPClientFactory{}).CreateClient(config, m.envManager)
 			if err != nil {
 				if m.logger != nil {
 					m.logger.Error(fmt.Sprintf("[McpManager] 创建 MCP 客户端失败 %s", name), err)
@@ -151,8 +144,7 @@ func (m *McpManager) AddService(config interfaces.MCPClientConfig) (interfaces.I
 		return nil, err
 	}
 
-	mcpDir := filepath.Join(m.config.GetRootDir(), "mcps")
-	client, err := (&clients.MCPClientFactory{}).CreateClient(mcpDir, config, m.envManager)
+	client, err := (&clients.MCPClientFactory{}).CreateClient(config, m.envManager)
 	if err != nil {
 		m.clientStatus[name] = interfaces.McpClientStatus{Connected: false, Error: err.Error()}
 		return nil, err
@@ -187,8 +179,7 @@ func (m *McpManager) UpdateService(name string, config interfaces.MCPClientConfi
 		delete(m.clients, name)
 	}
 
-	mcpDir := filepath.Join(m.config.GetRootDir(), "mcps")
-	client, err := (&clients.MCPClientFactory{}).CreateClient(mcpDir, config, m.envManager)
+	client, err := (&clients.MCPClientFactory{}).CreateClient(config, m.envManager)
 	if err != nil {
 		m.clientStatus[name] = interfaces.McpClientStatus{Connected: false, Error: err.Error()}
 		return false, err
