@@ -100,8 +100,8 @@ type IToolsLibrary interface {
 	// Call 调用工具
 	Call(context *ToolCallContext, args map[string]interface{}) (interface{}, error)
 
-	// Fork 分叉工具库
-	Fork(envs map[string]string) IToolsLibrary
+	// Fork 分叉工具库，失败时返回 error
+	Fork(envs map[string]string) (IToolsLibrary, error)
 }
 
 // IMcpToolsLibrary MCP工具库接口

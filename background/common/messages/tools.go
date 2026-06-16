@@ -42,8 +42,6 @@ type MCPClientConfig struct {
 	Args []string `json:"args,omitempty"`
 	// URL
 	Url string `json:"url,omitempty"`
-	// 请求头
-	Headers map[string]string `json:"headers,omitempty"`
 	// 超时时间
 	Timeout int `json:"timeout,omitempty"`
 	// 是否使用 shell
@@ -52,7 +50,7 @@ type MCPClientConfig struct {
 	Name string `json:"name"`
 	// 客户端描述
 	Describe string `json:"describe"`
-	// 环境变量
+	// 环境变量（对 HTTP/SSE/WS/StreamableHTTP 同时作为请求头注入）
 	Env map[string]string `json:"env,omitempty"`
 }
 
