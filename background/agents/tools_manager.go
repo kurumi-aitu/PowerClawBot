@@ -96,6 +96,7 @@ func (tm *ToolsManager) LoadToolsToMemory() error {
 	tm.agentAndSkillsLib = inner_tools.NewAgentAndSkillsManagerLibrary(
 		serverids.GetUserManager(), skillManager, agentManager, knowledgeManager, tm, tm.logger, agentMemorySystem,
 	)
+	tm.addToolLibrary(tm.agentAndSkillsLib)
 	tm.tools = append(tm.tools, tm.agentAndSkillsLib.GetTools()...)
 
 	if tm.logger != nil {
