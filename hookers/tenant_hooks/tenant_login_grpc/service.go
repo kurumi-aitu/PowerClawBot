@@ -96,7 +96,7 @@ func (s *TenantHookServiceImpl) Authenticate(ctx context.Context, req *hookproto
 	// 构建用户信息
 	user := &hookproto.User{
 		Id:        userInfo.Id,
-		Username:  userInfo.UserName,
+		Username:  fmt.Sprintf("%s_%s", userInfo.UserName, tenantId),
 		Role:      "tenant",
 		IsEnabled: true,
 		TenantId:  tenantId,
