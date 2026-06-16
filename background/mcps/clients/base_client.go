@@ -133,8 +133,8 @@ func (c *BaseMCPClient) updateTools(mcpTools []MCPTool) {
 }
 
 // Fork 基类默认实现：返回自身（各子类应覆盖此方法）
-func (c *BaseMCPClient) Fork(_ map[string]string) interfaces.IToolsLibrary {
-	return c
+func (c *BaseMCPClient) Fork(_ map[string]string) (interfaces.IToolsLibrary, error) {
+	return c, nil
 }
 
 // mergeEnvs 将外部 envs 叠加到 config.Env 上，返回合并后的新配置。
