@@ -48,11 +48,11 @@ func (s *TenantHookServiceImpl) Authenticate(ctx context.Context, req *hookproto
 		}, nil
 	}
 
-	if req.User == nil || req.User.TenantId == "" {
-		logger.Warn("[Authenticate] TenantId 为空")
+	if req.User == nil {
+		logger.Warn("[Authenticate] 用户信息为空")
 		return &hookproto.AuthenticateResponse{
 			Success: false,
-			Error:   "TenantId 不能为空",
+			Error:   "用户不能为空",
 		}, nil
 	}
 

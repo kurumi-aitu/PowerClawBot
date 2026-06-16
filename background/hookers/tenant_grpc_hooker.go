@@ -34,14 +34,11 @@ func (h *TenantGrpcHooker) Authenticate(token string, userInfo interfaces.IUser)
 		Token: token,
 	}
 
-	// 传递用户信息给钩子（即使只有 TenantId）
-	if userInfo.Id != "" || userInfo.TenantId != "" {
-		req.User = &hookproto.User{
-			Id:       userInfo.Id,
-			Username: userInfo.Username,
-			Role:     userInfo.Role,
-			TenantId: userInfo.TenantId,
-		}
+	req.User = &hookproto.User{
+		Id:       userInfo.Id,
+		Username: userInfo.Username,
+		Role:     userInfo.Role,
+		TenantId: userInfo.TenantId,
 	}
 
 	// 使用超时上下文
