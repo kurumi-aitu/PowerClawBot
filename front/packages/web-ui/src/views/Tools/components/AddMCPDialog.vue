@@ -150,13 +150,6 @@
               />
             </el-form-item>
 
-            <el-form-item label="请求头">
-              <JsonEditor
-                v-model="headersInput"
-                :rows="3"
-                placeholder='JSON格式: {"Content-Type": "application/json"}'
-              />
-            </el-form-item>
           </template>
 
           <el-form-item label="环境变量">
@@ -214,7 +207,6 @@ const isEditMode = computed(() => !!props.editService);
 const activeTab = ref('detailed');
 const jsonInput = ref('');
 const argsInput = ref('');
-const headersInput = ref('');
 const envInput = ref('');
 const submitting = ref(false);
 const formRef = ref<FormInstance>();
@@ -229,7 +221,6 @@ const formData = ref<MCPClientConfig>({
   command: undefined,
   args: undefined,
   url: undefined,
-  headers: undefined,
   timeout: 10000,
   shell: false,
   env: undefined
@@ -259,9 +250,6 @@ watch(() => props.editService, (service) => {
     if (service.config.args) {
       argsInput.value = JSON.stringify(service.config.args, null, 2);
     }
-    if (service.config.headers) {
-      headersInput.value = JSON.stringify(service.config.headers, null, 2);
-    }
     if (service.config.env) {
       envInput.value = JSON.stringify(service.config.env, null, 2);
     }
@@ -271,7 +259,6 @@ watch(() => props.editService, (service) => {
 const onTransportTypeChange = () => {
   if (formData.value.transportType === 'stdio') {
     formData.value.url = undefined;
-    formData.value.headers = undefined;
     formData.value.timeout = undefined;
   } else {
     formData.value.command = undefined;
@@ -300,8 +287,13 @@ function fillFormFromRawConfig(name: string, config: Record<string, any>) {
   if (config.url) formData.value.url = config.url;
   if (config.command) formData.value.command = config.command;
   if (config.args) argsInput.value = JSON.stringify(config.args, null, 2);
-  if (config.headers) headersInput.value = JSON.stringify(config.headers, null, 2);
-  if (config.env) envInput.value = JSON.stringify(config.env, null, 2);
+  // 将 headers 合并到 env（headers 同名 key 覆盖 env）
+  const parsedEnv: Record<string, string> = config.env || {};
+  const parsedHeaders: Record<string, string> = config.headers || {};
+  const mergedEnv = { ...parsedEnv, ...parsedHeaders };
+  if (Object.keys(mergedEnv).length > 0) {
+    envInput.value = JSON.stringify(mergedEnv, null, 2);
+  }
   if (config.timeout) formData.value.timeout = config.timeout;
   if (config.shell !== undefined) formData.value.shell = config.shell;
   if (config.dependency) formData.value.dependency = config.dependency;
@@ -349,7 +341,6 @@ const handleSubmit = async () => {
 
     try {
       let args: string[] | undefined;
-      let headers: Record<string, string> | undefined;
       let env: Record<string, string> | undefined;
 
       if (argsInput.value.trim()) {
@@ -361,10 +352,6 @@ const handleSubmit = async () => {
         }
       }
 
-      if (headersInput.value.trim()) {
-        headers = JSON.parse(headersInput.value);
-      }
-
       if (envInput.value.trim()) {
         env = JSON.parse(envInput.value);
       }
@@ -372,13 +359,11 @@ const handleSubmit = async () => {
       const config: MCPClientConfig = {
         ...formData.value,
         args,
-        headers,
         env
       };
 
       if (config.transportType === 'stdio') {
         delete config.url;
-        delete config.headers;
         delete config.timeout;
       } else {
         delete config.command;
@@ -427,7 +412,6 @@ const handleClose = () => {
   activeTab.value = 'detailed';
   jsonInput.value = '';
   argsInput.value = '';
-  headersInput.value = '';
   envInput.value = '';
   formData.value = {
     id: '',
@@ -439,7 +423,6 @@ const handleClose = () => {
     command: undefined,
     args: undefined,
     url: undefined,
-    headers: undefined,
     timeout: 10000,
     shell: false,
     env: undefined
