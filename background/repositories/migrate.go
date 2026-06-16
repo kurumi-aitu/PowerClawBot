@@ -192,8 +192,6 @@ func MigrateAll(db database.IDatabase) error {
 		`CREATE INDEX IF NOT EXISTS idx_envs_user_id ON envs(user_id)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_envs_user_key ON envs(user_id, key)`,
 
-		// 迁移：删除 mcp_services 旧的 headers 列（SQLite 3.35+ / PostgreSQL 均支持）
-		`ALTER TABLE mcp_services DROP COLUMN IF EXISTS headers`,
 	}
 
 	for _, sql := range sqls {
@@ -201,6 +199,10 @@ func MigrateAll(db database.IDatabase) error {
 			return fmt.Errorf("迁移失败 [%s]: %w", sql[:min(50, len(sql))], err)
 		}
 	}
+
+	// 迁移：删除 mcp_services 旧的 headers 列
+	// SQLite 不支持 IF EXISTS，列不存在时报错属正常情况，直接忽略
+	db.ExecContext(ctx, `ALTER TABLE mcp_services DROP COLUMN headers`)
 
 	return nil
 }
