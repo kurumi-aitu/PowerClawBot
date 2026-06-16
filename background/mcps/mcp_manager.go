@@ -24,8 +24,7 @@ type mcpServiceRow struct {
 	Command       *string `db:"command"`
 	Args          *string `db:"args"` // JSON
 	URL           *string `db:"url"`
-	Headers       *string `db:"headers"` // JSON
-	Env           *string `db:"env"`     // JSON
+	Env           *string `db:"env"` // JSON
 	Timeout       int     `db:"timeout"`
 	Shell         bool    `db:"shell"`
 	Dependency    *string `db:"dependency"`
@@ -366,9 +365,9 @@ func (m *McpManager) dbCreate(ctx context.Context, config interfaces.MCPClientCo
 
 	query, args, err := b.Insert("mcp_services").
 		Columns("name", "description", "transport_type", "command", "args", "url",
-			"headers", "env", "timeout", "shell", "dependency", "version", "is_enabled", "created_at", "updated_at").
+			"env", "timeout", "shell", "dependency", "version", "is_enabled", "created_at", "updated_at").
 		Values(row.Name, row.Description, row.TransportType, row.Command, row.Args, row.URL,
-			row.Headers, row.Env, row.Timeout, row.Shell, row.Dependency, row.Version,
+			row.Env, row.Timeout, row.Shell, row.Dependency, row.Version,
 			row.IsEnabled, row.CreatedAt, row.UpdatedAt).
 		ToSql()
 	if err != nil {
@@ -388,7 +387,6 @@ func (m *McpManager) dbUpdate(ctx context.Context, name string, config interface
 		Set("command", row.Command).
 		Set("args", row.Args).
 		Set("url", row.URL).
-		Set("headers", row.Headers).
 		Set("env", row.Env).
 		Set("timeout", row.Timeout).
 		Set("shell", row.Shell).
@@ -439,9 +437,6 @@ func rowToMCPClientConfig(row *mcpServiceRow) interfaces.MCPClientConfig {
 	if row.URL != nil {
 		cfg.Url = *row.URL
 	}
-	if row.Headers != nil {
-		json.Unmarshal([]byte(*row.Headers), &cfg.Headers)
-	}
 	if row.Env != nil {
 		json.Unmarshal([]byte(*row.Env), &cfg.Env)
 	}
@@ -478,11 +473,6 @@ func mcpClientConfigToRow(config interfaces.MCPClientConfig, now int64) *mcpServ
 	}
 	if config.Url != "" {
 		row.URL = &config.Url
-	}
-	if len(config.Headers) > 0 {
-		data, _ := json.Marshal(config.Headers)
-		s := string(data)
-		row.Headers = &s
 	}
 	if len(config.Env) > 0 {
 		data, _ := json.Marshal(config.Env)

@@ -137,8 +137,7 @@ type MCPServiceRow struct {
 	Command       *string `db:"command"`
 	Args          *string `db:"args"` // JSON
 	URL           *string `db:"url"`
-	Headers       *string `db:"headers"` // JSON
-	Env           *string `db:"env"`     // JSON
+	Env           *string `db:"env"` // JSON
 	Timeout       int     `db:"timeout"`
 	Shell         bool    `db:"shell"`
 	Dependency    *string `db:"dependency"`

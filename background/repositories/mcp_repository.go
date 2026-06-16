@@ -66,9 +66,9 @@ func (r *mcpRepository) Create(ctx context.Context, service *MCPServiceRow) (int
 
 	query, args, err := b.Insert("mcp_services").
 		Columns("id", "name", "description", "transport_type", "command", "args", "url",
-			"headers", "env", "timeout", "shell", "dependency", "version", "is_enabled", "created_at", "updated_at").
+			"env", "timeout", "shell", "dependency", "version", "is_enabled", "created_at", "updated_at").
 		Values(service.ID, service.Name, service.Description, service.TransportType, service.Command, service.Args, service.URL,
-			service.Headers, service.Env, service.Timeout, service.Shell, service.Dependency, service.Version,
+			service.Env, service.Timeout, service.Shell, service.Dependency, service.Version,
 			service.IsEnabled, service.CreatedAt, service.UpdatedAt).
 		ToSql()
 	if err != nil {
@@ -91,7 +91,6 @@ func (r *mcpRepository) Update(ctx context.Context, service *MCPServiceRow) erro
 		Set("command", service.Command).
 		Set("args", service.Args).
 		Set("url", service.URL).
-		Set("headers", service.Headers).
 		Set("env", service.Env).
 		Set("timeout", service.Timeout).
 		Set("shell", service.Shell).

@@ -170,7 +170,6 @@ func MigrateAll(db database.IDatabase) error {
 			command VARCHAR(256),
 			args TEXT,
 			url VARCHAR(512),
-			headers TEXT,
 			env TEXT,
 			timeout INTEGER DEFAULT 30,
 			shell BOOLEAN DEFAULT FALSE,
@@ -192,6 +191,9 @@ func MigrateAll(db database.IDatabase) error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_envs_user_id ON envs(user_id)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_envs_user_key ON envs(user_id, key)`,
+
+		// 迁移：删除 mcp_services 旧的 headers 列（SQLite 3.35+ / PostgreSQL 均支持）
+		`ALTER TABLE mcp_services DROP COLUMN IF EXISTS headers`,
 	}
 
 	for _, sql := range sqls {
