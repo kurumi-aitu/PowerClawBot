@@ -5,7 +5,9 @@
   "description": "服务器发布脚本依赖",
   "scripts": {
     "publish": "node publish_server.js",
-    "publish:skip-build": "node publish_server.js --skip-build"
+    "publish:skip-build": "node publish_server.js --skip-build",
+    "publish:gateway": "node publish_coding_agent_gateway.js",
+    "publish:gateway:skip-build": "node publish_coding_agent_gateway.js --skip-build"
   },
   "dependencies": {
     "ssh2": "^1.16.0"

@@ -24,6 +24,7 @@ export type AuthErrorCode = 'TOKEN_EXPIRED' | 'TOKEN_INVALID' | 'TOKEN_MISSING' 
 export interface AuthResult {
     success: boolean;
     sessionId?: string;  // 认证成功时返回，失败时可能不存在
+    isRunning?: boolean; // 当前会话是否正在运行
     message?: string;
     code?: AuthErrorCode;
 }
@@ -803,6 +804,8 @@ export const useChatStore = defineStore('chat', () => {
                 authErrorCode.value = null;
                 // 更新 sessionId（使用后端返回的 sessionId）
                 sessionId.value = result.sessionId;
+                // 如果会话正在运行中，设置加载状态
+                isLoading.value = result.isRunning || false;
                 connectionError.value = null;
 
                 // 认证成功后，加载历史消息

@@ -235,9 +235,19 @@ func (ch *WebSocketChannel) handleAuth(accessToken string, sessionId string) (in
 
 	ch.logger.Info("[WebSocketChannel] 用户认证成功: %s, sessionId: %s, id: %s", ch.user.Username, ch.sessionId, ch.id)
 
+	// 检查当前会话是否处于运行中
+	isRunning := false
+	if ch.messageRunner != nil {
+		sessionRuntime, err := ch.messageRunner.GetSessionRuntime(ch.user.Username, ch.sessionId)
+		if err == nil && sessionRuntime != nil && (*sessionRuntime).GetState() == enums.WorkflowStateRunning {
+			isRunning = true
+		}
+	}
+
 	return map[string]interface{}{
 		"success":   true,
 		"sessionId": ch.sessionId,
+		"isRunning": isRunning,
 		"message":   "认证成功",
 	}, nil
 }
