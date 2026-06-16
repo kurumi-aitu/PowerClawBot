@@ -181,7 +181,13 @@ export default {
         ungrouped: 'Ungrouped',
         empty_group: 'Group is empty, click "Add Member" to add agents',
         drag_to_group: 'Drag here to add to group',
-        already_in_group: 'This agent is already in the group'
+        already_in_group: 'This agent is already in the group',
+        name_hint: 'Unique identifier for the agent',
+        describe_hint: 'Describe the functionality of this agent',
+        create_note: 'After creating an agent, you can configure its system prompt, skills, tools, and other settings in the edit panel.',
+        describe_required: 'Please enter agent description',
+        enabled: 'Enabled',
+        disabled: 'Disabled'
     },
     agentGroups: {
         title: 'Agent Group Orchestration',

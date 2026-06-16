@@ -577,7 +577,7 @@
             v-model="createForm.name"
             :placeholder="t('agents.name_placeholder')"
           />
-          <p class="form-hint">智能体的唯一标识符</p>
+          <p class="form-hint">{{ t('agents.name_hint') }}</p>
         </el-form-item>
         <el-form-item :label="t('agents.describe')">
           <el-input
@@ -586,13 +586,13 @@
             :rows="3"
             :placeholder="t('agents.describe_placeholder')"
           />
-          <p class="form-hint">描述这个智能体的功能</p>
+          <p class="form-hint">{{ t('agents.describe_hint') }}</p>
         </el-form-item>
       </el-form>
 
       <div class="create-note">
         <el-alert type="info" :closable="false" show-icon>
-          创建智能体后，你可以在编辑面板中配置其系统提示词、技能、工具等设置。
+          {{ t('agents.create_note') }}
         </el-alert>
       </div>
 
@@ -1336,7 +1336,7 @@ const createAgent = async () => {
     return;
   }
   if (!createForm.value.describe.trim()) {
-    ElMessage.warning('请输入智能体描述');
+    ElMessage.warning(t('agents.describe_required'));
     return;
   }
 
@@ -1409,7 +1409,7 @@ const toggleAgentEnabled = async (name: string, enabled: boolean) => {
   try {
     const res = await agentsApi.disable(name, !enabled);
     if (res.success) {
-      ElMessage.success(enabled ? '已启用' : '已禁用');
+      ElMessage.success(enabled ? t('agents.enabled') : t('agents.disabled'));
       await loadAgents();
     }
   } catch (error) {

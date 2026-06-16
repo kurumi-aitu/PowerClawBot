@@ -181,7 +181,13 @@ export default {
         ungrouped: '未分组',
         empty_group: '该组为空，点击"添加成员"添加智能体',
         drag_to_group: '拖拽到此处加入组',
-        already_in_group: '该智能体已在组中'
+        already_in_group: '该智能体已在组中',
+        name_hint: '智能体的唯一标识符',
+        describe_hint: '描述这个智能体的功能',
+        create_note: '创建智能体后，你可以在编辑面板中配置其系统提示词、技能、工具等设置。',
+        describe_required: '请输入智能体描述',
+        enabled: '已启用',
+        disabled: '已禁用'
     },
     agentGroups: {
         title: '智能体组编排',
