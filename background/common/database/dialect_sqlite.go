@@ -74,3 +74,19 @@ func (d *SQLiteDialect) ConvertDefaultValue(value interface{}) string {
 		return fmt.Sprintf("%v", v)
 	}
 }
+
+// InsertOrIgnore 生成 INSERT OR IGNORE 语句
+func (d *SQLiteDialect) InsertOrIgnore(table string, columns []string) string {
+	quotedColumns := make([]string, len(columns))
+	for i, col := range columns {
+		quotedColumns[i] = d.Quote(col)
+	}
+	placeholders := make([]string, len(columns))
+	for i := range columns {
+		placeholders[i] = d.Placeholder(i + 1)
+	}
+	return fmt.Sprintf("INSERT OR IGNORE INTO %s (%s) VALUES (%s)",
+		d.Quote(table),
+		strings.Join(quotedColumns, ", "),
+		strings.Join(placeholders, ", "))
+}

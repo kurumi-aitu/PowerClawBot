@@ -65,10 +65,24 @@ func (r *skillRepository) Create(ctx context.Context, skill *SkillRow) (int64, e
 	skill.CreatedAt = now
 	skill.UpdatedAt = now
 
-	query, args, err := b.Insert("skills").
+	insertBuilder := b.Insert("skills").
 		Columns("name", "description", "prompt", "root_dir", "skill_file_name", "is_global", "is_enabled", "created_at", "updated_at").
-		Values(skill.Name, skill.Description, skill.Prompt, skill.RootDir, skill.SkillFileName, skill.IsGlobal, skill.IsEnabled, skill.CreatedAt, skill.UpdatedAt).
-		ToSql()
+		Values(skill.Name, skill.Description, skill.Prompt, skill.RootDir, skill.SkillFileName, skill.IsGlobal, skill.IsEnabled, skill.CreatedAt, skill.UpdatedAt)
+
+	// PostgreSQL 需要使用 RETURNING 子句获取插入的 ID
+	if r.GetDialect().SupportsReturning() {
+		query, args, err := insertBuilder.Suffix("RETURNING id").ToSql()
+		if err != nil {
+			return 0, err
+		}
+		var id int64
+		if err := r.GetDB().GetContext(ctx, &id, query, args...); err != nil {
+			return 0, err
+		}
+		return id, nil
+	}
+
+	query, args, err := insertBuilder.ToSql()
 	if err != nil {
 		return 0, err
 	}

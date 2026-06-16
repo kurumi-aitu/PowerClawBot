@@ -242,25 +242,37 @@ func (am *AgentManager) createAgentInDB(agent messages.Agent) (*messages.Agent, 
 
 	// 不存在，创建
 	b := database.NewBuilder(am.db.GetDialect())
-	query, args, err := b.Insert("agents").
+	insertBuilder := b.Insert("agents").
 		Columns("name", "description", "system_prompt", "temperature",
 			"allow_all_agents", "allow_all_tools", "allow_all_skills",
 			"is_enable_load_agent_doc", "is_enabled", "is_fake", "created_at", "updated_at").
 		Values(agent.Name, desc, sysPrompt, agent.Temperature,
 			agent.AllowAllAgents, agent.AllowAllTools, agent.AllowAllSkills,
-			agent.IsEnableLoadAgentDoc, agent.IsEnabled, agent.IsFake, now, now).
-		ToSql()
-	if err != nil {
-		return nil, err
-	}
-	result, err := am.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
+			agent.IsEnableLoadAgentDoc, agent.IsEnabled, agent.IsFake, now, now)
 
-	agentID, err := result.LastInsertId()
-	if err != nil {
-		return nil, err
+	var agentID int64
+	// PostgreSQL 需要使用 RETURNING 子句获取插入的 ID
+	if am.db.GetDialect().SupportsReturning() {
+		query, args, err := insertBuilder.Suffix("RETURNING id").ToSql()
+		if err != nil {
+			return nil, err
+		}
+		if err := am.db.GetContext(ctx, &agentID, query, args...); err != nil {
+			return nil, err
+		}
+	} else {
+		query, args, err := insertBuilder.ToSql()
+		if err != nil {
+			return nil, err
+		}
+		result, err := am.db.ExecContext(ctx, query, args...)
+		if err != nil {
+			return nil, err
+		}
+		agentID, err = result.LastInsertId()
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// 保存关联关系
@@ -525,16 +537,19 @@ func (am *AgentManager) DeleteGroup(name string) error {
 	defer am.mu.Unlock()
 
 	ctx := context.Background()
+	dialect := am.db.GetDialect()
+	placeholder1 := dialect.Placeholder(1)
+
 	// 获取 group id
 	var groupID int64
-	if err := am.db.GetContext(ctx, &groupID, "SELECT id FROM agent_groups WHERE name = ?", name); err != nil {
+	if err := am.db.GetContext(ctx, &groupID, fmt.Sprintf("SELECT id FROM agent_groups WHERE name = %s", placeholder1), name); err != nil {
 		return fmt.Errorf("组不存在: %s", name)
 	}
 
-	if _, err := am.db.ExecContext(ctx, "DELETE FROM agent_group_members WHERE group_id = ?", groupID); err != nil {
+	if _, err := am.db.ExecContext(ctx, fmt.Sprintf("DELETE FROM agent_group_members WHERE group_id = %s", placeholder1), groupID); err != nil {
 		return err
 	}
-	if _, err := am.db.ExecContext(ctx, "DELETE FROM agent_groups WHERE name = ?", name); err != nil {
+	if _, err := am.db.ExecContext(ctx, fmt.Sprintf("DELETE FROM agent_groups WHERE name = %s", placeholder1), name); err != nil {
 		return err
 	}
 
@@ -653,10 +668,13 @@ func (am *AgentManager) AddMemberToGroup(groupName string, agentName string) (*m
 
 			ctx := context.Background()
 			var groupID int64
-			if err := am.db.GetContext(ctx, &groupID, "SELECT id FROM agent_groups WHERE name = ?", groupName); err != nil {
+			dialect := am.db.GetDialect()
+			placeholder1 := dialect.Placeholder(1)
+			if err := am.db.GetContext(ctx, &groupID, fmt.Sprintf("SELECT id FROM agent_groups WHERE name = %s", placeholder1), groupName); err != nil {
 				return nil, err
 			}
-			if _, err := am.db.ExecContext(ctx, "INSERT OR IGNORE INTO agent_group_members (group_id, agent_name) VALUES (?, ?)", groupID, agentName); err != nil {
+			insertQuery := dialect.InsertOrIgnore("agent_group_members", []string{"group_id", "agent_name"})
+			if _, err := am.db.ExecContext(ctx, insertQuery, groupID, agentName); err != nil {
 				return nil, err
 			}
 
@@ -677,11 +695,15 @@ func (am *AgentManager) RemoveMemberFromGroup(groupName string, agentName string
 			for j, m := range g.Members {
 				if m == agentName {
 					ctx := context.Background()
+					dialect := am.db.GetDialect()
+					placeholder1 := dialect.Placeholder(1)
+					placeholder2 := dialect.Placeholder(2)
+
 					var groupID int64
-					if err := am.db.GetContext(ctx, &groupID, "SELECT id FROM agent_groups WHERE name = ?", groupName); err != nil {
+					if err := am.db.GetContext(ctx, &groupID, fmt.Sprintf("SELECT id FROM agent_groups WHERE name = %s", placeholder1), groupName); err != nil {
 						return nil, err
 					}
-					if _, err := am.db.ExecContext(ctx, "DELETE FROM agent_group_members WHERE group_id = ? AND agent_name = ?", groupID, agentName); err != nil {
+					if _, err := am.db.ExecContext(ctx, fmt.Sprintf("DELETE FROM agent_group_members WHERE group_id = %s AND agent_name = %s", placeholder1, placeholder2), groupID, agentName); err != nil {
 						return nil, err
 					}
 					am.groups[i].Members = append(g.Members[:j], g.Members[j+1:]...)
@@ -757,7 +779,9 @@ func (am *AgentManager) GetRunAgentName(runAgentInfo interfaces.RunAgentInfo) st
 
 func (am *AgentManager) dbGetAgentID(ctx context.Context, name string) (int64, error) {
 	var id int64
-	if err := am.db.GetContext(ctx, &id, "SELECT id FROM agents WHERE name = ?", name); err != nil {
+	dialect := am.db.GetDialect()
+	placeholder1 := dialect.Placeholder(1)
+	if err := am.db.GetContext(ctx, &id, fmt.Sprintf("SELECT id FROM agents WHERE name = %s", placeholder1), name); err != nil {
 		return 0, err
 	}
 	return id, nil
@@ -775,14 +799,28 @@ func (am *AgentManager) dbCreateAgent(ctx context.Context, agent messages.Agent)
 		sysPrompt = &agent.SystemPrompt
 	}
 
-	query, args, err := b.Insert("agents").
+	insertBuilder := b.Insert("agents").
 		Columns("name", "description", "system_prompt", "temperature",
 			"allow_all_agents", "allow_all_tools", "allow_all_skills",
 			"is_enable_load_agent_doc", "is_enabled", "is_fake", "created_at", "updated_at").
 		Values(agent.Name, desc, sysPrompt, agent.Temperature,
 			agent.AllowAllAgents, agent.AllowAllTools, agent.AllowAllSkills,
-			agent.IsEnableLoadAgentDoc, agent.IsEnabled, agent.IsFake, now, now).
-		ToSql()
+			agent.IsEnableLoadAgentDoc, agent.IsEnabled, agent.IsFake, now, now)
+
+	// PostgreSQL 需要使用 RETURNING 子句获取插入的 ID
+	if am.db.GetDialect().SupportsReturning() {
+		query, args, err := insertBuilder.Suffix("RETURNING id").ToSql()
+		if err != nil {
+			return 0, err
+		}
+		var id int64
+		if err := am.db.GetContext(ctx, &id, query, args...); err != nil {
+			return 0, err
+		}
+		return id, nil
+	}
+
+	query, args, err := insertBuilder.ToSql()
 	if err != nil {
 		return 0, err
 	}
@@ -840,12 +878,17 @@ func (am *AgentManager) dbDeleteAgent(ctx context.Context, name string) error {
 		}
 	}()
 
+	dialect := am.db.GetDialect()
+	placeholder1 := dialect.Placeholder(1)
+
 	for _, table := range []string{"agent_tools", "agent_skills", "agent_models", "agent_sub_agents", "agent_knowledge"} {
-		if _, err = tx.ExecContext(ctx, fmt.Sprintf("DELETE FROM %s WHERE agent_id = ?", table), agentID); err != nil {
+		deleteQuery := fmt.Sprintf("DELETE FROM %s WHERE agent_id = %s", dialect.Quote(table), placeholder1)
+		if _, err = tx.ExecContext(ctx, deleteQuery, agentID); err != nil {
 			return err
 		}
 	}
-	_, err = tx.ExecContext(ctx, "DELETE FROM agents WHERE name = ?", name)
+	deleteQuery := fmt.Sprintf("DELETE FROM agents WHERE name = %s", placeholder1)
+	_, err = tx.ExecContext(ctx, deleteQuery, name)
 	if err != nil {
 		return err
 	}
@@ -877,12 +920,19 @@ func (am *AgentManager) dbSetRelations(ctx context.Context, agentID int64, agent
 		{"agent_knowledge", "knowledge_id", agent.KnowledgeIds},
 	}
 
+	dialect := am.db.GetDialect()
+	placeholder1 := dialect.Placeholder(1)
+
 	for _, rel := range relations {
-		if _, err = tx.ExecContext(ctx, fmt.Sprintf("DELETE FROM %s WHERE agent_id = ?", rel.table), agentID); err != nil {
+		// 使用方言生成正确的 DELETE 语句
+		deleteQuery := fmt.Sprintf("DELETE FROM %s WHERE agent_id = %s", dialect.Quote(rel.table), placeholder1)
+		if _, err = tx.ExecContext(ctx, deleteQuery, agentID); err != nil {
 			return err
 		}
+		// 使用方言生成正确的 INSERT OR IGNORE 语句
+		insertQuery := dialect.InsertOrIgnore(rel.table, []string{"agent_id", rel.nameCol})
 		for _, name := range rel.values {
-			if _, err = tx.ExecContext(ctx, fmt.Sprintf("INSERT OR IGNORE INTO %s (agent_id, %s) VALUES (?, ?)", rel.table, rel.nameCol), agentID, name); err != nil {
+			if _, err = tx.ExecContext(ctx, insertQuery, agentID, name); err != nil {
 				return err
 			}
 		}
@@ -893,8 +943,10 @@ func (am *AgentManager) dbSetRelations(ctx context.Context, agentID int64, agent
 
 func (am *AgentManager) dbGetStringList(ctx context.Context, table, agentIDCol, nameCol string, agentID int64) ([]string, error) {
 	var names []string
-	if err := am.db.SelectContext(ctx, &names,
-		fmt.Sprintf("SELECT %s FROM %s WHERE %s = ?", nameCol, table, agentIDCol), agentID); err != nil {
+	dialect := am.db.GetDialect()
+	placeholder1 := dialect.Placeholder(1)
+	query := fmt.Sprintf("SELECT %s FROM %s WHERE %s = %s", dialect.Quote(nameCol), dialect.Quote(table), dialect.Quote(agentIDCol), placeholder1)
+	if err := am.db.SelectContext(ctx, &names, query, agentID); err != nil {
 		return nil, err
 	}
 	return names, nil

@@ -32,4 +32,7 @@ type IDialect interface {
 
 	// ConvertDefaultValue 转换默认值
 	ConvertDefaultValue(value interface{}) string
+
+	// InsertOrIgnore 生成 INSERT OR IGNORE 语句（SQLite: INSERT OR IGNORE, PostgreSQL: INSERT ... ON CONFLICT DO NOTHING）
+	InsertOrIgnore(table string, columns []string) string
 }
