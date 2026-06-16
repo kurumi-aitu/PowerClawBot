@@ -2,20 +2,16 @@ package serverids
 
 import (
 	"context"
-	"log"
 	"power-claw-bot/coding_agent_gateway/interfaces"
 	commonInterfaces "power-claw-bot/common/interfaces"
 
 	"github.com/firasdarwish/ore"
 )
 
-// getService 从 ore 容器获取服务，失败时记录日志
+// getService 从 ore 容器获取服务
 func getService[T any](name string) T {
 	ctx := context.Background()
-	v, err := ore.Get[T](ctx)
-	if err != nil {
-		log.Printf("[serverids] 获取服务 %s 失败: %v", name, err)
-	}
+	v, _ := ore.Get[T](ctx)
 	return v
 }
 
