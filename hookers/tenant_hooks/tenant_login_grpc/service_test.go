@@ -25,7 +25,7 @@ func TestAuthenticateWithTenantPlatform(t *testing.T) {
 		t.Fatalf("加载配置失败: %v", err)
 	}
 
-	t.Logf("配置加载成功: baseUrl=%s", cfg.BaseUrl)
+	t.Logf("配置加载成功: tenantAuthUrl=%s, adminAuthUrl=%s, platformId=%s", cfg.TenantAuthUrl, cfg.AdminAuthUrl, cfg.PlatformId)
 
 	// 创建服务实例
 	service := NewTenantHookServiceImpl(cfg)

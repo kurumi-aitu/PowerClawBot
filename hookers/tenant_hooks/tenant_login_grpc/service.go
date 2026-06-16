@@ -34,6 +34,24 @@ type tenantUserInfo struct {
 	Id       string `json:"id"`
 	UserName string `json:"userName"`
 	Avatar   string `json:"avatar,omitempty"`
+	TenantId string `json:"tenantId,omitempty"`
+}
+
+// adminAuthResp 管理员认证响应
+type adminAuthResp struct {
+	Code    int            `json:"code"`
+	Success bool           `json:"success"`
+	Data    *adminUserInfo `json:"data,omitempty"`
+	Msg     string         `json:"msg,omitempty"`
+}
+
+// adminUserInfo 管理员认证返回的用户信息
+type adminUserInfo struct {
+	Id       string `json:"id"`
+	Account  string `json:"account"`
+	Name     string `json:"name"`
+	TenantId string `json:"tenantId"`
+	Avatar   string `json:"avatar,omitempty"`
 }
 
 // Authenticate 验证租户 token 并返回用户信息
@@ -69,15 +87,19 @@ func (s *TenantHookServiceImpl) Authenticate(ctx context.Context, req *hookproto
 
 	logger.Info("[Authenticate] 认证成功: userId=%s, userName=%s", userInfo.Id, userInfo.UserName)
 
+	// 确定 tenantId：优先使用请求中的，其次使用响应中的
+	tenantId := req.User.TenantId
+	if tenantId == "" && userInfo.TenantId != "" {
+		tenantId = userInfo.TenantId
+	}
+
 	// 构建用户信息
-	// 使用租户平台的用户 ID 作为用户名（因为租户平台没有用户名概念）
-	// 如果有现有用户信息，保留原有用户名
 	user := &hookproto.User{
 		Id:        userInfo.Id,
 		Username:  userInfo.UserName,
 		Role:      "tenant",
 		IsEnabled: true,
-		TenantId:  req.User.TenantId,
+		TenantId:  tenantId,
 	}
 
 	logger.Debug("[Authenticate] 处理完成: userId=%s, username=%s", user.Id, user.Username)
@@ -88,17 +110,28 @@ func (s *TenantHookServiceImpl) Authenticate(ctx context.Context, req *hookproto
 }
 
 // authenticateWithTenantPlatform 调用租户平台 API 验证 token
+// tenantId 为空时走管理员认证流程，否则走租户认证流程
 func (s *TenantHookServiceImpl) authenticateWithTenantPlatform(token string, tenantId string) (*tenantUserInfo, error) {
+	if tenantId == "" {
+		// 管理员认证流程
+		return s.authenticateWithAdmin(token)
+	}
+	// 租户认证流程
+	return s.authenticateWithTenant(token, tenantId)
+}
+
+// authenticateWithTenant 租户认证流程（需要 Tenant-Id）
+func (s *TenantHookServiceImpl) authenticateWithTenant(token string, tenantId string) (*tenantUserInfo, error) {
 	// 构建请求 URL
-	reqUrl := fmt.Sprintf("%s/user/info", s.config.BaseUrl)
-	logger.Debug("[authenticateWithTenantPlatform] 请求 URL: %s", reqUrl)
+	reqUrl := s.config.TenantAuthUrl
+	logger.Debug("[authenticateWithTenant] 请求 URL: %s", reqUrl)
 
 	req, err := http.NewRequest("GET", reqUrl, nil)
 	if err != nil {
 		return nil, fmt.Errorf("创建请求失败: %w", err)
 	}
 
-	// 添加 Server-Token 请求头
+	// 添加 Server-Token 和 Tenant-Id 请求头
 	req.Header.Set("Server-Token", token)
 	req.Header.Set("Tenant-Id", tenantId)
 
@@ -114,8 +147,7 @@ func (s *TenantHookServiceImpl) authenticateWithTenantPlatform(token string, ten
 		return nil, fmt.Errorf("读取响应失败: %w", err)
 	}
 
-	logger.Debug("[authenticateWithTenantPlatform] 响应状态码: %d, body 长度: %d", resp.StatusCode, len(body))
-	// log.Printf("响应体: %s", string(body))
+	logger.Debug("[authenticateWithTenant] 响应状态码: %d, body 长度: %d", resp.StatusCode, len(body))
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("HTTP 状态码 %d: %s", resp.StatusCode, string(body))
 	}
@@ -135,4 +167,59 @@ func (s *TenantHookServiceImpl) authenticateWithTenantPlatform(token string, ten
 	}
 
 	return userResp.Data, nil
+}
+
+// authenticateWithAdmin 管理员认证流程（通过 Platform-Id）
+func (s *TenantHookServiceImpl) authenticateWithAdmin(token string) (*tenantUserInfo, error) {
+	// 构建请求 URL
+	reqUrl := s.config.AdminAuthUrl
+	logger.Debug("[authenticateWithAdmin] 请求 URL: %s", reqUrl)
+
+	req, err := http.NewRequest("GET", reqUrl, nil)
+	if err != nil {
+		return nil, fmt.Errorf("创建请求失败: %w", err)
+	}
+
+	// 添加 Blade-Auth 和 Platform-Id 请求头
+	req.Header.Set("Blade-Auth", token)
+	req.Header.Set("Platform-Id", s.config.PlatformId)
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("请求失败: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("读取响应失败: %w", err)
+	}
+
+	logger.Debug("[authenticateWithAdmin] 响应状态码: %d, body 长度: %d", resp.StatusCode, len(body))
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP 状态码 %d: %s", resp.StatusCode, string(body))
+	}
+
+	// 解析响应
+	var adminResp adminAuthResp
+	if err := json.Unmarshal(body, &adminResp); err != nil {
+		return nil, fmt.Errorf("解析响应失败: %w", err)
+	}
+
+	if !adminResp.Success {
+		return nil, fmt.Errorf("认证失败: %s", adminResp.Msg)
+	}
+
+	if adminResp.Data == nil {
+		return nil, fmt.Errorf("响应数据为空")
+	}
+
+	// 将管理员用户信息转换为租户用户信息格式
+	return &tenantUserInfo{
+		Id:       adminResp.Data.Id,
+		UserName: adminResp.Data.Name,
+		Avatar:   adminResp.Data.Avatar,
+		TenantId: adminResp.Data.TenantId,
+	}, nil
 }

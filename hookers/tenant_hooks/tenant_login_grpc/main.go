@@ -46,7 +46,7 @@ func main() {
 		logger.Error("加载配置失败: %v", err)
 		os.Exit(1)
 	}
-	logger.Info("配置加载成功: listenPort=%d, baseUrl=%s", cfg.ListenPort, cfg.BaseUrl)
+	logger.Info("配置加载成功: listenPort=%d, tenantAuthUrl=%s, adminAuthUrl=%s, platformId=%s", cfg.ListenPort, cfg.TenantAuthUrl, cfg.AdminAuthUrl, cfg.PlatformId)
 
 	// 启动 gRPC 服务器
 	listenAddr := fmt.Sprintf(":%d", cfg.ListenPort)
@@ -61,8 +61,10 @@ func main() {
 
 	// 创建服务实现
 	service := NewTenantHookServiceImpl(&Config{
-		ListenPort: cfg.ListenPort,
-		BaseUrl:    cfg.BaseUrl,
+		ListenPort:    cfg.ListenPort,
+		TenantAuthUrl: cfg.TenantAuthUrl,
+		AdminAuthUrl:  cfg.AdminAuthUrl,
+		PlatformId:    cfg.PlatformId,
 	})
 
 	// 注册 HookExecutor 服务

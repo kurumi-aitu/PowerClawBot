@@ -23,8 +23,12 @@ type HookConfig struct {
 type Config struct {
 	// ListenPort gRPC 监听端口
 	ListenPort int
-	// BaseUrl 租户平台 API 地址
-	BaseUrl string
+	// TenantAuthUrl 租户平台租户认证 API 地址（需要 Tenant-Id）
+	TenantAuthUrl string
+	// AdminAuthUrl 租户平台管理员认证 API 地址（通过 Platform-Id）
+	AdminAuthUrl string
+	// PlatformId 平台ID（管理员认证时使用）
+	PlatformId string
 }
 
 // LoadConfig 从 hook.yaml 和环境变量加载配置
@@ -47,8 +51,14 @@ func LoadConfig() (*Config, error) {
 	if hookCfg.Extra != nil {
 		extra := hookCfg.Extra
 
-		if v, ok := extra["base_url"].(string); ok {
-			cfg.BaseUrl = v
+		if v, ok := extra["tenant_auth_url"].(string); ok {
+			cfg.TenantAuthUrl = v
+		}
+		if v, ok := extra["admin_auth_url"].(string); ok {
+			cfg.AdminAuthUrl = v
+		}
+		if v, ok := extra["platform_id"].(string); ok {
+			cfg.PlatformId = v
 		}
 	}
 
@@ -59,13 +69,22 @@ func LoadConfig() (*Config, error) {
 			cfg.ListenPort = port
 		}
 	}
-	if v := os.Getenv("BASE_URL"); v != "" {
-		cfg.BaseUrl = v
+	if v := os.Getenv("TENANT_AUTH_URL"); v != "" {
+		cfg.TenantAuthUrl = v
+	}
+	if v := os.Getenv("ADMIN_AUTH_URL"); v != "" {
+		cfg.AdminAuthUrl = v
+	}
+	if v := os.Getenv("PLATFORM_ID"); v != "" {
+		cfg.PlatformId = v
 	}
 
 	// 验证必填配置
-	if cfg.BaseUrl == "" {
-		return nil, fmt.Errorf("base_url 未配置（设置环境变量 BASE_URL 或在 hook.yaml extra 中配置）")
+	if cfg.TenantAuthUrl == "" {
+		return nil, fmt.Errorf("tenant_auth_url 未配置（设置环境变量 TENANT_AUTH_URL 或在 hook.yaml extra 中配置）")
+	}
+	if cfg.AdminAuthUrl == "" {
+		return nil, fmt.Errorf("admin_auth_url 未配置（设置环境变量 ADMIN_AUTH_URL 或在 hook.yaml extra 中配置）")
 	}
 
 	return cfg, nil
