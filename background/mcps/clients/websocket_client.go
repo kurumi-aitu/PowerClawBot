@@ -15,9 +15,8 @@ import (
 // 通过 WebSocket 全双工通道发送请求和接收响应
 type WebSocketMCPClient struct {
 	*BaseMCPClient
-	wsURL   string
-	headers map[string]string
-	conn    *websocket.Conn
+	wsURL string
+	conn  *websocket.Conn
 	nextID  atomic.Int64
 	mu      sync.Mutex
 	pending map[int64]chan MCPMessage
@@ -48,18 +47,20 @@ func NewWebSocketMCPClient(config interfaces.MCPClientConfig) (*WebSocketMCPClie
 	return &WebSocketMCPClient{
 		BaseMCPClient: NewBaseMCPClient(config),
 		wsURL:         u.String(),
-		headers:       config.Headers,
-		pending:        make(map[int64]chan MCPMessage),
+		pending:       make(map[int64]chan MCPMessage),
 	}, nil
 }
 
-// Fork 用叠加后的环境变量创建新的 WebSocket 客户端实例
-func (c *WebSocketMCPClient) Fork(envs map[string]string) interfaces.IToolsLibrary {
+// Fork 用叠加后的环境变量创建新的 WebSocket 客户端实例并连接
+func (c *WebSocketMCPClient) Fork(envs map[string]string) (interfaces.IToolsLibrary, error) {
 	newClient, err := NewWebSocketMCPClient(mergeEnvs(c.config, envs))
 	if err != nil {
-		return c
+		return nil, err
 	}
-	return newClient
+	if err := newClient.Connect(); err != nil {
+		return nil, err
+	}
+	return newClient, nil
 }
 
 // Connect 连接
@@ -75,7 +76,7 @@ func (c *WebSocketMCPClient) Connect() error {
 		return fmt.Errorf("create WebSocket config failed: %w", err)
 	}
 
-	for k, v := range c.headers {
+	for k, v := range c.config.Env {
 		wsConfig.Header.Set(k, v)
 	}
 
