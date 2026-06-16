@@ -303,7 +303,7 @@
                 </el-input>
                 <!-- 检索下拉框 -->
                 <div v-show="showToolsDropdown && filteredToolOptions.length > 0" class="skill-dropdown">
-                  <div class="skill-dropdown__list">
+                  <div class="skill-dropdown__list" ref="toolDropdownListRef">
                     <div
                       v-for="(tool, index) in filteredToolOptions"
                       :key="tool.name"
@@ -314,6 +314,7 @@
                       <div class="skill-dropdown__item-info">
                         <span class="skill-dropdown__item-name">{{ tool.name }}</span>
                         <span class="skill-dropdown__item-desc">{{ tool.describe }}</span>
+                        <span v-if="tool.toolLibrary" class="skill-dropdown__item-library">{{ tool.toolLibrary.name }}</span>
                       </div>
                       <el-tag
                         :type="isToolConfigured(tool.name) ? 'success' : 'info'"
@@ -613,7 +614,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, watch, reactive } from 'vue';
+import { ref, onMounted, computed, watch, reactive, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
@@ -697,6 +698,7 @@ const toolsSearchQuery = ref('');
 const showToolsDropdown = ref(false);
 const toolDropdownIndex = ref(0);
 const toolSearchWrapperRef = ref<HTMLElement>();
+const toolDropdownListRef = ref<HTMLElement>();
 
 // 子智能体搜索下拉框状态
 const subAgentsSearchQuery = ref('');
@@ -900,8 +902,8 @@ const toggleSkill = (skillName: string, enabled: boolean) => {
 const filteredSkillOptions = computed(() => {
   const query = skillsSearchQuery.value.toLowerCase().trim();
   if (!query) {
-    // 无搜索时显示所有技能
-    return availableSkills.value;
+    // 无搜索时不显示任何选项
+    return [];
   }
   // 模糊匹配名称和描述
   return availableSkills.value.filter(skill => {
@@ -996,14 +998,15 @@ const removeSkill = (skillName: string) => {
 const filteredToolOptions = computed(() => {
   const query = toolsSearchQuery.value.toLowerCase().trim();
   if (!query) {
-    // 无搜索时显示所有工具
-    return availableTools.value;
+    // 无搜索时不显示任何选项
+    return [];
   }
-  // 模糊匹配名称和描述
+  // 模糊匹配名称、描述和工具库名称
   return availableTools.value.filter(tool => {
     const nameMatch = tool.name.toLowerCase().includes(query);
     const descMatch = tool.describe?.toLowerCase().includes(query);
-    return nameMatch || descMatch;
+    const libraryMatch = tool.toolLibrary?.name?.toLowerCase().includes(query);
+    return nameMatch || descMatch || libraryMatch;
   });
 });
 
@@ -1053,6 +1056,16 @@ const navigateToolDropdown = (direction: number) => {
   if (options.length === 0) return;
 
   toolDropdownIndex.value = (toolDropdownIndex.value + direction + options.length) % options.length;
+  
+  // 滚动到当前焦点项
+  nextTick(() => {
+    if (toolDropdownListRef.value) {
+      const activeItem = toolDropdownListRef.value.querySelector('.skill-dropdown__item--active');
+      if (activeItem) {
+        activeItem.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+  });
 };
 
 // 回车选中工具
@@ -1095,7 +1108,8 @@ const filteredSubAgentOptions = computed(() => {
   const availableAgents = agents.value.filter(a => a.name !== editingAgent.value?.name);
 
   if (!query) {
-    return availableAgents;
+    // 无搜索时不显示任何选项
+    return [];
   }
   // 模糊匹配名称和描述
   return availableAgents.filter(agent => {
@@ -1888,6 +1902,24 @@ watch([availableSkills, availableTools, configuredModels, availableSubAgents], (
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.skill-dropdown__item-library {
+  font-size: 11px;
+  color: var(--el-text-color-placeholder);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.skill-dropdown__item-library::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: var(--el-text-color-placeholder);
 }
 
 /* ===== 已配置技能列表样式 ===== */
