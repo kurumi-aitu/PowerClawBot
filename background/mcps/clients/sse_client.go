@@ -9,7 +9,6 @@ import (
 )
 
 // SSEMCPClient SSE（Server-Sent Events）MCP 客户端
-// 使用官方 SDK 的 SSEClientTransport，符合 2024-11-05 版本规范
 type SSEMCPClient struct {
 	*sdkMCPClient
 }
@@ -20,7 +19,7 @@ func NewSSEMCPClient(config interfaces.MCPClientConfig) (*SSEMCPClient, error) {
 		return nil, fmt.Errorf("URL is required for SSE transport")
 	}
 
-	httpClient := buildHTTPClient(config.Headers)
+	httpClient := buildHTTPClient(config.Env)
 	transport := &mcp.SSEClientTransport{
 		Endpoint:   config.Url,
 		HTTPClient: httpClient,
@@ -31,13 +30,16 @@ func NewSSEMCPClient(config interfaces.MCPClientConfig) (*SSEMCPClient, error) {
 	}, nil
 }
 
-// Fork 用叠加后的环境变量创建新的 SSE 客户端实例
-func (c *SSEMCPClient) Fork(envs map[string]string) interfaces.IToolsLibrary {
+// Fork 用叠加后的环境变量创建新的 SSE 客户端实例并连接
+func (c *SSEMCPClient) Fork(envs map[string]string) (interfaces.IToolsLibrary, error) {
 	newClient, err := NewSSEMCPClient(mergeEnvs(c.config, envs))
 	if err != nil {
-		return c
+		return nil, err
 	}
-	return newClient
+	if err := newClient.Connect(); err != nil {
+		return nil, err
+	}
+	return newClient, nil
 }
 
 // Connect 连接
@@ -51,16 +53,16 @@ func (c *SSEMCPClient) Disconnect() {
 }
 
 // buildHTTPClient 创建带自定义请求头的 HTTP 客户端
-// 通过 Transport 包装注入固定请求头
-func buildHTTPClient(headers map[string]string) *http.Client {
-	if len(headers) == 0 {
+// env 中所有键值对同时作为 HTTP 请求头注入
+func buildHTTPClient(env map[string]string) *http.Client {
+	if len(env) == 0 {
 		return &http.Client{}
 	}
 
 	return &http.Client{
 		Transport: &headerTransport{
 			base:    http.DefaultTransport,
-			headers: headers,
+			headers: env,
 		},
 	}
 }
