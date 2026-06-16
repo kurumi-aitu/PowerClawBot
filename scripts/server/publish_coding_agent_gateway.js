@@ -43,6 +43,7 @@ const {
   execRemote,
   uploadFile,
   getSFTP,
+  uploadDirectory,
   extractRemoteFile,
   startRemoteService,
 } = require('./utils');
@@ -50,6 +51,7 @@ const {
 // ---------- 路径常量 ----------
 const gatewayDir = path.join(rootDir, 'background', 'coding_agent_gateway');
 const publishDir = path.join(rootDir, 'publish', 'coding_agent_gateway');
+const codingAgentDistDir = path.join(rootDir, 'front', 'packages', 'coding-agent', 'dist');
 
 // ---------- 命令行参数定义 ----------
 const optionDefs = [
@@ -269,12 +271,17 @@ async function main() {
     await uploadFile(sftp, archivePath, remoteArchivePath);
     ok('压缩包上传完成');
 
-    // 关闭 SFTP
-    sftp.end();
+    // 上传前端资源到 dist 目录（与 server.go 中的 mainDistPath 一致）
+    step('上传前端资源文件');
+    const remoteDistDir = path.posix.join(config.serverDir, 'dist');
+    await uploadDirectory(sftp, conn, codingAgentDistDir, remoteDistDir, '前端资源');
 
     // 步骤4: 解压文件到服务器
     step('在服务器上解压文件');
     await extractRemoteFile(conn, config.serverDir, archiveFile);
+
+    // 关闭 SFTP
+    sftp.end();
 
     // 步骤5: 检查并重启服务
     step('检查服务状态');
