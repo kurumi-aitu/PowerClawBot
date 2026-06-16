@@ -5,9 +5,8 @@ import (
 	"fmt"
 	"os/exec"
 	"power-claw-bot/coding_agent_gateway/interfaces"
+	"power-claw-bot/coding_agent_gateway/serverids"
 	"strings"
-
-	serverids "power-claw-bot/common/serverIds"
 
 	"github.com/firasdarwish/ore"
 )
@@ -47,35 +46,35 @@ func checkGitEnvironment() error {
 		return fmt.Errorf("git 输出异常: %s", version)
 	}
 
-	logger := serverids.GetLogger()
-	logger.Info(fmt.Sprintf("[CodingAgentGateway] %s (路径: %s)", version, gitPath))
+	log := serverids.GetLogger()
+	log.Info(fmt.Sprintf("[CodingAgentGateway] %s (路径: %s)", version, gitPath))
 	return nil
 }
 
 // shutdownModules 关闭所有模块
 func shutdownModules() {
-	logger := serverids.GetLogger()
+	log := serverids.GetLogger()
 
 	// 关闭 Token 缓存服务（停止清理 goroutine）
 	if tokenCacheSvc, err := ore.Get[interfaces.ITokenCacheService](context.Background()); err == nil && tokenCacheSvc != nil {
 		tokenCacheSvc.Close()
-		logger.Info("[CodingAgentGateway] Token 缓存服务已关闭")
+		log.Info("[CodingAgentGateway] Token 缓存服务已关闭")
 	}
 
 	// 关闭会话服务（停止清理 goroutine）
 	if sessionSvc, err := ore.Get[interfaces.ISessionService](context.Background()); err == nil && sessionSvc != nil {
 		sessionSvc.Close()
-		logger.Info("[CodingAgentGateway] 会话服务已关闭")
+		log.Info("[CodingAgentGateway] 会话服务已关闭")
 	}
 
 	// 关闭数据库连接
 	if sqliteDB != nil {
 		if err := sqliteDB.Close(); err != nil {
-			logger.Error(fmt.Sprintf("[CodingAgentGateway] 关闭数据库失败: %v", err))
+			log.Error(fmt.Sprintf("[CodingAgentGateway] 关闭数据库失败: %v", err))
 		} else {
-			logger.Info("[CodingAgentGateway] 数据库已关闭")
+			log.Info("[CodingAgentGateway] 数据库已关闭")
 		}
 	}
 
-	logger.Info("[CodingAgentGateway] 所有模块已关闭")
+	log.Info("[CodingAgentGateway] 所有模块已关闭")
 }

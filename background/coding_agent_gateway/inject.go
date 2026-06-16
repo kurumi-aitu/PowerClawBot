@@ -2,13 +2,14 @@ package main
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"power-claw-bot/coding_agent_gateway/config"
 	gwimpls "power-claw-bot/coding_agent_gateway/impls/sqlite"
 	"power-claw-bot/coding_agent_gateway/interfaces"
 	"power-claw-bot/coding_agent_gateway/service"
-	serverids "power-claw-bot/common/serverIds"
+	commonInterfaces "power-claw-bot/common/interfaces"
 
-	"power-claw-bot/impls"
 	"power-claw-bot/logger"
 
 	"github.com/firasdarwish/ore"
@@ -20,13 +21,35 @@ var appConfig *config.Config
 // sqliteDB 全局 SQLite 数据库实例（需要在 shutdownModules 中关闭）
 var sqliteDB *gwimpls.SqliteDB
 
+// getExeDir 获取当前可执行文件所在目录
+func getExeDir() string {
+	exePath, err := os.Executable()
+	if err != nil {
+		return "."
+	}
+	return filepath.Dir(exePath)
+}
+
 // registerServices 注册所有服务
 func registerServices() {
-	// 注册配置实现（IPowerClawConfig）
-	impls.Register()
+	// 获取 exe 所在目录
+	exeDir := getExeDir()
 
-	// 注册日志实现（ILogger），依赖 IPowerClawConfig
-	logger.Register()
+	// 直接创建日志服务，使用 exe 所在目录作为根目录
+	log := logger.NewLogger(exeDir)
+
+	// 手动注册日志服务到 ore 容器
+	ore.RegisterFunc[commonInterfaces.ILogger](
+		ore.Singleton,
+		func(ctx context.Context) (commonInterfaces.ILogger, context.Context) {
+			return log, ctx
+		},
+	)
+
+	// 注册日志回调，同时输出到标准输出
+	log.RegisterCallback(func(message string) {
+		os.Stdout.WriteString(message)
+	})
 
 	// 从 exe 同级目录的 .env 文件加载环境变量（仅当环境变量未设置时生效）
 	config.LoadEnvFile()
@@ -34,9 +57,6 @@ func registerServices() {
 	// 加载并校验配置
 	warnings, errors := config.Load().Validate()
 	appConfig = config.Get()
-
-	// 获取日志记录器
-	log := serverids.GetLogger()
 
 	// 打印配置警告
 	for _, w := range warnings {

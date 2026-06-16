@@ -1,12 +1,11 @@
 package main
 
 import (
-	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
 
-	serverids "power-claw-bot/common/serverIds"
+	"power-claw-bot/coding_agent_gateway/serverids"
 )
 
 func main() {
@@ -15,11 +14,6 @@ func main() {
 
 	// 获取日志记录器
 	log := serverids.GetLogger()
-
-	// 注册日志回调，同时输出到标准输出
-	log.RegisterCallback(func(message string) {
-		fmt.Println(message)
-	})
 
 	log.Info("[CodingAgentGateway] 服务启动中...")
 
