@@ -309,11 +309,11 @@ export interface MCPClientConfig {
     command?: string;
     args?: string[];
     url?: string;
-    headers?: Record<string, string>;
     timeout?: number;
     shell?: boolean;
     name: string;
     describe: string;
+    /** 环境变量（对 HTTP/SSE/WS/StreamableHTTP 同时作为 HTTP 请求头注入） */
     env?: Record<string, string>;
 }
 
