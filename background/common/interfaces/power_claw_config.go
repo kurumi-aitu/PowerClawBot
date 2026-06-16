@@ -78,4 +78,16 @@ type IPowerClawConfig interface {
 
 	// AppendModelTokenUsage adds token usage stats for a model.
 	AppendModelTokenUsage(modelId string, tokenUsage config.TokensUsage)
+
+	// GetDatabaseConfig 获取数据库配置
+	GetDatabaseConfig() config.DatabaseConfig
+
+	// GetDefaultAdminPassword 获取默认管理员密码
+	GetDefaultAdminPassword() string
+
+	// GetIsInitDatabase 获取是否已初始化数据库
+	GetIsInitDatabase() bool
+
+	// SetIsInitDatabase 设置是否已初始化数据库
+	SetIsInitDatabase(val bool)
 }

@@ -63,12 +63,22 @@ export {
     issuesApi,
     tasksApi,
     knowledgeApi,
+    userEnvsApi,
+    logsApi,
 } from './api/index.js';
+
+export type {
+    LogStreamOptions,
+    LogStreamController,
+    LogBuffer,
+} from './api/logs.js';
 
 export type {
     KnowledgeGroup,
     ListKnowledgeGroupsResponse,
 } from './api/knowledge.js';
+
+export type { UserEnvs } from './api/user-envs.js';
 
 export type {
     FileItem

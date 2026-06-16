@@ -9,6 +9,7 @@ import (
 // BaseMCPClient MCP 客户端基类
 type BaseMCPClient struct {
 	config        interfaces.MCPClientConfig
+	id            string
 	name          string
 	describe      string
 	tools         []interfaces.ITools
@@ -22,12 +23,18 @@ type BaseMCPClient struct {
 func NewBaseMCPClient(config interfaces.MCPClientConfig) *BaseMCPClient {
 	return &BaseMCPClient{
 		config:        config,
+		id:            config.ID,
 		name:          config.Name,
 		describe:      config.Describe,
 		transportType: config.TransportType,
 		tools:         make([]interfaces.ITools, 0),
 		eventHandlers: make(map[string][]func(...interface{})),
 	}
+}
+
+// GetId 获取工具库 ID
+func (c *BaseMCPClient) GetId() string {
+	return c.id
 }
 
 // GetName 获取工具库名称
@@ -123,4 +130,24 @@ func (c *BaseMCPClient) updateTools(mcpTools []MCPTool) {
 		}
 	}
 	c.tools = tools
+}
+
+// Fork 基类默认实现：返回自身（各子类应覆盖此方法）
+func (c *BaseMCPClient) Fork(_ map[string]string) (interfaces.IToolsLibrary, error) {
+	return c, nil
+}
+
+// mergeEnvs 将外部 envs 叠加到 config.Env 上，返回合并后的新配置。
+// 优先级：原有 config.Env 字段 < 传入 envs（传入值覆盖同名原有值）。
+func mergeEnvs(config interfaces.MCPClientConfig, envs map[string]string) interfaces.MCPClientConfig {
+	newConfig := config
+	merged := make(map[string]string, len(config.Env)+len(envs))
+	for k, v := range config.Env {
+		merged[k] = v
+	}
+	for k, v := range envs {
+		merged[k] = v
+	}
+	newConfig.Env = merged
+	return newConfig
 }

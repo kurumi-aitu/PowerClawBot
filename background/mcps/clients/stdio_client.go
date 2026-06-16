@@ -13,18 +13,16 @@ import (
 // 通过子进程的 stdin/stdout 进行通信
 type StdioMCPClient struct {
 	*sdkMCPClient
-	baseDir    string
 	envManager *env.EnvManager
 }
 
 // NewStdioMCPClient 创建标准输入输出 MCP 客户端
-func NewStdioMCPClient(baseDir string, config interfaces.MCPClientConfig, envManager *env.EnvManager) (*StdioMCPClient, error) {
+func NewStdioMCPClient(config interfaces.MCPClientConfig, envManager *env.EnvManager) (*StdioMCPClient, error) {
 	if config.Command == "" {
 		return nil, fmt.Errorf("command is required for stdio transport")
 	}
 
 	cmd := exec.Command(config.Command, config.Args...)
-	cmd.Dir = baseDir
 
 	// 设置环境变量
 	if len(config.Env) > 0 {
@@ -39,11 +37,22 @@ func NewStdioMCPClient(baseDir string, config interfaces.MCPClientConfig, envMan
 
 	c := &StdioMCPClient{
 		sdkMCPClient: newSDKMCPClient(config, transport),
-		baseDir:      baseDir,
 		envManager:   envManager,
 	}
 
 	return c, nil
+}
+
+// Fork 用叠加后的环境变量创建新的 Stdio 客户端实例并连接
+func (c *StdioMCPClient) Fork(envs map[string]string) (interfaces.IToolsLibrary, error) {
+	newClient, err := NewStdioMCPClient(mergeEnvs(c.config, envs), c.envManager)
+	if err != nil {
+		return nil, err
+	}
+	if err := newClient.Connect(); err != nil {
+		return nil, err
+	}
+	return newClient, nil
 }
 
 // Connect 连接（先检测依赖，再调用基类连接）

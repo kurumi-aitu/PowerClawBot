@@ -26,6 +26,9 @@ type PowerClawConfig struct {
 	FileAccessConfig             config.FileAccessConfig      `json:"fileAccessConfig"`
 	EmbeddingConfig              config.EmbedConfig           `json:"embeddingConfig"`
 	RegistrationWhitelist        config.RegistrationWhitelist `json:"registrationWhitelist"`
+	DatabaseConfig               config.DatabaseConfig        `json:"databaseConfig"`
+	DefaultAdminPassword         string                       `json:"defaultAdminPassword,omitempty"`
+	IsInitDatabase               bool                         `json:"isInitDatabase"`
 }
 
 // NewPowerClawConfig 创建一个新的 PowerClawConfig 实例。
@@ -42,6 +45,8 @@ func NewPowerClawConfig(configPath string) *PowerClawConfig {
 		ToolCallConfig:               config.DefaultToolCallConfig(),
 		ChatSettings:                 config.DefaultChatSettings(),
 		RegistrationWhitelist:        config.DefaultRegistrationWhitelist(),
+		DatabaseConfig:               config.DefaultDatabaseConfig(),
+		DefaultAdminPassword:         "qwer123456__",
 	}
 
 	c.LoadConfig(configPath)
@@ -67,6 +72,10 @@ func NewPowerClawConfig(configPath string) *PowerClawConfig {
 	// 如果未指定嵌入模式，默认使用模型范围
 	if c.EmbeddingConfig.EmbeddingMode == "" {
 		c.EmbeddingConfig = config.DefaultEmbedConfig
+	}
+
+	if c.DatabaseConfig.URL == "" && c.DatabaseConfig.Type == config.DatabaseTypeSQLite {
+		c.DatabaseConfig.URL = filepath.Join(c.RootDir, "data/power-claw.db")
 	}
 
 	// 如果配置未从文件加载，则保存一份默认配置
@@ -239,6 +248,29 @@ func (c *PowerClawConfig) SaveCustomModels() {
 		return
 	}
 	_ = os.WriteFile(customModelsPath, data, 0644)
+}
+
+// GetDatabaseConfig 获取数据库配置
+func (c *PowerClawConfig) GetDatabaseConfig() config.DatabaseConfig {
+	return c.DatabaseConfig
+}
+
+// GetDefaultAdminPassword 获取默认管理员密码
+func (c *PowerClawConfig) GetDefaultAdminPassword() string {
+	if c.DefaultAdminPassword == "" {
+		return "qwer123456__"
+	}
+	return c.DefaultAdminPassword
+}
+
+// GetIsInitDatabase 获取是否已初始化数据库
+func (c *PowerClawConfig) GetIsInitDatabase() bool {
+	return c.IsInitDatabase
+}
+
+// SetIsInitDatabase 设置是否已初始化数据库
+func (c *PowerClawConfig) SetIsInitDatabase(val bool) {
+	c.IsInitDatabase = val
 }
 
 // AppendModelTokenUsage 追加模型的 Token 用量统计。

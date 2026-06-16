@@ -3,12 +3,14 @@ module power-claw-bot/gateway
 go 1.25.0
 
 require (
+	github.com/Masterminds/squirrel v1.5.4
 	github.com/firasdarwish/ore v0.7.0
 	github.com/gin-contrib/cors v1.7.7
 	github.com/gin-gonic/gin v1.12.0
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.3
+	github.com/jmoiron/sqlx v1.4.0
 	github.com/tetratelabs/wazero v1.9.0
 	golang.org/x/crypto v0.51.0
 	power-claw-bot/ai v0.0.0-00010101000000-000000000000
@@ -21,8 +23,11 @@ require (
 	power-claw-bot/jsonrpc_transport v0.0.0
 	power-claw-bot/logger v0.0.0
 	power-claw-bot/memory v0.0.0
+	power-claw-bot/postgresql v0.0.0
 	power-claw-bot/prompt v0.0.0-00010101000000-000000000000
 	power-claw-bot/rag v0.0.0-00010101000000-000000000000
+	power-claw-bot/repositories v0.0.0
+	power-claw-bot/sqlite v0.0.0
 	power-claw-bot/tasks v0.0.0
 )
 
@@ -82,8 +87,11 @@ replace (
 	power-claw-bot/mcps => ../mcps
 	power-claw-bot/memory => ../memory
 	power-claw-bot/node-manager => ../node-manager
+	power-claw-bot/postgresql => ../postgresql
 	power-claw-bot/prompt => ../prompt
 	power-claw-bot/python-manager => ../python-manager
 	power-claw-bot/rag => ../rag
+	power-claw-bot/repositories => ../repositories
+	power-claw-bot/sqlite => ../sqlite
 	power-claw-bot/tasks => ../tasks
 )

@@ -12,3 +12,5 @@ export { mcpsApi, type McpService } from './mcps.js';
 export { issuesApi, type IssueBoardSummary, type IssueBoardDetail } from './issues.js';
 export { tasksApi } from './tasks.js';
 export { knowledgeApi, type KnowledgeGroup, type ListKnowledgeGroupsResponse } from './knowledge.js';
+export { userEnvsApi, type UserEnvs } from './user-envs.js';
+export { logsApi, type LogStreamOptions, type LogStreamController, type LogBuffer } from './logs.js';

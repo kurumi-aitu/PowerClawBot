@@ -428,7 +428,7 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			// 验证 refresh token
 			payload, err := utils.VerifyToken(req.RefreshToken)
 			if err != nil {
-				c.JSON(http.StatusForbidden, gin.H{
+				c.JSON(http.StatusUnauthorized, gin.H{
 					"success": false,
 					"error":   "无效或过期的刷新令牌",
 				})

@@ -301,17 +301,19 @@ export const defaultChatSettings: ChatSettings = {
  * MCP 客户端配置
  */
 export interface MCPClientConfig {
+    /** 唯一标识（必填） */
+    id: string;
     version?: string;
     dependency?: 'python' | 'node';
     transportType: MCPTransportType;
     command?: string;
     args?: string[];
     url?: string;
-    headers?: Record<string, string>;
     timeout?: number;
     shell?: boolean;
     name: string;
     describe: string;
+    /** 环境变量（对 HTTP/SSE/WS/StreamableHTTP 同时作为 HTTP 请求头注入） */
     env?: Record<string, string>;
 }
 

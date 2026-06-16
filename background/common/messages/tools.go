@@ -28,6 +28,8 @@ const (
 
 // MCPClientConfig MCP 客户端配置
 type MCPClientConfig struct {
+	// 唯一标识（必填，用于标识 MCP 服务实例）
+	ID string `json:"id"`
 	// 依赖的python 或者 node 的版本
 	Version string `json:"version,omitempty"`
 	// 依赖项 是否依赖 python 或 node
@@ -40,8 +42,6 @@ type MCPClientConfig struct {
 	Args []string `json:"args,omitempty"`
 	// URL
 	Url string `json:"url,omitempty"`
-	// 请求头
-	Headers map[string]string `json:"headers,omitempty"`
 	// 超时时间
 	Timeout int `json:"timeout,omitempty"`
 	// 是否使用 shell
@@ -50,7 +50,7 @@ type MCPClientConfig struct {
 	Name string `json:"name"`
 	// 客户端描述
 	Describe string `json:"describe"`
-	// 环境变量
+	// 环境变量（对 HTTP/SSE/WS/StreamableHTTP 同时作为请求头注入）
 	Env map[string]string `json:"env,omitempty"`
 }
 

@@ -39,7 +39,7 @@ func AuthenticateToken() gin.HandlerFunc {
 		token := GetTokenFromRequest(c)
 		payload, err := utils.VerifyToken(token)
 		if err != nil {
-			c.JSON(http.StatusForbidden, gin.H{
+			c.JSON(http.StatusUnauthorized, gin.H{
 				"success": false,
 				"error":   "令牌无效或已过期",
 			})

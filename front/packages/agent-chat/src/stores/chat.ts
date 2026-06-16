@@ -821,13 +821,15 @@ export const useChatStore = defineStore('chat', () => {
                 isAuthenticated = false;
                 connectionError.value = result.message || '认证失败';
 
-                // Token 相关错误时触发回调（排除 USER_NOT_FOUND、SESSION_ERROR、SERVICE_ERROR）
+                // 认证相关错误时触发回调（排除 SESSION_ERROR、SERVICE_ERROR）
+                // USER_NOT_FOUND 表示用户账号不存在，也需要重新登录
                 if (result.code &&
                     (
                         result.code === 'TOKEN_EXPIRED' ||
                         result.code === 'TOKEN_INVALID' ||
                         result.code === 'TOKEN_MISSING' ||
-                        result.code === 'AUTH_FAILED'
+                        result.code === 'AUTH_FAILED' ||
+                        result.code === 'USER_NOT_FOUND'
                     )
                     && onTokenExpiredCallback) {
                     onTokenExpiredCallback(result.code, result.message || '认证失败');

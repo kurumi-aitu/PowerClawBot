@@ -72,7 +72,7 @@ const routes: RouteRecordRaw[] = [
         path: '/logs',
         name: 'Logs',
         component: () => import('../views/LogsView/index.vue'),
-        meta: { title: '日志管理', icon: 'Document', requiresAuth: true }
+        meta: { title: '日志管理', icon: 'Document', requiresAuth: true, requiresAdmin: true }
     },
     {
         path: '/user-agent-mapping',

@@ -42,15 +42,42 @@ func RegisterMcpRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return
 			}
 
+			if req.ID == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "id 为必填项",
+				})
+				return
+			}
 			if req.Name == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
-					"error":   "名称为必填项",
+					"error":   "name 为必填项",
 				})
 				return
 			}
 
 			toolManager := serverids.GetToolsManager()
+
+			// 检查 id 和 name 是否已存在
+			existing, _ := toolManager.GetAllMcpServices()
+			for _, svc := range existing {
+				if svc.Config.ID == req.ID {
+					c.JSON(http.StatusConflict, gin.H{
+						"success": false,
+						"error":   "id 已存在: " + req.ID,
+					})
+					return
+				}
+				if svc.Name == req.Name {
+					c.JSON(http.StatusConflict, gin.H{
+						"success": false,
+						"error":   "name 已存在: " + req.Name,
+					})
+					return
+				}
+			}
+
 			library, err := toolManager.AppendMcpClient(req)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{

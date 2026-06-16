@@ -17,7 +17,12 @@ export {
     workspaceApi,
     mcpsApi,
     tasksApi,
-    type McpService
+    userEnvsApi,
+    logsApi,
+    type McpService,
+    type LogStreamOptions,
+    type LogStreamController,
+    type LogBuffer
 } from '@xyxandwxx/api-gateway';
 
 // 重新导出数据类型
@@ -37,5 +42,6 @@ export type {
     UserListItem,
     UpdateUserAgentRequest,
     MessagesResponse,
-    UploadFileResult
+    UploadFileResult,
+    UserEnvs
 } from '@xyxandwxx/api-gateway';

@@ -19,11 +19,10 @@ export const mcpsApi = {
 
     /**
      * 添加新的MCP服务
-     * @param name 服务名称
-     * @param config 服务配置
+     * @param config 服务配置（id 和 name 为必填）
      */
-    create: (name: string, config: MCPClientConfig) =>
-        getApiInstance().post<any, ApiResponse>('/mcps', { name, config }),
+    create: (config: MCPClientConfig) =>
+        getApiInstance().post<any, ApiResponse>('/mcps', config),
 
     /**
      * 更新MCP服务配置

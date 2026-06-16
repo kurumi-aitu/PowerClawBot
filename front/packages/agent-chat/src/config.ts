@@ -160,9 +160,7 @@ function createApiInstance(): AxiosInstance {
       // Token 异常（401 未授权 / 403 禁止访问）触发回调
       if (status === 401 || status === 403) {
         console.error(`[API] Token 异常 (${status}):`, message);
-        if (onTokenExpiredCallback) {
-          onTokenExpiredCallback();
-        }
+        onTokenExpiredCallback?.();
       } else {
         console.error(`[API] 请求失败 (${status}):`, message);
       }

@@ -49,9 +49,9 @@ apiInstance.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    // 如果是 401 错误且不是登录、注册、刷新 token 接口
+    // 如果是 401 或 403 错误且不是登录、注册、刷新 token 接口
     if (
-      error.response?.status === 401 &&
+      (error.response?.status === 401 || error.response?.status === 403) &&
       !originalRequest._retry &&
       !originalRequest.url?.includes('/login') &&
       !originalRequest.url?.includes('/register') &&
