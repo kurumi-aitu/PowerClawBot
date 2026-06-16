@@ -13,6 +13,7 @@ import (
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
+	"github.com/google/uuid"
 )
 
 // mcpServiceRow MCP 服务数据库行（对应 mcp_services 表）
@@ -362,11 +363,14 @@ func (m *McpManager) dbCreate(ctx context.Context, config interfaces.MCPClientCo
 	b := database.NewBuilder(m.db.GetDialect())
 	now := time.Now().UnixMilli()
 	row := mcpClientConfigToRow(config, now)
+	if row.ID == "" {
+		row.ID = uuid.New().String()
+	}
 
 	query, args, err := b.Insert("mcp_services").
-		Columns("name", "description", "transport_type", "command", "args", "url",
+		Columns("id", "name", "description", "transport_type", "command", "args", "url",
 			"env", "timeout", "shell", "dependency", "version", "is_enabled", "created_at", "updated_at").
-		Values(row.Name, row.Description, row.TransportType, row.Command, row.Args, row.URL,
+		Values(row.ID, row.Name, row.Description, row.TransportType, row.Command, row.Args, row.URL,
 			row.Env, row.Timeout, row.Shell, row.Dependency, row.Version,
 			row.IsEnabled, row.CreatedAt, row.UpdatedAt).
 		ToSql()
