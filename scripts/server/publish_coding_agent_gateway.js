@@ -157,9 +157,15 @@ async function main() {
   const opts = parseArgs(optionDefs);
   const config = loadConfig(opts);
 
+  // 使用 codingAgentGatewayDir 字段，如果不存在则回退到 serverDir
+  const deployDir = config.codingAgentGatewayDir || config.serverDir;
+  if (!config.codingAgentGatewayDir) {
+    warn('配置文件中未找到 codingAgentGatewayDir 字段，使用 serverDir 作为部署目录');
+  }
+
   log(`服务器: ${config.host}:${config.port}`, colors.blue);
   log(`用户名: ${config.username}`, colors.blue);
-  log(`远程目录: ${config.serverDir}`, colors.blue);
+  log(`部署目录: ${deployDir}`, colors.blue);
   log(`应用名称: coding_agent_gateway`, colors.blue);
 
   // 检查 ssh2 是否安装
@@ -262,10 +268,10 @@ async function main() {
     const sftp = await getSFTP(conn);
 
     // 创建远程目录
-    await execRemote(conn, `mkdir -p "${config.serverDir}"`);
+    await execRemote(conn, `mkdir -p "${deployDir}"`);
 
     // 上传压缩包
-    const remoteArchivePath = path.posix.join(config.serverDir, archiveFile);
+    const remoteArchivePath = path.posix.join(deployDir, archiveFile);
     log(`上传: ${archiveFile} -> ${remoteArchivePath}`, colors.cyan);
 
     await uploadFile(sftp, archivePath, remoteArchivePath);
@@ -273,23 +279,23 @@ async function main() {
 
     // 上传前端资源到 dist 目录（与 server.go 中的 mainDistPath 一致）
     step('上传前端资源文件');
-    const remoteDistDir = path.posix.join(config.serverDir, 'dist');
+    const remoteDistDir = path.posix.join(deployDir, 'dist');
     await uploadDirectory(sftp, conn, codingAgentDistDir, remoteDistDir, '前端资源');
 
     // 步骤4: 解压文件到服务器
     step('在服务器上解压文件');
-    await extractRemoteFile(conn, config.serverDir, archiveFile);
+    await extractRemoteFile(conn, deployDir, archiveFile);
 
     // 关闭 SFTP
     sftp.end();
 
     // 步骤5: 检查并重启服务
     step('检查服务状态');
-    await startRemoteService(conn, config.serverDir, 'coding_agent_gateway');
+    await startRemoteService(conn, deployDir, 'coding_agent_gateway');
 
     section('发布完成');
     log(`\n服务器: ${config.host}:${config.port}`, colors.bright);
-    log(`远程目录: ${config.serverDir}`, colors.bright);
+    log(`部署目录: ${deployDir}`, colors.bright);
     log(`平台: ${serverPlatform}/${serverArch}`, colors.bright);
 
   } finally {
