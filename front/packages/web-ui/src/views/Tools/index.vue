@@ -57,6 +57,10 @@
               <div class="card-text">
                 <h4 class="card-title">{{ tool.name }}</h4>
                 <p class="card-description">{{ tool.describe }}</p>
+                <p v-if="tool.toolLibrary" class="card-library">
+                  <el-icon><Folder /></el-icon>
+                  {{ tool.toolLibrary.name }}
+                </p>
               </div>
             </div>
           </div>
@@ -106,7 +110,7 @@
 import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
-import { Tools, VideoPlay, Plus, Setting } from '@element-plus/icons-vue';
+import { Tools, VideoPlay, Plus, Setting, Folder } from '@element-plus/icons-vue';
 import { toolsApi } from '../../api/index.js';
 import type { ITools } from '@xyxandwxx/api-gateway';
 import TestToolDialog from './components/TestToolDialog.vue';
@@ -146,7 +150,8 @@ const filteredTools = computed(() => {
   const query = searchQuery.value.toLowerCase();
   return tools.value.filter(tool =>
     tool.name.toLowerCase().includes(query) ||
-    (tool.describe && tool.describe.toLowerCase().includes(query))
+    (tool.describe && tool.describe.toLowerCase().includes(query)) ||
+    (tool.toolLibrary?.name && tool.toolLibrary.name.toLowerCase().includes(query))
   );
 });
 
@@ -302,6 +307,15 @@ const handleMCPSuccess = async () => {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.card-library {
+  margin: 6px 0 0 0;
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .card-footer {

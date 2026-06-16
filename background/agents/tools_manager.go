@@ -97,7 +97,6 @@ func (tm *ToolsManager) LoadToolsToMemory() error {
 		serverids.GetUserManager(), skillManager, agentManager, knowledgeManager, tm, tm.logger, agentMemorySystem,
 	)
 	tm.addToolLibrary(tm.agentAndSkillsLib)
-	tm.tools = append(tm.tools, tm.agentAndSkillsLib.GetTools()...)
 
 	if tm.logger != nil {
 		tm.logger.Info(fmt.Sprintf("内置工具库加载完成，当前 %d 个工具", len(tm.tools)))
