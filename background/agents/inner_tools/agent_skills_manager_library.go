@@ -99,9 +99,9 @@ func (l *AgentAndSkillsManagerLibrary) Call(context *interfaces.ToolCallContext,
 }
 
 // Fork 分叉工具库（创建一个新的工具库实例，使用提供的环境变量）
-func (l *AgentAndSkillsManagerLibrary) Fork(envs map[string]string) interfaces.IToolsLibrary {
+func (l *AgentAndSkillsManagerLibrary) Fork(envs map[string]string) (interfaces.IToolsLibrary, error) {
 	// 智能体技能管理工具库不支持分叉，返回自身
-	return l
+	return l, nil
 }
 
 // getHandlers 获取所有工具的处理函数映射

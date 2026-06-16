@@ -88,9 +88,9 @@ func (l *SimpleToolsLibrary) Call(context *interfaces.ToolCallContext, args map[
 }
 
 // Fork 分叉工具库（创建一个新的工具库实例，使用提供的环境变量）
-func (l *SimpleToolsLibrary) Fork(envs map[string]string) interfaces.IToolsLibrary {
+func (l *SimpleToolsLibrary) Fork(envs map[string]string) (interfaces.IToolsLibrary, error) {
 	// 简单工具库不支持分叉，返回自身
-	return l
+	return l, nil
 }
 
 // makeTool 创建工具实例

@@ -102,7 +102,10 @@ func (m *UserToolsLibraryManager) GetToolsForUserByAgent(userId string, agent *m
 		m.mu.RUnlock()
 
 		if found == nil {
-			forked := originalLib.Fork(m.buildForkEnvs(userId))
+			forked, err := originalLib.Fork(m.buildForkEnvs(userId))
+			if err != nil {
+				return nil, fmt.Errorf("fork 工具库失败 [%s]: %w", libId, err)
+			}
 
 			m.mu.Lock()
 			// 双重检查，防止并发重复 fork
@@ -180,7 +183,10 @@ func (m *UserToolsLibraryManager) GetToolForUserByToolName(userId string, toolNa
 	libId := originalLib.GetId()
 
 	// fork 并写入用户池（双重检查）
-	forked := originalLib.Fork(m.buildForkEnvs(userId))
+	forked, err := originalLib.Fork(m.buildForkEnvs(userId))
+	if err != nil {
+		return interfaces.ITools{}, fmt.Errorf("fork 工具库失败 [%s]: %w", libId, err)
+	}
 
 	m.mu.Lock()
 	if m.findInPool(userId, libId) == nil {
