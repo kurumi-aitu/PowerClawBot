@@ -27,7 +27,7 @@ func (m *mockToolsLibrary) GetTools() []interfaces.ITools { return m.tools }
 func (m *mockToolsLibrary) Call(_ *interfaces.ToolCallContext, _ map[string]interface{}) (interface{}, error) {
 	return nil, nil
 }
-func (m *mockToolsLibrary) Fork(envs map[string]string) interfaces.IToolsLibrary {
+func (m *mockToolsLibrary) Fork(envs map[string]string) (interfaces.IToolsLibrary, error) {
 	forked := &mockToolsLibrary{id: m.id, envs: envs}
 	forked.tools = make([]interfaces.ITools, len(m.tools))
 	for i, t := range m.tools {
@@ -38,7 +38,7 @@ func (m *mockToolsLibrary) Fork(envs map[string]string) interfaces.IToolsLibrary
 			ToolLibrary: forked,
 		}
 	}
-	return forked
+	return forked, nil
 }
 
 // --- mock IToolsManager ---

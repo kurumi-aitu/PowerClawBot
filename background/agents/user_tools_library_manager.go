@@ -36,14 +36,16 @@ func (m *UserToolsLibraryManager) buildForkEnvs(userId string) map[string]string
 	envs := make(map[string]string)
 
 	// 将用户结构体字段写入环境变量（UPPER_SNAKE_CASE）
-	user, err := m.userManager.GetUserById(userId)
-	if err == nil && user != nil {
-		envs["USER_ID"] = user.Id
-		envs["USER_NAME"] = user.Username
-		envs["USER_ROLE"] = user.Role
-		envs["USER_AGENT"] = user.Agent
-		envs["USER_AGENT_TYPE"] = user.AgentType
-		envs["USER_TENANT_ID"] = user.TenantId
+	if m.userManager != nil {
+		user, err := m.userManager.GetUserById(userId)
+		if err == nil && user != nil {
+			envs["USER_ID"] = user.Id
+			envs["USER_NAME"] = user.Username
+			envs["USER_ROLE"] = user.Role
+			envs["USER_AGENT"] = user.Agent
+			envs["USER_AGENT_TYPE"] = user.AgentType
+			envs["USER_TENANT_ID"] = user.TenantId
+		}
 	}
 
 	// 用用户自定义环境变量覆盖，用户配置优先
