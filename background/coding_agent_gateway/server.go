@@ -115,30 +115,37 @@ func (s *GatewayServer) setupStaticFiles(logger interfaces.ILogger) {
 		return
 	}
 	rootDir := filepath.Dir(exePath)
-
-	// 挂载主前端到 /main/
 	mainDistPath := filepath.Join(rootDir, "dist")
-	if mountErr := previewSvc.MountMainFrontend(mainDistPath); mountErr != nil {
+
+	// 检查 dist 目录是否存在
+	if _, err := os.Stat(mainDistPath); os.IsNotExist(err) {
 		if logger != nil {
-			logger.Error(fmt.Sprintf("[CodingAgentGateway] 挂载主前端失败: %v", mountErr))
+			logger.Warn(fmt.Sprintf("[CodingAgentGateway] 前端目录不存在: %s，跳过静态文件服务注册", mainDistPath))
 		}
-	} else {
-		if logger != nil {
-			logger.Info(fmt.Sprintf("[CodingAgentGateway] 主前端服务已注册: /main/ -> %s", mainDistPath))
-		}
+		return
 	}
 
-	// 获取 staticweb 的统一 handler
-	handler := previewSvc.GetHandler()
+	// 创建主前端文件服务器
+	mainFileServer := http.FileServer(http.Dir(mainDistPath))
 
-	// 处理 /main/*filepath（主前端）
-	s.engine.GET("/main/*filepath", func(c *gin.Context) {
-		handler.ServeHTTP(c.Writer, c.Request)
+	// 处理 / 根路径 - 直接返回 index.html
+	s.engine.GET("/", func(c *gin.Context) {
+		indexPath := filepath.Join(mainDistPath, "index.html")
+		if _, err := os.Stat(indexPath); err == nil {
+			c.File(indexPath)
+			return
+		}
+		c.Status(http.StatusNotFound)
 	})
 
-	// 重定向 /main 到 /main/
-	s.engine.GET("/main", func(c *gin.Context) {
-		c.Redirect(http.StatusMovedPermanently, "/main/")
+	// 处理 /index.html
+	s.engine.GET("/index.html", func(c *gin.Context) {
+		indexPath := filepath.Join(mainDistPath, "index.html")
+		if _, err := os.Stat(indexPath); err == nil {
+			c.File(indexPath)
+			return
+		}
+		c.Status(http.StatusNotFound)
 	})
 
 	// 处理 /pages/:previewId/*filepath（预览页面）
@@ -154,8 +161,45 @@ func (s *GatewayServer) setupStaticFiles(logger interfaces.ILogger) {
 		c.Redirect(http.StatusMovedPermanently, "/pages/"+previewId+"/")
 	})
 
+	// 处理其他静态资源（排除 /api/ 和 /pages/ 路由）
+	s.engine.NoRoute(func(c *gin.Context) {
+		path := c.Request.URL.Path
+
+		// 跳过 API 路由
+		if strings.HasPrefix(path, "/api/") {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		// 跳过 /pages/ 路由（已单独处理）
+		if strings.HasPrefix(path, "/pages/") {
+			c.Status(http.StatusNotFound)
+			return
+		}
+
+		// 尝试提供静态文件
+		// 检查文件是否存在
+		filePath := filepath.Join(mainDistPath, path)
+		if _, err := os.Stat(filePath); err == nil {
+			mainFileServer.ServeHTTP(c.Writer, c.Request)
+			return
+		}
+
+		// SPA fallback: 对于非静态资源请求，返回 index.html
+		ext := filepath.Ext(path)
+		if ext == "" || ext == ".html" {
+			indexPath := filepath.Join(mainDistPath, "index.html")
+			if _, err := os.Stat(indexPath); err == nil {
+				c.File(indexPath)
+				return
+			}
+		}
+
+		c.Status(http.StatusNotFound)
+	})
+
 	if logger != nil {
-		logger.Info("[CodingAgentGateway] 静态文件服务已注册: /main/, /pages/:previewId/ (staticweb 统一处理)")
+		logger.Info(fmt.Sprintf("[CodingAgentGateway] 主前端服务已注册: / -> %s", mainDistPath))
+		logger.Info("[CodingAgentGateway] 预览服务已注册: /pages/:previewId/")
 	}
 }
 

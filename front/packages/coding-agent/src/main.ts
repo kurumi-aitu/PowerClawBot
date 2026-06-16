@@ -33,6 +33,8 @@ setNotifyHandler({
 // 初始化 agent-chat 配置（对接主 gateway，端口 3000）
 // 开发环境：通过 vite proxy 转发 /gateway/api -> localhost:3000/api, /ws -> localhost:3000
 // 生产环境：同域访问
+const prodHost = "112.15.190.110"
+const prodPort = "3000"
 const localUrl = new URL(window.location.href)
 initAgentChatConfig({
   tokenStorage: {
@@ -46,13 +48,13 @@ initAgentChatConfig({
     baseUrl: import.meta.env.VITE_GATEWAY_API_URL
       || (import.meta.env.DEV
         ? `${localUrl.protocol}//${localUrl.hostname}:${localUrl.port}/gateway/api`
-        : `${localUrl.origin}/api`)
+        : `${prodHost}:${prodPort}/api`)
   },
   websocket: {
-    host: import.meta.env.VITE_WS_HOST || localUrl.hostname,
+    host: import.meta.env.DEV ? localUrl.hostname || prodHost : prodHost,
     port: import.meta.env.DEV
       ? parseInt(import.meta.env.VITE_WS_PORT || localUrl.port)
-      : parseInt(localUrl.port || (localUrl.protocol === 'https:' ? '443' : '80')),
+      : parseInt(prodPort),
     path: import.meta.env.VITE_WS_PATH || '/ws',
     reconnectDelay: 5000
   }
