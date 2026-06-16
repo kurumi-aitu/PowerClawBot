@@ -421,13 +421,17 @@ async function startRemoteService(conn, serverDir, appName) {
   const binaryPath = path.posix.join(serverDir, appName);
   const logPath = path.posix.join(serverDir, `${appName}.log`);
 
+  // 使用 pgrep -f 匹配完整命令行，避免进程名超过15字符限制
+  const pgrepPattern = `"./${appName}"`;
+
   // 检测进程是否存在
-  const checkResult = await execRemote(conn, `pgrep -x "${appName}"`);
+  const checkResult = await execRemote(conn, `pgrep -f ${pgrepPattern}`);
 
   if (checkResult.code === 0 && checkResult.stdout) {
     // 进程存在，杀死进程
-    log(`进程 ${appName} 正在运行 (PID: ${checkResult.stdout})，正在停止...`, colors.yellow);
-    await execRemote(conn, `pkill -x "${appName}"`);
+    const pids = checkResult.stdout.trim().split('\n').filter(Boolean);
+    log(`进程 ${appName} 正在运行 (PID: ${pids.join(',')}），正在停止...`, colors.yellow);
+    await execRemote(conn, `pkill -f ${pgrepPattern}`);
     // 等待进程完全停止
     await new Promise(resolve => setTimeout(resolve, 1000));
     ok('进程已停止');
@@ -450,9 +454,10 @@ async function startRemoteService(conn, serverDir, appName) {
   await new Promise(resolve => setTimeout(resolve, 2000));
 
   // 验证进程是否启动成功
-  const verifyResult = await execRemote(conn, `pgrep -x "${appName}"`);
+  const verifyResult = await execRemote(conn, `pgrep -f ${pgrepPattern}`);
   if (verifyResult.code === 0 && verifyResult.stdout) {
-    ok(`服务启动成功 (PID: ${verifyResult.stdout})`);
+    const pids = verifyResult.stdout.trim().split('\n').filter(Boolean);
+    ok(`服务启动成功 (PID: ${pids.join(',')})`);
     log(`日志文件: ${logPath}`, colors.cyan);
   } else {
     error('服务启动失败，请检查日志');
