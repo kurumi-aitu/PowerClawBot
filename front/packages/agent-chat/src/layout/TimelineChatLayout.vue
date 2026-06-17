@@ -8,6 +8,7 @@ import { useUserStore } from '../stores/user.js';
 import type { DocumentInfo } from '@xyxandwxx/api-gateway';
 import type { RunAgentInfo, AgentGroup } from '@xyxandwxx/api-gateway';
 import { RunAgentType } from '@xyxandwxx/api-gateway';
+import type { ExtraAgentData } from '../datastructs/index.js';
 
 // Props
 interface Props {
@@ -28,6 +29,8 @@ interface Props {
   inputAreaMargin?: string;
   /** 输入框宽度，如 '600px'、'80%' */
   inputWidth?: string;
+  /** 外部传入的智能体数据，有值时 @ 列表直接使用，否则从后端获取 */
+  inputAgentsData?: ExtraAgentData[];
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -39,7 +42,8 @@ const props = withDefaults(defineProps<Props>(), {
   isUserDefaultAvatar: true,
   inputAreaHorizontalAlignment: 'Full',
   inputAreaMargin: '10px',
-  inputWidth: ''
+  inputWidth: '',
+  inputAgentsData: () => []
 });
 
 const chatStore = useChatStore();
@@ -171,6 +175,7 @@ defineExpose({
         :horizontal-alignment="inputAreaHorizontalAlignment"
         :margin="inputAreaMargin"
         :input-width="inputWidth"
+        :input-agents-data="inputAgentsData"
         @send="sendMessage"
         @terminate="terminateConversation"
       />

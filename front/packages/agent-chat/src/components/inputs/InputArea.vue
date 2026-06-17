@@ -193,7 +193,7 @@ import { uploadApi, agentsApi, agentGroupsApi, knowledgeApi } from '@xyxandwxx/a
 import { type KnowledgeGroup } from '@xyxandwxx/api-gateway';
 import { useUserStore } from '../../stores/user.js';
 import type { DocumentInfo } from '@xyxandwxx/api-gateway';
-import type { IAgent, AgentGroup } from '@xyxandwxx/api-gateway';
+import type { ExtraAgentData } from '../../datastructs/index.js';
 import TokensBar from '../common/TokensBar.vue';
 
 interface Props {
@@ -220,6 +220,8 @@ interface Props {
   margin?: string;
   /** 输入框宽度，如 '600px'、'80%' */
   inputWidth?: string;
+  /** 外部传入的智能体数据，有值时跳过后端请求直接使用 */
+  inputAgentsData?: ExtraAgentData[];
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -232,7 +234,8 @@ const props = withDefaults(defineProps<Props>(), {
   agentTokens: () => ({}),
   horizontalAlignment: 'Full',
   margin: '',
-  inputWidth: ''
+  inputWidth: '',
+  inputAgentsData: () => []
 });
 
 const emit = defineEmits<{
@@ -391,9 +394,8 @@ const stopTypewriter = () => {
   isTyping.value = false;
 };
 
-// Mention 相关状态
-const agents = ref<IAgent[]>([]);
-const groups = ref<AgentGroup[]>([]);
+// Mention 相关状态（统一使用 ExtraAgentData 数据结构）
+const mentionItems = ref<ExtraAgentData[]>([]);
 const showMentionPanel = ref(false);
 const mentionQuery = ref('');
 const mentionStartIndex = ref(-1);
@@ -415,21 +417,38 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 /**
  * 加载智能体和智能体组
+ * 优先使用外部传入的 inputAgentsData，否则从后端获取
  */
 onMounted(async () => {
-  try {
-    const [agentsRes, groupsRes] = await Promise.all([
-      agentsApi.getAll(),
-      agentGroupsApi.getAll(),
-    ]);
-    if (agentsRes.success && agentsRes.data) {
-      agents.value = agentsRes.data;
+  if (props.inputAgentsData && props.inputAgentsData.length > 0) {
+    // 使用外部传入的数据
+    mentionItems.value = [...props.inputAgentsData];
+  } else {
+    // 从后端获取，转换为统一的 ExtraAgentData 格式
+    try {
+      const [agentsRes, groupsRes] = await Promise.all([
+        agentsApi.getAll(),
+        agentGroupsApi.getAll(),
+      ]);
+      const items: ExtraAgentData[] = [];
+      if (agentsRes.success && agentsRes.data) {
+        items.push(...agentsRes.data.map(a => ({
+          agent: a.name,
+          agentType: 'agent' as const,
+          describe: a.describe
+        })));
+      }
+      if (groupsRes.success && groupsRes.data) {
+        items.push(...groupsRes.data.map(g => ({
+          agent: g.name,
+          agentType: 'group' as const,
+          describe: g.describe
+        })));
+      }
+      mentionItems.value = items;
+    } catch (error) {
+      console.error('[InputArea] Failed to load agents/groups:', error);
     }
-    if (groupsRes.success && groupsRes.data) {
-      groups.value = groupsRes.data;
-    }
-  } catch (error) {
-    console.error('[InputArea] Failed to load agents/groups:', error);
   }
 
   // 加载知识库组列表
@@ -478,21 +497,13 @@ const handleClickOutside = (e: MouseEvent) => {
  */
 const filteredItems = computed(() => {
   const query = mentionQuery.value.toLowerCase();
-  const filteredAgents = agents.value
+  return mentionItems.value
     .filter(
-      (a) =>
-        a.name.toLowerCase().includes(query) ||
-        (a.describe && a.describe.toLowerCase().includes(query))
+      (item) =>
+        item.agent.toLowerCase().includes(query) ||
+        (item.describe && item.describe.toLowerCase().includes(query))
     )
-    .map((a) => ({ type: 'agent' as const, name: a.name, describe: a.describe }));
-  const filteredGroups = groups.value
-    .filter(
-      (g) =>
-        g.name.toLowerCase().includes(query) ||
-        (g.describe && g.describe.toLowerCase().includes(query))
-    )
-    .map((g) => ({ type: 'group' as const, name: g.name, describe: g.describe }));
-  return [...filteredAgents, ...filteredGroups];
+    .map((item) => ({ type: item.agentType, name: item.agent, describe: item.describe }));
 });
 
 /**
