@@ -393,8 +393,12 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 			}
 
+			// 保存 token 到缓存（默认 10 分钟过期）
+			tokenCache := utils.GetTokenCache()
+			tokenCache.Set(token, *user)
+
 			if logger != nil {
-				logger.Info("[UserRoute] 租户 " + tenantName + " 登录成功")
+				logger.Info("[UserRoute] 租户 " + tenantName + " 登录成功，token 已缓存")
 			}
 
 			c.JSON(http.StatusOK, gin.H{

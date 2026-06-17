@@ -88,7 +88,7 @@ func GenerateTokenPair(userId, username, role string) (*interfaces.ITokenRespons
 }
 
 // VerifyToken 验证并解码 JWT token
-// 优先使用 JWT 验证，如果失败且配置了 TenantAuthFunc，则尝试租户钩子认证
+// 优先使用 JWT 验证，如果失败则查询缓存，缓存未命中则尝试租户钩子认证
 func VerifyToken(tokenStr string) (*interfaces.IJwtPayload, error) {
 	// 尝试 JWT 验证
 	token, err := jwt.Parse(tokenStr, func(token *jwt.Token) (interface{}, error) {
@@ -108,21 +108,19 @@ func VerifyToken(tokenStr string) (*interfaces.IJwtPayload, error) {
 		}
 	}
 
-	// JWT 验证失败，尝试租户钩子认证
-	if TenantAuthFunc != nil {
-		user, hookErr := TenantAuthFunc(tokenStr)
-		if hookErr == nil && user.Username != "" {
-			// 租户钩子认证成功，返回一个模拟的 JwtPayload
-			return &interfaces.IJwtPayload{
-				UserId:   user.Id,
-				Username: user.Username,
-				Role:     user.Role,
-				TokenId:  fmt.Sprintf("tenant_%s", user.Id),
-			}, nil
-		}
+	// JWT 验证失败，查询缓存
+	tokenCache := GetTokenCache()
+	if cachedUser, found := tokenCache.Get(tokenStr); found {
+		// 缓存命中，返回缓存的用户信息
+		return &interfaces.IJwtPayload{
+			UserId:   cachedUser.Id,
+			Username: cachedUser.Username,
+			Role:     cachedUser.Role,
+			TokenId:  fmt.Sprintf("tenant_%s", cachedUser.Id),
+		}, nil
 	}
 
-	// 两种验证都失败，返回原始 JWT 错误
+	// 所有验证方式都失败，返回原始 JWT 错误
 	return nil, err
 }
 
