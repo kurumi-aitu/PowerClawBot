@@ -63,7 +63,7 @@ const handleNewSession = async () => {
     </div>
     <!-- 聊天布局 -->
     <div class="chat-content">
-      <SampleChatLayout theme="dark"
+      <SampleChatLayout theme="light"
       :show-agent-info="false"
       :is-enable-file="false"
       :show-tokens-bar="true"
