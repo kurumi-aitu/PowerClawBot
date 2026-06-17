@@ -110,14 +110,26 @@ func (s *TenantHookServiceImpl) Authenticate(ctx context.Context, req *hookproto
 }
 
 // authenticateWithTenantPlatform 调用租户平台 API 验证 token
-// tenantId 为空时走管理员认证流程，否则走租户认证流程
+// 优先尝试管理员认证流程，失败后再尝试租户认证流程
 func (s *TenantHookServiceImpl) authenticateWithTenantPlatform(token string, tenantId string) (*tenantUserInfo, error) {
-	if tenantId == "" {
-		// 管理员认证流程
-		return s.authenticateWithAdmin(token)
+	// 优先尝试管理员认证流程
+	logger.Debug("[authenticateWithTenantPlatform] 尝试管理员认证流程")
+	adminInfo, adminErr := s.authenticateWithAdmin(token)
+	if adminErr == nil {
+		logger.Debug("[authenticateWithTenantPlatform] 管理员认证成功")
+		return adminInfo, nil
 	}
-	// 租户认证流程
-	return s.authenticateWithTenant(token, tenantId)
+	logger.Debug("[authenticateWithTenantPlatform] 管理员认证失败: %v, 尝试租户认证流程", adminErr)
+
+	// 管理员认证失败，尝试租户认证流程
+	if tenantId == "" {
+		return nil, fmt.Errorf("管理员认证失败且 tenantId 为空，无法进行租户认证: %w", adminErr)
+	}
+	tenantInfo, tenantErr := s.authenticateWithTenant(token, tenantId)
+	if tenantErr != nil {
+		return nil, fmt.Errorf("认证失败，管理员认证错误: %w, 租户认证错误: %w", adminErr, tenantErr)
+	}
+	return tenantInfo, nil
 }
 
 // authenticateWithTenant 租户认证流程（需要 Tenant-Id）
