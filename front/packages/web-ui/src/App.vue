@@ -41,11 +41,11 @@ const loadChatSettings = async () => {
 
 // 初始化登录状态（从 localStorage 恢复 token 并调 /me 验证）
 // 登录成功后加载聊天设置
-userStore.init().then(() => {
-  if (userStore.isLoggedIn) {
-    loadChatSettings();
-  }
-});
+userStore.init();
+
+if (userStore.isLoggedIn) {
+  loadChatSettings();
+}
 
 </script>
 

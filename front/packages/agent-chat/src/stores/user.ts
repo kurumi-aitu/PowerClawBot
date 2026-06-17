@@ -5,6 +5,8 @@ import type { User, LoginRequest, TenantLoginRequest } from '@xyxandwxx/api-gate
 import { setToken as setConfigToken, clearToken as clearConfigToken, registerTokenExpiredHandler, TOKEN_KEY_DEFAULT } from '../config.js';
 import type { AuthErrorCode } from './chat.js';
 
+/** 用户信息的 localStorage key */
+const USER_INFO_KEY = 'tenant_user_info';
 
 /** Token 异常回调类型 */
 export type TokenExpiredCallback = (code: AuthErrorCode, message: string) => void;
@@ -42,11 +44,29 @@ export const useUserStore = defineStore('user', () => {
     };
 
     /**
-     * 判断错误是否为 token 异常（401/403）
+     * 保存用户信息到 localStorage
      */
-    const isTokenError = (error: any): boolean => {
-        const status = error?.response?.status;
-        return status === 401 || status === 403;
+    const saveUserToStorage = (userInfo: User) => {
+        try {
+            localStorage.setItem(USER_INFO_KEY, JSON.stringify(userInfo));
+        } catch (e) {
+            console.error('[UserStore] 保存用户信息到 localStorage 失败:', e);
+        }
+    };
+
+    /**
+     * 从 localStorage 读取用户信息
+     */
+    const loadUserFromStorage = (): User | null => {
+        try {
+            const stored = localStorage.getItem(USER_INFO_KEY);
+            if (stored) {
+                return JSON.parse(stored) as User;
+            }
+        } catch (e) {
+            console.error('[UserStore] 从 localStorage 读取用户信息失败:', e);
+        }
+        return null;
     };
 
     /**
@@ -56,6 +76,7 @@ export const useUserStore = defineStore('user', () => {
         user.value = null;
         token.value = null;
         localStorage.removeItem(tokenStorageKey);
+        localStorage.removeItem(USER_INFO_KEY);
         clearConfigToken();
     };
 
@@ -80,16 +101,15 @@ export const useUserStore = defineStore('user', () => {
     };
 
     /**
-     * 初始化
+     * 初始化（同步）
      * 1. 注册 config 层的 token 异常处理器
-     * 2. 确定 token 来源（传入参数 > localStorage）
-     * 3. 有 token 则调用 /me 验证，成功保存 user，失败(token异常)触发登出
-     * 4. 无 token 则保持未登录状态
+     * 2. 从 localStorage 恢复 token 和用户信息
+     * 3. 无 token 或无用户信息则保持未登录状态
      *
      * @param params 可选参数
      * @param params.token 直接传入 token（优先级最高）
      */
-    const init = async (params?: { token?: string }) => {
+    const init = (params?: { token?: string }) => {
         // 注册 config 层的 token 异常处理器（axios 拦截器 401/403 时触发）
         registerTokenExpiredHandler(() => {
             triggerTokenExpired('TOKEN_EXPIRED', '登录已过期');
@@ -106,37 +126,22 @@ export const useUserStore = defineStore('user', () => {
             return;
         }
 
-        // 2. 有 token，先设置到内存和 config
+        // 2. 有 token，设置到内存和 config
         token.value = resolvedToken;
         syncToConfig(resolvedToken);
         localStorage.setItem(tokenStorageKey, resolvedToken);
 
-        // 3. 调用 /me 验证 token 有效性
-        try {
-            isLoading.value = true;
-            const response = await usersApi.getCurrentUser();
-
-            if (response.success && response.data) {
-                // 验证成功，保存用户信息
-                user.value = response.data;
-            } else {
-                // /me 返回业务失败
-                throw new Error(response.error || '获取用户信息失败');
-            }
-        } catch (error: any) {
-            if (isTokenError(error)) {
-                // token 异常 → 清除状态 + 触发回调
-                triggerTokenExpired('TOKEN_EXPIRED', '登录已过期');
-            }
-            // 非 token 错误（如网络问题）→ 保持当前状态，不登出
-        } finally {
-            isLoading.value = false;
+        // 3. 从 localStorage 恢复用户信息
+        const cachedUser = loadUserFromStorage();
+        if (cachedUser) {
+            user.value = cachedUser;
         }
+        // 无缓存用户信息时，保持未登录状态（等待 login/tenantLogin 设置）
     };
 
     /**
      * 用户登录（传统账密登录）
-     * 成功后直接保存 user + token
+     * 成功后直接保存 user + token 到内存和 localStorage
      */
     const login = async (data: LoginRequest) => {
         try {
@@ -148,6 +153,8 @@ export const useUserStore = defineStore('user', () => {
                 token.value = response.data.accessToken;
                 syncToConfig(response.data.accessToken);
                 localStorage.setItem(tokenStorageKey, response.data.accessToken);
+                // 保存用户信息到 localStorage
+                saveUserToStorage(response.data.user);
                 return response.data;
             }
             throw new Error(response.error || '登录失败');
@@ -158,7 +165,7 @@ export const useUserStore = defineStore('user', () => {
 
     /**
      * 租户登录
-     * token 通过请求头 Authorization 传递（需提前设置），成功后保存 user
+     * token 通过请求头 Authorization 传递（需提前设置），成功后保存 user 到内存和 localStorage
      */
     const tenantLogin = async (data: TenantLoginRequest) => {
         try {
@@ -167,6 +174,8 @@ export const useUserStore = defineStore('user', () => {
 
             if (response.success && response.data) {
                 user.value = response.data;
+                // 保存用户信息到 localStorage
+                saveUserToStorage(response.data);
                 return response.data;
             }
             throw new Error(response.error || '租户登录失败');
