@@ -2,11 +2,9 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { usersApi } from '@xyxandwxx/api-gateway/api';
 import type { User, LoginRequest, TenantLoginRequest } from '@xyxandwxx/api-gateway';
-import { setToken as setConfigToken, clearToken as clearConfigToken, registerTokenExpiredHandler } from '../config.js';
+import { setToken as setConfigToken, clearToken as clearConfigToken, registerTokenExpiredHandler, TOKEN_KEY_DEFAULT } from '../config.js';
 import type { AuthErrorCode } from './chat.js';
 
-/** 默认 token 的 localStorage key */
-const TOKEN_KEY_DEFAULT = 'power_claw_token';
 
 /** Token 异常回调类型 */
 export type TokenExpiredCallback = (code: AuthErrorCode, message: string) => void;

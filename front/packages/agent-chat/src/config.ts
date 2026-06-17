@@ -9,12 +9,14 @@ import axios, { type AxiosInstance } from 'axios';
 /** 重新导出 getApiInstance，统一使用 api-gateway 的实例管理 */
 export { getApiInstance } from '@xyxandwxx/api-gateway';
 
+/** 默认 token 的 localStorage key */
+export const TOKEN_KEY_DEFAULT = 'power_claw_token';
+
+
 /** Token 存储配置 */
 export interface TokenStorageConfig {
   /** 当前登录用户的 Token */
   token: string;
-  /** Token 的 localStorage key */
-  tokenKey: string;
 }
 
 /** API 配置 */
@@ -50,7 +52,6 @@ export interface AgentChatConfig {
 /** 默认 Token 存储配置 */
 const DEFAULT_TOKEN_STORAGE: TokenStorageConfig = {
   token: '',
-  tokenKey: 'power_claw_token'
 };
 
 /** 默认 API 配置 */
@@ -117,7 +118,7 @@ function createApiInstance(): AxiosInstance {
 
   // 请求拦截器：自动填入 token（优先使用内存中的 token，其次读 localStorage）
   instance.interceptors.request.use((config) => {
-    const token = globalConfig.tokenStorage.token || localStorage.getItem(globalConfig.tokenStorage.tokenKey);
+    const token = globalConfig.tokenStorage.token || localStorage.getItem(TOKEN_KEY_DEFAULT);
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -169,6 +170,11 @@ export function initAgentChatConfig(config: Partial<AgentChatConfig>): AxiosInst
       ...config.websocket
     }
   };
+
+  // 初始化 Token 存储
+  if (globalConfig.tokenStorage.token) {
+    setToken(globalConfig.tokenStorage.token);
+  }
 
   // 如果传入了已有的 axios 实例，直接使用；否则创建新实例
   let instance: AxiosInstance;
