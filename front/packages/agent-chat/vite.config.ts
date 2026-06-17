@@ -47,6 +47,8 @@ export default defineConfig({
       }
     },
     sourcemap: true,
-    emptyOutDir: true
+    emptyOutDir: true,
+    // 临时禁用 js 压缩混淆，方便调试
+    minify: false
   }
 });
