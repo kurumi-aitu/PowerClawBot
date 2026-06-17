@@ -347,7 +347,15 @@ function uploadFile(sftp, localPath, remotePath) {
   return new Promise((resolve, reject) => {
     sftp.fastPut(localPath, remotePath, (err) => {
       if (err) {
-        reject(err);
+        // 构建详细的错误信息
+        const detail = [
+          `上传失败: ${err.message}`,
+          `  本地路径: ${localPath}`,
+          `  远程路径: ${remotePath}`,
+          `  错误码: ${err.code || 'N/A'}`,
+          `  错误级别: ${err.level || 'N/A'}`,
+        ].join('\n');
+        reject(new Error(detail));
       } else {
         resolve();
       }
@@ -528,6 +536,11 @@ async function main() {
       });
     });
 
+    // 检查远程目录权限
+    step('检查远程目录权限');
+    const checkResult = await execRemoteSilent(conn, `ls -la "${config.hooksDir}" 2>&1 || echo "目录不存在"; df -h "${config.hooksDir}" 2>/dev/null || df -h /root`);
+    log(`目录状态:\n${checkResult.stdout}`, colors.cyan);
+
     const successfulBuilds = buildResults.filter(r => r.success);
 
     for (const { module, outputPath } of successfulBuilds) {
@@ -535,25 +548,64 @@ async function main() {
       const remoteDir = path.posix.join(config.hooksDir, hookCategory, module.name);
 
       // 创建远程目录（使用 mkdir -p 递归创建）
-      await execRemote(conn, `mkdir -p "${remoteDir}"`);
+      const mkdirResult = await execRemoteSilent(conn, `mkdir -p "${remoteDir}" && chmod 755 "${remoteDir}"`);
+      if (mkdirResult.code !== 0) {
+        error(`创建远程目录失败: ${remoteDir}`);
+        error(`  stderr: ${mkdirResult.stderr}`);
+        continue;
+      }
+
+      // 确保父目录有写权限
+      await execRemoteSilent(conn, `chmod 755 "${path.posix.dirname(remoteDir)}"`);
+
+      // 验证目录创建成功
+      const verifyResult = await execRemoteSilent(conn, `ls -la "${remoteDir}" 2>&1`);
+      log(`目录验证: ${verifyResult.stdout}`, colors.cyan);
 
       // 上传程序
       const execName = path.basename(outputPath);
       const remoteExecPath = path.posix.join(remoteDir, execName);
       log(`上传: ${hookCategory}/${module.name}/${execName}`, colors.cyan);
-      await uploadFile(sftp, outputPath, remoteExecPath);
-      ok(`程序上传完成: ${execName}`);
+
+      // 删除旧文件（如果存在）
+      const rmResult = await execRemoteSilent(conn, `rm -f "${remoteExecPath}" 2>&1`);
+      if (rmResult.code !== 0) {
+        warn(`删除旧文件失败: ${rmResult.stderr}`);
+      }
+
+      try {
+        await uploadFile(sftp, outputPath, remoteExecPath);
+        ok(`程序上传完成: ${execName}`);
+      } catch (err) {
+        error(err.message);
+        continue;
+      }
 
       // 上传配置文件（如果指定了 -a）
       if (opts.uploadAll && module.hasHookYaml) {
         const remoteYamlPath = path.posix.join(remoteDir, 'hook.yaml');
         log(`上传: ${hookCategory}/${module.name}/hook.yaml`, colors.cyan);
-        await uploadFile(sftp, module.hookYamlPath, remoteYamlPath);
-        ok('配置上传完成: hook.yaml');
+
+        // 删除旧文件（如果存在）
+        const rmYamlResult = await execRemoteSilent(conn, `rm -f "${remoteYamlPath}" 2>&1`);
+        if (rmYamlResult.code !== 0) {
+          warn(`删除旧配置文件失败: ${rmYamlResult.stderr}`);
+        }
+
+        try {
+          await uploadFile(sftp, module.hookYamlPath, remoteYamlPath);
+          ok('配置上传完成: hook.yaml');
+        } catch (err) {
+          error(err.message);
+        }
       }
 
       // 设置可执行权限
-      await execRemote(conn, `chmod +x "${remoteExecPath}"`);
+      const chmodResult = await execRemoteSilent(conn, `chmod +x "${remoteExecPath}"`);
+      if (chmodResult.code !== 0) {
+        warn(`设置可执行权限失败: ${remoteExecPath}`);
+        warn(`  stderr: ${chmodResult.stderr}`);
+      }
     }
 
     sftp.end();

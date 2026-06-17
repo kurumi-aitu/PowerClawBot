@@ -159,6 +159,7 @@ func (s *TenantHookServiceImpl) authenticateWithTenant(token string, tenantId st
 	}
 
 	if !userResp.Success {
+		logger.Error("[authenticateWithTenant] 认证失败, 请求URL: %s, 请求头: Server-Token=%s, Tenant-Id=%s, 原始响应: %s", reqUrl, token, tenantId, string(body))
 		return nil, fmt.Errorf("认证失败: %s", userResp.Msg)
 	}
 
@@ -208,6 +209,7 @@ func (s *TenantHookServiceImpl) authenticateWithAdmin(token string) (*tenantUser
 	}
 
 	if !adminResp.Success {
+		logger.Error("[authenticateWithAdmin] 认证失败, 请求URL: %s, 请求头: Blade-Auth=%s, Platform-Id=%s, 原始响应: %s", reqUrl, token, s.config.PlatformId, string(body))
 		return nil, fmt.Errorf("认证失败: %s", adminResp.Msg)
 	}
 
