@@ -73,6 +73,7 @@ import { useRouter } from 'vue-router';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
 import { User, Lock } from '@element-plus/icons-vue';
 import { useUserStore } from '../../stores/index.js';
+import { usersApi } from '@xyxandwxx/agent-chat';
 
 const router = useRouter();
 const userStore = useUserStore();
@@ -132,11 +133,14 @@ const handleRegister = async () => {
         const valid = await registerFormRef.value.validate();
         if (!valid) return;
 
-        await userStore.register({
+        const response = await usersApi.register({
             username: registerForm.username,
             password: registerForm.password,
             role: 'user'
         });
+        if (!response.success) {
+            throw new Error(response.error || '注册失败');
+        }
 
         ElMessage.success('注册成功！请登录');
 

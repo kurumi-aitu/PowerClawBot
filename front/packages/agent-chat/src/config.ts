@@ -5,21 +5,16 @@
 
 import { setApiInstance, getApiInstance } from '@xyxandwxx/api-gateway';
 import axios, { type AxiosInstance } from 'axios';
-import { ElMessage } from 'element-plus';
 
 /** 重新导出 getApiInstance，统一使用 api-gateway 的实例管理 */
 export { getApiInstance } from '@xyxandwxx/api-gateway';
 
 /** Token 存储配置 */
 export interface TokenStorageConfig {
-  /** 当前登录用户的 Access Token */
-  accessToken: string;
-  /** 当前登录用户的 Refresh Token */
-  refreshToken: string;
-  /** Access Token 的 localStorage key */
-  accessTokenKey: string;
-  /** Refresh Token 的 localStorage key */
-  refreshTokenKey: string;
+  /** 当前登录用户的 Token */
+  token: string;
+  /** Token 的 localStorage key */
+  tokenKey: string;
   /** 用户信息的 localStorage key */
   userInfoKey: string;
 }
@@ -56,10 +51,8 @@ export interface AgentChatConfig {
 
 /** 默认 Token 存储配置 */
 const DEFAULT_TOKEN_STORAGE: TokenStorageConfig = {
-  accessToken: '',
-  refreshToken: '',
-  accessTokenKey: 'power_claw_access_token',
-  refreshTokenKey: 'power_claw_refresh_token',
+  token: '',
+  tokenKey: 'power_claw_token',
   userInfoKey: 'power_claw_user_info'
 };
 
@@ -83,12 +76,13 @@ let globalConfig: AgentChatConfig = {
   websocket: DEFAULT_WEBSOCKET_CONFIG
 };
 
-/** Token 异常回调（401/403 时触发） */
+/** Token 异常回调（401/403 时触发，由 userStore 注册） */
 let onTokenExpiredCallback: (() => void) | null = null;
 
 /**
  * 设置 Token 异常回调
  * 当 HTTP 请求返回 401 或 403 时触发
+ * 通常由 userStore 内部注册，宿主无需直接调用
  * @param callback 回调函数
  */
 export function setOnTokenExpired(callback: () => void): void {
@@ -96,37 +90,20 @@ export function setOnTokenExpired(callback: () => void): void {
 }
 
 /**
- * 设置当前 Access Token
+ * 设置当前 Token
  * 登录成功后调用，使请求拦截器立即生效
  * @param token 访问令牌
  */
-export function setAccessToken(token: string): void {
-  globalConfig.tokenStorage.accessToken = token;
+export function setToken(token: string): void {
+  globalConfig.tokenStorage.token = token;
 }
 
 /**
- * 清除当前 Access Token
+ * 清除当前 Token
  * 登出时调用
  */
-export function clearAccessToken(): void {
-  globalConfig.tokenStorage.accessToken = '';
-}
-
-/**
- * 设置当前 Refresh Token
- * 登录成功后调用，使刷新逻辑立即生效
- * @param token 刷新令牌
- */
-export function setRefreshToken(token: string): void {
-  globalConfig.tokenStorage.refreshToken = token;
-}
-
-/**
- * 清除当前 Refresh Token
- * 登出时调用
- */
-export function clearRefreshToken(): void {
-  globalConfig.tokenStorage.refreshToken = '';
+export function clearToken(): void {
+  globalConfig.tokenStorage.token = '';
 }
 
 /**
@@ -140,11 +117,10 @@ function createApiInstance(): AxiosInstance {
     headers: { 'Content-Type': 'application/json' }
   });
 
-  // 请求拦截器：自动填入 token（优先使用内存中的 accessToken，其次读 localStorage）
+  // 请求拦截器：自动填入 token（优先使用内存中的 token，其次读 localStorage）
   instance.interceptors.request.use((config) => {
-    const token = globalConfig.tokenStorage.accessToken || localStorage.getItem(globalConfig.tokenStorage.accessTokenKey);
+    const token = globalConfig.tokenStorage.token || localStorage.getItem(globalConfig.tokenStorage.tokenKey);
     if (token && config.headers) {
-      // console.log(`[API] 添加 token 到请求头: ${token}`);
       config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
@@ -165,7 +141,7 @@ function createApiInstance(): AxiosInstance {
         console.error(`[API] 请求失败 (${status}):`, message);
       }
 
-      return Promise.reject(new Error(message));
+      return Promise.reject(error);
     }
   );
 

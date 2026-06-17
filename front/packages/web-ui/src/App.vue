@@ -1,18 +1,21 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue';
+import { computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { useRouter } from 'vue-router';
 import axios from 'axios';
 import MainLayout from './layouts/MainLayout.vue';
 import { useChatStore, useUserStore } from '@xyxandwxx/agent-chat';
-import { initAgentChatConfig, setAccessToken, clearAccessToken } from '@xyxandwxx/agent-chat';
+import { initAgentChatConfig } from '@xyxandwxx/agent-chat';
 import { configApi } from './api/index.js';
+import { ElMessage } from 'element-plus';
 
 const route = useRoute();
+const router = useRouter();
 const chatStore = useChatStore();
 const userStore = useUserStore();
 
 // Token 存储键
-const ACCESS_TOKEN_KEY = 'power_claw_access_token';
+const TOKEN_KEY = 'power_claw_token';
 
 // 创建 axios 实例
 const apiInstance = axios.create({
@@ -26,7 +29,7 @@ const apiInstance = axios.create({
 // 请求拦截器：自动添加 token
 apiInstance.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem(ACCESS_TOKEN_KEY);
+    const token = localStorage.getItem(TOKEN_KEY);
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -37,7 +40,7 @@ apiInstance.interceptors.request.use(
   }
 );
 
-// 响应拦截器：统一错误处理和 token 刷新
+// 响应拦截器：统一错误处理
 apiInstance.interceptors.response.use(
   (response) => {
     // 对于 blob 响应，返回完整的 response 对象
@@ -46,52 +49,7 @@ apiInstance.interceptors.response.use(
     }
     return response.data;
   },
-  async (error) => {
-    const originalRequest = error.config;
-
-    // 如果是 401 或 403 错误且不是登录、注册、刷新 token 接口
-    if (
-      (error.response?.status === 401 || error.response?.status === 403) &&
-      !originalRequest._retry &&
-      !originalRequest.url?.includes('/login') &&
-      !originalRequest.url?.includes('/register') &&
-      !originalRequest.url?.includes('/refresh')
-    ) {
-      originalRequest._retry = true;
-
-      try {
-        // 尝试刷新 token
-        const refreshToken = localStorage.getItem('power_claw_refresh_token');
-        if (refreshToken) {
-          const response = await axios.post(
-            `${apiInstance.defaults.baseURL}/users/refresh`,
-            { refreshToken }
-          );
-
-          if (response.data.success && response.data.data) {
-            const { accessToken, refreshToken: newRefreshToken } = response.data.data;
-            localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
-            localStorage.setItem('power_claw_refresh_token', newRefreshToken);
-
-            // 重新发送原请求
-            originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-            return apiInstance(originalRequest);
-          }
-        }
-      } catch (refreshError) {
-        // 刷新 token 失败，清除本地存储并跳转到登录页
-        localStorage.removeItem(ACCESS_TOKEN_KEY);
-        localStorage.removeItem('power_claw_refresh_token');
-        localStorage.removeItem('power_claw_user_info');
-
-        // 如果不在登录页，跳转到登录页
-        if (window.location.pathname !== '/login') {
-          window.location.href = '/login';
-        }
-        return Promise.reject(refreshError);
-      }
-    }
-
+  (error) => {
     // 统一错误处理
     const message = error.response?.data?.error || error.message || '请求失败';
     console.error('API Error:', message);
@@ -99,8 +57,7 @@ apiInstance.interceptors.response.use(
   }
 );
 
-// 初始化 agent-chat 配置
-// 开发模式下 WebSocket 连接后端 3000 端口，生产模式下使用当前页面的 host/port
+// 初始化 agent-chat 配置（只调用一次）
 const isDev = import.meta.env.DEV;
 initAgentChatConfig({
   api: {
@@ -114,18 +71,18 @@ initAgentChatConfig({
     path: import.meta.env.VITE_WS_PATH || '/ws'
   },
   tokenStorage: {
-    accessToken: '',
-    refreshToken: '',
-    accessTokenKey: 'power_claw_access_token',
-    refreshTokenKey: 'power_claw_refresh_token',
+    token: '',
+    tokenKey: TOKEN_KEY,
     userInfoKey: 'power_claw_user_info'
   }
 });
 
-// 设置 Token 异常回调（使用 chat store 的方法）
-chatStore.setOnTokenExpired((code, message) => {
-  console.error('[App] Token expired:', code, message);
-  userStore.logout();
+// 注册 token 异常回调（init 时会自动注册到 HTTP 拦截器）
+userStore.setOnTokenExpiredCallback(() => {
+  console.warn('[App] Token expired, logging out');
+  chatStore.disconnect();
+  ElMessage.warning('登录已过期，请重新登录');
+  router.push('/login');
 });
 
 // 判断是否需要布局（登录和注册页面不需要）
@@ -148,26 +105,15 @@ const loadChatSettings = async () => {
 // 监听登录状态，登录后连接 WebSocket，登出后断开
 watch(() => userStore.isLoggedIn, (loggedIn) => {
   if (loggedIn) {
-    // 同步 token 到 agent-chat 配置
-    if (userStore.accessToken) {
-      setAccessToken(userStore.accessToken);
-    }
-    chatStore.connect(userStore.accessToken || undefined);
-    // 加载聊天设置
+    chatStore.connect();
     loadChatSettings();
   } else {
-    // 清除 token
-    clearAccessToken();
     chatStore.disconnect();
   }
 }, { immediate: true });
 
-// 在应用启动时开始健康检查
-onMounted(() => {
-  // 初始化用户信息
-  userStore.initFromStorage();
-});
-
+// 初始化登录状态（从 localStorage 恢复 token 并调 /me 验证）
+userStore.init();
 
 </script>
 

@@ -14,7 +14,7 @@ import type {
     WorkflowActionRunAskUserMessage, UpdateAgentTokensEventData,
     IssueBoardRelpyMessageEventData, ThinkingMessageEventData, ThinkingDoneEventData
 } from '@xyxandwxx/api-gateway';
-import { getWebSocketConfig as getLocalWebSocketConfig, setOnTokenExpired as setApiTokenExpired } from '../config.js';
+import { getWebSocketConfig as getLocalWebSocketConfig } from '../config.js';
 import { sleep } from '@/utils/index.js';
 
 // ==================== 类型定义 ====================
@@ -80,14 +80,14 @@ export const useChatStore = defineStore('chat', () => {
 
     /**
      * 设置 Token 异常时的回调
-     * 当认证失败且错误与 token 相关时触发（排除 USER_NOT_FOUND、SESSION_ERROR、SERVICE_ERROR）
-     * 同时注册到 HTTP API 拦截器，处理 401/403 响应
+     * 当认证失败且错误与 token 相关时触发（排除 SESSION_ERROR、SERVICE_ERROR）
+     * 同时注册到 userStore，处理 HTTP 401/403 响应
      * @param callback 回调函数，接收错误码和错误信息
      */
     const setOnTokenExpired = (callback: (code: AuthErrorCode, message: string) => void) => {
         onTokenExpiredCallback = callback;
-        // 同步注册到 HTTP API 拦截器
-        setApiTokenExpired(() => callback('TOKEN_EXPIRED', '登录已过期'));
+        // 同步注册到 userStore，由 userStore 统一处理 HTTP 层 token 异常
+        useUserStore().setOnTokenExpiredCallback(() => callback('TOKEN_EXPIRED', '登录已过期'));
     };
 
     /**
@@ -207,7 +207,7 @@ export const useChatStore = defineStore('chat', () => {
         }
 
         const userStore = useUserStore();
-        const token = userStore.accessToken;
+        const token = userStore.token;
         const wsConfig = getLocalWebSocketConfig();
 
         // 构建 WebSocket URL
@@ -626,12 +626,22 @@ export const useChatStore = defineStore('chat', () => {
 
     /**
      * 连接到 WebSocket 服务器并进行认证
-     * @param accessToken 可选的访问令牌，如果不提供则使用 userStore 中的 token
+     * 调用前必须确保已登录（userStore.isLoggedIn === true）
      * @param sessionId 可选的会话 ID，如果提供则连接后直接使用该会话
      */
-    const connect = async (accessToken?: string, sessionId?: string | null) => {
+    const connect = async (sessionId?: string | null) => {
         // 避免重复连接
         if ((isConnected.value && isAuthenticated) || isConnecting) return;
+
+        // 从 userStore 读取 token
+        const userStore = useUserStore();
+        const accessToken = userStore.token;
+
+        if (!accessToken) {
+            console.error('[Chat] Cannot connect: not logged in');
+            connectionError.value = '未登录，请先登录';
+            return;
+        }
 
         // 存储指定的会话 ID
         pendingSessionId = sessionId || null;
@@ -662,10 +672,7 @@ export const useChatStore = defineStore('chat', () => {
             console.log('[Chat] Connected');
 
             // 发送认证请求
-            const token = accessToken || useUserStore().accessToken;
-            if (token) {
-                await authenticate(token);
-            }
+            await authenticate(accessToken);
         } catch (error) {
             console.error('[Chat] Connection error:', error);
             connectionError.value = '连接错误: ' + (error as Error).message;

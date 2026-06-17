@@ -43,8 +43,8 @@ export { TimelineChatLayout, SampleChatLayout }
 
 // 配置与工具函数
 export { initAgentChatConfig, getTokenStorageConfig, getApiInstance }
-export { setAccessToken, clearAccessToken, setRefreshToken, clearRefreshToken }
-export type { AgentChatConfig, ApiConfig }
+export { setToken, clearToken }
+export type { AgentChatConfig, ApiConfig, TokenStorageConfig }
 
 // 状态管理
 export { useChatStore, useUserStore }
@@ -86,10 +86,8 @@ initAgentChatConfig({
   },
   // Token 存储配置（可选）
   tokenStorage: {
-    accessToken: '',   // 当前 access token（内存中）
-    refreshToken: '',  // 当前 refresh token（内存中）
-    accessTokenKey: 'my_access_token',      // localStorage key
-    refreshTokenKey: 'my_refresh_token',
+    token: '',                            // 当前 token（内存中）
+    tokenKey: 'my_token',                 // localStorage key
     userInfoKey: 'my_user_info'
   }
 })
@@ -105,28 +103,20 @@ initAgentChatConfig({
 | `websocket.port` | WebSocket 端口 | `3000` |
 | `websocket.path` | WebSocket 路径 | `/ws` |
 | `websocket.reconnectDelay` | 重连延迟（毫秒） | `3000` |
-| `tokenStorage.accessToken` | 当前 Access Token（内存） | `''` |
-| `tokenStorage.refreshToken` | 当前 Refresh Token（内存） | `''` |
-| `tokenStorage.accessTokenKey` | Access Token 的 localStorage key | `power_claw_access_token` |
-| `tokenStorage.refreshTokenKey` | Refresh Token 的 localStorage key | `power_claw_refresh_token` |
+| `tokenStorage.token` | 当前 Token（内存） | `''` |
+| `tokenStorage.tokenKey` | Token 的 localStorage key | `power_claw_token` |
 | `tokenStorage.userInfoKey` | 用户信息的 localStorage key | `power_claw_user_info` |
 
 ### Token 管理工具函数
 
 ```typescript
-import {
-  setAccessToken, clearAccessToken,
-  setRefreshToken, clearRefreshToken,
-  getTokenStorageConfig
-} from '@xyxandwxx/agent-chat'
+import { setToken, clearToken, getTokenStorageConfig } from '@xyxandwxx/agent-chat'
 
-// 登录成功后调用，使请求拦截器立即生效
-setAccessToken('your-access-token')
-setRefreshToken('your-refresh-token')
+// 手动设置 token（使请求拦截器立即生效）
+setToken('your-token')
 
-// 登出时调用
-clearAccessToken()
-clearRefreshToken()
+// 清除 token
+clearToken()
 
 // 获取当前 Token 存储配置
 const config = getTokenStorageConfig()
@@ -462,7 +452,7 @@ interface InternalStep {
 
 | 方法 | 说明 |
 |------|------|
-| `connect(accessToken?)` | 连接 WebSocket 并认证 |
+| `connect(sessionId?)` | 连接 WebSocket 并认证（需先登录） |
 | `disconnect()` | 断开连接 |
 | `sendMessage(content, documents?, targetAgent?, knowledgeIds?)` | 发送消息 |
 | `newSession()` | 新建会话 |
@@ -497,7 +487,7 @@ chatStore.setOnIssueBoardReply((data) => {
 
 **认证流程:**
 
-1. `connect()` → 建立 WebSocket 连接
+1. `connect()` → 从 userStore 读取 token → 建立 WebSocket 连接
 2. `authenticate(token)` → 调用 `messageChannel/handleAuth`
 3. 认证成功 → 获取 `sessionId` → `loadInitialHistory()` → `startChannel()`
 4. 认证失败 → 根据错误码处理，触发 `onTokenExpired` 回调
@@ -513,30 +503,48 @@ chatStore.setOnIssueBoardReply((data) => {
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | `user` | `User \| null` | 当前用户信息 |
-| `accessToken` | `string \| null` | 访问令牌 |
+| `token` | `string \| null` | 访问令牌 |
 | `isLoading` | `boolean` | 是否加载中 |
 
 **Computed:**
 
 | 属性 | 说明 |
 |------|------|
-| `isLoggedIn` | 是否已登录 |
-| `isAdmin` | 是否管理员 |
-| `isTenant` | 是否租户 |
+| `isLoggedIn` | 是否已登录（token 和 user 都存在） |
 
 **Actions:**
 
 | 方法 | 说明 |
 |------|------|
-| `login(data)` | 用户登录 |
-| `tenantLogin(data)` | 租户登录 |
-| `register(data)` | 用户注册 |
-| `logout()` | 用户登出 |
-| `refresh()` | 刷新访问令牌 |
-| `fetchCurrentUser()` | 获取当前用户信息 |
-| `initFromStorage()` | 从 localStorage 恢复登录状态 |
+| `init(params?)` | 初始化：从 localStorage 恢复 token 并调用 `/me` 验证 |
+| `login(data)` | 用户登录（成功后自动保存 user + token） |
+| `tenantLogin(data)` | 租户登录（token 需提前设置到请求头） |
+| `logout()` | 用户登出（清除本地状态并通知后端） |
+| `setToken(token)` | 手动设置 token |
+| `setUser(user)` | 手动设置用户信息 |
+| `setTokenStorageKey(key)` | 设置 token 的 localStorage key（需在 init 前调用） |
+| `setOnTokenExpiredCallback(cb)` | 设置 token 异常回调（/me 失败或 HTTP 401/403 时触发） |
 
-**持久化:** Token 和用户信息存储在 `localStorage`，Key 可通过 `initAgentChatConfig` 配置。
+**初始化流程:**
+
+```typescript
+import { useUserStore } from '@xyxandwxx/agent-chat'
+
+const userStore = useUserStore()
+
+// 注册 token 异常回调
+userStore.setOnTokenExpiredCallback(() => {
+  // 跳转登录页等
+})
+
+// 初始化（自动从 localStorage 读取 token 并调 /me 验证）
+await userStore.init()
+
+// 或者直接传入 token
+await userStore.init({ token: 'your-token' })
+```
+
+**持久化:** Token 存储在 `localStorage`，Key 可通过 `initAgentChatConfig` 或 `setTokenStorageKey` 配置。
 
 ---
 

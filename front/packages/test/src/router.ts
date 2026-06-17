@@ -20,8 +20,8 @@ const router = createRouter({
 
 // 路由守卫：未登录跳转到登录页
 router.beforeEach((to) => {
-  const { accessTokenKey } = getTokenStorageConfig();
-  const token = localStorage.getItem(accessTokenKey);
+  const { tokenKey } = getTokenStorageConfig();
+  const token = localStorage.getItem(tokenKey);
   if (to.meta.requiresAuth && !token) {
     return { name: 'Login' };
   }

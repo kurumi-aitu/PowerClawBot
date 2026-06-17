@@ -214,7 +214,7 @@ const currentTitle = computed(() => {
 
 // 打开 Vibe Coding 页面，携带当前用户 token
 const openVibeCoding = () => {
-  const token = userStore.accessToken;
+  const token = userStore.token;
   if (!token) return;
 
   const isDev = import.meta.env.DEV;

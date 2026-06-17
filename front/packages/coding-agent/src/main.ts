@@ -11,8 +11,7 @@ import './style.css'
 
 // 从 URL 参数中读取 token 并持久化到 localStorage
 // web-ui 跳转过来时会携带 ?token=xxx
-const TOKEN_KEY = 'power_claw_access_token'
-const REFRESH_TOKEN_KEY = 'power_claw_refresh_token'
+const TOKEN_KEY = 'power_claw_token'
 const urlParams = new URLSearchParams(window.location.search)
 const tokenFromUrl = urlParams.get('token')
 if (tokenFromUrl) {
@@ -38,10 +37,8 @@ const prodPort = 3000
 // const protocol = window.location.protocol
 initAgentChatConfig({
   tokenStorage: {
-    accessToken: localStorage.getItem(TOKEN_KEY) || '',
-    refreshToken: localStorage.getItem(REFRESH_TOKEN_KEY) || '',
-    accessTokenKey: TOKEN_KEY,
-    refreshTokenKey: REFRESH_TOKEN_KEY,
+    token: localStorage.getItem(TOKEN_KEY) || '',
+    tokenKey: TOKEN_KEY,
     userInfoKey: 'power_claw_user_info'
   },
   api: {
