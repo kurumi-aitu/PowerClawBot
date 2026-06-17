@@ -2,26 +2,21 @@
 import { computed, inject } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { HomeFilled, Files, SwitchButton } from '@element-plus/icons-vue'
+import { useUserStore } from '@xyxandwxx/agent-chat'
 import { logout } from '../api/codingAgent'
 
 const router = useRouter()
 const route = useRoute()
+const userStore = useUserStore()
 const checkLoginStatus = inject<() => void>('checkLoginStatus')
 
-// 从 localStorage 获取用户名
+// 从 userStore 获取用户名
 const username = computed(() => {
-  try {
-    const userInfo = localStorage.getItem('power_claw_user_info')
-    if (userInfo) {
-      const parsed = JSON.parse(userInfo)
-      return parsed.username || parsed.id || '用户'
-    }
-  } catch {}
-  return '用户'
+  return userStore.user?.username || userStore.user?.id || '用户'
 })
 
 // 检查是否已登录
-const isLoggedIn = computed(() => !!localStorage.getItem('power_claw_access_token'))
+const isLoggedIn = computed(() => userStore.isLoggedIn)
 
 // 当前是否在仪表盘页面
 const isDashboard = computed(() => route.name === 'Dashboard')

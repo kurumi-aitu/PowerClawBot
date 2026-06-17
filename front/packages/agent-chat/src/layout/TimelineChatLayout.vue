@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onMounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import MessageList from '../components/messages/timeline/MessageList.vue';
 import InputArea from '../components/inputs/InputArea.vue';
@@ -52,6 +52,15 @@ const isGroupChat = computed(() => selectedAgent.value === 'group-chat');
 
 // 入口智能体
 const entryAgent = computed(() => userStore.user?.agent);
+
+// 监听登录状态，登录后自动连接 WebSocket，登出后断开
+watch(() => userStore.isLoggedIn, (loggedIn) => {
+  if (loggedIn) {
+    chatStore.connect();
+  } else {
+    chatStore.disconnect();
+  }
+}, { immediate: true });
 
 // 监听认证错误
 watch(() => chatStore.connectionError, (error) => {

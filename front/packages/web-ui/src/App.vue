@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue';
+import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
@@ -72,15 +72,14 @@ initAgentChatConfig({
   },
   tokenStorage: {
     token: '',
-    tokenKey: TOKEN_KEY,
-    userInfoKey: 'power_claw_user_info'
+    tokenKey: TOKEN_KEY
   }
 });
 
-// 注册 token 异常回调（init 时会自动注册到 HTTP 拦截器）
-userStore.setOnTokenExpiredCallback(() => {
-  console.warn('[App] Token expired, logging out');
-  chatStore.disconnect();
+// 注册 token 异常回调
+// WebSocket 认证失败或 HTTP 401/403 时触发
+userStore.setOnTokenExpiredCallback((code, message) => {
+  console.warn('[App] Token expired:', code, message);
   ElMessage.warning('登录已过期，请重新登录');
   router.push('/login');
 });
@@ -102,18 +101,13 @@ const loadChatSettings = async () => {
   }
 };
 
-// 监听登录状态，登录后连接 WebSocket，登出后断开
-watch(() => userStore.isLoggedIn, (loggedIn) => {
-  if (loggedIn) {
-    chatStore.connect();
-    loadChatSettings();
-  } else {
-    chatStore.disconnect();
-  }
-}, { immediate: true });
-
 // 初始化登录状态（从 localStorage 恢复 token 并调 /me 验证）
-userStore.init();
+// 登录成功后加载聊天设置
+userStore.init().then(() => {
+  if (userStore.isLoggedIn) {
+    loadChatSettings();
+  }
+});
 
 </script>
 

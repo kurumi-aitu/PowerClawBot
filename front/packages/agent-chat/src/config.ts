@@ -15,8 +15,6 @@ export interface TokenStorageConfig {
   token: string;
   /** Token 的 localStorage key */
   tokenKey: string;
-  /** 用户信息的 localStorage key */
-  userInfoKey: string;
 }
 
 /** API 配置 */
@@ -52,8 +50,7 @@ export interface AgentChatConfig {
 /** 默认 Token 存储配置 */
 const DEFAULT_TOKEN_STORAGE: TokenStorageConfig = {
   token: '',
-  tokenKey: 'power_claw_token',
-  userInfoKey: 'power_claw_user_info'
+  tokenKey: 'power_claw_token'
 };
 
 /** 默认 API 配置 */
@@ -76,16 +73,17 @@ let globalConfig: AgentChatConfig = {
   websocket: DEFAULT_WEBSOCKET_CONFIG
 };
 
-/** Token 异常回调（401/403 时触发，由 userStore 注册） */
+/**
+ * Token 异常回调（401/403 时触发）
+ * 由 userStore.init() 内部注册，外部不应直接操作
+ */
 let onTokenExpiredCallback: (() => void) | null = null;
 
 /**
- * 设置 Token 异常回调
- * 当 HTTP 请求返回 401 或 403 时触发
- * 通常由 userStore 内部注册，宿主无需直接调用
+ * 注册 Token 异常处理器（内部方法，由 userStore 调用）
  * @param callback 回调函数
  */
-export function setOnTokenExpired(callback: () => void): void {
+export function registerTokenExpiredHandler(callback: () => void): void {
   onTokenExpiredCallback = callback;
 }
 

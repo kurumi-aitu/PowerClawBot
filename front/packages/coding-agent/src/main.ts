@@ -38,8 +38,7 @@ const prodPort = 3000
 initAgentChatConfig({
   tokenStorage: {
     token: localStorage.getItem(TOKEN_KEY) || '',
-    tokenKey: TOKEN_KEY,
-    userInfoKey: 'power_claw_user_info'
+    tokenKey: TOKEN_KEY
   },
   api: {
     baseUrl: `http://${prodHost}:${prodPort}/api`

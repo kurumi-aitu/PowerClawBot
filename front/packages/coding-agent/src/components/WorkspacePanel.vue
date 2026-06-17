@@ -6,7 +6,7 @@ import {
   DArrowLeft, DArrowRight, Loading, Refresh, SetUp,
   Monitor as MonitorIcon, Iphone, FolderChecked, Clock, Link, FullScreen, WarningFilled, SwitchButton
 } from '@element-plus/icons-vue'
-import { useChatStore } from '@xyxandwxx/agent-chat'
+import { useChatStore, useUserStore } from '@xyxandwxx/agent-chat'
 import {
   getSnapshots, createSnapshot, deleteSnapshot, pushSnapshot,
   getHistory, commitAndPush, pushCommits, getPreviewUrl, buildProject, logout,
@@ -27,19 +27,13 @@ const emit = defineEmits<{
 
 const router = useRouter()
 const chatStore = useChatStore()
+const userStore = useUserStore()
 const workspaceStore = useWorkspaceStore()
 const checkLoginStatus = inject<() => void>('checkLoginStatus')
 
-// 从 localStorage 获取用户名
+// 从 userStore 获取用户名
 const username = computed(() => {
-  try {
-    const userInfo = localStorage.getItem('power_claw_user_info')
-    if (userInfo) {
-      const parsed = JSON.parse(userInfo)
-      return parsed.username || parsed.id || '用户'
-    }
-  } catch {}
-  return '用户'
+  return userStore.user?.username || userStore.user?.id || '用户'
 })
 
 // 状态
@@ -70,16 +64,9 @@ const displayUrl = computed(() => {
   }
 })
 
-// 用户是否绑定了智能体（从 localStorage 获取）
+// 用户是否绑定了智能体
 const hasAgent = computed(() => {
-  try {
-    const userInfo = localStorage.getItem('power_claw_user_info')
-    if (userInfo) {
-      const parsed = JSON.parse(userInfo)
-      return !!parsed.agent
-    }
-  } catch {}
-  return false
+  return !!userStore.user?.agent
 })
 
 // 从 store 获取工作空间初始化状态

@@ -137,10 +137,6 @@ export async function login(data: LoginRequest): Promise<LoginResponse> {
     localStorage.setItem('power_claw_token', res.data.accessToken)
     // 同步 token 到 agent-chat 配置
     setToken(res.data.accessToken)
-    // 保存用户信息
-    if (res.data.user) {
-      localStorage.setItem('power_claw_user_info', JSON.stringify(res.data.user))
-    }
     return res.data
   }
   throw new Error(res.error || '登录失败')
@@ -151,7 +147,6 @@ export async function login(data: LoginRequest): Promise<LoginResponse> {
  */
 export function logout(): void {
   localStorage.removeItem('power_claw_token')
-  localStorage.removeItem('power_claw_user_info')
   // 清除 agent-chat 配置中的 token
   clearToken()
 }

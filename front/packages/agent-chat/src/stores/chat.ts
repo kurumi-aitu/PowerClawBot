@@ -72,22 +72,16 @@ export const useChatStore = defineStore('chat', () => {
     // 指定的会话 ID（连接时可选传入）
     let pendingSessionId: string | null = null;
 
-    // Token 异常回调
-    let onTokenExpiredCallback: ((code: AuthErrorCode, message: string) => void) | null = null;
-
     // 会话变更回调
     let onSessionChangedCallback: ((sessionId: string, type: SessionChangeType) => void) | null = null;
 
     /**
      * 设置 Token 异常时的回调
-     * 当认证失败且错误与 token 相关时触发（排除 SESSION_ERROR、SERVICE_ERROR）
-     * 同时注册到 userStore，处理 HTTP 401/403 响应
+     * 委托给 userStore 管理，统一处理 HTTP 401/403 和 WebSocket 认证失败
      * @param callback 回调函数，接收错误码和错误信息
      */
     const setOnTokenExpired = (callback: (code: AuthErrorCode, message: string) => void) => {
-        onTokenExpiredCallback = callback;
-        // 同步注册到 userStore，由 userStore 统一处理 HTTP 层 token 异常
-        useUserStore().setOnTokenExpiredCallback(() => callback('TOKEN_EXPIRED', '登录已过期'));
+        useUserStore().setOnTokenExpiredCallback(callback);
     };
 
     /**
@@ -827,7 +821,7 @@ export const useChatStore = defineStore('chat', () => {
                 isAuthenticated = false;
                 connectionError.value = result.message || '认证失败';
 
-                // 认证相关错误时触发回调（排除 SESSION_ERROR、SERVICE_ERROR）
+                // 认证相关错误时触发 userStore 的 token 异常处理（排除 SESSION_ERROR、SERVICE_ERROR）
                 // USER_NOT_FOUND 表示用户账号不存在，也需要重新登录
                 if (result.code &&
                     (
@@ -836,9 +830,8 @@ export const useChatStore = defineStore('chat', () => {
                         result.code === 'TOKEN_MISSING' ||
                         result.code === 'AUTH_FAILED' ||
                         result.code === 'USER_NOT_FOUND'
-                    )
-                    && onTokenExpiredCallback) {
-                    onTokenExpiredCallback(result.code, result.message || '认证失败');
+                    )) {
+                    useUserStore().triggerTokenExpired(result.code, result.message || '认证失败');
                 }
 
                 console.error('[Chat] Authentication failed:', result.code, result.message);

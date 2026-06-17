@@ -2,10 +2,14 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { usersApi } from '@xyxandwxx/api-gateway/api';
 import type { User, LoginRequest, TenantLoginRequest } from '@xyxandwxx/api-gateway';
-import { setToken as setConfigToken, clearToken as clearConfigToken, setOnTokenExpired } from '../config.js';
+import { setToken as setConfigToken, clearToken as clearConfigToken, registerTokenExpiredHandler } from '../config.js';
+import type { AuthErrorCode } from './chat.js';
 
 /** 默认 token 的 localStorage key */
 const TOKEN_KEY_DEFAULT = 'power_claw_token';
+
+/** Token 异常回调类型 */
+export type TokenExpiredCallback = (code: AuthErrorCode, message: string) => void;
 
 export const useUserStore = defineStore('user', () => {
     // ==================== 状态 ====================
@@ -14,8 +18,8 @@ export const useUserStore = defineStore('user', () => {
     const token = ref<string | null>(null);
     const isLoading = ref(false);
 
-    /** 是否已登录：token 和 user 都存在时为 true */
-    const isLoggedIn = computed(() => !!token.value && !!user.value);
+    /** 是否已登录：user 存在即为已登录 */
+    const isLoggedIn = computed(() => !!user.value);
 
     // ==================== 内部变量 ====================
 
@@ -23,7 +27,7 @@ export const useUserStore = defineStore('user', () => {
     let tokenStorageKey = TOKEN_KEY_DEFAULT;
 
     /** token 异常回调（登录过期时通知宿主） */
-    let onTokenExpiredCallback: (() => void) | null = null;
+    let onTokenExpiredCallback: TokenExpiredCallback | null = null;
 
     // ==================== 内部方法 ====================
 
@@ -47,37 +51,46 @@ export const useUserStore = defineStore('user', () => {
      * 执行登出（清除本地状态，不调用后端）
      */
     const clearAuth = () => {
-        token.value = null;
         user.value = null;
+        token.value = null;
         localStorage.removeItem(tokenStorageKey);
         clearConfigToken();
+    };
+
+    /**
+     * 触发 token 异常回调（供 config.ts 和 chatStore 调用）
+     */
+    const triggerTokenExpired = (code: AuthErrorCode, message: string) => {
+        clearAuth();
+        onTokenExpiredCallback?.(code, message);
     };
 
     // ==================== 公开方法 ====================
 
     /**
      * 设置 token 异常回调
-     * 当 init() 的 /me 请求返回 token 失效，或 HTTP 拦截器捕获 401/403 时触发
-     * @param callback 回调函数
+     * 当 init() 的 /me 请求返回 token 失效、HTTP 拦截器捕获 401/403、
+     * 或 WebSocket 认证失败时触发
+     * @param callback 回调函数，接收错误码和错误信息
      */
-    const setOnTokenExpiredCallback = (callback: () => void) => {
+    const setOnTokenExpiredCallback = (callback: TokenExpiredCallback) => {
         onTokenExpiredCallback = callback;
     };
 
     /**
      * 初始化
-     * 1. 确定 token 来源（传入参数 > localStorage）
-     * 2. 有 token 则调用 /me 验证，成功保存 user，失败(token异常)触发登出
-     * 3. 无 token 则保持未登录状态
+     * 1. 注册 config 层的 token 异常处理器
+     * 2. 确定 token 来源（传入参数 > localStorage）
+     * 3. 有 token 则调用 /me 验证，成功保存 user，失败(token异常)触发登出
+     * 4. 无 token 则保持未登录状态
      *
      * @param params 可选参数
      * @param params.token 直接传入 token（优先级最高）
      */
     const init = async (params?: { token?: string }) => {
-        // 注册 config 层的 token 异常回调（axios 拦截器 401/403 时触发）
-        setOnTokenExpired(() => {
-            clearAuth();
-            onTokenExpiredCallback?.();
+        // 注册 config 层的 token 异常处理器（axios 拦截器 401/403 时触发）
+        registerTokenExpiredHandler(() => {
+            triggerTokenExpired('TOKEN_EXPIRED', '登录已过期');
         });
 
         // 1. 确定 token 来源
@@ -111,8 +124,7 @@ export const useUserStore = defineStore('user', () => {
         } catch (error: any) {
             if (isTokenError(error)) {
                 // token 异常 → 清除状态 + 触发回调
-                clearAuth();
-                onTokenExpiredCallback?.();
+                triggerTokenExpired('TOKEN_EXPIRED', '登录已过期');
             }
             // 非 token 错误（如网络问题）→ 保持当前状态，不登出
         } finally {
@@ -195,14 +207,6 @@ export const useUserStore = defineStore('user', () => {
         localStorage.setItem(tokenStorageKey, newToken);
     };
 
-    /**
-     * 手动设置 user（供宿主在已有用户信息时同步）
-     * @param u 用户信息
-     */
-    const setUser = (u: User) => {
-        user.value = u;
-    };
-
     return {
         // 状态
         user,
@@ -216,8 +220,9 @@ export const useUserStore = defineStore('user', () => {
         tenantLogin,
         logout,
         setToken,
-        setUser,
         setTokenStorageKey,
         setOnTokenExpiredCallback,
+        /** 内部方法：触发 token 异常（供 chatStore 调用） */
+        triggerTokenExpired,
     };
 });

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { SampleChatLayout, useChatStore, getTokenStorageConfig } from '@xyxandwxx/agent-chat';
+import { SampleChatLayout, useChatStore } from '@xyxandwxx/agent-chat';
 import { Plus } from '@element-plus/icons-vue';
 
 const router = useRouter();
@@ -20,10 +20,8 @@ const alignmentOptions = [
 ];
 
 // 注册 Token 过期/无效回调，跳转登录页
+// userStore 已自动清除本地 token，此处只需处理跳转
 chatStore.setOnTokenExpired((code, message) => {
-  const { tokenKey, userInfoKey } = getTokenStorageConfig();
-  localStorage.removeItem(tokenKey);
-  localStorage.removeItem(userInfoKey);
   console.log('Token 过期或无效，跳转登录页', code, message);
   router.push({ name: 'Login' });
 });
