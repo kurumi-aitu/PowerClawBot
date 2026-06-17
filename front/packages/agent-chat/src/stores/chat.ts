@@ -66,8 +66,11 @@ export const useChatStore = defineStore('chat', () => {
     // 是否已认证
     let isAuthenticated = false;
 
-    // 是否正在连接中（防止重复调用 connect）
-    let isConnecting = false;
+    // 连接代数计数器：每次 connect/disconnect 递增，用于检测过期的连接操作
+    let connectionGeneration = 0;
+
+    // 当前进行中的连接 Promise（防止并发 connect 产生重复操作）
+    let connectingPromise: Promise<boolean> | null = null;
 
     // 指定的会话 ID（连接时可选传入）
     let pendingSessionId: string | null = null;
@@ -620,12 +623,18 @@ export const useChatStore = defineStore('chat', () => {
 
     /**
      * 连接到 WebSocket 服务器并进行认证
+     * 内置防重入：并发调用会等待同一个 Promise，不会产生重复连接
      * 调用前必须确保已登录（userStore.isLoggedIn === true）
      * @param sessionId 可选的会话 ID，如果提供则连接后直接使用该会话
      */
-    const connect = async (sessionId?: string | null) => {
-        // 避免重复连接
-        if ((isConnected.value && isAuthenticated) || isConnecting) return;
+    const connect = async (sessionId?: string | null): Promise<boolean> => {
+        // 已连接且已认证，直接返回
+        if (isConnected.value && isAuthenticated) return true;
+
+        // 已有正在进行的连接，等待其完成并返回结果
+        if (connectingPromise) {
+            return connectingPromise;
+        }
 
         // 从 userStore 读取 token
         const userStore = useUserStore();
@@ -634,52 +643,79 @@ export const useChatStore = defineStore('chat', () => {
         if (!accessToken) {
             console.error('[Chat] Cannot connect: not logged in');
             connectionError.value = '未登录，请先登录';
-            return;
+            return false;
         }
 
-        // 存储指定的会话 ID
+        // 记录当前代数，用于检测 connect 过程中是否被 disconnect
+        const gen = ++connectionGeneration;
         pendingSessionId = sessionId || null;
 
-        isConnecting = true;
         console.log('[Chat] Connecting...', pendingSessionId ? `with sessionId: ${pendingSessionId}` : '');
         connectionError.value = null;
         authErrorCode.value = null;
 
-        try {
-            // 初始化 transport
-            if (!transport) {
-                initTransport();
+        // 创建连接 Promise，后续并发调用会复用此 Promise
+        connectingPromise = (async (): Promise<boolean> => {
+            try {
+                // 初始化 transport
+                if (!transport) {
+                    initTransport();
+                }
+
+                // 检查是否已被 disconnect（代数不匹配）
+                if (gen !== connectionGeneration) {
+                    console.log('[Chat] Connect aborted: superseded by newer connect/disconnect');
+                    return false;
+                }
+
+                // 启动 transport（自动重连已内置）
+                await transport!.start();
+
+                // 等待连接建立
+                const connected = await transport!.waitForConnect(5000);
+
+                // 再次检查代数
+                if (gen !== connectionGeneration) {
+                    console.log('[Chat] Connect aborted: superseded during waitForConnect');
+                    return false;
+                }
+
+                if (!connected) {
+                    console.error('[Chat] Failed to connect');
+                    connectionError.value = '连接失败，正在尝试重连...';
+                    return false;
+                }
+
+                isConnected.value = true;
+                console.log('[Chat] Connected');
+
+                // 发送认证请求
+                await authenticate(accessToken);
+                return true;
+            } catch (error) {
+                console.error('[Chat] Connection error:', error);
+                connectionError.value = '连接错误: ' + (error as Error).message;
+                return false;
+            } finally {
+                // 只有当前代数的 connect 完成时才清除 Promise
+                if (gen === connectionGeneration) {
+                    connectingPromise = null;
+                }
             }
+        })();
 
-            // 启动 transport（自动重连已内置）
-            await transport!.start();
-
-            // 等待连接建立
-            const connected = await transport!.waitForConnect(5000);
-            if (!connected) {
-                console.error('[Chat] Failed to connect');
-                connectionError.value = '连接失败，正在尝试重连...';
-                return;
-            }
-
-            isConnected.value = true;
-            console.log('[Chat] Connected');
-
-            // 发送认证请求
-            await authenticate(accessToken);
-        } catch (error) {
-            console.error('[Chat] Connection error:', error);
-            connectionError.value = '连接错误: ' + (error as Error).message;
-        } finally {
-            isConnecting = false;
-        }
+        return connectingPromise;
     };
 
     /**
      * 断开 WebSocket 连接
-     * 清理所有定时器和连接状态
+     * 递增代数使进行中的 connect 自动作废，清理所有定时器和连接状态
      */
     const disconnect = () => {
+        // 递增代数，使进行中的 connect 操作自动作废
+        connectionGeneration++;
+        connectingPromise = null;
+
         // 清理批处理定时器
         for (const agent in messageBatchTimers) {
             if (messageBatchTimers[agent]) {
