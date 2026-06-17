@@ -334,7 +334,7 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 
 				// 更新 TenantId
-				user.TenantId = req.TenantId
+				user.TenantId = authenticatedUser.TenantId
 
 				// 当 agent 和 agentType 都不为空时，更新用户绑定的智能体
 				if req.Agent != "" && req.AgentType != "" {
