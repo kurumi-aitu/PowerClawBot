@@ -14,6 +14,9 @@ export type { AgentChatConfig, ApiConfig, TokenStorageConfig } from './config.js
 // 导出 Store
 export { useChatStore, useUserStore } from './stores/index.js';
 
+// 导出工具函数
+export { formatTime, formatTimeShort, sleep, renderMarkdown } from './utils/index.js';
+
 // 重新导出 @xyxandwxx/api-gateway 的所有导出
 export {
   // Client

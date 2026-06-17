@@ -94,6 +94,7 @@ import {
 import { MessageRole, type DocumentInfo } from '@xyxandwxx/api-gateway';
 import type { HistoryMessage } from '@xyxandwxx/api-gateway';
 import { renderMarkdown } from '../../../utils/markdown.js';
+import { formatTime } from '../../../utils/index.js';
 
 interface Props {
   message: HistoryMessage;
@@ -135,14 +136,7 @@ const bubbleClass = computed(() => {
   return 'mb-bub-assistant';
 });
 
-// renderMarkdown 已从 utils/markdown.ts 导入
-
-const formatTime = (timestamp: number | string) => {
-  if (!timestamp) return '';
-  const d = new Date(timestamp);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-};
+// renderMarkdown 和 formatTime 已从 utils 导入
 
 // 文件相关的计算属性和方法
 const hasDocuments = computed(() => {

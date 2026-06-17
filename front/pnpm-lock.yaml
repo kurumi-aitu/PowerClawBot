@@ -48,6 +48,9 @@ importers:
       '@xyxandwxx/api-gateway':
         specifier: ^1.0.11
         version: 1.0.11
+      '@xyxandwxx/transport':
+        specifier: ^0.1.13
+        version: 0.1.13
       axios:
         specifier: ^1.16.1
         version: 1.17.0

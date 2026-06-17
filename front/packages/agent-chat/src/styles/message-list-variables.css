@@ -1,0 +1,63 @@
+/**
+ * 消息列表 CSS 变量定义
+ * 包含暗色/亮色主题的 CSS 变量
+ * 供 timeline/MessageList 和 sample/MessageList 共用
+ */
+
+/* 暗色主题变量（默认） */
+:root {
+  --ml-bg: #0E1117;
+  --ml-text: #c9d1d9;
+  --ml-text-secondary: #8b949e;
+  --ml-text-muted: #656d76;
+  --ml-text-time: #768390;
+  --ml-border: #444c56;
+  --ml-border-light: #30363d;
+  --ml-code-bg: rgba(13, 17, 23, 0.6);
+  --ml-card-hover: rgba(110, 118, 129, 0.1);
+  --ml-user-bg: rgba(37, 99, 235, 0.15);
+  --ml-user-border: rgba(37, 99, 235, 0.3);
+  --ml-user-avatar-bg: #2D333B;
+  --ml-user-avatar-border: #444c56;
+  --ml-user-avatar-color: #adbac7;
+  --ml-user-time: rgba(255, 255, 255, 0.5);
+  --ml-doc-bg: #0d1117;
+  --ml-error-bg: rgba(239, 68, 68, 0.08);
+  --ml-error-border: rgba(239, 68, 68, 0.3);
+  --ml-error-text: #fca5a5;
+  --ml-loading-dot: #656d76;
+  --ml-code-inline-bg: rgba(110, 118, 129, 0.2);
+  --ml-scroll-shadow: rgba(0, 0, 0, 0.2);
+  --ml-action-color: #656d76;
+  --ml-action-hover: #c9d1d9;
+  --ml-cursor: #8b949e;
+}
+
+/* 亮色主题变量 */
+.msglist-theme-light {
+  --ml-bg: #ffffff;
+  --ml-text: #1f2937;
+  --ml-text-secondary: #6b7280;
+  --ml-text-muted: #9ca3af;
+  --ml-text-time: #9ca3af;
+  --ml-border: #e5e7eb;
+  --ml-border-light: #d1d5db;
+  --ml-code-bg: #f3f4f6;
+  --ml-card-hover: rgba(0, 0, 0, 0.04);
+  --ml-user-bg: rgba(59, 130, 246, 0.1);
+  --ml-user-border: rgba(59, 130, 246, 0.25);
+  --ml-user-avatar-bg: #e5e7eb;
+  --ml-user-avatar-border: #d1d5db;
+  --ml-user-avatar-color: #4b5563;
+  --ml-user-time: rgba(0, 0, 0, 0.45);
+  --ml-doc-bg: #f9fafb;
+  --ml-error-bg: rgba(239, 68, 68, 0.06);
+  --ml-error-border: rgba(239, 68, 68, 0.2);
+  --ml-error-text: #dc2626;
+  --ml-loading-dot: #9ca3af;
+  --ml-code-inline-bg: rgba(0, 0, 0, 0.06);
+  --ml-scroll-shadow: rgba(0, 0, 0, 0.08);
+  --ml-action-color: #9ca3af;
+  --ml-action-hover: #374151;
+  --ml-cursor: #6b7280;
+}

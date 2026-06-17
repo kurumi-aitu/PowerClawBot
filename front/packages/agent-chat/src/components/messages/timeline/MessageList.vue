@@ -369,76 +369,28 @@ defineExpose({
 </script>
 
 <style scoped>
-/* ==================== CSS 变量（暗色主题 - 默认） ==================== */
+/* 导入共享的 CSS 变量 */
+@import '../../../styles/message-list-variables.css';
+
+/* Timeline 组件特有的变量 */
 .msglist-container {
-  --ml-bg: #0E1117;
-  --ml-text: #c9d1d9;
-  --ml-text-secondary: #8b949e;
-  --ml-text-muted: #656d76;
-  --ml-text-time: #768390;
-  --ml-border: #444c56;
-  --ml-border-light: #30363d;
-  --ml-code-bg: rgba(13, 17, 23, 0.6);
-  --ml-card-hover: rgba(110, 118, 129, 0.1);
-  --ml-user-bg: rgba(37, 99, 235, 0.15);
-  --ml-user-border: rgba(37, 99, 235, 0.3);
-  --ml-user-avatar-bg: #2D333B;
-  --ml-user-avatar-border: #444c56;
-  --ml-user-avatar-color: #adbac7;
-  --ml-user-time: rgba(255, 255, 255, 0.5);
-  --ml-doc-bg: #0d1117;
-  --ml-error-bg: rgba(239, 68, 68, 0.08);
-  --ml-error-border: rgba(239, 68, 68, 0.3);
-  --ml-error-text: #fca5a5;
   --ml-dot-bg: rgba(59, 130, 246, 0.5);
   --ml-dot-shadow: #0E1117;
-  --ml-loading-dot: #656d76;
   --ml-step-text: #656d76;
   --ml-step-text-light: #8b949e;
   --ml-tool-label: rgba(201, 209, 217, 0.8);
   --ml-tool-detail-bg: rgba(13, 17, 23, 0.3);
   --ml-tool-detail-text: #656d76;
-  --ml-cursor: #8b949e;
-  --ml-action-color: #656d76;
-  --ml-action-hover: #c9d1d9;
-  --ml-code-inline-bg: rgba(110, 118, 129, 0.2);
-  --ml-scroll-shadow: rgba(0, 0, 0, 0.2);
 }
 
-/* ==================== 亮色主题 ==================== */
 .msglist-container.msglist-theme-light {
-  --ml-bg: #ffffff;
-  --ml-text: #1f2937;
-  --ml-text-secondary: #6b7280;
-  --ml-text-muted: #9ca3af;
-  --ml-text-time: #9ca3af;
-  --ml-border: #e5e7eb;
-  --ml-border-light: #d1d5db;
-  --ml-code-bg: #f3f4f6;
-  --ml-card-hover: rgba(0, 0, 0, 0.04);
-  --ml-user-bg: rgba(59, 130, 246, 0.1);
-  --ml-user-border: rgba(59, 130, 246, 0.25);
-  --ml-user-avatar-bg: #e5e7eb;
-  --ml-user-avatar-border: #d1d5db;
-  --ml-user-avatar-color: #4b5563;
-  --ml-user-time: rgba(0, 0, 0, 0.45);
-  --ml-doc-bg: #f9fafb;
-  --ml-error-bg: rgba(239, 68, 68, 0.06);
-  --ml-error-border: rgba(239, 68, 68, 0.2);
-  --ml-error-text: #dc2626;
   --ml-dot-bg: rgba(59, 130, 246, 0.6);
   --ml-dot-shadow: #ffffff;
-  --ml-loading-dot: #9ca3af;
   --ml-step-text: #9ca3af;
   --ml-step-text-light: #6b7280;
   --ml-tool-label: rgba(31, 41, 55, 0.85);
   --ml-tool-detail-bg: #f9fafb;
   --ml-tool-detail-text: #6b7280;
-  --ml-cursor: #6b7280;
-  --ml-action-color: #9ca3af;
-  --ml-action-hover: #374151;
-  --ml-code-inline-bg: rgba(0, 0, 0, 0.06);
-  --ml-scroll-shadow: rgba(0, 0, 0, 0.08);
 }
 
 /* ==================== 容器 ==================== */
