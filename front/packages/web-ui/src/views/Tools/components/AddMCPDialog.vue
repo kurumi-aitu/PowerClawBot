@@ -181,7 +181,7 @@ import { ref, computed, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 import { mcpsApi } from '../../../api/index.js';
-import type { MCPClientConfig } from '@xyxandwxx/api-gateway';
+import type { MCPClientConfig } from '@xyxandwxx/agent-chat';
 import JsonEditor from '@/components/JsonEditor.vue';
 
 interface Props {

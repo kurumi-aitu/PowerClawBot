@@ -154,7 +154,7 @@ import { ref, onMounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import { Refresh } from '@element-plus/icons-vue';
 import { usersApi, agentsApi, agentGroupsApi, type UserListItem } from '../../api/index.js';
-import type { IAgent, AgentGroup } from '@xyxandwxx/api-gateway';
+import type { IAgent, AgentGroup } from '@xyxandwxx/agent-chat';
 
 const loading = ref(false);
 const saving = ref(false);

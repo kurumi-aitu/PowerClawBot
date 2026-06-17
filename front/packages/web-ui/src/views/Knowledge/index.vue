@@ -103,7 +103,7 @@ import {
     Clock,
 } from '@element-plus/icons-vue';
 import { useUserStore } from '../../stores/index.js';
-import { knowledgeApi, type KnowledgeGroup } from '@xyxandwxx/api-gateway';
+import { knowledgeApi, type KnowledgeGroup } from '@xyxandwxx/agent-chat';
 
 const { t } = useI18n();
 const userStore = useUserStore();

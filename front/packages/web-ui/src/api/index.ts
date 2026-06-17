@@ -23,7 +23,7 @@ export {
     type LogStreamOptions,
     type LogStreamController,
     type LogBuffer
-} from '@xyxandwxx/api-gateway';
+} from '@xyxandwxx/agent-chat';
 
 // 重新导出数据类型
 export type {
@@ -44,4 +44,4 @@ export type {
     MessagesResponse,
     UploadFileResult,
     UserEnvs
-} from '@xyxandwxx/api-gateway';
+} from '@xyxandwxx/agent-chat';

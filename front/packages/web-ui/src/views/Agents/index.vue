@@ -624,7 +624,7 @@ import { agentsApi } from '../../api/index.js';
 import { skillsApi } from '../../api/index.js';
 import { toolsApi } from '../../api/index.js';
 import { configApi } from '../../api/index.js';
-import type { IAgent, ISkill, ITools, UseModelContext } from '@xyxandwxx/api-gateway';
+import type { IAgent, ISkill, ITools, UseModelContext } from '@xyxandwxx/agent-chat';
 import MarkdownIt from 'markdown-it';
 import ConfigCard from '../../components/ConfigCard.vue';
 import MarkdownEditor from '../../components/MarkdownEditor.vue';

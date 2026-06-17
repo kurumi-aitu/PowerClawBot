@@ -87,6 +87,8 @@ export {
   defaultContextCompactStrategyConfig,
   defaultToolCallConfig,
   defaultChatSettings,
+  logsApi,
+  type LogStreamOptions, type LogStreamController, type LogBuffer
 } from '@xyxandwxx/api-gateway';
 
 // 重新导出 @xyxandwxx/api-gateway 的类型

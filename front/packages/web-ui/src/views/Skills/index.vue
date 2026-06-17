@@ -192,7 +192,7 @@ import { ElMessage } from 'element-plus';
 import { Plus, MagicStick, Search, View, Edit, Check } from '@element-plus/icons-vue';
 import MarkdownIt from 'markdown-it';
 import { skillsApi } from '../../api/index.js';
-import type { ISkill } from '@xyxandwxx/api-gateway';
+import type { ISkill } from '@xyxandwxx/agent-chat';
 import MarkdownEditor from '../../components/MarkdownEditor.vue';
 
 const { t } = useI18n();

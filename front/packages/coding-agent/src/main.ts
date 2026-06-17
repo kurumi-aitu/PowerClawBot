@@ -35,7 +35,7 @@ setNotifyHandler({
 // 生产环境：同域访问
 const prodHost = window.location.hostname
 const prodPort = 3000
-const protocol = window.location.protocol
+// const protocol = window.location.protocol
 initAgentChatConfig({
   tokenStorage: {
     accessToken: localStorage.getItem(TOKEN_KEY) || '',

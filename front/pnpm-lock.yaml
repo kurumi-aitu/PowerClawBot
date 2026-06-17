@@ -15,8 +15,8 @@ importers:
         specifier: latest
         version: 0.0.2
       '@xyxandwxx/transport':
-        specifier: 0.1.9
-        version: 0.1.9
+        specifier: 0.1.13
+        version: 0.1.13
       iconv-lite:
         specifier: ^0.7.2
         version: 0.7.2
@@ -248,9 +248,6 @@ importers:
       '@xyxandwxx/agent-chat':
         specifier: workspace:*
         version: link:../agent-chat
-      '@xyxandwxx/api-gateway':
-        specifier: workspace:*
-        version: link:../api-gateway
       axios:
         specifier: ^1.7.9
         version: 1.17.0
@@ -1175,8 +1172,8 @@ packages:
   '@xyxandwxx/autofac@0.0.2':
     resolution: {integrity: sha512-WmAiHJQb6UUWRWPrrunqDB2iULMCrpJJb/VoYz2Kun+jaGzqiSO1LTdWdx7TDSByH0m2EpPXhhDlBmCefRxRjg==}
 
-  '@xyxandwxx/transport@0.1.9':
-    resolution: {integrity: sha512-KcskZKELQlmBznCXpiYDBl54fvxTRoRdGhfovpQU9SEY2RQ9D/cUHcrQnp5Ll3pWtKq4PXd7s78d9lfEwkshSQ==}
+  '@xyxandwxx/transport@0.1.13':
+    resolution: {integrity: sha512-v7cA7Xe20chA4JlgTbn6cr+jF5EEhjfiYdqorre5ud1NJ3+rTdWWUYKX9q1gYeEnRF5lWQ/qPNg49irSQpREAw==}
 
   acorn@8.16.0:
     resolution: {integrity: sha512-UVJyE9MttOsBQIDKw1skb9nAwQuR5wuGD3+82K6JgJlm/Y+KI92oNsMNGZCYdDsVtRHSak0pcV5Dno5+4jh9sw==}
@@ -3104,7 +3101,7 @@ snapshots:
     dependencies:
       reflect-metadata: 0.2.2
 
-  '@xyxandwxx/transport@0.1.9':
+  '@xyxandwxx/transport@0.1.13':
     dependencies:
       uuid: 13.0.2
 

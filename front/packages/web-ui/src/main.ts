@@ -4,7 +4,7 @@ import { createI18n } from 'vue-i18n';
 import ElementPlus, { ElMessage } from 'element-plus';
 import 'element-plus/dist/index.css';
 import * as ElementPlusIconsVue from '@element-plus/icons-vue';
-import { setNotifyHandler, setWebSocketConfig } from '@xyxandwxx/api-gateway';
+import { setNotifyHandler, setWebSocketConfig } from '@xyxandwxx/agent-chat';
 import App from './App.vue';
 import router from './router/index.js';
 import zhCN from './locales/zh-CN.js';
