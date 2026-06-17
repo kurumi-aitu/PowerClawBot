@@ -64,7 +64,7 @@ func NewSessionRuntime() *SessionRuntime {
 		agentMemorySystem:      agentMemorySystem,
 		agentManager:           agentManager,
 		messageBus:             messageBus,
-		state:                  enums.WorkflowStateRunning,
+		state:                  enums.WorkflowStateFinished,
 		issueBoardRunners:      make(map[string][]*Runner),
 	}
 }
