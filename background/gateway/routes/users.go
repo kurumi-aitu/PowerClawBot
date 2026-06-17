@@ -208,7 +208,7 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		// 租户登录
 		userRouter.POST("/tenant-login", func(c *gin.Context) {
 			var req struct {
-				TenantId  string `json:"tenantId" binding:"required"`
+				TenantId  string `json:"tenantId"`
 				Agent     string `json:"agent"`
 				AgentType string `json:"agentType"`
 			}

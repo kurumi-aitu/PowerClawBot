@@ -194,7 +194,7 @@ func (s *TenantHookServiceImpl) authenticateWithAdmin(token string) (*tenantUser
 	}
 
 	// 添加 Blade-Auth 和 Platform-Id 请求头
-	req.Header.Set("Blade-Auth", token)
+	req.Header.Set("Blade-Auth", fmt.Sprintf("Bearer %s", token))
 	req.Header.Set("Platform-Id", s.config.PlatformId)
 
 	client := &http.Client{Timeout: 10 * time.Second}
