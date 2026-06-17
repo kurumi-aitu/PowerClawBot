@@ -20,6 +20,10 @@ export const useUserStore = defineStore('user', () => {
 
     /** 是否已登录：user 存在即为已登录 */
     const isLoggedIn = computed(() => !!user.value);
+    /** 是否管理员 */
+    const isAdmin = computed(() => user.value?.role === 'admin');
+    /** 是否租户 */
+    const isTenant = computed(() => user.value?.role === 'tenant');
 
     // ==================== 内部变量 ====================
 
@@ -214,6 +218,8 @@ export const useUserStore = defineStore('user', () => {
         isLoading,
         // 计算属性
         isLoggedIn,
+        isAdmin,
+        isTenant,
         // 方法
         init,
         login,
