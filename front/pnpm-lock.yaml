@@ -46,8 +46,8 @@ importers:
         specifier: ^1.17.0
         version: 1.17.0(vue@3.5.35(typescript@5.9.3))
       '@xyxandwxx/api-gateway':
-        specifier: workspace:*
-        version: link:../api-gateway
+        specifier: ^1.0.11
+        version: 1.0.11
       axios:
         specifier: ^1.16.1
         version: 1.17.0
@@ -1168,6 +1168,9 @@ packages:
     resolution: {integrity: sha512-bZpge9eSXwa4ToSiqJ7j6KRwhAsneMFoSz3LMWKQDkqimm3D/tbFlrklrs/IOqC8tEcYmXQZJ6N0UrjhBirVCg==}
     peerDependencies:
       vue: ^3.5.0
+
+  '@xyxandwxx/api-gateway@1.0.11':
+    resolution: {integrity: sha512-uATNfKbvXSZe1tz8ewba/QP2ZIZAmMTomZ9kEbaLqWs4Jdzz8VkocUehuIKdqC0ZLsOKu0cHt8qPHmQyEHDgqg==, tarball: https://npm.cnb.cool/brain-cook/agent-chat/-/packages/@xyxandwxx/api-gateway/-/@xyxandwxx/api-gateway-1.0.11.tgz}
 
   '@xyxandwxx/autofac@0.0.2':
     resolution: {integrity: sha512-WmAiHJQb6UUWRWPrrunqDB2iULMCrpJJb/VoYz2Kun+jaGzqiSO1LTdWdx7TDSByH0m2EpPXhhDlBmCefRxRjg==}
@@ -3089,6 +3092,13 @@ snapshots:
   '@vueuse/shared@14.3.0(vue@3.5.35(typescript@5.9.3))':
     dependencies:
       vue: 3.5.35(typescript@5.9.3)
+
+  '@xyxandwxx/api-gateway@1.0.11':
+    dependencies:
+      axios: 1.17.0
+    transitivePeerDependencies:
+      - debug
+      - supports-color
 
   '@xyxandwxx/autofac@0.0.2':
     dependencies:
