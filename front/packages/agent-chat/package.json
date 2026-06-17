@@ -1,6 +1,6 @@
 {
   "name": "@xyxandwxx/agent-chat",
-  "version": "1.0.19",
+  "version": "1.0.20",
   "description": "Agent Chat UI 组件库",
   "type": "module",
   "main": "dist/index.js",
