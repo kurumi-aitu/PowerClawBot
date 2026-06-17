@@ -14,68 +14,6 @@ const router = useRouter();
 const chatStore = useChatStore();
 const userStore = useUserStore();
 
-// Token 存储键
-const TOKEN_KEY = 'power_claw_token';
-
-// 创建 axios 实例
-const apiInstance = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || `${window.location.origin}/api`,
-  timeout: 30000,
-  headers: {
-    'Content-Type': 'application/json'
-  }
-});
-
-// 请求拦截器：自动添加 token
-apiInstance.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
-
-// 响应拦截器：统一错误处理
-apiInstance.interceptors.response.use(
-  (response) => {
-    // 对于 blob 响应，返回完整的 response 对象
-    if (response.config.responseType === 'blob') {
-      return response;
-    }
-    return response.data;
-  },
-  (error) => {
-    // 统一错误处理
-    const message = error.response?.data?.error || error.message || '请求失败';
-    console.error('API Error:', message);
-    return Promise.reject(error);
-  }
-);
-
-// 初始化 agent-chat 配置（只调用一次）
-const isDev = import.meta.env.DEV;
-initAgentChatConfig({
-  api: {
-    instance: apiInstance
-  },
-  websocket: {
-    host: import.meta.env.VITE_WS_HOST || window.location.hostname,
-    port: isDev
-      ? parseInt(import.meta.env.VITE_WS_PORT || '3000')
-      : parseInt(window.location.port || '3000'),
-    path: import.meta.env.VITE_WS_PATH || '/ws'
-  },
-  tokenStorage: {
-    token: '',
-    tokenKey: TOKEN_KEY
-  }
-});
-
 // 注册 token 异常回调
 // WebSocket 认证失败或 HTTP 401/403 时触发
 userStore.setOnTokenExpiredCallback((code, message) => {
