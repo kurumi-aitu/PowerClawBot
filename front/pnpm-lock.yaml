@@ -171,9 +171,6 @@ importers:
       '@xyxandwxx/agent-chat':
         specifier: workspace:*
         version: link:../agent-chat
-      '@xyxandwxx/api-gateway':
-        specifier: workspace:*
-        version: link:../api-gateway
       element-plus:
         specifier: ^2.10.3
         version: 2.14.1(vue@3.5.35(typescript@5.9.3))

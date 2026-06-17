@@ -720,8 +720,19 @@ defineExpose({
 }
 
 .sml-final-body {
+  padding: 12px 16px;
+  background-color: var(--ml-card-hover);
+  border: 1px solid var(--ml-border);
+  border-radius: 10px;
+}
+
+.sml-final-time {
+  display: block;
+  font-size: 10px;
+  color: var(--ml-text-time);
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  margin-top: 6px;
   padding-left: 2px;
-  padding-bottom: 8px;
 }
 
 .sml-final-text {
@@ -762,19 +773,12 @@ defineExpose({
   padding: 0;
 }
 
-.sml-final-time {
-  display: block;
-  font-size: 10px;
-  color: var(--ml-text-time);
-  font-family: 'SF Mono', 'Fira Code', monospace;
-  margin-top: 6px;
-  padding-left: 2px;
-}
-
 /* 错误消息 */
 .sml-error-body {
-  padding-left: 2px;
-  padding-bottom: 8px;
+  padding: 12px 16px;
+  background-color: var(--ml-error-bg);
+  border: 1px solid var(--ml-error-border);
+  border-radius: 10px;
 }
 
 .sml-error-inline {

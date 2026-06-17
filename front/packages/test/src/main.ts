@@ -14,7 +14,6 @@ import router from './router.js';
 initAgentChatConfig({
   tokenStorage: {
     token: '',
-    tokenKey: 'power_claw_token'
   },
   api: {
     baseUrl: import.meta.env.VITE_API_BASE_URL || '/api'
