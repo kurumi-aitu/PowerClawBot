@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { setToken, clearToken } from '@xyxandwxx/agent-chat'
+import { TOKEN_KEY_DEFAULT } from './define'
 
 // 登录请求类型
 export interface LoginRequest {
@@ -109,7 +110,7 @@ const api = axios.create({
 
 // 请求拦截器：自动附加 token
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('power_claw_access_token')
+  const token = localStorage.getItem(TOKEN_KEY_DEFAULT)
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -134,7 +135,7 @@ export async function login(data: LoginRequest): Promise<LoginResponse> {
   const res: ApiResponse<LoginResponse> = await api.post('/coding-agent/auth/login', data)
   if (res.success && res.data) {
     // 保存 token 到 localStorage
-    localStorage.setItem('power_claw_token', res.data.accessToken)
+    localStorage.setItem(TOKEN_KEY_DEFAULT, res.data.accessToken)
     // 同步 token 到 agent-chat 配置
     setToken(res.data.accessToken)
     return res.data
@@ -146,7 +147,7 @@ export async function login(data: LoginRequest): Promise<LoginResponse> {
  * 用户登出
  */
 export function logout(): void {
-  localStorage.removeItem('power_claw_token')
+  localStorage.removeItem(TOKEN_KEY_DEFAULT)
   // 清除 agent-chat 配置中的 token
   clearToken()
 }
@@ -371,7 +372,7 @@ export function initWorkspaceSSE(
   onDone: (event: InitStepEvent) => void,
   onError: (error: string) => void
 ): AbortController {
-  const token = localStorage.getItem('power_claw_access_token') || ''
+  const token = localStorage.getItem(TOKEN_KEY_DEFAULT) || ''
   const controller = new AbortController()
 
   const url = `${api.defaults.baseURL}/coding-agent/workspace/init-sse`

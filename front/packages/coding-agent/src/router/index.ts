@@ -1,4 +1,13 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useUserStore } from '@xyxandwxx/agent-chat'
+
+/** 标识初始化是否完成 */
+let isAppInitialized = false
+
+/** 设置初始化状态（供 main.ts 调用） */
+export const setAppInitialized = (value: boolean) => {
+  isAppInitialized = value
+}
 
 const router = createRouter({
   history: createWebHistory(),
@@ -44,11 +53,19 @@ const router = createRouter({
 })
 
 // 导航守卫：未登录重定向到 /login
-// 使用 localStorage 检查登录状态，与 App.vue 保持一致
 router.beforeEach((to, _from, next) => {
-  const isLoggedIn = !!localStorage.getItem('power_claw_access_token')
-  if (to.meta.requiresAuth && !isLoggedIn) {
+  // 初始化完成前，允许所有路由通过
+  if (!isAppInitialized) {
+    next()
+    return
+  }
+
+  const userStore = useUserStore()
+
+  if (to.meta.requiresAuth && !userStore.isLoggedIn) {
     next('/login')
+  } else if (to.name === 'Login' && userStore.isLoggedIn) {
+    next('/')
   } else {
     next()
   }

@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { useChatStore } from '@xyxandwxx/agent-chat'
 import { initSession, getWorkspaceInitStatus } from '../api/codingAgent'
 import { ElMessage } from 'element-plus'
+import { TOKEN_KEY_DEFAULT } from '@/api/define'
 
 /**
  * 工作空间 store
@@ -37,7 +38,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
    * @param newSessionId 会话 ID
    */
   const initWorkspace = async (newSessionId: string) => {
-    const token = localStorage.getItem('power_claw_access_token')
+    const token = localStorage.getItem(TOKEN_KEY_DEFAULT)
     if (!token) {
       console.error('[Workspace] 未找到认证 token')
       initError.value = '未找到认证 token'

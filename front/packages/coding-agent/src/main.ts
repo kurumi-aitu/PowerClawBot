@@ -2,24 +2,17 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import 'element-plus/dist/index.css'
-import { initAgentChatConfig } from '@xyxandwxx/agent-chat'
+import { initAgentChatConfig, useUserStore } from '@xyxandwxx/agent-chat'
 import { setNotifyHandler } from '@xyxandwxx/api-gateway'
 import { useWorkspaceStore } from './stores/workspace'
-import router from './router'
+import router, { setAppInitialized } from './router'
 import App from './App.vue'
 import './style.css'
 
 // 从 URL 参数中读取 token 并持久化到 localStorage
 // web-ui 跳转过来时会携带 ?token=xxx
-const TOKEN_KEY = 'power_claw_token'
 const urlParams = new URLSearchParams(window.location.search)
 const tokenFromUrl = urlParams.get('token')
-if (tokenFromUrl) {
-  localStorage.setItem(TOKEN_KEY, tokenFromUrl)
-  // 清除 URL 中的 token 参数，避免敏感信息残留在地址栏
-  const cleanUrl = window.location.pathname + window.location.hash
-  window.history.replaceState(null, '', cleanUrl)
-}
 
 // 设置通知处理器（将 Element Plus 的消息提示注入 api-gateway）
 setNotifyHandler({
@@ -34,11 +27,9 @@ setNotifyHandler({
 // 生产环境：同域访问
 const prodHost = window.location.hostname
 const prodPort = 3000
-// const protocol = window.location.protocol
 initAgentChatConfig({
   tokenStorage: {
-    token: localStorage.getItem(TOKEN_KEY) || '',
-    tokenKey: TOKEN_KEY
+    token: tokenFromUrl || ''
   },
   api: {
     baseUrl: `http://${prodHost}:${prodPort}/api`
@@ -59,6 +50,11 @@ const pinia = createPinia()
 app.use(pinia)
 app.use(ElementPlus)
 app.use(router)
+
+// 初始化登录状态（从 localStorage 恢复 token 和用户信息）
+const userStore = useUserStore()
+userStore.init()
+setAppInitialized(true)
 
 // 注册会话变更回调（需要在 pinia 挂载后执行）
 const workspaceStore = useWorkspaceStore()

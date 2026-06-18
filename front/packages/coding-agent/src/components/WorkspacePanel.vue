@@ -16,6 +16,7 @@ import { useWorkspaceStore } from '../stores/workspace'
 import HistoryDrawer from './HistoryDrawer.vue'
 import SaveSnapshotModal from './SaveSnapshotModal.vue'
 import TemplateSelector from './TemplateSelector.vue'
+import { TOKEN_KEY_DEFAULT } from '@/api/define.ts'
 
 defineProps<{
   isSidebarOpen: boolean
@@ -146,7 +147,7 @@ const isReady = computed(() =>
 
 // 未绑定智能体时显示提示
 watch(hasAgent, (bound) => {
-  if (!bound && !!localStorage.getItem('power_claw_access_token')) {
+  if (!bound && !!localStorage.getItem(TOKEN_KEY_DEFAULT)) {
     ElMessage.error('当前用户未绑定智能体，请联系管理员配置')
   }
 }, { immediate: true })
