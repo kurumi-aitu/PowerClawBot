@@ -186,7 +186,10 @@ export function initAgentChatConfig(config: Partial<AgentChatConfig>): AxiosInst
     }
   };
 
-  setToken(globalConfig.tokenStorage.token);
+  // 仅在 token 非空时写入 localStorage，避免覆盖已有的登录 token
+  if (globalConfig.tokenStorage.token && globalConfig.tokenStorage.token !== '') {
+    setToken(globalConfig.tokenStorage.token);
+  }
 
   // 如果传入了已有的 axios 实例，直接使用；否则创建新实例
   let instance: AxiosInstance;
