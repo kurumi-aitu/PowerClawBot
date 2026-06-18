@@ -101,6 +101,15 @@ export function setToken(token: string): void {
 }
 
 /**
+ * 获取当前 Token
+ * @returns 当前 Token（如果存在）
+ */
+export function getToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY_DEFAULT);
+}
+
+
+/**
  * 清除当前 Token
  * 登出时调用
  */

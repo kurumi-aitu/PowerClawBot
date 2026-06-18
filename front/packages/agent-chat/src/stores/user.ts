@@ -2,7 +2,9 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { usersApi } from '@xyxandwxx/api-gateway/api';
 import type { User, LoginRequest, TenantLoginRequest } from '@xyxandwxx/api-gateway';
-import { setToken as setConfigToken, clearToken as clearConfigToken, registerTokenExpiredHandler, TOKEN_KEY_DEFAULT } from '../config.js';
+import { setToken as setConfigToken, clearToken as clearConfigToken, registerTokenExpiredHandler, 
+    getToken as getConfigToken
+ } from '../config.js';
 import type { AuthErrorCode } from './chat.js';
 
 /** 用户信息的 localStorage key */
@@ -27,21 +29,10 @@ export const useUserStore = defineStore('user', () => {
 
     // ==================== 内部变量 ====================
 
-    /** token 的 localStorage key，可通过 setTokenStorageKey 修改 */
-    let tokenStorageKey = TOKEN_KEY_DEFAULT;
-
     /** token 异常回调（登录过期时通知宿主） */
     let onTokenExpiredCallback: TokenExpiredCallback | null = null;
 
     // ==================== 内部方法 ====================
-
-    /**
-     * 同步 token 到 config 模块
-     * 使 axios 拦截器立即生效
-     */
-    const syncToConfig = (t: string) => {
-        setConfigToken(t);
-    };
 
     /**
      * 保存用户信息到 localStorage
@@ -75,7 +66,6 @@ export const useUserStore = defineStore('user', () => {
     const clearAuth = () => {
         user.value = null;
         token.value = null;
-        localStorage.removeItem(tokenStorageKey);
         localStorage.removeItem(USER_INFO_KEY);
         clearConfigToken();
     };
@@ -116,10 +106,7 @@ export const useUserStore = defineStore('user', () => {
         });
 
         // 1. 确定 token 来源
-        let resolvedToken = params?.token || null;
-        if (!resolvedToken) {
-            resolvedToken = localStorage.getItem(tokenStorageKey);
-        }
+        let resolvedToken = params?.token || getConfigToken();
 
         if (!resolvedToken) {
             // 无 token，保持未登录
@@ -128,8 +115,7 @@ export const useUserStore = defineStore('user', () => {
 
         // 2. 有 token，设置到内存和 config
         token.value = resolvedToken;
-        syncToConfig(resolvedToken);
-        localStorage.setItem(tokenStorageKey, resolvedToken);
+        setConfigToken(resolvedToken);
 
         // 3. 从 localStorage 恢复用户信息
         const cachedUser = loadUserFromStorage();
@@ -151,8 +137,7 @@ export const useUserStore = defineStore('user', () => {
             if (response.success && response.data) {
                 user.value = response.data.user;
                 token.value = response.data.accessToken;
-                syncToConfig(response.data.accessToken);
-                localStorage.setItem(tokenStorageKey, response.data.accessToken);
+                setConfigToken(response.data.accessToken);
                 // 保存用户信息到 localStorage
                 saveUserToStorage(response.data.user);
                 return response.data;
@@ -199,25 +184,6 @@ export const useUserStore = defineStore('user', () => {
         }
     };
 
-    /**
-     * 设置 token 的 localStorage key
-     * 需要在 init() 之前调用
-     * @param key localStorage key
-     */
-    const setTokenStorageKey = (key: string) => {
-        tokenStorageKey = key;
-    };
-
-    /**
-     * 手动设置 token（供宿主在运行时更新 token）
-     * @param newToken 新的 token
-     */
-    const setToken = (newToken: string) => {
-        token.value = newToken;
-        syncToConfig(newToken);
-        localStorage.setItem(tokenStorageKey, newToken);
-    };
-
     return {
         // 状态
         user,
@@ -232,8 +198,6 @@ export const useUserStore = defineStore('user', () => {
         login,
         tenantLogin,
         logout,
-        setToken,
-        setTokenStorageKey,
         setOnTokenExpiredCallback,
         /** 内部方法：触发 token 异常（供 chatStore 调用） */
         triggerTokenExpired,
