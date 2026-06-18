@@ -94,7 +94,10 @@ export function registerTokenExpiredHandler(callback: () => void): void {
  * @param token 访问令牌
  */
 export function setToken(token: string): void {
-  globalConfig.tokenStorage.token = token;
+  if(token !== globalConfig.tokenStorage.token) {
+    globalConfig.tokenStorage.token = token;
+  }
+  localStorage.setItem(TOKEN_KEY_DEFAULT, token);
 }
 
 /**
@@ -103,6 +106,7 @@ export function setToken(token: string): void {
  */
 export function clearToken(): void {
   globalConfig.tokenStorage.token = '';
+  localStorage.removeItem(TOKEN_KEY_DEFAULT);
 }
 
 /**
@@ -171,10 +175,7 @@ export function initAgentChatConfig(config: Partial<AgentChatConfig>): AxiosInst
     }
   };
 
-  // 初始化 Token 存储
-  if (globalConfig.tokenStorage.token) {
-    setToken(globalConfig.tokenStorage.token);
-  }
+  setToken(globalConfig.tokenStorage.token);
 
   // 如果传入了已有的 axios 实例，直接使用；否则创建新实例
   let instance: AxiosInstance;
