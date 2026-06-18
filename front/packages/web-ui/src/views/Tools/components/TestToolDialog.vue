@@ -21,12 +21,11 @@
             <span class="panel-title">参数 Schema</span>
           </div>
           <div class="panel-content">
-            <el-input
+            <JsonEditor
               v-model="schemaDisplay"
-              type="textarea"
               :rows="15"
-              readonly
-              class="schema-textarea"
+              :readonly="true"
+              placeholder="参数 Schema 将在此显示"
             />
           </div>
         </div>
@@ -37,12 +36,10 @@
             <span class="panel-title">参数输入 (JSON)</span>
           </div>
           <div class="panel-content">
-            <el-input
+            <JsonEditor
               v-model="paramInput"
-              type="textarea"
               :rows="15"
               placeholder='输入 JSON 参数，例如: {"param1": "value1"}'
-              class="input-textarea"
             />
           </div>
         </div>
@@ -70,12 +67,11 @@
           </el-tag>
         </div>
         <div class="panel-content">
-          <el-input
+          <JsonEditor
             v-model="resultDisplay"
-            type="textarea"
             :rows="10"
-            readonly
-            class="result-textarea"
+            :readonly="true"
+            placeholder="执行结果将在此显示"
           />
         </div>
       </div>
@@ -89,6 +85,7 @@ import { ElMessage } from 'element-plus';
 import { VideoPlay } from '@element-plus/icons-vue';
 import { toolsApi } from '../../../api/index.js';
 import type { ITools } from '@xyxandwxx/agent-chat';
+import JsonEditor from '@/components/JsonEditor.vue';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -249,19 +246,6 @@ const handleClose = () => {
   padding: 12px;
 }
 
-.schema-textarea :deep(.el-textarea__inner),
-.input-textarea :deep(.el-textarea__inner),
-.result-textarea :deep(.el-textarea__inner) {
-  font-family: 'Courier New', Consolas, monospace;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.schema-textarea :deep(.el-textarea__inner) {
-  background-color: var(--el-fill-color-lighter);
-  color: var(--el-text-color-regular);
-}
-
 .action-area {
   display: flex;
   justify-content: center;
@@ -274,9 +258,5 @@ const handleClose = () => {
   border: 1px solid var(--el-border-color);
   border-radius: 8px;
   overflow: hidden;
-}
-
-.result-textarea :deep(.el-textarea__inner) {
-  background-color: var(--el-fill-color-lighter);
 }
 </style>
