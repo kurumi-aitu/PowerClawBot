@@ -8,6 +8,7 @@ import { useChatStore, useUserStore } from '@xyxandwxx/agent-chat';
 import { initAgentChatConfig } from '@xyxandwxx/agent-chat';
 import { configApi } from './api/index.js';
 import { ElMessage } from 'element-plus';
+import { setAppInitialized } from './router/index.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -39,10 +40,13 @@ const loadChatSettings = async () => {
   }
 };
 
-// 初始化登录状态（从 localStorage 恢复 token 并调 /me 验证）
-// 登录成功后加载聊天设置
+// 同步初始化登录状态（从 localStorage 恢复 token 和用户信息）
 userStore.init();
 
+// 标记初始化完成，通知路由守卫可以执行
+setAppInitialized(true);
+
+// 已登录时异步加载聊天设置（不阻塞初始化）
 if (userStore.isLoggedIn) {
   loadChatSettings();
 }

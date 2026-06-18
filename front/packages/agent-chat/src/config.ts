@@ -114,6 +114,8 @@ export function getToken(): string | null {
  * 登出时调用
  */
 export function clearToken(): void {
+  console.log('[Config] 清除 Token');
+  console.trace();
   globalConfig.tokenStorage.token = '';
   localStorage.removeItem(TOKEN_KEY_DEFAULT);
 }
