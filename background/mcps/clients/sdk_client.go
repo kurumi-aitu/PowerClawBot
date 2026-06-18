@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"power-claw-bot/common/interfaces"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -38,13 +39,21 @@ func (c *sdkMCPClient) Connect() error {
 		return nil
 	}
 
-	c.ctx, c.cancel = context.WithCancel(context.Background())
+	// 设置连接超时，避免无响应时无限等待
+	timeout := time.Duration(c.config.Timeout) * time.Second
+	if timeout <= 0 {
+		timeout = defaultHTTPTimeout
+	}
+	connectCtx, connectCancel := context.WithTimeout(context.Background(), timeout)
 
-	session, err := c.client.Connect(c.ctx, c.transport, nil)
+	session, err := c.client.Connect(connectCtx, c.transport, nil)
 	if err != nil {
-		c.cancel()
+		connectCancel()
 		return fmt.Errorf("connect failed: %w", err)
 	}
+	// 连接成功后，切换为仅取消的 context 用于会话生命周期管理
+	connectCancel()
+	c.ctx, c.cancel = context.WithCancel(context.Background())
 	c.session = session
 	c.setConnected(true)
 	c.emit("connect")

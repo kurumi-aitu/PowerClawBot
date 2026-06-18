@@ -20,7 +20,7 @@ func NewHTTPMCPClient(config interfaces.MCPClientConfig) (*HTTPMCPClient, error)
 		return nil, fmt.Errorf("URL is required for HTTP transport")
 	}
 
-	httpClient := buildHTTPClient(config.Env)
+	httpClient := buildHTTPClient(config.Env, config.Timeout)
 	transport := &mcp.StreamableClientTransport{
 		Endpoint:   config.Url,
 		HTTPClient: httpClient,

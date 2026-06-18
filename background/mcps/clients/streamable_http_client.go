@@ -20,10 +20,11 @@ func NewStreamableHTTPMCPClient(config interfaces.MCPClientConfig) (*StreamableH
 		return nil, fmt.Errorf("URL is required for streamable HTTP transport")
 	}
 
-	httpClient := buildHTTPClient(config.Env)
+	httpClient := buildHTTPClient(config.Env, config.Timeout)
 	transport := &mcp.StreamableClientTransport{
-		Endpoint:   config.Url,
-		HTTPClient: httpClient,
+		Endpoint:             config.Url,
+		HTTPClient:           httpClient,
+		DisableStandaloneSSE: true, // 禁用 standalone SSE 流，避免不支持 GET 的服务端导致连接超时
 	}
 
 	return &StreamableHTTPMCPClient{

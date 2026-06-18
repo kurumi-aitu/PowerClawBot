@@ -173,7 +173,11 @@
       "Bash(GONOSUMCHECK=* GONOSUMDB=* GOPROXY=https://goproxy.cn,direct go mod tidy)",
       "Bash(go test *)",
       "Bash(cp \"f:/workspace/nodejs/power-claw-bot/background/gateway/repositories/\"*.go \"f:/workspace/nodejs/power-claw-bot/background/repositories/\")",
-      "Bash(git *)"
+      "Bash(git *)",
+      "Bash(find ~/.cache/go-mod -name \"*.go\" -path \"*modelcontextprotocol*\" | head -5)",
+      "Read(//c/Users/Administrator/.cache/**)",
+      "Bash(ls \"C:\\\\Users\\\\Administrator\\\\go\\\\pkg\\\\mod\\\\github.com\\\\modelcontextprotocol\")",
+      "Read(//c/Users/Administrator/go/pkg/mod/github.com/modelcontextprotocol/**)"
     ],
     "additionalDirectories": [
       "f:\\workspace\\nodejs\\power-claw-bot\\background\\gateway\\repositories"

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"power-claw-bot/common/interfaces"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -19,7 +20,7 @@ func NewSSEMCPClient(config interfaces.MCPClientConfig) (*SSEMCPClient, error) {
 		return nil, fmt.Errorf("URL is required for SSE transport")
 	}
 
-	httpClient := buildHTTPClient(config.Env)
+	httpClient := buildHTTPClient(config.Env, config.Timeout)
 	transport := &mcp.SSEClientTransport{
 		Endpoint:   config.Url,
 		HTTPClient: httpClient,
@@ -52,19 +53,40 @@ func (c *SSEMCPClient) Disconnect() {
 	c.sdkMCPClient.Disconnect()
 }
 
-// buildHTTPClient 创建带自定义请求头的 HTTP 客户端
+// defaultHTTPTimeout 默认 HTTP 超时时间（10 秒）
+const defaultHTTPTimeout = 10 * time.Second
+
+// buildHTTPClient 创建带自定义请求头和超时的 HTTP 客户端
 // env 中所有键值对同时作为 HTTP 请求头注入
-func buildHTTPClient(env map[string]string) *http.Client {
-	if len(env) == 0 {
-		return &http.Client{}
+// timeout 为超时秒数，小于等于 0 时使用默认值 10 秒
+//
+// 注意：不设置 http.Client.Timeout，因为该超时覆盖整个请求生命周期（包括读取响应体），
+// 对 SSE 长连接不友好。改为在 Transport 层设置 ResponseHeaderTimeout（仅等待响应头超时）。
+func buildHTTPClient(env map[string]string, timeout int) *http.Client {
+	duration := defaultHTTPTimeout
+	if timeout > 0 {
+		duration = time.Duration(timeout) * time.Second
 	}
 
-	return &http.Client{
-		Transport: &headerTransport{
-			base:    http.DefaultTransport,
-			headers: env,
-		},
+	// 创建独立的 Transport，避免修改全局 http.DefaultTransport
+	baseTransport := &http.Transport{
+		DialContext:           http.DefaultTransport.(*http.Transport).DialContext,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          100,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:  10 * time.Second,
+		ResponseHeaderTimeout: duration, // 仅等待响应头超时，不限制响应体读取
 	}
+
+	var roundTripper http.RoundTripper = baseTransport
+	if len(env) > 0 {
+		roundTripper = &headerTransport{
+			base:    baseTransport,
+			headers: env,
+		}
+	}
+
+	return &http.Client{Transport: roundTripper}
 }
 
 // headerTransport 在每次 HTTP 请求中自动添加固定请求头
