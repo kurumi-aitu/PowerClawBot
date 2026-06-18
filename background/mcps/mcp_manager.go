@@ -281,6 +281,67 @@ func (m *McpManager) ReloadServices() error {
 	return m.LoadServices()
 }
 
+// ReloadService 重新加载指定服务（断开后重新连接）
+func (m *McpManager) ReloadService(name string) error {
+	m.mu.Lock()
+
+	// 断开旧连接
+	if oldClient, ok := m.clients[name]; ok {
+		oldClient.Disconnect()
+		delete(m.clients, name)
+	}
+	delete(m.clientStatus, name)
+	m.mu.Unlock()
+
+	// 从数据库读取配置
+	ctx := context.Background()
+	b := database.NewBuilder(m.db.GetDialect())
+	query, args, err := b.Select("*").From("mcp_services").Where(sq.Eq{"name": name}).ToSql()
+	if err != nil {
+		m.mu.Lock()
+		m.clientStatus[name] = interfaces.McpClientStatus{Connected: false, Error: "读取配置失败: " + err.Error()}
+		m.mu.Unlock()
+		return err
+	}
+	var rows []*mcpServiceRow
+	if err := m.db.SelectContext(ctx, &rows, query, args...); err != nil {
+		m.mu.Lock()
+		m.clientStatus[name] = interfaces.McpClientStatus{Connected: false, Error: "读取配置失败: " + err.Error()}
+		m.mu.Unlock()
+		return err
+	}
+	if len(rows) == 0 {
+		return fmt.Errorf("服务 %s 不存在", name)
+	}
+
+	// 创建新客户端并连接
+	config := rowToMCPClientConfig(rows[0])
+	client, err := (&clients.MCPClientFactory{}).CreateClient(config, m.envManager)
+	if err != nil {
+		m.mu.Lock()
+		m.clientStatus[name] = interfaces.McpClientStatus{Connected: false, Error: err.Error()}
+		m.mu.Unlock()
+		return err
+	}
+
+	if err := client.Connect(); err != nil {
+		m.mu.Lock()
+		m.clientStatus[name] = interfaces.McpClientStatus{Connected: false, Error: err.Error()}
+		m.mu.Unlock()
+		return err
+	}
+
+	m.mu.Lock()
+	m.clients[name] = client
+	m.clientStatus[name] = interfaces.McpClientStatus{Connected: true}
+	m.mu.Unlock()
+
+	if m.logger != nil {
+		m.logger.Info(fmt.Sprintf("[McpManager] MCP 服务已重载: %s", name))
+	}
+	return nil
+}
+
 // GetServiceStatus 获取服务连接状态
 func (m *McpManager) GetServiceStatus(name string) interfaces.McpClientStatus {
 	m.mu.RLock()

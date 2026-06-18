@@ -156,6 +156,9 @@ type IToolsManager interface {
 	// RemoveMcpClient 删除 MCP 服务
 	RemoveMcpClient(name string) (*IMcpToolsLibrary, error)
 
+	// ReloadMcpClient 重新加载指定 MCP 服务（断开后重新连接）
+	ReloadMcpClient(name string) error
+
 	// GetMcpClientStatus 获取 MCP 服务状态
 	GetMcpClientStatus(name string) (bool, error)
 

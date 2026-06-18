@@ -178,5 +178,23 @@ func RegisterMcpRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				},
 			})
 		})
+
+		// 重新加载指定 MCP 服务（断开后重新连接）
+		mcpRouter.POST("/:name/reload", middleware.AuthenticateToken(), func(c *gin.Context) {
+			name := c.Param("name")
+			toolManager := serverids.GetToolsManager()
+			if err := toolManager.ReloadMcpClient(name); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "重新加载 MCP 服务失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"message": "MCP 服务重新加载成功",
+			})
+		})
 	}
 }

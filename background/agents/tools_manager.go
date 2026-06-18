@@ -283,6 +283,32 @@ func (tm *ToolsManager) GetMcpClientStatus(name string) (bool, error) {
 	return status.Connected, nil
 }
 
+// ReloadMcpClient 重新加载指定 MCP 服务
+func (tm *ToolsManager) ReloadMcpClient(name string) error {
+	if tm.mcpManager == nil {
+		return fmt.Errorf("MCP 管理器未初始化")
+	}
+
+	// 先从工具库中移除旧的
+	oldClient := tm.mcpManager.GetClient(name)
+	if oldClient != nil {
+		tm.removeToolLibrary(oldClient)
+	}
+
+	// 重载服务
+	if err := tm.mcpManager.ReloadService(name); err != nil {
+		return err
+	}
+
+	// 重载成功后，将新的工具库添加到工具列表
+	newClient := tm.mcpManager.GetClient(name)
+	if newClient != nil {
+		tm.addToolLibrary(newClient)
+	}
+
+	return nil
+}
+
 // GetAllMcpClientStatus 获取所有 MCP 服务状态
 func (tm *ToolsManager) GetAllMcpClientStatus() map[string]interfaces.McpClientStatus {
 	if tm.mcpManager == nil {

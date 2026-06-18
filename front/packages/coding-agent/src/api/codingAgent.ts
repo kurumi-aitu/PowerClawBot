@@ -1,6 +1,4 @@
-import axios from 'axios'
-import { setToken, clearToken } from '@xyxandwxx/agent-chat'
-import { TOKEN_KEY_DEFAULT } from './define'
+import { setToken, clearToken, getApiInstance } from '@xyxandwxx/agent-chat'
 
 // 登录请求类型
 export interface LoginRequest {
@@ -98,34 +96,8 @@ interface ApiResponse<T = unknown> {
   error?: string
 }
 
-// 获取 axios 实例（与 agent-chat 共享 token 拦截器）
-const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL
-    || (import.meta.env.DEV
-      ? `http://${window.location.hostname}:3001/api`
-      : `${window.location.origin}/api`),
-  timeout: 30000,
-  headers: { 'Content-Type': 'application/json' }
-})
-
-// 请求拦截器：自动附加 token
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem(TOKEN_KEY_DEFAULT)
-  if (token && config.headers) {
-    config.headers.Authorization = `Bearer ${token}`
-  }
-  return config
-})
-
-// 响应拦截器
-api.interceptors.response.use(
-  (response) => response.data,
-  (error) => {
-    const message = error.response?.data?.error || error.message || '请求失败'
-    console.error('[CodingAgent API]', message)
-    return Promise.reject(new Error(message))
-  }
-)
+// 获取 agent-chat 的 axios 实例（已配置 token 拦截器和错误处理）
+const api = getApiInstance()
 
 /**
  * 用户登录（转发到 gateway）
@@ -134,9 +106,7 @@ api.interceptors.response.use(
 export async function login(data: LoginRequest): Promise<LoginResponse> {
   const res: ApiResponse<LoginResponse> = await api.post('/coding-agent/auth/login', data)
   if (res.success && res.data) {
-    // 保存 token 到 localStorage
-    localStorage.setItem(TOKEN_KEY_DEFAULT, res.data.accessToken)
-    // 同步 token 到 agent-chat 配置
+    // 统一使用 agent-chat 的 setToken 管理 token
     setToken(res.data.accessToken)
     return res.data
   }
@@ -147,8 +117,7 @@ export async function login(data: LoginRequest): Promise<LoginResponse> {
  * 用户登出
  */
 export function logout(): void {
-  localStorage.removeItem(TOKEN_KEY_DEFAULT)
-  // 清除 agent-chat 配置中的 token
+  // 统一使用 agent-chat 的 clearToken 清除 token
   clearToken()
 }
 
