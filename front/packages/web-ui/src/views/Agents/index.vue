@@ -7,6 +7,10 @@
         {{ t('agents.title') }}
       </h2>
       <div class="header-actions">
+        <el-button @click="handleImportClick">
+          <el-icon><Upload /></el-icon>
+          {{ t('common.import') }}
+        </el-button>
         <el-button type="primary" @click="createNewAgent">
           <el-icon><Plus /></el-icon>
           {{ t('agents.create') }}
@@ -614,6 +618,138 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- 导入对话框 -->
+    <el-dialog
+      v-model="importDialogVisible"
+      :title="t('agents.import_title')"
+      width="600px"
+      :close-on-click-modal="false"
+      @close="closeImportDialog"
+    >
+      <div class="import-content">
+        <!-- 文件上传 -->
+        <el-upload
+          class="upload-area"
+          drag
+          :auto-upload="false"
+          :show-file-list="false"
+          :on-change="handleFileChange"
+          accept=".zip"
+        >
+          <div class="upload-content">
+            <el-icon class="upload-icon"><Upload /></el-icon>
+            <div class="upload-text">
+              <p v-if="!importFile" class="upload-hint">{{ t('agentGroups.select_zip_file') }}</p>
+              <p v-else class="file-name">{{ importFile.name }}</p>
+            </div>
+          </div>
+        </el-upload>
+
+        <!-- 冲突信息 -->
+        <div v-if="conflicts && importFile" class="conflicts-info">
+          <!-- 冲突详情 -->
+          <div v-if="conflicts.hasConflict" class="conflict-details">
+            <el-alert :title="t('agentGroups.import_conflicts')" type="warning" :closable="false" show-icon>
+              <div class="conflict-list">
+                <!-- 智能体冲突 -->
+                <div v-if="conflicts.agentConflicts && conflicts.agentConflicts.length > 0" class="conflict-item">
+                  <p class="conflict-label">{{ t('agentGroups.conflicting_agents') }}:</p>
+                  <div class="tags">
+                    <el-tag
+                      v-for="item in conflicts.agentConflicts"
+                      :key="item.name"
+                      size="small"
+                      :type="item.exists ? 'warning' : 'info'"
+                    >
+                      {{ item.name }}
+                    </el-tag>
+                  </div>
+                </div>
+
+                <!-- 技能冲突 -->
+                <div v-if="conflicts.skillConflicts && conflicts.skillConflicts.length > 0" class="conflict-item">
+                  <p class="conflict-label">{{ t('agentGroups.conflicting_skills') }}:</p>
+                  <div class="tags">
+                    <el-tag
+                      v-for="item in conflicts.skillConflicts"
+                      :key="item.name"
+                      size="small"
+                      :type="item.exists ? 'warning' : 'info'"
+                    >
+                      {{ item.name }}
+                    </el-tag>
+                  </div>
+                </div>
+
+                <!-- MCP 服务冲突 -->
+                <div v-if="conflicts.mcpConflicts && conflicts.mcpConflicts.length > 0" class="conflict-item">
+                  <p class="conflict-label">{{ t('agentGroups.conflicting_mcps') }}:</p>
+                  <div class="tags">
+                    <el-tag
+                      v-for="item in conflicts.mcpConflicts"
+                      :key="item.name"
+                      size="small"
+                      :type="item.exists ? 'warning' : 'info'"
+                    >
+                      {{ item.name }}
+                    </el-tag>
+                  </div>
+                </div>
+
+                <!-- 覆盖警告 -->
+                <el-alert
+                  class="overwrite-warning"
+                  :title="t('agentGroups.overwrite_warning')"
+                  type="warning"
+                  :closable="false"
+                />
+              </div>
+            </el-alert>
+          </div>
+
+          <!-- 无冲突 -->
+          <div v-else>
+            <el-alert :title="t('agentGroups.no_conflicts')" type="success" :closable="false" show-icon />
+          </div>
+        </div>
+
+        <!-- 导入进度 -->
+        <div v-if="importing && importProgress" class="import-progress">
+          <el-progress
+            :percentage="importProgress.percent"
+            :status="importProgress.step === 'error' ? 'exception' : importProgress.step === 'done' ? 'success' : undefined"
+            :stroke-width="20"
+            :text-inside="true"
+          />
+          <p class="progress-message">{{ importProgress.message }}</p>
+        </div>
+      </div>
+
+      <template #footer>
+        <el-button @click="closeImportDialog" :disabled="importing">
+          {{ t('common.cancel') }}
+        </el-button>
+        <el-button
+          v-if="conflicts && conflicts.hasConflict"
+          type="warning"
+          @click="confirmImport(true)"
+          :disabled="!importFile || importing"
+          :loading="importing"
+        >
+          {{ t('agentGroups.overwrite') }}
+        </el-button>
+        <el-button
+          v-else
+          type="primary"
+          @click="confirmImport(false)"
+          :disabled="!importFile || importing"
+          :loading="importing"
+        >
+          {{ t('common.confirm') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -622,13 +758,15 @@ import { ref, onMounted, computed, watch, reactive, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Search, Avatar, Download
+  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Search, Avatar, Download, Upload
 } from '@element-plus/icons-vue';
 import { agentsApi } from '../../api/index.js';
 import { skillsApi } from '../../api/index.js';
 import { toolsApi } from '../../api/index.js';
 import { configApi } from '../../api/index.js';
 import type { IAgent, ISkill, ITools, UseModelContext } from '@xyxandwxx/agent-chat';
+import type { ImportProgress, ConflictReport } from '../../api/index.js';
+import type { UploadFile } from 'element-plus';
 import MarkdownIt from 'markdown-it';
 import ConfigCard from '../../components/ConfigCard.vue';
 import MarkdownEditor from '../../components/MarkdownEditor.vue';
@@ -667,6 +805,13 @@ const createForm = ref({
   name: '',
   describe: ''
 });
+
+// ===== 导入状态 =====
+const importDialogVisible = ref(false);
+const importFile = ref<File | null>(null);
+const conflicts = ref<ConflictReport | null>(null);
+const importing = ref(false);
+const importProgress = ref<ImportProgress | null>(null);
 
 // ===== 编辑表单 =====
 const editForm = reactive({
@@ -1432,6 +1577,70 @@ const exportAgent = async (name: string) => {
     console.error('Failed to export agent:', error);
     ElMessage.error(t('common.error'));
   }
+};
+
+// ===== 导入智能体 =====
+const handleImportClick = () => {
+  importDialogVisible.value = true;
+};
+
+const handleFileChange = async (file: UploadFile) => {
+  if (!file.raw) return false;
+
+  if (!file.name.endsWith('.zip')) {
+    ElMessage.warning(t('agentGroups.select_zip_file'));
+    return false;
+  }
+
+  try {
+    importFile.value = file.raw;
+
+    // 检查冲突
+    const res = await agentsApi.checkImport(file.raw);
+    if (res.success && res.data) {
+      conflicts.value = res.data;
+    }
+  } catch (error) {
+    console.error('Failed to check import:', error);
+    ElMessage.error(t('common.error'));
+  }
+
+  return false; // 阻止自动上传
+};
+
+const confirmImport = async (overwrite: boolean) => {
+  if (!importFile.value) return;
+
+  importing.value = true;
+  importProgress.value = null;
+
+  try {
+    // 使用统一导入接口（支持 SSE 进度推送）
+    const res = await agentsApi.import(importFile.value, overwrite, (progress) => {
+      importProgress.value = progress;
+    });
+
+    if (res.success) {
+      ElMessage.success(t('agentGroups.import_success'));
+      importDialogVisible.value = false;
+      importFile.value = null;
+      conflicts.value = null;
+      importProgress.value = null;
+      await loadAgents();
+    }
+  } catch (error: any) {
+    console.error('Failed to import:', error);
+    ElMessage.error(error?.error || error?.message || t('common.error'));
+  } finally {
+    importing.value = false;
+  }
+};
+
+const closeImportDialog = () => {
+  importDialogVisible.value = false;
+  importFile.value = null;
+  conflicts.value = null;
+  importProgress.value = null;
 };
 
 // ===== 启用/禁用 =====
