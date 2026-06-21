@@ -36,7 +36,7 @@ func NewImportService(
 	}
 }
 
-// CheckConflicts 检查导入冲突
+// CheckConflicts 检查导入冲突（解压后检查）
 func (s *ImportService) CheckConflicts(zipPath string) (*interfaces.ConflictReport, error) {
 	// 解压到临时目录
 	tempDir := filepath.Join(s.config.GetRootDir(), ".tmp", "imports", fmt.Sprintf("check_%d", time.Now().UnixMilli()))
@@ -45,6 +45,11 @@ func (s *ImportService) CheckConflicts(zipPath string) (*interfaces.ConflictRepo
 	}
 	defer os.RemoveAll(tempDir)
 
+	return s.checkConflictsInDir(tempDir)
+}
+
+// checkConflictsInDir 在已解压的目录中检查冲突
+func (s *ImportService) checkConflictsInDir(tempDir string) (*interfaces.ConflictReport, error) {
 	// 读取 manifest.json
 	manifestPath := filepath.Join(tempDir, "manifest.json")
 	manifest, err := readManifest(manifestPath)
@@ -156,9 +161,9 @@ func (s *ImportService) Import(zipPath string, overwrite bool, callback interfac
 		return nil, fmt.Errorf("读取清单失败: %w", err)
 	}
 
-	// 如果不覆盖，检查冲突
+	// 如果不覆盖，在已解压的目录中检查冲突（避免重复解压）
 	if !overwrite {
-		report, err := s.CheckConflicts(zipPath)
+		report, err := s.checkConflictsInDir(tempDir)
 		if err != nil {
 			return nil, fmt.Errorf("检查冲突失败: %w", err)
 		}

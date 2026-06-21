@@ -283,7 +283,7 @@ export class SSEClient {
                     try {
                         const text = await response.text();
                         const match = text.match(/data:\s*(.*)/);
-                        if (match) errorMsg = match[1].trim();
+                        if (match) errorMsg = parseSSEData(match[1].trim());
                     } catch { /* 忽略 */ }
 
                     let error = new Error(errorMsg);
@@ -343,9 +343,10 @@ export class SSEClient {
                             }
 
                             if (interceptedData !== false) {
-                                const mockEvent = new MessageEvent(eventType, { data: interceptedData });
-                                handlers.onMessage?.(interceptedData, eventType, mockEvent);
-                                handlers.onEvent?.[eventType]?.(interceptedData, mockEvent);
+                                const parsedData = parseSSEData(interceptedData);
+                                const mockEvent = new MessageEvent(eventType, { data: parsedData });
+                                handlers.onMessage?.(parsedData, eventType, mockEvent);
+                                handlers.onEvent?.[eventType]?.(parsedData, mockEvent);
                             }
 
                             eventType = 'message'; // 重置
@@ -407,6 +408,21 @@ export class SSEClient {
         const path = url.replace(/^\/+/, '');
         return `${base}/${path}`;
     }
+}
+
+/**
+ * 尝试解析 SSE data 字段中的 JSON 值
+ * gin 的 SSEvent 会将字符串 JSON 编码（如 "错误" → "\"错误\""），
+ * 此函数将 JSON 字符串还原为普通字符串，其他类型原样返回。
+ */
+function parseSSEData(raw: string): string {
+    if (raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')) {
+        try {
+            const parsed = JSON.parse(raw);
+            if (typeof parsed === 'string') return parsed;
+        } catch { /* 非合法 JSON，原样返回 */ }
+    }
+    return raw;
 }
 
 /** 全局 SSE 客户端实例 */
