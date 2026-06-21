@@ -20,6 +20,7 @@ require (
 	power-claw-bot/execute v0.0.0
 	power-claw-bot/hookers v0.0.0
 	power-claw-bot/impls v0.0.0
+	power-claw-bot/import_and_export v0.0.0
 	power-claw-bot/jsonrpc_transport v0.0.0
 	power-claw-bot/logger v0.0.0
 	power-claw-bot/memory v0.0.0
@@ -82,6 +83,7 @@ replace (
 	power-claw-bot/execute => ../execute
 	power-claw-bot/hookers => ../hookers
 	power-claw-bot/impls => ../impls
+	power-claw-bot/import_and_export => ../import_and_export
 	power-claw-bot/jsonrpc_transport => ../jsonrpc_transport
 	power-claw-bot/logger => ../logger
 	power-claw-bot/mcps => ../mcps

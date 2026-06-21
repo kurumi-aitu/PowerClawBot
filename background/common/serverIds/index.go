@@ -198,3 +198,9 @@ func GetUserToolsLibraryManager() interfaces.IUserToolsLibraryManager {
 	v, _ := ore.Get[interfaces.IUserToolsLibraryManager](ctx)
 	return v
 }
+
+func GetImportAndExportService() interfaces.IImportAndExportService {
+	ctx := context.Background()
+	v, _ := ore.Get[interfaces.IImportAndExportService](ctx)
+	return v
+}

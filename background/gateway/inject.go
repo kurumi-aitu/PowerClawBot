@@ -15,6 +15,7 @@ import (
 	"power-claw-bot/env"
 	"power-claw-bot/execute"
 	"power-claw-bot/gateway/managers"
+	"power-claw-bot/import_and_export"
 	"power-claw-bot/repositories"
 	"power-claw-bot/hookers"
 	"power-claw-bot/impls"
@@ -69,6 +70,9 @@ func registerServices() {
 
 	// 注册钩子管理器（IHookManager）
 	hookers.Register()
+
+	// 注册导入导出服务（IImportAndExportService）
+	import_and_export.Register()
 
 	// 注册用户管理器
 	ore.RegisterFunc[interfaces.IUserManager](ore.Singleton, func(ctx context.Context) (interfaces.IUserManager, context.Context) {

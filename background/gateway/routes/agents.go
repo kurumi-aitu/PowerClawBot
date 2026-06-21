@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -9,7 +10,6 @@ import (
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/gateway/middleware"
-	"power-claw-bot/gateway/services"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -255,6 +255,57 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			})
 		})
 
+		// ============ 导出单个智能体 ============
+
+		// 导出单个智能体
+		agentRouter.GET("/:name/export", middleware.AuthenticateToken(), func(c *gin.Context) {
+			name := c.Param("name")
+			service := serverids.GetImportAndExportService()
+
+			result, err := service.ExportAgent(name)
+			if err != nil {
+				if strings.Contains(err.Error(), "不存在") {
+					c.JSON(http.StatusNotFound, gin.H{
+						"success": false,
+						"error":   err.Error(),
+					})
+					return
+				}
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "导出智能体失败: " + err.Error(),
+				})
+				return
+			}
+
+			// 验证文件是否存在
+			if _, err := os.Stat(result.ZipPath); os.IsNotExist(err) {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "导出文件不存在",
+				})
+				return
+			}
+
+			// 获取文件信息
+			info, _ := os.Stat(result.ZipPath)
+
+			// 设置响应头
+			c.Header("Content-Type", "application/zip")
+			c.Header("Content-Disposition", "attachment; filename=\""+name+".zip\"")
+
+			// 发送文件
+			c.File(result.ZipPath)
+
+			// 发送完成后删除临时文件
+			if err := os.Remove(result.ZipPath); err != nil {
+				logger.Warn("[AgentsRoute] 删除临时导出文件失败: " + result.ZipPath + ", 错误: " + err.Error())
+			} else {
+				logger.Info("[AgentsRoute] 临时导出文件已删除: " + result.ZipPath)
+			}
+			logger.Info("[AgentsRoute] 导出文件: " + result.ZipPath + ", 大小: " + formatFileSize(info.Size()))
+		})
+
 		// ============ 智能体组相关接口 ============
 
 		// 获取所有智能体组
@@ -399,9 +450,9 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		// 导出智能体组
 		agentRouter.GET("/groups/:name/export", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
+			service := serverids.GetImportAndExportService()
 
-			exportService := services.NewGroupExportService()
-			zipPath, err := exportService.ExportGroup(name)
+			result, err := service.ExportGroup(name)
 			if err != nil {
 				if strings.Contains(err.Error(), "不存在") {
 					c.JSON(http.StatusNotFound, gin.H{
@@ -418,7 +469,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			// 验证文件是否存在
-			if _, err := os.Stat(zipPath); os.IsNotExist(err) {
+			if _, err := os.Stat(result.ZipPath); os.IsNotExist(err) {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
 					"error":   "导出文件不存在",
@@ -427,26 +478,66 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			// 获取文件信息
-			info, _ := os.Stat(zipPath)
+			info, _ := os.Stat(result.ZipPath)
 
 			// 设置响应头
 			c.Header("Content-Type", "application/zip")
 			c.Header("Content-Disposition", "attachment; filename=\""+name+".zip\"")
 
 			// 发送文件
-			c.File(zipPath)
+			c.File(result.ZipPath)
 
 			// 发送完成后删除临时文件
-			if err := os.Remove(zipPath); err != nil {
-				logger.Warn("[AgentsRoute] 删除临时导出文件失败: " + zipPath + ", 错误: " + err.Error())
+			if err := os.Remove(result.ZipPath); err != nil {
+				logger.Warn("[AgentsRoute] 删除临时导出文件失败: " + result.ZipPath + ", 错误: " + err.Error())
 			} else {
-				logger.Info("[AgentsRoute] 临时导出文件已删除: " + zipPath)
+				logger.Info("[AgentsRoute] 临时导出文件已删除: " + result.ZipPath)
 			}
-			logger.Info("[AgentsRoute] 导出文件: " + zipPath + ", 大小: " + formatFileSize(info.Size()))
+			logger.Info("[AgentsRoute] 导出文件: " + result.ZipPath + ", 大小: " + formatFileSize(info.Size()))
 		})
 
-		// 导入智能体组
-		agentRouter.POST("/groups/import", middleware.AuthenticateToken(), func(c *gin.Context) {
+		// 检查导入冲突
+		agentRouter.POST("/import/check", middleware.AuthenticateToken(), func(c *gin.Context) {
+			file, err := c.FormFile("file")
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "未上传文件",
+				})
+				return
+			}
+
+			// 保存上传的文件
+			uploadDir := filepath.Join(getConfig().GetRootDir(), ".tmp", "uploads")
+			os.MkdirAll(uploadDir, 0755)
+			uploadPath := filepath.Join(uploadDir, file.Filename)
+			if err := c.SaveUploadedFile(file, uploadPath); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "保存上传文件失败",
+				})
+				return
+			}
+			defer os.Remove(uploadPath)
+
+			service := serverids.GetImportAndExportService()
+			report, err := service.CheckConflicts(uploadPath)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "检查冲突失败: " + err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data":    report,
+			})
+		})
+
+		// 导入智能体/组（SSE 进度推送）
+		agentRouter.POST("/import", middleware.AuthenticateToken(), func(c *gin.Context) {
 			file, err := c.FormFile("file")
 			if err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -471,26 +562,33 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 			overwrite := c.PostForm("overwrite") == "true"
 
-			importService := services.NewGroupImportService()
-			if err := importService.ImportGroup(uploadPath, overwrite); err != nil {
+			// 设置 SSE 响应头
+			c.Header("Content-Type", "text/event-stream")
+			c.Header("Cache-Control", "no-cache")
+			c.Header("Connection", "keep-alive")
+
+			service := serverids.GetImportAndExportService()
+
+			// 定义进度回调函数
+			callback := func(progress interfaces.ImportProgress) {
+				data, _ := json.Marshal(progress)
+				c.SSEvent("progress", string(data))
+				c.Writer.Flush()
+			}
+
+			result, err := service.Import(uploadPath, overwrite, callback)
+			if err != nil {
 				if strings.Contains(err.Error(), "冲突") {
-					c.JSON(http.StatusConflict, gin.H{
-						"success": false,
-						"error":   err.Error(),
-					})
+					c.SSEvent("error", err.Error())
 					return
 				}
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "导入组失败: " + err.Error(),
-				})
+				c.SSEvent("error", err.Error())
 				return
 			}
 
-			c.JSON(http.StatusOK, gin.H{
-				"success": true,
-				"message": "组导入成功",
-			})
+			// 导入完成
+			data, _ := json.Marshal(result)
+			c.SSEvent("done", string(data))
 		})
 	}
 }
