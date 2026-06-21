@@ -505,7 +505,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			// 保存上传的文件
 			uploadDir := filepath.Join(getConfig().GetRootDir(), ".tmp", "uploads")
 			os.MkdirAll(uploadDir, 0755)
-			uploadPath := filepath.Join(uploadDir, file.Filename)
+			uploadPath := filepath.Join(uploadDir, filepath.Base(file.Filename))
 			if err := c.SaveUploadedFile(file, uploadPath); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
@@ -545,7 +545,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			// 保存上传的文件
 			uploadDir := filepath.Join(getConfig().GetRootDir(), ".tmp", "uploads")
 			os.MkdirAll(uploadDir, 0755)
-			uploadPath := filepath.Join(uploadDir, file.Filename)
+			uploadPath := filepath.Join(uploadDir, filepath.Base(file.Filename))
 			if err := c.SaveUploadedFile(file, uploadPath); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,

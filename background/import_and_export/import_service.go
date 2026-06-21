@@ -173,6 +173,7 @@ func (s *ImportService) Import(zipPath string, overwrite bool, callback interfac
 	}
 
 	// 按顺序导入：mcps → skills → agents
+	// 关键资源（索引）读取失败时回滚已导入的资源，单个资源导入失败仅跳过
 	totalSteps := 3
 	currentStep := 0
 
@@ -188,25 +189,26 @@ func (s *ImportService) Import(zipPath string, overwrite bool, callback interfac
 		})
 
 		mcpsIndex, err := readMcpIndex(filepath.Join(tempDir, "mcps", "_index.json"))
-		if err == nil {
-			for i, item := range mcpsIndex.Items {
-				mcpPath := filepath.Join(tempDir, item.File)
-				if err := s.importMcp(mcpPath, overwrite); err != nil {
-					s.logWarn(fmt.Sprintf("导入 MCP 服务 %s 失败: %v", item.Name, err))
-					result.SkippedItems = append(result.SkippedItems, item.Name)
-				} else {
-					result.ImportedMcps = append(result.ImportedMcps, item.Name)
-				}
-
-				// 通知进度
-				s.notifyProgress(callback, interfaces.ImportProgress{
-					Step:    "importing_mcps",
-					Current: currentStep,
-					Total:   totalSteps,
-					Message: fmt.Sprintf("正在导入 MCP 服务 (%d/%d): %s", i+1, len(mcpsIndex.Items), item.Name),
-					Percent: 30 + float64(i+1)/float64(len(mcpsIndex.Items))*10,
-				})
+		if err != nil {
+			return nil, fmt.Errorf("读取 MCP 索引失败: %w", err)
+		}
+		for i, item := range mcpsIndex.Items {
+			mcpPath := filepath.Join(tempDir, item.File)
+			if err := s.importMcp(mcpPath, overwrite); err != nil {
+				s.logWarn(fmt.Sprintf("导入 MCP 服务 %s 失败: %v", item.Name, err))
+				result.SkippedItems = append(result.SkippedItems, item.Name)
+			} else {
+				result.ImportedMcps = append(result.ImportedMcps, item.Name)
 			}
+
+			// 通知进度
+			s.notifyProgress(callback, interfaces.ImportProgress{
+				Step:    "importing_mcps",
+				Current: currentStep,
+				Total:   totalSteps,
+				Message: fmt.Sprintf("正在导入 MCP 服务 (%d/%d): %s", i+1, len(mcpsIndex.Items), item.Name),
+				Percent: 30 + float64(i+1)/float64(len(mcpsIndex.Items))*10,
+			})
 		}
 	}
 
@@ -222,25 +224,28 @@ func (s *ImportService) Import(zipPath string, overwrite bool, callback interfac
 		})
 
 		skillsIndex, err := readSkillIndex(filepath.Join(tempDir, "skills", "_index.json"))
-		if err == nil {
-			for i, item := range skillsIndex.Items {
-				skillDir := filepath.Join(tempDir, item.Dir)
-				if err := s.importSkill(skillDir, overwrite); err != nil {
-					s.logWarn(fmt.Sprintf("导入技能 %s 失败: %v", item.Name, err))
-					result.SkippedItems = append(result.SkippedItems, item.Name)
-				} else {
-					result.ImportedSkills = append(result.ImportedSkills, item.Name)
-				}
-
-				// 通知进度
-				s.notifyProgress(callback, interfaces.ImportProgress{
-					Step:    "importing_skills",
-					Current: currentStep,
-					Total:   totalSteps,
-					Message: fmt.Sprintf("正在导入技能 (%d/%d): %s", i+1, len(skillsIndex.Items), item.Name),
-					Percent: 50 + float64(i+1)/float64(len(skillsIndex.Items))*20,
-				})
+		if err != nil {
+			// 技能索引读取失败，回滚已导入的 MCP
+			s.rollbackImport(result)
+			return nil, fmt.Errorf("读取技能索引失败，已回滚: %w", err)
+		}
+		for i, item := range skillsIndex.Items {
+			skillDir := filepath.Join(tempDir, item.Dir)
+			if err := s.importSkill(skillDir, overwrite); err != nil {
+				s.logWarn(fmt.Sprintf("导入技能 %s 失败: %v", item.Name, err))
+				result.SkippedItems = append(result.SkippedItems, item.Name)
+			} else {
+				result.ImportedSkills = append(result.ImportedSkills, item.Name)
 			}
+
+			// 通知进度
+			s.notifyProgress(callback, interfaces.ImportProgress{
+				Step:    "importing_skills",
+				Current: currentStep,
+				Total:   totalSteps,
+				Message: fmt.Sprintf("正在导入技能 (%d/%d): %s", i+1, len(skillsIndex.Items), item.Name),
+				Percent: 50 + float64(i+1)/float64(len(skillsIndex.Items))*20,
+			})
 		}
 	}
 
@@ -256,25 +261,28 @@ func (s *ImportService) Import(zipPath string, overwrite bool, callback interfac
 		})
 
 		agentsIndex, err := readAgentIndex(filepath.Join(tempDir, "agents", "_index.json"))
-		if err == nil {
-			for i, item := range agentsIndex.Items {
-				agentPath := filepath.Join(tempDir, item.File)
-				if err := s.importAgent(agentPath, overwrite); err != nil {
-					s.logWarn(fmt.Sprintf("导入智能体 %s 失败: %v", item.Name, err))
-					result.SkippedItems = append(result.SkippedItems, item.Name)
-				} else {
-					result.ImportedAgents = append(result.ImportedAgents, item.Name)
-				}
-
-				// 通知进度
-				s.notifyProgress(callback, interfaces.ImportProgress{
-					Step:    "importing_agents",
-					Current: currentStep,
-					Total:   totalSteps,
-					Message: fmt.Sprintf("正在导入智能体 (%d/%d): %s", i+1, len(agentsIndex.Items), item.Name),
-					Percent: 75 + float64(i+1)/float64(len(agentsIndex.Items))*20,
-				})
+		if err != nil {
+			// 智能体索引读取失败，回滚已导入的 MCP 和技能
+			s.rollbackImport(result)
+			return nil, fmt.Errorf("读取智能体索引失败，已回滚: %w", err)
+		}
+		for i, item := range agentsIndex.Items {
+			agentPath := filepath.Join(tempDir, item.File)
+			if err := s.importAgent(agentPath, overwrite); err != nil {
+				s.logWarn(fmt.Sprintf("导入智能体 %s 失败: %v", item.Name, err))
+				result.SkippedItems = append(result.SkippedItems, item.Name)
+			} else {
+				result.ImportedAgents = append(result.ImportedAgents, item.Name)
 			}
+
+			// 通知进度
+			s.notifyProgress(callback, interfaces.ImportProgress{
+				Step:    "importing_agents",
+				Current: currentStep,
+				Total:   totalSteps,
+				Message: fmt.Sprintf("正在导入智能体 (%d/%d): %s", i+1, len(agentsIndex.Items), item.Name),
+				Percent: 75 + float64(i+1)/float64(len(agentsIndex.Items))*20,
+			})
 		}
 	}
 
@@ -291,6 +299,35 @@ func (s *ImportService) Import(zipPath string, overwrite bool, callback interfac
 		len(result.ImportedAgents), len(result.ImportedSkills), len(result.ImportedMcps)))
 
 	return result, nil
+}
+
+// rollbackImport 回滚已导入的资源
+func (s *ImportService) rollbackImport(result *interfaces.ImportResult) {
+	// 回滚顺序：agents → skills → mcps（与导入顺序相反）
+	for _, name := range result.ImportedAgents {
+		if err := s.agentManager.DeleteAgent(name); err != nil {
+			s.logWarn(fmt.Sprintf("回滚智能体 %s 失败: %v", name, err))
+		} else {
+			s.logInfo(fmt.Sprintf("已回滚智能体: %s", name))
+		}
+	}
+	for _, name := range result.ImportedSkills {
+		if err := s.skillManager.DeleteSkill(name); err != nil {
+			s.logWarn(fmt.Sprintf("回滚技能 %s 失败: %v", name, err))
+		} else {
+			s.logInfo(fmt.Sprintf("已回滚技能: %s", name))
+		}
+	}
+	for _, name := range result.ImportedMcps {
+		s.toolManager.RemoveMcpClient(name)
+		s.logInfo(fmt.Sprintf("已回滚 MCP 服务: %s", name))
+	}
+
+	// 清空结果
+	result.ImportedAgents = make([]string, 0)
+	result.ImportedSkills = make([]string, 0)
+	result.ImportedMcps = make([]string, 0)
+	result.SkippedItems = make([]string, 0)
 }
 
 // importMcp 导入单个 MCP 服务

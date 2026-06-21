@@ -92,15 +92,33 @@ func (s *ExportService) ExportGroup(groupName string) (*interfaces.ExportResult,
 		return nil, fmt.Errorf("组 %s 不存在", groupName)
 	}
 
-	// 收集组内所有智能体
+	// 收集组内所有智能体（确保入口智能体也被包含）
 	var agents []*messages.Agent
+	collected := make(map[string]bool)
+
+	// 先添加入口智能体（如果不在 Members 中）
+	if group.EntryAgent != "" {
+		entryAgent := s.agentManager.GetAgent(group.EntryAgent)
+		if entryAgent != nil {
+			agents = append(agents, entryAgent)
+			collected[group.EntryAgent] = true
+		} else {
+			s.logWarn(fmt.Sprintf("入口智能体 %s 不存在", group.EntryAgent))
+		}
+	}
+
+	// 添加 Members 中的智能体
 	for _, agentName := range group.Members {
+		if collected[agentName] {
+			continue // 已经添加过
+		}
 		agent := s.agentManager.GetAgent(agentName)
 		if agent == nil {
 			s.logWarn(fmt.Sprintf("智能体 %s 不存在，跳过", agentName))
 			continue
 		}
 		agents = append(agents, agent)
+		collected[agentName] = true
 	}
 
 	if len(agents) == 0 {
