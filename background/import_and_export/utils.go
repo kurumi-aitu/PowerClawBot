@@ -260,8 +260,10 @@ func extractZipArchive(zipPath, targetDir string) error {
 		// 构建目标路径
 		targetPath := filepath.Join(targetDir, file.Name)
 
-		// 检查目录遍历攻击
-		if !filepath.HasPrefix(targetPath, filepath.Clean(targetDir)+string(os.PathSeparator)) {
+		// 检查目录遍历攻击（Zip Slip）
+		cleanTarget := filepath.Clean(targetPath)
+		cleanBase := filepath.Clean(targetDir) + string(os.PathSeparator)
+		if !strings.HasPrefix(cleanTarget, cleanBase) && cleanTarget != filepath.Clean(targetDir) {
 			continue
 		}
 
