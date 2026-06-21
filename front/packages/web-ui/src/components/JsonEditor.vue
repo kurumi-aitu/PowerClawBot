@@ -234,7 +234,7 @@ const clearContent = () => {
 };
 
 // 节点点击事件
-const onNodeClick = (_path: string, _data: any) => {
+const onNodeClick = (_node: any) => {
   // 可选：点击节点时的回调
 };
 </script>

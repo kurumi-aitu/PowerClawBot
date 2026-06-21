@@ -23,7 +23,9 @@ export default {
         remove: '移除',
         actions: '操作',
         no_data: '暂无数据',
-        retry: '重试'
+        retry: '重试',
+        export: '导出',
+        import: '导入'
     },
     status: {
         connected: '已连接',
@@ -187,7 +189,8 @@ export default {
         create_note: '创建智能体后，你可以在编辑面板中配置其系统提示词、技能、工具等设置。',
         describe_required: '请输入智能体描述',
         enabled: '已启用',
-        disabled: '已禁用'
+        disabled: '已禁用',
+        export_success: '智能体导出成功'
     },
     agentGroups: {
         title: '智能体组编排',
@@ -223,6 +226,7 @@ export default {
         group_exists: '组已存在',
         conflicting_agents: '冲突的智能体',
         conflicting_skills: '冲突的技能',
+        conflicting_mcps: '冲突的 MCP 服务',
         overwrite: '覆盖已存在的项',
         overwrite_warning: '选择覆盖将会替换已存在的组、智能体和技能',
         no_conflicts: '没有冲突，可以直接导入',

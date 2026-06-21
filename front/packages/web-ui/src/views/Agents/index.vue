@@ -76,6 +76,10 @@
                 <el-icon><Edit /></el-icon>
                 {{ t('common.edit') }}
               </el-button>
+              <el-button size="small" @click="exportAgent(agent.name)">
+                <el-icon><Download /></el-icon>
+                {{ t('common.export') }}
+              </el-button>
               <el-button size="small" type="danger" @click="deleteAgent(agent)">
                 <el-icon><Delete /></el-icon>
                 {{ t('common.delete') }}
@@ -618,7 +622,7 @@ import { ref, onMounted, computed, watch, reactive, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Search, Avatar
+  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Search, Avatar, Download
 } from '@element-plus/icons-vue';
 import { agentsApi } from '../../api/index.js';
 import { skillsApi } from '../../api/index.js';
@@ -1401,6 +1405,31 @@ const deleteAgent = async (agent: IAgent) => {
       console.error('Failed to delete agent:', error);
       ElMessage.error(t('common.error'));
     }
+  }
+};
+
+// ===== 导出智能体 =====
+const exportAgent = async (name: string) => {
+  try {
+    const response = await agentsApi.exportAgent(name);
+
+    // response 是 Blob 对象
+    const blob = response.data;
+
+    // 创建下载链接
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `导出${name}.zip`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+
+    ElMessage.success(t('agents.export_success'));
+  } catch (error) {
+    console.error('Failed to export agent:', error);
+    ElMessage.error(t('common.error'));
   }
 };
 

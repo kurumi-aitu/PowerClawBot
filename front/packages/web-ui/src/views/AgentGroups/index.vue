@@ -245,47 +245,51 @@
 
         <!-- 冲突信息 -->
         <div v-if="conflicts && importFile" class="conflicts-info">
-          <!-- 组名 -->
-          <div v-if="conflicts.groupName" class="group-name">
-            <span>{{ t('agentGroups.name') }}:</span>
-            <el-tag type="primary">{{ conflicts.groupName }}</el-tag>
-          </div>
-
           <!-- 冲突详情 -->
           <div v-if="conflicts.hasConflict" class="conflict-details">
             <el-alert :title="t('agentGroups.import_conflicts')" type="warning" :closable="false" show-icon>
               <div class="conflict-list">
-                <!-- 组冲突 -->
-                <div v-if="conflicts.groupExists" class="conflict-item">
-                  <p class="conflict-label">{{ t('agentGroups.group_exists') }}</p>
-                </div>
-
                 <!-- 智能体冲突 -->
-                <div v-if="conflicts.conflictingAgents.length > 0" class="conflict-item">
+                <div v-if="conflicts.agentConflicts && conflicts.agentConflicts.length > 0" class="conflict-item">
                   <p class="conflict-label">{{ t('agentGroups.conflicting_agents') }}:</p>
                   <div class="tags">
                     <el-tag
-                      v-for="name in conflicts.conflictingAgents"
-                      :key="name"
+                      v-for="item in conflicts.agentConflicts"
+                      :key="item.name"
                       size="small"
-                      type="warning"
+                      :type="item.exists ? 'warning' : 'info'"
                     >
-                      {{ name }}
+                      {{ item.name }}
                     </el-tag>
                   </div>
                 </div>
 
                 <!-- 技能冲突 -->
-                <div v-if="conflicts.conflictingSkills.length > 0" class="conflict-item">
+                <div v-if="conflicts.skillConflicts && conflicts.skillConflicts.length > 0" class="conflict-item">
                   <p class="conflict-label">{{ t('agentGroups.conflicting_skills') }}:</p>
                   <div class="tags">
                     <el-tag
-                      v-for="name in conflicts.conflictingSkills"
-                      :key="name"
+                      v-for="item in conflicts.skillConflicts"
+                      :key="item.name"
                       size="small"
-                      type="warning"
+                      :type="item.exists ? 'warning' : 'info'"
                     >
-                      {{ name }}
+                      {{ item.name }}
+                    </el-tag>
+                  </div>
+                </div>
+
+                <!-- MCP 服务冲突 -->
+                <div v-if="conflicts.mcpConflicts && conflicts.mcpConflicts.length > 0" class="conflict-item">
+                  <p class="conflict-label">{{ t('agentGroups.conflicting_mcps') || 'MCP 服务冲突' }}:</p>
+                  <div class="tags">
+                    <el-tag
+                      v-for="item in conflicts.mcpConflicts"
+                      :key="item.name"
+                      size="small"
+                      :type="item.exists ? 'warning' : 'info'"
+                    >
+                      {{ item.name }}
                     </el-tag>
                   </div>
                 </div>
@@ -305,6 +309,17 @@
           <div v-else>
             <el-alert :title="t('agentGroups.no_conflicts')" type="success" :closable="false" show-icon />
           </div>
+        </div>
+
+        <!-- 导入进度 -->
+        <div v-if="importing && importProgress" class="import-progress">
+          <el-progress
+            :percentage="importProgress.percent"
+            :status="importProgress.step === 'error' ? 'exception' : importProgress.step === 'done' ? 'success' : undefined"
+            :stroke-width="20"
+            :text-inside="true"
+          />
+          <p class="progress-message">{{ importProgress.message }}</p>
         </div>
       </div>
 
@@ -343,6 +358,7 @@ import type { FormInstance, FormRules, UploadFile } from 'element-plus';
 import { Plus, Search, Edit, Delete, Collection, User, Flag, Download, Upload } from '@element-plus/icons-vue';
 import { agentsApi, agentGroupsApi } from '../../api/index.js';
 import type { IAgent, AgentGroup } from '@xyxandwxx/agent-chat';
+import type { ImportProgress } from '@xyxandwxx/agent-chat';
 
 const { t } = useI18n();
 
@@ -371,6 +387,7 @@ const importDialogVisible = ref(false);
 const importFile = ref<File | null>(null);
 const conflicts = ref<any>(null);
 const importing = ref(false);
+const importProgress = ref<ImportProgress | null>(null);
 
 const formRules: FormRules = {
   name: [{ required: true, message: t('agentGroups.name_required'), trigger: 'blur' }],
@@ -595,8 +612,8 @@ const handleFileChange = async (file: UploadFile) => {
   try {
     importFile.value = file.raw;
 
-    // 检查冲突
-    const res = await agentGroupsApi.checkImport(file.raw);
+    // 检查冲突（使用新的统一接口）
+    const res = await agentsApi.checkImport(file.raw);
     if (res.success && res.data) {
       conflicts.value = res.data;
     }
@@ -612,18 +629,25 @@ const confirmImport = async (overwrite: boolean) => {
   if (!importFile.value) return;
 
   importing.value = true;
+  importProgress.value = null;
+
   try {
-    const res = await agentGroupsApi.import(importFile.value, overwrite);
+    // 使用新的统一导入接口（支持 SSE 进度推送）
+    const res = await agentsApi.import(importFile.value, overwrite, (progress) => {
+      importProgress.value = progress;
+    });
+
     if (res.success) {
       ElMessage.success(t('agentGroups.import_success'));
       importDialogVisible.value = false;
       importFile.value = null;
       conflicts.value = null;
+      importProgress.value = null;
       await loadData();
     }
   } catch (error: any) {
-    console.error('Failed to import group:', error);
-    ElMessage.error(error?.response?.data?.error || t('common.error'));
+    console.error('Failed to import:', error);
+    ElMessage.error(error?.error || error?.message || t('common.error'));
   } finally {
     importing.value = false;
   }
@@ -633,6 +657,7 @@ const closeImportDialog = () => {
   importDialogVisible.value = false;
   importFile.value = null;
   conflicts.value = null;
+  importProgress.value = null;
 };
 </script>
 
@@ -904,5 +929,20 @@ const closeImportDialog = () => {
 
 .overwrite-warning {
   margin-top: 8px;
+}
+
+/* 导入进度样式 */
+.import-progress {
+  margin-top: 20px;
+  padding: 16px;
+  background-color: var(--el-fill-color-lighter);
+  border-radius: 8px;
+}
+
+.progress-message {
+  margin: 8px 0 0 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  text-align: center;
 }
 </style>

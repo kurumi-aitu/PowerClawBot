@@ -67,6 +67,15 @@ export {
     logsApi,
 } from './api/index.js';
 
+// 导入导出相关类型
+export type {
+    ImportProgress,
+    ExportResult,
+    ImportResult,
+    ConflictReport,
+    ResourceConflict
+} from './api/agents.js';
+
 export type {
     LogStreamOptions,
     LogStreamController,

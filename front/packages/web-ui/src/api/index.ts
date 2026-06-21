@@ -1,7 +1,7 @@
 // API 模块统一导出
 // axios 实例已在 App.vue 中创建并注入到 agent-chat 模块
 
-// 从 api-gateway 重新导出所有 API 模块和类型
+// 从 agent-chat 重新导出所有 API 模块和类型
 export {
     type ApiResponse,
     usersApi,
@@ -22,7 +22,12 @@ export {
     type McpService,
     type LogStreamOptions,
     type LogStreamController,
-    type LogBuffer
+    type LogBuffer,
+    type ImportProgress,
+    type ExportResult,
+    type ImportResult,
+    type ConflictReport,
+    type ResourceConflict
 } from '@xyxandwxx/agent-chat';
 
 // 重新导出数据类型

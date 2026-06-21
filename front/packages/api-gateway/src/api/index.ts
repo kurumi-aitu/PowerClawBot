@@ -1,5 +1,5 @@
 export { usersApi } from './users.js';
-export { agentsApi, agentGroupsApi } from './agents.js';
+export { agentsApi, agentGroupsApi, type ImportProgress, type ExportResult, type ImportResult, type ConflictReport, type ResourceConflict } from './agents.js';
 export { configApi } from './config.js';
 export { modelsApi } from './models.js';
 export { skillsApi } from './skills.js';

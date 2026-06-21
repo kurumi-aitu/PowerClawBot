@@ -23,7 +23,9 @@ export default {
         remove: 'Remove',
         actions: 'Actions',
         no_data: 'No data available',
-        retry: 'Retry'
+        retry: 'Retry',
+        export: 'Export',
+        import: 'Import'
     },
     status: {
         connected: 'Connected',
@@ -187,7 +189,8 @@ export default {
         create_note: 'After creating an agent, you can configure its system prompt, skills, tools, and other settings in the edit panel.',
         describe_required: 'Please enter agent description',
         enabled: 'Enabled',
-        disabled: 'Disabled'
+        disabled: 'Disabled',
+        export_success: 'Agent exported successfully'
     },
     agentGroups: {
         title: 'Agent Group Orchestration',
@@ -223,6 +226,7 @@ export default {
         group_exists: 'Group exists',
         conflicting_agents: 'Conflicting agents',
         conflicting_skills: 'Conflicting skills',
+        conflicting_mcps: 'Conflicting MCP services',
         overwrite: 'Overwrite existing items',
         overwrite_warning: 'Selecting overwrite will replace existing groups, agents and skills',
         no_conflicts: 'No conflicts, ready to import',
