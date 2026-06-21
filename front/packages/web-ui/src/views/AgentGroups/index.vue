@@ -576,9 +576,9 @@ const exportGroup = async (groupName: string) => {
   try {
     const response = await agentGroupsApi.export(groupName);
 
-    // response已经是完整的AxiosResponse对象（因为responseType是blob）
-    // response.data是Blob对象
-    const blob = response.data;
+    // 响应拦截器会提取 response.data，所以 response 就是 Blob
+    // 但也可能是完整的 AxiosResponse，需要兼容处理
+    const blob = response instanceof Blob ? response : response.data;
 
     // 创建下载链接
     const url = window.URL.createObjectURL(blob);

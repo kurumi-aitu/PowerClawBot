@@ -1413,8 +1413,9 @@ const exportAgent = async (name: string) => {
   try {
     const response = await agentsApi.exportAgent(name);
 
-    // response 是 Blob 对象
-    const blob = response.data;
+    // 响应拦截器会提取 response.data，所以 response 就是 Blob
+    // 但也可能是完整的 AxiosResponse，需要兼容处理
+    const blob = response instanceof Blob ? response : response.data;
 
     // 创建下载链接
     const url = window.URL.createObjectURL(blob);
