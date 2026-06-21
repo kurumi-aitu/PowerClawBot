@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"power-claw-bot/common/interfaces"
@@ -287,12 +288,10 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return
 			}
 
-			// 获取文件信息
-			info, _ := os.Stat(result.ZipPath)
-
 			// 设置响应头
 			c.Header("Content-Type", "application/zip")
-			c.Header("Content-Disposition", "attachment; filename=\""+name+".zip\"")
+			c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.zip"; filename*=UTF-8''%s.zip`,
+				sanitizeHeaderFileName(name), url.QueryEscape(name)))
 
 			// 发送文件
 			c.File(result.ZipPath)
@@ -303,7 +302,6 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			} else {
 				logger.Info("[AgentsRoute] 临时导出文件已删除: " + result.ZipPath)
 			}
-			logger.Info("[AgentsRoute] 导出文件: " + result.ZipPath + ", 大小: " + formatFileSize(info.Size()))
 		})
 
 		// ============ 智能体组相关接口 ============
@@ -477,12 +475,10 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return
 			}
 
-			// 获取文件信息
-			info, _ := os.Stat(result.ZipPath)
-
 			// 设置响应头
 			c.Header("Content-Type", "application/zip")
-			c.Header("Content-Disposition", "attachment; filename=\""+name+".zip\"")
+			c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.zip"; filename*=UTF-8''%s.zip`,
+				sanitizeHeaderFileName(name), url.QueryEscape(name)))
 
 			// 发送文件
 			c.File(result.ZipPath)
@@ -493,7 +489,6 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			} else {
 				logger.Info("[AgentsRoute] 临时导出文件已删除: " + result.ZipPath)
 			}
-			logger.Info("[AgentsRoute] 导出文件: " + result.ZipPath + ", 大小: " + formatFileSize(info.Size()))
 		})
 
 		// 检查导入冲突
@@ -621,4 +616,27 @@ func formatFileSize(bytes int64) string {
 	default:
 		return fmt.Sprintf("%d B", bytes)
 	}
+}
+
+// sanitizeHeaderFileName 清理 Content-Disposition header 中的文件名
+// 移除可能导致 header 注入或路径遍历的字符
+func sanitizeHeaderFileName(name string) string {
+	var result strings.Builder
+	for _, r := range name {
+		switch {
+		case r == '\r' || r == '\n' || r == '"' || r == '\\':
+			// 跳过 header 注入字符
+			continue
+		case r == '/' || r == ':' || r == '*' || r == '?' || r == '<' || r == '>' || r == '|':
+			// 替换文件系统非法字符为下划线
+			result.WriteRune('_')
+		default:
+			result.WriteRune(r)
+		}
+	}
+	sanitized := result.String()
+	if sanitized == "" {
+		sanitized = "unnamed"
+	}
+	return sanitized
 }

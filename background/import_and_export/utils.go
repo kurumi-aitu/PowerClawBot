@@ -310,3 +310,24 @@ func getHostName() string {
 	}
 	return name
 }
+
+// SanitizeFileName 清理文件名，移除路径分隔符和非法字符
+// 保留中文、字母、数字、下划线、短横线、点
+func SanitizeFileName(name string) string {
+	var result strings.Builder
+	for _, r := range name {
+		switch {
+		case r == '/' || r == '\\' || r == ':' || r == '*' || r == '?' ||
+			r == '"' || r == '<' || r == '>' || r == '|' || r == '\x00':
+			// 跳过路径分隔符和文件系统非法字符
+			continue
+		default:
+			result.WriteRune(r)
+		}
+	}
+	sanitized := result.String()
+	if sanitized == "" {
+		sanitized = "unnamed"
+	}
+	return sanitized
+}

@@ -58,7 +58,7 @@ func (s *ExportService) ExportAgent(agentName string) (*interfaces.ExportResult,
 	}
 
 	// 打包 ZIP
-	zipPath := filepath.Join(s.config.GetRootDir(), ".tmp", "exports", fmt.Sprintf("导出%s.zip", agentName))
+	zipPath := filepath.Join(s.config.GetRootDir(), ".tmp", "exports", fmt.Sprintf("导出%s.zip", SanitizeFileName(agentName)))
 	if err := createZipArchive(tempDir, zipPath); err != nil {
 		return nil, fmt.Errorf("创建压缩包失败: %w", err)
 	}
@@ -121,7 +121,7 @@ func (s *ExportService) ExportGroup(groupName string) (*interfaces.ExportResult,
 	}
 
 	// 打包 ZIP
-	zipPath := filepath.Join(s.config.GetRootDir(), ".tmp", "exports", fmt.Sprintf("导出%s.zip", groupName))
+	zipPath := filepath.Join(s.config.GetRootDir(), ".tmp", "exports", fmt.Sprintf("导出%s.zip", SanitizeFileName(groupName)))
 	if err := createZipArchive(tempDir, zipPath); err != nil {
 		return nil, fmt.Errorf("创建压缩包失败: %w", err)
 	}
