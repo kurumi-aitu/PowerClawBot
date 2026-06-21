@@ -110,7 +110,7 @@ export const agentsApi = {
     },
 
     // 导入智能体/组（返回 Promise，需要通过 onProgress 回调获取进度）
-    import: (file: File, overwrite: boolean, onProgress?: (progress: ImportProgress) => void): Promise<ApiResponse<ImportResult>> => {
+    import: (file: File, overwrite: boolean, onProgress?: (progress: ImportProgress) => void, signal?: AbortSignal): Promise<ApiResponse<ImportResult>> => {
         return new Promise((resolve, reject) => {
             const formData = new FormData();
             formData.append('file', file);
@@ -125,6 +125,7 @@ export const agentsApi = {
                     method: 'POST',
                     headers: { 'Content-Type': 'multipart/form-data' },
                     body: formData,
+                    signal,
                 },
                 {
                     onEvent: {

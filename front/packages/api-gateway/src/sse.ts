@@ -24,6 +24,8 @@ export interface SSERequestConfig {
     maxReconnects?: number;
     /** 超时时间（毫秒），0 表示不超时 */
     timeout?: number;
+    /** 用于中止请求的 AbortSignal */
+    signal?: AbortSignal;
 }
 
 /** SSE 事件回调 */
@@ -240,6 +242,19 @@ export class SSEClient {
 
         const maxReconnects = config.maxReconnects ?? 5;
         const reconnectDelay = config.reconnectDelay ?? 3000;
+
+        // 支持外部 AbortSignal：已中止则不连接，未中止则监听中止事件
+        if (config.signal) {
+            if (config.signal.aborted) {
+                active = false;
+                handlers.onError?.(new Error('请求已中止'));
+                handlers.onClose?.();
+                return { close: () => {}, get active() { return false; } };
+            }
+            config.signal.addEventListener('abort', () => {
+                controller.abort();
+            }, { once: true });
+        }
 
         const doConnect = async () => {
             if (!active) return;

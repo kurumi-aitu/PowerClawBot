@@ -812,6 +812,7 @@ const importFile = ref<File | null>(null);
 const conflicts = ref<ConflictReport | null>(null);
 const importing = ref(false);
 const importProgress = ref<ImportProgress | null>(null);
+const importAbortController = ref<AbortController | null>(null);
 
 // ===== 编辑表单 =====
 const editForm = reactive({
@@ -1566,7 +1567,7 @@ const exportAgent = async (name: string) => {
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `导出${name}.zip`);
+    link.setAttribute('download', `导出${encodeURIComponent(name)}.zip`);
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -1613,12 +1614,14 @@ const confirmImport = async (overwrite: boolean) => {
 
   importing.value = true;
   importProgress.value = null;
+  const abortController = new AbortController();
+  importAbortController.value = abortController;
 
   try {
-    // 使用统一导入接口（支持 SSE 进度推送）
+    // 使用统一导入接口（支持 SSE 进度推送，可通过 AbortController 中止）
     const res = await agentsApi.import(importFile.value, overwrite, (progress) => {
       importProgress.value = progress;
-    });
+    }, abortController.signal);
 
     if (res.success) {
       ElMessage.success(t('agentGroups.import_success'));
@@ -1629,14 +1632,20 @@ const confirmImport = async (overwrite: boolean) => {
       await loadAgents();
     }
   } catch (error: any) {
+    if (error?.name === 'AbortError') return; // 用户主动中止，不提示错误
     console.error('Failed to import:', error);
     ElMessage.error(error?.error || error?.message || t('common.error'));
   } finally {
     importing.value = false;
+    importAbortController.value = null;
   }
 };
 
 const closeImportDialog = () => {
+  // 如果正在导入，中止 SSE 连接
+  if (importing.value && importAbortController.value) {
+    importAbortController.value.abort();
+  }
   importDialogVisible.value = false;
   importFile.value = null;
   conflicts.value = null;
