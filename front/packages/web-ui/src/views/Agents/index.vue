@@ -1567,7 +1567,7 @@ const exportAgent = async (name: string) => {
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `导出${encodeURIComponent(name)}.zip`);
+    link.setAttribute('download', `导出${name}.zip`);
     document.body.appendChild(link);
     link.click();
     link.remove();
