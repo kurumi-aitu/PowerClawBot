@@ -25,6 +25,16 @@ export {
   createStandardInstance,
   type ApiResponse,
 
+  // SSE Client
+  SSEClient,
+  setSSEClient,
+  getSSEClient,
+  type SSERequestConfig,
+  type SSEEventHandlers,
+  type SSERequestInterceptor,
+  type SSEResponseInterceptor,
+  type SSEConnection,
+
   // API Modules
   usersApi,
   agentsApi,

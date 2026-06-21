@@ -6,6 +6,18 @@ export {
     type ApiResponse
 } from './client.js';
 
+// SSE Client
+export {
+    SSEClient,
+    setSSEClient,
+    getSSEClient,
+    type SSERequestConfig,
+    type SSEEventHandlers,
+    type SSERequestInterceptor,
+    type SSEResponseInterceptor,
+    type SSEConnection
+} from './sse.js';
+
 // Types
 export type {
     Agent,

@@ -3,7 +3,7 @@
  * 允许外部组件传入 API、WebSocket、Token 存储等配置
  */
 
-import { setApiInstance, getApiInstance } from '@xyxandwxx/api-gateway';
+import { setApiInstance, getApiInstance, SSEClient, setSSEClient } from '@xyxandwxx/api-gateway';
 import axios, { type AxiosInstance } from 'axios';
 
 /** 重新导出 getApiInstance，统一使用 api-gateway 的实例管理 */
@@ -201,6 +201,37 @@ export function initAgentChatConfig(config: Partial<AgentChatConfig>): AxiosInst
 
   // 将实例注入到 api-gateway，统一全局实例管理
   setApiInstance(instance);
+
+  // 创建并配置 SSE 客户端，与 axios 共享相同的认证逻辑
+  const sseClient = new SSEClient({
+    baseURL: globalConfig.api.baseUrl,
+    timeout: 30000,
+  });
+
+  // 请求拦截器：自动注入 token（与 axios 拦截器逻辑一致）
+  sseClient.addRequestInterceptor((config) => {
+    const token = globalConfig.tokenStorage.token || localStorage.getItem(TOKEN_KEY_DEFAULT);
+    if (token) {
+      config.headers = {
+        ...config.headers,
+        'Authorization': `Bearer ${token}`,
+      };
+    }
+    return config;
+  });
+
+  // 响应拦截器：处理 token 异常
+  sseClient.addResponseInterceptor({
+    onError: (error) => {
+      if (error.message.includes('401') || error.message.includes('403')) {
+        console.error(`[SSE] Token 异常:`, error.message);
+        onTokenExpiredCallback?.();
+      }
+      return error;
+    },
+  });
+
+  setSSEClient(sseClient);
 
   return instance;
 }

@@ -1,6 +1,7 @@
 import type { IAgent, AgentGroup } from '../types/common-interfaces.js';
 import { getApiInstance } from '../client.js';
 import type { ApiResponse } from '../client.js';
+import { getSSEClient } from '../sse.js';
 
 /** 导入进度信息 */
 export interface ImportProgress {
@@ -109,74 +110,51 @@ export const agentsApi = {
     },
 
     // 导入智能体/组（返回 Promise，需要通过 onProgress 回调获取进度）
-    import: async (file: File, overwrite: boolean, onProgress?: (progress: ImportProgress) => void): Promise<ApiResponse<ImportResult>> => {
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('overwrite', String(overwrite));
+    import: (file: File, overwrite: boolean, onProgress?: (progress: ImportProgress) => void): Promise<ApiResponse<ImportResult>> => {
+        return new Promise((resolve, reject) => {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('overwrite', String(overwrite));
 
-        // 使用 fetch API 处理 SSE 流式响应
-        const api = getApiInstance();
-        const baseURL = (api.defaults?.baseURL as string) || '';
-        const token = localStorage.getItem('token') || '';
+            const sse = getSSEClient();
+            let result: ImportResult | null = null;
 
-        const response = await fetch(`${baseURL}/agents/import`, {
-            method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${token}`
-            },
-            body: formData
-        });
-
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({ error: '导入失败' }));
-            throw errorData;
-        }
-
-        // 处理 SSE 流
-        const reader = response.body?.getReader();
-        if (!reader) {
-            throw new Error('无法读取响应流');
-        }
-
-        const decoder = new TextDecoder();
-        let buffer = '';
-        let result: ImportResult | null = null;
-
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split('\n');
-            buffer = lines.pop() || '';
-
-            for (const line of lines) {
-                if (line.startsWith('data: ')) {
-                    const data = line.slice(6).trim();
-                    if (!data) continue;
-
-                    try {
-                        const parsed = JSON.parse(data);
-
-                        // 检查是否是进度事件
-                        if (parsed.step) {
-                            onProgress?.(parsed as ImportProgress);
-                        } else if (parsed.importedAgents || parsed.importedSkills || parsed.importedMcps) {
-                            // 这是最终结果
-                            result = parsed as ImportResult;
+            sse.connect(
+                {
+                    url: '/agents/import',
+                    method: 'POST',
+                    headers: { 'Content-Type': 'multipart/form-data' },
+                    body: formData,
+                },
+                {
+                    onEvent: {
+                        progress: (data) => {
+                            try {
+                                onProgress?.(JSON.parse(data) as ImportProgress);
+                            } catch { /* 忽略非 JSON */ }
+                        },
+                        done: (data) => {
+                            try {
+                                result = JSON.parse(data) as ImportResult;
+                            } catch { /* 忽略 */ }
+                        },
+                        error: (data) => {
+                            reject({ success: false, error: data || '导入失败' });
+                        },
+                    },
+                    onClose: () => {
+                        if (result) {
+                            resolve({ success: true, data: result });
+                        } else {
+                            reject(new Error('导入未返回结果'));
                         }
-                    } catch {
-                        // 忽略解析错误
-                    }
+                    },
+                    onError: (event) => {
+                        reject(event instanceof Error ? event : new Error('导入连接失败'));
+                    },
                 }
-            }
-        }
-
-        if (result) {
-            return { success: true, data: result };
-        }
-
-        throw new Error('导入未返回结果');
+            );
+        });
     }
 };
 
