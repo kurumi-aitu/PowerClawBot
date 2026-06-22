@@ -178,8 +178,8 @@ func BuildTools(context interfaces.IAgentBuildMessageContext, toolsManager inter
 				"properties": properties,
 				"required":   required,
 			}
-		} else if params != nil {
-			oaiTool.Function.Parameters = params
+		} else {
+			oaiTool.Function.Parameters = tool.Params
 		}
 
 		result = append(result, oaiTool)

@@ -46,8 +46,8 @@ importers:
         specifier: ^1.17.0
         version: 1.17.0(vue@3.5.35(typescript@5.9.3))
       '@xyxandwxx/api-gateway':
-        specifier: workspace:*
-        version: link:../api-gateway
+        specifier: ^1.0.12
+        version: 1.0.12
       '@xyxandwxx/transport':
         specifier: ^0.1.13
         version: 0.1.13
@@ -122,9 +122,6 @@ importers:
       '@xyxandwxx/agent-chat':
         specifier: workspace:*
         version: link:../agent-chat
-      '@xyxandwxx/api-gateway':
-        specifier: workspace:*
-        version: link:../api-gateway
       axios:
         specifier: ^1.7.9
         version: 1.17.0
