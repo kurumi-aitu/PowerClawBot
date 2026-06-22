@@ -255,7 +255,8 @@ export default {
         prompt_placeholder: 'Enter skill prompt (Markdown supported)',
         import: 'Import Skill',
         import_success: 'Skill imported successfully',
-        import_failed: 'Skill import failed'
+        import_failed: 'Skill import failed',
+        delete_confirm: 'Are you sure you want to delete skill {name}? This action cannot be undone.'
     },
     tools: {
         title: 'Tool Management',

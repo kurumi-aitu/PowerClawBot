@@ -255,7 +255,8 @@ export default {
         prompt_placeholder: '请输入技能提示词（支持 Markdown）',
         import: '导入技能',
         import_success: '技能导入成功',
-        import_failed: '技能导入失败'
+        import_failed: '技能导入失败',
+        delete_confirm: '确定要删除技能 {name} 吗？此操作不可恢复。'
     },
     tools: {
         title: '工具管理',

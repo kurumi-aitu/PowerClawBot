@@ -63,6 +63,10 @@
               <el-icon><View /></el-icon>
               {{ t('skills.view') }}
             </el-button>
+            <el-button size="small" type="danger" @click.stop="handleDeleteSkill(skill)">
+              <el-icon><Delete /></el-icon>
+              {{ t('common.delete') }}
+            </el-button>
           </div>
         </el-card>
       </div>
@@ -198,8 +202,8 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { ElMessage } from 'element-plus';
-import { Plus, MagicStick, Search, View, Edit, Check, Upload } from '@element-plus/icons-vue';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { Plus, MagicStick, Search, View, Edit, Check, Upload, Delete } from '@element-plus/icons-vue';
 import MarkdownIt from 'markdown-it';
 import { skillsApi } from '../../api/index.js';
 import type { ISkill } from '@xyxandwxx/agent-chat';
@@ -298,6 +302,33 @@ const handleImportSkill = async (options: any) => {
     }
   } catch (error: any) {
     ElMessage.error(error?.message || t('skills.import_failed'));
+  }
+};
+
+// ===== 删除技能 =====
+const handleDeleteSkill = async (skill: ISkill) => {
+  try {
+    await ElMessageBox.confirm(
+      t('skills.delete_confirm', { name: skill.name }),
+      t('common.warning'),
+      {
+        confirmButtonText: t('common.confirm'),
+        cancelButtonText: t('common.cancel'),
+        type: 'warning'
+      }
+    );
+
+    const res = await skillsApi.delete(skill.name);
+    if (res.success) {
+      ElMessage.success(t('common.delete_success'));
+      await loadSkills();
+    } else {
+      ElMessage.error(res.error || t('common.error'));
+    }
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      ElMessage.error(error?.message || t('common.error'));
+    }
   }
 };
 

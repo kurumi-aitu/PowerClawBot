@@ -282,11 +282,42 @@ func (sm *SkillManager) CreateSkill(skill messages.Skill) (*messages.Skill, erro
 	return &skill, nil
 }
 
-// DeleteSkill 删除技能
+// DeleteSkill 删除技能（同时删除数据库记录和本地目录）
 func (sm *SkillManager) DeleteSkill(skillName string) error {
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
 
+	// 1. 查找技能对应的本地目录
+	var skillDir string
+	for _, s := range sm.skills {
+		if s.Name == skillName {
+			if s.RootDir != "" {
+				skillDir = s.RootDir
+			} else {
+				// 默认路径: {rootDir}/skills/{skillName}
+				skillDir = filepath.Join(sm.config.GetRootDir(), "skills", skillName)
+			}
+			break
+		}
+	}
+
+	// 2. 删除本地目录
+	if skillDir != "" {
+		if _, err := os.Stat(skillDir); err == nil {
+			if err := os.RemoveAll(skillDir); err != nil {
+				if sm.logger != nil {
+					sm.logger.Warn(fmt.Sprintf("[SkillManager] 删除技能目录失败: %s, 错误: %v", skillDir, err))
+				}
+				// 目录删除失败不影响数据库删除，继续执行
+			} else {
+				if sm.logger != nil {
+					sm.logger.Info(fmt.Sprintf("[SkillManager] 技能目录已删除: %s", skillDir))
+				}
+			}
+		}
+	}
+
+	// 3. 删除数据库记录
 	ctx := context.Background()
 	b := database.NewBuilder(sm.db.GetDialect())
 	query, args, err := b.Delete("skills").Where(sq.Eq{"name": skillName}).ToSql()
@@ -297,6 +328,7 @@ func (sm *SkillManager) DeleteSkill(skillName string) error {
 		return err
 	}
 
+	// 4. 从内存列表中移除
 	for i, s := range sm.skills {
 		if s.Name == skillName {
 			sm.skills = append(sm.skills[:i], sm.skills[i+1:]...)
