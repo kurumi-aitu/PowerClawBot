@@ -190,7 +190,8 @@ export default {
         describe_required: '请输入智能体描述',
         enabled: '已启用',
         disabled: '已禁用',
-        export_success: '智能体导出成功'
+        export_success: '智能体导出成功',
+        import_title: '导入智能体'
     },
     agentGroups: {
         title: '智能体组编排',

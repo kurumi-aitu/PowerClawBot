@@ -190,7 +190,8 @@ export default {
         describe_required: 'Please enter agent description',
         enabled: 'Enabled',
         disabled: 'Disabled',
-        export_success: 'Agent exported successfully'
+        export_success: 'Agent exported successfully',
+        import_title: 'Import Agent'
     },
     agentGroups: {
         title: 'Agent Group Orchestration',
