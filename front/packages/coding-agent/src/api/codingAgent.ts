@@ -1,4 +1,4 @@
-import { setToken, clearToken, getApiInstance } from '@xyxandwxx/agent-chat'
+import { setToken, clearToken, getApiInstance, getSSEClient } from '@xyxandwxx/agent-chat'
 
 // 登录请求类型
 export interface LoginRequest {
@@ -329,6 +329,7 @@ export async function getInitTaskStatus(sessionId: string): Promise<InitStatus |
 
 /**
  * 通过 SSE 启动工作空间初始化（流式接收步骤进度）
+ * 使用 agent-chat 的 SSEClient，token 通过拦截器自动注入
  * @param sessionId 会话 ID
  * @param onStep 收到步骤事件时的回调
  * @param onDone 初始化完成时的回调
@@ -341,75 +342,44 @@ export function initWorkspaceSSE(
   onDone: (event: InitStepEvent) => void,
   onError: (error: string) => void
 ): AbortController {
-  const token = localStorage.getItem(TOKEN_KEY_DEFAULT) || ''
   const controller = new AbortController()
+  const sse = getSSEClient()
 
-  const url = `${api.defaults.baseURL}/coding-agent/workspace/init-sse`
-
-  fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+  sse.connect(
+    {
+      url: `${api.defaults.baseURL}/coding-agent/workspace/init-sse`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId }),
+      signal: controller.signal,
     },
-    body: JSON.stringify({ sessionId }),
-    signal: controller.signal
-  }).then(async (response) => {
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}))
-      onError(errorData.error || `请求失败: ${response.status}`)
-      return
-    }
-
-    const reader = response.body?.getReader()
-    if (!reader) {
-      onError('无法读取响应流')
-      return
-    }
-
-    const decoder = new TextDecoder()
-    let buffer = ''
-
-    try {
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-
-        buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split('\n')
-        buffer = lines.pop() || ''
-
-        let eventType = ''
-        for (const line of lines) {
-          if (line.startsWith('event: ')) {
-            eventType = line.substring(7).trim()
-          } else if (line.startsWith('data: ')) {
-            const data = line.substring(6)
-            try {
-              const parsed: InitStepEvent = JSON.parse(data)
-              if (eventType === 'step') {
-                onStep(parsed)
-              } else if (eventType === 'done') {
-                onDone(parsed)
-              } else if (eventType === 'error') {
-                onError(parsed.error || '初始化失败')
-              }
-            } catch {
-              console.error('[SSE] 解析数据失败:', data)
-            }
+    {
+      onEvent: {
+        step: (data) => {
+          try {
+            onStep(JSON.parse(data) as InitStepEvent)
+          } catch {
+            console.error('[SSE] 解析步骤数据失败:', data)
           }
+        },
+        done: (data) => {
+          try {
+            onDone(JSON.parse(data) as InitStepEvent)
+          } catch {
+            console.error('[SSE] 解析完成数据失败:', data)
+          }
+        },
+        error: (data) => {
+          onError(data || '初始化失败')
+        },
+      },
+      onError: (event) => {
+        if (!controller.signal.aborted) {
+          onError(event instanceof Error ? event.message : '请求失败')
         }
-      }
-    } catch (err) {
-      if (!controller.signal.aborted) {
-        onError(err instanceof Error ? err.message : '读取响应流失效')
-      }
+      },
     }
-  }).catch((err) => {
-    if (!controller.signal.aborted) {
-      onError(err instanceof Error ? err.message : '请求失败')
-    }
-  })
+  )
 
   return controller
 }
