@@ -14,7 +14,7 @@
         <!-- 搜索框 -->
         <el-input
           v-model="searchQuery"
-          placeholder="搜索工具（名称、描述）"
+          placeholder="搜索工具（名称、描述、所属库）"
           clearable
           class="search-input"
           style="width: 300px"

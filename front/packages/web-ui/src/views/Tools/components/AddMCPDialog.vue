@@ -153,11 +153,20 @@
           </template>
 
           <el-form-item label="环境变量">
-            <JsonEditor
-              v-model="envInput"
-              :rows="3"
-              placeholder='JSON格式: {"KEY": "value"}'
-            />
+            <div class="env-editor-wrapper">
+              <JsonEditor
+                v-model="envInput"
+                :rows="3"
+                placeholder='JSON格式: {"KEY": "value"}'
+                class="env-editor"
+              />
+              <el-button
+                class="fullscreen-btn"
+                :icon="FullScreen"
+                @click="envFullscreenVisible = true"
+                title="全屏编辑"
+              />
+            </div>
           </el-form-item>
         </el-form>
       </el-tab-pane>
@@ -174,12 +183,32 @@
       </el-button>
     </template>
   </el-dialog>
+
+  <!-- 环境变量全屏编辑对话框 -->
+  <el-dialog
+    v-model="envFullscreenVisible"
+    title="编辑环境变量"
+    fullscreen
+    :close-on-click-modal="false"
+  >
+    <div class="fullscreen-env-editor">
+      <JsonEditor
+        v-model="envInput"
+        :rows="20"
+        placeholder='JSON格式: {"KEY": "value", "TOKEN": "xxx"}'
+      />
+    </div>
+    <template #footer>
+      <el-button @click="envFullscreenVisible = false">关闭</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
+import { FullScreen } from '@element-plus/icons-vue';
 import { mcpsApi } from '../../../api/index.js';
 import type { MCPClientConfig } from '@xyxandwxx/agent-chat';
 import JsonEditor from '@/components/JsonEditor.vue';
@@ -210,6 +239,7 @@ const argsInput = ref('');
 const envInput = ref('');
 const submitting = ref(false);
 const formRef = ref<FormInstance>();
+const envFullscreenVisible = ref(false);
 
 const formData = ref<MCPClientConfig>({
   id: '',
@@ -466,5 +496,25 @@ const handleClose = () => {
   margin: 4px 0 8px;
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+/* 环境变量编辑器样式 */
+.env-editor-wrapper {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.env-editor {
+  flex: 1;
+}
+
+.fullscreen-btn {
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+
+.fullscreen-env-editor {
+  height: calc(100vh - 150px);
 }
 </style>
