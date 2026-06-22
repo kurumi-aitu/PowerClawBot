@@ -14,6 +14,16 @@
             <el-icon><Search /></el-icon>
           </template>
         </el-input>
+        <el-upload
+          :show-file-list="false"
+          :http-request="handleImportSkill"
+          accept=".zip"
+        >
+          <el-button size="default">
+            <el-icon><Upload /></el-icon>
+            {{ t('skills.import') }}
+          </el-button>
+        </el-upload>
         <el-button type="primary" size="default" @click="showCreateDialog">
           <el-icon><Plus /></el-icon>
           {{ t('skills.create') }}
@@ -189,7 +199,7 @@
 import { ref, reactive, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
-import { Plus, MagicStick, Search, View, Edit, Check } from '@element-plus/icons-vue';
+import { Plus, MagicStick, Search, View, Edit, Check, Upload } from '@element-plus/icons-vue';
 import MarkdownIt from 'markdown-it';
 import { skillsApi } from '../../api/index.js';
 import type { ISkill } from '@xyxandwxx/agent-chat';
@@ -272,6 +282,22 @@ const toggleSkillEnabled = async (name: string, enabled: boolean) => {
   } catch (error) {
     console.error('Failed to toggle skill:', error);
     ElMessage.error(t('common.error'));
+  }
+};
+
+// ===== 导入技能 =====
+const handleImportSkill = async (options: any) => {
+  const file = options.file;
+  try {
+    const res = await skillsApi.upload(file);
+    if (res.success) {
+      ElMessage.success(res.message || t('skills.import_success'));
+      await loadSkills();
+    } else {
+      ElMessage.error(res.error || t('skills.import_failed'));
+    }
+  } catch (error: any) {
+    ElMessage.error(error?.message || t('skills.import_failed'));
   }
 };
 

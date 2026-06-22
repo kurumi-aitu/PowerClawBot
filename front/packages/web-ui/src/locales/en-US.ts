@@ -252,7 +252,10 @@ export default {
         name_hint: 'Skill name will be used as a unique identifier and cannot be changed after creation',
         name_exists: 'Skill name already exists',
         describe_placeholder: 'Enter skill description',
-        prompt_placeholder: 'Enter skill prompt (Markdown supported)'
+        prompt_placeholder: 'Enter skill prompt (Markdown supported)',
+        import: 'Import Skill',
+        import_success: 'Skill imported successfully',
+        import_failed: 'Skill import failed'
     },
     tools: {
         title: 'Tool Management',
