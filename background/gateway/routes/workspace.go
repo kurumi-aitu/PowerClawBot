@@ -9,9 +9,22 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"power-claw-bot/common/interfaces"
-	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/gateway/middleware"
 )
+
+// getWorkspaceDir 获取会话的工作目录
+func getWorkspaceDir(sessionId string) string {
+	config := getConfig()
+	rootDir := config.GetRootDir()
+
+	if sessionId != "" {
+		// 会话工作目录: {rootDir}/workflow_contexts/{sessionId}/workspace
+		return filepath.Join(rootDir, "workflow_contexts", sessionId, "workspace")
+	}
+
+	// 无 sessionId 时返回根目录
+	return rootDir
+}
 
 // RegisterWorkspaceRoutes 注册工作空间相关路由
 func RegisterWorkspaceRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
@@ -21,8 +34,7 @@ func RegisterWorkspaceRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 		workspaceRouter.GET("/browse", middleware.AuthenticateToken(), func(c *gin.Context) {
 			dirPath := c.Query("path")
 			if dirPath == "" {
-				config := getConfig()
-				dirPath = config.GetRootDir()
+				dirPath = getWorkspaceDir(c.Query("sessionId"))
 			}
 
 			// 检查目录是否存在
@@ -126,16 +138,14 @@ func RegisterWorkspaceRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 		// 获取工作目录路径
 		workspaceRouter.GET("/dir", middleware.AuthenticateToken(), func(c *gin.Context) {
 			sessionId := c.Query("sessionId")
-			config := serverids.GetPowerClawConfig()
-			rootDir := config.GetRootDir()
+			workspaceDir := getWorkspaceDir(sessionId)
 
-			// 如果有 sessionId，可以扩展为获取会话特定的工作目录
-			// 目前统一返回根目录
-			_ = sessionId
+			// 确保目录存在
+			os.MkdirAll(workspaceDir, 0755)
 
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
-				"data":    rootDir,
+				"data":    workspaceDir,
 			})
 		})
 
@@ -143,20 +153,20 @@ func RegisterWorkspaceRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 		workspaceRouter.GET("/files", middleware.AuthenticateToken(), func(c *gin.Context) {
 			relativePath := c.Query("relativePath")
 			sessionId := c.Query("sessionId")
-			config := serverids.GetPowerClawConfig()
-			rootDir := config.GetRootDir()
+			workspaceDir := getWorkspaceDir(sessionId)
 
-			_ = sessionId
+			// 确保目录存在
+			os.MkdirAll(workspaceDir, 0755)
 
 			// 构建完整路径
-			fullPath := rootDir
+			fullPath := workspaceDir
 			if relativePath != "" {
-				fullPath = filepath.Join(rootDir, relativePath)
+				fullPath = filepath.Join(workspaceDir, relativePath)
 			}
 
 			// 安全检查：防止路径遍历攻击
 			absPath, err := filepath.Abs(fullPath)
-			if err != nil || !strings.HasPrefix(absPath, rootDir) {
+			if err != nil || !strings.HasPrefix(absPath, workspaceDir) {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
 					"error":   "无效的路径",
@@ -208,10 +218,7 @@ func RegisterWorkspaceRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 		workspaceRouter.GET("/file-content", middleware.AuthenticateToken(), func(c *gin.Context) {
 			relativePath := c.Query("relativePath")
 			sessionId := c.Query("sessionId")
-			config := serverids.GetPowerClawConfig()
-			rootDir := config.GetRootDir()
-
-			_ = sessionId
+			workspaceDir := getWorkspaceDir(sessionId)
 
 			if relativePath == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -222,11 +229,11 @@ func RegisterWorkspaceRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 			}
 
 			// 构建完整路径
-			fullPath := filepath.Join(rootDir, relativePath)
+			fullPath := filepath.Join(workspaceDir, relativePath)
 
 			// 安全检查：防止路径遍历攻击
 			absPath, err := filepath.Abs(fullPath)
-			if err != nil || !strings.HasPrefix(absPath, rootDir) {
+			if err != nil || !strings.HasPrefix(absPath, workspaceDir) {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
 					"error":   "无效的路径",
@@ -264,10 +271,7 @@ func RegisterWorkspaceRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 		workspaceRouter.GET("/download", middleware.AuthenticateToken(), func(c *gin.Context) {
 			relativePath := c.Query("relativePath")
 			sessionId := c.Query("sessionId")
-			config := serverids.GetPowerClawConfig()
-			rootDir := config.GetRootDir()
-
-			_ = sessionId
+			workspaceDir := getWorkspaceDir(sessionId)
 
 			if relativePath == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -278,11 +282,11 @@ func RegisterWorkspaceRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 			}
 
 			// 构建完整路径
-			fullPath := filepath.Join(rootDir, relativePath)
+			fullPath := filepath.Join(workspaceDir, relativePath)
 
 			// 安全检查：防止路径遍历攻击
 			absPath, err := filepath.Abs(fullPath)
-			if err != nil || !strings.HasPrefix(absPath, rootDir) {
+			if err != nil || !strings.HasPrefix(absPath, workspaceDir) {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
 					"error":   "无效的路径",
@@ -314,10 +318,7 @@ func RegisterWorkspaceRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 		workspaceRouter.GET("/file-info", middleware.AuthenticateToken(), func(c *gin.Context) {
 			relativePath := c.Query("relativePath")
 			sessionId := c.Query("sessionId")
-			config := serverids.GetPowerClawConfig()
-			rootDir := config.GetRootDir()
-
-			_ = sessionId
+			workspaceDir := getWorkspaceDir(sessionId)
 
 			if relativePath == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -328,11 +329,11 @@ func RegisterWorkspaceRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 			}
 
 			// 构建完整路径
-			fullPath := filepath.Join(rootDir, relativePath)
+			fullPath := filepath.Join(workspaceDir, relativePath)
 
 			// 安全检查
 			absPath, err := filepath.Abs(fullPath)
-			if err != nil || !strings.HasPrefix(absPath, rootDir) {
+			if err != nil || !strings.HasPrefix(absPath, workspaceDir) {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
 					"error":   "无效的路径",
