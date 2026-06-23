@@ -257,8 +257,11 @@ func extractZipArchive(zipPath, targetDir string) error {
 	defer reader.Close()
 
 	for _, file := range reader.File {
+		// 统一路径分隔符为正斜杠（兼容 Windows 和 Linux）
+		name := strings.ReplaceAll(file.Name, `\`, `/`)
+
 		// 构建目标路径
-		targetPath := filepath.Join(targetDir, file.Name)
+		targetPath := filepath.Join(targetDir, name)
 
 		// 检查目录遍历攻击（Zip Slip）
 		cleanTarget := filepath.Clean(targetPath)

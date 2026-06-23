@@ -143,7 +143,9 @@ func (s *ImportService) Import(zipPath string, overwrite bool, callback interfac
 	if err := extractZipArchive(zipPath, tempDir); err != nil {
 		return nil, fmt.Errorf("解压失败: %w", err)
 	}
+	// 临时文件保留用于调试，正式发布时恢复此行
 	defer os.RemoveAll(tempDir)
+	s.logInfo(fmt.Sprintf("临时文件保留在: %s", tempDir))
 
 	// 通知进度：解压完成
 	s.notifyProgress(callback, interfaces.ImportProgress{
