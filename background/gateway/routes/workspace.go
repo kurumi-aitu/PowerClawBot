@@ -1,12 +1,15 @@
 package routes
 
 import (
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"power-claw-bot/common/interfaces"
+	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/gateway/middleware"
 )
 
@@ -119,5 +122,282 @@ func RegisterWorkspaceRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 				"message": "删除成功",
 			})
 		})
+
+		// 获取工作目录路径
+		workspaceRouter.GET("/dir", middleware.AuthenticateToken(), func(c *gin.Context) {
+			sessionId := c.Query("sessionId")
+			config := serverids.GetPowerClawConfig()
+			rootDir := config.GetRootDir()
+
+			// 如果有 sessionId，可以扩展为获取会话特定的工作目录
+			// 目前统一返回根目录
+			_ = sessionId
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data":    rootDir,
+			})
+		})
+
+		// 列出工作目录下的文件/目录
+		workspaceRouter.GET("/files", middleware.AuthenticateToken(), func(c *gin.Context) {
+			relativePath := c.Query("relativePath")
+			sessionId := c.Query("sessionId")
+			config := serverids.GetPowerClawConfig()
+			rootDir := config.GetRootDir()
+
+			_ = sessionId
+
+			// 构建完整路径
+			fullPath := rootDir
+			if relativePath != "" {
+				fullPath = filepath.Join(rootDir, relativePath)
+			}
+
+			// 安全检查：防止路径遍历攻击
+			absPath, err := filepath.Abs(fullPath)
+			if err != nil || !strings.HasPrefix(absPath, rootDir) {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "无效的路径",
+				})
+				return
+			}
+
+			// 检查目录是否存在
+			info, err := os.Stat(absPath)
+			if err != nil || !info.IsDir() {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "目录不存在",
+				})
+				return
+			}
+
+			// 读取目录内容
+			entries, err := os.ReadDir(absPath)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "读取目录失败",
+				})
+				return
+			}
+
+			files := make([]gin.H, 0, len(entries))
+			for _, entry := range entries {
+				entryInfo, err := entry.Info()
+				if err != nil {
+					continue
+				}
+				files = append(files, gin.H{
+					"name":        entry.Name(),
+					"isDirectory": entry.IsDir(),
+					"size":        entryInfo.Size(),
+					"mtime":       entryInfo.ModTime().UnixMilli(),
+				})
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data":    files,
+			})
+		})
+
+		// 读取文件内容
+		workspaceRouter.GET("/file-content", middleware.AuthenticateToken(), func(c *gin.Context) {
+			relativePath := c.Query("relativePath")
+			sessionId := c.Query("sessionId")
+			config := serverids.GetPowerClawConfig()
+			rootDir := config.GetRootDir()
+
+			_ = sessionId
+
+			if relativePath == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "文件路径不能为空",
+				})
+				return
+			}
+
+			// 构建完整路径
+			fullPath := filepath.Join(rootDir, relativePath)
+
+			// 安全检查：防止路径遍历攻击
+			absPath, err := filepath.Abs(fullPath)
+			if err != nil || !strings.HasPrefix(absPath, rootDir) {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "无效的路径",
+				})
+				return
+			}
+
+			// 检查文件是否存在
+			info, err := os.Stat(absPath)
+			if err != nil || info.IsDir() {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "文件不存在",
+				})
+				return
+			}
+
+			// 读取文件内容
+			content, err := os.ReadFile(absPath)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "读取文件失败",
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data":    string(content),
+			})
+		})
+
+		// 下载文件
+		workspaceRouter.GET("/download", middleware.AuthenticateToken(), func(c *gin.Context) {
+			relativePath := c.Query("relativePath")
+			sessionId := c.Query("sessionId")
+			config := serverids.GetPowerClawConfig()
+			rootDir := config.GetRootDir()
+
+			_ = sessionId
+
+			if relativePath == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "文件路径不能为空",
+				})
+				return
+			}
+
+			// 构建完整路径
+			fullPath := filepath.Join(rootDir, relativePath)
+
+			// 安全检查：防止路径遍历攻击
+			absPath, err := filepath.Abs(fullPath)
+			if err != nil || !strings.HasPrefix(absPath, rootDir) {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "无效的路径",
+				})
+				return
+			}
+
+			// 检查文件是否存在
+			info, err := os.Stat(absPath)
+			if err != nil || info.IsDir() {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "文件不存在",
+				})
+				return
+			}
+
+			// 设置响应头
+			c.Header("Content-Description", "File Transfer")
+			c.Header("Content-Transfer-Encoding", "binary")
+			c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%s", filepath.Base(absPath)))
+			c.Header("Content-Type", "application/octet-stream")
+
+			// 发送文件
+			c.File(absPath)
+		})
+
+		// 获取文件信息（用于文件树节点展开）
+		workspaceRouter.GET("/file-info", middleware.AuthenticateToken(), func(c *gin.Context) {
+			relativePath := c.Query("relativePath")
+			sessionId := c.Query("sessionId")
+			config := serverids.GetPowerClawConfig()
+			rootDir := config.GetRootDir()
+
+			_ = sessionId
+
+			if relativePath == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "路径不能为空",
+				})
+				return
+			}
+
+			// 构建完整路径
+			fullPath := filepath.Join(rootDir, relativePath)
+
+			// 安全检查
+			absPath, err := filepath.Abs(fullPath)
+			if err != nil || !strings.HasPrefix(absPath, rootDir) {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "无效的路径",
+				})
+				return
+			}
+
+			// 获取文件信息
+			info, err := os.Stat(absPath)
+			if err != nil {
+				c.JSON(http.StatusNotFound, gin.H{
+					"success": false,
+					"error":   "文件或目录不存在",
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"data": gin.H{
+					"name":        info.Name(),
+					"isDirectory": info.IsDir(),
+					"size":        info.Size(),
+					"mtime":       info.ModTime().UnixMilli(),
+				},
+			})
+		})
 	}
+}
+
+// readDirRecursive 递归读取目录（用于文件树初始化）
+func readDirRecursive(dirPath string, rootDir string) ([]gin.H, error) {
+	entries, err := os.ReadDir(dirPath)
+	if err != nil {
+		return nil, err
+	}
+
+	files := make([]gin.H, 0, len(entries))
+	for _, entry := range entries {
+		entryPath := filepath.Join(dirPath, entry.Name())
+		relPath, _ := filepath.Rel(rootDir, entryPath)
+
+		entryInfo, err := entry.Info()
+		if err != nil {
+			continue
+		}
+
+		item := gin.H{
+			"name":        entry.Name(),
+			"path":        relPath,
+			"isDirectory": entry.IsDir(),
+			"size":        entryInfo.Size(),
+			"mtime":       entryInfo.ModTime().UnixMilli(),
+		}
+
+		// 如果是目录，递归读取子目录（限制深度）
+		if entry.IsDir() {
+			children, err := readDirRecursive(entryPath, rootDir)
+			if err == nil {
+				item["children"] = children
+			}
+		}
+
+		files = append(files, item)
+	}
+
+	return files, nil
 }
