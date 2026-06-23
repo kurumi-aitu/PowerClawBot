@@ -423,17 +423,15 @@ func (s *ExportService) writeSkills(tempDir string, skills []*messages.Skill) er
 			sourceDir = filepath.Join(s.config.GetRootDir(), "skills", skill.Name)
 		}
 
-		// 检查源目录是否存在
+		// 检查源目录是否存在，不存在则报错
 		if _, err := os.Stat(sourceDir); os.IsNotExist(err) {
-			s.logWarn(fmt.Sprintf("技能目录 %s 不存在，跳过", sourceDir))
-			continue
+			return fmt.Errorf("技能目录不存在: %s", sourceDir)
 		}
 
 		// 复制技能目录
 		targetDir := filepath.Join(skillsDir, skill.Name)
 		if err := CopyDirectory(sourceDir, targetDir); err != nil {
-			s.logWarn(fmt.Sprintf("复制技能 %s 失败: %v", skill.Name, err))
-			continue
+			return fmt.Errorf("复制技能 %s 失败: %w", skill.Name, err)
 		}
 
 		// 计算目录校验和
