@@ -652,45 +652,45 @@
           <div v-if="conflicts.hasConflict" class="conflict-details">
             <el-alert :title="t('agentGroups.import_conflicts')" type="warning" :closable="false" show-icon>
               <div class="conflict-list">
-                <!-- 智能体冲突 -->
-                <div v-if="conflicts.agentConflicts && conflicts.agentConflicts.length > 0" class="conflict-item">
+                <!-- 智能体冲突（只显示已存在的） -->
+                <div v-if="existingAgentConflicts.length > 0" class="conflict-item">
                   <p class="conflict-label">{{ t('agentGroups.conflicting_agents') }}:</p>
                   <div class="tags">
                     <el-tag
-                      v-for="item in conflicts.agentConflicts"
+                      v-for="item in existingAgentConflicts"
                       :key="item.name"
                       size="small"
-                      :type="item.exists ? 'warning' : 'info'"
+                      type="warning"
                     >
                       {{ item.name }}
                     </el-tag>
                   </div>
                 </div>
 
-                <!-- 技能冲突 -->
-                <div v-if="conflicts.skillConflicts && conflicts.skillConflicts.length > 0" class="conflict-item">
+                <!-- 技能冲突（只显示已存在的） -->
+                <div v-if="existingSkillConflicts.length > 0" class="conflict-item">
                   <p class="conflict-label">{{ t('agentGroups.conflicting_skills') }}:</p>
                   <div class="tags">
                     <el-tag
-                      v-for="item in conflicts.skillConflicts"
+                      v-for="item in existingSkillConflicts"
                       :key="item.name"
                       size="small"
-                      :type="item.exists ? 'warning' : 'info'"
+                      type="warning"
                     >
                       {{ item.name }}
                     </el-tag>
                   </div>
                 </div>
 
-                <!-- MCP 服务冲突 -->
-                <div v-if="conflicts.mcpConflicts && conflicts.mcpConflicts.length > 0" class="conflict-item">
+                <!-- MCP 服务冲突（只显示已存在的） -->
+                <div v-if="existingMcpConflicts.length > 0" class="conflict-item">
                   <p class="conflict-label">{{ t('agentGroups.conflicting_mcps') }}:</p>
                   <div class="tags">
                     <el-tag
-                      v-for="item in conflicts.mcpConflicts"
+                      v-for="item in existingMcpConflicts"
                       :key="item.name"
                       size="small"
-                      :type="item.exists ? 'warning' : 'info'"
+                      type="warning"
                     >
                       {{ item.name }}
                     </el-tag>
@@ -813,6 +813,17 @@ const conflicts = ref<ConflictReport | null>(null);
 const importing = ref(false);
 const importProgress = ref<ImportProgress | null>(null);
 const importAbortController = ref<AbortController | null>(null);
+
+// 过滤出实际存在的冲突项
+const existingAgentConflicts = computed(() =>
+  conflicts.value?.agentConflicts?.filter(item => item.exists) || []
+);
+const existingSkillConflicts = computed(() =>
+  conflicts.value?.skillConflicts?.filter(item => item.exists) || []
+);
+const existingMcpConflicts = computed(() =>
+  conflicts.value?.mcpConflicts?.filter(item => item.exists) || []
+);
 
 // ===== 编辑表单 =====
 const editForm = reactive({
