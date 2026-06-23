@@ -328,6 +328,45 @@ export class SSEClient {
                 let buffer = '';
                 let eventType = 'message';
 
+                // 处理 SSE 行的辅助函数
+                const processLine = (line: string) => {
+                    if (line.startsWith('event: ')) {
+                        eventType = line.slice(7).trim();
+                        return;
+                    }
+
+                    if (line.startsWith('data: ')) {
+                        const data = line.slice(6);
+
+                        // 执行响应拦截器
+                        let interceptedData: string | false = data;
+                        for (const interceptor of this.responseInterceptors) {
+                            if (interceptor.onMessage) {
+                                const result = interceptor.onMessage(data, eventType);
+                                if (result === false) {
+                                    interceptedData = false;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (interceptedData !== false) {
+                            const parsedData = parseSSEData(interceptedData);
+                            const mockEvent = new MessageEvent(eventType, { data: parsedData });
+                            handlers.onMessage?.(parsedData, eventType, mockEvent);
+                            handlers.onEvent?.[eventType]?.(parsedData, mockEvent);
+                        }
+
+                        eventType = 'message'; // 重置
+                        return;
+                    }
+
+                    // SSE 注释行（: 开头）或空行
+                    if (line.startsWith(':') || line.trim() === '') {
+                        eventType = 'message';
+                    }
+                };
+
                 while (active) {
                     const { done, value } = await reader.read();
                     if (done) break;
@@ -337,41 +376,15 @@ export class SSEClient {
                     buffer = lines.pop() || '';
 
                     for (const line of lines) {
-                        if (line.startsWith('event: ')) {
-                            eventType = line.slice(7).trim();
-                            continue;
-                        }
+                        processLine(line);
+                    }
+                }
 
-                        if (line.startsWith('data: ')) {
-                            const data = line.slice(6);
-
-                            // 执行响应拦截器
-                            let interceptedData: string | false = data;
-                            for (const interceptor of this.responseInterceptors) {
-                                if (interceptor.onMessage) {
-                                    const result = interceptor.onMessage(data, eventType);
-                                    if (result === false) {
-                                        interceptedData = false;
-                                        break;
-                                    }
-                                }
-                            }
-
-                            if (interceptedData !== false) {
-                                const parsedData = parseSSEData(interceptedData);
-                                const mockEvent = new MessageEvent(eventType, { data: parsedData });
-                                handlers.onMessage?.(parsedData, eventType, mockEvent);
-                                handlers.onEvent?.[eventType]?.(parsedData, mockEvent);
-                            }
-
-                            eventType = 'message'; // 重置
-                            continue;
-                        }
-
-                        // SSE 注释行（: 开头）或空行
-                        if (line.startsWith(':') || line.trim() === '') {
-                            eventType = 'message';
-                        }
+                // 处理 buffer 中剩余的数据（流结束时可能还有未处理的事件）
+                if (buffer.trim()) {
+                    const remainingLines = buffer.split('\n');
+                    for (const line of remainingLines) {
+                        processLine(line);
                     }
                 }
 

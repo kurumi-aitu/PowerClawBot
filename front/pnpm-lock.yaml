@@ -46,8 +46,8 @@ importers:
         specifier: ^1.17.0
         version: 1.17.0(vue@3.5.35(typescript@5.9.3))
       '@xyxandwxx/api-gateway':
-        specifier: ^1.0.12
-        version: 1.0.12
+        specifier: workspace:*
+        version: link:../api-gateway
       '@xyxandwxx/transport':
         specifier: ^0.1.13
         version: 0.1.13

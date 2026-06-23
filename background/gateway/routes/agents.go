@@ -533,12 +533,15 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 		// 导入智能体/组（SSE 进度推送）
 		agentRouter.POST("/import", middleware.AuthenticateToken(), func(c *gin.Context) {
+			// 先设置 SSE 响应头，确保所有响应都使用 SSE 格式
+			c.Header("Content-Type", "text/event-stream")
+			c.Header("Cache-Control", "no-cache")
+			c.Header("Connection", "keep-alive")
+
 			file, err := c.FormFile("file")
 			if err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"success": false,
-					"error":   "未上传文件",
-				})
+				c.SSEvent("error", "未上传文件")
+				c.Writer.Flush()
 				return
 			}
 
@@ -547,20 +550,13 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			os.MkdirAll(uploadDir, 0755)
 			uploadPath := filepath.Join(uploadDir, filepath.Base(file.Filename))
 			if err := c.SaveUploadedFile(file, uploadPath); err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"success": false,
-					"error":   "保存上传文件失败",
-				})
+				c.SSEvent("error", "保存上传文件失败")
+				c.Writer.Flush()
 				return
 			}
 			defer os.Remove(uploadPath)
 
 			overwrite := c.PostForm("overwrite") == "true"
-
-			// 设置 SSE 响应头
-			c.Header("Content-Type", "text/event-stream")
-			c.Header("Cache-Control", "no-cache")
-			c.Header("Connection", "keep-alive")
 
 			service := serverids.GetImportAndExportService()
 
@@ -573,17 +569,15 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 			result, err := service.Import(uploadPath, overwrite, callback)
 			if err != nil {
-				if strings.Contains(err.Error(), "冲突") {
-					c.SSEvent("error", err.Error())
-					return
-				}
 				c.SSEvent("error", err.Error())
+				c.Writer.Flush()
 				return
 			}
 
 			// 导入完成
 			data, _ := json.Marshal(result)
 			c.SSEvent("done", string(data))
+			c.Writer.Flush()
 		})
 	}
 }

@@ -123,7 +123,7 @@ export const agentsApi = {
                 {
                     url: '/agents/import',
                     method: 'POST',
-                    headers: { 'Content-Type': 'multipart/form-data' },
+                    // 不要手动设置 Content-Type，浏览器会自动设置 multipart/form-data 和 boundary
                     body: formData,
                     signal,
                 },
@@ -144,11 +144,7 @@ export const agentsApi = {
                         },
                     },
                     onClose: () => {
-                        if (result) {
-                            resolve({ success: true, data: result });
-                        } else {
-                            reject(new Error('导入未返回结果'));
-                        }
+                        resolve({ success: true, data: result || undefined });
                     },
                     onError: (event) => {
                         reject(event instanceof Error ? event : new Error('导入连接失败'));
