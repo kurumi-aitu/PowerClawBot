@@ -100,6 +100,10 @@ export const useUserStore = defineStore('user', () => {
      * @param params.token 直接传入 token（优先级最高）
      */
     const init = (params?: { token?: string }) => {
+        if (isLoggedIn.value) {
+            return;
+        }
+
         // 注册 config 层的 token 异常处理器（axios 拦截器 401/403 时触发）
         registerTokenExpiredHandler(() => {
             triggerTokenExpired('TOKEN_EXPIRED', '登录已过期');
@@ -109,7 +113,7 @@ export const useUserStore = defineStore('user', () => {
         let resolvedToken = params?.token || getConfigToken();
 
         if (!resolvedToken) {
-            // 无 token，保持未登录
+            // 无 token，保持未登录状态
             return;
         }
 
@@ -158,6 +162,9 @@ export const useUserStore = defineStore('user', () => {
             const response = await usersApi.tenantLogin(data);
 
             if (response.success && response.data) {
+                if(!token.value) {
+                    token.value = getConfigToken();
+                }
                 user.value = response.data;
                 // 保存用户信息到 localStorage
                 saveUserToStorage(response.data);
