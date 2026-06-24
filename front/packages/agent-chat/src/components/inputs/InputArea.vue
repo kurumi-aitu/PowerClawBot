@@ -425,46 +425,71 @@ const knowledgeStartIndex = ref(-1);
 const selectedKnowledgeIndex = ref(0);
 const knowledgePanelRef = ref<HTMLElement>();
 
+// 数据加载状态标记
+/** 是否已从后端获取过智能体列表 */
+const agentsFetched = ref(false);
+/** 是否已从后端获取过知识库列表 */
+const knowledgeFetched = ref(false);
+
 // 最大文件大小：10MB
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 /**
- * 加载智能体和智能体组
- * 优先使用外部传入的 inputAgentsData，否则从后端获取
+ * 从后端加载智能体和智能体组列表
+ * 条件：用户已登录、没有外部传入 inputAgentsData、且未获取过
  */
-onMounted(async () => {
-  if (props.inputAgentsData && props.inputAgentsData.length > 0) {
-    // 使用外部传入的数据
-    mentionItems.value = [...props.inputAgentsData];
-  } else {
-    // 从后端获取，转换为统一的 ExtraAgentData 格式
-    try {
-      const [agentsRes, groupsRes] = await Promise.all([
-        agentsApi.getAll(),
-        agentGroupsApi.getAll(),
-      ]);
-      const items: ExtraAgentData[] = [];
-      if (agentsRes.success && agentsRes.data) {
-        items.push(...agentsRes.data.map(a => ({
-          agent: a.name,
-          agentType: 'agent' as const,
-          describe: a.describe
-        })));
-      }
-      if (groupsRes.success && groupsRes.data) {
-        items.push(...groupsRes.data.map(g => ({
-          agent: g.name,
-          agentType: 'group' as const,
-          describe: g.describe
-        })));
-      }
-      mentionItems.value = items;
-    } catch (error) {
-      console.error('[InputArea] Failed to load agents/groups:', error);
-    }
+const fetchAgents = async () => {
+  // 如果已有外部数据或已获取过，跳过
+  if ((props.inputAgentsData && props.inputAgentsData.length > 0) || agentsFetched.value) {
+    return;
+  }
+  // 检查用户是否已登录
+  if (!userStore.isLoggedIn) {
+    return;
   }
 
-  // 加载知识库组列表
+  agentsFetched.value = true;
+  try {
+    const [agentsRes, groupsRes] = await Promise.all([
+      agentsApi.getAll(),
+      agentGroupsApi.getAll(),
+    ]);
+    const items: ExtraAgentData[] = [];
+    if (agentsRes.success && agentsRes.data) {
+      items.push(...agentsRes.data.map(a => ({
+        agent: a.name,
+        agentType: 'agent' as const,
+        describe: a.describe
+      })));
+    }
+    if (groupsRes.success && groupsRes.data) {
+      items.push(...groupsRes.data.map(g => ({
+        agent: g.name,
+        agentType: 'group' as const,
+        describe: g.describe
+      })));
+    }
+    mentionItems.value = items;
+  } catch (error) {
+    console.error('[InputArea] Failed to load agents/groups:', error);
+  }
+};
+
+/**
+ * 从后端加载知识库组列表
+ * 条件：用户已登录、数据为空、且未获取过
+ */
+const fetchKnowledgeGroups = async () => {
+  // 如果已获取过或数据不为空，跳过
+  if (knowledgeFetched.value || knowledgeGroups.value.length > 0) {
+    return;
+  }
+  // 检查用户是否已登录
+  if (!userStore.isLoggedIn) {
+    return;
+  }
+
+  knowledgeFetched.value = true;
   try {
     const result = await knowledgeApi.listGroups();
     if (result.success && result.data?.groups) {
@@ -472,6 +497,26 @@ onMounted(async () => {
     }
   } catch (error) {
     console.error('[InputArea] Failed to load knowledge groups:', error);
+  }
+};
+
+/**
+ * 组件挂载时初始化
+ * 如果用户已登录，直接预加载智能体列表和知识库组列表
+ */
+onMounted(async () => {
+  // 如果有外部传入的智能体数据，直接使用
+  if (props.inputAgentsData && props.inputAgentsData.length > 0) {
+    mentionItems.value = [...props.inputAgentsData];
+    agentsFetched.value = true;
+  }
+
+  // 用户已登录时，预加载数据
+  if (userStore.isLoggedIn) {
+    // 如果没有外部传入智能体数据，预加载智能体列表
+    if (!props.inputAgentsData)
+      fetchAgents();
+    fetchKnowledgeGroups();
   }
 
   document.addEventListener('mousedown', handleClickOutside);
@@ -571,6 +616,8 @@ const handleInput = () => {
         showKnowledgePanel.value = true;
         selectedKnowledgeIndex.value = 0;
         showMentionPanel.value = false;
+        // 按需加载知识库列表（仅首次，数据为空时）
+        fetchKnowledgeGroups();
         return;
       }
     }
@@ -586,6 +633,8 @@ const handleInput = () => {
         showMentionPanel.value = true;
         selectedMentionIndex.value = 0;
         showKnowledgePanel.value = false;
+        // 按需加载智能体列表（仅首次，无外部数据时）
+        fetchAgents();
         return;
       }
     }
