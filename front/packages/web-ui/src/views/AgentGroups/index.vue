@@ -580,6 +580,20 @@ const exportGroup = async (groupName: string) => {
     // 但也可能是完整的 AxiosResponse，需要兼容处理
     const blob = response instanceof Blob ? response : response.data;
 
+    // 检查是否是错误响应（JSON 格式的 Blob）
+    if (blob instanceof Blob && blob.type === 'application/json') {
+      const text = await blob.text();
+      try {
+        const errorData = JSON.parse(text);
+        if (!errorData.success && errorData.error) {
+          ElMessage.error(errorData.error);
+          return;
+        }
+      } catch {
+        // 解析失败，继续正常的下载流程
+      }
+    }
+
     // 创建下载链接
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -591,9 +605,24 @@ const exportGroup = async (groupName: string) => {
     window.URL.revokeObjectURL(url);
 
     ElMessage.success(t('agentGroups.export_success'));
-  } catch (error) {
+  } catch (error: any) {
     console.error('Failed to export group:', error);
-    ElMessage.error(t('common.error'));
+    // 尝试从错误响应中提取具体的错误信息
+    let errorMessage = t('common.error');
+    if (error?.response?.data instanceof Blob) {
+      try {
+        const text = await error.response.data.text();
+        const errorData = JSON.parse(text);
+        if (errorData.error) {
+          errorMessage = errorData.error;
+        }
+      } catch {
+        // 解析失败，使用默认错误信息
+      }
+    } else if (error?.message) {
+      errorMessage = error.message;
+    }
+    ElMessage.error(errorMessage);
   }
 };
 

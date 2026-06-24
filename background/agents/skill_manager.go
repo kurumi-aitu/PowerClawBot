@@ -245,7 +245,7 @@ func (sm *SkillManager) GetEnabledSkills() []messages.Skill {
 	return result
 }
 
-// CreateSkill 创建技能
+// CreateSkill 创建技能（同时创建本地目录和 skill.md 文件）
 func (sm *SkillManager) CreateSkill(skill messages.Skill) (*messages.Skill, error) {
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
@@ -255,6 +255,25 @@ func (sm *SkillManager) CreateSkill(skill messages.Skill) (*messages.Skill, erro
 			return nil, fmt.Errorf("技能已存在: %s", skill.Name)
 		}
 	}
+
+	// 创建技能目录: config.rootDir / skills / <skillname> /
+	skillDir := filepath.Join(sm.config.GetRootDir(), "skills", skill.Name)
+	if err := os.MkdirAll(skillDir, 0755); err != nil {
+		return nil, fmt.Errorf("创建技能目录失败: %w", err)
+	}
+
+	// 生成并写入 skill.md 文件
+	skillMdPath := filepath.Join(skillDir, "skill.md")
+	skillContent := GenerateSkillContent(skill)
+	if err := os.WriteFile(skillMdPath, []byte(skillContent), 0644); err != nil {
+		// 写入失败时清理已创建的目录
+		os.RemoveAll(skillDir)
+		return nil, fmt.Errorf("写入 skill.md 文件失败: %w", err)
+	}
+
+	// 设置技能的 RootDir 和 SkillFileName
+	skill.RootDir = skillDir
+	skill.SkillFileName = "skill.md"
 
 	ctx := context.Background()
 	b := database.NewBuilder(sm.db.GetDialect())
@@ -269,15 +288,19 @@ func (sm *SkillManager) CreateSkill(skill messages.Skill) (*messages.Skill, erro
 		Values(row.Name, row.Description, row.Prompt, row.RootDir, row.SkillFileName, row.IsGlobal, row.IsEnabled, row.CreatedAt, row.UpdatedAt).
 		ToSql()
 	if err != nil {
+		// SQL 构建失败时清理已创建的目录
+		os.RemoveAll(skillDir)
 		return nil, err
 	}
 	if _, err := sm.db.ExecContext(ctx, query, args...); err != nil {
+		// 数据库写入失败时清理已创建的目录
+		os.RemoveAll(skillDir)
 		return nil, err
 	}
 
 	sm.skills = append(sm.skills, skill)
 	if sm.logger != nil {
-		sm.logger.Info(fmt.Sprintf("[SkillManager] 技能已创建: %s", skill.Name))
+		sm.logger.Info(fmt.Sprintf("[SkillManager] 技能已创建: %s, 目录: %s", skill.Name, skillDir))
 	}
 	return &skill, nil
 }
