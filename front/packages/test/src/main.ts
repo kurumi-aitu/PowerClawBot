@@ -48,7 +48,8 @@ app.use(ElementPlus);
 
 // 初始化登录状态（从 localStorage 恢复 token 和用户信息）
 const userStore = useUserStore();
-userStore.init();
-setAppInitialized(true);
+userStore.init().then(() => {
+  setAppInitialized(true);
+});
 
 app.mount('#app');

@@ -8,7 +8,10 @@ export interface User {
     agent?: string;
     /** 绑定类型：agent（智能体）或 group（智能体组） */
     agentType?: 'agent' | 'group';
+    /** 是否启用 */
+    isEnabled?: boolean;
     createdAt?: number;
+    updatedAt?: number;
     lastLoginAt?: number;
     /** 租户ID（仅当角色为 tenant 时使用） */
     tenantId?: string;

@@ -99,7 +99,7 @@ export const useUserStore = defineStore('user', () => {
      * @param params 可选参数
      * @param params.token 直接传入 token（优先级最高）
      */
-    const init = (params?: { token?: string }) => {
+    const init = async (params?: { token?: string }) => {
         if (isLoggedIn.value) {
             return;
         }
@@ -122,11 +122,17 @@ export const useUserStore = defineStore('user', () => {
         setConfigToken(resolvedToken);
 
         // 3. 从 localStorage 恢复用户信息
-        const cachedUser = loadUserFromStorage();
+        let cachedUser = loadUserFromStorage();
         if (cachedUser) {
             user.value = cachedUser;
+        } else {
+            // 无用户信息，尝试从后端获取
+            const currentUser = await usersApi.getCurrentUser();
+            if (currentUser.data) {
+                user.value = currentUser.data;
+                saveUserToStorage(currentUser.data);
+            }
         }
-        // 无缓存用户信息时，保持未登录状态（等待 login/tenantLogin 设置）
     };
 
     /**

@@ -41,10 +41,10 @@ const loadChatSettings = async () => {
 };
 
 // 同步初始化登录状态（从 localStorage 恢复 token 和用户信息）
-userStore.init();
-
-// 标记初始化完成，通知路由守卫可以执行
-setAppInitialized(true);
+userStore.init().then(() => {
+  console.log('用户信息初始化完成')
+  setAppInitialized(true);
+});
 
 // 已登录时异步加载聊天设置（不阻塞初始化）
 if (userStore.isLoggedIn) {

@@ -50,11 +50,13 @@ const pinia = createPinia()
 app.use(pinia)
 app.use(ElementPlus)
 app.use(router)
-
 // 初始化登录状态（从 localStorage 恢复 token 和用户信息）
 const userStore = useUserStore()
-userStore.init()
-setAppInitialized(true)
+userStore.init().then(() => {
+  setAppInitialized(true)
+})
+
+
 
 // 注册会话变更回调（需要在 pinia 挂载后执行）
 const workspaceStore = useWorkspaceStore()

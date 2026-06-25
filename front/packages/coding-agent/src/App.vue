@@ -7,8 +7,15 @@ import LoginPage from './views/LoginPage.vue'
 const userStore = useUserStore()
 const isLoggedIn = computed(() => userStore.isLoggedIn)
 
+// 刷新登录状态（登录成功后调用，重新从 token 恢复用户信息）
+const checkLoginStatus = () => {
+  // 重新初始化，从 localStorage 恢复 token 和用户信息
+  userStore.init()
+}
+
 // 提供给子组件
 provide('isLoggedIn', isLoggedIn)
+provide('checkLoginStatus', checkLoginStatus)
 </script>
 
 <template>

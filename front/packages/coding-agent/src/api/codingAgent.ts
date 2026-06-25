@@ -1,4 +1,4 @@
-import { setToken, clearToken, getApiInstance, getSSEClient, getToken } from '@xyxandwxx/agent-chat'
+import { setToken, clearToken, getApiInstance, getSSEClient, getToken, useChatStore, useUserStore } from '@xyxandwxx/agent-chat'
 import axios from 'axios'
 
 // 登录请求类型
@@ -98,8 +98,9 @@ interface ApiResponse<T = unknown> {
 }
 
 // 获取 agent-chat 的 axios 实例（已配置 token 拦截器和错误处理）
+// DEV 模式下使用 /api 前缀，通过 Vite proxy 转发到后端（localhost:3001）
 const api = axios.create({
-  baseURL: import.meta.env.DEV ? 'http://localhost:3001' : '',
+  baseURL: '/api',
 })
 
 api.interceptors.request.use(
@@ -133,6 +134,8 @@ export async function login(data: LoginRequest): Promise<LoginResponse> {
   if (res.success && res.data) {
     // 统一使用 agent-chat 的 setToken 管理 token
     setToken(res.data.accessToken)
+    const userStore = useUserStore()
+    await userStore.init()
     return res.data
   }
   throw new Error(res.error || '登录失败')
