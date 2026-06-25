@@ -2,7 +2,9 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import 'element-plus/dist/index.css'
-import { initAgentChatConfig, useUserStore } from '@xyxandwxx/agent-chat'
+import { initAgentChatConfig, useUserStore
+  , getWebSocketConfig
+ } from '@xyxandwxx/agent-chat'
 import { setNotifyHandler } from '@xyxandwxx/agent-chat'
 import { useWorkspaceStore } from './stores/workspace'
 import router, { setAppInitialized } from './router'
@@ -27,6 +29,7 @@ setNotifyHandler({
 // 生产环境：同域访问
 const prodHost = window.location.hostname
 const prodPort = 3000
+
 initAgentChatConfig({
   tokenStorage: {
     token: tokenFromUrl || ''
@@ -37,10 +40,12 @@ initAgentChatConfig({
   websocket: {
     host: prodHost,
     port: prodPort,
-    path: import.meta.env.VITE_WS_PATH || '/ws',
+    path: '/ws',
     reconnectDelay: 5000
   }
 })
+
+console.log('agent-chat 配置:', getWebSocketConfig())  
 
 // 创建应用
 const app = createApp(App)

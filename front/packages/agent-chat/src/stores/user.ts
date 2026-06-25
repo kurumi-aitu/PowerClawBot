@@ -35,32 +35,6 @@ export const useUserStore = defineStore('user', () => {
     // ==================== 内部方法 ====================
 
     /**
-     * 保存用户信息到 localStorage
-     */
-    const saveUserToStorage = (userInfo: User) => {
-        try {
-            localStorage.setItem(USER_INFO_KEY, JSON.stringify(userInfo));
-        } catch (e) {
-            console.error('[UserStore] 保存用户信息到 localStorage 失败:', e);
-        }
-    };
-
-    /**
-     * 从 localStorage 读取用户信息
-     */
-    const loadUserFromStorage = (): User | null => {
-        try {
-            const stored = localStorage.getItem(USER_INFO_KEY);
-            if (stored) {
-                return JSON.parse(stored) as User;
-            }
-        } catch (e) {
-            console.error('[UserStore] 从 localStorage 读取用户信息失败:', e);
-        }
-        return null;
-    };
-
-    /**
      * 执行登出（清除本地状态，不调用后端）
      */
     const clearAuth = () => {
@@ -121,18 +95,19 @@ export const useUserStore = defineStore('user', () => {
         token.value = resolvedToken;
         setConfigToken(resolvedToken);
 
-        // 3. 从 localStorage 恢复用户信息
-        let cachedUser = loadUserFromStorage();
-        if (cachedUser) {
-            user.value = cachedUser;
-        } else {
-            // 无用户信息，尝试从后端获取
-            const currentUser = await usersApi.getCurrentUser();
-            if (currentUser.data) {
-                user.value = currentUser.data;
-                saveUserToStorage(currentUser.data);
-            }
+        // 无用户信息，尝试从后端获取
+        const currentUser = await usersApi.getCurrentUser();
+        if (currentUser.data) {
+            user.value = currentUser.data;
         }
+
+        // // 3. 从 localStorage 恢复用户信息
+        // let cachedUser = loadUserFromStorage();
+        // if (cachedUser) {
+        //     user.value = cachedUser;
+        // } else {
+            
+        // }
     };
 
     /**
@@ -149,7 +124,6 @@ export const useUserStore = defineStore('user', () => {
                 token.value = response.data.accessToken;
                 setConfigToken(response.data.accessToken);
                 // 保存用户信息到 localStorage
-                saveUserToStorage(response.data.user);
                 return response.data;
             }
             throw new Error(response.error || '登录失败');
@@ -173,7 +147,6 @@ export const useUserStore = defineStore('user', () => {
                 }
                 user.value = response.data;
                 // 保存用户信息到 localStorage
-                saveUserToStorage(response.data);
                 return response.data;
             }
             throw new Error(response.error || '租户登录失败');

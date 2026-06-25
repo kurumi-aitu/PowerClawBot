@@ -432,27 +432,27 @@ watch(isReady, (ready) => {
 
     <!-- 内容区 -->
     <div class="workspace__content">
-      <!-- 未连接提示 -->
-      <div v-if="!chatStore.isConnected" class="workspace__connecting">
-        <el-icon class="is-loading" :size="48" color="#909399"><Loading /></el-icon>
-        <h3>正在连接服务器</h3>
-        <p>请稍候，正在建立连接...</p>
-      </div>
-
       <!-- 未绑定智能体提示 -->
-      <div v-else-if="!hasAgent" class="workspace__no-agent">
+      <div v-if="!hasAgent" class="workspace__no-agent">
         <el-icon :size="48" color="#f59e0b"><WarningFilled /></el-icon>
         <h3>未绑定智能体</h3>
         <p>当前用户尚未绑定智能体，无法使用快照和历史功能。</p>
         <p>请联系管理员为您配置绑定智能体后再试。</p>
       </div>
 
-      <!-- 工作空间未初始化：显示模板选择器 -->
+      <!-- 工作空间未初始化：显示模板选择器（不需要 WebSocket 连接） -->
       <div v-else-if="!isWorkspaceInited && !isCheckingInit" class="workspace__init">
         <TemplateSelector
           :session-id="chatStore.sessionId"
           @initialized="handleInitialized"
         />
+      </div>
+
+      <!-- 工作空间已初始化但未连接：显示连接中提示 -->
+      <div v-else-if="!chatStore.isConnected" class="workspace__connecting">
+        <el-icon class="is-loading" :size="48" color="#909399"><Loading /></el-icon>
+        <h3>正在连接服务器</h3>
+        <p>请稍候，正在建立连接...</p>
       </div>
 
       <!-- 主工作区：预览 -->
