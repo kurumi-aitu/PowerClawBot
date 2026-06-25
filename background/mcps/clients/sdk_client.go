@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"power-claw-bot/common/interfaces"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -33,11 +34,23 @@ func newSDKMCPClient(config interfaces.MCPClientConfig, transport mcp.Transport)
 	}
 }
 
-// Connect 连接到 MCP 服务端
-func (c *sdkMCPClient) Connect() error {
-	if c.IsConnected() {
-		return nil
+// closeSession 关闭当前会话（内部方法）
+func (c *sdkMCPClient) closeSession() {
+	if c.session != nil {
+		c.session.Close()
+		c.session = nil
 	}
+	if c.cancel != nil {
+		c.cancel()
+		c.cancel = nil
+	}
+}
+
+// establishSession 建立新会话（内部方法）
+// 关闭旧会话 → 建立新连接 → 更新状态
+func (c *sdkMCPClient) establishSession() error {
+	// 关闭旧 session
+	c.closeSession()
 
 	// 设置连接超时，避免无响应时无限等待
 	timeout := time.Duration(c.config.Timeout) * time.Second
@@ -45,18 +58,34 @@ func (c *sdkMCPClient) Connect() error {
 		timeout = defaultHTTPTimeout
 	}
 	connectCtx, connectCancel := context.WithTimeout(context.Background(), timeout)
+	defer connectCancel()
 
+	// 建立新 session
 	session, err := c.client.Connect(connectCtx, c.transport, nil)
 	if err != nil {
-		connectCancel()
-		return fmt.Errorf("connect failed: %w", err)
+		c.setConnected(false)
+		return fmt.Errorf("establish session failed: %w", err)
 	}
-	// 连接成功后，切换为仅取消的 context 用于会话生命周期管理
-	connectCancel()
+
+	// 连接成功，更新状态
 	c.ctx, c.cancel = context.WithCancel(context.Background())
 	c.session = session
 	c.setConnected(true)
 	c.emit("connect")
+
+	return nil
+}
+
+// Connect 连接到 MCP 服务端
+func (c *sdkMCPClient) Connect() error {
+	if c.IsConnected() {
+		return nil
+	}
+
+	// 建立会话
+	if err := c.establishSession(); err != nil {
+		return err
+	}
 
 	// 加载工具列表
 	tools, err := c.ListTools()
@@ -76,16 +105,7 @@ func (c *sdkMCPClient) Disconnect() {
 	}
 
 	c.setConnected(false)
-
-	if c.session != nil {
-		c.session.Close()
-		c.session = nil
-	}
-	if c.cancel != nil {
-		c.cancel()
-		c.cancel = nil
-	}
-
+	c.closeSession()
 	c.emit("disconnect")
 }
 
@@ -113,6 +133,23 @@ func (c *sdkMCPClient) ListTools() ([]MCPTool, error) {
 	return tools, nil
 }
 
+// reconnectSession 重新初始化会话（复用现有 client 和 transport）
+// 当 session 失效（如 session not found）时调用，避免重新建立 HTTP 连接
+func (c *sdkMCPClient) reconnectSession() error {
+	return c.establishSession()
+}
+
+// isSessionError 判断是否为 session 相关错误（需要重新初始化 session）
+func isSessionError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "session not found") ||
+		strings.Contains(msg, "client is closing") ||
+		strings.Contains(msg, "connection closed")
+}
+
 // CallTool 调用工具
 func (c *sdkMCPClient) CallTool(name string, args map[string]interface{}) (interface{}, error) {
 	if c.session == nil {
@@ -124,7 +161,23 @@ func (c *sdkMCPClient) CallTool(name string, args map[string]interface{}) (inter
 		Arguments: args,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("call tool error: %w", err)
+		// 检查是否为 session 相关错误，尝试重新初始化 session
+		if isSessionError(err) {
+			if reconnectErr := c.reconnectSession(); reconnectErr == nil {
+				// 重新初始化成功，重试调用
+				result, err = c.session.CallTool(c.ctx, &mcp.CallToolParams{
+					Name:      name,
+					Arguments: args,
+				})
+				if err != nil {
+					return nil, fmt.Errorf("call tool error (after reconnect): %w", err)
+				}
+			} else {
+				return nil, fmt.Errorf("call tool error: reconnect failed: %w (original: %v)", reconnectErr, err)
+			}
+		} else {
+			return nil, fmt.Errorf("call tool error: %w", err)
+		}
 	}
 
 	if result.IsError {

@@ -1,4 +1,5 @@
-import { setToken, clearToken, getApiInstance, getSSEClient } from '@xyxandwxx/agent-chat'
+import { setToken, clearToken, getApiInstance, getSSEClient, getToken } from '@xyxandwxx/agent-chat'
+import axios from 'axios'
 
 // 登录请求类型
 export interface LoginRequest {
@@ -96,13 +97,39 @@ interface ApiResponse<T = unknown> {
   error?: string
 }
 
+// 获取 agent-chat 的 axios 实例（已配置 token 拦截器和错误处理）
+const api = axios.create({
+  baseURL: import.meta.env.DEV ? 'http://localhost:3001' : '',
+})
 
+api.interceptors.request.use(
+  (config) => {
+    // 自动添加 token 到请求头
+    config.headers['Authorization'] = `Bearer ${getToken()}`
+    config.headers['Content-Type'] = 'application/json'
+    return config
+  },
+  (error) => {
+    return Promise.reject(error)
+  }
+)
+
+api.interceptors.response.use(
+  (response) => {
+    return response.data
+  },
+  (error) => {
+    return Promise.reject(error)
+  }
+)
+
+/**
 /**
  * 用户登录（转发到 gateway）
  * @param data 登录信息
  */
 export async function login(data: LoginRequest): Promise<LoginResponse> {
-  const res: ApiResponse<LoginResponse> = await getApiInstance().post('/coding-agent/auth/login', data)
+  const res: ApiResponse<LoginResponse> = await api.post('/coding-agent/auth/login', data)
   if (res.success && res.data) {
     // 统一使用 agent-chat 的 setToken 管理 token
     setToken(res.data.accessToken)
@@ -124,7 +151,7 @@ export function logout(): void {
  * @param sessionId 会话 ID
  */
 export async function getSnapshots(sessionId: string): Promise<Snapshot[]> {
-  const res: ApiResponse<Snapshot[]> = await getApiInstance().get('/coding-agent/snapshots', {
+  const res: ApiResponse<Snapshot[]> = await api.get('/coding-agent/snapshots', {
     params: { sessionId }
   })
   if (res.success) {
@@ -144,7 +171,7 @@ export async function createSnapshot(
   name: string,
   message?: string
 ): Promise<void> {
-  const res: ApiResponse = await getApiInstance().post('/coding-agent/snapshots', {
+  const res: ApiResponse = await api.post('/coding-agent/snapshots', {
     sessionId,
     name,
     message
@@ -160,7 +187,7 @@ export async function createSnapshot(
  * @param name 快照名称
  */
 export async function deleteSnapshot(sessionId: string, name: string): Promise<void> {
-  const res: ApiResponse = await getApiInstance().delete(`/coding-agent/snapshots/${encodeURIComponent(name)}`, {
+  const res: ApiResponse = await api.delete(`/coding-agent/snapshots/${encodeURIComponent(name)}`, {
     params: { sessionId }
   })
   if (!res.success) {
@@ -174,7 +201,7 @@ export async function deleteSnapshot(sessionId: string, name: string): Promise<v
  * @param name 快照名称
  */
 export async function pushSnapshot(sessionId: string, name: string): Promise<void> {
-  const res: ApiResponse = await getApiInstance().post(`/coding-agent/snapshots/${encodeURIComponent(name)}/push`, { sessionId })
+  const res: ApiResponse = await api.post(`/coding-agent/snapshots/${encodeURIComponent(name)}/push`, { sessionId })
   if (!res.success) {
     throw new Error(res.error || '推送快照失败')
   }
@@ -186,7 +213,7 @@ export async function pushSnapshot(sessionId: string, name: string): Promise<voi
  * @param limit 返回条数
  */
 export async function getHistory(sessionId: string, limit = 50): Promise<CommitHistory[]> {
-  const res: ApiResponse<CommitHistory[]> = await getApiInstance().get('/coding-agent/history', {
+  const res: ApiResponse<CommitHistory[]> = await api.get('/coding-agent/history', {
     params: { sessionId, limit }
   })
   if (res.success) {
@@ -201,7 +228,7 @@ export async function getHistory(sessionId: string, limit = 50): Promise<CommitH
  * @param message 提交说明
  */
 export async function commitAndPush(sessionId: string, message: string): Promise<void> {
-  const res: ApiResponse = await getApiInstance().post('/coding-agent/history', {
+  const res: ApiResponse = await api.post('/coding-agent/history', {
     sessionId,
     message
   })
@@ -215,7 +242,7 @@ export async function commitAndPush(sessionId: string, message: string): Promise
  * @param sessionId 会话 ID
  */
 export async function pushCommits(sessionId: string): Promise<void> {
-  const res: ApiResponse = await getApiInstance().post('/coding-agent/history/push', {
+  const res: ApiResponse = await api.post('/coding-agent/history/push', {
     sessionId
   })
   if (!res.success) {
@@ -229,7 +256,7 @@ export async function pushCommits(sessionId: string): Promise<void> {
  * @param token 认证 token
  */
 export async function initSession(sessionId: string, token: string): Promise<InitSessionResponse> {
-  const res: ApiResponse<InitSessionResponse> = await getApiInstance().post('/coding-agent/session/init', {
+  const res: ApiResponse<InitSessionResponse> = await api.post('/coding-agent/session/init', {
     sessionId,
     token
   })
@@ -253,7 +280,7 @@ export async function uploadTemplate(file: File, remark?: string): Promise<void>
     formData.append('remark', remark)
   }
 
-  const res: ApiResponse = await getApiInstance().post('/coding-agent/template/upload', formData, {
+  const res: ApiResponse = await api.post('/coding-agent/template/upload', formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
   })
   if (!res.success) {
@@ -265,7 +292,7 @@ export async function uploadTemplate(file: File, remark?: string): Promise<void>
  * 获取用户模板列表（通过 token 自动识别用户）
  */
 export async function listTemplates(): Promise<TemplateInfo[]> {
-  const res: ApiResponse<TemplateInfo[]> = await getApiInstance().get('/coding-agent/templates')
+  const res: ApiResponse<TemplateInfo[]> = await api.get('/coding-agent/templates')
   if (res.success) {
     return res.data || []
   }
@@ -277,7 +304,7 @@ export async function listTemplates(): Promise<TemplateInfo[]> {
  * @param templateId 模板 ID
  */
 export async function deleteTemplate(templateId: string): Promise<void> {
-  const res: ApiResponse = await getApiInstance().delete(`/coding-agent/templates/${encodeURIComponent(templateId)}`)
+  const res: ApiResponse = await api.delete(`/coding-agent/templates/${encodeURIComponent(templateId)}`)
   if (!res.success) {
     throw new Error(res.error || '删除模板失败')
   }
@@ -288,7 +315,7 @@ export async function deleteTemplate(templateId: string): Promise<void> {
  * @param sessionId 会话 ID
  */
 export async function getWorkspaceInitStatus(sessionId: string): Promise<WorkspaceInitStatus> {
-  const res: ApiResponse<WorkspaceInitStatus> = await getApiInstance().get('/coding-agent/workspace/init-status', {
+  const res: ApiResponse<WorkspaceInitStatus> = await api.get('/coding-agent/workspace/init-status', {
     params: { sessionId }
   })
   if (res.success && res.data) {
@@ -302,7 +329,7 @@ export async function getWorkspaceInitStatus(sessionId: string): Promise<Workspa
  * @param sessionId 会话 ID
  */
 export async function startWorkspaceInit(sessionId: string): Promise<{ taskId: string }> {
-  const res: ApiResponse<{ taskId: string }> = await getApiInstance().post('/coding-agent/workspace/init', {
+  const res: ApiResponse<{ taskId: string }> = await api.post('/coding-agent/workspace/init', {
     sessionId
   })
   if (res.success && res.data) {
@@ -316,7 +343,7 @@ export async function startWorkspaceInit(sessionId: string): Promise<{ taskId: s
  * @param sessionId 会话 ID
  */
 export async function getInitTaskStatus(sessionId: string): Promise<InitStatus | null> {
-  const res: ApiResponse<InitStatus> = await getApiInstance().get('/coding-agent/workspace/init-task', {
+  const res: ApiResponse<InitStatus> = await api.get('/coding-agent/workspace/init-task', {
     params: { sessionId }
   })
   if (res.success) {
@@ -345,7 +372,7 @@ export function initWorkspaceSSE(
 
   sse.connect(
     {
-      url: `${getApiInstance().defaults.baseURL}/coding-agent/workspace/init-sse`,
+      url: `/coding-agent/workspace/init-sse`,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sessionId }),
@@ -396,7 +423,7 @@ export interface UserInfo {
  * 获取当前用户信息
  */
 export async function getUserInfo(): Promise<UserInfo> {
-  const res: ApiResponse<UserInfo> = await getApiInstance().get('/coding-agent/users/me')
+  const res: ApiResponse<UserInfo> = await api.get('/coding-agent/users/me')
   if (res.success && res.data) {
     return res.data
   }
@@ -441,7 +468,7 @@ export interface StatsResponse {
  * 获取用户项目列表
  */
 export async function listProjects(): Promise<Project[]> {
-  const res: ApiResponse<Project[]> = await getApiInstance().get('/coding-agent/projects')
+  const res: ApiResponse<Project[]> = await api.get('/coding-agent/projects')
   if (res.success) {
     return res.data || []
   }
@@ -454,7 +481,7 @@ export async function listProjects(): Promise<Project[]> {
  * @param description 项目描述
  */
 export async function createProject(name: string, description?: string): Promise<Project> {
-  const res: ApiResponse<Project> = await getApiInstance().post('/coding-agent/projects', {
+  const res: ApiResponse<Project> = await api.post('/coding-agent/projects', {
     name,
     description: description || ''
   })
@@ -469,7 +496,7 @@ export async function createProject(name: string, description?: string): Promise
  * @param projectId 项目 ID
  */
 export async function getProject(projectId: string): Promise<Project> {
-  const res: ApiResponse<Project> = await getApiInstance().get(`/coding-agent/projects/${projectId}`)
+  const res: ApiResponse<Project> = await api.get(`/coding-agent/projects/${projectId}`)
   if (res.success && res.data) {
     return res.data
   }
@@ -483,7 +510,7 @@ export async function getProject(projectId: string): Promise<Project> {
  * @param description 项目描述
  */
 export async function updateProject(projectId: string, name?: string, description?: string): Promise<Project> {
-  const res: ApiResponse<Project> = await getApiInstance().put(`/coding-agent/projects/${projectId}`, {
+  const res: ApiResponse<Project> = await api.put(`/coding-agent/projects/${projectId}`, {
     name,
     description
   })
@@ -499,7 +526,7 @@ export async function updateProject(projectId: string, name?: string, descriptio
  * @param force 是否级联删除
  */
 export async function deleteProject(projectId: string, force = false): Promise<void> {
-  const res: ApiResponse = await getApiInstance().delete(`/coding-agent/projects/${projectId}`, {
+  const res: ApiResponse = await api.delete(`/coding-agent/projects/${projectId}`, {
     params: { force: force ? 'true' : 'false' }
   })
   if (!res.success) {
@@ -512,7 +539,7 @@ export async function deleteProject(projectId: string, force = false): Promise<v
  * @param projectId 项目 ID
  */
 export async function listApplications(projectId: string): Promise<Application[]> {
-  const res: ApiResponse<Application[]> = await getApiInstance().get(`/coding-agent/projects/${projectId}/apps`)
+  const res: ApiResponse<Application[]> = await api.get(`/coding-agent/projects/${projectId}/apps`)
   if (res.success) {
     return res.data || []
   }
@@ -526,7 +553,7 @@ export async function listApplications(projectId: string): Promise<Application[]
  * @param remark 备注
  */
 export async function createApplication(projectId: string, name: string, remark: string): Promise<Application> {
-  const res: ApiResponse<Application> = await getApiInstance().post(`/coding-agent/projects/${projectId}/apps`, {
+  const res: ApiResponse<Application> = await api.post(`/coding-agent/projects/${projectId}/apps`, {
     name,
     remark
   })
@@ -542,7 +569,7 @@ export async function createApplication(projectId: string, name: string, remark:
  * @param appId 应用 ID
  */
 export async function deleteApplication(projectId: string, appId: string): Promise<void> {
-  const res: ApiResponse = await getApiInstance().delete(`/coding-agent/projects/${projectId}/apps/${appId}`)
+  const res: ApiResponse = await api.delete(`/coding-agent/projects/${projectId}/apps/${appId}`)
   if (!res.success) {
     throw new Error(res.error || '删除应用失败')
   }
@@ -555,7 +582,7 @@ export async function deleteApplication(projectId: string, appId: string): Promi
  * @param tokenUsage Token 使用量
  */
 export async function updateTokenUsage(projectId: string, appId: string, tokenUsage: number): Promise<void> {
-  const res: ApiResponse = await getApiInstance().patch(`/coding-agent/projects/${projectId}/apps/${appId}/token-usage`, {
+  const res: ApiResponse = await api.patch(`/coding-agent/projects/${projectId}/apps/${appId}/token-usage`, {
     tokenUsage
   })
   if (!res.success) {
@@ -567,7 +594,7 @@ export async function updateTokenUsage(projectId: string, appId: string, tokenUs
  * 获取当前用户统计数据
  */
 export async function getStats(): Promise<StatsResponse> {
-  const res: ApiResponse<StatsResponse> = await getApiInstance().get('/coding-agent/users/me/stats')
+  const res: ApiResponse<StatsResponse> = await api.get('/coding-agent/users/me/stats')
   if (res.success && res.data) {
     return res.data
   }
@@ -589,7 +616,7 @@ export interface PreviewInfo {
  * @param sessionId 会话 ID
  */
 export async function getPreviewUrl(sessionId: string): Promise<PreviewInfo> {
-  const res: ApiResponse<PreviewInfo> = await getApiInstance().get('/coding-agent/preview', {
+  const res: ApiResponse<PreviewInfo> = await api.get('/coding-agent/preview', {
     params: { sessionId }
   })
   if (res.success && res.data) {
@@ -603,7 +630,7 @@ export async function getPreviewUrl(sessionId: string): Promise<PreviewInfo> {
  * @param sessionId 会话 ID
  */
 export async function deletePreview(sessionId: string): Promise<void> {
-  const res: ApiResponse = await getApiInstance().delete('/coding-agent/preview', {
+  const res: ApiResponse = await api.delete('/coding-agent/preview', {
     params: { sessionId }
   })
   if (!res.success) {
@@ -617,7 +644,7 @@ export async function deletePreview(sessionId: string): Promise<void> {
  * @param packageManager 包管理器（可选）
  */
 export async function buildProject(sessionId: string, packageManager?: string): Promise<void> {
-  const res: ApiResponse = await getApiInstance().post('/coding-agent/build', {
+  const res: ApiResponse = await api.post('/coding-agent/build', {
     sessionId,
     packageManager
   })
