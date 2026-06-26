@@ -378,12 +378,20 @@ const {
 
 /** 判断 Turn 是否正在流式接收 */
 const isTurnStreaming = (turn: Turn): boolean => {
+  // 如果是最后一个 Turn 且正在加载，始终认为是流式状态
+  // 这样可以避免在步骤切换时出现闪烁
+  const isLastTurn = turns.value.length > 0 && turns.value[turns.value.length - 1] === turn;
+  if (isLastTurn && props.isLoading) {
+    return true;
+  }
+
+  // 否则检查最后一个 content 步骤的 isStreaming 状态
   for (let i = turn.steps.length - 1; i >= 0; i--) {
     if (turn.steps[i].type === 'content') {
       return turn.steps[i].msg.isStreaming === true;
     }
   }
-  return turn.steps.length > 0 && props.isLoading;
+  return false;
 };
 
 /** 判断 Turn 是否为错误消息 */
