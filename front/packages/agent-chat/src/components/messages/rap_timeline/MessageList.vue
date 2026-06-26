@@ -71,9 +71,13 @@
                 <summary class="rml-collapse-summary">
                   <div class="rml-summary-left">
                     <Loader2 :size="12" class="rml-summary-spinner" />
-                    <span class="rml-summary-text">{{ getRealtimeText(turn) }}</span>
+                    <span class="rml-summary-text rml-summary-text--animating">{{ getRealtimeText(turn) }}</span>
+                    <span class="rml-typing-cursor"></span>
                   </div>
-                  <ChevronDown :size="12" class="rml-chevron" />
+                  <div class="rml-summary-right">
+                    <span class="rml-pulse-dot"></span>
+                    <ChevronDown :size="12" class="rml-chevron" />
+                  </div>
                 </summary>
 
                 <!-- 展开内容：完整时间线 -->
@@ -864,6 +868,73 @@ defineExpose({
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 流式接收中的文字动画效果 */
+.rml-summary-text--animating {
+  animation: rml-text-shimmer 8s ease-in-out infinite;
+  background: linear-gradient(
+    90deg,
+    var(--ml-summary-text) 0%,
+    var(--ml-summary-text) 40%,
+    var(--ml-summary-spinner) 50%,
+    var(--ml-summary-text) 60%,
+    var(--ml-summary-text) 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+@keyframes rml-text-shimmer {
+  0% { background-position: 200% center; }
+  100% { background-position: -200% center; }
+}
+
+/* 打字光标 */
+.rml-typing-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 14px;
+  background-color: var(--ml-summary-spinner);
+  animation: rml-cursor-blink 1s step-end infinite;
+  vertical-align: middle;
+  margin-left: 2px;
+  flex-shrink: 0;
+}
+
+@keyframes rml-cursor-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* 右侧区域 */
+.rml-summary-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 脉冲圆点 - 表示正在活动 */
+.rml-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--ml-summary-spinner);
+  animation: rml-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes rml-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.8);
+  }
 }
 
 .rml-chevron {
