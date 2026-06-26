@@ -5,7 +5,7 @@
     </div>
 
     <!-- 已选知识库 Tags（独立行） -->
-    <div v-if="selectedKnowledgeIds.length > 0" class="knowledge-tag-wrapper">
+    <div v-if="props.input_isEnableKnowledge && selectedKnowledgeIds.length > 0" class="knowledge-tag-wrapper">
       <span
         v-for="kid in selectedKnowledgeIds"
         :key="kid"
@@ -110,7 +110,7 @@
         </div>
 
         <!-- 3. 知识库选择器 -->
-        <div class="toolbar-knowledge-selector" ref="toolbarKnowledgeRef">
+        <div v-if="props.input_isEnableKnowledge" class="toolbar-knowledge-selector" ref="toolbarKnowledgeRef">
           <button
             v-if="selectedKnowledgeIds.length > 0"
             class="toolbar-knowledge-btn toolbar-knowledge-btn--selected"
@@ -252,6 +252,8 @@ interface Props {
   showAgentInfo?: boolean;
   /** 是否启用文件上传功能 */
   isEnableFile?: boolean;
+  /** 是否启用知识库选择功能 */
+  input_isEnableKnowledge?: boolean;
   /** 自定义占位符文本，支持打字机效果 */
   placeholder?: string;
   /** 是否显示上下文窗口能量条 */
@@ -274,6 +276,7 @@ const props = withDefaults(defineProps<Props>(), {
   theme: 'dark',
   showAgentInfo: false,
   isEnableFile: true,
+  input_isEnableKnowledge: true,
   placeholder: '',
   showTokensBar: false,
   currentAgentName: '',
@@ -657,19 +660,21 @@ const handleInput = () => {
 
     const textBeforeCursor = value.slice(0, cursorPos);
 
-    // 检测 # 触发知识库选择
-    const lastHashIndex = textBeforeCursor.lastIndexOf('#');
-    if (lastHashIndex !== -1) {
-      const textAfterHash = textBeforeCursor.slice(lastHashIndex + 1);
-      if (!textAfterHash.includes(' ') && !textAfterHash.includes('\n')) {
-        knowledgeQuery.value = textAfterHash;
-        knowledgeStartIndex.value = lastHashIndex;
-        showKnowledgePanel.value = true;
-        selectedKnowledgeIndex.value = 0;
-        showMentionPanel.value = false;
-        // 按需加载知识库列表（仅首次，数据为空时）
-        fetchKnowledgeGroups();
-        return;
+    // 检测 # 触发知识库选择（仅在启用知识库功能时）
+    if (props.input_isEnableKnowledge) {
+      const lastHashIndex = textBeforeCursor.lastIndexOf('#');
+      if (lastHashIndex !== -1) {
+        const textAfterHash = textBeforeCursor.slice(lastHashIndex + 1);
+        if (!textAfterHash.includes(' ') && !textAfterHash.includes('\n')) {
+          knowledgeQuery.value = textAfterHash;
+          knowledgeStartIndex.value = lastHashIndex;
+          showKnowledgePanel.value = true;
+          selectedKnowledgeIndex.value = 0;
+          showMentionPanel.value = false;
+          // 按需加载知识库列表（仅首次，数据为空时）
+          fetchKnowledgeGroups();
+          return;
+        }
       }
     }
 

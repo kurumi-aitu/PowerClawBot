@@ -15,6 +15,10 @@ interface Props {
   theme?: 'dark' | 'light';
   /** 是否显示当前聊天智能体/组信息 */
   showAgentInfo?: boolean;
+  /** 是否启用文件上传功能 */
+  isEnableFile?: boolean;
+  /** 是否启用知识库选择功能 */
+  input_isEnableKnowledge?: boolean;
   /** 默认查询列表（消息为空时显示） */
   defaultQuerys?: string[];
   /** 智能体分组列表（用于判断目标是 agent 还是 group） */
@@ -36,6 +40,8 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   theme: 'dark',
   showAgentInfo: false,
+  isEnableFile: true,
+  input_isEnableKnowledge: true,
   defaultQuerys: () => [],
   groups: () => [],
   showTokensBar: false,
@@ -169,6 +175,8 @@ defineExpose({
         :connection-error="chatStore.connectionError"
         :theme="theme"
         :show-agent-info="showAgentInfo"
+        :is-enable-file="isEnableFile"
+        :input_is-enable-knowledge="input_isEnableKnowledge"
         :show-tokens-bar="showTokensBar"
         :current-agent-name="selectedAgent === 'group-chat' ? (entryAgent || '') : selectedAgent"
         :agent-tokens="chatStore.agentTokens"

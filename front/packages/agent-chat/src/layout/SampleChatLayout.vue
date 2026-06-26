@@ -19,6 +19,8 @@ interface Props {
   showAgentInfo?: boolean;
   /** 是否启用文件上传功能 */
   isEnableFile?: boolean;
+  /** 是否启用知识库选择功能 */
+  input_isEnableKnowledge?: boolean;
   /** 自定义占位符文本，支持打字机效果 */
   placeholder?: string;
   /** 默认查询列表（消息为空时显示） */
@@ -44,6 +46,7 @@ const props = withDefaults(defineProps<Props>(), {
   activityMaxEntries: 5,
   showAgentInfo: false,
   isEnableFile: true,
+  input_isEnableKnowledge: true,
   placeholder: '',
   defaultQuerys: () => [],
   groups: () => [],
@@ -179,6 +182,7 @@ defineExpose({
         :theme="theme"
         :show-agent-info="showAgentInfo"
         :is-enable-file="isEnableFile"
+        :input_is-enable-knowledge="input_isEnableKnowledge"
         :placeholder="placeholder"
         :show-tokens-bar="showTokensBar"
         :current-agent-name="selectedAgent === 'group-chat' ? (entryAgent || '') : selectedAgent"
