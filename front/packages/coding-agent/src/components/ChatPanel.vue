@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { WarningFilled, Monitor, ArrowLeft, HomeFilled } from '@element-plus/icons-vue'
@@ -18,9 +18,9 @@ const chatStore = useChatStore()
 // 是否禁用聊天
 const isDisabled = computed(() => props.disabled ?? false)
 
-// 返回项目详情
+// 返回上一页
 const goBack = () => {
-  router.push('/dashboard')
+  router.back()
 }
 
 // 返回主页
@@ -29,18 +29,24 @@ const goHome = () => {
 }
 
 // 注册 token 失效回调：WebSocket 认证失败或 HTTP 401/403 时自动登出，回到登录页
-// 使用路由 sessionId 主动连接 WebSocket，避免后端创建新 session
+const handleTokenExpired = (code: string, message: string) => {
+  console.warn('[CodingAgent] Token 失效:', code, message)
+  ElMessage.error('登录已过期，请重新登录')
+  logout()
+}
+
 onMounted(() => {
-  chatStore.setOnTokenExpired((code, message) => {
-    console.warn('[CodingAgent] Token 失效:', code, message)
-    ElMessage.error('登录已过期，请重新登录')
-    logout()
-  })
+  chatStore.setOnTokenExpired(handleTokenExpired)
 
   // 用路由 sessionId 连接，TimelineChatLayout 的 watcher 检测到已连接会跳过
   if (props.sessionId) {
     chatStore.connect(props.sessionId)
   }
+})
+
+// 卸载时清理 token 失效回调（传空函数避免残留引用）
+onUnmounted(() => {
+  chatStore.setOnTokenExpired(() => {})
 })
 
 </script>
