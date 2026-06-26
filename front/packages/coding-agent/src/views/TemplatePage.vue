@@ -7,6 +7,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 const templates = ref<TemplateInfo[]>([])
 const loading = ref(false)
 const uploading = ref(false)
+const fileInputRef = ref<HTMLInputElement | null>(null)
 
 // 加载模板列表
 const loadTemplates = async () => {
@@ -87,18 +88,17 @@ onMounted(() => {
 
       <!-- 上传按钮 -->
       <div class="template-actions">
-        <label class="template-upload-btn">
-          <input
-            type="file"
-            accept=".zip,.rar"
-            style="display: none"
-            @change="onFileChange"
-          />
-          <el-button type="primary" :loading="uploading">
-            <el-icon><Upload /></el-icon>
-            上传模板
-          </el-button>
-        </label>
+        <input
+          ref="fileInputRef"
+          type="file"
+          accept=".zip,.rar"
+          style="display: none"
+          @change="onFileChange"
+        />
+        <el-button type="primary" :loading="uploading" @click="fileInputRef?.click()">
+          <el-icon><Upload /></el-icon>
+          上传模板
+        </el-button>
       </div>
 
       <!-- 模板列表 -->

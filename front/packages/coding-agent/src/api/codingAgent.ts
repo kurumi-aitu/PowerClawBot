@@ -1,4 +1,4 @@
-import { setToken, clearToken, getApiInstance, getSSEClient, getToken, useChatStore, useUserStore } from '@xyxandwxx/agent-chat'
+import { setToken, clearToken, getSSEClient, getToken, useUserStore } from '@xyxandwxx/agent-chat'
 import axios from 'axios'
 
 // 登录请求类型
