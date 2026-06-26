@@ -64,8 +64,8 @@ const handleNewSession = async () => {
     <!-- 聊天布局 -->
     <div class="chat-content">
       <RapTimelineChatLayout theme="dark"
-      :show-agent-info="false"
-      :is-enable-file="false"
+      :show-agent-info="true"
+      :is-enable-file="true"
       :show-tokens-bar="true"
       placeholder="请输入需要查询的问题"
       :default-querys="['帮我查询爱尔相关的企业', '帮我查询马桶相关的产品', '帮我查询锤子产品']"

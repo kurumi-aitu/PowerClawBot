@@ -19,15 +19,7 @@
       </span>
     </div>
 
-    <!-- 默认智能体标签（未 @ 时显示） -->
-    <div v-if="showAgentInfo && !selectedMention && boundAgent" class="mention-tag-wrapper">
-      <span class="mention-tag mention-tag--bound">
-        <User v-if="boundAgentType === 'agent'" :size="14" class="mention-tag__icon" />
-        <Users v-else :size="14" class="mention-tag__icon" />
-        <span>{{ boundAgent }}</span>
-        <span class="mention-tag__label">{{ boundAgentType === 'group' ? '智能体组' : '智能体' }}</span>
-      </span>
-    </div>
+    <!-- 默认智能体标签（未 @ 时显示） - 已移至底部工具栏 -->
 
     <!-- 文件列表 -->
     <div v-if="uploadedFiles.length > 0" class="uploaded-files">
@@ -44,76 +36,11 @@
       </el-tag>
     </div>
 
-    <!-- 知识库选择面板 -->
-    <div v-show="showKnowledgePanel" ref="knowledgePanelRef" class="knowledge-panel">
-      <div class="knowledge-panel__header">
-        <span>选择知识库</span>
-        <span v-if="selectedKnowledgeIds.length > 0" class="knowledge-panel__count">
-          已选择 {{ selectedKnowledgeIds.length }} 个知识库
-        </span>
-      </div>
-      <div v-if="filteredKnowledgeGroups.length === 0" class="knowledge-panel__empty">
-        暂无可用知识库
-      </div>
-      <div v-else class="knowledge-panel__list">
-        <div
-          v-for="(group, index) in filteredKnowledgeGroups"
-          :key="group.id"
-          :class="['knowledge-panel__item', {
-            'knowledge-panel__item--active': index === selectedKnowledgeIndex
-          }]"
-          @click="selectKnowledge(group)"
-          @mouseenter="selectedKnowledgeIndex = index"
-        >
-          <FolderOpen :size="18" class="knowledge-panel__item-icon" />
-          <div class="knowledge-panel__item-info">
-            <div class="knowledge-panel__item-name">{{ group.name }}</div>
-            <div v-if="group.description" class="knowledge-panel__item-desc">{{ group.description }}</div>
-          </div>
-          <span class="knowledge-panel__item-count">{{ group.doc_count }}</span>
-        </div>
-      </div>
-    </div>
+    <!-- 知识库选择面板已移至输入框容器内 -->
 
-    <!-- Mention 面板 -->
-    <div v-show="showMentionPanel" ref="mentionPanelRef" class="mention-panel">
-      <div v-if="filteredItems.length === 0" class="mention-empty">
-        搜索...
-      </div>
-      <div v-else class="mention-list">
-        <div
-          v-for="(item, index) in filteredItems"
-          :key="`${item.type}-${item.name}`"
-          :class="['mention-item', { 'mention-item--active': index === selectedMentionIndex }]"
-          @click="selectMention(item)"
-          @mouseenter="selectedMentionIndex = index"
-        >
-          <User v-if="item.type === 'agent'" :size="18" class="mention-item__icon" />
-          <Users v-else :size="18" class="mention-item__icon" />
-          <div class="mention-item__info">
-            <div class="mention-item__name">{{ item.name }}</div>
-            <div v-if="item.describe" class="mention-item__desc">{{ item.describe }}</div>
-          </div>
-          <span
-            class="mention-type-badge"
-            :class="item.type === 'agent' ? 'mention-type-badge--agent' : 'mention-type-badge--group'"
-          >
-            {{ item.type === 'agent' ? 'Agent' : 'Group' }}
-          </span>
-        </div>
-      </div>
-    </div>
+    <!-- Mention 面板已移至底部工具栏内 -->
 
-    <!-- @ 指定的聊天目标（@ 时显示） -->
-    <div v-if="showAgentInfo && selectedMention" class="agent-info-bar">
-      <User v-if="selectedMention.type === 'agent'" :size="14" class="agent-info-bar__icon" />
-      <Users v-else :size="14" class="agent-info-bar__icon" />
-      <span class="agent-info-bar__name">{{ selectedMention.name }}</span>
-      <span class="agent-info-bar__type">{{ selectedMention.type === 'agent' ? '智能体' : '智能体组' }}</span>
-      <button class="agent-info-bar__close" @click="removeMention">
-        <XCircle :size="12" />
-      </button>
-    </div>
+    <!-- @ 指定的聊天目标（@ 时显示） - 已移至底部工具栏 -->
 
     <!-- 输入框容器：文本区域 + 底部图标行 -->
     <div class="input-container" :style="containerStyle">
@@ -128,6 +55,7 @@
       />
       <!-- 底部图标行 -->
       <div class="input-toolbar">
+        <!-- 1. 文件选择 -->
         <el-upload
           v-if="isEnableFile"
           ref="uploadRef"
@@ -143,6 +71,64 @@
           </button>
         </el-upload>
 
+        <!-- 2. 智能体选择器 -->
+        <div v-if="showAgentInfo" class="toolbar-agent-selector" ref="toolbarAgentRef">
+          <!-- 已选择的智能体 -->
+          <button
+            v-if="selectedMention"
+            class="toolbar-agent-btn toolbar-agent-btn--selected"
+            @click="toggleMentionPanel"
+          >
+            <User v-if="selectedMention.type === 'agent'" :size="12" />
+            <Users v-else :size="12" />
+            <span class="toolbar-agent-name">{{ selectedMention.name }}</span>
+            <span class="toolbar-agent-type">{{ selectedMention.type === 'agent' ? 'Agent' : 'Group' }}</span>
+            <button class="toolbar-agent-remove" @click.stop="removeMention" title="移除">
+              <XCircle :size="10" />
+            </button>
+          </button>
+          <!-- 默认绑定的智能体 -->
+          <button
+            v-else-if="boundAgent"
+            class="toolbar-agent-btn toolbar-agent-btn--bound"
+            @click="toggleMentionPanel"
+          >
+            <User v-if="boundAgentType === 'agent'" :size="12" />
+            <Users v-else :size="12" />
+            <span class="toolbar-agent-name">{{ boundAgent }}</span>
+            <span class="toolbar-agent-type">{{ boundAgentType === 'group' ? '组' : 'Agent' }}</span>
+          </button>
+          <!-- 无智能体时 -->
+          <button
+            v-else
+            class="toolbar-agent-btn toolbar-agent-btn--empty"
+            @click="toggleMentionPanel"
+          >
+            <Users :size="12" />
+            <span class="toolbar-agent-name">选择智能体</span>
+          </button>
+        </div>
+
+        <!-- 3. 知识库选择器 -->
+        <div class="toolbar-knowledge-selector" ref="toolbarKnowledgeRef">
+          <button
+            v-if="selectedKnowledgeIds.length > 0"
+            class="toolbar-knowledge-btn toolbar-knowledge-btn--selected"
+            @click="toggleKnowledgePanel"
+          >
+            <FolderOpen :size="12" />
+            <span class="toolbar-knowledge-count">{{ selectedKnowledgeIds.length }}</span>
+          </button>
+          <button
+            v-else
+            class="toolbar-knowledge-btn toolbar-knowledge-btn--empty"
+            @click="toggleKnowledgePanel"
+          >
+            <FolderOpen :size="12" />
+          </button>
+        </div>
+
+        <!-- 发送/终止按钮（右侧） -->
         <button
           v-if="!isLoading"
           class="toolbar-btn toolbar-btn--send"
@@ -160,6 +146,66 @@
         >
           <X :size="16" />
         </button>
+      </div>
+
+      <!-- Mention 面板（从工具栏弹出） -->
+      <div v-show="showMentionPanel" ref="mentionPanelRef" class="mention-panel mention-panel--toolbar">
+        <div v-if="filteredItems.length === 0" class="mention-empty">
+          搜索...
+        </div>
+        <div v-else class="mention-list">
+          <div
+            v-for="(item, index) in filteredItems"
+            :key="`${item.type}-${item.name}`"
+            :class="['mention-item', { 'mention-item--active': index === selectedMentionIndex }]"
+            @click="selectMention(item, mentionStartIndex === -1)"
+            @mouseenter="selectedMentionIndex = index"
+          >
+            <User v-if="item.type === 'agent'" :size="18" class="mention-item__icon" />
+            <Users v-else :size="18" class="mention-item__icon" />
+            <div class="mention-item__info">
+              <div class="mention-item__name">{{ item.name }}</div>
+              <div v-if="item.describe" class="mention-item__desc">{{ item.describe }}</div>
+            </div>
+            <span
+              class="mention-type-badge"
+              :class="item.type === 'agent' ? 'mention-type-badge--agent' : 'mention-type-badge--group'"
+            >
+              {{ item.type === 'agent' ? 'Agent' : 'Group' }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 知识库选择面板（从工具栏弹出） -->
+      <div v-show="showKnowledgePanel" ref="knowledgePanelRef" class="knowledge-panel knowledge-panel--toolbar">
+        <div class="knowledge-panel__header">
+          <span>选择知识库</span>
+          <span v-if="selectedKnowledgeIds.length > 0" class="knowledge-panel__count">
+            已选择 {{ selectedKnowledgeIds.length }} 个知识库
+          </span>
+        </div>
+        <div v-if="filteredKnowledgeGroups.length === 0" class="knowledge-panel__empty">
+          暂无可用知识库
+        </div>
+        <div v-else class="knowledge-panel__list">
+          <div
+            v-for="(group, index) in filteredKnowledgeGroups"
+            :key="group.id"
+            :class="['knowledge-panel__item', {
+              'knowledge-panel__item--active': index === selectedKnowledgeIndex
+            }]"
+            @click="selectKnowledge(group)"
+            @mouseenter="selectedKnowledgeIndex = index"
+          >
+            <FolderOpen :size="18" class="knowledge-panel__item-icon" />
+            <div class="knowledge-panel__item-info">
+              <div class="knowledge-panel__item-name">{{ group.name }}</div>
+              <div v-if="group.description" class="knowledge-panel__item-desc">{{ group.description }}</div>
+            </div>
+            <span class="knowledge-panel__item-count">{{ group.doc_count }}</span>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -415,6 +461,8 @@ const mentionStartIndex = ref(-1);
 const selectedMentionIndex = ref(0);
 const selectedMention = ref<{ type: 'agent' | 'group'; name: string } | null>(null);
 const mentionPanelRef = ref<HTMLElement>();
+const toolbarAgentRef = ref<HTMLElement>();
+const toolbarKnowledgeRef = ref<HTMLElement>();
 
 // 知识库相关状态
 const knowledgeGroups = ref<KnowledgeGroup[]>([]);
@@ -536,18 +584,21 @@ onUnmounted(() => {
  * 点击外部关闭 mention 面板和知识库面板
  */
 const handleClickOutside = (e: MouseEvent) => {
-  if (
-    mentionPanelRef.value &&
-    !mentionPanelRef.value.contains(e.target as Node) &&
-    textareaRef.value !== e.target
-  ) {
+  // 点击区域是否在 mention 面板或工具栏智能体选择器内
+  const isInMentionArea =
+    (mentionPanelRef.value && mentionPanelRef.value.contains(e.target as Node)) ||
+    (toolbarAgentRef.value && toolbarAgentRef.value.contains(e.target as Node));
+
+  if (!isInMentionArea && textareaRef.value !== e.target) {
     showMentionPanel.value = false;
   }
-  if (
-    knowledgePanelRef.value &&
-    !knowledgePanelRef.value.contains(e.target as Node) &&
-    textareaRef.value !== e.target
-  ) {
+
+  // 点击区域是否在知识库面板或工具栏知识库选择器内
+  const isInKnowledgeArea =
+    (knowledgePanelRef.value && knowledgePanelRef.value.contains(e.target as Node)) ||
+    (toolbarKnowledgeRef.value && toolbarKnowledgeRef.value.contains(e.target as Node));
+
+  if (!isInKnowledgeArea && textareaRef.value !== e.target) {
     showKnowledgePanel.value = false;
   }
 };
@@ -627,7 +678,7 @@ const handleInput = () => {
     if (lastAtIndex !== -1) {
       const textAfterAt = textBeforeCursor.slice(lastAtIndex + 1);
       if (!textAfterAt.includes(' ') && !textAfterAt.includes('\n')) {
-        if (selectedMention.value) selectedMention.value = null;
+        // 不要清除已选择的智能体，只显示面板供用户重新选择
         mentionQuery.value = textAfterAt;
         mentionStartIndex.value = lastAtIndex;
         showMentionPanel.value = true;
@@ -650,8 +701,21 @@ const handleInput = () => {
 
 /**
  * 选择 mention
+ * @param item 选择的智能体/组
+ * @param fromToolbar 是否从工具栏点击（非 @ 触发）
  */
-const selectMention = (item: { type: 'agent' | 'group'; name: string }) => {
+const selectMention = (item: { type: 'agent' | 'group'; name: string }, fromToolbar = false) => {
+  // 从工具栏点击时，直接设置选择，不需要处理输入框内容
+  if (fromToolbar) {
+    selectedMention.value = { type: item.type, name: item.name };
+    showMentionPanel.value = false;
+    mentionQuery.value = '';
+    mentionStartIndex.value = -1;
+    textareaRef.value?.focus();
+    return;
+  }
+
+  // 从 @ 触发的选择
   if (mentionStartIndex.value === -1) return;
   const before = inputMessage.value.slice(0, mentionStartIndex.value);
   const after = inputMessage.value.slice(mentionStartIndex.value + 1 + mentionQuery.value.length);
@@ -676,6 +740,30 @@ const selectMention = (item: { type: 'agent' | 'group'; name: string }) => {
  */
 const removeMention = () => {
   selectedMention.value = null;
+};
+
+/**
+ * 切换智能体面板显示状态
+ * 点击工具栏按钮时调用，同时触发数据加载
+ */
+const toggleMentionPanel = () => {
+  showMentionPanel.value = !showMentionPanel.value;
+  if (showMentionPanel.value) {
+    // 打开面板时确保数据已加载
+    fetchAgents();
+  }
+};
+
+/**
+ * 切换知识库面板显示状态
+ * 点击工具栏按钮时调用，同时触发数据加载
+ */
+const toggleKnowledgePanel = () => {
+  showKnowledgePanel.value = !showKnowledgePanel.value;
+  if (showKnowledgePanel.value) {
+    // 打开面板时确保数据已加载
+    fetchKnowledgeGroups();
+  }
 };
 
 /**
@@ -1367,6 +1455,138 @@ defineExpose({
   height: 28px;
   margin: 3px;
   flex-shrink: 0;
+  position: relative;
+}
+
+/* ==================== 工具栏智能体选择器 ==================== */
+.toolbar-agent-selector {
+  position: relative;
+  margin-right: 4px;
+}
+
+.toolbar-agent-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 11px;
+  background: transparent;
+  color: var(--ia-text-secondary);
+  height: 24px;
+}
+
+.toolbar-agent-btn:hover {
+  background: rgba(99, 102, 241, 0.1);
+  border-color: rgba(99, 102, 241, 0.2);
+}
+
+.toolbar-agent-btn--selected {
+  background: rgba(99, 102, 241, 0.1);
+  border-color: rgba(99, 102, 241, 0.2);
+  color: #818cf8;
+}
+
+.toolbar-agent-btn--bound {
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.2);
+  color: #f59e0b;
+}
+
+.toolbar-agent-btn--empty {
+  background: var(--ia-panel-bg);
+  border-color: var(--ia-panel-border);
+  color: var(--ia-text-secondary);
+}
+
+.toolbar-agent-name {
+  max-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.toolbar-agent-type {
+  font-size: 9px;
+  opacity: 0.7;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.toolbar-agent-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  padding: 0;
+  margin-left: 2px;
+  cursor: pointer;
+  color: inherit;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+
+.toolbar-agent-remove:hover {
+  opacity: 1;
+}
+
+/* Mention 面板（工具栏模式） */
+.mention-panel--toolbar {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  width: 288px;
+}
+
+/* ==================== 工具栏知识库选择器 ==================== */
+.toolbar-knowledge-selector {
+  position: relative;
+  margin-left: 2px;
+}
+
+.toolbar-knowledge-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  padding: 0;
+  background: transparent;
+  color: var(--ia-text-secondary);
+}
+
+.toolbar-knowledge-btn:hover {
+  background: rgba(16, 185, 129, 0.15);
+  color: #10b981;
+}
+
+.toolbar-knowledge-btn--selected {
+  background: rgba(16, 185, 129, 0.1);
+  color: #10b981;
+}
+
+.toolbar-knowledge-count {
+  font-size: 10px;
+  font-weight: 600;
+  margin-left: 2px;
+}
+
+/* 知识库面板（工具栏模式） */
+.knowledge-panel--toolbar {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  width: 320px;
 }
 
 .upload-trigger {
