@@ -6,6 +6,7 @@ export { AgentAvatar, InputArea, MessageBubble, MessageList, SampleMessageList, 
 // 导出布局组件
 export { default as TimelineChatLayout } from './layout/TimelineChatLayout.vue';
 export { default as SampleChatLayout } from './layout/SampleChatLayout.vue';
+export { default as RapTimelineChatLayout } from './layout/RapTimelineChatLayout.vue';
 
 // 导出全局配置
 export { initAgentChatConfig, getTokenStorageConfig, setToken, clearToken, getToken } from './config.js';
