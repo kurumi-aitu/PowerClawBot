@@ -206,6 +206,7 @@ export const useChatStore = defineStore('chat', () => {
         const userStore = useUserStore();
         const token = userStore.token;
         const wsConfig = getLocalWebSocketConfig();
+        console.log('[Chat] initTransport wsConfig:', wsConfig, 'token:', token ? token.substring(0, 10) + '...' : 'null');
 
         // 构建 WebSocket URL
         const wsPath = `${wsConfig.path}?token=${token}${sessionId.value ? '&sessionId=' + sessionId.value : ''}`;

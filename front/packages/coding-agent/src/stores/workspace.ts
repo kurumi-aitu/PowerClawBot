@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { useChatStore, useUserStore } from '@xyxandwxx/agent-chat'
+import { useUserStore } from '@xyxandwxx/agent-chat'
 import { initSession, getWorkspaceInitStatus } from '../api/codingAgent'
 import { ElMessage } from 'element-plus'
 
@@ -36,7 +36,23 @@ export const useWorkspaceStore = defineStore('workspace', () => {
    * 调用后端接口，让后端获取并缓存工作空间目录
    * @param newSessionId 会话 ID
    */
+  // 防止并发初始化的 Promise 缓存
+  let initPromise: Promise<void> | null = null
+
   const initWorkspace = async (newSessionId: string) => {
+    // 如果是同一个会话且已初始化，跳过
+    if (newSessionId === sessionId.value && isInitialized.value) {
+      console.log('[Workspace] 会话已初始化，跳过:', newSessionId)
+      return
+    }
+
+    // 如果正在初始化同一个会话，等待现有 Promise 完成
+    if (isInitializing.value && newSessionId === sessionId.value) {
+      console.log('[Workspace] 正在初始化中，等待完成:', newSessionId)
+      if (initPromise) await initPromise
+      return
+    }
+
     const userStore = useUserStore()
     const token = userStore.token
     if (!token) {
@@ -45,33 +61,32 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       return
     }
 
-    // 如果是同一个会话且已初始化，跳过
-    if (newSessionId === sessionId.value && isInitialized.value) {
-      console.log('[Workspace] 会话已初始化，跳过:', newSessionId)
-      return
-    }
-
     isInitializing.value = true
     initError.value = null
 
-    try {
-      console.log('[Workspace] 正在初始化会话工作空间:', newSessionId)
-      await initSession(newSessionId, token)
-      sessionId.value = newSessionId
-      isInitialized.value = true
-      console.log('[Workspace] 会话工作空间初始化成功')
+    initPromise = (async () => {
+      try {
+        console.log('[Workspace] 正在初始化会话工作空间:', newSessionId)
+        await initSession(newSessionId, token)
+        sessionId.value = newSessionId
+        isInitialized.value = true
+        console.log('[Workspace] 会话工作空间初始化成功')
 
-      // 检查工作空间模板初始化状态
-      await checkWorkspaceInitStatus(newSessionId)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : '初始化工作空间失败'
-      console.error('[Workspace] 初始化失败:', message)
-      initError.value = message
-      isInitialized.value = false
-      ElMessage.error(message)
-    } finally {
-      isInitializing.value = false
-    }
+        // 检查工作空间模板初始化状态
+        await checkWorkspaceInitStatus(newSessionId)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : '初始化工作空间失败'
+        console.error('[Workspace] 初始化失败:', message)
+        initError.value = message
+        isInitialized.value = false
+        ElMessage.error(message)
+      } finally {
+        isInitializing.value = false
+        initPromise = null
+      }
+    })()
+
+    await initPromise
   }
 
   /**
@@ -108,18 +123,6 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   }
 
   /**
-   * 注册会话变更回调
-   * 当会话变更时自动初始化工作空间
-   */
-  const registerSessionCallback = () => {
-    const chatStore = useChatStore()
-    chatStore.setOnSessionChanged((newSessionId, type) => {
-      console.log(`[Workspace] 会话变更: sessionId=${newSessionId}, type=${type}`)
-      initWorkspace(newSessionId)
-    })
-  }
-
-  /**
    * 重置状态
    */
   const reset = () => {
@@ -145,7 +148,6 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     initWorkspace,
     checkWorkspaceInitStatus,
     setWorkspaceInited,
-    registerSessionCallback,
     reset
   }
 })

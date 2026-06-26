@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, inject } from 'vue'
+import { ref, computed, watch, inject, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
@@ -17,7 +17,8 @@ import HistoryDrawer from './HistoryDrawer.vue'
 import SaveSnapshotModal from './SaveSnapshotModal.vue'
 import TemplateSelector from './TemplateSelector.vue'
 
-defineProps<{
+const props = defineProps<{
+  sessionId: string
   isSidebarOpen: boolean
 }>()
 
@@ -30,6 +31,18 @@ const chatStore = useChatStore()
 const userStore = useUserStore()
 const workspaceStore = useWorkspaceStore()
 const checkLoginStatus = inject<() => void>('checkLoginStatus')
+
+// 挂载时直接使用路由 sessionId 初始化工作空间（不依赖 WebSocket）
+onMounted(() => {
+  if (props.sessionId) {
+    workspaceStore.initWorkspace(props.sessionId)
+  }
+})
+
+// 卸载时重置工作空间状态
+onUnmounted(() => {
+  workspaceStore.reset()
+})
 
 // 从 userStore 获取用户名
 const username = computed(() => {
@@ -88,11 +101,11 @@ const handleInitialized = () => {
 
 // 加载预览地址
 const loadPreviewUrl = async () => {
-  if (!chatStore.sessionId) return
+  if (!props.sessionId) return
 
   isLoadingPreview.value = true
   try {
-    const preview = await getPreviewUrl(chatStore.sessionId)
+    const preview = await getPreviewUrl(props.sessionId)
     // 开发环境直接使用后端端口，避免资源路径问题
     const apiBaseUrl = import.meta.env.VITE_API_BASE_URL
       || `http://${window.location.hostname}:3001/api`
@@ -118,14 +131,14 @@ const isBuilding = ref(false)
 
 // 构建项目
 const handleBuild = async () => {
-  if (!chatStore.sessionId) {
+  if (!props.sessionId) {
     ElMessage.error('会话未初始化')
     return
   }
 
   isBuilding.value = true
   try {
-    await buildProject(chatStore.sessionId)
+    await buildProject(props.sessionId)
     ElMessage.success('构建成功')
     // 构建后刷新预览
     await loadPreviewUrl()
@@ -139,7 +152,7 @@ const handleBuild = async () => {
 // 是否已就绪（已连接、sessionId 已获取、用户已绑定智能体、工作空间已初始化）
 const isReady = computed(() =>
   chatStore.isConnected &&
-  !!chatStore.sessionId &&
+  !!props.sessionId &&
   hasAgent.value &&
   workspaceStore.isReady
 )
@@ -153,7 +166,7 @@ watch(hasAgent, (bound) => {
 
 // 监听工作空间初始化状态，自动加载预览地址
 watch(isWorkspaceInited, (inited) => {
-  if (inited && chatStore.sessionId) {
+  if (inited && props.sessionId) {
     loadPreviewUrl()
   }
 })
@@ -174,10 +187,10 @@ const formatTime = (isoStr: string) => {
 
 // 加载快照列表
 const loadSnapshots = async () => {
-  if (!chatStore.sessionId) return
+  if (!props.sessionId) return
   isLoadingSnapshots.value = true
   try {
-    snapshots.value = await getSnapshots(chatStore.sessionId)
+    snapshots.value = await getSnapshots(props.sessionId)
   } catch (error) {
     console.error('[Workspace] 加载快照失败:', error)
   } finally {
@@ -187,10 +200,10 @@ const loadSnapshots = async () => {
 
 // 加载提交历史
 const loadHistory = async () => {
-  if (!chatStore.sessionId) return
+  if (!props.sessionId) return
   isLoadingHistory.value = true
   try {
-    commitHistory.value = await getHistory(chatStore.sessionId, 30)
+    commitHistory.value = await getHistory(props.sessionId, 30)
   } catch (error) {
     console.error('[Workspace] 加载历史失败:', error)
   } finally {
@@ -213,12 +226,12 @@ const handleSaveSnapshot = async (name: string, desc: string) => {
     ElMessage.warning('请先连接服务器')
     return
   }
-  if (!chatStore.sessionId) {
+  if (!props.sessionId) {
     ElMessage.error('会话未初始化')
     return
   }
   try {
-    await createSnapshot(chatStore.sessionId, name, desc || undefined)
+    await createSnapshot(props.sessionId, name, desc || undefined)
     ElMessage.success('快照创建成功')
     isSaveModalOpen.value = false
     // 刷新快照列表
@@ -231,9 +244,9 @@ const handleSaveSnapshot = async (name: string, desc: string) => {
 
 // 删除快照
 const handleDeleteSnapshot = async (name: string) => {
-  if (!chatStore.sessionId) return
+  if (!props.sessionId) return
   try {
-    await deleteSnapshot(chatStore.sessionId, name)
+    await deleteSnapshot(props.sessionId, name)
     ElMessage.success('快照已删除')
     await loadSnapshots()
   } catch (error) {
@@ -243,9 +256,9 @@ const handleDeleteSnapshot = async (name: string) => {
 
 // 推送快照到远程
 const handlePushSnapshot = async (name: string) => {
-  if (!chatStore.sessionId) return
+  if (!props.sessionId) return
   try {
-    await pushSnapshot(chatStore.sessionId, name)
+    await pushSnapshot(props.sessionId, name)
     ElMessage.success('快照已推送到远程')
     await loadSnapshots()
   } catch (error) {
@@ -259,12 +272,12 @@ const handleCommit = async (message: string) => {
     ElMessage.warning('请先连接服务器')
     return
   }
-  if (!chatStore.sessionId) {
+  if (!props.sessionId) {
     ElMessage.error('会话未初始化')
     return
   }
   try {
-    await commitAndPush(chatStore.sessionId, message)
+    await commitAndPush(props.sessionId, message)
     ElMessage.success('提交并推送成功')
     await loadHistory()
   } catch (error) {
@@ -274,12 +287,12 @@ const handleCommit = async (message: string) => {
 
 // 推送本地提交到远程
 const handlePush = async () => {
-  if (!chatStore.sessionId) {
+  if (!props.sessionId) {
     ElMessage.error('会话未初始化')
     return
   }
   try {
-    await pushCommits(chatStore.sessionId)
+    await pushCommits(props.sessionId)
     ElMessage.success('推送成功')
     await loadHistory()
   } catch (error) {
@@ -440,22 +453,22 @@ watch(isReady, (ready) => {
         <p>请联系管理员为您配置绑定智能体后再试。</p>
       </div>
 
+      <!-- 正在检查初始化状态：显示加载中 -->
+      <div v-else-if="isCheckingInit" class="workspace__connecting">
+        <el-icon class="is-loading" :size="48" color="#909399"><Loading /></el-icon>
+        <h3>正在检查工作空间状态</h3>
+        <p>请稍候...</p>
+      </div>
+
       <!-- 工作空间未初始化：显示模板选择器（不需要 WebSocket 连接） -->
-      <div v-else-if="!isWorkspaceInited && !isCheckingInit" class="workspace__init">
+      <div v-else-if="!isWorkspaceInited" class="workspace__init">
         <TemplateSelector
-          :session-id="chatStore.sessionId"
+          :session-id="props.sessionId"
           @initialized="handleInitialized"
         />
       </div>
 
-      <!-- 工作空间已初始化但未连接：显示连接中提示 -->
-      <div v-else-if="!chatStore.isConnected" class="workspace__connecting">
-        <el-icon class="is-loading" :size="48" color="#909399"><Loading /></el-icon>
-        <h3>正在连接服务器</h3>
-        <p>请稍候，正在建立连接...</p>
-      </div>
-
-      <!-- 主工作区：预览 -->
+      <!-- 主工作区：预览（工作空间已初始化，等待 WebSocket 连接后显示预览） -->
       <div v-else class="workspace__preview">
         <div
           class="workspace__preview-frame"

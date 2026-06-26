@@ -186,6 +186,8 @@ export function initAgentChatConfig(config: Partial<AgentChatConfig>): AxiosInst
     }
   };
 
+  console.log('[agent-chat] initAgentChatConfig 完成, websocket:', globalConfig.websocket);
+
   // 仅在 token 非空时写入 localStorage，避免覆盖已有的登录 token
   if (globalConfig.tokenStorage.token && globalConfig.tokenStorage.token !== '') {
     setToken(globalConfig.tokenStorage.token);

@@ -29,6 +29,7 @@ const goHome = () => {
 }
 
 // 注册 token 失效回调：WebSocket 认证失败或 HTTP 401/403 时自动登出，回到登录页
+// 使用路由 sessionId 主动连接 WebSocket，避免后端创建新 session
 onMounted(() => {
   chatStore.setOnTokenExpired((code, message) => {
     console.warn('[CodingAgent] Token 失效:', code, message)
@@ -36,7 +37,10 @@ onMounted(() => {
     logout()
   })
 
-
+  // 用路由 sessionId 连接，TimelineChatLayout 的 watcher 检测到已连接会跳过
+  if (props.sessionId) {
+    chatStore.connect(props.sessionId)
+  }
 })
 
 </script>

@@ -91,6 +91,11 @@ const loadInitStatus = async () => {
         const status = await getWorkspaceInitStatus(props.sessionId)
         initStatus.value = status
 
+        // 同步工作空间初始化状态到 store（让 ChatPanel 等依赖方感知）
+        if (status?.isInited) {
+          workspaceStore.setWorkspaceInited()
+        }
+
         // 如果有运行中的任务，SSE 已断开则显示任务状态
         if (status?.hasRunningTask && status.runningTask) {
           taskStatus.value = status.runningTask

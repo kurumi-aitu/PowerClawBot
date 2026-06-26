@@ -33,6 +33,7 @@ const isWorkspaceReady = computed(() => workspaceStore.isWorkspaceInited)
 
       <!-- 右侧工作区面板 -->
       <WorkspacePanel
+        :session-id="targetSessionId"
         :is-sidebar-open="isSidebarOpen"
         @toggle-sidebar="isSidebarOpen = !isSidebarOpen"
       />

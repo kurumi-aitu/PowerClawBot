@@ -6,7 +6,6 @@ import { initAgentChatConfig, useUserStore
   , getWebSocketConfig
  } from '@xyxandwxx/agent-chat'
 import { setNotifyHandler } from '@xyxandwxx/agent-chat'
-import { useWorkspaceStore } from './stores/workspace'
 import router, { setAppInitialized } from './router'
 import App from './App.vue'
 import './style.css'
@@ -45,7 +44,9 @@ initAgentChatConfig({
   }
 })
 
-console.log('agent-chat 配置:', getWebSocketConfig())  
+console.log('[main] api-gateway ws 配置:', getWebSocketConfig())
+// 注意：chatStore 使用的是 agent-chat 内部的 getWebSocketConfig（从 config.ts），
+// 而这里的 getWebSocketConfig 是从 api-gateway 重新导出的，两者不同！  
 
 // 创建应用
 const app = createApp(App)
@@ -60,12 +61,6 @@ const userStore = useUserStore()
 userStore.init().then(() => {
   setAppInitialized(true)
 })
-
-
-
-// 注册会话变更回调（需要在 pinia 挂载后执行）
-const workspaceStore = useWorkspaceStore()
-workspaceStore.registerSessionCallback()
 
 // 挂载应用
 app.mount('#app')
