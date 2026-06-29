@@ -3,10 +3,14 @@
 // 导出组件
 export { AgentAvatar, InputArea, MessageBubble, MessageList, SampleMessageList, TokensBar } from './components/index.js';
 
+// 导出 A2UI 组件
+export { default as A2UIMessageList } from './components/messages/a2ui/MessageList.vue';
+
 // 导出布局组件
 export { default as TimelineChatLayout } from './layout/TimelineChatLayout.vue';
 export { default as SampleChatLayout } from './layout/SampleChatLayout.vue';
 export { default as RapTimelineChatLayout } from './layout/RapTimelineChatLayout.vue';
+export { default as A2UIChatLayout } from './layout/A2UIChatLayout.vue';
 
 // 导出全局配置
 export { initAgentChatConfig, getTokenStorageConfig, setToken, clearToken, getToken } from './config.js';

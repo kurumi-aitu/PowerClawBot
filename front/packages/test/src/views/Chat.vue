@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { RapTimelineChatLayout, useChatStore } from '@xyxandwxx/agent-chat';
+import { A2UIChatLayout, RapTimelineChatLayout, useChatStore } from '@xyxandwxx/agent-chat';
 import { Plus } from '@element-plus/icons-vue';
 
 const router = useRouter();
@@ -63,7 +63,7 @@ const handleNewSession = async () => {
     </div>
     <!-- 聊天布局 -->
     <div class="chat-content">
-      <RapTimelineChatLayout theme="dark"
+      <A2UIChatLayout theme="dark"
       :show-agent-info="true"
       :is-enable-file="true"
       :show-tokens-bar="true"

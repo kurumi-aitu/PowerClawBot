@@ -55,6 +55,9 @@ export const useChatStore = defineStore('chat', () => {
     const showToolCallLog = ref<boolean>(true); // 是否展示工具调用日志
     const agentTokens = ref<Record<string, number>>({}); // 每个智能体的上下文窗口 token 数量
 
+    // A2UI 事件回调列表
+    const a2uiCallbacks = ref<Array<(event: any) => void>>([]);
+
     // 消息分页相关状态
     const messageLimit = ref<number>(50); // 消息展示上限
     const hasMoreMessages = ref<Record<string, boolean>>({}); // 是否有更多消息（按agent）
@@ -191,6 +194,35 @@ export const useChatStore = defineStore('chat', () => {
     const isTokenExpired = computed(() => {
         return authErrorCode.value === 'TOKEN_EXPIRED' || authErrorCode.value === 'TOKEN_INVALID';
     });
+
+    // ------------------ A2UI 事件处理 ------------------
+
+    /**
+     * 处理 A2UI 事件
+     * 仅触发回调，由外部组件处理具体逻辑
+     */
+    const handleA2UIEvent = (data: any) => {
+        if (!data || !data.version) {
+            console.warn('[Chat] Invalid A2UI event data:', data);
+            return;
+        }
+        console.log('[Chat] A2UI Event:', data);
+        // 触发所有注册的回调
+        a2uiCallbacks.value.forEach(cb => cb(data));
+    };
+
+    /**
+     * 注册 A2UI 事件回调
+     */
+    const onA2UIEvent = (callback: (event: any) => void) => {
+        a2uiCallbacks.value.push(callback);
+        return () => {
+            const index = a2uiCallbacks.value.indexOf(callback);
+            if (index > -1) {
+                a2uiCallbacks.value.splice(index, 1);
+            }
+        };
+    };
 
     // ------------------ 初始化 Transport ------------------
 
@@ -586,6 +618,11 @@ export const useChatStore = defineStore('chat', () => {
 
             // 重置思考消息状态
             currentThinkingMessageState[agent] = null;
+        });
+
+        // 处理 A2UI 事件
+        transport.registerHandleMethod('onWeb/a2uiEvent', (data: any) => {
+            handleA2UIEvent(data);
         });
 
         return transport;
@@ -1255,6 +1292,7 @@ export const useChatStore = defineStore('chat', () => {
         terminateSession,
         loadMoreMessages,
         setOnTokenExpired,
-        setOnSessionChanged
+        setOnSessionChanged,
+        onA2UIEvent
     };
 });

@@ -181,7 +181,7 @@ interface ActivityEntry {
 
 // ==================== Props ====================
 
-interface Props {
+export interface Props {
   messages: Record<string, HistoryMessage[]>;
   currentAgent: string;
   isGroupChat: boolean;

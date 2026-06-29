@@ -3,6 +3,7 @@ package agents
 import (
 	"fmt"
 	"power-claw-bot/agents/inner_tools"
+	"power-claw-bot/agents/inner_tools/a2ui"
 	inner_tools_agents "power-claw-bot/agents/inner_tools/agents"
 	inner_tools_files "power-claw-bot/agents/inner_tools/files"
 	"power-claw-bot/common/interfaces"
@@ -79,6 +80,7 @@ func (tm *ToolsManager) LoadToolsToMemory() error {
 	agentManager := serverids.GetAgentManager()
 	knowledgeManager := serverids.GetKnowledgeManager()
 	agentMemorySystem := serverids.GetAgentMemorySystem()
+	messageMiddleware := serverids.GetMessageOrientedMiddleware()
 
 	// 加载内置工具库
 	if tm.logger != nil {
@@ -91,6 +93,7 @@ func (tm *ToolsManager) LoadToolsToMemory() error {
 	tm.addToolLibrary(inner_tools.NewEnvManagerToolLibrary(envManager))
 	tm.addToolLibrary(inner_tools.NewStaticPageManagerLibrary(pageRouterManager))
 	tm.addToolLibrary(inner_tools.NewCronTaskToolLibrary(taskManager))
+	tm.addToolLibrary(a2ui.NewA2UIToolsLibrary(messageMiddleware))
 
 	// AgentAndSkillsManagerLibrary 特殊处理：需要保留引用
 	tm.agentAndSkillsLib = inner_tools.NewAgentAndSkillsManagerLibrary(
