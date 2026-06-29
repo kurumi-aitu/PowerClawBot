@@ -179,7 +179,8 @@
       "Bash(ls \"C:\\\\Users\\\\Administrator\\\\go\\\\pkg\\\\mod\\\\github.com\\\\modelcontextprotocol\")",
       "Read(//c/Users/Administrator/go/pkg/mod/github.com/modelcontextprotocol/**)",
       "Bash(ls -la \"C:/Users/Administrator/AppData/Roaming/.power-claw-bot/skills/MES数据库数据查询/\")",
-      "Read(//c/Users/Administrator/AppData/Roaming/.power-claw-bot/skills/MES数据库数据查询/**)"
+      "Read(//c/Users/Administrator/AppData/Roaming/.power-claw-bot/skills/MES数据库数据查询/**)",
+      "mcp__ide__getDiagnostics"
     ],
     "additionalDirectories": [
       "f:\\workspace\\nodejs\\power-claw-bot\\background\\gateway\\repositories"

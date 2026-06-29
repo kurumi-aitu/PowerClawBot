@@ -1,18 +1,31 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
 import { useChatStore } from '../../../stores/chat.js';
 import { basicCatalog } from '@a2ui/lit/v0_9';
 import { MessageProcessor } from '@a2ui/web_core/v0_9';
+import type { Subscription } from '@a2ui/web_core/v0_9';
 
 // ==================== 类型定义 ====================
 
 /** A2UI 消息 */
 export interface A2UIMessage {
   version: string;
-  createSurface?: any;
-  updateComponents?: any;
-  updateDataModel?: any;
-  deleteSurface?: any;
+  createSurface?: {
+    surfaceId: string;
+    catalogId: string;
+  };
+  updateComponents?: {
+    surfaceId: string;
+    components: any[];
+  };
+  updateDataModel?: {
+    surfaceId: string;
+    path: string;
+    value: any;
+  };
+  deleteSurface?: {
+    surfaceId: string;
+  };
 }
 
 // ==================== Props ====================
@@ -20,14 +33,11 @@ export interface A2UIMessage {
 export interface Props {
   /** 主题：dark（默认）/ light */
   theme?: 'dark' | 'light';
-  /** A2UI 目录（可选，默认使用 basicCatalog） */
-  catalog?: any;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   theme: 'dark',
 });
-
 
 // ==================== 状态 ====================
 
@@ -36,65 +46,112 @@ const chatStore = useChatStore();
 // Surface 元素引用
 const surfaceEl = ref<HTMLElement | null>(null);
 const processor = new MessageProcessor([basicCatalog]);
-const surfaceId = "main";
+const surfaceId = 'main';
 
-// 现有的组件树内容
-const componentTree = [];
+// 单一面板状态（直接维护单例）
+let surface: any = null;
+const componentTree: any[] = [];
 
+// ==================== 初始化 ====================
 
 /**
- * 初始化处理器
+ * 初始化处理器，创建单一面板并订阅事件
  */
 const initProcessor = () => {
-    processor.onSurfaceCreated((surface) => {
-      if (surfaceEl.value) {
-        (surfaceEl.value as any).surface = surface;
-      }
-    });
-    
-    processor.processMessages([
-      {
-        version: 'v0.9',
-        createSurface: {
-          surfaceId,
-          catalogId: basicCatalog.id 
-        }
+  processor.onSurfaceCreated((surface) => {
+    if (surfaceEl.value) {
+      (surfaceEl.value as any).surface = surface;
+    }
+  });
+
+  // 创建单一 Surface
+  processor.processMessages([
+    {
+      version: 'v0.9',
+      createSurface: {
+        surfaceId,
+        catalogId: basicCatalog.id,
       },
-    ]);
-}
+    },
+  ]);
+};
+
+/**
+ * 处理用户交互动作
+ */
+const handleAction = (action: any) => {
+  // TODO: 根据业务需求处理动作
+  console.log('[A2UI] 处理用户动作:', action);
+};
+
+// ==================== 消息处理 ====================
 
 /**
  * 处理 A2UI 事件（从 chatStore 接收）
  */
-const handleA2UIEvent = (data: any) => {
-  processor.processMessages(data);
+const handleA2UIEvent = (data: A2UIMessage) => {
+  // 处理事件数据，确保使用当前静态 surfaceId
+  const processed = { ...data };
+
+  if (processed.updateComponents) {
+    processed.updateComponents = { ...processed.updateComponents, surfaceId };
+  }
+
+  if (processed.updateDataModel) {
+    processed.updateDataModel = { ...processed.updateDataModel, surfaceId };
+  }
+
+  // 处理事件
+  processor.processMessages([processed] as any);
+
+  // 更新组件树快照
+  if (processed.updateComponents) {
+    if (!surface) {
+      throw new Error(`[A2UI] 错误：收到 updateComponents 事件，但 Surface "${surfaceId}" 尚未创建`);
+    }
+    componentTree.length = 0;
+    componentTree.push(...processed.updateComponents.components);
+  }
+
+  if (processed.updateDataModel) {
+    if (!surface) {
+      throw new Error(`[A2UI] 错误：收到 updateDataModel 事件，但 Surface "${surfaceId}" 尚未创建`);
+    }
+  }
 };
 
 // ==================== 生命周期 ====================
 
-
-// 注册 A2UI 事件回调
 let unsubscribeA2UI: (() => void) | null = null;
 
 onMounted(() => {
-  // 初始化处理器
   initProcessor();
-
-  // 注册 A2UI 事件回调
   unsubscribeA2UI = chatStore.onA2UIEvent(handleA2UIEvent);
 });
 
 onUnmounted(() => {
-  // 清理
+  // 清理 A2UI 事件回调
   if (unsubscribeA2UI) {
     unsubscribeA2UI();
   }
+
+  processor.processMessages([
+    {
+      version: 'v0.9',
+      deleteSurface: {
+        surfaceId,
+      },
+    },
+  ]);
+
+  // 清空组件树
+  componentTree.length = 0;
 });
 
 // ==================== 暴露方法 ====================
 
 defineExpose({
-  handleA2UIEvent
+  handleA2UIEvent,
 });
 </script>
 
