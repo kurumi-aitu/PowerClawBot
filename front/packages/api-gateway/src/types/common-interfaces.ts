@@ -322,10 +322,6 @@ export interface MCPClientConfig {
  */
 export interface PowerClawRagServer {
     ragServerUrl: string;
-    adminApiKey: string;
-    adminUsername: string;
-    adminPassword: string;
-    adminToken: string;
 }
 
 /**

@@ -112,6 +112,9 @@ type IUserWorkflowSessionContext interface {
 	// GetSessionId 获取会话id
 	GetSessionId() string
 
+	// GetUserToken 获取用户登录使用token
+	GetUserToken() string
+
 	// GetTokens 获取令牌数
 	GetTokens() *int
 
@@ -182,10 +185,10 @@ type IUserWorkflowSessionContext interface {
 // IWorkflowPromptContextManager 工作流上下文管理器接口
 type IWorkflowPromptContextManager interface {
 	// CreateContext 创建一个上下文
-	CreateContext(username string) (IUserWorkflowSessionContext, error)
+	CreateContext(username string, userToken string) (IUserWorkflowSessionContext, error)
 
 	// GetContext 获取上下文
-	GetContext(username string) (IUserWorkflowSessionContext, error)
+	GetContext(username string, userToken string) (IUserWorkflowSessionContext, error)
 
 	// SaveContext 保存上下文
 	SaveContext(context IUserWorkflowSessionContext) error

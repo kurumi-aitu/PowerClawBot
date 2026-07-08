@@ -100,46 +100,6 @@
               <div class="form-tip">{{ t('settings.rag_server_url_tip') }}</div>
             </el-form-item>
 
-            <el-form-item :label="t('settings.rag_admin_username')">
-              <el-input
-                v-model="ragForm.powerClawRagServer.adminUsername"
-                placeholder="admin"
-                style="width: 320px"
-              />
-            </el-form-item>
-
-            <el-form-item :label="t('settings.rag_admin_password')">
-              <el-input
-                v-model="ragForm.powerClawRagServer.adminPassword"
-                type="password"
-                show-password
-                placeholder="请输入管理员密码"
-                style="width: 320px"
-              />
-            </el-form-item>
-
-            <el-form-item :label="t('settings.rag_admin_token')">
-              <el-input
-                v-model="ragForm.powerClawRagServer.adminToken"
-                type="password"
-                show-password
-                placeholder="请输入管理员 Token"
-                style="width: 400px"
-              />
-              <div class="form-tip">{{ t('settings.rag_admin_token_tip') }}</div>
-            </el-form-item>
-
-            <el-form-item :label="t('settings.rag_admin_api_key')">
-              <el-input
-                v-model="ragForm.powerClawRagServer.adminApiKey"
-                type="password"
-                show-password
-                placeholder="请输入管理员 API Key"
-                style="width: 400px"
-              />
-              <div class="form-tip">{{ t('settings.rag_admin_api_key_tip') }}</div>
-            </el-form-item>
-
             <el-form-item>
               <el-button type="primary" @click="saveRagConfig" :loading="savingRag">
                 {{ t('common.save') }}
@@ -372,11 +332,7 @@ const chatSettingsForm = ref<ChatSettings>({
 
 const ragForm = ref<KnowledgeRagConfig>({
   powerClawRagServer: {
-    ragServerUrl: '',
-    adminApiKey: '',
-    adminUsername: '',
-    adminPassword: '',
-    adminToken: ''
+    ragServerUrl: ''
   }
 });
 
@@ -437,11 +393,7 @@ const loadConfig = async () => {
         const config = res.data.knowledgeRagConfig;
         ragForm.value = {
           powerClawRagServer: {
-            ragServerUrl: config.powerClawRagServer?.ragServerUrl ?? '',
-            adminApiKey: config.powerClawRagServer?.adminApiKey ?? '',
-            adminUsername: config.powerClawRagServer?.adminUsername ?? '',
-            adminPassword: config.powerClawRagServer?.adminPassword ?? '',
-            adminToken: config.powerClawRagServer?.adminToken ?? ''
+            ragServerUrl: config.powerClawRagServer?.ragServerUrl ?? ''
           }
         };
       }

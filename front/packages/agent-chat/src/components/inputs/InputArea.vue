@@ -12,7 +12,7 @@
         class="knowledge-tag"
       >
         <FolderOpen :size="14" class="knowledge-tag__icon" />
-        <span>{{ knowledgeGroups.find(g => g.id === kid)?.name || kid }}</span>
+        <span>{{ knowledgeGroups.find(g => g.group_id === kid)?.group_name || kid }}</span>
         <button class="knowledge-tag__close" @click="removeKnowledge(kid)">
           <XCircle :size="14" />
         </button>
@@ -191,7 +191,7 @@
         <div v-else class="knowledge-panel__list">
           <div
             v-for="(group, index) in filteredKnowledgeGroups"
-            :key="group.id"
+            :key="group.group_id"
             :class="['knowledge-panel__item', {
               'knowledge-panel__item--active': index === selectedKnowledgeIndex
             }]"
@@ -200,7 +200,7 @@
           >
             <FolderOpen :size="18" class="knowledge-panel__item-icon" />
             <div class="knowledge-panel__item-info">
-              <div class="knowledge-panel__item-name">{{ group.name }}</div>
+              <div class="knowledge-panel__item-name">{{ group.group_name }}</div>
               <div v-if="group.description" class="knowledge-panel__item-desc">{{ group.description }}</div>
             </div>
             <span class="knowledge-panel__item-count">{{ group.doc_count }}</span>
@@ -627,7 +627,7 @@ const filteredKnowledgeGroups = computed(() => {
   const query = knowledgeQuery.value.toLowerCase();
   return knowledgeGroups.value.filter(
     (g) =>
-      g.name.toLowerCase().includes(query) ||
+      g.group_name.toLowerCase().includes(query) ||
       (g.description && g.description.toLowerCase().includes(query))
   );
 });
@@ -776,8 +776,8 @@ const toggleKnowledgePanel = () => {
  */
 const selectKnowledge = (group: KnowledgeGroup) => {
   // 避免重复选择
-  if (!selectedKnowledgeIds.value.includes(group.id)) {
-    selectedKnowledgeIds.value.push(group.id);
+  if (!selectedKnowledgeIds.value.includes(group.group_id)) {
+    selectedKnowledgeIds.value.push(group.group_id);
   }
 
   // 移除输入中的 #query

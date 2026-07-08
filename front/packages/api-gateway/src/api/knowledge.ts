@@ -7,14 +7,12 @@ import type { KnowledgeQueryResponse } from '../types/gateway.js';
 
 // 知识库组接口
 export interface KnowledgeGroup {
-    id: string;
-    name: string;
+    group_id: string;
+    group_name: string;
     description: string;
-    username: string;
-    workspace_id: string;
+    workspace: string;
     doc_count: number;
     created_at: string;
-    updated_at: string;
 }
 
 // 列出知识库组响应
@@ -41,6 +39,19 @@ export const knowledgeApi = {
             return false;
         } catch {
             return false;
+        }
+    },
+
+    // 获取 RAG 服务器 URL
+    getRagServerUrl: async (): Promise<string> => {
+        try {
+            const res = await getApiInstance().get<any, ApiResponse<any>>('/config');
+            if (res.success && res.data?.knowledgeRagConfig?.powerClawRagServer) {
+                return res.data.knowledgeRagConfig.powerClawRagServer.ragServerUrl || '';
+            }
+            return '';
+        } catch {
+            return '';
         }
     },
 

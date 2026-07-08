@@ -43,14 +43,18 @@ func RegisterKnowledgeRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 				return
 			}
 
-			knowledgeManager := getKnowledgeManager()
-			// 从认证中间件获取用户名
-			authUser := middleware.GetAuthUser(c)
-			username := ""
-			if authUser != nil {
-				username = authUser.Username
+			// 获取用户 token
+			userToken := middleware.GetRawToken(c)
+			if userToken == "" {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "用户 token 为空",
+				})
+				return
 			}
-			result, err := knowledgeManager.Query(req.Query, req.KnowledgeIds, username)
+
+			knowledgeManager := getKnowledgeManager()
+			result, err := knowledgeManager.Query(req.Query, req.KnowledgeIds, userToken)
 			if err != nil {
 				if logger != nil {
 					logger.Error("[KnowledgeRoute] Error querying knowledge:", err)
@@ -80,6 +84,16 @@ func RegisterKnowledgeRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 				return
 			}
 
+			// 获取用户 token
+			userToken := middleware.GetRawToken(c)
+			if userToken == "" {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "用户 token 为空",
+				})
+				return
+			}
+
 			knowledgeManager := getKnowledgeManager()
 			var knowledgeIds []string
 			if idsParam := c.Query("knowledgeIds"); idsParam != "" {
@@ -90,7 +104,7 @@ func RegisterKnowledgeRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 				}
 			}
 
-			result, err := knowledgeManager.Query(query, knowledgeIds, "")
+			result, err := knowledgeManager.Query(query, knowledgeIds, userToken)
 			if err != nil {
 				if logger != nil {
 					logger.Error("[KnowledgeRoute] Error searching knowledge:", err)

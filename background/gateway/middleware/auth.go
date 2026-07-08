@@ -96,3 +96,8 @@ func GetAuthUser(c *gin.Context) *AuthUser {
 	}
 	return authUser
 }
+
+// GetRawToken 从 gin.Context 中获取原始 token 字符串
+func GetRawToken(c *gin.Context) string {
+	return GetTokenFromRequest(c)
+}

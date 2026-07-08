@@ -19,6 +19,8 @@ type UserSessionMessageContext struct {
 	userManager interfaces.IUserManager
 	// 日志记录器
 	logger interfaces.ILogger
+	// 用户登录使用token
+	userToken string
 
 	Tokens                      *int
 	Title                       string
@@ -242,4 +244,8 @@ func (c *UserSessionMessageContext) AppendAgentGroup(agentGroupName string) {
 
 func int64Ptr(v int64) *int64 {
 	return &v
+}
+
+func (c *UserSessionMessageContext) GetUserToken() string {
+	return c.userToken
 }
