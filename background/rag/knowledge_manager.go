@@ -56,8 +56,8 @@ type ragGroupsResponse struct {
 	} `json:"data"`
 }
 
-// Query 查询知识库
-func (m *KnowledgeManager) Query(query string, knowledgeIds []string, userToken string) (*interfaces.KnowledgeQueryResult, error) {
+// Query 查询知识库（白名单方式访问，传递 user_id 而非 token）
+func (m *KnowledgeManager) Query(query string, knowledgeIds []string, username string) (*interfaces.KnowledgeQueryResult, error) {
 	if query == "" {
 		return &interfaces.KnowledgeQueryResult{
 			Success: true,
@@ -72,14 +72,15 @@ func (m *KnowledgeManager) Query(query string, knowledgeIds []string, userToken 
 		}, nil
 	}
 
-	if userToken == "" {
-		return nil, fmt.Errorf("用户 token 不能为空")
-	}
-
 	reqBody := map[string]interface{}{
 		"query":     query,
 		"group_ids": knowledgeIds,
 		"mode":      "mix",
+	}
+
+	// 白名单方式访问，传递 user_id（对应本系统的 username）
+	if username != "" {
+		reqBody["user_id"] = username
 	}
 
 	jsonData, err := json.Marshal(reqBody)
@@ -94,7 +95,6 @@ func (m *KnowledgeManager) Query(query string, knowledgeIds []string, userToken 
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", userToken))
 
 	client := &http.Client{Timeout: 60 * time.Second}
 	resp, err := client.Do(req)

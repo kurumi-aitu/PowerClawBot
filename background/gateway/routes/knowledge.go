@@ -43,18 +43,15 @@ func RegisterKnowledgeRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 				return
 			}
 
-			// 获取用户 token
-			userToken := middleware.GetRawToken(c)
-			if userToken == "" {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "用户 token 为空",
-				})
-				return
+			// 获取用户名（用于白名单方式访问 RAG 服务器）
+			authUser := middleware.GetAuthUser(c)
+			username := ""
+			if authUser != nil {
+				username = authUser.Username
 			}
 
 			knowledgeManager := getKnowledgeManager()
-			result, err := knowledgeManager.Query(req.Query, req.KnowledgeIds, userToken)
+			result, err := knowledgeManager.Query(req.Query, req.KnowledgeIds, username)
 			if err != nil {
 				if logger != nil {
 					logger.Error("[KnowledgeRoute] Error querying knowledge:", err)
@@ -84,14 +81,11 @@ func RegisterKnowledgeRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 				return
 			}
 
-			// 获取用户 token
-			userToken := middleware.GetRawToken(c)
-			if userToken == "" {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"success": false,
-					"error":   "用户 token 为空",
-				})
-				return
+			// 获取用户名（用于白名单方式访问 RAG 服务器）
+			authUser := middleware.GetAuthUser(c)
+			username := ""
+			if authUser != nil {
+				username = authUser.Username
 			}
 
 			knowledgeManager := getKnowledgeManager()
@@ -104,7 +98,7 @@ func RegisterKnowledgeRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 				}
 			}
 
-			result, err := knowledgeManager.Query(query, knowledgeIds, userToken)
+			result, err := knowledgeManager.Query(query, knowledgeIds, username)
 			if err != nil {
 				if logger != nil {
 					logger.Error("[KnowledgeRoute] Error searching knowledge:", err)

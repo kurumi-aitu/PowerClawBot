@@ -37,8 +37,8 @@ type ListKnowledgeGroupsResult struct {
 
 // IKnowledgeManager 知识库管理器接口
 type IKnowledgeManager interface {
-	// Query 查询知识库（userToken 为当前用户的 JWT token）
-	Query(query string, knowledgeIds []string, userToken string) (*KnowledgeQueryResult, error)
+	// Query 查询知识库（username 为当前用户的用户名）
+	Query(query string, knowledgeIds []string, username string) (*KnowledgeQueryResult, error)
 	// ListGroups 列出知识库组（userToken 为当前用户的 JWT token）
 	ListGroups(userToken string) (*ListKnowledgeGroupsResult, error)
 }
