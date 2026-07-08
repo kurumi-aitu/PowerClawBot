@@ -245,7 +245,3 @@ func (c *UserSessionMessageContext) AppendAgentGroup(agentGroupName string) {
 func int64Ptr(v int64) *int64 {
 	return &v
 }
-
-func (c *UserSessionMessageContext) GetUserToken() string {
-	return c.userToken
-}
