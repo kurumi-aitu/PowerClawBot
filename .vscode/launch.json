@@ -17,20 +17,6 @@
             "preLaunchTask": "",
             "stopOnEntry": false,
             "console": "integratedTerminal"
-        },
-        {
-            "name": "Coding Agent Gateway",
-            "type": "go",
-            "request": "launch",
-            "mode": "debug",
-            "program": "${workspaceFolder}/background/coding_agent_gateway",
-            "cwd": "${workspaceFolder}/background/coding_agent_gateway",
-            "showLog": true,
-            "buildFlags": "-v",
-            "output": "${workspaceFolder}/background/coding_agent_gateway/__debug_bin.exe",
-            "preLaunchTask": "",
-            "stopOnEntry": false,
-            "console": "integratedTerminal"
         }
     ]
 }

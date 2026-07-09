@@ -80,7 +80,6 @@ const modules = [
   'tasks',
   'hookers',
   'gateway',
-  'coding_agent_gateway',
 ];
 
 // ---------- shell 工具 ----------

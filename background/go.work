@@ -3,7 +3,6 @@ go 1.25.7
 use (
 	./agents
 	./ai
-	./coding_agent_gateway
 	./common
 	./embed
 	./env
