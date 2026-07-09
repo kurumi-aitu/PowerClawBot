@@ -48,5 +48,6 @@ export type {
     UpdateUserAgentRequest,
     MessagesResponse,
     UploadFileResult,
-    UserEnvs
+    UserEnvs,
+    ChangePasswordRequest
 } from '@xyxandwxx/agent-chat';

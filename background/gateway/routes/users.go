@@ -657,6 +657,62 @@ func RegisterUserRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			})
 		})
 
+		// 修改密码
+		userRouter.POST("/change-password", middleware.AuthenticateToken(), func(c *gin.Context) {
+			var req struct {
+				OldPassword string `json:"oldPassword" binding:"required,min=6"`
+				NewPassword string `json:"newPassword" binding:"required,min=6"`
+			}
+
+			if err := c.ShouldBindJSON(&req); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "参数无效: " + err.Error(),
+				})
+				return
+			}
+
+			// 从中间件获取认证用户信息
+			authUser := middleware.GetAuthUser(c)
+			if authUser == nil {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"error":   "未授权",
+				})
+				return
+			}
+
+			userManager := serverids.GetUserManager()
+
+			// 验证旧密码
+			valid, _ := userManager.VerifyPassword(authUser.Username, req.OldPassword)
+			if !valid {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   "当前密码错误",
+				})
+				return
+			}
+
+			// 更新密码
+			if err := userManager.UpdatePassword(authUser.Username, req.NewPassword); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "修改密码失败: " + err.Error(),
+				})
+				return
+			}
+
+			if logger != nil {
+				logger.Info("[UserRoute] 用户 " + authUser.Username + " 修改密码成功")
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"message": "密码修改成功",
+			})
+		})
+
 		// 获取所有用户列表（管理员权限）
 		userRouter.GET("/", middleware.AuthenticateToken(), middleware.RequireAdmin(), func(c *gin.Context) {
 			userManager := serverids.GetUserManager()

@@ -135,6 +135,7 @@ export type {
   TenantLoginRequest,
   UserListItem,
   UpdateUserAgentRequest,
+  ChangePasswordRequest,
 
   // Message types
   MessagesResponse,

@@ -38,7 +38,8 @@ export type {
     RefreshTokenResponse,
     TenantLoginRequest,
     UserListItem,
-    UpdateUserAgentRequest
+    UpdateUserAgentRequest,
+    ChangePasswordRequest
 } from './types/users.js';
 
 export type {

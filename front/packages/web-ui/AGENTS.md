@@ -27,7 +27,7 @@ web-ui/
 │   │   └── theme.ts            # 主题 Store
 │   ├── views/
 │   │   ├── Login/              # 登录页
-│   │   ├── Register/           # 注册页
+│   │   ├── Register/           # 注册页（已禁用）
 │   │   ├── Chat/               # 聊天页
 │   │   ├── Dashboard/          # 全局使用概览
 │   │   ├── Agents/             # 智能体管理
@@ -64,7 +64,7 @@ web-ui/
 | 路径 | 名称 | 说明 | 权限 |
 |------|------|------|------|
 | `/login` | Login | 登录页 | 无需认证 |
-| `/register` | Register | 注册页 | 无需认证 |
+| ~~`/register`~~ | ~~Register~~ | ~~注册页（已禁用）~~ | - |
 | `/` | - | 重定向到 `/chat` | 需要认证 |
 | `/chat` | Chat | 聊天页面 | 需要认证 |
 | `/dashboard` | Dashboard | 全局使用概览 | 需要认证 |
@@ -78,6 +78,8 @@ web-ui/
 | `/knowledge` | Knowledge | 知识库 | 需要认证 |
 | `/user-agent-mapping` | UserAgentMapping | 用户Agent匹配 | 需要认证 + 管理员 |
 | `/settings` | Settings | 设置 | 需要认证 |
+
+> 修改密码功能位于右上角头像下拉菜单中
 
 ### 路由守卫
 

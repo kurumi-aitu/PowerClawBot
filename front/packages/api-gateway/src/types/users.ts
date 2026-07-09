@@ -106,3 +106,13 @@ export interface UpdateUserAgentRequest {
     /** 绑定类型：agent（智能体）或 group（智能体组） */
     agentType?: 'agent' | 'group';
 }
+
+/**
+ * 修改密码请求
+ */
+export interface ChangePasswordRequest {
+    /** 当前密码 */
+    oldPassword: string;
+    /** 新密码 */
+    newPassword: string;
+}

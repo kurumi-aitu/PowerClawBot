@@ -17,12 +17,13 @@ const routes: RouteRecordRaw[] = [
         component: () => import('../views/Login/index.vue'),
         meta: { title: '登录', requiresAuth: false }
     },
-    {
-        path: '/register',
-        name: 'Register',
-        component: () => import('../views/Register/index.vue'),
-        meta: { title: '注册', requiresAuth: false }
-    },
+    // 注册页面已禁用
+    // {
+    //     path: '/register',
+    //     name: 'Register',
+    //     component: () => import('../views/Register/index.vue'),
+    //     meta: { title: '注册', requiresAuth: false }
+    // },
     {
         path: '/',
         redirect: '/chat',

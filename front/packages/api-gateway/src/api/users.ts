@@ -10,7 +10,8 @@ import type {
     TenantLoginRequest,
     UpdateUserAgentRequest,
     User,
-    UserListItem
+    UserListItem,
+    ChangePasswordRequest
 } from '../types/users.js';
 
 export const usersApi = {
@@ -81,5 +82,13 @@ export const usersApi = {
      * @returns 更新后的用户信息
      */
     updateMyAgent: (data: UpdateUserAgentRequest) =>
-        getApiInstance().put<any, ApiResponse<User>>(`/users/me/agent`, data)
+        getApiInstance().put<any, ApiResponse<User>>(`/users/me/agent`, data),
+
+    /**
+     * 修改当前用户密码
+     * @param data 密码信息
+     * @returns 成功消息
+     */
+    changePassword: (data: ChangePasswordRequest) =>
+        getApiInstance().post<any, ApiResponse<{ message: string }>>('/users/change-password', data)
 };
