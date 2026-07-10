@@ -11,7 +11,7 @@
         :key="kid"
         class="knowledge-tag"
       >
-        <FolderOpen :size="14" class="knowledge-tag__icon" />
+        <BookOpen :size="14" class="knowledge-tag__icon" />
         <span>{{ knowledgeGroups.find(g => g.group_id === kid)?.group_name || kid }}</span>
         <button class="knowledge-tag__close" @click="removeKnowledge(kid)">
           <XCircle :size="14" />
@@ -55,7 +55,43 @@
       />
       <!-- 底部图标行 -->
       <div class="input-toolbar">
-        <!-- 1. 文件选择 -->
+        <!-- 1. 智能体选择器 -->
+        <div v-if="showAgentInfo" class="toolbar-agent-selector" ref="toolbarAgentRef">
+          <!-- 已选择的智能体 -->
+          <button
+            v-if="selectedMention"
+            class="toolbar-agent-btn toolbar-agent-btn--selected"
+            @click="toggleMentionPanel"
+          >
+            <User v-if="selectedMention.type === 'agent'" :size="12" />
+            <Users v-else :size="12" />
+            <span class="toolbar-agent-name">{{ selectedMention.name }}</span>
+            <button class="toolbar-agent-remove" @click.stop="removeMention" title="移除">
+              <XCircle :size="10" />
+            </button>
+          </button>
+          <!-- 默认绑定的智能体 -->
+          <button
+            v-else-if="boundAgent"
+            class="toolbar-agent-btn toolbar-agent-btn--bound"
+            @click="toggleMentionPanel"
+          >
+            <User v-if="boundAgentType === 'agent'" :size="12" />
+            <Users v-else :size="12" />
+            <span class="toolbar-agent-name">{{ boundAgent }}</span>
+          </button>
+          <!-- 无智能体时 -->
+          <button
+            v-else
+            class="toolbar-agent-btn toolbar-agent-btn--empty"
+            @click="toggleMentionPanel"
+          >
+            <Users :size="12" />
+            <span class="toolbar-agent-name">选择智能体</span>
+          </button>
+        </div>
+
+        <!-- 2. 文件选择 -->
         <el-upload
           v-if="isEnableFile"
           ref="uploadRef"
@@ -71,44 +107,6 @@
           </button>
         </el-upload>
 
-        <!-- 2. 智能体选择器 -->
-        <div v-if="showAgentInfo" class="toolbar-agent-selector" ref="toolbarAgentRef">
-          <!-- 已选择的智能体 -->
-          <button
-            v-if="selectedMention"
-            class="toolbar-agent-btn toolbar-agent-btn--selected"
-            @click="toggleMentionPanel"
-          >
-            <User v-if="selectedMention.type === 'agent'" :size="12" />
-            <Users v-else :size="12" />
-            <span class="toolbar-agent-name">{{ selectedMention.name }}</span>
-            <span class="toolbar-agent-type">{{ selectedMention.type === 'agent' ? 'Agent' : 'Group' }}</span>
-            <button class="toolbar-agent-remove" @click.stop="removeMention" title="移除">
-              <XCircle :size="10" />
-            </button>
-          </button>
-          <!-- 默认绑定的智能体 -->
-          <button
-            v-else-if="boundAgent"
-            class="toolbar-agent-btn toolbar-agent-btn--bound"
-            @click="toggleMentionPanel"
-          >
-            <User v-if="boundAgentType === 'agent'" :size="12" />
-            <Users v-else :size="12" />
-            <span class="toolbar-agent-name">{{ boundAgent }}</span>
-            <span class="toolbar-agent-type">{{ boundAgentType === 'group' ? '组' : 'Agent' }}</span>
-          </button>
-          <!-- 无智能体时 -->
-          <button
-            v-else
-            class="toolbar-agent-btn toolbar-agent-btn--empty"
-            @click="toggleMentionPanel"
-          >
-            <Users :size="12" />
-            <span class="toolbar-agent-name">选择智能体</span>
-          </button>
-        </div>
-
         <!-- 3. 知识库选择器 -->
         <div v-if="props.input_isEnableKnowledge" class="toolbar-knowledge-selector" ref="toolbarKnowledgeRef">
           <button
@@ -116,7 +114,7 @@
             class="toolbar-knowledge-btn toolbar-knowledge-btn--selected"
             @click="toggleKnowledgePanel"
           >
-            <FolderOpen :size="12" />
+            <BookOpen :size="12" />
             <span class="toolbar-knowledge-count">{{ selectedKnowledgeIds.length }}</span>
           </button>
           <button
@@ -124,7 +122,7 @@
             class="toolbar-knowledge-btn toolbar-knowledge-btn--empty"
             @click="toggleKnowledgePanel"
           >
-            <FolderOpen :size="12" />
+            <BookOpen :size="12" />
           </button>
         </div>
 
@@ -136,7 +134,7 @@
           @click="handleSend"
           title="发送"
         >
-          <ArrowUp :size="16" />
+          <ArrowUp :size="14" />
         </button>
         <button
           v-else
@@ -198,7 +196,7 @@
             @click="selectKnowledge(group)"
             @mouseenter="selectedKnowledgeIndex = index"
           >
-            <FolderOpen :size="18" class="knowledge-panel__item-icon" />
+            <BookOpen :size="18" class="knowledge-panel__item-icon" />
             <div class="knowledge-panel__item-info">
               <div class="knowledge-panel__item-name">{{ group.group_name }}</div>
               <div v-if="group.description" class="knowledge-panel__item-desc">{{ group.description }}</div>
@@ -232,7 +230,7 @@ import {
   FileText,
   User,
   Users,
-  FolderOpen,
+  BookOpen,
 } from '@lucide/vue';
 import { ElMessage, type UploadFile } from 'element-plus';
 import { uploadApi, agentsApi, agentGroupsApi, knowledgeApi } from '@xyxandwxx/api-gateway/api';
@@ -1547,6 +1545,8 @@ defineExpose({
 }
 
 .toolbar-btn--send {
+  width: 24px;
+  height: 24px;
   background: var(--el-color-primary);
   color: #fff;
 }
