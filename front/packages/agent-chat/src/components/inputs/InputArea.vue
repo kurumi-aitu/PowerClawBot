@@ -57,38 +57,50 @@
       <div class="input-toolbar" ref="toolbarRef">
         <!-- 1. 智能体选择器 -->
         <div v-if="showAgentInfo" class="toolbar-agent-selector" ref="toolbarAgentRef">
-          <!-- 已选择的智能体 -->
+          <!-- 单智能体模式：直接显示，不可选择 -->
           <button
-            v-if="selectedMention"
-            class="toolbar-agent-btn toolbar-agent-btn--selected"
-            @click="toggleMentionPanel"
+            v-if="isSingleAgent"
+            class="toolbar-agent-btn toolbar-agent-btn--single"
           >
-            <User v-if="selectedMention.type === 'agent'" :size="12" />
+            <User v-if="mentionItems[0]?.agentType === 'agent'" :size="12" />
             <Users v-else :size="12" />
-            <span class="toolbar-agent-name">{{ selectedMention.name }}</span>
-            <button class="toolbar-agent-remove" @click.stop="removeMention" title="移除">
-              <XCircle :size="10" />
+            <span class="toolbar-agent-name">{{ mentionItems[0]?.agent }}</span>
+          </button>
+          <!-- 多智能体模式：可选择 -->
+          <template v-else>
+            <!-- 已选择的智能体 -->
+            <button
+              v-if="selectedMention"
+              class="toolbar-agent-btn toolbar-agent-btn--selected"
+              @click="toggleMentionPanel"
+            >
+              <User v-if="selectedMention.type === 'agent'" :size="12" />
+              <Users v-else :size="12" />
+              <span class="toolbar-agent-name">{{ selectedMention.name }}</span>
+              <button class="toolbar-agent-remove" @click.stop="removeMention" title="移除">
+                <XCircle :size="10" />
+              </button>
             </button>
-          </button>
-          <!-- 默认绑定的智能体 -->
-          <button
-            v-else-if="boundAgent"
-            class="toolbar-agent-btn toolbar-agent-btn--bound"
-            @click="toggleMentionPanel"
-          >
-            <User v-if="boundAgentType === 'agent'" :size="12" />
-            <Users v-else :size="12" />
-            <span class="toolbar-agent-name">{{ boundAgent }}</span>
-          </button>
-          <!-- 无智能体时 -->
-          <button
-            v-else
-            class="toolbar-agent-btn toolbar-agent-btn--empty"
-            @click="toggleMentionPanel"
-          >
-            <Users :size="12" />
-            <span class="toolbar-agent-name">选择智能体</span>
-          </button>
+            <!-- 默认绑定的智能体 -->
+            <button
+              v-else-if="boundAgent"
+              class="toolbar-agent-btn toolbar-agent-btn--bound"
+              @click="toggleMentionPanel"
+            >
+              <User v-if="boundAgentType === 'agent'" :size="12" />
+              <Users v-else :size="12" />
+              <span class="toolbar-agent-name">{{ boundAgent }}</span>
+            </button>
+            <!-- 无智能体时 -->
+            <button
+              v-else
+              class="toolbar-agent-btn toolbar-agent-btn--empty"
+              @click="toggleMentionPanel"
+            >
+              <Users :size="12" />
+              <span class="toolbar-agent-name">选择智能体</span>
+            </button>
+          </template>
         </div>
 
         <!-- 正常模式：空间充足时显示所有工具 -->
@@ -339,11 +351,15 @@ const inputMessage = ref('');
 const uploadedFiles = ref<Array<{ name: string; size: number; file: File }>>([]);
 const uploading = ref(false);
 
-/** 能量条显示的智能体名称（优先：输入框选择 > 当前智能体 > 默认绑定） */
+/** 能量条显示的智能体名称（优先：输入框选择 > 单智能体 > 当前智能体 > 默认绑定） */
 const tokensBarAgentName = computed(() => {
   // 优先使用用户在输入框中通过 @ 选择的智能体
   if (selectedMention.value) {
     return selectedMention.value.name;
+  }
+  // 单智能体模式下直接使用该智能体
+  if (isSingleAgent.value && mentionItems.value.length > 0) {
+    return mentionItems.value[0].agent;
   }
   // 其次使用父组件传入的当前智能体
   if (props.currentAgentName) {
@@ -459,6 +475,11 @@ const toolbarRef = ref<HTMLElement>();
 const isCollapsed = ref(false);
 const showMorePanel = ref(false);
 let resizeObserver: ResizeObserver | null = null;
+
+/** 智能体列表是否只有一个（用于判断是否启用选择功能） */
+const isSingleAgent = computed(() => {
+  return mentionItems.value.length === 1;
+});
 
 // 数据加载状态标记
 /** 是否已从后端获取过智能体列表 */
@@ -724,20 +745,22 @@ const handleInput = () => {
       }
     }
 
-    // 检测 @ 触发智能体选择
-    const lastAtIndex = textBeforeCursor.lastIndexOf('@');
-    if (lastAtIndex !== -1) {
-      const textAfterAt = textBeforeCursor.slice(lastAtIndex + 1);
-      if (!textAfterAt.includes(' ') && !textAfterAt.includes('\n')) {
-        // 不要清除已选择的智能体，只显示面板供用户重新选择
-        mentionQuery.value = textAfterAt;
-        mentionStartIndex.value = lastAtIndex;
-        showMentionPanel.value = true;
-        selectedMentionIndex.value = 0;
-        showKnowledgePanel.value = false;
-        // 按需加载智能体列表（仅首次，无外部数据时）
-        fetchAgents();
-        return;
+    // 检测 @ 触发智能体选择（仅在多智能体模式下）
+    if (!isSingleAgent.value) {
+      const lastAtIndex = textBeforeCursor.lastIndexOf('@');
+      if (lastAtIndex !== -1) {
+        const textAfterAt = textBeforeCursor.slice(lastAtIndex + 1);
+        if (!textAfterAt.includes(' ') && !textAfterAt.includes('\n')) {
+          // 不要清除已选择的智能体，只显示面板供用户重新选择
+          mentionQuery.value = textAfterAt;
+          mentionStartIndex.value = lastAtIndex;
+          showMentionPanel.value = true;
+          selectedMentionIndex.value = 0;
+          showKnowledgePanel.value = false;
+          // 按需加载智能体列表（仅首次，无外部数据时）
+          fetchAgents();
+          return;
+        }
       }
     }
 
@@ -965,13 +988,21 @@ const handleSend = async () => {
 
   // 检查是否指定了智能体（通过 @ 或用户绑定）
   const mention = selectedMention.value;
-  if (!mention && !boundAgent.value) {
+  
+  // 单智能体模式下自动使用该智能体
+  let targetMention: { type: 'agent' | 'group'; name: string } | undefined;
+  if (mention) {
+    targetMention = { type: mention.type, name: mention.name };
+  } else if (isSingleAgent.value && mentionItems.value.length > 0) {
+    // 单智能体模式自动使用
+    const singleAgent = mentionItems.value[0];
+    targetMention = { type: singleAgent.agentType, name: singleAgent.agent };
+  } else if (boundAgent.value) {
+    targetMention = { type: 'agent' as const, name: boundAgent.value };
+  } else {
     ElMessage.warning('请先 @ 指定智能体，或在设置中绑定默认智能体');
     return;
   }
-
-  // 如果没有 @ 智能体，使用用户绑定的智能体
-  const targetMention = mention || { type: 'agent' as const, name: boundAgent.value! };
 
   let documents: DocumentInfo[] = [];
 
@@ -1542,6 +1573,13 @@ defineExpose({
   background: var(--ia-panel-bg);
   border-color: var(--ia-panel-border);
   color: var(--ia-text-secondary);
+}
+
+.toolbar-agent-btn--single {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ia-text-secondary);
+  cursor: default;
 }
 
 .toolbar-agent-name {
