@@ -223,7 +223,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import {
   ArrowUp,
   Plus,
@@ -254,7 +254,7 @@ interface Props {
   isEnableFile?: boolean;
   /** 是否启用知识库选择功能 */
   input_isEnableKnowledge?: boolean;
-  /** 自定义占位符文本，支持打字机效果 */
+  /** 自定义占位符文本 */
   placeholder?: string;
   /** 是否显示上下文窗口能量条 */
   showTokensBar?: boolean;
@@ -374,14 +374,6 @@ const boundAgent = computed(() => userStore.user?.agent || null);
 // 当前用户绑定的类型（agent 或 group）
 const boundAgentType = computed(() => userStore.user?.agentType || 'agent');
 
-// 打字机效果相关状态
-const typewriterText = ref('');
-const typewriterIndex = ref(0);
-const typewriterTimer = ref<ReturnType<typeof setTimeout> | null>(null);
-const isTyping = ref(false);
-/** 组件是否已卸载，用于防止卸载后继续执行定时器 */
-let isUnmounted = false;
-
 // 获取完整的 placeholder 文本
 const fullPlaceholderText = computed(() => {
   if (props.placeholder) {
@@ -394,67 +386,10 @@ const fullPlaceholderText = computed(() => {
   return '输入消息... (请使用 @ 指定智能体)';
 });
 
-// 输入框占位符提示（始终使用打字机效果）
+// 输入框占位符提示
 const inputPlaceholder = computed(() => {
-  // 如果用户正在输入，不显示 placeholder
-  if (inputMessage.value) {
-    return '';
-  }
-  return typewriterText.value;
+  return fullPlaceholderText.value;
 });
-
-/**
- * 启动打字机效果
- * 使用递归的 setTimeout 实现逐字显示，并在完成后循环播放
- */
-const startTypewriter = () => {
-  // 组件已卸载，不启动
-  if (isUnmounted) return;
-
-  // 清除之前的定时器
-  if (typewriterTimer.value) {
-    clearTimeout(typewriterTimer.value);
-    typewriterTimer.value = null;
-  }
-
-  typewriterText.value = '';
-  typewriterIndex.value = 0;
-  isTyping.value = true;
-
-  const type = () => {
-    // 组件已卸载，停止执行
-    if (isUnmounted) return;
-
-    if (typewriterIndex.value < fullPlaceholderText.value.length) {
-      typewriterText.value += fullPlaceholderText.value[typewriterIndex.value];
-      typewriterIndex.value++;
-      typewriterTimer.value = setTimeout(type, 80); // 每个字符间隔 80ms
-    } else {
-      // 打字完成后，等待一段时间后重新开始
-      isTyping.value = false;
-      typewriterTimer.value = setTimeout(() => {
-        // 组件已卸载，不重新启动
-        if (!isUnmounted) {
-          startTypewriter();
-        }
-      }, 3000); // 完成后等待 3 秒重新开始
-    }
-  };
-
-  type();
-};
-
-/**
- * 停止打字机效果
- * 清除所有定时器并重置状态
- */
-const stopTypewriter = () => {
-  if (typewriterTimer.value) {
-    clearTimeout(typewriterTimer.value);
-    typewriterTimer.value = null;
-  }
-  isTyping.value = false;
-};
 
 // Mention 相关状态（统一使用 ExtraAgentData 数据结构）
 const mentionItems = ref<ExtraAgentData[]>([]);
@@ -571,16 +506,10 @@ onMounted(async () => {
   }
 
   document.addEventListener('mousedown', handleClickOutside);
-
-  // 启动打字机效果
-  startTypewriter();
 });
 
 onUnmounted(() => {
-  // 标记组件已卸载，防止定时器继续执行
-  isUnmounted = true;
   document.removeEventListener('mousedown', handleClickOutside);
-  stopTypewriter();
 });
 
 /**
@@ -638,12 +567,6 @@ const filteredKnowledgeGroups = computed(() => {
  * max-height 限制上限，overflow-y: auto 负责到达上限后滚动
  */
 const handleAutoResize = () => {
-  // 根据输入内容控制打字机效果
-  if (inputMessage.value) {
-    stopTypewriter();
-  } else {
-    startTypewriter();
-  }
   handleInput();
 };
 
@@ -966,15 +889,6 @@ const handleSend = async () => {
 const handleTerminate = () => {
   emit('terminate');
 };
-
-// 监听 placeholder 属性变化，重启打字机效果
-watch(() => props.placeholder, () => {
-  // 组件已卸载或用户正在输入，不重启打字机
-  if (isUnmounted || inputMessage.value) {
-    return;
-  }
-  startTypewriter();
-});
 
 // 暴露属性给父组件
 defineExpose({
