@@ -54,7 +54,7 @@
         :disabled="!isConnected"
       />
       <!-- 底部图标行 -->
-      <div class="input-toolbar">
+      <div class="input-toolbar" ref="toolbarRef">
         <!-- 1. 智能体选择器 -->
         <div v-if="showAgentInfo" class="toolbar-agent-selector" ref="toolbarAgentRef">
           <!-- 已选择的智能体 -->
@@ -91,40 +91,83 @@
           </button>
         </div>
 
-        <!-- 2. 文件选择 -->
-        <el-upload
-          v-if="isEnableFile"
-          ref="uploadRef"
-          :auto-upload="false"
-          :show-file-list="false"
-          :on-change="handleFileChange"
-          :before-upload="beforeUpload"
-          multiple
-          class="upload-trigger"
-        >
-          <button class="toolbar-btn toolbar-btn--attach" :disabled="!isConnected || uploading" title="添加附件">
-            <Plus :size="16" />
-          </button>
-        </el-upload>
+        <!-- 正常模式：空间充足时显示所有工具 -->
+        <template v-if="!isCollapsed">
+          <!-- 2. 文件选择 -->
+          <el-upload
+            v-if="isEnableFile"
+            ref="uploadRef"
+            :auto-upload="false"
+            :show-file-list="false"
+            :on-change="handleFileChange"
+            :before-upload="beforeUpload"
+            multiple
+            class="upload-trigger"
+          >
+            <button class="toolbar-btn toolbar-btn--attach" :disabled="!isConnected || uploading" title="添加附件">
+              <Plus :size="16" />
+            </button>
+          </el-upload>
 
-        <!-- 3. 知识库选择器 -->
-        <div v-if="props.input_isEnableKnowledge" class="toolbar-knowledge-selector" ref="toolbarKnowledgeRef">
-          <button
-            v-if="selectedKnowledgeIds.length > 0"
-            class="toolbar-knowledge-btn toolbar-knowledge-btn--selected"
-            @click="toggleKnowledgePanel"
-          >
-            <BookOpen :size="12" />
-            <span class="toolbar-knowledge-count">{{ selectedKnowledgeIds.length }}</span>
-          </button>
-          <button
-            v-else
-            class="toolbar-knowledge-btn toolbar-knowledge-btn--empty"
-            @click="toggleKnowledgePanel"
-          >
-            <BookOpen :size="12" />
-          </button>
-        </div>
+          <!-- 3. 知识库选择器 -->
+          <div v-if="props.input_isEnableKnowledge" class="toolbar-knowledge-selector" ref="toolbarKnowledgeRef">
+            <button
+              v-if="selectedKnowledgeIds.length > 0"
+              class="toolbar-knowledge-btn toolbar-knowledge-btn--selected"
+              @click="toggleKnowledgePanel"
+            >
+              <BookOpen :size="12" />
+              <span class="toolbar-knowledge-count">{{ selectedKnowledgeIds.length }}</span>
+            </button>
+            <button
+              v-else
+              class="toolbar-knowledge-btn toolbar-knowledge-btn--empty"
+              @click="toggleKnowledgePanel"
+            >
+              <BookOpen :size="12" />
+            </button>
+          </div>
+        </template>
+
+        <!-- 折叠模式：空间不足时显示更多按钮 -->
+        <template v-else>
+          <div class="toolbar-more-selector" ref="toolbarMoreRef">
+            <button
+              class="toolbar-btn toolbar-btn--more"
+              @click="toggleMorePanel"
+              title="更多工具"
+            >
+              <MoreHorizontal :size="16" />
+            </button>
+            <!-- 更多工具面板 -->
+            <div v-show="showMorePanel" class="more-panel">
+              <!-- 文件上传 -->
+              <el-upload
+                v-if="isEnableFile"
+                :auto-upload="false"
+                :show-file-list="false"
+                :on-change="handleFileChange"
+                :before-upload="beforeUpload"
+                multiple
+                class="more-panel__item"
+              >
+                <button class="more-panel__btn" :disabled="!isConnected || uploading">
+                  <Plus :size="14" />
+                  <span>添加附件</span>
+                </button>
+              </el-upload>
+              <!-- 知识库 -->
+              <button
+                v-if="props.input_isEnableKnowledge"
+                class="more-panel__btn"
+                @click="showMorePanel = false; toggleKnowledgePanel()"
+              >
+                <BookOpen :size="14" />
+                <span>知识库{{ selectedKnowledgeIds.length > 0 ? ` (${selectedKnowledgeIds.length})` : '' }}</span>
+              </button>
+            </div>
+          </div>
+        </template>
 
         <!-- 发送/终止按钮（右侧） -->
         <button
@@ -231,6 +274,7 @@ import {
   User,
   Users,
   BookOpen,
+  MoreHorizontal,
 } from '@lucide/vue';
 import { ElMessage, type UploadFile } from 'element-plus';
 import { uploadApi, agentsApi, agentGroupsApi, knowledgeApi } from '@xyxandwxx/api-gateway/api';
@@ -399,6 +443,7 @@ const selectedMention = ref<{ type: 'agent' | 'group'; name: string } | null>(nu
 const mentionPanelRef = ref<HTMLElement>();
 const toolbarAgentRef = ref<HTMLElement>();
 const toolbarKnowledgeRef = ref<HTMLElement>();
+const toolbarMoreRef = ref<HTMLElement>();
 
 // 知识库相关状态
 const knowledgeGroups = ref<KnowledgeGroup[]>([]);
@@ -408,6 +453,12 @@ const knowledgeQuery = ref('');
 const knowledgeStartIndex = ref(-1);
 const selectedKnowledgeIndex = ref(0);
 const knowledgePanelRef = ref<HTMLElement>();
+
+// 动态工具栏相关状态
+const toolbarRef = ref<HTMLElement>();
+const isCollapsed = ref(false);
+const showMorePanel = ref(false);
+let resizeObserver: ResizeObserver | null = null;
 
 // 数据加载状态标记
 /** 是否已从后端获取过智能体列表 */
@@ -504,14 +555,80 @@ onMounted(async () => {
   }
 
   document.addEventListener('mousedown', handleClickOutside);
+
+  // 初始化宽度检测
+  initResizeObserver();
 });
 
 onUnmounted(() => {
   document.removeEventListener('mousedown', handleClickOutside);
+  // 清理 ResizeObserver
+  if (resizeObserver) {
+    resizeObserver.disconnect();
+    resizeObserver = null;
+  }
 });
 
 /**
- * 点击外部关闭 mention 面板和知识库面板
+ * 初始化宽度检测
+ * 使用 ResizeObserver 监测输入框容器宽度变化
+ */
+const initResizeObserver = () => {
+  // 获取输入框容器（.input-container）
+  const container = toolbarRef.value?.parentElement;
+  if (!container) return;
+
+  resizeObserver = new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      checkToolbarWidth(entry.target as HTMLElement);
+    }
+  });
+
+  resizeObserver.observe(container);
+};
+
+/**
+ * 检测工具栏是否需要折叠
+ * 比较工具栏实际宽度与容器宽度
+ */
+const checkToolbarWidth = (container: HTMLElement) => {
+  if (!toolbarRef.value) return;
+
+  const containerWidth = container.clientWidth;
+  const toolbarChildren = toolbarRef.value.children;
+
+  // 计算所有子元素的总宽度
+  let totalWidth = 0;
+  for (let i = 0; i < toolbarChildren.length; i++) {
+    const child = toolbarChildren[i] as HTMLElement;
+    totalWidth += child.offsetWidth;
+  }
+
+  // 如果总宽度超过容器宽度的 80%，则折叠
+  const threshold = containerWidth * 0.8;
+  const needCollapse = totalWidth > threshold;
+
+  // 状态变化时重置更多面板
+  if (isCollapsed.value !== needCollapse) {
+    isCollapsed.value = needCollapse;
+    showMorePanel.value = false;
+  }
+};
+
+/**
+ * 切换更多工具面板显示状态
+ */
+const toggleMorePanel = () => {
+  showMorePanel.value = !showMorePanel.value;
+  if (showMorePanel.value) {
+    // 打开更多面板时关闭其他面板
+    showMentionPanel.value = false;
+    showKnowledgePanel.value = false;
+  }
+};
+
+/**
+ * 点击外部关闭 mention 面板、知识库面板和更多面板
  */
 const handleClickOutside = (e: MouseEvent) => {
   // 点击区域是否在 mention 面板或工具栏智能体选择器内
@@ -530,6 +647,14 @@ const handleClickOutside = (e: MouseEvent) => {
 
   if (!isInKnowledgeArea && textareaRef.value !== e.target) {
     showKnowledgePanel.value = false;
+  }
+
+  // 点击区域是否在更多面板或更多按钮内
+  const isInMoreArea =
+    (toolbarMoreRef.value && toolbarMoreRef.value.contains(e.target as Node));
+
+  if (!isInMoreArea && textareaRef.value !== e.target) {
+    showMorePanel.value = false;
   }
 };
 
@@ -1504,6 +1629,60 @@ defineExpose({
   bottom: calc(100% + 4px);
   left: 0;
   width: 320px;
+}
+
+/* ==================== 更多工具面板 ==================== */
+.toolbar-more-selector {
+  position: relative;
+}
+
+.toolbar-btn--more {
+  width: 28px;
+  height: 28px;
+}
+
+.more-panel {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 140px;
+  background-color: var(--ia-panel-bg);
+  border: 1px solid var(--ia-panel-border);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  z-index: 50;
+  padding: 4px 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.more-panel__item {
+  display: block;
+}
+
+.more-panel__btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 14px;
+  border: none;
+  background: transparent;
+  color: var(--ia-panel-text);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.15s;
+  text-align: left;
+}
+
+.more-panel__btn:hover:not(:disabled) {
+  background-color: var(--ia-panel-hover);
+}
+
+.more-panel__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .upload-trigger {
