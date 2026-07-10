@@ -15,7 +15,8 @@ export default defineConfig({
     dts({
       insertTypesEntry: true,
       rollupTypes: false,
-      logLevel: 'silent'
+      logLevel: 'silent',
+      include: ['src/**/*.vue', 'src/**/*.ts']
     })
   ],
   resolve: {

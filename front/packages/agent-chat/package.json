@@ -1,6 +1,6 @@
 {
   "name": "@xyxandwxx/agent-chat",
-  "version": "1.0.38",
+  "version": "1.0.40",
   "description": "Agent Chat UI 组件库",
   "type": "module",
   "main": "dist/index.js",
@@ -19,7 +19,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "vue-tsc -b && vite build",
+    "build": "vite build && vue-tsc -b",
     "dev": "vite build --watch",
     "pub": "node scripts/publish.cjs"
   },

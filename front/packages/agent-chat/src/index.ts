@@ -1,5 +1,9 @@
 // Agent Chat UI 组件库入口
 
+export type {
+  ExtraAgentData
+} from './datastructs/index.js';
+
 // 导出组件
 export { AgentAvatar, InputArea, MessageBubble, MessageList, SampleMessageList, TokensBar } from './components/index.js';
 
