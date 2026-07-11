@@ -152,7 +152,7 @@ func (l *AgentAndSkillsManagerLibrary) initSpecialTools() {
 	}, l)
 	l.LoadAgentKnowledge = makeTool("loadAgentKnowledge", "根据查询内容加载当前智能体可访问的知识库内容", []messages.IParamInfo{
 		{Name: "query", Type: "string", Description: "需要查询的内容，这个参数必须简洁明了包含关键内容的意图和关键词", Required: true},
-		{Name: "knowledgeIds", Type: "array", Description: "要查询的知识库ID列表", Required: false},
+		{Name: "knowledgeIds", Type: "array", Description: "要查询的知识库ID列表", Required: true},
 	}, l)
 	l.SaveUserPreferenceMemory = makeTool("saveUserPreferenceMemory", "保存用户偏好相关内容", []messages.IParamInfo{
 		{Name: "content", Type: "array", Description: "要记忆的内容", Required: true},
