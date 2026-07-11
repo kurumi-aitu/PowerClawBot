@@ -45,7 +45,22 @@ const ragServerUrl = ref('');
 const iframeUrl = computed(() => {
     const token = userStore.token;
     if (!ragServerUrl.value || !token) return '';
-    return `${ragServerUrl.value}?token=${token}`;
+
+    // 从配置的 RAG URL 中提取端口，使用当前同域的 IP
+    try {
+        const url = new URL(ragServerUrl.value);
+        const port = url.port;
+        const currentHost = window.location.hostname;
+        const protocol = window.location.protocol;
+        // 使用当前域名/IP + RAG 服务端口
+        const baseUrl = port
+            ? `${protocol}//${currentHost}:${port}`
+            : `${protocol}//${currentHost}`;
+        return `${baseUrl}?token=${token}`;
+    } catch {
+        // 如果解析失败，直接使用原 URL
+        return `${ragServerUrl.value}?token=${token}`;
+    }
 });
 
 // 加载配置
