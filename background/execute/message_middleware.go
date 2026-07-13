@@ -162,6 +162,13 @@ func (m *MessageOrientedMiddleware) UnregisterSingleChannel(sessionId string, ch
 	m.logger.Info(fmt.Sprintf("[MessageOrientedMiddleware] Channel %s unregistered from session %s, remaining: %d", channelId, sessionId, len(pool.channels)))
 }
 
+func (m *MessageOrientedMiddleware) SendSpecialEvent(sessionId string, agent *messages.Agent, eventName string, messageEventData interface{}) {
+	m.SendMessageEvent(sessionId, agent, enums.ChannelSpecialEvent, map[string]interface{}{
+		"name": eventName,
+		"data": messageEventData,
+	})
+}
+
 // SendMessageEvent 向指定会话发送消息事件
 func (m *MessageOrientedMiddleware) SendMessageEvent(sessionId string, agent *messages.Agent, messageType enums.ChannelMessageType, messageEvent interface{}) {
 	// 如果是假智能体，直接返回，不需要分发消息

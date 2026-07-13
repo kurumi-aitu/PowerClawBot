@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"power-claw-bot/agents/inner_tools"
-	"power-claw-bot/common/enums"
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	"strings"
@@ -19,6 +18,11 @@ const (
 
 	// A2UICatalogId 默认目录 ID
 	A2UICatalogId = "https://a2ui.org/specification/v0_9/basic_catalog.json"
+
+	A2UI_CreateSurface    = "a2ui_createSurface"
+	A2UI_UpdateComponents = "a2ui_updateComponents"
+	A2UI_UpdateData       = "a2ui_updateData"
+	A2UI_DeleteSurface    = "a2ui_deleteSurface"
 )
 
 // makeTool 创建工具实例（内部辅助函数）
@@ -64,7 +68,7 @@ func NewA2UIToolsLibrary(messageMiddleware interfaces.IMessageOrientedMiddleware
 		}
 
 		// 验证并发送事件
-		if err := validateAndSendEvent(messageMiddleware, context, a2uiMessage); err != nil {
+		if err := validateAndSendEvent(messageMiddleware, context, A2UI_CreateSurface, a2uiMessage); err != nil {
 			return nil, err
 		}
 
@@ -110,7 +114,7 @@ func NewA2UIToolsLibrary(messageMiddleware interfaces.IMessageOrientedMiddleware
 		}
 
 		// 验证并发送事件
-		if err := validateAndSendEvent(messageMiddleware, context, a2uiMessage); err != nil {
+		if err := validateAndSendEvent(messageMiddleware, context, A2UI_UpdateComponents, a2uiMessage); err != nil {
 			return nil, err
 		}
 
@@ -166,7 +170,7 @@ func NewA2UIToolsLibrary(messageMiddleware interfaces.IMessageOrientedMiddleware
 		}
 
 		// 验证并发送事件
-		if err := validateAndSendEvent(messageMiddleware, context, a2uiMessage); err != nil {
+		if err := validateAndSendEvent(messageMiddleware, context, A2UI_UpdateData, a2uiMessage); err != nil {
 			return nil, err
 		}
 
@@ -201,7 +205,7 @@ func NewA2UIToolsLibrary(messageMiddleware interfaces.IMessageOrientedMiddleware
 		}
 
 		// 验证并发送事件
-		if err := validateAndSendEvent(messageMiddleware, context, a2uiMessage); err != nil {
+		if err := validateAndSendEvent(messageMiddleware, context, A2UI_DeleteSurface, a2uiMessage); err != nil {
 			return nil, err
 		}
 
@@ -224,6 +228,7 @@ func NewA2UIToolsLibrary(messageMiddleware interfaces.IMessageOrientedMiddleware
 func validateAndSendEvent(
 	messageMiddleware interfaces.IMessageOrientedMiddleware,
 	context *interfaces.ToolCallContext,
+	eventName string,
 	a2uiMessage map[string]interface{},
 ) error {
 	// 验证消息格式
@@ -234,7 +239,7 @@ func validateAndSendEvent(
 	// 发送事件
 	userSessionContext := context.Context.GetUserSessionContext()
 	sessionId := userSessionContext.GetSessionId()
-	messageMiddleware.SendMessageEvent(sessionId, nil, enums.ChannelMessageTypeA2UIEvent, a2uiMessage)
+	messageMiddleware.SendSpecialEvent(sessionId, nil, eventName, a2uiMessage)
 
 	return nil
 }

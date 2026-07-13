@@ -161,8 +161,8 @@ func (ch *WebSocketChannel) OnEvent(event messages.ChannelMessageEvent) error {
 		return ch.sendNotification("onWeb/thinkingMessage", event.Data)
 	case enums.ChannelMessageTypeThinkingDone:
 		return ch.sendNotification("onWeb/thinkingDone", event.Data)
-	case enums.ChannelMessageTypeA2UIEvent:
-		return ch.sendNotification("onWeb/a2uiEvent", event.Data)
+	case enums.ChannelSpecialEvent:
+		return ch.sendNotification("onWeb/specialEvent", event.Data)
 	}
 	return nil
 }

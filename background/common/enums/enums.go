@@ -82,8 +82,8 @@ const (
 	ChannelMessageTypeThinkingType ChannelMessageType = "thinking_message"
 	// ChannelMessageTypeThinkingDone 智能体思考结束
 	ChannelMessageTypeThinkingDone ChannelMessageType = "thinking_done"
-	// ChannelMessageTypeA2UIEvent A2UI 界面事件（创建/更新/删除 Surface）
-	ChannelMessageTypeA2UIEvent ChannelMessageType = "a2ui_event"
+	// ChannelSpecialEvent 特殊事件 (特殊事件，需要无损的传递到前端，包含 事件名称 / 事件数据)
+	ChannelSpecialEvent ChannelMessageType = "channel_special_event"
 )
 
 // WorkflowAction 工作流堆栈动作类型

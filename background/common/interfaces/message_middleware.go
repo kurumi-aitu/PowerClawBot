@@ -19,6 +19,10 @@ type IMessageOrientedMiddleware interface {
 	// SendMessageEvent 向指定会话发送消息事件
 	SendMessageEvent(sessionId string, agent *messages.Agent, messageType enums.ChannelMessageType, messageEvent interface{})
 
+	// SendSpecialEvent 向指定会话发送特殊事件
+	// 特殊事件，需要无损的传递到前端，包含 事件名称 / 事件数据
+	SendSpecialEvent(sessionId string, agent *messages.Agent, eventName string, messageEventData interface{})
+
 	// StartSession 启动或恢复会话消息池
 	StartSession(sessionId string) error
 
