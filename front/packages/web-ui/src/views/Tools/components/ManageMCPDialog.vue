@@ -50,13 +50,12 @@
               编辑
             </el-button>
             <el-button
-              v-if="!row.status.connected"
               size="small"
               type="warning"
               @click="handleReload(row)"
               :loading="reloadingMap[row.name]"
             >
-              重试
+              重连
             </el-button>
             <el-button
               size="small"

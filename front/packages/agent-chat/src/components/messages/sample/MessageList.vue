@@ -110,12 +110,14 @@
                   <AlertCircle :size="14" />
                   <span>{{ getLastContentMsg(turn)?.content }}</span>
                 </div>
+                <span class="sml-final-time">{{ getLastStepMsg(turn) ? formatTime(getLastStepMsg(turn)!.timestamp) : '' }}</span>
               </div>
               <!-- 正常内容消息 -->
               <div v-else-if="getLastContentMsg(turn)" class="sml-final-body">
                 <div class="sml-final-text">
                   <div v-html="renderMarkdown(getLastContentMsg(turn)?.content || '')"></div>
                 </div>
+                <span class="sml-final-time">{{ getLastStepMsg(turn) ? formatTime(getLastStepMsg(turn)!.timestamp) : '' }}</span>
               </div>
             </div>
 
@@ -179,7 +181,7 @@ interface ActivityEntry {
 
 // ==================== Props ====================
 
-interface Props {
+export interface Props {
   messages: Record<string, HistoryMessage[]>;
   currentAgent: string;
   isGroupChat: boolean;
@@ -255,6 +257,12 @@ const getLastContentMsg = (turn: Turn): HistoryMessage | null => {
     }
   }
   return null;
+};
+
+/** 获取 Turn 中最后一步的消息（用于时间戳显示） */
+const getLastStepMsg = (turn: Turn): HistoryMessage | null => {
+  if (turn.steps.length === 0) return null;
+  return turn.steps[turn.steps.length - 1].msg;
 };
 
 // ==================== 思考中...（组件独有） ====================
@@ -340,8 +348,9 @@ defineExpose({
 </script>
 
 <style scoped>
-/* ==================== CSS 变量（暗色主题 - 默认） ==================== */
+/* ==================== 暗色主题变量（默认） ==================== */
 .sml-container {
+  /* 基础变量 */
   --ml-bg: #0E1117;
   --ml-text: #c9d1d9;
   --ml-text-secondary: #8b949e;
@@ -364,6 +373,10 @@ defineExpose({
   --ml-loading-dot: #656d76;
   --ml-code-inline-bg: rgba(110, 118, 129, 0.2);
   --ml-scroll-shadow: rgba(0, 0, 0, 0.2);
+  --ml-action-color: #656d76;
+  --ml-action-hover: #c9d1d9;
+  --ml-cursor: #8b949e;
+  /* Sample 特有变量 */
   --ml-activity-bg: rgba(22, 27, 34, 0.8);
   --ml-activity-border: #30363d;
   --ml-activity-entry-bg: transparent;
@@ -372,12 +385,9 @@ defineExpose({
   --ml-activity-text: #8b949e;
   --ml-activity-label: #c9d1d9;
   --ml-activity-count: #656d76;
-  --ml-action-color: #656d76;
-  --ml-action-hover: #c9d1d9;
-  --ml-cursor: #8b949e;
 }
 
-/* ==================== 亮色主题 ==================== */
+/* ==================== 亮色主题变量 ==================== */
 .sml-container.sml-theme-light {
   --ml-bg: #ffffff;
   --ml-text: #1f2937;
@@ -401,6 +411,10 @@ defineExpose({
   --ml-loading-dot: #9ca3af;
   --ml-code-inline-bg: rgba(0, 0, 0, 0.06);
   --ml-scroll-shadow: rgba(0, 0, 0, 0.08);
+  --ml-action-color: #9ca3af;
+  --ml-action-hover: #374151;
+  --ml-cursor: #6b7280;
+  /* Sample 特有变量 */
   --ml-activity-bg: #f9fafb;
   --ml-activity-border: #e5e7eb;
   --ml-activity-entry-hover: rgba(0, 0, 0, 0.03);
@@ -408,9 +422,6 @@ defineExpose({
   --ml-activity-text: #6b7280;
   --ml-activity-label: #1f2937;
   --ml-activity-count: #9ca3af;
-  --ml-action-color: #9ca3af;
-  --ml-action-hover: #374151;
-  --ml-cursor: #6b7280;
 }
 
 /* ==================== 容器 ==================== */
@@ -760,8 +771,19 @@ defineExpose({
 }
 
 .sml-final-body {
+  padding: 12px 16px;
+  background-color: var(--ml-card-hover);
+  border: 1px solid var(--ml-border);
+  border-radius: 10px;
+}
+
+.sml-final-time {
+  display: block;
+  font-size: 10px;
+  color: var(--ml-text-time);
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  margin-top: 6px;
   padding-left: 2px;
-  padding-bottom: 8px;
 }
 
 .sml-final-text {
@@ -804,8 +826,10 @@ defineExpose({
 
 /* 错误消息 */
 .sml-error-body {
-  padding-left: 2px;
-  padding-bottom: 8px;
+  padding: 12px 16px;
+  background-color: var(--ml-error-bg);
+  border: 1px solid var(--ml-error-border);
+  border-radius: 10px;
 }
 
 .sml-error-inline {

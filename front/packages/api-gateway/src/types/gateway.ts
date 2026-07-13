@@ -132,3 +132,23 @@ export interface HistoryMessage {
      */
     isStreaming?: boolean;
 }
+
+/**
+ * 创建会话响应
+ */
+export interface CreateSessionResponse {
+    /** 会话 ID */
+    sessionId: string;
+    /** 工作目录路径 */
+    workspaceDir?: string;
+}
+
+/**
+ * 知识库查询响应
+ */
+export interface KnowledgeQueryResponse {
+    /** 查询是否成功 */
+    success: boolean;
+    /** 查询结果内容 */
+    content: string;
+}

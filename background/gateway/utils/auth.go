@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"fmt"
 	"os"
 	"time"
 
@@ -24,6 +25,12 @@ const accessTokenExpiry = 15 * 24 * time.Hour
 
 // 刷新令牌有效期
 const refreshTokenExpiry = 7 * 24 * time.Hour
+
+// TenantAuthFunc 租户认证函数
+// 由外部设置，用于 JWT 验证失败时的备选认证
+// 参数：token 字符串
+// 返回：用户信息、错误
+var TenantAuthFunc func(token string) (interfaces.IUser, error)
 
 // GenerateAccessToken 生成访问令牌
 func GenerateAccessToken(payload interfaces.IJwtPayload) (string, error) {
@@ -81,26 +88,40 @@ func GenerateTokenPair(userId, username, role string) (*interfaces.ITokenRespons
 }
 
 // VerifyToken 验证并解码 JWT token
+// 优先使用 JWT 验证，如果失败则查询缓存，缓存未命中则尝试租户钩子认证
 func VerifyToken(tokenStr string) (*interfaces.IJwtPayload, error) {
+	// 尝试 JWT 验证
 	token, err := jwt.Parse(tokenStr, func(token *jwt.Token) (interface{}, error) {
 		return jwtSecret, nil
 	})
-	if err != nil {
-		return nil, err
+	if err == nil {
+		// JWT 验证成功
+		claims, ok := token.Claims.(jwt.MapClaims)
+		if ok && token.Valid {
+			payload := &interfaces.IJwtPayload{
+				UserId:   getStringClaim(claims, "userId"),
+				Username: getStringClaim(claims, "username"),
+				Role:     getStringClaim(claims, "role"),
+				TokenId:  getStringClaim(claims, "tokenId"),
+			}
+			return payload, nil
+		}
 	}
 
-	claims, ok := token.Claims.(jwt.MapClaims)
-	if !ok || !token.Valid {
-		return nil, jwt.ErrTokenInvalidClaims
+	// JWT 验证失败，查询缓存
+	tokenCache := GetTokenCache()
+	if cachedUser, found := tokenCache.Get(tokenStr); found {
+		// 缓存命中，返回缓存的用户信息
+		return &interfaces.IJwtPayload{
+			UserId:   cachedUser.Id,
+			Username: cachedUser.Username,
+			Role:     cachedUser.Role,
+			TokenId:  fmt.Sprintf("tenant_%s", cachedUser.Id),
+		}, nil
 	}
 
-	payload := &interfaces.IJwtPayload{
-		UserId:   getStringClaim(claims, "userId"),
-		Username: getStringClaim(claims, "username"),
-		Role:     getStringClaim(claims, "role"),
-		TokenId:  getStringClaim(claims, "tokenId"),
-	}
-	return payload, nil
+	// 所有验证方式都失败，返回原始 JWT 错误
+	return nil, err
 }
 
 // DecodeToken 解码 JWT token（不验证签名，用于调试）

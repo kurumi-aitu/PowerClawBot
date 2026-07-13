@@ -4,8 +4,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/gin-gonic/gin"
 	"power-claw-bot/gateway/utils"
+
+	"github.com/gin-gonic/gin"
 )
 
 // 认证后的用户信息上下文键
@@ -18,36 +19,27 @@ type AuthUser struct {
 	Role     string `json:"role"`
 }
 
-// AuthenticateToken JWT 认证中间件
-// 验证 Authorization header 中的 Bearer token
+// GetTokenFromRequest 从请求头 Authorization 中获取 Bearer <token>
+func GetTokenFromRequest(c *gin.Context) string {
+	authHeader := c.GetHeader("Authorization")
+	if authHeader == "" {
+		return ""
+	}
+	// 格式: Bearer token
+	parts := strings.SplitN(authHeader, " ", 2)
+	if len(parts) != 2 || parts[0] != "Bearer" {
+		return ""
+	}
+	return parts[1]
+}
+
 // 成功后将用户信息附加到 gin.Context
 func AuthenticateToken() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		authHeader := c.GetHeader("Authorization")
-		if authHeader == "" {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"success": false,
-				"error":   "需要访问令牌",
-			})
-			c.Abort()
-			return
-		}
-
-		// 格式: Bearer TOKEN
-		parts := strings.SplitN(authHeader, " ", 2)
-		if len(parts) != 2 || parts[0] != "Bearer" {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"success": false,
-				"error":   "授权头格式无效",
-			})
-			c.Abort()
-			return
-		}
-
-		token := parts[1]
+		token := GetTokenFromRequest(c)
 		payload, err := utils.VerifyToken(token)
 		if err != nil {
-			c.JSON(http.StatusForbidden, gin.H{
+			c.JSON(http.StatusUnauthorized, gin.H{
 				"success": false,
 				"error":   "令牌无效或已过期",
 			})
@@ -103,4 +95,9 @@ func GetAuthUser(c *gin.Context) *AuthUser {
 		return nil
 	}
 	return authUser
+}
+
+// GetRawToken 从 gin.Context 中获取原始 token 字符串
+func GetRawToken(c *gin.Context) string {
+	return GetTokenFromRequest(c)
 }

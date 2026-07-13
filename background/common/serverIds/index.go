@@ -55,9 +55,9 @@ func GetPowerClawConfig() interfaces.IPowerClawConfig {
 	return v
 }
 
-func GetDataBase() interfaces.IDataBase {
+func GetDataBase() interfaces.IDatabase {
 	ctx := context.Background()
-	v, _ := ore.Get[interfaces.IDataBase](ctx)
+	v, _ := ore.Get[interfaces.IDatabase](ctx)
 	return v
 }
 
@@ -172,5 +172,35 @@ func GetUserWorkflowSessionContext() interfaces.IUserWorkflowSessionContext {
 func GetWorkflowPromptContextManager() interfaces.IWorkflowPromptContextManager {
 	ctx := context.Background()
 	v, _ := ore.Get[interfaces.IWorkflowPromptContextManager](ctx)
+	return v
+}
+
+func GetMessageHookManager() interfaces.IMessageHookManager {
+	ctx := context.Background()
+	v, _ := ore.Get[interfaces.IMessageHookManager](ctx)
+	return v
+}
+
+func GetTenantHookManager() interfaces.ITenantHookManager {
+	ctx := context.Background()
+	v, _ := ore.Get[interfaces.ITenantHookManager](ctx)
+	return v
+}
+
+func GetUserEnvsManager() interfaces.IUserEnvsManager {
+	ctx := context.Background()
+	v, _ := ore.Get[interfaces.IUserEnvsManager](ctx)
+	return v
+}
+
+func GetUserToolsLibraryManager() interfaces.IUserToolsLibraryManager {
+	ctx := context.Background()
+	v, _ := ore.Get[interfaces.IUserToolsLibraryManager](ctx)
+	return v
+}
+
+func GetImportAndExportService() interfaces.IImportAndExportService {
+	ctx := context.Background()
+	v, _ := ore.Get[interfaces.IImportAndExportService](ctx)
 	return v
 }

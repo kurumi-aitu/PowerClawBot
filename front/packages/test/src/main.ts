@@ -4,18 +4,16 @@ import ElementPlus from 'element-plus';
 import 'element-plus/dist/index.css';
 import '@xyxandwxx/agent-chat/style.css';
 import * as ElementPlusIconsVue from '@element-plus/icons-vue';
-import { setNotifyHandler } from '@xyxandwxx/api-gateway';
-import { initAgentChatConfig } from '@xyxandwxx/agent-chat';
+import { setNotifyHandler } from '@xyxandwxx/agent-chat';
+import { initAgentChatConfig, useUserStore } from '@xyxandwxx/agent-chat';
 import { ElMessage } from 'element-plus';
 import App from './App.vue';
-import router from './router.js';
+import router, { setAppInitialized } from './router.js';
 
 // ===== 初始化 agent-chat 配置（必须在 Store 评估之前完成） =====
 initAgentChatConfig({
   tokenStorage: {
-    accessToken: '',
-    accessTokenKey: 'power_claw_access_token',
-    userInfoKey: 'power_claw_user_info'
+    token: '',
   },
   api: {
     baseUrl: import.meta.env.VITE_API_BASE_URL || '/api'
@@ -43,8 +41,15 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
   app.component(key, component);
 }
 
-app.use(createPinia());
+const pinia = createPinia();
+app.use(pinia);
 app.use(router);
 app.use(ElementPlus);
+
+// 初始化登录状态（从 localStorage 恢复 token 和用户信息）
+const userStore = useUserStore();
+userStore.init().then(() => {
+  setAppInitialized(true);
+});
 
 app.mount('#app');

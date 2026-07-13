@@ -6,6 +6,7 @@ import (
 	"power-claw-bot/common/messages"
 	"power-claw-bot/common/utils"
 	"power-claw-bot/gateway/data"
+	"strings"
 )
 
 // handleAssistantMessageToolCall 处理消息的工具调用
@@ -178,4 +179,93 @@ func ConvertMessagesToHistory(
 	}
 
 	return allMessages, agents
+}
+
+// ToolCallGroup 工具调用分组（用户消息 + 工具调用消息）
+type ToolCallGroup struct {
+	// 用户消息
+	UserMessage data.HistoryMessage `json:"userMessage"`
+	// 工具调用消息列表（可能有多条）
+	ToolMessages []data.HistoryMessage `json:"toolMessages"`
+	// 智能体名称
+	Agent string `json:"agent"`
+	// 会话ID
+	SessionId string `json:"sessionId"`
+}
+
+// ContainsIgnoreCase 忽略大小写的字符串包含检查
+func ContainsIgnoreCase(s, substr string) bool {
+	return strings.Contains(strings.ToLower(s), strings.ToLower(substr))
+}
+
+// FilterToolCallGroups 从消息列表中筛选工具调用分组
+// 根据 toolName 和 isLike 过滤，返回 [userMessage, toolMessages...] 的分组列表
+func FilterToolCallGroups(
+	allMessages []data.HistoryMessage,
+	sessionId string,
+	toolName string,
+	isLike bool,
+) []ToolCallGroup {
+	var groups []ToolCallGroup
+
+	for i := 0; i < len(allMessages); i++ {
+		msg := allMessages[i]
+
+		// 找到用户消息
+		if msg.Role != enums.MessageRoleUser {
+			continue
+		}
+
+		userMsg := msg
+		var toolMsgs []data.HistoryMessage
+
+		// 向后查找工具调用消息（assistant 消息且包含 toolCalls）
+		for j := i + 1; j < len(allMessages); j++ {
+			nextMsg := allMessages[j]
+
+			// 遇到下一个用户消息，停止查找
+			if nextMsg.Role == enums.MessageRoleUser {
+				break
+			}
+
+			// 检查是否是包含工具调用的 assistant 消息
+			if nextMsg.Role == enums.MessageRoleAssistant && len(nextMsg.ToolCalls) > 0 {
+				// 根据 toolName 过滤
+				if toolName != "" {
+					hasTool := false
+					for _, tc := range nextMsg.ToolCalls {
+						if isLike {
+							// 模糊匹配
+							if ContainsIgnoreCase(tc.ToolName, toolName) {
+								hasTool = true
+								break
+							}
+						} else {
+							// 精确匹配
+							if tc.ToolName == toolName {
+								hasTool = true
+								break
+							}
+						}
+					}
+					if !hasTool {
+						continue
+					}
+				}
+				toolMsgs = append(toolMsgs, nextMsg)
+			}
+		}
+
+		// 如果找到了工具调用消息，添加到分组
+		if len(toolMsgs) > 0 {
+			groups = append(groups, ToolCallGroup{
+				UserMessage:  userMsg,
+				ToolMessages: toolMsgs,
+				Agent:        userMsg.Agent,
+				SessionId:    sessionId,
+			})
+		}
+	}
+
+	return groups
 }

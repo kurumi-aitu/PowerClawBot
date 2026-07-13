@@ -22,23 +22,31 @@ type PowerClawConfig struct {
 	ContextCompactStrategyConfig config.ContextCompactStrategyConfig `json:"contextCompactStrategyConfig"`
 	ToolCallConfig               config.ToolCallConfig               `json:"toolCallConfig"`
 	ChatSettings                 config.ChatSettings                 `json:"chatSettings"`
-	CorsEnabled                  bool     
-	EmbeddingConfig              config.EmbedConfig              `json:"embeddingConfig"`
+	CorsEnabled                  bool
+	FileAccessConfig             config.FileAccessConfig      `json:"fileAccessConfig"`
+	EmbeddingConfig              config.EmbedConfig           `json:"embeddingConfig"`
+	RegistrationWhitelist        config.RegistrationWhitelist `json:"registrationWhitelist"`
+	DatabaseConfig               config.DatabaseConfig        `json:"databaseConfig"`
+	DefaultAdminPassword         string                       `json:"defaultAdminPassword,omitempty"`
+	IsInitDatabase               bool                         `json:"isInitDatabase"`
 }
 
 // NewPowerClawConfig 创建一个新的 PowerClawConfig 实例。
 // configPath 为可选的配置文件路径，传空字符串则使用默认路径。
 func NewPowerClawConfig(configPath string) *PowerClawConfig {
 	c := &PowerClawConfig{
-		Port:        3000,
-		Host:        "0.0.0.0",
-		CorsEnabled: true,
-		Version:     "2026.04.11",
-		EmbeddingConfig: config.DefaultEmbedConfig,
-		KnowledgeRagConfig: config.KnowledgeRagConfig{},
+		Port:                         3000,
+		Host:                         "0.0.0.0",
+		CorsEnabled:                  true,
+		Version:                      "2026.04.11",
+		EmbeddingConfig:              config.DefaultEmbedConfig,
+		KnowledgeRagConfig:           config.KnowledgeRagConfig{},
 		ContextCompactStrategyConfig: config.DefaultContextCompactStrategyConfig(),
 		ToolCallConfig:               config.DefaultToolCallConfig(),
 		ChatSettings:                 config.DefaultChatSettings(),
+		RegistrationWhitelist:        config.DefaultRegistrationWhitelist(),
+		DatabaseConfig:               config.DefaultDatabaseConfig(),
+		DefaultAdminPassword:         "qwer123456__",
 	}
 
 	c.LoadConfig(configPath)
@@ -64,6 +72,10 @@ func NewPowerClawConfig(configPath string) *PowerClawConfig {
 	// 如果未指定嵌入模式，默认使用模型范围
 	if c.EmbeddingConfig.EmbeddingMode == "" {
 		c.EmbeddingConfig = config.DefaultEmbedConfig
+	}
+
+	if c.DatabaseConfig.URL == "" && c.DatabaseConfig.Type == config.DatabaseTypeSQLite {
+		c.DatabaseConfig.URL = filepath.Join(c.RootDir, "data/power-claw.db")
 	}
 
 	// 如果配置未从文件加载，则保存一份默认配置
@@ -180,12 +192,20 @@ func (c *PowerClawConfig) GetContextCompactStrategyConfig() config.ContextCompac
 func (c *PowerClawConfig) SetContextCompactStrategyConfig(cfg config.ContextCompactStrategyConfig) {
 	c.ContextCompactStrategyConfig = cfg
 }
-func (c *PowerClawConfig) GetToolCallConfig() config.ToolCallConfig    { return c.ToolCallConfig }
-func (c *PowerClawConfig) SetToolCallConfig(cfg config.ToolCallConfig) { c.ToolCallConfig = cfg }
-func (c *PowerClawConfig) GetChatSettings() config.ChatSettings        { return c.ChatSettings }
-func (c *PowerClawConfig) SetChatSettings(cfg config.ChatSettings)     { c.ChatSettings = cfg }
-func (c *PowerClawConfig) GetCorsEnabled() bool                        { return c.CorsEnabled }
-func (c *PowerClawConfig) SetCorsEnabled(enabled bool)                 { c.CorsEnabled = enabled }
+func (c *PowerClawConfig) GetToolCallConfig() config.ToolCallConfig        { return c.ToolCallConfig }
+func (c *PowerClawConfig) SetToolCallConfig(cfg config.ToolCallConfig)     { c.ToolCallConfig = cfg }
+func (c *PowerClawConfig) GetChatSettings() config.ChatSettings            { return c.ChatSettings }
+func (c *PowerClawConfig) SetChatSettings(cfg config.ChatSettings)         { c.ChatSettings = cfg }
+func (c *PowerClawConfig) GetCorsEnabled() bool                            { return c.CorsEnabled }
+func (c *PowerClawConfig) SetCorsEnabled(enabled bool)                     { c.CorsEnabled = enabled }
+func (c *PowerClawConfig) GetFileAccessConfig() config.FileAccessConfig    { return c.FileAccessConfig }
+func (c *PowerClawConfig) SetFileAccessConfig(cfg config.FileAccessConfig) { c.FileAccessConfig = cfg }
+func (c *PowerClawConfig) GetRegistrationWhitelist() config.RegistrationWhitelist {
+	return c.RegistrationWhitelist
+}
+func (c *PowerClawConfig) SetRegistrationWhitelist(cfg config.RegistrationWhitelist) {
+	c.RegistrationWhitelist = cfg
+}
 
 // ---------------------------------------------------------------------------
 // 配置文件操作
@@ -228,6 +248,29 @@ func (c *PowerClawConfig) SaveCustomModels() {
 		return
 	}
 	_ = os.WriteFile(customModelsPath, data, 0644)
+}
+
+// GetDatabaseConfig 获取数据库配置
+func (c *PowerClawConfig) GetDatabaseConfig() config.DatabaseConfig {
+	return c.DatabaseConfig
+}
+
+// GetDefaultAdminPassword 获取默认管理员密码
+func (c *PowerClawConfig) GetDefaultAdminPassword() string {
+	if c.DefaultAdminPassword == "" {
+		return "qwer123456__"
+	}
+	return c.DefaultAdminPassword
+}
+
+// GetIsInitDatabase 获取是否已初始化数据库
+func (c *PowerClawConfig) GetIsInitDatabase() bool {
+	return c.IsInitDatabase
+}
+
+// SetIsInitDatabase 设置是否已初始化数据库
+func (c *PowerClawConfig) SetIsInitDatabase(val bool) {
+	c.IsInitDatabase = val
 }
 
 // AppendModelTokenUsage 追加模型的 Token 用量统计。

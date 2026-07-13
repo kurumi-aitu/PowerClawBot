@@ -194,7 +194,7 @@
 import { ref, onMounted, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useChatStore } from '../../stores/index.js';
-import { messagesApi } from '@xyxandwxx/api-gateway/api';
+import { messagesApi } from '@xyxandwxx/agent-chat';
 import { ElMessage } from 'element-plus';
 import {
   Refresh,

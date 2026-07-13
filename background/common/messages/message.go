@@ -56,6 +56,8 @@ type BaseMessage struct {
 	ToAgent string `json:"toAgent"`
 	// ----------------- 智能体间询问消息字段 -----------------
 
+	// 询问列表
+	Items []string `json:"items,omitempty"`
 }
 
 func newBaseMessage(role enums.MessageRole, content string, reasonContent string) BaseMessage {
@@ -111,9 +113,10 @@ func NewAskAgentMessage(content string, fromAgent string, toAgent string) BaseMe
 }
 
 // NewAskUserMessage 创建询问用户消息
-func NewAskUserMessage(content string, agent string) BaseMessage {
+func NewAskUserMessage(content string, agent string, items []string) BaseMessage {
 	askUserMessage := newBaseMessage(enums.MessageRoleAskUser, content, "")
 	askUserMessage.Agent = agent
+	askUserMessage.Items = items
 	return askUserMessage
 }
 

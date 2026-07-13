@@ -91,7 +91,15 @@
                           智能体思考 <span class="text-emerald-400/60">· {{ step.msg.agent }}</span>
                         </span>
                       </div>
-                      <ChevronRight :size="12" class="msglist-chevron" />
+                      <div class="msglist-tool-card-right">
+                        <template v-if="isReasonPending(step, tIdx, i)">
+                          <Loader2 :size="12" class="text-emerald-400 msglist-spin" />
+                        </template>
+                        <template v-else>
+                          <Check :size="12" class="text-green-500" />
+                        </template>
+                        <ChevronRight :size="12" class="msglist-chevron" />
+                      </div>
                     </summary>
                     <div class="msglist-tool-detail-body">{{ step.msg.reasonContent }}</div>
                   </details>
@@ -171,6 +179,24 @@
                   </div>
                 </template>
 
+                <!-- AskUser：智能体询问用户（卡片样式） -->
+                <template v-else-if="step.type === 'askUser'">
+                  <div class="msglist-tool-card msglist-tool-askuser">
+                    <div class="msglist-tool-card-inner">
+                      <div class="msglist-tool-icon-wrap msglist-tool-icon-amber">
+                        <CircleHelp :size="12" class="text-amber-400" />
+                      </div>
+                      <span class="msglist-tool-label">
+                        智能体询问: <span class="msglist-tool-highlight-amber">{{ step.msg.agent }}</span>
+                      </span>
+                    </div>
+                  </div>
+                  <!-- 询问内容 -->
+                  <div v-if="step.msg.content" class="msglist-askuser-body">
+                    <div class="msglist-askuser-text" v-html="renderMarkdown(step.msg.content || '')"></div>
+                  </div>
+                </template>
+
                 <!-- 其他内部步骤（ToolResult, Command 等，简略显示） -->
                 <template v-else>
                   <div class="msglist-step-simple">
@@ -202,7 +228,7 @@
         <div class="msglist-header-row msglist-header-row--ai">
           <div class="msglist-header-left">
             <div class="msglist-ai-avatar-icon">
-              <Loader2 :size="14" class="text-white animate-spin" />
+              <Loader2 :size="14" class="text-white msglist-spin" />
             </div>
             <span class="msglist-header-name">AI</span>
           </div>
@@ -227,7 +253,7 @@
 <script setup lang="ts">
 import { computed, toRef, h, defineComponent, type PropType } from 'vue';
 import {
-  BrainCircuit, Check, ChevronRight,
+  BrainCircuit, Check, ChevronRight, CircleHelp,
   Cpu, FileText, Loader2, Wrench, XCircle,
   BookOpen, ArrowRight, AlertCircle, MessageSquare,
   User
@@ -254,7 +280,7 @@ const ToolStatusIcon = defineComponent({
     return () => {
       if (props.status === 'success') return h(Check, { size: 12, class: 'text-green-500' });
       if (props.status === 'failed') return h(XCircle, { size: 12, class: 'text-red-500' });
-      return h(Loader2, { size: 12, class: 'text-blue-500 animate-spin' });
+      return h(Loader2, { size: 12, class: 'text-blue-500 msglist-spin' });
     };
   }
 });
@@ -312,6 +338,23 @@ const {
   groups: toRef(props, 'groups'),
 });
 
+// ==================== 状态判断方法 ====================
+
+/** 判断智能体思考是否正在进行中 */
+const isReasonPending = (step: InternalStep, turnIndex: number, stepIndex: number): boolean => {
+  // 如果消息正在流式传输，说明思考中
+  if (step.msg.isStreaming) return true;
+  // 如果是最后一个 turn，且正在加载，且当前步骤是最后一个 reason 步骤
+  if (turnIndex === turns.value.length - 1 && props.isLoading) {
+    const currentTurn = turns.value[turnIndex];
+    // 查找当前步骤之后是否还有 content 步骤
+    const hasContentAfter = currentTurn.steps.slice(stepIndex + 1).some(s => s.type === 'content');
+    // 如果没有 content 步骤在后面，说明思考还没结束
+    return !hasContentAfter;
+  }
+  return false;
+};
+
 // ==================== 用户头像 ====================
 
 const userStore = useUserStore();
@@ -326,8 +369,9 @@ defineExpose({
 </script>
 
 <style scoped>
-/* ==================== CSS 变量（暗色主题 - 默认） ==================== */
+/* ==================== 暗色主题变量（默认） ==================== */
 .msglist-container {
+  /* 基础变量 */
   --ml-bg: #0E1117;
   --ml-text: #c9d1d9;
   --ml-text-secondary: #8b949e;
@@ -347,22 +391,23 @@ defineExpose({
   --ml-error-bg: rgba(239, 68, 68, 0.08);
   --ml-error-border: rgba(239, 68, 68, 0.3);
   --ml-error-text: #fca5a5;
+  --ml-loading-dot: #656d76;
+  --ml-code-inline-bg: rgba(110, 118, 129, 0.2);
+  --ml-scroll-shadow: rgba(0, 0, 0, 0.2);
+  --ml-action-color: #656d76;
+  --ml-action-hover: #c9d1d9;
+  --ml-cursor: #8b949e;
+  /* Timeline 特有变量 */
   --ml-dot-bg: rgba(59, 130, 246, 0.5);
   --ml-dot-shadow: #0E1117;
-  --ml-loading-dot: #656d76;
   --ml-step-text: #656d76;
   --ml-step-text-light: #8b949e;
   --ml-tool-label: rgba(201, 209, 217, 0.8);
   --ml-tool-detail-bg: rgba(13, 17, 23, 0.3);
   --ml-tool-detail-text: #656d76;
-  --ml-cursor: #8b949e;
-  --ml-action-color: #656d76;
-  --ml-action-hover: #c9d1d9;
-  --ml-code-inline-bg: rgba(110, 118, 129, 0.2);
-  --ml-scroll-shadow: rgba(0, 0, 0, 0.2);
 }
 
-/* ==================== 亮色主题 ==================== */
+/* ==================== 亮色主题变量 ==================== */
 .msglist-container.msglist-theme-light {
   --ml-bg: #ffffff;
   --ml-text: #1f2937;
@@ -383,19 +428,20 @@ defineExpose({
   --ml-error-bg: rgba(239, 68, 68, 0.06);
   --ml-error-border: rgba(239, 68, 68, 0.2);
   --ml-error-text: #dc2626;
+  --ml-loading-dot: #9ca3af;
+  --ml-code-inline-bg: rgba(0, 0, 0, 0.06);
+  --ml-scroll-shadow: rgba(0, 0, 0, 0.08);
+  --ml-action-color: #9ca3af;
+  --ml-action-hover: #374151;
+  --ml-cursor: #6b7280;
+  /* Timeline 特有变量 */
   --ml-dot-bg: rgba(59, 130, 246, 0.6);
   --ml-dot-shadow: #ffffff;
-  --ml-loading-dot: #9ca3af;
   --ml-step-text: #9ca3af;
   --ml-step-text-light: #6b7280;
   --ml-tool-label: rgba(31, 41, 55, 0.85);
   --ml-tool-detail-bg: #f9fafb;
   --ml-tool-detail-text: #6b7280;
-  --ml-cursor: #6b7280;
-  --ml-action-color: #9ca3af;
-  --ml-action-hover: #374151;
-  --ml-code-inline-bg: rgba(0, 0, 0, 0.06);
-  --ml-scroll-shadow: rgba(0, 0, 0, 0.08);
 }
 
 /* ==================== 容器 ==================== */
@@ -837,6 +883,68 @@ details.msglist-tool-card[open] .msglist-chevron {
   border: 1px solid rgba(245, 158, 11, 0.25);
 }
 
+/* AskUser 智能体询问用户 */
+.msglist-tool-askuser {
+  background-color: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.msglist-askuser-body {
+  padding: 4px 0 4px 4px;
+}
+
+.msglist-askuser-text {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ml-text);
+  white-space: pre-wrap;
+}
+
+/* AskUser 内容 Markdown 渲染样式 */
+.msglist-askuser-text :deep(p) {
+  margin: 0 0 8px 0;
+}
+
+.msglist-askuser-text :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.msglist-askuser-text :deep(code) {
+  background-color: var(--ml-code-inline-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 0.9em;
+}
+
+.msglist-askuser-text :deep(pre) {
+  background-color: var(--ml-code-bg);
+  padding: 12px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 8px 0;
+  border: 1px solid var(--ml-border);
+}
+
+.msglist-askuser-text :deep(pre code) {
+  background: none;
+  padding: 0;
+}
+
+.msglist-askuser-text :deep(strong) {
+  font-weight: 600;
+}
+
+.msglist-askuser-text :deep(ul),
+.msglist-askuser-text :deep(ol) {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+
+.msglist-askuser-text :deep(li) {
+  margin: 2px 0;
+}
+
 .msglist-tool-generic {
   background-color: rgba(234, 179, 8, 0.05);
   border: 1px solid rgba(234, 179, 8, 0.25);
@@ -951,6 +1059,16 @@ details.msglist-tool-card[open] .msglist-chevron {
 @keyframes cursor-blink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
+}
+
+/* 旋转动画 */
+.msglist-spin {
+  animation: msglist-spin 1s linear infinite;
+}
+
+@keyframes msglist-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 /* 操作栏（hover 显示） */

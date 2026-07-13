@@ -2,19 +2,19 @@ package clients
 
 import (
 	"fmt"
-
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/env"
+
 )
 
 // MCPClientFactory MCP 客户端工厂
 type MCPClientFactory struct{}
 
 // CreateClient 创建 MCP 客户端
-func (f *MCPClientFactory) CreateClient(baseDir string, config interfaces.MCPClientConfig, envManager *env.EnvManager) (MCPClient, error) {
+func (f *MCPClientFactory) CreateClient(config interfaces.MCPClientConfig, envManager *env.EnvManager) (MCPClient, error) {
 	switch config.TransportType {
 	case interfaces.MCPTransportTypeSTDIO:
-		return NewStdioMCPClient(baseDir, config, envManager)
+		return NewStdioMCPClient(config, envManager)
 
 	case interfaces.MCPTransportTypeHTTP:
 		return NewHTTPMCPClient(config)

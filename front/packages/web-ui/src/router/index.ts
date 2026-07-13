@@ -2,6 +2,14 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { ElMessage } from 'element-plus';
 import { useUserStore } from '../stores/index.js';
 
+/** 标识初始化是否完成（由 App.vue 设置） */
+let isAppInitialized = false;
+
+/** 设置初始化状态（供 App.vue 调用） */
+export const setAppInitialized = (value: boolean) => {
+  isAppInitialized = value;
+};
+
 const routes: RouteRecordRaw[] = [
     {
         path: '/login',
@@ -9,12 +17,13 @@ const routes: RouteRecordRaw[] = [
         component: () => import('../views/Login/index.vue'),
         meta: { title: '登录', requiresAuth: false }
     },
-    {
-        path: '/register',
-        name: 'Register',
-        component: () => import('../views/Register/index.vue'),
-        meta: { title: '注册', requiresAuth: false }
-    },
+    // 注册页面已禁用
+    // {
+    //     path: '/register',
+    //     name: 'Register',
+    //     component: () => import('../views/Register/index.vue'),
+    //     meta: { title: '注册', requiresAuth: false }
+    // },
     {
         path: '/',
         redirect: '/chat',
@@ -72,7 +81,7 @@ const routes: RouteRecordRaw[] = [
         path: '/logs',
         name: 'Logs',
         component: () => import('../views/LogsView/index.vue'),
-        meta: { title: '日志管理', icon: 'Document', requiresAuth: true }
+        meta: { title: '日志管理', icon: 'Document', requiresAuth: true, requiresAdmin: true }
     },
     {
         path: '/user-agent-mapping',
@@ -113,6 +122,12 @@ const router = createRouter({
 
 // 路由守卫
 router.beforeEach((to, from, next) => {
+    // 初始化完成前，允许所有路由通过（避免初始化期间误重定向到登录页）
+    if (!isAppInitialized) {
+        next();
+        return;
+    }
+
     const userStore = useUserStore();
     const requiresAuth = to.matched.some(record => record.meta.requiresAuth);
     const requiresAdmin = to.matched.some(record => record.meta.requiresAdmin);

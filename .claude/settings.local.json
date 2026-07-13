@@ -148,7 +148,42 @@
       "Bash(wslpath -w \"F:/workspace/nodejs/power-claw-bot/front/packages/vibe-coding/package.json\")",
       "Bash(xxd \"F:/workspace/nodejs/power-claw-bot/front/packages/vibe-coding/package.json\")",
       "WebFetch(domain:docs.cnb.build)",
-      "Bash(npm whoami:*)"
+      "Bash(npm whoami:*)",
+      "WebFetch(domain:api.cnb.cool)",
+      "WebFetch(domain:cnb.cool)",
+      "Bash(echo \"exit: $?\")",
+      "Bash(go doc *)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "Bash(go list *)",
+      "Bash(ls -la \"C:/Users/Administrator/go/pkg/mod/github.com/tetratelabs/wazero@v1.12.0/\" 2>&1 | head -30)",
+      "Read(//c/Users/Administrator/go/pkg/mod/github.com/tetratelabs/wazero@v1.12.0/**)",
+      "Bash(ls -la \"C:/Users/Administrator/AppData/Roaming/.power-claw-bot/workflow_contexts/coding-1780881451961/workspace/dist/\" 2>/dev/null | head -20)",
+      "Read(//c/Users/Administrator/AppData/Roaming/.power-claw-bot/workflow_contexts/coding-1780881451961/workspace/dist/**)",
+      "Bash(find \"C:/Users/Administrator/AppData/Roaming/.power-claw-bot/workflow_contexts/coding-1780881451961/workspace\" -name \"*.tsx\" -o -name \"*.jsx\" 2>/dev/null | head -10)",
+      "Read(//c/Users/Administrator/AppData/Roaming/.power-claw-bot/workflow_contexts/coding-1780881451961/workspace/**)",
+      "Bash(find \"C:/Users/Administrator/go/pkg/mod/github.com/bitechdev/!resolve!spec@v1.1.10/pkg/server/staticweb\" -type f -name \"*.go\" | sort)",
+      "Read(//c/Users/Administrator/go/pkg/mod/github.com/bitechdev/!resolve!spec@v1.1.10/pkg/server/staticweb/**)",
+      "Bash(go work *)",
+      "Bash(git checkout *)",
+      "Bash(go version *)",
+      "Bash(go env *)",
+      "Bash(GOPROXY=https://goproxy.cn,direct go mod tidy)",
+      "Bash(GONOSUMCHECK=* GONOSUMDB=* GOFLAGS=-mod=mod GOPROXY=https://goproxy.cn,direct go mod tidy)",
+      "Bash(GONOSUMCHECK=* GONOSUMDB=* GOPROXY=https://goproxy.cn,direct go mod download google.golang.org/genproto/googleapis/rpc@v0.0.0-20260519071638-aa98bba5eb94)",
+      "Bash(GONOSUMCHECK=* GONOSUMDB=* GOPROXY=https://goproxy.cn,direct go mod tidy)",
+      "Bash(go test *)",
+      "Bash(cp \"f:/workspace/nodejs/power-claw-bot/background/gateway/repositories/\"*.go \"f:/workspace/nodejs/power-claw-bot/background/repositories/\")",
+      "Bash(git *)",
+      "Bash(find ~/.cache/go-mod -name \"*.go\" -path \"*modelcontextprotocol*\" | head -5)",
+      "Read(//c/Users/Administrator/.cache/**)",
+      "Bash(ls \"C:\\\\Users\\\\Administrator\\\\go\\\\pkg\\\\mod\\\\github.com\\\\modelcontextprotocol\")",
+      "Read(//c/Users/Administrator/go/pkg/mod/github.com/modelcontextprotocol/**)",
+      "Bash(ls -la \"C:/Users/Administrator/AppData/Roaming/.power-claw-bot/skills/MES数据库数据查询/\")",
+      "Read(//c/Users/Administrator/AppData/Roaming/.power-claw-bot/skills/MES数据库数据查询/**)",
+      "mcp__ide__getDiagnostics"
+    ],
+    "additionalDirectories": [
+      "f:\\workspace\\nodejs\\power-claw-bot\\background\\gateway\\repositories"
     ]
   }
 }

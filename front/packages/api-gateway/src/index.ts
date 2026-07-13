@@ -6,12 +6,26 @@ export {
     type ApiResponse
 } from './client.js';
 
+// SSE Client
+export {
+    SSEClient,
+    setSSEClient,
+    getSSEClient,
+    type SSERequestConfig,
+    type SSEEventHandlers,
+    type SSERequestInterceptor,
+    type SSEResponseInterceptor,
+    type SSEConnection
+} from './sse.js';
+
 // Types
 export type {
     Agent,
     CallUsageData,
     SessionOverview,
-    HistoryMessage
+    HistoryMessage,
+    CreateSessionResponse,
+    KnowledgeQueryResponse
 } from './types/gateway.js';
 
 export type {
@@ -24,7 +38,8 @@ export type {
     RefreshTokenResponse,
     TenantLoginRequest,
     UserListItem,
-    UpdateUserAgentRequest
+    UpdateUserAgentRequest,
+    ChangePasswordRequest
 } from './types/users.js';
 
 export type {
@@ -61,11 +76,31 @@ export {
     issuesApi,
     tasksApi,
     knowledgeApi,
+    userEnvsApi,
+    logsApi,
 } from './api/index.js';
+
+// 导入导出相关类型
+export type {
+    ImportProgress,
+    ExportResult,
+    ImportResult,
+    ConflictReport,
+    ResourceConflict
+} from './api/agents.js';
+
+export type {
+    LogStreamOptions,
+    LogStreamController,
+    LogBuffer,
+} from './api/logs.js';
 
 export type {
     KnowledgeGroup,
+    ListKnowledgeGroupsResponse,
 } from './api/knowledge.js';
+
+export type { UserEnvs } from './api/user-envs.js';
 
 export type {
     FileItem
@@ -147,6 +182,8 @@ export {
     type UserAnswerEventData,
     type IssueBoardRelpyMessageEventData,
     type UpdateAgentTokensEventData,
+    type ThinkingMessageEventData,
+    type ThinkingDoneEventData,
     type ChannelMessageDataType,
     type ChannelMessageEvent
 } from './types/common-messages.js';

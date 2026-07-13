@@ -1,18 +1,19 @@
 package routes
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
-	"power-claw-bot/gateway/services"
+	"power-claw-bot/gateway/middleware"
 	"strings"
 
 	"github.com/gin-gonic/gin"
-
 )
 
 // RegisterAgentRoutes 注册智能体相关路由
@@ -20,7 +21,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 	agentRouter := router.Group("/agents")
 	{
 		// 获取所有智能体列表
-		agentRouter.GET("", func(c *gin.Context) {
+		agentRouter.GET("", middleware.AuthenticateToken(), func(c *gin.Context) {
 			agentManager := getAgentManager()
 			agents := agentManager.GetAgents()
 			c.JSON(http.StatusOK, gin.H{
@@ -30,7 +31,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 创建智能体
-		agentRouter.POST("/", func(c *gin.Context) {
+		agentRouter.POST("/", middleware.AuthenticateToken(), func(c *gin.Context) {
 			var agentData messages.Agent
 			if err := c.ShouldBindJSON(&agentData); err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -74,7 +75,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 获取单个智能体详情
-		agentRouter.GET("/:name", func(c *gin.Context) {
+		agentRouter.GET("/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			agentManager := getAgentManager()
 			agent := agentManager.GetAgent(name)
@@ -93,7 +94,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 更新智能体
-		agentRouter.PUT("/:name", func(c *gin.Context) {
+		agentRouter.PUT("/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			var agentData messages.Agent
 			if err := c.ShouldBindJSON(&agentData); err != nil {
@@ -123,6 +124,10 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			if agentData.SystemPrompt == "" {
 				agentData.SystemPrompt = existingAgent.SystemPrompt
 			}
+			// 保留原有的 IsEnabled 状态（前端更新时通常不传此字段）
+			// 注意：Go 的 bool 零值是 false，如果前端不传 isEnabled，会默认为 false
+			// 因此需要从现有智能体保留此字段
+			agentData.IsEnabled = existingAgent.IsEnabled
 
 			if err := agentManager.UpdateAgent(agentData); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
@@ -140,7 +145,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 删除智能体
-		agentRouter.DELETE("/:name", func(c *gin.Context) {
+		agentRouter.DELETE("/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			agentManager := getAgentManager()
 			if err := agentManager.DeleteAgent(name); err != nil {
@@ -159,7 +164,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 禁用/启用智能体
-		agentRouter.POST("/:name/disable", func(c *gin.Context) {
+		agentRouter.POST("/:name/disable", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			var req struct {
 				Disabled bool `json:"disabled"`
@@ -199,7 +204,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 克隆智能体
-		agentRouter.POST("/:name/clone", func(c *gin.Context) {
+		agentRouter.POST("/:name/clone", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			var req struct {
 				NewName string `json:"newName" binding:"required"`
@@ -251,10 +256,58 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			})
 		})
 
+		// ============ 导出单个智能体 ============
+
+		// 导出单个智能体
+		agentRouter.GET("/:name/export", middleware.AuthenticateToken(), func(c *gin.Context) {
+			name := c.Param("name")
+			service := serverids.GetImportAndExportService()
+
+			result, err := service.ExportAgent(name)
+			if err != nil {
+				if strings.Contains(err.Error(), "不存在") {
+					c.JSON(http.StatusNotFound, gin.H{
+						"success": false,
+						"error":   err.Error(),
+					})
+					return
+				}
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "导出智能体失败: " + err.Error(),
+				})
+				return
+			}
+
+			// 验证文件是否存在
+			if _, err := os.Stat(result.ZipPath); os.IsNotExist(err) {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "导出文件不存在",
+				})
+				return
+			}
+
+			// 设置响应头
+			c.Header("Content-Type", "application/zip")
+			c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.zip"; filename*=UTF-8''%s.zip`,
+				sanitizeHeaderFileName(name), url.QueryEscape(name)))
+
+			// 发送文件
+			c.File(result.ZipPath)
+
+			// 发送完成后删除临时文件
+			if err := os.Remove(result.ZipPath); err != nil {
+				logger.Warn("[AgentsRoute] 删除临时导出文件失败: " + result.ZipPath + ", 错误: " + err.Error())
+			} else {
+				logger.Info("[AgentsRoute] 临时导出文件已删除: " + result.ZipPath)
+			}
+		})
+
 		// ============ 智能体组相关接口 ============
 
 		// 获取所有智能体组
-		agentRouter.GET("/groups/list", func(c *gin.Context) {
+		agentRouter.GET("/groups/list", middleware.AuthenticateToken(), func(c *gin.Context) {
 			agentManager := getAgentManager()
 			groups := agentManager.GetGroups()
 			c.JSON(http.StatusOK, gin.H{
@@ -264,7 +317,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 创建智能体组
-		agentRouter.POST("/groups/create", func(c *gin.Context) {
+		agentRouter.POST("/groups/create", middleware.AuthenticateToken(), func(c *gin.Context) {
 			var req struct {
 				Name       string `json:"name" binding:"required"`
 				Describe   string `json:"describe"`
@@ -303,7 +356,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 删除智能体组
-		agentRouter.DELETE("/groups/:name", func(c *gin.Context) {
+		agentRouter.DELETE("/groups/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			agentManager := getAgentManager()
 			if err := agentManager.DeleteGroup(name); err != nil {
@@ -322,7 +375,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 获取指定组的所有成员
-		agentRouter.GET("/groups/:name/members", func(c *gin.Context) {
+		agentRouter.GET("/groups/:name/members", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			agentManager := getAgentManager()
 			members, err := agentManager.GetGroupMembers(name)
@@ -341,7 +394,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 添加成员到组
-		agentRouter.POST("/groups/:name/members", func(c *gin.Context) {
+		agentRouter.POST("/groups/:name/members", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			var req struct {
 				AgentName string `json:"agentName" binding:"required"`
@@ -372,7 +425,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 从组中移除成员
-		agentRouter.DELETE("/groups/:name/members/:agentName", func(c *gin.Context) {
+		agentRouter.DELETE("/groups/:name/members/:agentName", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			agentName := c.Param("agentName")
 			agentManager := getAgentManager()
@@ -393,11 +446,11 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 导出智能体组
-		agentRouter.GET("/groups/:name/export", func(c *gin.Context) {
+		agentRouter.GET("/groups/:name/export", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
+			service := serverids.GetImportAndExportService()
 
-			exportService := services.NewGroupExportService()
-			zipPath, err := exportService.ExportGroup(name)
+			result, err := service.ExportGroup(name)
 			if err != nil {
 				if strings.Contains(err.Error(), "不存在") {
 					c.JSON(http.StatusNotFound, gin.H{
@@ -414,7 +467,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			// 验证文件是否存在
-			if _, err := os.Stat(zipPath); os.IsNotExist(err) {
+			if _, err := os.Stat(result.ZipPath); os.IsNotExist(err) {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
 					"error":   "导出文件不存在",
@@ -422,27 +475,24 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return
 			}
 
-			// 获取文件信息
-			info, _ := os.Stat(zipPath)
-
 			// 设置响应头
 			c.Header("Content-Type", "application/zip")
-			c.Header("Content-Disposition", "attachment; filename=\""+name+".zip\"")
+			c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.zip"; filename*=UTF-8''%s.zip`,
+				sanitizeHeaderFileName(name), url.QueryEscape(name)))
 
 			// 发送文件
-			c.File(zipPath)
+			c.File(result.ZipPath)
 
 			// 发送完成后删除临时文件
-			if err := os.Remove(zipPath); err != nil {
-				logger.Warn("[AgentsRoute] 删除临时导出文件失败: " + zipPath + ", 错误: " + err.Error())
+			if err := os.Remove(result.ZipPath); err != nil {
+				logger.Warn("[AgentsRoute] 删除临时导出文件失败: " + result.ZipPath + ", 错误: " + err.Error())
 			} else {
-				logger.Info("[AgentsRoute] 临时导出文件已删除: " + zipPath)
+				logger.Info("[AgentsRoute] 临时导出文件已删除: " + result.ZipPath)
 			}
-			logger.Info("[AgentsRoute] 导出文件: " + zipPath + ", 大小: " + formatFileSize(info.Size()))
 		})
 
-		// 导入智能体组
-		agentRouter.POST("/groups/import", func(c *gin.Context) {
+		// 检查导入冲突
+		agentRouter.POST("/import/check", middleware.AuthenticateToken(), func(c *gin.Context) {
 			file, err := c.FormFile("file")
 			if err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -455,7 +505,7 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			// 保存上传的文件
 			uploadDir := filepath.Join(getConfig().GetRootDir(), ".tmp", "uploads")
 			os.MkdirAll(uploadDir, 0755)
-			uploadPath := filepath.Join(uploadDir, file.Filename)
+			uploadPath := filepath.Join(uploadDir, filepath.Base(file.Filename))
 			if err := c.SaveUploadedFile(file, uploadPath); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
@@ -465,28 +515,69 @@ func RegisterAgentRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 			defer os.Remove(uploadPath)
 
-			overwrite := c.PostForm("overwrite") == "true"
-
-			importService := services.NewGroupImportService()
-			if err := importService.ImportGroup(uploadPath, overwrite); err != nil {
-				if strings.Contains(err.Error(), "冲突") {
-					c.JSON(http.StatusConflict, gin.H{
-						"success": false,
-						"error":   err.Error(),
-					})
-					return
-				}
+			service := serverids.GetImportAndExportService()
+			report, err := service.CheckConflicts(uploadPath)
+			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
-					"error":   "导入组失败: " + err.Error(),
+					"error":   "检查冲突失败: " + err.Error(),
 				})
 				return
 			}
 
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
-				"message": "组导入成功",
+				"data":    report,
 			})
+		})
+
+		// 导入智能体/组（SSE 进度推送）
+		agentRouter.POST("/import", middleware.AuthenticateToken(), func(c *gin.Context) {
+			// 先设置 SSE 响应头，确保所有响应都使用 SSE 格式
+			c.Header("Content-Type", "text/event-stream")
+			c.Header("Cache-Control", "no-cache")
+			c.Header("Connection", "keep-alive")
+
+			file, err := c.FormFile("file")
+			if err != nil {
+				c.SSEvent("error", "未上传文件")
+				c.Writer.Flush()
+				return
+			}
+
+			// 保存上传的文件
+			uploadDir := filepath.Join(getConfig().GetRootDir(), ".tmp", "uploads")
+			os.MkdirAll(uploadDir, 0755)
+			uploadPath := filepath.Join(uploadDir, filepath.Base(file.Filename))
+			if err := c.SaveUploadedFile(file, uploadPath); err != nil {
+				c.SSEvent("error", "保存上传文件失败")
+				c.Writer.Flush()
+				return
+			}
+			defer os.Remove(uploadPath)
+
+			overwrite := c.PostForm("overwrite") == "true"
+
+			service := serverids.GetImportAndExportService()
+
+			// 定义进度回调函数
+			callback := func(progress interfaces.ImportProgress) {
+				data, _ := json.Marshal(progress)
+				c.SSEvent("progress", string(data))
+				c.Writer.Flush()
+			}
+
+			result, err := service.Import(uploadPath, overwrite, callback)
+			if err != nil {
+				c.SSEvent("error", err.Error())
+				c.Writer.Flush()
+				return
+			}
+
+			// 导入完成
+			data, _ := json.Marshal(result)
+			c.SSEvent("done", string(data))
+			c.Writer.Flush()
 		})
 	}
 }
@@ -519,4 +610,27 @@ func formatFileSize(bytes int64) string {
 	default:
 		return fmt.Sprintf("%d B", bytes)
 	}
+}
+
+// sanitizeHeaderFileName 清理 Content-Disposition header 中的文件名
+// 移除可能导致 header 注入或路径遍历的字符
+func sanitizeHeaderFileName(name string) string {
+	var result strings.Builder
+	for _, r := range name {
+		switch {
+		case r == '\r' || r == '\n' || r == '"' || r == '\\':
+			// 跳过 header 注入字符
+			continue
+		case r == '/' || r == ':' || r == '*' || r == '?' || r == '<' || r == '>' || r == '|':
+			// 替换文件系统非法字符为下划线
+			result.WriteRune('_')
+		default:
+			result.WriteRune(r)
+		}
+	}
+	sanitized := result.String()
+	if sanitized == "" {
+		sanitized = "unnamed"
+	}
+	return sanitized
 }

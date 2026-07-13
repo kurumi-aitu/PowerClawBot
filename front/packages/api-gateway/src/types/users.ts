@@ -6,7 +6,12 @@ export interface User {
     username: string;
     role: 'admin' | 'user' | 'tenant';
     agent?: string;
+    /** 绑定类型：agent（智能体）或 group（智能体组） */
+    agentType?: 'agent' | 'group';
+    /** 是否启用 */
+    isEnabled?: boolean;
     createdAt?: number;
+    updatedAt?: number;
     lastLoginAt?: number;
     /** 租户ID（仅当角色为 tenant 时使用） */
     tenantId?: string;
@@ -65,12 +70,15 @@ export interface RefreshTokenResponse {
 
 /**
  * 租户登录请求
+ * token 通过请求头 Authorization 传递
  */
 export interface TenantLoginRequest {
-    tenantName: string;
-    tenantSecret: string;
-    /** 租户ID（创建新租户时必填） */
-    tenantId: string;
+    /** 租户ID */
+    tenantId?: string;
+    /** 绑定的智能体名称（可选，与 agentType 同时提供时验证并更新） */
+    agent?: string;
+    /** 绑定类型：agent 或 group（可选，与 agent 同时提供时验证并更新） */
+    agentType?: 'agent' | 'group';
 }
 
 /**
@@ -82,6 +90,8 @@ export interface UserListItem {
     role: 'admin' | 'user' | 'tenant';
     isEnabled: boolean;
     agent?: string;
+    /** 绑定类型：agent（智能体）或 group（智能体组） */
+    agentType?: 'agent' | 'group';
     createdAt: number;
     lastLoginAt?: number;
     /** 租户ID（仅当角色为 tenant 时使用） */
@@ -93,4 +103,16 @@ export interface UserListItem {
  */
 export interface UpdateUserAgentRequest {
     agent?: string;
+    /** 绑定类型：agent（智能体）或 group（智能体组） */
+    agentType?: 'agent' | 'group';
+}
+
+/**
+ * 修改密码请求
+ */
+export interface ChangePasswordRequest {
+    /** 当前密码 */
+    oldPassword: string;
+    /** 新密码 */
+    newPassword: string;
 }

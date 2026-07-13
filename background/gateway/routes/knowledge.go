@@ -3,6 +3,7 @@ package routes
 import (
 	"net/http"
 	"power-claw-bot/common/interfaces"
+	"power-claw-bot/gateway/middleware"
 	"strings"
 
 	serverids "power-claw-bot/common/serverIds"
@@ -21,7 +22,7 @@ func RegisterKnowledgeRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 	{
 		// 查询知识库
 		// POST /api/knowledge/query
-		knowledgeRouter.POST("/query", func(c *gin.Context) {
+		knowledgeRouter.POST("/query", middleware.AuthenticateToken(), func(c *gin.Context) {
 			var req struct {
 				Query       string   `json:"query"`
 				KnowledgeIds []string `json:"knowledgeIds"`
@@ -42,8 +43,14 @@ func RegisterKnowledgeRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 				return
 			}
 
+			// 获取用户名（用于白名单方式访问 RAG 服务器）
+			authUser := middleware.GetAuthUser(c)
+			username := ""
+			if authUser != nil {
+				username = authUser.Username
+			}
+
 			knowledgeManager := getKnowledgeManager()
-			username := c.GetString("username")
 			result, err := knowledgeManager.Query(req.Query, req.KnowledgeIds, username)
 			if err != nil {
 				if logger != nil {
@@ -64,7 +71,7 @@ func RegisterKnowledgeRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 
 		// 语义搜索知识库（GET 方式，兼容旧接口）
 		// GET /api/knowledge/search?q=query&knowledgeIds=id1,id2
-		knowledgeRouter.GET("/search", func(c *gin.Context) {
+		knowledgeRouter.GET("/search", middleware.AuthenticateToken(), func(c *gin.Context) {
 			query := c.Query("q")
 			if query == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -72,6 +79,13 @@ func RegisterKnowledgeRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 					"error":   "查询内容为必填项",
 				})
 				return
+			}
+
+			// 获取用户名（用于白名单方式访问 RAG 服务器）
+			authUser := middleware.GetAuthUser(c)
+			username := ""
+			if authUser != nil {
+				username = authUser.Username
 			}
 
 			knowledgeManager := getKnowledgeManager()
@@ -84,7 +98,7 @@ func RegisterKnowledgeRoutes(router *gin.RouterGroup, logger interfaces.ILogger)
 				}
 			}
 
-			result, err := knowledgeManager.Query(query, knowledgeIds, "")
+			result, err := knowledgeManager.Query(query, knowledgeIds, username)
 			if err != nil {
 				if logger != nil {
 					logger.Error("[KnowledgeRoute] Error searching knowledge:", err)

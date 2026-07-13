@@ -27,6 +27,10 @@ export const skillsApi = {
     upload: (file: File) => {
         const formData = new FormData();
         formData.append('file', file);
-        return getApiInstance().post<any, ApiResponse>('/skills/upload', formData);
+        return getApiInstance().post<any, ApiResponse>('/skills/upload', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data'
+            }
+        });
     }
 };

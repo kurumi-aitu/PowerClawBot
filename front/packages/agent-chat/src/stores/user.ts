@@ -1,96 +1,118 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import { usersApi } from '@xyxandwxx/api-gateway/api'
-import type { User, LoginRequest, RegisterRequest, TenantLoginRequest } from '@xyxandwxx/api-gateway';
-import { getTokenStorageConfig, setAccessToken, clearAccessToken, setRefreshToken, clearRefreshToken } from '../config.js';
+import { usersApi } from '@xyxandwxx/api-gateway/api';
+import type { User, LoginRequest, TenantLoginRequest } from '@xyxandwxx/api-gateway';
+import { setToken as setConfigToken, clearToken as clearConfigToken, registerTokenExpiredHandler, 
+    getToken as getConfigToken
+ } from '../config.js';
+import type { AuthErrorCode } from './chat.js';
+
+/** 用户信息的 localStorage key */
+const USER_INFO_KEY = 'tenant_user_info';
+
+/** Token 异常回调类型 */
+export type TokenExpiredCallback = (code: AuthErrorCode, message: string) => void;
 
 export const useUserStore = defineStore('user', () => {
-    // 获取 Token 存储配置
-    const getTokenKeys = () => {
-        const config = getTokenStorageConfig();
-        return {
-            accessTokenKey: config.accessTokenKey,
-            refreshTokenKey: config.refreshTokenKey,
-            userInfoKey: config.userInfoKey
-        };
-    };
-    // 状态
+    // ==================== 状态 ====================
+
     const user = ref<User | null>(null);
-    const accessToken = ref<string | null>(null);
+    const token = ref<string | null>(null);
     const isLoading = ref(false);
 
-    // 计算属性
-    const isLoggedIn = computed(() => !!accessToken.value && !!user.value);
+    /** 是否已登录：user 存在即为已登录 */
+    const isLoggedIn = computed(() => !!user.value);
+    /** 是否管理员 */
     const isAdmin = computed(() => user.value?.role === 'admin');
+    /** 是否租户 */
     const isTenant = computed(() => user.value?.role === 'tenant');
 
-    /**
-     * 从本地存储初始化
-     */
-    const initFromStorage = () => {
-        try {
-            const keys = getTokenKeys();
-            const storedAccessToken = localStorage.getItem(keys.accessTokenKey);
-            const storedRefreshToken = localStorage.getItem(keys.refreshTokenKey);
-            const storedUser = localStorage.getItem(keys.userInfoKey);
+    // ==================== 内部变量 ====================
 
-            if (storedAccessToken && storedUser) {
-                accessToken.value = storedAccessToken;
-                user.value = JSON.parse(storedUser);
-                // 同步到全局配置，使请求拦截器立即生效
-                setAccessToken(storedAccessToken);
-                if (storedRefreshToken) {
-                    setRefreshToken(storedRefreshToken);
-                }
-            }
-        } catch (error) {
-            console.error('Failed to init from storage:', error);
-            clearStorage();
+    /** token 异常回调（登录过期时通知宿主） */
+    let onTokenExpiredCallback: TokenExpiredCallback | null = null;
+
+    // ==================== 内部方法 ====================
+
+    /**
+     * 执行登出（清除本地状态，不调用后端）
+     */
+    const clearAuth = () => {
+        user.value = null;
+        token.value = null;
+        localStorage.removeItem(USER_INFO_KEY);
+        clearConfigToken();
+    };
+
+    /**
+     * 触发 token 异常回调（供 config.ts 和 chatStore 调用）
+     */
+    const triggerTokenExpired = (code: AuthErrorCode, message: string) => {
+        clearAuth();
+        onTokenExpiredCallback?.(code, message);
+    };
+
+    // ==================== 公开方法 ====================
+
+    /**
+     * 设置 token 异常回调
+     * 当 init() 的 /me 请求返回 token 失效、HTTP 拦截器捕获 401/403、
+     * 或 WebSocket 认证失败时触发
+     * @param callback 回调函数，接收错误码和错误信息
+     */
+    const setOnTokenExpiredCallback = (callback: TokenExpiredCallback) => {
+        onTokenExpiredCallback = callback;
+    };
+
+    /**
+     * 初始化（同步）
+     * 1. 注册 config 层的 token 异常处理器
+     * 2. 从 localStorage 恢复 token 和用户信息
+     * 3. 无 token 或无用户信息则保持未登录状态
+     *
+     * @param params 可选参数
+     * @param params.token 直接传入 token（优先级最高）
+     */
+    const init = async (params?: { token?: string }) => {
+        if (isLoggedIn.value) {
+            return;
         }
-    };
 
-    /**
-     * 保存到本地存储
-     */
-    const saveToStorage = (refreshTokenValue?: string) => {
-        if (accessToken.value && user.value) {
-            const keys = getTokenKeys();
-            localStorage.setItem(keys.accessTokenKey, accessToken.value);
-            localStorage.setItem(keys.userInfoKey, JSON.stringify(user.value));
-            if (refreshTokenValue) {
-                localStorage.setItem(keys.refreshTokenKey, refreshTokenValue);
-            }
+        // 注册 config 层的 token 异常处理器（axios 拦截器 401/403 时触发）
+        registerTokenExpiredHandler(() => {
+            triggerTokenExpired('TOKEN_EXPIRED', '登录已过期');
+        });
+
+        // 1. 确定 token 来源
+        let resolvedToken = params?.token || getConfigToken();
+
+        if (!resolvedToken) {
+            // 无 token，保持未登录状态
+            return;
         }
-    };
 
-    /**
-     * 清除本地存储
-     */
-    const clearStorage = () => {
-        const keys = getTokenKeys();
-        localStorage.removeItem(keys.accessTokenKey);
-        localStorage.removeItem(keys.refreshTokenKey);
-        localStorage.removeItem(keys.userInfoKey);
-    };
+        // 2. 有 token，设置到内存和 config
+        token.value = resolvedToken;
+        setConfigToken(resolvedToken);
 
-    /**
-     * 用户注册
-     */
-    const register = async (data: RegisterRequest) => {
-        try {
-            isLoading.value = true;
-            const response = await usersApi.register(data);
-            if (response.success) {
-                return response.data;
-            }
-            throw new Error(response.error || 'Registration failed');
-        } finally {
-            isLoading.value = false;
+        // 无用户信息，尝试从后端获取
+        const currentUser = await usersApi.getCurrentUser();
+        if (currentUser.data) {
+            user.value = currentUser.data;
         }
+
+        // // 3. 从 localStorage 恢复用户信息
+        // let cachedUser = loadUserFromStorage();
+        // if (cachedUser) {
+        //     user.value = cachedUser;
+        // } else {
+            
+        // }
     };
 
     /**
-     * 用户登录
+     * 用户登录（传统账密登录）
+     * 成功后直接保存 user + token 到内存和 localStorage
      */
     const login = async (data: LoginRequest) => {
         try {
@@ -99,14 +121,12 @@ export const useUserStore = defineStore('user', () => {
 
             if (response.success && response.data) {
                 user.value = response.data.user;
-                accessToken.value = response.data.accessToken;
-                saveToStorage(response.data.refreshToken);
-                // 同步到全局配置，使请求拦截器立即生效
-                setAccessToken(response.data.accessToken);
-                setRefreshToken(response.data.refreshToken);
+                token.value = response.data.accessToken;
+                setConfigToken(response.data.accessToken);
+                // 保存用户信息到 localStorage
                 return response.data;
             }
-            throw new Error(response.error || 'Login failed');
+            throw new Error(response.error || '登录失败');
         } finally {
             isLoading.value = false;
         }
@@ -114,6 +134,7 @@ export const useUserStore = defineStore('user', () => {
 
     /**
      * 租户登录
+     * token 通过请求头 Authorization 传递（需提前设置），成功后保存 user 到内存和 localStorage
      */
     const tenantLogin = async (data: TenantLoginRequest) => {
         try {
@@ -121,117 +142,50 @@ export const useUserStore = defineStore('user', () => {
             const response = await usersApi.tenantLogin(data);
 
             if (response.success && response.data) {
-                user.value = response.data.user;
-                accessToken.value = response.data.accessToken;
-                saveToStorage(response.data.refreshToken);
-                // 同步到全局配置，使请求拦截器立即生效
-                setAccessToken(response.data.accessToken);
-                setRefreshToken(response.data.refreshToken);
+                if(!token.value) {
+                    token.value = getConfigToken();
+                }
+                user.value = response.data;
+                // 保存用户信息到 localStorage
                 return response.data;
             }
-            console.error('Tenant login failed:', response);
-            throw new Error(response.error || 'Tenant login failed');
+            throw new Error(response.error || '租户登录失败');
         } finally {
             isLoading.value = false;
         }
     };
 
     /**
-     * 用户登出
+     * 登出
+     * 清除本地状态并通知后端（后端失败不影响本地清除）
      */
     const logout = async () => {
+        clearAuth();
+
+        // 通知后端（尽力而为，失败不影响本地状态）
         try {
-            isLoading.value = true;
-            // 调用后端登出接口
             await usersApi.logout();
-        } catch (error) {
-            console.error('Logout error:', error);
-        } finally {
-            // 无论后端是否成功，都清除前端状态
-            user.value = null;
-            accessToken.value = null;
-            clearStorage();
-            // 清除全局配置中的 token
-            clearAccessToken();
-            clearRefreshToken();
-            isLoading.value = false;
+        } catch {
+            // 忽略后端错误
         }
     };
-
-    /**
-     * 刷新访问令牌
-     * 使用存储的 refreshToken 向后端申请新的 accessToken
-     * 失败时自动登出
-     */
-    const refresh = async () => {
-        const keys = getTokenKeys();
-        const storedRefreshToken = localStorage.getItem(keys.refreshTokenKey);
-
-        if (!storedRefreshToken) {
-            await logout();
-            throw new Error('无可用的刷新令牌，请重新登录');
-        }
-
-        try {
-            isLoading.value = true;
-            const response = await usersApi.refreshToken({ refreshToken: storedRefreshToken });
-
-            if (response.success && response.data) {
-                accessToken.value = response.data.accessToken;
-                saveToStorage(response.data.refreshToken);
-                setAccessToken(response.data.accessToken);
-                setRefreshToken(response.data.refreshToken);
-                return response.data;
-            }
-            throw new Error(response.error || '刷新令牌失败');
-        } catch (error) {
-            console.error('Token refresh failed:', error);
-            // 刷新失败，清除登录状态
-            await logout();
-            throw new Error('登录已过期，请重新登录');
-        } finally {
-            isLoading.value = false;
-        }
-    };
-
-    /**
-     * 获取当前用户信息
-     */
-    const fetchCurrentUser = async () => {
-        try {
-            isLoading.value = true;
-            const response = await usersApi.getCurrentUser();
-
-            if (response.success && response.data) {
-                user.value = response.data;
-                saveToStorage();
-                return response.data;
-            }
-            throw new Error(response.error || 'Failed to fetch user info');
-        } finally {
-            isLoading.value = false;
-        }
-    };
-
-    // 初始化时从本地存储恢复状态
-    initFromStorage();
 
     return {
         // 状态
         user,
-        accessToken,
+        token,
         isLoading,
         // 计算属性
         isLoggedIn,
         isAdmin,
         isTenant,
         // 方法
-        register,
+        init,
         login,
         tenantLogin,
         logout,
-        refresh,
-        fetchCurrentUser,
-        initFromStorage
+        setOnTokenExpiredCallback,
+        /** 内部方法：触发 token 异常（供 chatStore 调用） */
+        triggerTokenExpired,
     };
 });

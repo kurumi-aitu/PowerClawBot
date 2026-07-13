@@ -20,6 +20,8 @@ type User struct {
 	LastLoginAt *int64 `json:"lastLoginAt,omitempty"`
 	// 绑定的入口Agent名称（可选）
 	Agent string `json:"agent,omitempty"`
+	// 绑定类型：agent（智能体）或 group（智能体组），默认为 agent
+	AgentType string `json:"agentType,omitempty"`
 	// 租户ID（可选，仅当角色为 tenant 时使用）
 	TenantId string `json:"tenantId,omitempty"`
 }

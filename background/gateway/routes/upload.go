@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"power-claw-bot/common/interfaces"
+	"power-claw-bot/gateway/middleware"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -16,7 +17,7 @@ func RegisterUploadRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 	uploadRouter := router.Group("/upload")
 	{
 		// 上传文件
-		uploadRouter.POST("/", func(c *gin.Context) {
+		uploadRouter.POST("/", middleware.AuthenticateToken(), func(c *gin.Context) {
 			file, err := c.FormFile("file")
 			if err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -72,7 +73,7 @@ func RegisterUploadRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 多文件上传
-		uploadRouter.POST("/multiple", func(c *gin.Context) {
+		uploadRouter.POST("/multiple", middleware.AuthenticateToken(), func(c *gin.Context) {
 			// 获取多个文件
 			form, err := c.MultipartForm()
 			if err != nil {

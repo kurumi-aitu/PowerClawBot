@@ -1,5 +1,13 @@
 import { createRouter, createWebHistory } from 'vue-router';
-import { getTokenStorageConfig } from '@xyxandwxx/agent-chat';
+import { useUserStore } from '@xyxandwxx/agent-chat';
+
+/** 标识初始化是否完成（由 App.vue 设置） */
+let isAppInitialized = false;
+
+/** 设置初始化状态（供 App.vue 调用） */
+export const setAppInitialized = (value: boolean) => {
+  isAppInitialized = value;
+};
 
 const router = createRouter({
   history: createWebHistory(),
@@ -20,12 +28,17 @@ const router = createRouter({
 
 // 路由守卫：未登录跳转到登录页
 router.beforeEach((to) => {
-  const { accessTokenKey } = getTokenStorageConfig();
-  const token = localStorage.getItem(accessTokenKey);
-  if (to.meta.requiresAuth && !token) {
+  // 初始化完成前，允许所有路由通过
+  if (!isAppInitialized) {
+    return;
+  }
+
+  const userStore = useUserStore();
+
+  if (to.meta.requiresAuth && !userStore.isLoggedIn) {
     return { name: 'Login' };
   }
-  if (to.name === 'Login' && token) {
+  if (to.name === 'Login' && userStore.isLoggedIn) {
     return { name: 'Chat' };
   }
 });

@@ -1,20 +1,25 @@
-go 1.25.0
+go 1.25.7
 
 use (
+	./agents
 	./ai
 	./common
 	./embed
 	./env
 	./execute
 	./gateway
+	./hookers
 	./impls
 	./jsonrpc_transport
 	./logger
 	./mcps
 	./memory
 	./node-manager
+	./postgresql
 	./prompt
 	./python-manager
 	./rag
+	./repositories
+	./sqlite
 	./tasks
 )

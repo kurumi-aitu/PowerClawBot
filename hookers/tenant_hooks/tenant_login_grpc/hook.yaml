@@ -1,0 +1,21 @@
+# 租户登录验证 gRPC 钩子配置
+# 用于验证租户平台的 token 并返回用户信息
+id: tenant_login
+name: tenant_login_grpc
+describe: 租户登录验证钩子（gRPC 版本）
+hookCategory: tenant
+hookType: grpc
+hookPoints:
+  - authenticate
+enable: true
+# 启动客户端程序的命令
+command: ./tenant_login_grpc
+# 子模块 gRPC 服务器监听端口
+listenPort: 50053
+extra:
+  # 租户平台租户认证 API 地址（需要 Tenant-Id）
+  tenant_auth_url: http://112.15.190.110:8088/user/info
+  # 租户平台管理员认证 API 地址（通过 Platform-Id）
+  admin_auth_url: http://112.15.190.110:8085/brain/auth/info
+  # 平台ID（管理员认证时使用）
+  platform_id: "2064599548051947520"

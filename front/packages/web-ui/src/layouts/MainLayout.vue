@@ -96,6 +96,10 @@
                       </el-tag>
                     </div>
                   </el-dropdown-item>
+                  <el-dropdown-item command="changePassword">
+                    <el-icon><Lock /></el-icon>
+                    修改密码
+                  </el-dropdown-item>
                   <el-dropdown-item divided command="logout">
                     <el-icon><SwitchButton /></el-icon>
                     {{ t('user.logout') }}
@@ -121,18 +125,64 @@
       </el-main>
     </el-container>
   </el-container>
+
+  <!-- 修改密码对话框 -->
+  <el-dialog
+    v-model="changePasswordVisible"
+    title="修改密码"
+    width="420px"
+    :close-on-click-modal="false"
+  >
+    <el-form
+      ref="passwordFormRef"
+      :model="passwordForm"
+      :rules="passwordRules"
+      label-width="100px"
+    >
+      <el-form-item label="当前密码" prop="oldPassword">
+        <el-input
+          v-model="passwordForm.oldPassword"
+          type="password"
+          placeholder="请输入当前密码"
+          show-password
+        />
+      </el-form-item>
+      <el-form-item label="新密码" prop="newPassword">
+        <el-input
+          v-model="passwordForm.newPassword"
+          type="password"
+          placeholder="请输入新密码"
+          show-password
+        />
+      </el-form-item>
+      <el-form-item label="确认密码" prop="confirmPassword">
+        <el-input
+          v-model="passwordForm.confirmPassword"
+          type="password"
+          placeholder="请确认新密码"
+          show-password
+        />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="changePasswordVisible = false">取消</el-button>
+      <el-button type="primary" :loading="changePasswordLoading" @click="submitChangePassword">
+        确认修改
+      </el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, onUnmounted } from 'vue';
+import { computed, ref, reactive, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
 import { useThemeStore } from '../stores/theme.js';
 import { useChatStore } from '../stores/index.js';
 import { useUserStore } from '../stores/index.js';
-import { Expand, Fold, SwitchButton } from '@element-plus/icons-vue';
-import { configApi } from '../api/index.js';
+import { Expand, Fold, SwitchButton, Lock } from '@element-plus/icons-vue';
+import { configApi, usersApi } from '../api/index.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -214,7 +264,7 @@ const currentTitle = computed(() => {
 
 // 打开 Vibe Coding 页面，携带当前用户 token
 const openVibeCoding = () => {
-  const token = userStore.accessToken;
+  const token = userStore.token;
   if (!token) return;
 
   const isDev = import.meta.env.DEV;
@@ -251,6 +301,78 @@ const handleUserCommand = async (command: string) => {
         console.error('Logout error:', error);
       }
     }
+  } else if (command === 'changePassword') {
+    changePasswordVisible.value = true;
+    passwordForm.oldPassword = '';
+    passwordForm.newPassword = '';
+    passwordForm.confirmPassword = '';
+  }
+};
+
+// 修改密码相关
+const changePasswordVisible = ref(false);
+const changePasswordLoading = ref(false);
+const passwordFormRef = ref<FormInstance>();
+
+const passwordForm = reactive({
+  oldPassword: '',
+  newPassword: '',
+  confirmPassword: ''
+});
+
+const validateConfirmPassword = (rule: any, value: any, callback: any) => {
+  if (value === '') {
+    callback(new Error('请再次输入新密码'));
+  } else if (value !== passwordForm.newPassword) {
+    callback(new Error('两次输入的密码不一致'));
+  } else {
+    callback();
+  }
+};
+
+const passwordRules: FormRules = {
+  oldPassword: [
+    { required: true, message: '请输入当前密码', trigger: 'blur' },
+    { min: 6, message: '密码至少需要6个字符', trigger: 'blur' }
+  ],
+  newPassword: [
+    { required: true, message: '请输入新密码', trigger: 'blur' },
+    { min: 6, message: '密码至少需要6个字符', trigger: 'blur' }
+  ],
+  confirmPassword: [
+    { required: true, message: '请确认新密码', trigger: 'blur' },
+    { validator: validateConfirmPassword, trigger: 'blur' }
+  ]
+};
+
+const submitChangePassword = async () => {
+  if (!passwordFormRef.value) return;
+
+  try {
+    const valid = await passwordFormRef.value.validate();
+    if (!valid) return;
+
+    changePasswordLoading.value = true;
+    const response = await usersApi.changePassword({
+      oldPassword: passwordForm.oldPassword,
+      newPassword: passwordForm.newPassword
+    });
+
+    if (!response.success) {
+      throw new Error(response.error || '修改密码失败');
+    }
+
+    ElMessage.success('密码修改成功，请重新登录');
+    changePasswordVisible.value = false;
+
+    // 强制登出并跳转到登录页
+    await userStore.logout();
+    router.push('/login');
+  } catch (error: any) {
+    console.error('Change password error:', error);
+    ElMessage.error(error.message || '修改密码失败，请稍后重试');
+  } finally {
+    changePasswordLoading.value = false;
   }
 };
 </script>

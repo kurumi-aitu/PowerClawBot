@@ -12,6 +12,7 @@ import (
 	serverids "power-claw-bot/common/serverIds"
 	"strconv"
 	"sync"
+
 )
 
 const maxMemoryItems = 200
@@ -36,11 +37,13 @@ type AgentBuildMessageContext struct {
 	SkillUsage           messages.CallUsage
 	MessageVersion       int32 // 消息版本
 
-	logger       interfaces.ILogger
-	toolsManager interfaces.IToolsManager
-	config       interfaces.IPowerClawConfig
-	agentManager interfaces.IAgentManager
-	messageMutex sync.Mutex
+	logger                  interfaces.ILogger
+	toolsManager            interfaces.IToolsManager
+	userToolsLibraryManager interfaces.IUserToolsLibraryManager
+	config                  interfaces.IPowerClawConfig
+	agentManager            interfaces.IAgentManager
+	hookManager             interfaces.IMessageHookManager
+	messageMutex            sync.Mutex
 }
 
 // NewAgentBuildMessageContext 创建智能体构建消息上下文
@@ -53,14 +56,16 @@ func NewAgentBuildMessageContext() *AgentBuildMessageContext {
 	skillUsage := messages.NewCallUsage()
 
 	return &AgentBuildMessageContext{
-		Messages:       make([]messages.BaseMessage, 0),
-		ToolUsage:      toolUsage,
-		SkillUsage:     skillUsage,
-		logger:         logger,
-		toolsManager:   toolsManager,
-		config:         config,
-		agentManager:   agentManager,
-		MessageVersion: CurrentMessageVersion,
+		Messages:                make([]messages.BaseMessage, 0),
+		ToolUsage:               toolUsage,
+		SkillUsage:              skillUsage,
+		logger:                  logger,
+		toolsManager:            toolsManager,
+		config:                  config,
+		agentManager:            agentManager,
+		MessageVersion:          CurrentMessageVersion,
+		hookManager:             serverids.GetMessageHookManager(),
+		userToolsLibraryManager: serverids.GetUserToolsLibraryManager(),
 	}
 }
 
@@ -219,7 +224,7 @@ func (c *AgentBuildMessageContext) AppendToolResultMessage(content string, succe
 			// 查找匹配的工具调用
 			for _, toolCallItem := range currentMessage.ToolCalls {
 				if toolCallItem.Id == toolCallId {
-					currentMessage.ToolResults = append(currentMessage.ToolResults, messages.ToolResultMessage{
+					c.appendToolCallResult(currentMessage, messages.ToolResultMessage{
 						Content: content,
 						Success: success,
 						CallId:  toolCallId,
@@ -229,6 +234,21 @@ func (c *AgentBuildMessageContext) AppendToolResultMessage(content string, succe
 			}
 		}
 	}
+}
+
+// 实现追加工具调用结果消息，需要判断如果已经存在 相同 `callId` 则进行替换，否则进行追加
+func (c *AgentBuildMessageContext) appendToolCallResult(message *messages.BaseMessage, toolResultMessage messages.ToolResultMessage) string {
+	// 遍历已有的工具调用结果，查找是否存在相同 callId 的记录
+	for i, result := range message.ToolResults {
+		if result.CallId == toolResultMessage.CallId {
+			// 存在相同 callId，替换该条记录
+			message.ToolResults[i] = toolResultMessage
+			return toolResultMessage.CallId
+		}
+	}
+	// 不存在相同 callId，追加到列表末尾
+	message.ToolResults = append(message.ToolResults, toolResultMessage)
+	return toolResultMessage.CallId
 }
 
 // AppendTokensUsage 追加令牌使用情况
@@ -280,23 +300,11 @@ func (c *AgentBuildMessageContext) CallTool(stacks *[]messages.IWorkflowStack, t
 		return "", fmt.Errorf("工具管理器未初始化")
 	}
 
+	user := c.UserSessionContext.GetUser()
 	// 获取工具列表
-	tools := c.toolsManager.GetTools()
-	if len(tools) == 0 {
-		return "", fmt.Errorf("未找到工具: %s", toolName)
-	}
-
-	// 查找工具
-	var foundTool *interfaces.ITools
-	for i, tool := range tools {
-		if tool.Name == toolName {
-			foundTool = &tools[i]
-			break
-		}
-	}
-
-	if foundTool == nil {
-		return "", fmt.Errorf("工具 %s 不存在", toolName)
+	foundTool, err := c.userToolsLibraryManager.GetToolForUserByToolName(user.Id, toolName)
+	if err != nil {
+		return "", fmt.Errorf("未找到工具: %s, 错误: %w", toolName, err)
 	}
 
 	// 构建调用上下文
@@ -307,11 +315,13 @@ func (c *AgentBuildMessageContext) CallTool(stacks *[]messages.IWorkflowStack, t
 		Stacks:     stacks,
 	}
 
-	// 通过工具库调用工具
-	result, err := foundTool.ToolLibrary.Call(&callCtx, args)
-	if err != nil {
+	// 执行 before_tool 钩子
+	if err := c.hookManager.BeforeTool(&c.UserSessionContext, &callCtx, &args); err != nil {
 		return "", err
 	}
+
+	// 通过工具库调用工具
+	result, err := foundTool.ToolLibrary.Call(&callCtx, args)
 
 	// 将结果转换为字符串
 	var resultText string
@@ -322,6 +332,13 @@ func (c *AgentBuildMessageContext) CallTool(stacks *[]messages.IWorkflowStack, t
 	} else {
 		data, _ := json.Marshal(result)
 		resultText = string(data)
+	}
+
+	// 执行 after_tool 钩子
+	c.hookManager.AfterTool(&c.UserSessionContext, &callCtx, resultText)
+
+	if err != nil {
+		return "", err
 	}
 
 	// 工具结果持久化判断

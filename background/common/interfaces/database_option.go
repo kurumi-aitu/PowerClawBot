@@ -1,13 +1,9 @@
 package interfaces
 
-// IDatabase 数据库接口
-type IDatabaseContext interface {
-	// Query 执行查询语句，返回结果
-	Query(query string) ([]interface{}, error)
+import "power-claw-bot/common/database"
 
-	// QueryOne 执行查询语句，返回单条结果
-	QueryOne(query string) (interface{}, error)
+// IDialect 数据库方言接口
+type IDialect = database.IDialect
 
-	// Execute 执行非查询语句，如插入、更新、删除等
-	Execute(query string) (int64, error)
-}
+// IRepository 基础 Repository 接口
+type IRepository = database.IRepository

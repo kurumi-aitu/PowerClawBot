@@ -8,6 +8,7 @@ import { useChatStore } from '../stores/chat.js';
 import { MessageRole } from '@xyxandwxx/api-gateway/enums';
 import type { HistoryMessage } from '@xyxandwxx/api-gateway';
 import type { AgentGroup } from '@xyxandwxx/api-gateway';
+import { formatTime, formatTimeShort } from '../utils/index.js';
 
 // ==================== 类型定义 ====================
 
@@ -23,7 +24,7 @@ export interface ToolCall {
 
 /** 内部步骤 */
 export interface InternalStep {
-  type: 'ask' | 'reason' | 'tool' | 'step' | 'content';
+  type: 'ask' | 'askUser' | 'reason' | 'tool' | 'step' | 'content';
   msg: HistoryMessage;
   tool?: ToolCall;
 }
@@ -72,23 +73,7 @@ export function useMessageList(options: UseMessageListOptions) {
 
   /** 是否为用户消息（标记新 Turn 开始） */
   const isUserLike = (msg: HistoryMessage): boolean => {
-    return msg.role === MessageRole.User || msg.role === MessageRole.AskUser;
-  };
-
-  /** 格式化时间（完整格式） */
-  const formatTime = (timestamp: number | string): string => {
-    if (!timestamp) return '';
-    const d = new Date(timestamp);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-  };
-
-  /** 短时间格式（仅时:分:秒） */
-  const formatTimeShort = (timestamp: number): string => {
-    if (!timestamp) return '';
-    const d = new Date(timestamp);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    return msg.role === MessageRole.User || msg.role === MessageRole.UserAnswer;
   };
 
   /** 获取文档名称 */
@@ -185,7 +170,9 @@ export function useMessageList(options: UseMessageListOptions) {
       } else {
         if (!current) current = { userMsg: null, steps: [] };
 
-        if (msg.role === MessageRole.AskAgent) {
+        if (msg.role === MessageRole.AskUser) {
+          current.steps.push({ type: 'askUser', msg });
+        } else if (msg.role === MessageRole.AskAgent) {
           current.steps.push({ type: 'ask', msg });
         } else if (msg.role === MessageRole.Assistant) {
           if (msg.reasonContent) {

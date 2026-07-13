@@ -1,236 +1,163 @@
 package managers
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
-	"os"
-	"path/filepath"
-	"power-claw-bot/common/interfaces"
-	"power-claw-bot/gateway/utils"
-	"sync"
 	"time"
 
-	serverids "power-claw-bot/common/serverIds"
-
 	"github.com/google/uuid"
+
+	"power-claw-bot/common/interfaces"
+	"power-claw-bot/common/messages"
+	serverids "power-claw-bot/common/serverIds"
+	"power-claw-bot/gateway/utils"
+	"power-claw-bot/repositories"
 )
 
-// UsersData 用户数据存储文件结构
-type UsersData struct {
-	Users []interfaces.IUser `json:"users"`
-}
-
-// UserManager 用户管理器实现
+// UserManager 用户管理器实现（数据库版本）
 type UserManager struct {
-	// 用户列表（内存缓存）
-	users []interfaces.IUser
-	// 配置
-	config interfaces.IPowerClawConfig
-	// 日志记录器
-	logger interfaces.ILogger
-	// 互斥锁
-	mu sync.RWMutex
+	userRepo repositories.IUserRepository
+	config   interfaces.IPowerClawConfig
+	logger   interfaces.ILogger
 }
 
 // NewUserManager 创建用户管理器实例
 func NewUserManager() *UserManager {
+	db := serverids.GetDataBase()
 	config := serverids.GetPowerClawConfig()
 	logger := serverids.GetLogger()
 
 	return &UserManager{
-		users:  make([]interfaces.IUser, 0),
-		config: config,
-		logger: logger,
+		userRepo: repositories.NewUserRepository(db.GetDB(), db.GetDialect()),
+		config:   config,
+		logger:   logger,
 	}
 }
 
-// LoadUsersToMemory 从磁盘加载用户到内存
+// LoadUsersToMemory 数据库版无需从磁盘加载，创建默认管理员账号（如不存在）
 func (m *UserManager) LoadUsersToMemory() error {
-	usersDir := filepath.Join(m.config.GetRootDir(), "users")
-	usersFilePath := filepath.Join(usersDir, "users.json")
+	ctx := context.Background()
 
-	// 检查用户目录是否存在
-	if _, err := os.Stat(usersDir); os.IsNotExist(err) {
-		if err := os.MkdirAll(usersDir, 0755); err != nil {
-			return fmt.Errorf("创建用户目录失败: %w", err)
-		}
-		if m.logger != nil {
-			m.logger.Info(fmt.Sprintf("[UserManager] 创建用户目录: %s", usersDir))
-		}
+	exists, err := m.userRepo.ExistsByUsername(ctx, "admin")
+	if err != nil {
+		return fmt.Errorf("检查默认用户失败: %w", err)
 	}
 
-	// 检查 users.json 是否存在
-	if _, err := os.Stat(usersFilePath); os.IsNotExist(err) {
-		// 创建默认 admin 用户
+	if !exists {
 		now := time.Now().UnixMilli()
-		passwordHash, _ := utils.HashPassword("123456")
-		adminUser := interfaces.IUser{
-			Id:           uuid.New().String(),
+		// 从配置获取默认管理员密码
+		defaultPassword := m.config.GetDefaultAdminPassword()
+		passwordHash, err := utils.HashPassword(defaultPassword)
+		if err != nil {
+			return fmt.Errorf("哈希默认密码失败: %w", err)
+		}
+		adminUser := &repositories.UserRow{
+			ID:           uuid.New().String(),
 			Username:     "admin",
 			PasswordHash: passwordHash,
-			IsEnabled:    true,
 			Role:         "admin",
+			IsEnabled:    true,
 			CreatedAt:    now,
 			UpdatedAt:    now,
 		}
-		data := UsersData{Users: []interfaces.IUser{adminUser}}
-		jsonData, _ := json.MarshalIndent(data, "", "  ")
-		if err := os.WriteFile(usersFilePath, jsonData, 0644); err != nil {
-			return fmt.Errorf("创建默认用户文件失败: %w", err)
+		if err := m.userRepo.Create(ctx, adminUser); err != nil {
+			return fmt.Errorf("创建默认 admin 用户失败: %w", err)
 		}
 		if m.logger != nil {
-			m.logger.Info(fmt.Sprintf("[UserManager] 创建默认用户文件，已添加 admin 用户: %s", usersFilePath))
+			m.logger.Info("[UserManager] 创建默认 admin 用户")
 		}
-		m.users = []interfaces.IUser{adminUser}
+	}
+
+	return nil
+}
+
+// GetUsers 获取所有用户列表
+func (m *UserManager) GetUsers() []interfaces.IUser {
+	ctx := context.Background()
+	rows, _, err := m.userRepo.List(ctx, repositories.UserFilter{})
+	if err != nil {
+		if m.logger != nil {
+			m.logger.Error("[UserManager] 获取用户列表失败", err)
+		}
 		return nil
 	}
-
-	// 读取并解析 users.json
-	data, err := os.ReadFile(usersFilePath)
-	if err != nil {
-		return fmt.Errorf("读取用户文件失败: %w", err)
+	users := make([]interfaces.IUser, 0, len(rows))
+	for _, row := range rows {
+		users = append(users, rowToUser(row))
 	}
-
-	var usersData UsersData
-	if err := json.Unmarshal(data, &usersData); err != nil {
-		return fmt.Errorf("解析用户文件失败: %w", err)
-	}
-
-	m.mu.Lock()
-	m.users = usersData.Users
-	m.mu.Unlock()
-
-	if m.logger != nil {
-		m.logger.Info(fmt.Sprintf("[UserManager] 加载 %d 个用户", len(m.users)))
-	}
-	return nil
+	return users
 }
 
 // GetUser 根据用户名获取用户
 func (m *UserManager) GetUser(username string) (*interfaces.IUser, error) {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-
-	for _, u := range m.users {
-		if u.Username == username {
-			user := u
-			return &user, nil
-		}
+	ctx := context.Background()
+	row, err := m.userRepo.GetByUsername(ctx, username)
+	if err != nil {
+		return nil, nil
 	}
-	return nil, nil
+	user := rowToUser(row)
+	return &user, nil
 }
 
 // GetUserById 根据 ID 获取用户
 func (m *UserManager) GetUserById(id string) (*interfaces.IUser, error) {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-
-	for _, u := range m.users {
-		if u.Id == id {
-			user := u
-			return &user, nil
-		}
+	ctx := context.Background()
+	row, err := m.userRepo.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("用户不存在: %s", id)
 	}
-	return nil, fmt.Errorf("用户不存在: %s", id)
+	user := rowToUser(row)
+	return &user, nil
 }
 
 // CreateUser 创建新用户
 func (m *UserManager) CreateUser(user interfaces.IUser) (*interfaces.IUser, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	ctx := context.Background()
 
-	// 检查用户名是否已存在
-	for _, u := range m.users {
-		if u.Username == user.Username {
-			return nil, fmt.Errorf("用户名已存在: %s", user.Username)
-		}
+	exists, err := m.userRepo.ExistsByUsername(ctx, user.Username)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return nil, fmt.Errorf("用户名已存在: %s", user.Username)
 	}
 
-	// 创建新用户对象
-	now := time.Now().UnixMilli()
-	newUser := interfaces.IUser{
-		Id:           uuid.New().String(),
-		Username:     user.Username,
-		PasswordHash: user.PasswordHash,
-		IsEnabled:    user.IsEnabled,
-		Role:         user.Role,
-		Agent:        user.Agent,
-		TenantId:     user.TenantId,
-		CreatedAt:    now,
-		UpdatedAt:    now,
-	}
-
-	// 添加到内存
-	m.users = append(m.users, newUser)
-
-	// 保存到磁盘
-	if err := m.saveUsers(); err != nil {
+	row := userToRow(user)
+	if err := m.userRepo.Create(ctx, row); err != nil {
 		return nil, err
 	}
 
 	if m.logger != nil {
-		m.logger.Info(fmt.Sprintf("[UserManager] 用户已创建: %s (role: %s)", newUser.Username, newUser.Role))
+		m.logger.Info(fmt.Sprintf("[UserManager] 用户已创建: %s (role: %s)", row.Username, row.Role))
 	}
-	return &newUser, nil
+	created := rowToUser(row)
+	return &created, nil
 }
 
 // UpdateUser 更新用户信息
 func (m *UserManager) UpdateUser(user interfaces.IUser) (*interfaces.IUser, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	index := -1
-	for i, u := range m.users {
-		if u.Id == user.Id {
-			index = i
-			break
-		}
-	}
-	if index == -1 {
-		return nil, fmt.Errorf("用户不存在: %s", user.Id)
-	}
-
-	// 更新时间戳
-	user.UpdatedAt = time.Now().UnixMilli()
-
-	// 更新内存中的用户
-	m.users[index] = user
-
-	// 保存到磁盘
-	if err := m.saveUsers(); err != nil {
+	ctx := context.Background()
+	row := userToRow(user)
+	if err := m.userRepo.Update(ctx, row); err != nil {
 		return nil, err
 	}
-
 	if m.logger != nil {
 		m.logger.Info(fmt.Sprintf("[UserManager] 用户已更新: %s", user.Username))
 	}
-	return &user, nil
+	updated := rowToUser(row)
+	return &updated, nil
 }
 
-// DeleteUser 删除用户
+// DeleteUser 删除用户（按用户名）
 func (m *UserManager) DeleteUser(username string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	index := -1
-	for i, u := range m.users {
-		if u.Username == username {
-			index = i
-			break
-		}
-	}
-	if index == -1 {
+	ctx := context.Background()
+	row, err := m.userRepo.GetByUsername(ctx, username)
+	if err != nil {
 		return fmt.Errorf("用户不存在: %s", username)
 	}
-
-	// 从内存中删除
-	m.users = append(m.users[:index], m.users[index+1:]...)
-
-	// 保存到磁盘
-	if err := m.saveUsers(); err != nil {
+	if err := m.userRepo.Delete(ctx, row.ID); err != nil {
 		return err
 	}
-
 	if m.logger != nil {
 		m.logger.Info(fmt.Sprintf("[UserManager] 用户已删除: %s", username))
 	}
@@ -251,57 +178,72 @@ func (m *UserManager) VerifyPassword(username, password string) (bool, error) {
 
 // UpdatePassword 更新密码
 func (m *UserManager) UpdatePassword(username, newPassword string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	index := -1
-	for i, u := range m.users {
-		if u.Username == username {
-			index = i
-			break
-		}
-	}
-	if index == -1 {
+	ctx := context.Background()
+	row, err := m.userRepo.GetByUsername(ctx, username)
+	if err != nil {
 		return fmt.Errorf("用户不存在: %s", username)
 	}
 
-	// 哈希新密码
 	passwordHash, err := utils.HashPassword(newPassword)
 	if err != nil {
 		return fmt.Errorf("哈希密码失败: %w", err)
 	}
 
-	m.users[index].PasswordHash = passwordHash
-	m.users[index].UpdatedAt = time.Now().UnixMilli()
-
-	// 保存到磁盘
-	if err := m.saveUsers(); err != nil {
+	if err := m.userRepo.UpdatePassword(ctx, row.ID, passwordHash); err != nil {
 		return err
 	}
-
 	if m.logger != nil {
 		m.logger.Info(fmt.Sprintf("[UserManager] 密码已更新: %s", username))
 	}
 	return nil
 }
 
-// GetUsers 获取所有用户列表
-func (m *UserManager) GetUsers() []interfaces.IUser {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	return m.users
+// ---------------------------------------------------------------------------
+// 内部转换辅助函数
+// ---------------------------------------------------------------------------
+
+func rowToUser(row *repositories.UserRow) messages.User {
+	user := messages.User{
+		Id:           row.ID,
+		Username:     row.Username,
+		PasswordHash: row.PasswordHash,
+		Role:         row.Role,
+		IsEnabled:    row.IsEnabled,
+		LastLoginAt:  row.LastLoginAt,
+		CreatedAt:    row.CreatedAt,
+		UpdatedAt:    row.UpdatedAt,
+	}
+	if row.Agent != nil {
+		user.Agent = *row.Agent
+	}
+	if row.AgentType != nil {
+		user.AgentType = *row.AgentType
+	}
+	if row.TenantID != nil {
+		user.TenantId = *row.TenantID
+	}
+	return user
 }
 
-// saveUsers 保存用户列表到磁盘
-func (m *UserManager) saveUsers() error {
-	usersDir := filepath.Join(m.config.GetRootDir(), "users")
-	usersFilePath := filepath.Join(usersDir, "users.json")
-
-	data := UsersData{Users: m.users}
-	jsonData, err := json.MarshalIndent(data, "", "  ")
-	if err != nil {
-		return fmt.Errorf("序列化用户数据失败: %w", err)
+func userToRow(user interfaces.IUser) *repositories.UserRow {
+	row := &repositories.UserRow{
+		ID:           user.Id,
+		Username:     user.Username,
+		PasswordHash: user.PasswordHash,
+		Role:         user.Role,
+		IsEnabled:    user.IsEnabled,
+		LastLoginAt:  user.LastLoginAt,
+		CreatedAt:    user.CreatedAt,
+		UpdatedAt:    user.UpdatedAt,
 	}
-
-	return os.WriteFile(usersFilePath, jsonData, 0644)
+	if user.Agent != "" {
+		row.Agent = &user.Agent
+	}
+	if user.AgentType != "" {
+		row.AgentType = &user.AgentType
+	}
+	if user.TenantId != "" {
+		row.TenantID = &user.TenantId
+	}
+	return row
 }

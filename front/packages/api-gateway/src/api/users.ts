@@ -10,7 +10,8 @@ import type {
     TenantLoginRequest,
     UpdateUserAgentRequest,
     User,
-    UserListItem
+    UserListItem,
+    ChangePasswordRequest
 } from '../types/users.js';
 
 export const usersApi = {
@@ -52,11 +53,12 @@ export const usersApi = {
 
     /**
      * 租户登录
-     * @param data 租户登录信息
-     * @returns 租户信息和token
+     * token 通过请求头 Authorization 传递，请求体只需 tenantId
+     * @param data 租户登录信息 { tenantId }
+     * @returns 登录结果消息
      */
     tenantLogin: (data: TenantLoginRequest) =>
-        getApiInstance().post<any, ApiResponse<LoginResponse>>('/users/tenant-login', data),
+        getApiInstance().post<any, ApiResponse<User>>('/users/tenant-login', data),
 
     /**
      * 获取所有用户（管理员权限）
@@ -80,5 +82,13 @@ export const usersApi = {
      * @returns 更新后的用户信息
      */
     updateMyAgent: (data: UpdateUserAgentRequest) =>
-        getApiInstance().put<any, ApiResponse<User>>(`/users/me/agent`, data)
+        getApiInstance().put<any, ApiResponse<User>>(`/users/me/agent`, data),
+
+    /**
+     * 修改当前用户密码
+     * @param data 密码信息
+     * @returns 成功消息
+     */
+    changePassword: (data: ChangePasswordRequest) =>
+        getApiInstance().post<any, ApiResponse<{ message: string }>>('/users/change-password', data)
 };

@@ -1,6 +1,5 @@
 .claude/
 .ssh_env/
-.vscode/
 publish/
 tmp/
 logs/

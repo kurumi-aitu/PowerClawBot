@@ -28,6 +28,7 @@ func RegisterRoutes(router *gin.RouterGroup) {
 	RegisterMcpRoutes(router, logger)
 	RegisterIssueRoutes(router, logger)
 	RegisterTaskRoutes(router, logger)
+	RegisterUserEnvsRoutes(router, logger)
 
 	// 健康检查端点
 	router.GET("/health", func(c *gin.Context) {

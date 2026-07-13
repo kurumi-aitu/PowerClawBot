@@ -20,7 +20,7 @@ func NewHTTPMCPClient(config interfaces.MCPClientConfig) (*HTTPMCPClient, error)
 		return nil, fmt.Errorf("URL is required for HTTP transport")
 	}
 
-	httpClient := buildHTTPClient(config.Headers)
+	httpClient := buildHTTPClient(config.Env, config.Timeout)
 	transport := &mcp.StreamableClientTransport{
 		Endpoint:   config.Url,
 		HTTPClient: httpClient,
@@ -29,6 +29,18 @@ func NewHTTPMCPClient(config interfaces.MCPClientConfig) (*HTTPMCPClient, error)
 	return &HTTPMCPClient{
 		sdkMCPClient: newSDKMCPClient(config, transport),
 	}, nil
+}
+
+// Fork 用叠加后的环境变量创建新的 HTTP 客户端实例并连接
+func (c *HTTPMCPClient) Fork(envs map[string]string) (interfaces.IToolsLibrary, error) {
+	newClient, err := NewHTTPMCPClient(mergeEnvs(c.config, envs))
+	if err != nil {
+		return nil, err
+	}
+	if err := newClient.Connect(); err != nil {
+		return nil, err
+	}
+	return newClient, nil
 }
 
 // Connect 连接

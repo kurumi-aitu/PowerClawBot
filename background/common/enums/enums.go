@@ -78,6 +78,12 @@ const (
 	ChannelMessageTypeIssueBoardReplyMessage ChannelMessageType = "issue_board_reply_message"
 	// ChannelMessageTypeUpdateAgentTokens 更新智能体令牌数
 	ChannelMessageTypeUpdateAgentTokens ChannelMessageType = "update_agent_tokens"
+	// ChannelMessageTypeThinkingType 智能体思考消息
+	ChannelMessageTypeThinkingType ChannelMessageType = "thinking_message"
+	// ChannelMessageTypeThinkingDone 智能体思考结束
+	ChannelMessageTypeThinkingDone ChannelMessageType = "thinking_done"
+	// ChannelSpecialEvent 特殊事件 (特殊事件，需要无损的传递到前端，包含 事件名称 / 事件数据)
+	ChannelSpecialEvent ChannelMessageType = "channel_special_event"
 )
 
 // WorkflowAction 工作流堆栈动作类型

@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"power-claw-bot/common/config"
 	"power-claw-bot/common/interfaces"
+	"power-claw-bot/gateway/middleware"
 	"strings"
 
 	"github.com/gin-gonic/gin"
-
 )
 
 // RegisterModelRoutes 注册模型相关路由
@@ -16,7 +16,7 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 	modelRouter := router.Group("/models")
 	{
 		// 获取所有支持的模型列表
-		modelRouter.GET("", func(c *gin.Context) {
+		modelRouter.GET("", middleware.AuthenticateToken(), func(c *gin.Context) {
 			models := config.GetAllStaticModelInfos()
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
@@ -25,7 +25,7 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 获取当前使用的模型配置（API Key 脱敏）
-		modelRouter.GET("/context", func(c *gin.Context) {
+		modelRouter.GET("/context", middleware.AuthenticateToken(), func(c *gin.Context) {
 			cfg := getConfig()
 			modelContexts := cfg.GetUseModelContext()
 			maskedModels := maskModelContexts(modelContexts)
@@ -38,7 +38,7 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 		// 新增单个模型配置
 		// POST /api/models/context
-		modelRouter.POST("/context", func(c *gin.Context) {
+		modelRouter.POST("/context", middleware.AuthenticateToken(), func(c *gin.Context) {
 			var modelCtx config.UseModelContext
 			if err := c.ShouldBindJSON(&modelCtx); err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -86,7 +86,7 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 		// 更新单个模型配置（不更新 APIKeys，APIKeys 通过专用接口管理）
 		// PUT /api/models/context/:id
-		modelRouter.PUT("/context/:id", func(c *gin.Context) {
+		modelRouter.PUT("/context/:id", middleware.AuthenticateToken(), func(c *gin.Context) {
 			modelId := c.Param("id")
 
 			var modelCtx config.UseModelContext
@@ -127,7 +127,7 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 		// 删除单个模型配置
 		// DELETE /api/models/context/:id
-		modelRouter.DELETE("/context/:id", func(c *gin.Context) {
+		modelRouter.DELETE("/context/:id", middleware.AuthenticateToken(), func(c *gin.Context) {
 			modelId := c.Param("id")
 
 			cfg := getConfig()
@@ -156,7 +156,7 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 		// 为指定模型添加 API Key
 		// POST /api/models/context/:id/apikeys
-		modelRouter.POST("/context/:id/apikeys", func(c *gin.Context) {
+		modelRouter.POST("/context/:id/apikeys", middleware.AuthenticateToken(), func(c *gin.Context) {
 			modelId := c.Param("id")
 
 			var req struct {
@@ -216,7 +216,7 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 		// 删除指定模型的 API Key
 		// DELETE /api/models/context/:id/apikeys?index=0
-		modelRouter.DELETE("/context/:id/apikeys", func(c *gin.Context) {
+		modelRouter.DELETE("/context/:id/apikeys", middleware.AuthenticateToken(), func(c *gin.Context) {
 			modelId := c.Param("id")
 
 			indexStr := c.Query("index")
@@ -275,7 +275,7 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 新增自定义模型
-		modelRouter.POST("", func(c *gin.Context) {
+		modelRouter.POST("", middleware.AuthenticateToken(), func(c *gin.Context) {
 			var modelInfo config.ModelInfo
 			if err := c.ShouldBindJSON(&modelInfo); err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -313,7 +313,7 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 更新模型信息
-		modelRouter.PUT("/:id", func(c *gin.Context) {
+		modelRouter.PUT("/:id", middleware.AuthenticateToken(), func(c *gin.Context) {
 			modelId := c.Param("id")
 			var updates config.ModelInfo
 			if err := c.ShouldBindJSON(&updates); err != nil {
@@ -371,7 +371,7 @@ func RegisterModelRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 删除自定义模型（不允许删除内置模型）
-		modelRouter.DELETE("/:id", func(c *gin.Context) {
+		modelRouter.DELETE("/:id", middleware.AuthenticateToken(), func(c *gin.Context) {
 			modelId := c.Param("id")
 
 			// 检查是否为内置模型

@@ -7,6 +7,10 @@
         {{ t('agents.title') }}
       </h2>
       <div class="header-actions">
+        <el-button @click="handleImportClick">
+          <el-icon><Upload /></el-icon>
+          {{ t('common.import') }}
+        </el-button>
         <el-button type="primary" @click="createNewAgent">
           <el-icon><Plus /></el-icon>
           {{ t('agents.create') }}
@@ -76,6 +80,10 @@
                 <el-icon><Edit /></el-icon>
                 {{ t('common.edit') }}
               </el-button>
+              <el-button size="small" @click="exportAgent(agent.name)">
+                <el-icon><Download /></el-icon>
+                {{ t('common.export') }}
+              </el-button>
               <el-button size="small" type="danger" @click="deleteAgent(agent)">
                 <el-icon><Delete /></el-icon>
                 {{ t('common.delete') }}
@@ -134,10 +142,50 @@
           <!-- Tab 1: Role Configuration -->
           <el-tab-pane :label="t('agents.role_config')" name="role">
             <div class="tab-content">
-              <MarkdownEditor
-                v-model="editForm.systemPrompt"
-                :placeholder="t('agents.role_placeholder')"
-              />
+              <div class="tab-control-section">
+                <el-alert type="info" :closable="false" show-icon>
+                  <div class="control-row">
+                    <div class="control-info">
+                      <span class="control-label">{{ t('agents.isEnableLoadAgentDoc') }}</span>
+                      <span class="control-desc">{{ t('agents.isEnableLoadAgentDoc_desc') }}</span>
+                    </div>
+                    <el-switch v-model="editForm.isEnableLoadAgentDoc" />
+                  </div>
+                </el-alert>
+              </div>
+              <!-- 预览模式 -->
+              <div v-if="!isEditingRole" class="role-preview-mode">
+                <div class="role-preview-header">
+                  <h4>{{ t('agents.role_preview') }}</h4>
+                  <el-button type="primary" size="small" @click="enterRoleEditMode">
+                    <el-icon><Edit /></el-icon>
+                    {{ t('agents.edit_role') }}
+                  </el-button>
+                </div>
+                <div class="role-preview-content">
+                  <div v-if="editForm.systemPrompt" class="markdown-preview" v-html="renderedSystemPrompt"></div>
+                  <div v-else class="empty-role">{{ t('agents.no_role') }}</div>
+                </div>
+              </div>
+              <!-- 编辑模式 -->
+              <div v-else class="role-edit-mode">
+                <div class="role-edit-header">
+                  <h4>{{ t('agents.role_edit') }}</h4>
+                  <div class="role-edit-actions">
+                    <el-button size="small" @click="cancelRoleEdit">
+                      {{ t('common.cancel') }}
+                    </el-button>
+                    <el-button type="primary" size="small" @click="saveRoleEdit">
+                      <el-icon><Check /></el-icon>
+                      {{ t('common.confirm') }}
+                    </el-button>
+                  </div>
+                </div>
+                <MarkdownEditor
+                  v-model="roleEditContent"
+                  :placeholder="t('agents.role_placeholder')"
+                />
+              </div>
             </div>
           </el-tab-pane>
 
@@ -156,47 +204,77 @@
                 </el-alert>
               </div>
 
-              <!-- 技能搜索 -->
-              <el-input
-                v-model="skillsSearch"
-                :placeholder="t('common.search')"
-                clearable
-                class="tab-search"
-              >
-                <template #prefix>
-                  <el-icon><Search /></el-icon>
-                </template>
-              </el-input>
-
-              <el-skeleton :loading="loadingResources" animated :count="6">
-                <template #default>
-                  <div class="config-grid">
-                    <ConfigCard
-                      v-for="skill in paginatedSkills"
+              <!-- 技能搜索输入框（带实时检索下拉框） -->
+              <div class="skill-search-wrapper" ref="skillSearchWrapperRef">
+                <el-input
+                  v-model="skillsSearchQuery"
+                  :placeholder="t('agents.skills_search_placeholder')"
+                  clearable
+                  class="skill-search-input"
+                  @input="handleSkillsSearchInput"
+                  @focus="showSkillsDropdown = true"
+                  @blur="handleSkillsSearchBlur"
+                  @keydown="handleSkillKeydown"
+                >
+                  <template #prefix>
+                    <el-icon><Search /></el-icon>
+                  </template>
+                </el-input>
+                <!-- 检索下拉框 -->
+                <div v-show="showSkillsDropdown && filteredSkillOptions.length > 0" class="skill-dropdown">
+                  <div class="skill-dropdown__list">
+                    <div
+                      v-for="(skill, index) in filteredSkillOptions"
                       :key="skill.name"
-                      :title="skill.name"
-                      :description="skill.describe"
-                      :icon="MagicStick"
-                      v-model="skillsMap[skill.name]"
-                      :disabled="editForm.allowAllSkills"
-                      @update:model-value="toggleSkill(skill.name, $event)"
-                    />
+                      :class="['skill-dropdown__item', { 'skill-dropdown__item--active': index === skillDropdownIndex }]"
+                      @click="handleSkillOptionClick(skill)"
+                      @mouseenter="skillDropdownIndex = index"
+                    >
+                      <div class="skill-dropdown__item-info">
+                        <span class="skill-dropdown__item-name">{{ skill.name }}</span>
+                        <span class="skill-dropdown__item-desc">{{ skill.describe }}</span>
+                      </div>
+                      <el-tag
+                        :type="isSkillConfigured(skill.name) ? 'success' : 'info'"
+                        size="small"
+                      >
+                        {{ isSkillConfigured(skill.name) ? t('agents.skill_configured') : t('agents.skill_not_configured') }}
+                      </el-tag>
+                    </div>
                   </div>
-                  <div v-if="paginatedSkills.length === 0" class="empty-tab">
-                    {{ t('common.no_data') }}
-                  </div>
-                  <!-- 分页 -->
-                  <div v-if="skillsTotalPages > 1" class="tab-pagination">
-                    <el-pagination
-                      v-model:current-page="skillsPage"
-                      :page-size="editPanelPageSize"
-                      :total="filteredSkills.length"
-                      layout="prev, pager, next"
+                </div>
+              </div>
+
+              <!-- 已配置的技能列表 -->
+              <div class="configured-skills-section">
+                <h4 class="section-label">{{ t('agents.configured_skills') }} ({{ editForm.skills.length }})</h4>
+                <div v-if="editForm.skills.length > 0" class="configured-skills-list">
+                  <div
+                    v-for="skillName in editForm.skills"
+                    :key="skillName"
+                    class="configured-skill-item"
+                  >
+                    <div class="configured-skill-info">
+                      <el-icon class="configured-skill-icon"><MagicStick /></el-icon>
+                      <span class="configured-skill-name">{{ skillName }}</span>
+                      <span class="configured-skill-desc">{{ getSkillDescription(skillName) }}</span>
+                    </div>
+                    <el-button
+                      type="danger"
                       size="small"
-                    />
+                      link
+                      @click="removeSkill(skillName)"
+                      :disabled="editForm.allowAllSkills"
+                    >
+                      <el-icon><Delete /></el-icon>
+                      {{ t('common.remove') }}
+                    </el-button>
                   </div>
-                </template>
-              </el-skeleton>
+                </div>
+                <div v-else class="empty-tab">
+                  {{ t('agents.no_skills_configured') }}
+                </div>
+              </div>
             </div>
           </el-tab-pane>
 
@@ -215,47 +293,78 @@
                 </el-alert>
               </div>
 
-              <!-- 工具搜索 -->
-              <el-input
-                v-model="toolsSearch"
-                :placeholder="t('common.search')"
-                clearable
-                class="tab-search"
-              >
-                <template #prefix>
-                  <el-icon><Search /></el-icon>
-                </template>
-              </el-input>
-
-              <el-skeleton :loading="loadingResources" animated :count="6">
-                <template #default>
-                  <div class="config-grid">
-                    <ConfigCard
-                      v-for="tool in paginatedTools"
+              <!-- 工具搜索输入框（带实时检索下拉框） -->
+              <div class="skill-search-wrapper" ref="toolSearchWrapperRef">
+                <el-input
+                  v-model="toolsSearchQuery"
+                  :placeholder="t('agents.tools_search_placeholder')"
+                  clearable
+                  class="skill-search-input"
+                  @input="handleToolsSearchInput"
+                  @focus="showToolsDropdown = true"
+                  @blur="handleToolsSearchBlur"
+                  @keydown="handleToolKeydown"
+                >
+                  <template #prefix>
+                    <el-icon><Search /></el-icon>
+                  </template>
+                </el-input>
+                <!-- 检索下拉框 -->
+                <div v-show="showToolsDropdown && filteredToolOptions.length > 0" class="skill-dropdown">
+                  <div class="skill-dropdown__list" ref="toolDropdownListRef">
+                    <div
+                      v-for="(tool, index) in filteredToolOptions"
                       :key="tool.name"
-                      :title="tool.name"
-                      :description="tool.describe"
-                      :icon="Tools"
-                      v-model="toolsMap[tool.name]"
-                      :disabled="editForm.allowAllTools"
-                      @update:model-value="toggleTool(tool.name, $event)"
-                    />
+                      :class="['skill-dropdown__item', { 'skill-dropdown__item--active': index === toolDropdownIndex }]"
+                      @click="handleToolOptionClick(tool)"
+                      @mouseenter="toolDropdownIndex = index"
+                    >
+                      <div class="skill-dropdown__item-info">
+                        <span class="skill-dropdown__item-name">{{ tool.name }}</span>
+                        <span class="skill-dropdown__item-desc">{{ tool.describe }}</span>
+                        <span v-if="tool.toolLibrary" class="skill-dropdown__item-library">{{ tool.toolLibrary.name }}</span>
+                      </div>
+                      <el-tag
+                        :type="isToolConfigured(tool.name) ? 'success' : 'info'"
+                        size="small"
+                      >
+                        {{ isToolConfigured(tool.name) ? t('agents.tool_configured') : t('agents.tool_not_configured') }}
+                      </el-tag>
+                    </div>
                   </div>
-                  <div v-if="paginatedTools.length === 0" class="empty-tab">
-                    {{ t('common.no_data') }}
-                  </div>
-                  <!-- 分页 -->
-                  <div v-if="toolsTotalPages > 1" class="tab-pagination">
-                    <el-pagination
-                      v-model:current-page="toolsPage"
-                      :page-size="editPanelPageSize"
-                      :total="filteredTools.length"
-                      layout="prev, pager, next"
+                </div>
+              </div>
+
+              <!-- 已配置的工具列表 -->
+              <div class="configured-skills-section">
+                <h4 class="section-label">{{ t('agents.configured_tools') }} ({{ editForm.tools.length }})</h4>
+                <div v-if="editForm.tools.length > 0" class="configured-skills-list">
+                  <div
+                    v-for="toolName in editForm.tools"
+                    :key="toolName"
+                    class="configured-skill-item"
+                  >
+                    <div class="configured-skill-info">
+                      <el-icon class="configured-skill-icon"><Tools /></el-icon>
+                      <span class="configured-skill-name">{{ toolName }}</span>
+                      <span class="configured-skill-desc">{{ getToolDescription(toolName) }}</span>
+                    </div>
+                    <el-button
+                      type="danger"
                       size="small"
-                    />
+                      link
+                      @click="removeTool(toolName)"
+                      :disabled="editForm.allowAllTools"
+                    >
+                      <el-icon><Delete /></el-icon>
+                      {{ t('common.remove') }}
+                    </el-button>
                   </div>
-                </template>
-              </el-skeleton>
+                </div>
+                <div v-else class="empty-tab">
+                  {{ t('agents.no_tools_configured') }}
+                </div>
+              </div>
             </div>
           </el-tab-pane>
 
@@ -307,30 +416,77 @@
                   </div>
                 </el-alert>
               </div>
-              <div class="config-grid">
-                <ConfigCard
-                  v-for="agent in paginatedSubAgents"
-                  :key="agent.name"
-                  :title="agent.name"
-                  :description="agent.describe"
-                  :icon="Connection"
-                  v-model="subAgentsMap[agent.name]"
-                  :disabled="editForm.allowAllAgents"
-                  @update:model-value="toggleSubAgent(agent.name, $event)"
-                />
+
+              <!-- 子智能体搜索输入框（带实时检索下拉框） -->
+              <div class="skill-search-wrapper" ref="subAgentSearchWrapperRef">
+                <el-input
+                  v-model="subAgentsSearchQuery"
+                  :placeholder="t('agents.sub_agents_search_placeholder')"
+                  clearable
+                  class="skill-search-input"
+                  @input="handleSubAgentsSearchInput"
+                  @focus="showSubAgentsDropdown = true"
+                  @blur="handleSubAgentsSearchBlur"
+                  @keydown="handleSubAgentKeydown"
+                >
+                  <template #prefix>
+                    <el-icon><Search /></el-icon>
+                  </template>
+                </el-input>
+                <!-- 检索下拉框 -->
+                <div v-show="showSubAgentsDropdown && filteredSubAgentOptions.length > 0" class="skill-dropdown">
+                  <div class="skill-dropdown__list">
+                    <div
+                      v-for="(agent, index) in filteredSubAgentOptions"
+                      :key="agent.name"
+                      :class="['skill-dropdown__item', { 'skill-dropdown__item--active': index === subAgentDropdownIndex }]"
+                      @click="handleSubAgentOptionClick(agent)"
+                      @mouseenter="subAgentDropdownIndex = index"
+                    >
+                      <div class="skill-dropdown__item-info">
+                        <span class="skill-dropdown__item-name">{{ agent.name }}</span>
+                        <span class="skill-dropdown__item-desc">{{ agent.describe }}</span>
+                      </div>
+                      <el-tag
+                        :type="isSubAgentConfigured(agent.name) ? 'success' : 'info'"
+                        size="small"
+                      >
+                        {{ isSubAgentConfigured(agent.name) ? t('agents.sub_agent_configured') : t('agents.sub_agent_not_configured') }}
+                      </el-tag>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div v-if="paginatedSubAgents.length === 0" class="empty-tab">
-                {{ t('agents.no_sub_agents') }}
-              </div>
-              <!-- 分页 -->
-              <div v-if="subAgentsTotalPages > 1" class="tab-pagination">
-                <el-pagination
-                  v-model:current-page="subAgentsPage"
-                  :page-size="editPanelPageSize"
-                  :total="availableSubAgents.length"
-                  layout="prev, pager, next"
-                  size="small"
-                />
+
+              <!-- 已配置的子智能体列表 -->
+              <div class="configured-skills-section">
+                <h4 class="section-label">{{ t('agents.configured_sub_agents') }} ({{ editForm.subAgents.length }})</h4>
+                <div v-if="editForm.subAgents.length > 0" class="configured-skills-list">
+                  <div
+                    v-for="agentName in editForm.subAgents"
+                    :key="agentName"
+                    class="configured-skill-item"
+                  >
+                    <div class="configured-skill-info">
+                      <el-icon class="configured-skill-icon"><Connection /></el-icon>
+                      <span class="configured-skill-name">{{ agentName }}</span>
+                      <span class="configured-skill-desc">{{ getSubAgentDescription(agentName) }}</span>
+                    </div>
+                    <el-button
+                      type="danger"
+                      size="small"
+                      link
+                      @click="removeSubAgent(agentName)"
+                      :disabled="editForm.allowAllAgents"
+                    >
+                      <el-icon><Delete /></el-icon>
+                      {{ t('common.remove') }}
+                    </el-button>
+                  </div>
+                </div>
+                <div v-else class="empty-tab">
+                  {{ t('agents.no_sub_agents_configured') }}
+                </div>
               </div>
             </div>
           </el-tab-pane>
@@ -429,7 +585,7 @@
             v-model="createForm.name"
             :placeholder="t('agents.name_placeholder')"
           />
-          <p class="form-hint">智能体的唯一标识符</p>
+          <p class="form-hint">{{ t('agents.name_hint') }}</p>
         </el-form-item>
         <el-form-item :label="t('agents.describe')">
           <el-input
@@ -438,13 +594,13 @@
             :rows="3"
             :placeholder="t('agents.describe_placeholder')"
           />
-          <p class="form-hint">描述这个智能体的功能</p>
+          <p class="form-hint">{{ t('agents.describe_hint') }}</p>
         </el-form-item>
       </el-form>
 
       <div class="create-note">
         <el-alert type="info" :closable="false" show-icon>
-          创建智能体后，你可以在编辑面板中配置其系统提示词、技能、工具等设置。
+          {{ t('agents.create_note') }}
         </el-alert>
       </div>
 
@@ -462,21 +618,156 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- 导入对话框 -->
+    <el-dialog
+      v-model="importDialogVisible"
+      :title="t('agents.import_title')"
+      width="600px"
+      :close-on-click-modal="false"
+      @close="closeImportDialog"
+    >
+      <div class="import-content">
+        <!-- 文件上传 -->
+        <el-upload
+          class="upload-area"
+          drag
+          :auto-upload="false"
+          :show-file-list="false"
+          :on-change="handleFileChange"
+          accept=".zip"
+        >
+          <div class="upload-content">
+            <el-icon class="upload-icon"><Upload /></el-icon>
+            <div class="upload-text">
+              <p v-if="!importFile" class="upload-hint">{{ t('agentGroups.select_zip_file') }}</p>
+              <p v-else class="file-name">{{ importFile.name }}</p>
+            </div>
+          </div>
+        </el-upload>
+
+        <!-- 冲突信息 -->
+        <div v-if="conflicts && importFile" class="conflicts-info">
+          <!-- 冲突详情 -->
+          <div v-if="conflicts.hasConflict" class="conflict-details">
+            <el-alert :title="t('agentGroups.import_conflicts')" type="warning" :closable="false" show-icon>
+              <div class="conflict-list">
+                <!-- 智能体冲突（只显示已存在的） -->
+                <div v-if="existingAgentConflicts.length > 0" class="conflict-item">
+                  <p class="conflict-label">{{ t('agentGroups.conflicting_agents') }}:</p>
+                  <div class="tags">
+                    <el-tag
+                      v-for="item in existingAgentConflicts"
+                      :key="item.name"
+                      size="small"
+                      type="warning"
+                    >
+                      {{ item.name }}
+                    </el-tag>
+                  </div>
+                </div>
+
+                <!-- 技能冲突（只显示已存在的） -->
+                <div v-if="existingSkillConflicts.length > 0" class="conflict-item">
+                  <p class="conflict-label">{{ t('agentGroups.conflicting_skills') }}:</p>
+                  <div class="tags">
+                    <el-tag
+                      v-for="item in existingSkillConflicts"
+                      :key="item.name"
+                      size="small"
+                      type="warning"
+                    >
+                      {{ item.name }}
+                    </el-tag>
+                  </div>
+                </div>
+
+                <!-- MCP 服务冲突（只显示已存在的） -->
+                <div v-if="existingMcpConflicts.length > 0" class="conflict-item">
+                  <p class="conflict-label">{{ t('agentGroups.conflicting_mcps') }}:</p>
+                  <div class="tags">
+                    <el-tag
+                      v-for="item in existingMcpConflicts"
+                      :key="item.name"
+                      size="small"
+                      type="warning"
+                    >
+                      {{ item.name }}
+                    </el-tag>
+                  </div>
+                </div>
+
+                <!-- 覆盖警告 -->
+                <el-alert
+                  class="overwrite-warning"
+                  :title="t('agentGroups.overwrite_warning')"
+                  type="warning"
+                  :closable="false"
+                />
+              </div>
+            </el-alert>
+          </div>
+
+          <!-- 无冲突 -->
+          <div v-else>
+            <el-alert :title="t('agentGroups.no_conflicts')" type="success" :closable="false" show-icon />
+          </div>
+        </div>
+
+        <!-- 导入进度 -->
+        <div v-if="importing && importProgress" class="import-progress">
+          <el-progress
+            :percentage="importProgress.percent"
+            :status="importProgress.step === 'error' ? 'exception' : importProgress.step === 'done' ? 'success' : undefined"
+            :stroke-width="20"
+            :text-inside="true"
+          />
+          <p class="progress-message">{{ importProgress.message }}</p>
+        </div>
+      </div>
+
+      <template #footer>
+        <el-button @click="closeImportDialog" :disabled="importing">
+          {{ t('common.cancel') }}
+        </el-button>
+        <el-button
+          v-if="conflicts && conflicts.hasConflict"
+          type="warning"
+          @click="confirmImport(true)"
+          :disabled="!importFile || importing"
+          :loading="importing"
+        >
+          {{ t('agentGroups.overwrite') }}
+        </el-button>
+        <el-button
+          v-else
+          type="primary"
+          @click="confirmImport(false)"
+          :disabled="!importFile || importing"
+          :loading="importing"
+        >
+          {{ t('common.confirm') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, watch, reactive } from 'vue';
+import { ref, onMounted, computed, watch, reactive, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Search, Avatar
+  Plus, Edit, Delete, Check, MagicStick, Tools as ToolsIcon, Connection, Search, Avatar, Download, Upload
 } from '@element-plus/icons-vue';
 import { agentsApi } from '../../api/index.js';
 import { skillsApi } from '../../api/index.js';
 import { toolsApi } from '../../api/index.js';
 import { configApi } from '../../api/index.js';
-import type { IAgent, ISkill, ITools, UseModelContext } from '@xyxandwxx/api-gateway';
+import type { IAgent, ISkill, ITools, UseModelContext } from '@xyxandwxx/agent-chat';
+import type { ImportProgress, ConflictReport } from '../../api/index.js';
+import type { UploadFile } from 'element-plus';
+import MarkdownIt from 'markdown-it';
 import ConfigCard from '../../components/ConfigCard.vue';
 import MarkdownEditor from '../../components/MarkdownEditor.vue';
 
@@ -497,6 +788,16 @@ const editingAgent = ref<IAgent | null>(null);
 const activeTab = ref('role');
 const saving = ref(false);
 
+// ===== 角色编辑状态 =====
+const isEditingRole = ref(false);
+const roleEditContent = ref('');
+const md = new MarkdownIt();
+
+// 渲染系统提示词为 HTML
+const renderedSystemPrompt = computed(() => {
+  return md.render(editForm.systemPrompt || '');
+});
+
 // ===== 创建智能体状态 =====
 const createDialogVisible = ref(false);
 const creating = ref(false);
@@ -504,6 +805,25 @@ const createForm = ref({
   name: '',
   describe: ''
 });
+
+// ===== 导入状态 =====
+const importDialogVisible = ref(false);
+const importFile = ref<File | null>(null);
+const conflicts = ref<ConflictReport | null>(null);
+const importing = ref(false);
+const importProgress = ref<ImportProgress | null>(null);
+const importAbortController = ref<AbortController | null>(null);
+
+// 过滤出实际存在的冲突项
+const existingAgentConflicts = computed(() =>
+  conflicts.value?.agentConflicts?.filter(item => item.exists) || []
+);
+const existingSkillConflicts = computed(() =>
+  conflicts.value?.skillConflicts?.filter(item => item.exists) || []
+);
+const existingMcpConflicts = computed(() =>
+  conflicts.value?.mcpConflicts?.filter(item => item.exists) || []
+);
 
 // ===== 编辑表单 =====
 const editForm = reactive({
@@ -514,7 +834,8 @@ const editForm = reactive({
   subAgents: [] as string[],
   allowAllAgents: false,
   allowAllTools: true,
-  allowAllSkills: true
+  allowAllSkills: true,
+  isEnableLoadAgentDoc: false
 });
 
 // ===== 可用资源 =====
@@ -526,6 +847,25 @@ const loadingResources = ref(false);
 // 搜索
 const skillsSearch = ref('');
 const toolsSearch = ref('');
+
+// 技能搜索下拉框状态
+const skillsSearchQuery = ref('');
+const showSkillsDropdown = ref(false);
+const skillDropdownIndex = ref(0);
+const skillSearchWrapperRef = ref<HTMLElement>();
+
+// 工具搜索下拉框状态
+const toolsSearchQuery = ref('');
+const showToolsDropdown = ref(false);
+const toolDropdownIndex = ref(0);
+const toolSearchWrapperRef = ref<HTMLElement>();
+const toolDropdownListRef = ref<HTMLElement>();
+
+// 子智能体搜索下拉框状态
+const subAgentsSearchQuery = ref('');
+const showSubAgentsDropdown = ref(false);
+const subAgentDropdownIndex = ref(0);
+const subAgentSearchWrapperRef = ref<HTMLElement>();
 
 // 分页
 const skillsPage = ref(1);
@@ -541,6 +881,19 @@ const drawerSize = computed(() => {
 
 onMounted(async () => {
   await loadAgents();
+
+  // 点击外部关闭搜索下拉框
+  document.addEventListener('click', (e) => {
+    if (skillSearchWrapperRef.value && !skillSearchWrapperRef.value.contains(e.target as Node)) {
+      showSkillsDropdown.value = false;
+    }
+    if (toolSearchWrapperRef.value && !toolSearchWrapperRef.value.contains(e.target as Node)) {
+      showToolsDropdown.value = false;
+    }
+    if (subAgentSearchWrapperRef.value && !subAgentSearchWrapperRef.value.contains(e.target as Node)) {
+      showSubAgentsDropdown.value = false;
+    }
+  });
 });
 
 // ===== 列表计算 =====
@@ -615,14 +968,28 @@ const openEditPanel = async (agent: IAgent) => {
   editForm.allowAllAgents = agent.allowAllAgents ?? false;
   editForm.allowAllTools = agent.allowAllTools ?? true;
   editForm.allowAllSkills = agent.allowAllSkills ?? true;
+  editForm.isEnableLoadAgentDoc = agent.isEnableLoadAgentDoc ?? false;
 
   // 重置搜索和分页
   skillsSearch.value = '';
   toolsSearch.value = '';
+  skillsSearchQuery.value = '';
+  showSkillsDropdown.value = false;
+  skillDropdownIndex.value = 0;
+  toolsSearchQuery.value = '';
+  showToolsDropdown.value = false;
+  toolDropdownIndex.value = 0;
+  subAgentsSearchQuery.value = '';
+  showSubAgentsDropdown.value = false;
+  subAgentDropdownIndex.value = 0;
   skillsPage.value = 1;
   toolsPage.value = 1;
   modelsPage.value = 1;
   subAgentsPage.value = 1;
+
+  // 重置角色编辑状态
+  isEditingRole.value = false;
+  roleEditContent.value = '';
 
   activeTab.value = 'role';
   await loadAllResources();
@@ -634,7 +1001,26 @@ const closeEditPanel = () => {
   editPanelOpen.value = false;
   setTimeout(() => {
     editingAgent.value = null;
+    isEditingRole.value = false;
+    roleEditContent.value = '';
   }, 300);
+};
+
+// ===== 角色编辑操作 =====
+const enterRoleEditMode = () => {
+  roleEditContent.value = editForm.systemPrompt;
+  isEditingRole.value = true;
+};
+
+const cancelRoleEdit = () => {
+  isEditingRole.value = false;
+  roleEditContent.value = '';
+};
+
+const saveRoleEdit = () => {
+  editForm.systemPrompt = roleEditContent.value;
+  isEditingRole.value = false;
+  roleEditContent.value = '';
 };
 
 const updateMaps = () => {
@@ -668,6 +1054,308 @@ const toggleSkill = (skillName: string, enabled: boolean) => {
   } else if (!enabled) {
     const index = editForm.skills.indexOf(skillName);
     if (index > -1) editForm.skills.splice(index, 1);
+  }
+};
+
+// ===== 技能搜索下拉框方法 =====
+
+// 过滤后的技能选项（根据搜索查询）
+const filteredSkillOptions = computed(() => {
+  const query = skillsSearchQuery.value.toLowerCase().trim();
+  if (!query) {
+    // 无搜索时不显示任何选项
+    return [];
+  }
+  // 模糊匹配名称和描述
+  return availableSkills.value.filter(skill => {
+    const nameMatch = skill.name.toLowerCase().includes(query);
+    const descMatch = skill.describe?.toLowerCase().includes(query);
+    return nameMatch || descMatch;
+  });
+});
+
+// 检查技能是否已配置
+const isSkillConfigured = (skillName: string) => {
+  return editForm.skills.includes(skillName);
+};
+
+// 获取技能描述
+const getSkillDescription = (skillName: string) => {
+  const skill = availableSkills.value.find(s => s.name === skillName);
+  return skill?.describe || '';
+};
+
+// 搜索输入处理
+const handleSkillsSearchInput = () => {
+  showSkillsDropdown.value = true;
+  skillDropdownIndex.value = 0;
+};
+
+// 失去焦点时隐藏下拉框（延迟处理，避免点击选项时无法触发）
+const handleSkillsSearchBlur = () => {
+  setTimeout(() => {
+    showSkillsDropdown.value = false;
+  }, 200);
+};
+
+// 统一的技能搜索键盘事件处理
+const handleSkillKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    handleSkillEnterSelect();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    navigateSkillDropdown(-1);
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    navigateSkillDropdown(1);
+  } else if (e.key === 'Escape') {
+    showSkillsDropdown.value = false;
+  }
+};
+
+// 键盘导航下拉框
+const navigateSkillDropdown = (direction: number) => {
+  const options = filteredSkillOptions.value;
+  if (options.length === 0) return;
+
+  skillDropdownIndex.value = (skillDropdownIndex.value + direction + options.length) % options.length;
+};
+
+// 回车选中技能
+const handleSkillEnterSelect = () => {
+  const options = filteredSkillOptions.value;
+  if (options.length === 0) return;
+
+  const selectedSkill = options[skillDropdownIndex.value];
+  if (selectedSkill && !isSkillConfigured(selectedSkill.name)) {
+    // 添加到配置列表
+    editForm.skills.push(selectedSkill.name);
+    skillsSearchQuery.value = '';
+    showSkillsDropdown.value = false;
+  }
+};
+
+// 点击下拉选项
+const handleSkillOptionClick = (skill: ISkill) => {
+  if (!isSkillConfigured(skill.name)) {
+    editForm.skills.push(skill.name);
+    skillsSearchQuery.value = '';
+    showSkillsDropdown.value = false;
+  }
+};
+
+// 移除已配置的技能
+const removeSkill = (skillName: string) => {
+  const index = editForm.skills.indexOf(skillName);
+  if (index > -1) {
+    editForm.skills.splice(index, 1);
+  }
+};
+
+// ===== 工具搜索下拉框方法 =====
+
+// 过滤后的工具选项（根据搜索查询）
+const filteredToolOptions = computed(() => {
+  const query = toolsSearchQuery.value.toLowerCase().trim();
+  if (!query) {
+    // 无搜索时不显示任何选项
+    return [];
+  }
+  // 模糊匹配名称、描述和工具库名称
+  return availableTools.value.filter(tool => {
+    const nameMatch = tool.name.toLowerCase().includes(query);
+    const descMatch = tool.describe?.toLowerCase().includes(query);
+    const libraryMatch = tool.toolLibrary?.name?.toLowerCase().includes(query);
+    return nameMatch || descMatch || libraryMatch;
+  });
+});
+
+// 检查工具是否已配置
+const isToolConfigured = (toolName: string) => {
+  return editForm.tools.includes(toolName);
+};
+
+// 获取工具描述
+const getToolDescription = (toolName: string) => {
+  const tool = availableTools.value.find(t => t.name === toolName);
+  return tool?.describe || '';
+};
+
+// 搜索输入处理
+const handleToolsSearchInput = () => {
+  showToolsDropdown.value = true;
+  toolDropdownIndex.value = 0;
+};
+
+// 失去焦点时隐藏下拉框（延迟处理，避免点击选项时无法触发）
+const handleToolsSearchBlur = () => {
+  setTimeout(() => {
+    showToolsDropdown.value = false;
+  }, 200);
+};
+
+// 统一的工具搜索键盘事件处理
+const handleToolKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    handleToolEnterSelect();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    navigateToolDropdown(-1);
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    navigateToolDropdown(1);
+  } else if (e.key === 'Escape') {
+    showToolsDropdown.value = false;
+  }
+};
+
+// 键盘导航下拉框
+const navigateToolDropdown = (direction: number) => {
+  const options = filteredToolOptions.value;
+  if (options.length === 0) return;
+
+  toolDropdownIndex.value = (toolDropdownIndex.value + direction + options.length) % options.length;
+  
+  // 滚动到当前焦点项
+  nextTick(() => {
+    if (toolDropdownListRef.value) {
+      const activeItem = toolDropdownListRef.value.querySelector('.skill-dropdown__item--active');
+      if (activeItem) {
+        activeItem.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+  });
+};
+
+// 回车选中工具
+const handleToolEnterSelect = () => {
+  const options = filteredToolOptions.value;
+  if (options.length === 0) return;
+
+  const selectedTool = options[toolDropdownIndex.value];
+  if (selectedTool && !isToolConfigured(selectedTool.name)) {
+    // 添加到配置列表
+    editForm.tools.push(selectedTool.name);
+    toolsSearchQuery.value = '';
+    showToolsDropdown.value = false;
+  }
+};
+
+// 点击下拉选项
+const handleToolOptionClick = (tool: ITools) => {
+  if (!isToolConfigured(tool.name)) {
+    editForm.tools.push(tool.name);
+    toolsSearchQuery.value = '';
+    showToolsDropdown.value = false;
+  }
+};
+
+// 移除已配置的工具
+const removeTool = (toolName: string) => {
+  const index = editForm.tools.indexOf(toolName);
+  if (index > -1) {
+    editForm.tools.splice(index, 1);
+  }
+};
+
+// ===== 子智能体搜索下拉框方法 =====
+
+// 过滤后的子智能体选项（根据搜索查询，排除当前编辑的智能体）
+const filteredSubAgentOptions = computed(() => {
+  const query = subAgentsSearchQuery.value.toLowerCase().trim();
+  // 排除当前编辑的智能体
+  const availableAgents = agents.value.filter(a => a.name !== editingAgent.value?.name);
+
+  if (!query) {
+    // 无搜索时不显示任何选项
+    return [];
+  }
+  // 模糊匹配名称和描述
+  return availableAgents.filter(agent => {
+    const nameMatch = agent.name.toLowerCase().includes(query);
+    const descMatch = agent.describe?.toLowerCase().includes(query);
+    return nameMatch || descMatch;
+  });
+});
+
+// 检查子智能体是否已配置
+const isSubAgentConfigured = (agentName: string) => {
+  return editForm.subAgents.includes(agentName);
+};
+
+// 获取子智能体描述
+const getSubAgentDescription = (agentName: string) => {
+  const agent = agents.value.find(a => a.name === agentName);
+  return agent?.describe || '';
+};
+
+// 搜索输入处理
+const handleSubAgentsSearchInput = () => {
+  showSubAgentsDropdown.value = true;
+  subAgentDropdownIndex.value = 0;
+};
+
+// 失去焦点时隐藏下拉框（延迟处理，避免点击选项时无法触发）
+const handleSubAgentsSearchBlur = () => {
+  setTimeout(() => {
+    showSubAgentsDropdown.value = false;
+  }, 200);
+};
+
+// 统一的子智能体搜索键盘事件处理
+const handleSubAgentKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    handleSubAgentEnterSelect();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    navigateSubAgentDropdown(-1);
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    navigateSubAgentDropdown(1);
+  } else if (e.key === 'Escape') {
+    showSubAgentsDropdown.value = false;
+  }
+};
+
+// 键盘导航下拉框
+const navigateSubAgentDropdown = (direction: number) => {
+  const options = filteredSubAgentOptions.value;
+  if (options.length === 0) return;
+
+  subAgentDropdownIndex.value = (subAgentDropdownIndex.value + direction + options.length) % options.length;
+};
+
+// 回车选中子智能体
+const handleSubAgentEnterSelect = () => {
+  const options = filteredSubAgentOptions.value;
+  if (options.length === 0) return;
+
+  const selectedAgent = options[subAgentDropdownIndex.value];
+  if (selectedAgent && !isSubAgentConfigured(selectedAgent.name)) {
+    // 添加到配置列表
+    editForm.subAgents.push(selectedAgent.name);
+    subAgentsSearchQuery.value = '';
+    showSubAgentsDropdown.value = false;
+  }
+};
+
+// 点击下拉选项
+const handleSubAgentOptionClick = (agent: IAgent) => {
+  if (!isSubAgentConfigured(agent.name)) {
+    editForm.subAgents.push(agent.name);
+    subAgentsSearchQuery.value = '';
+    showSubAgentsDropdown.value = false;
+  }
+};
+
+// 移除已配置的子智能体
+const removeSubAgent = (agentName: string) => {
+  const index = editForm.subAgents.indexOf(agentName);
+  if (index > -1) {
+    editForm.subAgents.splice(index, 1);
   }
 };
 
@@ -778,7 +1466,8 @@ const saveAgent = async () => {
       subAgents: editForm.subAgents,
       allowAllAgents: editForm.allowAllAgents,
       allowAllTools: editForm.allowAllTools,
-      allowAllSkills: editForm.allowAllSkills
+      allowAllSkills: editForm.allowAllSkills,
+      isEnableLoadAgentDoc: editForm.isEnableLoadAgentDoc
     };
 
     const res = await agentsApi.update(editingAgent.value.name, updateData);
@@ -808,7 +1497,7 @@ const createAgent = async () => {
     return;
   }
   if (!createForm.value.describe.trim()) {
-    ElMessage.warning('请输入智能体描述');
+    ElMessage.warning(t('agents.describe_required'));
     return;
   }
 
@@ -825,7 +1514,8 @@ const createAgent = async () => {
       allowAllAgents: false,
       allowAllTools: true,
       allowAllSkills: true,
-      isEnabled: true
+      isEnabled: true,
+      isEnableLoadAgentDoc: false
     };
 
     const res = await agentsApi.create(newAgent);
@@ -875,12 +1565,139 @@ const deleteAgent = async (agent: IAgent) => {
   }
 };
 
+// ===== 导出智能体 =====
+const exportAgent = async (name: string) => {
+  try {
+    const response = await agentsApi.exportAgent(name);
+
+    // 响应拦截器会提取 response.data，所以 response 就是 Blob
+    // 但也可能是完整的 AxiosResponse，需要兼容处理
+    const blob = response instanceof Blob ? response : response.data;
+
+    // 检查是否是错误响应（JSON 格式的 Blob）
+    if (blob instanceof Blob && blob.type === 'application/json') {
+      const text = await blob.text();
+      try {
+        const errorData = JSON.parse(text);
+        if (!errorData.success && errorData.error) {
+          ElMessage.error(errorData.error);
+          return;
+        }
+      } catch {
+        // 解析失败，继续正常的下载流程
+      }
+    }
+
+    // 创建下载链接
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `导出${name}.zip`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+
+    ElMessage.success(t('agents.export_success'));
+  } catch (error: any) {
+    console.error('Failed to export agent:', error);
+    // 尝试从错误响应中提取具体的错误信息
+    let errorMessage = t('common.error');
+    if (error?.response?.data instanceof Blob) {
+      try {
+        const text = await error.response.data.text();
+        const errorData = JSON.parse(text);
+        if (errorData.error) {
+          errorMessage = errorData.error;
+        }
+      } catch {
+        // 解析失败，使用默认错误信息
+      }
+    } else if (error?.message) {
+      errorMessage = error.message;
+    }
+    ElMessage.error(errorMessage);
+  }
+};
+
+// ===== 导入智能体 =====
+const handleImportClick = () => {
+  importDialogVisible.value = true;
+};
+
+const handleFileChange = async (file: UploadFile) => {
+  if (!file.raw) return false;
+
+  if (!file.name.endsWith('.zip')) {
+    ElMessage.warning(t('agentGroups.select_zip_file'));
+    return false;
+  }
+
+  try {
+    importFile.value = file.raw;
+
+    // 检查冲突
+    const res = await agentsApi.checkImport(file.raw);
+    if (res.success && res.data) {
+      conflicts.value = res.data;
+    }
+  } catch (error) {
+    console.error('Failed to check import:', error);
+    ElMessage.error(t('common.error'));
+  }
+
+  return false; // 阻止自动上传
+};
+
+const confirmImport = async (overwrite: boolean) => {
+  if (!importFile.value) return;
+
+  importing.value = true;
+  importProgress.value = null;
+  const abortController = new AbortController();
+  importAbortController.value = abortController;
+
+  try {
+    // 使用统一导入接口（支持 SSE 进度推送，可通过 AbortController 中止）
+    const res = await agentsApi.import(importFile.value, overwrite, (progress) => {
+      importProgress.value = progress;
+    }, abortController.signal);
+
+    if (res.success) {
+      ElMessage.success(t('agentGroups.import_success'));
+      importDialogVisible.value = false;
+      importFile.value = null;
+      conflicts.value = null;
+      importProgress.value = null;
+      await loadAgents();
+    }
+  } catch (error: any) {
+    if (error?.name === 'AbortError') return; // 用户主动中止，不提示错误
+    console.error('Failed to import:', error);
+    ElMessage.error(error?.error || error?.message || t('common.error'));
+  } finally {
+    importing.value = false;
+    importAbortController.value = null;
+  }
+};
+
+const closeImportDialog = () => {
+  // 如果正在导入，中止 SSE 连接
+  if (importing.value && importAbortController.value) {
+    importAbortController.value.abort();
+  }
+  importDialogVisible.value = false;
+  importFile.value = null;
+  conflicts.value = null;
+  importProgress.value = null;
+};
+
 // ===== 启用/禁用 =====
 const toggleAgentEnabled = async (name: string, enabled: boolean) => {
   try {
     const res = await agentsApi.disable(name, !enabled);
     if (res.success) {
-      ElMessage.success(enabled ? '已启用' : '已禁用');
+      ElMessage.success(enabled ? t('agents.enabled') : t('agents.disabled'));
       await loadAgents();
     }
   } catch (error) {
@@ -1203,5 +2020,257 @@ watch([availableSkills, availableTools, configuredModels, availableSubAgents], (
 
 .create-note {
   margin-top: 16px;
+}
+
+/* ===== 角色预览/编辑模式样式 ===== */
+.role-preview-mode,
+.role-edit-mode {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.role-preview-header,
+.role-edit-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.role-preview-header h4,
+.role-edit-header h4 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.role-edit-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.role-preview-content {
+  flex: 1;
+  overflow-y: auto;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  padding: 16px;
+  background-color: var(--el-fill-color-lighter);
+}
+
+.markdown-preview {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+}
+
+.markdown-preview :deep(h1),
+.markdown-preview :deep(h2),
+.markdown-preview :deep(h3),
+.markdown-preview :deep(h4),
+.markdown-preview :deep(h5),
+.markdown-preview :deep(h6) {
+  margin: 16px 0 8px 0;
+  font-weight: 600;
+}
+
+.markdown-preview :deep(p) {
+  margin: 8px 0;
+}
+
+.markdown-preview :deep(code) {
+  background-color: var(--el-fill-color-light);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 0.9em;
+}
+
+.markdown-preview :deep(pre) {
+  background-color: var(--el-fill-color-light);
+  padding: 12px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 12px 0;
+}
+
+.markdown-preview :deep(pre code) {
+  background: none;
+  padding: 0;
+}
+
+.markdown-preview :deep(ul),
+.markdown-preview :deep(ol) {
+  padding-left: 24px;
+  margin: 8px 0;
+}
+
+.markdown-preview :deep(blockquote) {
+  border-left: 4px solid var(--el-color-primary);
+  padding-left: 16px;
+  margin: 12px 0;
+  color: var(--el-text-color-secondary);
+}
+
+.empty-role {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 200px;
+  color: var(--el-text-color-secondary);
+  font-size: 14px;
+}
+
+/* ===== 技能搜索下拉框样式 ===== */
+.skill-search-wrapper {
+  position: relative;
+  margin-bottom: 20px;
+}
+
+.skill-search-input {
+  width: 100%;
+}
+
+.skill-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background-color: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  margin-top: 4px;
+  max-height: 400px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.skill-dropdown__list {
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.skill-dropdown__item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background-color 0.2s;
+}
+
+.skill-dropdown__item:hover,
+.skill-dropdown__item--active {
+  background-color: var(--el-fill-color-light);
+}
+
+.skill-dropdown__item-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.skill-dropdown__item-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+
+.skill-dropdown__item-desc {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skill-dropdown__item-library {
+  font-size: 11px;
+  color: var(--el-text-color-placeholder);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.skill-dropdown__item-library::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: var(--el-text-color-placeholder);
+}
+
+/* ===== 已配置技能列表样式 ===== */
+.configured-skills-section {
+  flex: 1;
+  min-height: 0;
+}
+
+.section-label {
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.configured-skills-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 600px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.configured-skill-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background-color: var(--el-fill-color-lighter);
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+
+.configured-skill-item:hover {
+  background-color: var(--el-fill-color-light);
+}
+
+.configured-skill-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.configured-skill-icon {
+  font-size: 18px;
+  color: var(--el-color-primary);
+  flex-shrink: 0;
+}
+
+.configured-skill-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+
+.configured-skill-desc {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

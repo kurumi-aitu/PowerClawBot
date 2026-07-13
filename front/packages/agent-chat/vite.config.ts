@@ -5,11 +5,18 @@ import dts from 'vite-plugin-dts';
 
 export default defineConfig({
   plugins: [
-    vue(),
+    vue({
+      template: {
+        compilerOptions: {
+          isCustomElement: (tag) => tag.startsWith('a2ui-')
+        }
+      }
+    }),
     dts({
       insertTypesEntry: true,
       rollupTypes: false,
-      logLevel: 'silent'
+      logLevel: 'silent',
+      include: ['src/**/*.vue', 'src/**/*.ts']
     })
   ],
   resolve: {
@@ -47,6 +54,8 @@ export default defineConfig({
       }
     },
     sourcemap: true,
-    emptyOutDir: true
+    emptyOutDir: true,
+    // 临时禁用 js 压缩混淆，方便调试
+    minify: false
   }
 });

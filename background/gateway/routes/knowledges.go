@@ -17,18 +17,18 @@ func RegisterKnowledgesRoutes(router *gin.RouterGroup, logger interfaces.ILogger
 		// 获取知识库组列表
 		// GET /api/knowledges/groups
 		knowledgesRouter.GET("/groups", middleware.AuthenticateToken(), func(c *gin.Context) {
-			// 从认证中间件获取用户名
-			authUser := middleware.GetAuthUser(c)
-			if authUser == nil || authUser.Username == "" {
+			// 获取用户 token
+			userToken := middleware.GetRawToken(c)
+			if userToken == "" {
 				c.JSON(http.StatusUnauthorized, gin.H{
 					"success": false,
-					"error":   "用户未认证",
+					"error":   "用户 token 为空",
 				})
 				return
 			}
 
 			knowledgeManager := serverids.GetKnowledgeManager()
-			result, err := knowledgeManager.ListGroups(authUser.Username)
+			result, err := knowledgeManager.ListGroups(userToken)
 			if err != nil {
 				if logger != nil {
 					logger.Error("[KnowledgesRoute] 获取知识库组列表失败:", err)

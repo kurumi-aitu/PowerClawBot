@@ -10,10 +10,10 @@ import (
 	"power-claw-bot/common/interfaces"
 	"power-claw-bot/common/messages"
 	serverids "power-claw-bot/common/serverIds"
+	"power-claw-bot/gateway/middleware"
 	"strings"
 
 	"github.com/gin-gonic/gin"
-
 )
 
 // RegisterSkillRoutes 注册技能相关路由
@@ -21,7 +21,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 	skillRouter := router.Group("/skills")
 	{
 		// 获取所有技能列表
-		skillRouter.GET("", func(c *gin.Context) {
+		skillRouter.GET("", middleware.AuthenticateToken(), func(c *gin.Context) {
 			if logger != nil {
 				logger.Info("[SkillsRoute] GET / - Getting all skills")
 			}
@@ -52,7 +52,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 
 		// 上传并导入技能压缩包
 		// 注意：此路由必须在 POST / 之前，避免路由匹配问题
-		skillRouter.POST("/upload", func(c *gin.Context) {
+		skillRouter.POST("/upload", middleware.AuthenticateToken(), func(c *gin.Context) {
 			file, err := c.FormFile("file")
 			if err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -163,15 +163,42 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				}
 			}
 
-			// 调用 addByDir 导入技能
+			// 将技能目录复制到 config.rootDir/skills/<skill_name>
+			targetSkillDir := filepath.Join(getConfig().GetRootDir(), "skills", dirName)
+
 			if logger != nil {
-				logger.Info("[SkillsRoute] Calling skillManager.AddByDir with:", skillRootDir)
+				logger.Info("[SkillsRoute] Copying skill from", skillRootDir, "to", targetSkillDir)
 			}
 
-			if err := skillManager.AddByDir(skillRootDir); err != nil {
+			// 确保目标目录不存在
+			if _, err := os.Stat(targetSkillDir); err == nil {
+				os.RemoveAll(targetSkillDir)
+			}
+
+			// 复制技能目录到目标位置
+			if err := copyDirectory(skillRootDir, targetSkillDir); err != nil {
+				if logger != nil {
+					logger.Error("[SkillsRoute] Failed to copy skill directory:", err)
+				}
+				os.RemoveAll(extractDir)
+				os.Remove(zipPath)
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"error":   "复制技能目录失败: " + err.Error(),
+				})
+				return
+			}
+
+			// 调用 addByDir 导入技能（使用目标路径）
+			if logger != nil {
+				logger.Info("[SkillsRoute] Calling skillManager.AddByDir with:", targetSkillDir)
+			}
+
+			if err := skillManager.AddByDir(targetSkillDir); err != nil {
 				if logger != nil {
 					logger.Error("[SkillsRoute] Failed to add skill:", err)
 				}
+				os.RemoveAll(targetSkillDir)
 				os.RemoveAll(extractDir)
 				os.Remove(zipPath)
 				c.JSON(http.StatusInternalServerError, gin.H{
@@ -185,16 +212,9 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				logger.Info("[SkillsRoute] skillManager.AddByDir completed successfully")
 			}
 
-			// 获取实际导入的技能名称
-			skills := skillManager.GetSkills()
-			var actualSkillName string
-			if len(skills) > 0 {
-				actualSkillName = skills[len(skills)-1].Name
-			} else {
-				actualSkillName = dirName
-			}
+			actualSkillName := dirName
 
-			// 清理临时文件
+			// 清理临时文件（保留目标目录）
 			os.RemoveAll(extractDir)
 			os.Remove(zipPath)
 
@@ -210,7 +230,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 获取单个技能详情
-		skillRouter.GET("/:name", func(c *gin.Context) {
+		skillRouter.GET("/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			skillManager := serverids.GetSkillManager()
 			skill, err := skillManager.GetSkill(name)
@@ -234,7 +254,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 创建技能
-		skillRouter.POST("/", func(c *gin.Context) {
+		skillRouter.POST("/", middleware.AuthenticateToken(), func(c *gin.Context) {
 			var skillData messages.Skill
 			if err := c.ShouldBindJSON(&skillData); err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{
@@ -281,7 +301,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 更新技能
-		skillRouter.PUT("/:name", func(c *gin.Context) {
+		skillRouter.PUT("/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			var skillData messages.Skill
 			if err := c.ShouldBindJSON(&skillData); err != nil {
@@ -342,7 +362,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 删除技能
-		skillRouter.DELETE("/:name", func(c *gin.Context) {
+		skillRouter.DELETE("/:name", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			skillManager := serverids.GetSkillManager()
 			if err := skillManager.DeleteSkill(name); err != nil {
@@ -364,7 +384,7 @@ func RegisterSkillRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 禁用/启用技能
-		skillRouter.POST("/:name/disable", func(c *gin.Context) {
+		skillRouter.POST("/:name/disable", middleware.AuthenticateToken(), func(c *gin.Context) {
 			name := c.Param("name")
 			var req struct {
 				Disabled bool `json:"disabled"`
@@ -529,4 +549,59 @@ func findSkillRootDir(extractDir string) string {
 	}
 
 	return ""
+}
+
+// copyDirectory 递归复制目录
+func copyDirectory(src, dest string) error {
+	// 确保目标目录存在
+	if err := os.MkdirAll(dest, 0755); err != nil {
+		return err
+	}
+
+	// 遍历源目录
+	return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+
+		// 获取相对路径
+		relPath, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+
+		// 构建目标路径
+		targetPath := filepath.Join(dest, relPath)
+
+		if info.IsDir() {
+			return os.MkdirAll(targetPath, 0755)
+		}
+
+		// 复制文件
+		return copyFile(path, targetPath)
+	})
+}
+
+// copyFile 复制单个文件
+func copyFile(src, dest string) error {
+	sourceFile, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer sourceFile.Close()
+
+	// 确保目标目录存在
+	destDir := filepath.Dir(dest)
+	if err := os.MkdirAll(destDir, 0755); err != nil {
+		return err
+	}
+
+	destFile, err := os.Create(dest)
+	if err != nil {
+		return err
+	}
+	defer destFile.Close()
+
+	_, err = io.Copy(destFile, sourceFile)
+	return err
 }

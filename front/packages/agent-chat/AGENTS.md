@@ -101,8 +101,7 @@ initAgentChatConfig({
   },
   // Token 存储配置（可选，使用自定义 key）
   tokenStorage: {
-    accessTokenKey: 'my_access_token',
-    refreshTokenKey: 'my_refresh_token',
+    tokenKey: 'my_token',
     userInfoKey: 'my_user_info'
   }
 })
@@ -117,8 +116,7 @@ initAgentChatConfig({
 | `websocket.port` | WebSocket 端口 | `3000` |
 | `websocket.path` | WebSocket 路径 | `/ws` |
 | `websocket.reconnectDelay` | 重连延迟（毫秒） | `3000` |
-| `tokenStorage.accessTokenKey` | Access Token 的 localStorage key | `power_claw_access_token` |
-| `tokenStorage.refreshTokenKey` | Refresh Token 的 localStorage key | `power_claw_refresh_token` |
+| `tokenStorage.tokenKey` | Token 的 localStorage key | `power_claw_token` |
 | `tokenStorage.userInfoKey` | 用户信息的 localStorage key | `power_claw_user_info` |
 
 **axios 实例：**
@@ -354,7 +352,7 @@ interface InternalStep {
 
 | 方法 | 说明 |
 |------|------|
-| `connect(accessToken?)` | 连接 WebSocket 并认证 |
+| `connect(sessionId?)` | 连接 WebSocket 并认证（需先登录） |
 | `disconnect()` | 断开连接 |
 | `sendMessage(content, documents?, targetAgent?, knowledgeIds?)` | 发送消息 |
 | `newSession()` | 新建会话 |
@@ -396,29 +394,29 @@ interface InternalStep {
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | `user` | `User \| null` | 当前用户信息 |
-| `accessToken` | `string \| null` | 访问令牌 |
-| `refreshToken` | `string \| null` | 刷新令牌 |
+| `token` | `string \| null` | 访问令牌 |
+| `isLoading` | `boolean` | 是否加载中 |
 
 **Computed:**
 
 | 属性 | 说明 |
 |------|------|
-| `isLoggedIn` | 是否已登录 |
-| `isAdmin` | 是否管理员 |
-| `isTenant` | 是否租户 |
+| `isLoggedIn` | 是否已登录（token 和 user 都存在） |
 
 **Actions:**
 
 | 方法 | 说明 |
 |------|------|
-| `login(data)` | 用户登录 |
-| `tenantLogin(data)` | 租户登录 |
-| `register(data)` | 用户注册 |
+| `init(params?)` | 初始化：从 localStorage 恢复 token 并调用 `/me` 验证 |
+| `login(data)` | 用户登录（成功后自动保存 user + token） |
+| `tenantLogin(data)` | 租户登录（token 需提前设置到请求头） |
 | `logout()` | 用户登出 |
-| `refresh()` | 刷新访问令牌 |
-| `fetchCurrentUser()` | 获取当前用户信息 |
+| `setToken(token)` | 手动设置 token |
+| `setUser(user)` | 手动设置用户信息 |
+| `setTokenStorageKey(key)` | 设置 token 的 localStorage key |
+| `setOnTokenExpiredCallback(cb)` | 设置 token 异常回调 |
 
-**持久化:** Token 和用户信息存储在 `localStorage`，Key 可通过 `initAgentChatConfig` 配置。
+**持久化:** Token 存储在 `localStorage`，Key 可通过 `initAgentChatConfig` 或 `setTokenStorageKey` 配置。
 
 ---
 

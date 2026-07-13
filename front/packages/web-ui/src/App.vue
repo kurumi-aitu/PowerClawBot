@@ -1,42 +1,26 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue';
+import { computed } from 'vue';
 import { useRoute } from 'vue-router';
+import { useRouter } from 'vue-router';
+import axios from 'axios';
 import MainLayout from './layouts/MainLayout.vue';
 import { useChatStore, useUserStore } from '@xyxandwxx/agent-chat';
-import { initAgentChatConfig, setAccessToken, clearAccessToken } from '@xyxandwxx/agent-chat';
+import { initAgentChatConfig } from '@xyxandwxx/agent-chat';
 import { configApi } from './api/index.js';
+import { ElMessage } from 'element-plus';
+import { setAppInitialized } from './router/index.js';
 
 const route = useRoute();
+const router = useRouter();
 const chatStore = useChatStore();
 const userStore = useUserStore();
 
-// 初始化 agent-chat 配置
-// 开发模式下 WebSocket 连接后端 3000 端口，生产模式下使用当前页面的 host/port
-const isDev = import.meta.env.DEV;
-initAgentChatConfig({
-  api: {
-    baseUrl: import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api'
-  },
-  websocket: {
-    host: import.meta.env.VITE_WS_HOST || 'localhost',
-    port: isDev
-      ? parseInt(import.meta.env.VITE_WS_PORT || '3000')
-      : parseInt(window.location.port || '3000'),
-    path: import.meta.env.VITE_WS_PATH || '/ws'
-  },
-  tokenStorage: {
-    accessToken: '',
-    refreshToken: '',
-    accessTokenKey: 'power_claw_access_token',
-    refreshTokenKey: 'power_claw_refresh_token',
-    userInfoKey: 'power_claw_user_info'
-  }
-});
-
-// 设置 Token 异常回调（使用 chat store 的方法）
-chatStore.setOnTokenExpired((code, message) => {
-  console.error('[App] Token expired:', code, message);
-  userStore.logout();
+// 注册 token 异常回调
+// WebSocket 认证失败或 HTTP 401/403 时触发
+userStore.setOnTokenExpiredCallback((code, message) => {
+  console.warn('[App] Token expired:', code, message);
+  ElMessage.warning('登录已过期，请重新登录');
+  router.push('/login');
 });
 
 // 判断是否需要布局（登录和注册页面不需要）
@@ -56,29 +40,16 @@ const loadChatSettings = async () => {
   }
 };
 
-// 监听登录状态，登录后连接 WebSocket，登出后断开
-watch(() => userStore.isLoggedIn, (loggedIn) => {
-  if (loggedIn) {
-    // 同步 token 到 agent-chat 配置
-    if (userStore.accessToken) {
-      setAccessToken(userStore.accessToken);
-    }
-    chatStore.connect(userStore.accessToken || undefined);
-    // 加载聊天设置
-    loadChatSettings();
-  } else {
-    // 清除 token
-    clearAccessToken();
-    chatStore.disconnect();
-  }
-}, { immediate: true });
-
-// 在应用启动时开始健康检查
-onMounted(() => {
-  // 初始化用户信息
-  userStore.initFromStorage();
+// 同步初始化登录状态（从 localStorage 恢复 token 和用户信息）
+userStore.init().then(() => {
+  console.log('用户信息初始化完成')
+  setAppInitialized(true);
 });
 
+// 已登录时异步加载聊天设置（不阻塞初始化）
+if (userStore.isLoggedIn) {
+  loadChatSettings();
+}
 
 </script>
 

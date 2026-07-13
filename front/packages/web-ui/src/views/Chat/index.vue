@@ -43,7 +43,7 @@ import SessionTabs from './components/SessionTabs.vue';
 import WorkspaceSidebar from './components/WorkspaceSidebar.vue';
 import { Folder } from '@element-plus/icons-vue';
 import { agentGroupsApi } from '@/api/index.js';
-import type { AgentGroup } from '@xyxandwxx/api-gateway';
+import type { AgentGroup } from '@xyxandwxx/agent-chat';
 
 const { t } = useI18n();
 const router = useRouter();

@@ -124,6 +124,9 @@ type IUserWorkflowSessionContext interface {
 	// GetUsername 获取用户名
 	GetUsername() string
 
+	// GetUser 获取用户信息
+	GetUser() *messages.User
+
 	// GetStartTime 获取开始时间
 	GetStartTime() int64
 
@@ -195,4 +198,10 @@ type IWorkflowPromptContextManager interface {
 
 	// GetUserHistorySessions 获取用户的会话历史记录
 	GetUserHistorySessions(username string) ([]messages.WorkflowContextHistoryHeader, error)
+
+	// DeleteSession 删除指定会话及其本地文件
+	DeleteSession(sessionId string) error
+
+	// UpdateSessionTitle 更新会话标题
+	UpdateSessionTitle(sessionId string, title string) error
 }

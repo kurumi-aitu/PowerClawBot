@@ -46,11 +46,6 @@
                         {{ userStore.isLoading ? '登录中...' : '登录' }}
                     </el-button>
                 </el-form-item>
-
-                <div class="login-footer">
-                    <span>还没有账户？</span>
-                    <el-link type="primary" @click="goToRegister">立即注册</el-link>
-                </div>
             </el-form>
         </div>
     </div>
@@ -119,11 +114,6 @@ const handleLogin = async () => {
         ElMessage.error(error.response?.data?.error || error.message || '登录失败，请检查用户名和密码');
     }
 };
-
-// 跳转到注册页面
-const goToRegister = () => {
-    router.push('/register');
-};
 </script>
 
 <style scoped lang="scss">
@@ -168,17 +158,6 @@ const goToRegister = () => {
         width: 100%;
         height: 44px;
         font-size: 16px;
-        font-weight: 500;
-    }
-}
-
-.login-footer {
-    text-align: center;
-    font-size: 14px;
-    color: #666;
-
-    .el-link {
-        margin-left: 4px;
         font-weight: 500;
     }
 }

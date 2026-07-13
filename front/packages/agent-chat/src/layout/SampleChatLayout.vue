@@ -8,6 +8,7 @@ import { useUserStore } from '../stores/user.js';
 import type { DocumentInfo } from '@xyxandwxx/api-gateway';
 import type { RunAgentInfo, AgentGroup } from '@xyxandwxx/api-gateway';
 import { RunAgentType } from '@xyxandwxx/api-gateway';
+import type { ExtraAgentData } from '../datastructs/index.js';
 
 // Props
 interface Props {
@@ -18,6 +19,8 @@ interface Props {
   showAgentInfo?: boolean;
   /** 是否启用文件上传功能 */
   isEnableFile?: boolean;
+  /** 是否启用知识库选择功能 */
+  input_isEnableKnowledge?: boolean;
   /** 自定义占位符文本，支持打字机效果 */
   placeholder?: string;
   /** 默认查询列表（消息为空时显示） */
@@ -28,6 +31,14 @@ interface Props {
   showTokensBar?: boolean;
   /** 用户是否使用默认头像（true 时显示通用图标，false 时显示用户名前2字符） */
   isUserDefaultAvatar?: boolean;
+  /** 水平对齐方式：Left（左对齐）、Center（居中）、Right（右对齐）、Full（填充） */
+  inputAreaHorizontalAlignment?: 'Left' | 'Center' | 'Right' | 'Full';
+  /** 边距，格式 '左 右'，如 '10px 10px'，分别表示距离左边和右边的距离 */
+  inputAreaMargin?: string;
+  /** 输入框宽度，如 '600px'、'80%' */
+  inputWidth?: string;
+  /** 外部传入的智能体数据，有值时 @ 列表直接使用，否则从后端获取 */
+  inputAgentsData?: ExtraAgentData[];
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -35,11 +46,16 @@ const props = withDefaults(defineProps<Props>(), {
   activityMaxEntries: 5,
   showAgentInfo: false,
   isEnableFile: true,
+  input_isEnableKnowledge: true,
   placeholder: '',
   defaultQuerys: () => [],
   groups: () => [],
   showTokensBar: false,
-  isUserDefaultAvatar: true
+  isUserDefaultAvatar: true,
+  inputAreaHorizontalAlignment: 'Full',
+  inputAreaMargin: '10px',
+  inputWidth: '',
+  inputAgentsData: () => []
 });
 
 const chatStore = useChatStore();
@@ -53,10 +69,10 @@ const isGroupChat = computed(() => selectedAgent.value === 'group-chat');
 // 入口智能体
 const entryAgent = computed(() => userStore.user?.agent);
 
-// 监听登录状态，登录后连接 WebSocket，登出后断开
+// 监听登录状态，登录后自动连接 WebSocket，登出后断开
 watch(() => userStore.isLoggedIn, (loggedIn) => {
   if (loggedIn) {
-    chatStore.connect(userStore.accessToken || undefined);
+    chatStore.connect();
   } else {
     chatStore.disconnect();
   }
@@ -67,10 +83,6 @@ watch(() => chatStore.connectionError, (error) => {
   if (error) {
     ElMessage.error(error);
   }
-});
-
-onMounted(() => {
-  userStore.initFromStorage();
 });
 
 // 发送消息
@@ -170,10 +182,15 @@ defineExpose({
         :theme="theme"
         :show-agent-info="showAgentInfo"
         :is-enable-file="isEnableFile"
+        :input_is-enable-knowledge="input_isEnableKnowledge"
         :placeholder="placeholder"
         :show-tokens-bar="showTokensBar"
         :current-agent-name="selectedAgent === 'group-chat' ? (entryAgent || '') : selectedAgent"
         :agent-tokens="chatStore.agentTokens"
+        :horizontal-alignment="inputAreaHorizontalAlignment"
+        :margin="inputAreaMargin"
+        :input-width="inputWidth"
+        :input-agents-data="inputAgentsData"
         @send="sendMessage"
         @terminate="terminateConversation"
       />

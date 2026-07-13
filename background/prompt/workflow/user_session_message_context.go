@@ -9,11 +9,19 @@ import (
 	serverids "power-claw-bot/common/serverIds"
 	"power-claw-bot/common/utils"
 	"time"
-
 )
 
 // UserSessionMessageContext 用户会话消息上下文，实现 IUserWorkflowSessionContext 接口
 type UserSessionMessageContext struct {
+	// 用户信息
+	user *messages.User
+	// 用户管理器
+	userManager interfaces.IUserManager
+	// 日志记录器
+	logger interfaces.ILogger
+	// 用户登录使用token
+	userToken string
+
 	Tokens                      *int
 	Title                       string
 	Username                    string
@@ -28,6 +36,22 @@ type UserSessionMessageContext struct {
 	RunAgentOrGroupMessageQueue []interfaces.AgentOrGroupSessionMessage
 	RunAgentOrGroupMessageStack []messages.IWorkflowStack
 	AgentGroups                 []string
+}
+
+// NewUserSessionMessageContext 创建用户会话消息上下文
+func NewUserSessionMessageContext() *UserSessionMessageContext {
+	return &UserSessionMessageContext{
+		AgentContexts:               make([]interfaces.IAgentBuildMessageContext, 0),
+		AgentGroups:                 make([]string, 0),
+		IssureBoards:                make([]interfaces.IIssueBoard, 0),
+		IssureBoardMessageQueue:     make(map[string][]interfaces.IIssueBoardSessionMessage),
+		IssureBoardExecuteStack:     make(map[string][]interfaces.IssureBoardStack),
+		RunAgentOrGroupMessageQueue: make([]interfaces.AgentOrGroupSessionMessage, 0),
+		RunAgentOrGroupMessageStack: make([]messages.IWorkflowStack, 0),
+		UsedModels:                  make(map[string]config.TokensUsage),
+		userManager:                 serverids.GetUserManager(),
+		logger:                      serverids.GetLogger(),
+	}
 }
 
 // GetSessionId 获取会话id
@@ -53,6 +77,19 @@ func (c *UserSessionMessageContext) SetTitle(title string) {
 // GetUsername 获取用户名
 func (c *UserSessionMessageContext) GetUsername() string {
 	return c.Username
+}
+
+// GetUser 获取用户信息
+func (c *UserSessionMessageContext) GetUser() *messages.User {
+	if c.user != nil {
+		return c.user
+	}
+	var err error
+	if c.user, err = c.userManager.GetUser(c.Username); err != nil {
+		c.logger.Error(fmt.Sprintf("[SessionRuntime] 获取用户 %s 失败: %v", c.Username, err))
+		return nil
+	}
+	return c.user
 }
 
 // GetStartTime 获取开始时间

@@ -4,11 +4,31 @@ import { createI18n } from 'vue-i18n';
 import ElementPlus, { ElMessage } from 'element-plus';
 import 'element-plus/dist/index.css';
 import * as ElementPlusIconsVue from '@element-plus/icons-vue';
-import { setNotifyHandler, setWebSocketConfig } from '@xyxandwxx/api-gateway';
+import { initAgentChatConfig, setNotifyHandler, setWebSocketConfig } from '@xyxandwxx/agent-chat';
 import App from './App.vue';
 import router from './router/index.js';
 import zhCN from './locales/zh-CN.js';
 import enUS from './locales/en-US.js';
+
+
+// 初始化 agent-chat 配置（只调用一次）
+const isDev = import.meta.env.DEV;
+initAgentChatConfig({
+  api: {
+    baseUrl: import.meta.env.VITE_API_BASE_URL || `${window.location.origin}/api`,
+  },
+  websocket: {
+    host: import.meta.env.VITE_WS_HOST || window.location.hostname,
+    port: isDev
+      ? parseInt(import.meta.env.VITE_WS_PORT || '3000')
+      : parseInt(window.location.port || '3000'),
+    path: import.meta.env.VITE_WS_PATH || '/ws'
+  },
+  tokenStorage: {
+    token: '',
+  }
+});
+
 
 // 设置通知处理器（将 Element Plus 的消息提示注入 api-gateway）
 setNotifyHandler({
@@ -21,7 +41,7 @@ setNotifyHandler({
 // 设置 WebSocket 配置
 const localUrl = new URL(window.location.href);
 setWebSocketConfig({
-    host: import.meta.env.VITE_WS_HOST || 'localhost',
+    host: import.meta.env.VITE_WS_HOST || window.location.hostname,
     port: import.meta.env.DEV
         ? parseInt(import.meta.env.VITE_WS_PORT || '3000')
         : parseInt(localUrl.port || '3000'),

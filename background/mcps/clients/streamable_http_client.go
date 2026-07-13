@@ -20,15 +20,28 @@ func NewStreamableHTTPMCPClient(config interfaces.MCPClientConfig) (*StreamableH
 		return nil, fmt.Errorf("URL is required for streamable HTTP transport")
 	}
 
-	httpClient := buildHTTPClient(config.Headers)
+	httpClient := buildHTTPClient(config.Env, config.Timeout)
 	transport := &mcp.StreamableClientTransport{
-		Endpoint:   config.Url,
-		HTTPClient: httpClient,
+		Endpoint:             config.Url,
+		HTTPClient:           httpClient,
+		DisableStandaloneSSE: true, // 禁用 standalone SSE 流，避免不支持 GET 的服务端导致连接超时
 	}
 
 	return &StreamableHTTPMCPClient{
 		sdkMCPClient: newSDKMCPClient(config, transport),
 	}, nil
+}
+
+// Fork 用叠加后的环境变量创建新的 StreamableHTTP 客户端实例并连接
+func (c *StreamableHTTPMCPClient) Fork(envs map[string]string) (interfaces.IToolsLibrary, error) {
+	newClient, err := NewStreamableHTTPMCPClient(mergeEnvs(c.config, envs))
+	if err != nil {
+		return nil, err
+	}
+	if err := newClient.Connect(); err != nil {
+		return nil, err
+	}
+	return newClient, nil
 }
 
 // Connect 连接
