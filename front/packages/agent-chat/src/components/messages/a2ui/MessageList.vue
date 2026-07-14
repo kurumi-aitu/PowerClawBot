@@ -6,18 +6,12 @@ import { basicCatalog, LitComponentApi } from '@a2ui/lit/v0_9';
 // @ts-ignore - MessageProcessor 类型定义问题
 import { MessageProcessor } from '@a2ui/web_core/v0_9';
 // @ts-ignore - markdown 渲染器
-import { renderMarkdown } from '@a2ui/markdown-it';
 import { SpecialEventNames, type SpecialEventData, type A2UIMessage } from '../../../constants/events.js';
 import { messagesApi } from '@xyxandwxx/api-gateway/api';
 import type { ToolCallGroup, ToolCallInfo, HistoryMessage } from '@xyxandwxx/api-gateway';
 import { User } from '@lucide/vue';
 import { formatTime } from '../../../utils/index.js';
 import { extractA2UIEvents, A2UI_EVENT_NAMES } from './utils/index.js';
-
-// 配置 markdown 渲染器
-if (typeof window !== 'undefined') {
-  (window as any).__a2ui_markdown_renderer = renderMarkdown;
-}
 
 // ==================== 常量 ====================
 
