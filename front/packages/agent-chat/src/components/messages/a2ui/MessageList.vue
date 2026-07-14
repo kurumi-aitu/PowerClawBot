@@ -282,34 +282,93 @@ const buildTimelineItems = (groups: ToolCallGroup[]): TimelineItem[] => {
 };
 
 /**
- * 从工具调用信息中提取 A2UI 事件
+ * 从工具调用信息中提取 A2UI 事件（用于历史数据恢复）
+ * 
+ * 历史数据格式：toolCalls 中存储的是工具参数，需要根据 toolName 构建 A2UI 消息
+ * 例如：
+ * {
+ *   toolName: "updateComponents",
+ *   args: "{\"surfaceId\": \"main\", \"components\": [...]}"
+ * }
+ * 
+ * 需要转换为：
+ * {
+ *   version: "v0.9",
+ *   updateComponents: { surfaceId: "main", components: [...] }
+ * }
  */
 const extractA2UIEvents = (toolCalls: ToolCallInfo[]): A2UIMessage[] => {
   const events: A2UIMessage[] = [];
 
   for (const tc of toolCalls) {
-    // 解析工具参数中的 A2UI 消息
+    // 解析工具参数
     try {
       const args = JSON.parse(tc.args || '{}');
-      // 检查是否包含 A2UI 消息结构
-      if (args.version && (args.createSurface || args.updateComponents || args.updateDataModel || args.deleteSurface)) {
-        events.push(args as A2UIMessage);
+      
+      // 根据 toolName 构建 A2UI 消息
+      if (tc.toolName === 'createSurface' && args.surfaceId) {
+        events.push({
+          version: 'v0.9',
+          createSurface: {
+            surfaceId: args.surfaceId,
+            catalogId: args.catalogId || 'https://a2ui.org/specification/v0_9/basic_catalog.json'
+          }
+        });
+      } else if (tc.toolName === 'updateComponents' && args.surfaceId && args.components) {
+        events.push({
+          version: 'v0.9',
+          updateComponents: {
+            surfaceId: args.surfaceId,
+            components: args.components
+          }
+        });
+      } else if (tc.toolName === 'updateDataModel' && args.surfaceId) {
+        events.push({
+          version: 'v0.9',
+          updateDataModel: {
+            surfaceId: args.surfaceId,
+            path: args.path || '/',
+            value: args.value
+          }
+        });
+      } else if (tc.toolName === 'deleteSurface' && args.surfaceId) {
+        events.push({
+          version: 'v0.9',
+          deleteSurface: {
+            surfaceId: args.surfaceId
+          }
+        });
       }
     } catch {
       // 解析失败，跳过
     }
   }
 
+  // 排序：确保 createSurface 在最前面，updateComponents 在 updateDataModel 前面
+  events.sort((a, b) => {
+    const getOrder = (event: A2UIMessage): number => {
+      if (event.createSurface) return 0;
+      if (event.updateComponents) return 1;
+      if (event.updateDataModel) return 2;
+      if (event.deleteSurface) return 3;
+      return 4;
+    };
+    return getOrder(a) - getOrder(b);
+  });
+
   return events;
 };
 
 /**
- * 恢复 A2UI 状态
+ * 恢复 A2UI 状态（从历史数据）
+ * 遍历所有工具调用分组，提取 A2UI 事件并处理
  */
 const restoreA2UIState = async (groups: ToolCallGroup[]) => {
   for (const group of groups) {
+    // 从历史工具调用数据中提取 A2UI 事件
     const a2uiEvents = extractA2UIEvents(group.toolCalls);
     for (const event of a2uiEvents) {
+      // 使用同一个 handleA2UIEvent 处理，因为 extractA2UIEvents 已经转换为正确格式
       handleA2UIEvent(event);
     }
   }
@@ -318,7 +377,18 @@ const restoreA2UIState = async (groups: ToolCallGroup[]) => {
 // ==================== A2UI 事件处理 ====================
 
 /**
- * 处理 A2UI 事件
+ * 处理 A2UI 事件（用于实时事件接收）
+ * 
+ * 实时事件格式：已经是完整的 A2UI 消息，包含 version 字段
+ * 例如：
+ * {
+ *   version: "v0.9",
+ *   updateComponents: { surfaceId: "main", components: [...] }
+ * }
+ * 
+ * 与历史数据的区别：
+ * - 历史数据需要通过 extractA2UIEvents 从 toolCalls.args 构建
+ * - 实时事件直接来自 WebSocket 的 specialEvent，已经是完整格式
  */
 const handleA2UIEvent = (data: A2UIMessage) => {
   // 处理事件数据，确保使用当前静态 surfaceId
