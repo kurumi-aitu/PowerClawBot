@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { useChatStore } from '../../../stores/chat.js';
 import { useUserStore } from '../../../stores/user.js';
 import { basicCatalog } from '@a2ui/lit/v0_9';
@@ -185,7 +185,7 @@ const loadLatest = async () => {
 
   try {
     const result = await messagesApi.getToolCalls(sessionId, {
-      toolName: SpecialEventNames.A2UI_CREATE_SURFACE, // 只获取包含 createSurface 的工具调用
+      toolName: "a2ui_", // 只获取包含 a2ui_ 的工具调用
       isLike: true,
       pageSize: DEFAULT_PAGE_SIZE,
       pageIndex: 0
@@ -362,6 +362,63 @@ const handleScroll = () => {
 // ==================== 生命周期 ====================
 
 let unsubscribeSpecialEvent: (() => void) | null = null;
+let unsubscribeSessionSwitch: (() => void) | null = null;
+// 当前活跃的 A2UI 条目索引
+let activeA2UIItemIndex = -1;
+
+/**
+ * 添加用户消息到时间线
+ */
+const addUserMessage = (message: HistoryMessage) => {
+  timelineItems.value.push({
+    type: 'user',
+    timestamp: message.timestamp,
+    userMessage: message
+  });
+  // 重置 A2UI 条目索引（新用户消息后会有新的 A2UI）
+  activeA2UIItemIndex = -1;
+};
+
+/**
+ * 添加或获取当前 A2UI 界面条目
+ */
+const getOrCreateA2UITimelineItem = (): number => {
+  // 如果已有活跃的 A2UI 条目，返回其索引
+  if (activeA2UIItemIndex >= 0 && activeA2UIItemIndex < timelineItems.value.length) {
+    return activeA2UIItemIndex;
+  }
+  
+  // 创建新的 A2UI 条目
+  const newIndex = timelineItems.value.length;
+  timelineItems.value.push({
+    type: 'a2ui',
+    timestamp: Date.now()
+  });
+  activeA2UIItemIndex = newIndex;
+  return newIndex;
+};
+
+// 监听用户消息变化（用于从历史加载的情况）
+watch(
+  () => {
+    const messages = chatStore.messages;
+    const userMessages: HistoryMessage[] = [];
+    for (const agent in messages) {
+      for (const msg of messages[agent]) {
+        if (msg.role === 'user') {
+          userMessages.push(msg);
+        }
+      }
+    }
+    return userMessages.length;
+  },
+  (newCount, oldCount) => {
+    // 只处理历史加载的情况（消息数量突然增加）
+    if (newCount > oldCount && oldCount === 0) {
+      // 从历史加载的消息已经在 loadLatest 中处理
+    }
+  }
+);
 
 onMounted(async () => {
   // 监听特殊事件
@@ -369,7 +426,20 @@ onMounted(async () => {
     if (A2UI_EVENT_NAMES.has(event.name)) {
       // 使用带顺序保证的事件处理
       handleA2UIEventWithOrder(event.data);
+      // 确保有 A2UI 时间线条目
+      getOrCreateA2UITimelineItem();
     }
+  });
+
+  // 监听会话切换事件
+  unsubscribeSessionSwitch = chatStore.onSessionSwitch(async (newSessionId) => {
+    console.log('[A2UI-Messages] Session switched, reloading for:', newSessionId);
+    // 清空当前数据
+    timelineItems.value = [];
+    activeA2UIItemIndex = -1;
+    resetPendingCache();
+    // 重新加载新会话的数据
+    await loadLatest();
   });
 
   // 加载最新数据
@@ -380,6 +450,9 @@ onUnmounted(() => {
   // 清理事件回调
   if (unsubscribeSpecialEvent) {
     unsubscribeSpecialEvent();
+  }
+  if (unsubscribeSessionSwitch) {
+    unsubscribeSessionSwitch();
   }
 
   // 清理处理器
@@ -392,7 +465,8 @@ defineExpose({
   loadLatest,
   loadMore,
   handleA2UIEvent,
-  resetPendingCache
+  resetPendingCache,
+  addUserMessage
 });
 </script>
 

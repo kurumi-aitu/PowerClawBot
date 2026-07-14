@@ -59,6 +59,9 @@ export const useChatStore = defineStore('chat', () => {
     // SpecialEvent 事件回调列表
     const specialEventCallbacks = ref<Array<(event: SpecialEventData) => void>>([]);
 
+    // 会话切换事件回调列表
+    const sessionSwitchCallbacks = ref<Array<(sessionId: string) => void>>([]);
+
     // 消息分页相关状态
     const messageLimit = ref<number>(50); // 消息展示上限
     const hasMoreMessages = ref<Record<string, boolean>>({}); // 是否有更多消息（按agent）
@@ -223,6 +226,31 @@ export const useChatStore = defineStore('chat', () => {
             const index = specialEventCallbacks.value.indexOf(callback);
             if (index > -1) {
                 specialEventCallbacks.value.splice(index, 1);
+            }
+        };
+    };
+
+    // ------------------ 会话切换事件处理 ------------------
+
+    /**
+     * 触发会话切换事件
+     * @param newSessionId 新的会话ID
+     */
+    const emitSessionSwitch = (newSessionId: string) => {
+        console.log('[Chat] Session switched to:', newSessionId);
+        sessionSwitchCallbacks.value.forEach(cb => cb(newSessionId));
+    };
+
+    /**
+     * 注册会话切换事件回调
+     * 当会话切换成功时触发
+     */
+    const onSessionSwitch = (callback: (sessionId: string) => void) => {
+        sessionSwitchCallbacks.value.push(callback);
+        return () => {
+            const index = sessionSwitchCallbacks.value.indexOf(callback);
+            if (index > -1) {
+                sessionSwitchCallbacks.value.splice(index, 1);
             }
         };
     };
@@ -1246,6 +1274,9 @@ export const useChatStore = defineStore('chat', () => {
 
             console.log('[Chat] Session switched successfully to:', targetSessionId);
 
+            // 触发会话切换事件
+            emitSessionSwitch(sessionId.value);
+
             // 触发会话变更回调（切换会话）
             onSessionChangedCallback?.(sessionId.value, 'switch');
         } catch (error) {
@@ -1296,6 +1327,7 @@ export const useChatStore = defineStore('chat', () => {
         loadMoreMessages,
         setOnTokenExpired,
         setOnSessionChanged,
-        onSpecialEvent
+        onSpecialEvent,
+        onSessionSwitch
     };
 });

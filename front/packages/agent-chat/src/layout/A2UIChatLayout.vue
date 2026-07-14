@@ -7,7 +7,7 @@ import { useChatStore } from '../stores/chat.js';
 import { useUserStore } from '../stores/user.js';
 import type { DocumentInfo } from '@xyxandwxx/api-gateway';
 import type { RunAgentInfo, AgentGroup } from '@xyxandwxx/api-gateway';
-import { RunAgentType } from '@xyxandwxx/api-gateway';
+import { RunAgentType, MessageRole } from '@xyxandwxx/api-gateway';
 import type { ExtraAgentData } from '../datastructs/index.js';
 
 // Props
@@ -159,6 +159,15 @@ const sendMessage = (
 
   // 通知 A2UI 消息列表清理缓存，准备接收新消息
   a2uiMessageListRef.value?.resetPendingCache();
+
+  // 添加用户消息到 A2UI 时间线
+  a2uiMessageListRef.value?.addUserMessage({
+    id: `${chatStore.sessionId}-${Date.now()}`,
+    role: MessageRole.User,
+    content,
+    agent: targetAgent.name,
+    timestamp: Date.now()
+  });
 };
 
 // 终止对话
