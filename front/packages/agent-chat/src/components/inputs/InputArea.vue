@@ -533,9 +533,13 @@ const fetchAgents = async () => {
 
 /**
  * 从后端加载知识库组列表
- * 条件：用户已登录、数据为空、且未获取过
+ * 条件：用户已登录、数据为空、且未获取过、且知识库功能已启用
  */
 const fetchKnowledgeGroups = async () => {
+  // 如果知识库功能被禁用，直接返回
+  if (!props.input_isEnableKnowledge) {
+    return;
+  }
   // 如果已获取过或数据不为空，跳过
   if (knowledgeFetched.value || knowledgeGroups.value.length > 0) {
     return;

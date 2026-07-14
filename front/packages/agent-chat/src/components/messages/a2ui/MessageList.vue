@@ -299,6 +299,7 @@ const buildTimelineItems = (groups: ToolCallGroup[]): TimelineItem[] => {
  */
 const extractA2UIEvents = (toolCalls: ToolCallInfo[]): A2UIMessage[] => {
   const events: A2UIMessage[] = [];
+  let hasCreateSurface = false;
 
   for (const tc of toolCalls) {
     // 解析工具参数
@@ -307,6 +308,7 @@ const extractA2UIEvents = (toolCalls: ToolCallInfo[]): A2UIMessage[] => {
       
       // 根据 toolName 构建 A2UI 消息
       if (tc.toolName === 'createSurface' && args.surfaceId) {
+        hasCreateSurface = true;
         events.push({
           version: 'v0.9',
           createSurface: {
@@ -342,6 +344,31 @@ const extractA2UIEvents = (toolCalls: ToolCallInfo[]): A2UIMessage[] => {
     } catch {
       // 解析失败，跳过
     }
+  }
+
+  // 如果没有 createSurface 事件，但在 updateComponents 或 updateDataModel 中使用了 surfaceId
+  // 则在最前面添加一个 createSurface 事件
+  if (!hasCreateSurface && events.length > 0) {
+    // 查找第一个使用的 surfaceId
+    let surfaceId = 'main';
+    for (const event of events) {
+      if (event.updateComponents?.surfaceId) {
+        surfaceId = event.updateComponents.surfaceId;
+        break;
+      }
+      if (event.updateDataModel?.surfaceId) {
+        surfaceId = event.updateDataModel.surfaceId;
+        break;
+      }
+    }
+    // 在最前面添加 createSurface
+    events.unshift({
+      version: 'v0.9',
+      createSurface: {
+        surfaceId,
+        catalogId: 'https://a2ui.org/specification/v0_9/basic_catalog.json'
+      }
+    });
   }
 
   // 排序：确保 createSurface 在最前面，updateComponents 在 updateDataModel 前面
