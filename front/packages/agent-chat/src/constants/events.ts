@@ -32,32 +32,41 @@ export interface SpecialEventData {
   data: any;
 }
 
+export interface A2UIUpdateComponentsEvent {
+  surfaceId: string;
+  components: any[];
+  timestamp: number;
+}
+
+export interface A2UIUpdateDataModelEvent {
+  surfaceId: string;
+  path: string;
+  value: any;
+  timestamp: number;
+}
+
+export interface A2UICreateSurfaceEvent {
+  surfaceId: string;
+  catalogId: string;
+  timestamp: number;
+}
+
+export interface A2UIDeleteSurfaceEvent {
+  surfaceId: string;
+  timestamp: number;
+}
+
 /**
  * A2UI 消息结构
  */
 export interface A2UIMessage {
   version: string;
-  createSurface?: {
-    surfaceId: string;
-    catalogId: string;
-  };
-  updateComponents?: {
-    surfaceId: string;
-    components: any[];
-  };
-  updateDataModel?: {
-    surfaceId: string;
-    path: string;
-    value: any;
-  };
-  deleteSurface?: {
-    surfaceId: string;
-  };
+  createSurface?: A2UICreateSurfaceEvent;
+  updateComponents?: A2UIUpdateComponentsEvent;
+  updateDataModel?: A2UIUpdateDataModelEvent;
+  deleteSurface?: A2UIDeleteSurfaceEvent;
 }
 
-/**
- * 判断是否为 A2UI 事件
- */
-export const isA2UIEvent = (eventName: string): boolean => {
-  return eventName.startsWith('a2ui_');
-};
+
+
+
