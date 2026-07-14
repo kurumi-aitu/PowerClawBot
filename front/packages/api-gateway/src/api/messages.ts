@@ -25,6 +25,35 @@ export interface MessagesResponse {
     };
 }
 
+/**
+ * 工具调用分组
+ */
+export interface ToolCallGroup {
+    /** 用户消息 */
+    userMessage: HistoryMessage;
+    /** 工具调用消息列表（可能有多条） */
+    toolMessages: HistoryMessage[];
+    /** 智能体名称 */
+    agent: string;
+    /** 会话ID */
+    sessionId: string;
+}
+
+/**
+ * 工具调用分页响应
+ */
+export interface ToolCallGroupsResponse {
+    /** 工具调用分组列表 */
+    groups: ToolCallGroup[];
+    /** 分页信息 */
+    pagination: {
+        total: number;
+        pageSize: number;
+        pageIndex: number;
+        hasMore: boolean;
+    };
+}
+
 export const messagesApi = {
     /**
      * 获取会话历史消息（分页）
@@ -61,5 +90,18 @@ export const messagesApi = {
      * @returns 删除结果
      */
     deleteMessage: (sessionId: string, messageId: string, agentName: string) =>
-        getApiInstance().delete<any, ApiResponse<{ messageId: string }>>(`/messages/${sessionId}/${messageId}`, { params: { agentName } })
+        getApiInstance().delete<any, ApiResponse<{ messageId: string }>>(`/messages/${sessionId}/${messageId}`, { params: { agentName } }),
+
+    /**
+     * 获取工具调用记录（分页）
+     * @param sessionId 会话ID
+     * @param params 查询参数
+     * @returns 工具调用分组列表
+     */
+    getToolCalls: (sessionId: string, params?: {
+        toolName?: string;
+        isLike?: boolean;
+        pageSize?: number;
+        pageIndex?: number;
+    }) => getApiInstance().get<any, ApiResponse<ToolCallGroupsResponse>>(`/messages/${sessionId}/tool-calls`, { params })
 };

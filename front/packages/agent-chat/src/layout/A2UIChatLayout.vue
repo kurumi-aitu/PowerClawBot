@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import A2UIMessageList from '../components/messages/a2ui/MessageList.vue';
-import SampleMessageList from '../components/messages/sample/MessageList.vue';
 import InputArea from '../components/inputs/InputArea.vue';
 import { useChatStore } from '../stores/chat.js';
 import { useUserStore } from '../stores/user.js';
@@ -20,16 +19,12 @@ interface Props {
   isEnableFile?: boolean;
   /** 是否启用知识库选择功能 */
   input_isEnableKnowledge?: boolean;
-  /** 自定义占位符文本，支持打字机效果 */
+  /** 自定义占位符文本 */
   placeholder?: string;
-  /** 默认查询列表（消息为空时显示） */
-  defaultQuerys?: string[];
   /** 智能体分组列表（用于判断目标是 agent 还是 group） */
   groups?: AgentGroup[];
   /** 是否显示上下文窗口能量条 */
   showTokensBar?: boolean;
-  /** 用户是否使用默认头像（true 时显示通用图标，false 时显示用户名前2字符） */
-  isUserDefaultAvatar?: boolean;
   /** 水平对齐方式 */
   inputAreaHorizontalAlignment?: 'Left' | 'Center' | 'Right' | 'Full';
   /** 边距 */
@@ -46,10 +41,8 @@ const props = withDefaults(defineProps<Props>(), {
   isEnableFile: true,
   input_isEnableKnowledge: true,
   placeholder: '',
-  defaultQuerys: () => [],
   groups: () => [],
   showTokensBar: false,
-  isUserDefaultAvatar: true,
   inputAreaHorizontalAlignment: 'Full',
   inputAreaMargin: '10px',
   inputWidth: '',
@@ -66,12 +59,7 @@ const emit = defineEmits<{
 
 const chatStore = useChatStore();
 const userStore = useUserStore();
-const messageListRef = ref<InstanceType<typeof SampleMessageList> | null>(null);
 const a2uiMessageListRef = ref<InstanceType<typeof A2UIMessageList> | null>(null);
-
-// 当前选择的智能体
-const selectedAgent = ref<string>('group-chat');
-const isGroupChat = computed(() => selectedAgent.value === 'group-chat');
 
 // 入口智能体
 const entryAgent = computed(() => userStore.user?.agent);
@@ -168,12 +156,6 @@ const sendMessage = (
   }
 
   chatStore.sendMessage(content, documents, targetAgent, knowledgeIds);
-  setTimeout(() => messageListRef.value?.scrollToBottom(), 100);
-};
-
-// 处理默认查询选择
-const handleSelectQuery = (query: string) => {
-  sendMessage(query);
 };
 
 // 终止对话
@@ -190,57 +172,36 @@ const terminateConversation = async () => {
 // 新建会话（供外部调用）
 const newSession = async () => {
   await chatStore.newSession();
-  selectedAgent.value = 'group-chat';
-  messageListRef.value?.scrollToBottom();
+  a2uiMessageListRef.value?.loadLatest();
 };
 
 // 切换会话（供外部调用）
 const changeSession = async (sessionId: string) => {
   await chatStore.changeSession(sessionId);
-  selectedAgent.value = 'group-chat';
-  messageListRef.value?.scrollToBottom();
+  a2uiMessageListRef.value?.loadLatest();
 };
 
 // 暴露方法给外部使用
 defineExpose({
   newSession,
   changeSession,
-  messageListRef,
   a2uiMessageListRef
 });
 </script>
 
 <template>
   <div :class="['a2ui-chat-layout', theme === 'light' ? 'theme-light' : 'theme-dark']">
-    <!-- 消息列表区域（包含普通消息和 A2UI 渲染） -->
+    <!-- A2UI 渲染区域 -->
     <div class="layout-messages">
-      <!-- 普通消息列表 -->
-      <SampleMessageList
-        ref="messageListRef"
-        :messages="chatStore.messages"
-        :current-agent="selectedAgent"
-        :is-group-chat="isGroupChat"
-        :show-tool-call-log="chatStore.showToolCallLog"
-        :is-loading="chatStore.isLoading"
-        :entry-agent="entryAgent"
+      <A2UIMessageList
+        ref="a2uiMessageListRef"
         :theme="theme"
-        :default-querys="defaultQuerys"
-        :is-user-default-avatar="isUserDefaultAvatar"
-        @select-query="handleSelectQuery"
+        @surface-created="handleSurfaceCreated"
+        @components-updated="handleComponentsUpdated"
+        @data-model-updated="handleDataModelUpdated"
+        @surface-deleted="handleSurfaceDeleted"
+        @user-action="handleA2UIAction"
       />
-
-      <!-- A2UI 渲染区域 -->
-      <div class="a2ui-render-section">
-        <A2UIMessageList
-          ref="a2uiMessageListRef"
-          :theme="theme"
-          @surface-created="handleSurfaceCreated"
-          @components-updated="handleComponentsUpdated"
-          @data-model-updated="handleDataModelUpdated"
-          @surface-deleted="handleSurfaceDeleted"
-          @user-action="handleA2UIAction"
-        />
-      </div>
     </div>
 
     <!-- 输入区域 -->
@@ -255,7 +216,7 @@ defineExpose({
         :input_is-enable-knowledge="input_isEnableKnowledge"
         :placeholder="placeholder"
         :show-tokens-bar="showTokensBar"
-        :current-agent-name="selectedAgent === 'group-chat' ? (entryAgent || '') : selectedAgent"
+        :current-agent-name="entryAgent || ''"
         :agent-tokens="chatStore.agentTokens"
         :horizontal-alignment="inputAreaHorizontalAlignment"
         :margin="inputAreaMargin"
@@ -294,21 +255,6 @@ defineExpose({
   flex: 1;
   overflow: hidden;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-/* A2UI 渲染区域 */
-.a2ui-render-section {
-  flex-shrink: 0;
-  max-height: 50%;
-  min-height: 200px;
-  border-top: 1px solid #30363d;
-  overflow: auto;
-}
-
-.theme-light .a2ui-render-section {
-  border-top-color: #e5e7eb;
 }
 
 /* 输入区域 */

@@ -143,6 +143,8 @@ export type {
 
   // Message types
   MessagesResponse,
+  ToolCallGroup,
+  ToolCallGroupsResponse,
 
   // Upload types
   UploadFileResult,

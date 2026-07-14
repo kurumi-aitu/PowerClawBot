@@ -47,6 +47,11 @@ export type {
 } from './types/messages.js';
 
 export type {
+    ToolCallGroup,
+    ToolCallGroupsResponse
+} from './api/messages.js';
+
+export type {
     UploadFileResult
 } from './api/upload.js';
 

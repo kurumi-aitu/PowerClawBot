@@ -16,6 +16,7 @@ import type {
 } from '@xyxandwxx/api-gateway';
 import { getWebSocketConfig as getLocalWebSocketConfig } from '../config.js';
 import { sleep } from '@/utils/index.js';
+import type { SpecialEventData } from '../constants/events.js';
 
 // ==================== 类型定义 ====================
 
@@ -55,8 +56,8 @@ export const useChatStore = defineStore('chat', () => {
     const showToolCallLog = ref<boolean>(true); // 是否展示工具调用日志
     const agentTokens = ref<Record<string, number>>({}); // 每个智能体的上下文窗口 token 数量
 
-    // A2UI 事件回调列表
-    const a2uiCallbacks = ref<Array<(event: any) => void>>([]);
+    // SpecialEvent 事件回调列表
+    const specialEventCallbacks = ref<Array<(event: SpecialEventData) => void>>([]);
 
     // 消息分页相关状态
     const messageLimit = ref<number>(50); // 消息展示上限
@@ -195,31 +196,33 @@ export const useChatStore = defineStore('chat', () => {
         return authErrorCode.value === 'TOKEN_EXPIRED' || authErrorCode.value === 'TOKEN_INVALID';
     });
 
-    // ------------------ A2UI 事件处理 ------------------
+    // ------------------ SpecialEvent 事件处理 ------------------
 
     /**
-     * 处理 A2UI 事件
-     * 仅触发回调，由外部组件处理具体逻辑
+     * 处理 SpecialEvent 事件
+     * 根据事件名称分发到对应的处理器
      */
-    const handleA2UIEvent = (data: any) => {
-        if (!data || !data.version) {
-            console.warn('[Chat] Invalid A2UI event data:', data);
+    const handleSpecialEvent = (data: SpecialEventData) => {
+        if (!data || !data.name) {
+            console.warn('[Chat] Invalid SpecialEvent data:', data);
             return;
         }
-        console.log('[Chat] A2UI Event:', data);
-        // 触发所有注册的回调
-        a2uiCallbacks.value.forEach(cb => cb(data));
+        console.log('[Chat] SpecialEvent:', data.name, data.data);
+
+        // 触发所有注册的回调（由外部组件处理具体逻辑）
+        specialEventCallbacks.value.forEach(cb => cb(data));
     };
 
     /**
-     * 注册 A2UI 事件回调
+     * 注册 SpecialEvent 事件回调
+     * 可以监听所有特殊事件
      */
-    const onA2UIEvent = (callback: (event: any) => void) => {
-        a2uiCallbacks.value.push(callback);
+    const onSpecialEvent = (callback: (event: SpecialEventData) => void) => {
+        specialEventCallbacks.value.push(callback);
         return () => {
-            const index = a2uiCallbacks.value.indexOf(callback);
+            const index = specialEventCallbacks.value.indexOf(callback);
             if (index > -1) {
-                a2uiCallbacks.value.splice(index, 1);
+                specialEventCallbacks.value.splice(index, 1);
             }
         };
     };
@@ -620,9 +623,9 @@ export const useChatStore = defineStore('chat', () => {
             currentThinkingMessageState[agent] = null;
         });
 
-        // 处理 A2UI 事件
-        transport.registerHandleMethod('onWeb/a2uiEvent', (data: any) => {
-            handleA2UIEvent(data);
+        // 处理特殊事件（包括 A2UI 事件）
+        transport.registerHandleMethod('onWeb/specialEvent', (data: SpecialEventData) => {
+            handleSpecialEvent(data);
         });
 
         return transport;
@@ -1293,6 +1296,6 @@ export const useChatStore = defineStore('chat', () => {
         loadMoreMessages,
         setOnTokenExpired,
         setOnSessionChanged,
-        onA2UIEvent
+        onSpecialEvent
     };
 });
