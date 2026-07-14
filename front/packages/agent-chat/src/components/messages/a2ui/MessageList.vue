@@ -28,6 +28,8 @@ const DEFAULT_PAGE_SIZE = 5;
 
 /** 时间线条目类型 */
 interface TimelineItem {
+  /** 唯一标识符 */
+  id: string;
   type: 'user' | 'a2ui';
   timestamp: number;
   /** 用户消息（仅 type=user 时有值） */
@@ -52,7 +54,6 @@ const props = withDefaults(defineProps<Props>(), {
 // ==================== 状态 ====================
 
 const chatStore = useChatStore();
-const userStore = useUserStore();
 
 // 时间线条目列表
 const timelineItems = ref<TimelineItem[]>([]);
@@ -68,8 +69,9 @@ let currentA2UIProcessor : undefined | MessageProcessor<LitComponentApi>  = unde
 let currentSurfaceId : string | undefined = undefined;
 
 // 初始化新的 A2UI 处理器
-function initNewA2uiProcessor() {
+function initNewA2uiProcessor(sufaceId : string) {
   currentA2UIProcessor = new MessageProcessor([basicCatalog]);
+  currentSurfaceId = sufaceId;
   currentA2UIProcessor.onSurfaceCreated((surface) => {
      // 动态绑定当前的最的消息块动态生成的 suface 元素
   });
@@ -108,7 +110,7 @@ async function appendTimeLine(item: TimelineItem) {
   if(item.type == 'user') {
     timelineItems.value.push(item);
     cacheItems.splice(0, cacheItems.length);
-    initNewA2uiProcessor();
+    initNewA2uiProcessor(item.id);
   } else {
     // 处理 A2UI 事件
     for (const event of item.a2uiEvents || []) {
