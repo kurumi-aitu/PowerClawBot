@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, nextTick } from 'vue';
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import { useChatStore } from '../../../stores/chat.js';
+import { useUserStore } from '../../../stores/user.js';
 import { basicCatalog } from '@a2ui/lit/v0_9';
 // @ts-ignore - MessageProcessor 类型定义问题
 import { MessageProcessor } from '@a2ui/web_core/v0_9';
 import { SpecialEventNames, type SpecialEventData, type A2UIMessage } from '../../../constants/events.js';
 import { messagesApi } from '@xyxandwxx/api-gateway/api';
-import type { ToolCallGroup, HistoryMessage } from '@xyxandwxx/agent-chat';
+import type { ToolCallGroup, HistoryMessage } from '@xyxandwxx/api-gateway';
+import { User } from '@lucide/vue';
+import { formatTime } from '../../../utils/index.js';
 
 // ==================== 常量 ====================
 
@@ -49,6 +52,7 @@ const props = withDefaults(defineProps<Props>(), {
 // ==================== 状态 ====================
 
 const chatStore = useChatStore();
+const userStore = useUserStore();
 
 // 时间线条目列表
 const timelineItems = ref<TimelineItem[]>([]);
@@ -61,12 +65,95 @@ const hasMore = ref(true);
 // 分页状态（从最新往旧）
 const pageIndex = ref(0);
 
+// 用户显示名称
+const userDisplayName = computed(() => {
+  const name = userStore.user?.username || '';
+  return name.length > 2 ? name.slice(-2) : name;
+});
+
 // Surface 元素引用
 const surfaceEl = ref<HTMLElement | null>(null);
 const listEl = ref<HTMLElement | null>(null);
 
 // A2UI 处理器（每个分组独立的处理器）
 const processors = new Map();
+
+// ==================== 事件缓存机制 ====================
+
+/**
+ * 待处理的 A2UI 事件缓存
+ * 用于处理 UPDATE_COMPONENTS 和 UPDATE_DATA 的顺序问题
+ */
+interface PendingA2UIState {
+  /** 是否已收到 components */
+  hasComponents: boolean;
+  /** 是否已收到 data */
+  hasData: boolean;
+  /** 缓存的 components 事件 */
+  componentsEvent: A2UIMessage | null;
+  /** 缓存的 data 事件 */
+  dataEvent: A2UIMessage | null;
+}
+
+// 当前待处理状态
+const pendingState: PendingA2UIState = {
+  hasComponents: false,
+  hasData: false,
+  componentsEvent: null,
+  dataEvent: null
+};
+
+/**
+ * 重置待处理缓存（用户发送新消息时调用）
+ */
+const resetPendingCache = () => {
+  pendingState.hasComponents = false;
+  pendingState.hasData = false;
+  pendingState.componentsEvent = null;
+  pendingState.dataEvent = null;
+};
+
+/**
+ * 处理 A2UI 事件（带顺序保证）
+ * - 如果两个事件都收到，直接渲染
+ * - 如果先收到 UPDATE_COMPONENTS，先渲染控件，等收到 UPDATE_DATA 再更新数据
+ * - 如果先收到 UPDATE_DATA，缓存起来，等收到 UPDATE_COMPONENTS 后一起渲染
+ */
+const handleA2UIEventWithOrder = (data: A2UIMessage) => {
+  // 判断事件类型
+  const isComponents = !!data.updateComponents;
+  const isData = !!data.updateDataModel;
+
+  if (isComponents) {
+    // 收到 components 事件
+    pendingState.hasComponents = true;
+    pendingState.componentsEvent = data;
+
+    // 先渲染 components
+    handleA2UIEvent(data);
+
+    // 如果之前已经收到了 data，现在一起更新
+    if (pendingState.hasData && pendingState.dataEvent) {
+      handleA2UIEvent(pendingState.dataEvent);
+      // 清理缓存
+      pendingState.dataEvent = null;
+    }
+  } else if (isData) {
+    // 收到 data 事件
+    pendingState.hasData = true;
+    pendingState.dataEvent = data;
+
+    // 如果已经收到了 components，直接更新数据
+    if (pendingState.hasComponents) {
+      handleA2UIEvent(data);
+      pendingState.dataEvent = null;
+    }
+    // 否则缓存起来，等收到 components 后一起渲染
+  } else {
+    // 其他事件（createSurface, deleteSurface）直接处理
+    handleA2UIEvent(data);
+  }
+};
 
 // ==================== 初始化 ====================
 
@@ -280,7 +367,8 @@ onMounted(async () => {
   // 监听特殊事件
   unsubscribeSpecialEvent = chatStore.onSpecialEvent((event: SpecialEventData) => {
     if (A2UI_EVENT_NAMES.has(event.name)) {
-      handleA2UIEvent(event.data);
+      // 使用带顺序保证的事件处理
+      handleA2UIEventWithOrder(event.data);
     }
   });
 
@@ -303,7 +391,8 @@ onUnmounted(() => {
 defineExpose({
   loadLatest,
   loadMore,
-  handleA2UIEvent
+  handleA2UIEvent,
+  resetPendingCache
 });
 </script>
 
@@ -334,12 +423,15 @@ defineExpose({
         class="a2ui-timeline-item"
       >
         <!-- 用户消息 -->
-        <div v-if="item.type === 'user'" class="a2ui-user-message">
-          <div class="a2ui-user-message__content">
-            {{ item.userMessage?.content }}
-          </div>
-          <div class="a2ui-user-message__time">
-            {{ new Date(item.timestamp).toLocaleTimeString() }}
+        <div v-if="item.type === 'user'" class="a2ui-user-block">
+          <div class="a2ui-body-row a2ui-body-row--user">
+            <div class="a2ui-user-bubble">
+              <div class="a2ui-user-text">{{ item.userMessage?.content }}</div>
+              <div class="a2ui-user-time">{{ formatTime(item.timestamp) }}</div>
+            </div>
+            <div class="a2ui-user-avatar">
+              <User :size="14" />
+            </div>
           </div>
         </div>
 
@@ -364,8 +456,14 @@ defineExpose({
   --a2ui-text: #c9d1d9;
   --a2ui-text-secondary: #8b949e;
   --a2ui-border: #30363d;
-  --a2ui-user-bg: #1a1a2e;
+  --a2ui-user-bg: #1c2333;
+  --a2ui-user-border: #2d3548;
+  --a2ui-user-avatar-bg: #2d3548;
+  --a2ui-user-avatar-border: #3d4a5c;
+  --a2ui-user-avatar-color: #8b949e;
+  --a2ui-user-time: #6b7280;
   --a2ui-surface-bg: #0d1117;
+  --a2ui-scroll-shadow: rgba(0, 0, 0, 0.2);
 }
 
 /* 亮色主题 */
@@ -374,8 +472,14 @@ defineExpose({
   --a2ui-text: #1f2937;
   --a2ui-text-secondary: #6b7280;
   --a2ui-border: #e5e7eb;
-  --a2ui-user-bg: #f3f4f6;
+  --a2ui-user-bg: #eff6ff;
+  --a2ui-user-border: #bfdbfe;
+  --a2ui-user-avatar-bg: #dbeafe;
+  --a2ui-user-avatar-border: #93c5fd;
+  --a2ui-user-avatar-color: #3b82f6;
+  --a2ui-user-time: #9ca3af;
   --a2ui-surface-bg: #ffffff;
+  --a2ui-scroll-shadow: rgba(0, 0, 0, 0.05);
 }
 
 .a2ui-message-list {
@@ -385,6 +489,7 @@ defineExpose({
   overflow-y: auto;
   background-color: var(--a2ui-bg);
   color: var(--a2ui-text);
+  padding: 16px 0;
 }
 
 /* 加载状态 */
@@ -409,30 +514,63 @@ defineExpose({
 
 /* 时间线条目 */
 .a2ui-timeline-item {
-  padding: 8px 16px;
+  padding: 0 16px;
+  margin-bottom: 4px;
 }
 
-/* 用户消息 */
-.a2ui-user-message {
-  background-color: var(--a2ui-user-bg);
-  border-radius: 12px;
-  padding: 12px 16px;
-  max-width: 80%;
-  margin-left: auto;
+/* ==================== 用户消息块 ==================== */
+.a2ui-user-block {
+  margin-bottom: 4px;
 }
 
-.a2ui-user-message__content {
-  font-size: 14px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  word-break: break-word;
+.a2ui-body-row--user {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-left: 80px;
 }
 
-.a2ui-user-message__time {
-  font-size: 11px;
-  color: var(--a2ui-text-secondary);
+.a2ui-user-avatar {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
   margin-top: 4px;
-  text-align: right;
+  border-radius: 4px;
+  background-color: var(--a2ui-user-avatar-bg);
+  border: 1px solid var(--a2ui-user-avatar-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--a2ui-user-avatar-color);
+  box-shadow: 0 1px 2px var(--a2ui-scroll-shadow);
+}
+
+.a2ui-user-bubble {
+  background-color: var(--a2ui-user-bg);
+  border: 1px solid var(--a2ui-user-border);
+  border-radius: 12px;
+  border-top-right-radius: 4px;
+  padding: 28px 14px 14px 14px;
+  box-shadow: 0 1px 2px var(--a2ui-scroll-shadow);
+  position: relative;
+  min-width: 150px;
+}
+
+.a2ui-user-text {
+  font-size: 13px;
+  color: var(--a2ui-text);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.a2ui-user-time {
+  position: absolute;
+  right: 12px;
+  top: 8px;
+  font-size: 10px;
+  color: var(--a2ui-user-time);
+  font-family: 'SF Mono', 'Fira Code', monospace;
 }
 
 /* A2UI Surface 包装器 */

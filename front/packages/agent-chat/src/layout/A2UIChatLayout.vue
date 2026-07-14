@@ -156,6 +156,9 @@ const sendMessage = (
   }
 
   chatStore.sendMessage(content, documents, targetAgent, knowledgeIds);
+
+  // 通知 A2UI 消息列表清理缓存，准备接收新消息
+  a2uiMessageListRef.value?.resetPendingCache();
 };
 
 // 终止对话
