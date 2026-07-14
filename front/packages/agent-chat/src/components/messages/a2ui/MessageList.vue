@@ -67,8 +67,14 @@ let processor: MessageProcessor<LitComponentApi> | null = null;
 // Surface 元素引用 Map<surfaceId, HTMLElement>
 const surfaceRefs = new Map<string, HTMLElement>();
 
-// Surface 数据缓存 Map<surfaceId, { components, data, surfaceCreated }>
-const surfaceCache = new Map<string, { components?: any; data?: any; surfaceCreated?: boolean }>();
+// Surface 数据缓存 Map<surfaceId, { components, data, surfaceCreated, pendingComponents, pendingData }>
+const surfaceCache = new Map<string, { 
+  components?: any; 
+  data?: any; 
+  surfaceCreated?: boolean;
+  pendingComponents?: any;
+  pendingData?: any;
+}>();
 
 // 当前活跃的用户消息ID（用于关联新创建的 Surface）
 let activeUserMessageId: string | null = null;
@@ -157,17 +163,29 @@ const createSurface = (surfaceId: string) => {
   newCache.surfaceCreated = true;
   surfaceCache.set(surfaceId, newCache);
 
+  // 处理缓存的事件
+  if (newCache.pendingComponents) {
+    console.log('[A2UI] Processing cached components for:', surfaceId);
+    processUpdateComponents(surfaceId, newCache.pendingComponents);
+    newCache.pendingComponents = null;
+  }
+  if (newCache.pendingData) {
+    console.log('[A2UI] Processing cached data for:', surfaceId);
+    processUpdateData(surfaceId, newCache.pendingData);
+    newCache.pendingData = null;
+  }
+
   // 清理超出限制的旧 Surface
   cleanupOldSurfaces();
 };
 
 /**
- * 更新 Surface 组件
+ * 更新 Surface 组件（内部实现）
  */
-const updateSurfaceComponents = (surfaceId: string, data: any) => {
+const processUpdateComponents = (surfaceId: string, data: any) => {
   if (!processor) return;
 
-  // 处理数据格式：可能是 { surfaceId, components, timestamp } 或直接是数组
+  // 处理数据格式
   let components: any[];
   let actualSurfaceId = surfaceId;
 
@@ -181,11 +199,6 @@ const updateSurfaceComponents = (surfaceId: string, data: any) => {
     return;
   }
 
-  // 缓存数据
-  const cache = surfaceCache.get(actualSurfaceId) || {};
-  cache.components = components;
-  surfaceCache.set(actualSurfaceId, cache);
-
   console.log('[A2UI] Updating components for:', actualSurfaceId, 'count:', components.length);
   processor.processMessages([{
     version: 'v0.9' as const,
@@ -196,7 +209,8 @@ const updateSurfaceComponents = (surfaceId: string, data: any) => {
   } as any]);
 
   // 如果有缓存的数据，一起更新
-  if (cache.data) {
+  const cache = surfaceCache.get(actualSurfaceId);
+  if (cache?.data) {
     processor.processMessages([{
       version: 'v0.9' as const,
       updateDataModel: {
@@ -208,12 +222,33 @@ const updateSurfaceComponents = (surfaceId: string, data: any) => {
 };
 
 /**
- * 更新 Surface 数据
+ * 更新 Surface 组件（外部调用）
  */
-const updateSurfaceData = (surfaceId: string, data: any) => {
+const updateSurfaceComponents = (surfaceId: string, data: any) => {
+  const cache = surfaceCache.get(surfaceId);
+
+  // 如果 Surface 还未创建，缓存事件
+  if (!cache?.surfaceCreated) {
+    console.log('[A2UI] Surface not ready, caching components for:', surfaceId);
+    const newCache = cache || {};
+    newCache.pendingComponents = data;
+    surfaceCache.set(surfaceId, newCache);
+    return;
+  }
+
+  // 缓存组件数据
+  cache.components = Array.isArray(data) ? data : data?.components;
+
+  processUpdateComponents(surfaceId, data);
+};
+
+/**
+ * 更新 Surface 数据（内部实现）
+ */
+const processUpdateData = (surfaceId: string, data: any) => {
   if (!processor) return;
 
-  // 处理数据格式：可能是 { surfaceId, path, value, timestamp } 或 { path, value }
+  // 处理数据格式
   let actualSurfaceId = surfaceId;
   let dataPayload: any;
 
@@ -225,21 +260,44 @@ const updateSurfaceData = (surfaceId: string, data: any) => {
     dataPayload = data;
   }
 
+  console.log('[A2UI] Updating data for:', actualSurfaceId);
+  processor.processMessages([{
+    version: 'v0.9' as const,
+    updateDataModel: {
+      surfaceId: actualSurfaceId,
+      ...dataPayload
+    }
+  } as any]);
+};
+
+/**
+ * 更新 Surface 数据（外部调用）
+ */
+const updateSurfaceData = (surfaceId: string, data: any) => {
+  const cache = surfaceCache.get(surfaceId);
+
+  // 如果 Surface 还未创建，缓存事件
+  if (!cache?.surfaceCreated) {
+    console.log('[A2UI] Surface not ready, caching data for:', surfaceId);
+    const newCache = cache || {};
+    newCache.pendingData = data;
+    surfaceCache.set(surfaceId, newCache);
+    return;
+  }
+
   // 缓存数据
-  const cache = surfaceCache.get(actualSurfaceId) || {};
+  let dataPayload: any;
+  if (data && data.surfaceId) {
+    const { surfaceId: _, timestamp: __, ...rest } = data;
+    dataPayload = rest;
+  } else {
+    dataPayload = data;
+  }
   cache.data = dataPayload;
-  surfaceCache.set(actualSurfaceId, cache);
 
   // 如果有组件，直接更新数据
   if (cache.components) {
-    console.log('[A2UI] Updating data for:', actualSurfaceId);
-    processor.processMessages([{
-      version: 'v0.9' as const,
-      updateDataModel: {
-        surfaceId: actualSurfaceId,
-        ...dataPayload
-      }
-    } as any]);
+    processUpdateData(surfaceId, data);
   }
 };
 
