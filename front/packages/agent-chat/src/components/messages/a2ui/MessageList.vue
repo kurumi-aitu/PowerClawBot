@@ -5,21 +5,21 @@ import { useUserStore } from '../../../stores/user.js';
 import { basicCatalog, LitComponentApi } from '@a2ui/lit/v0_9';
 // @ts-ignore - MessageProcessor 类型定义问题
 import { MessageProcessor } from '@a2ui/web_core/v0_9';
+// @ts-ignore - markdown 渲染器
+import { renderMarkdown } from '@a2ui/markdown-it';
 import { SpecialEventNames, type SpecialEventData, type A2UIMessage } from '../../../constants/events.js';
 import { messagesApi } from '@xyxandwxx/api-gateway/api';
 import type { ToolCallGroup, ToolCallInfo, HistoryMessage } from '@xyxandwxx/api-gateway';
 import { User } from '@lucide/vue';
 import { formatTime } from '../../../utils/index.js';
+import { extractA2UIEvents, A2UI_EVENT_NAMES } from './utils/index.js';
+
+// 配置 markdown 渲染器
+if (typeof window !== 'undefined') {
+  (window as any).__a2ui_markdown_renderer = renderMarkdown;
+}
 
 // ==================== 常量 ====================
-
-// A2UI 事件名称集合
-const A2UI_EVENT_NAMES = new Set<string>([
-  SpecialEventNames.A2UI_CREATE_SURFACE,
-  SpecialEventNames.A2UI_UPDATE_COMPONENTS,
-  SpecialEventNames.A2UI_UPDATE_DATA,
-  SpecialEventNames.A2UI_DELETE_SURFACE
-]);
 
 // 默认每页加载数量
 const DEFAULT_PAGE_SIZE = 5;
@@ -107,17 +107,21 @@ const createProcessor = (userMessageId: string): ProcessorInstance => {
     const surfaceEl = document.getElementById(`a2ui-surface-${userMessageId}`);
     if (surfaceEl) {
       (surfaceEl as any).surface = surface;
+      console.log('[A2UI] Surface bound to element:', `a2ui-surface-${userMessageId}`);
+    } else {
+      console.warn('[A2UI] Surface element not found, will retry...');
+      // 延迟重试绑定
+      setTimeout(() => {
+        const retryEl = document.getElementById(`a2ui-surface-${userMessageId}`);
+        if (retryEl) {
+          (retryEl as any).surface = surface;
+          console.log('[A2UI] Surface bound to element (retry):', `a2ui-surface-${userMessageId}`);
+        } else {
+          console.error('[A2UI] Surface element still not found after retry');
+        }
+      }, 100);
     }
   });
-
-  // 主动创建 Surface
-  processor.processMessages([{
-    version: 'v0.9',
-    createSurface: {
-      surfaceId: userMessageId,
-      catalogId: basicCatalog.id,
-    }
-  }]);
 
   // 添加到渲染器列表
   processors.set(userMessageId, instance);
@@ -127,6 +131,20 @@ const createProcessor = (userMessageId: string): ProcessorInstance => {
   cleanupOldProcessors();
 
   return instance;
+};
+
+/**
+ * 创建 Surface（需要在 DOM 更新后调用）
+ */
+const createSurface = (processor: MessageProcessor<LitComponentApi>, surfaceId: string) => {
+  console.log('[A2UI] Creating surface with ID:', surfaceId);
+  processor.processMessages([{
+    version: 'v0.9',
+    createSurface: {
+      surfaceId,
+      catalogId: basicCatalog.id,
+    }
+  } as any]);
 };
 
 /**
@@ -186,6 +204,8 @@ const destroyAllProcessors = () => {
  */
 const handleUpdateComponents = (data: any, processorId?: string) => {
   const id = processorId || activeProcessorId;
+  console.log('[A2UI] handleUpdateComponents:', { id, data });
+  
   if (!id) {
     console.warn('[A2UI] No active processor for updateComponents');
     return;
@@ -201,23 +221,27 @@ const handleUpdateComponents = (data: any, processorId?: string) => {
   instance.componentsData = data;
 
   // 处理事件
-  instance.processor.processMessages([{
-    version: 'v0.9',
+  const message = {
+    version: 'v0.9' as const,
     updateComponents: {
       ...data,
       surfaceId: id
     }
-  }]);
+  };
+  console.log('[A2UI] Processing updateComponents message:', message);
+  instance.processor.processMessages([message as any]);
 
   // 如果已有数据缓存，一起更新
   if (instance.dataModelData) {
-    instance.processor.processMessages([{
-      version: 'v0.9',
+    const dataMessage = {
+      version: 'v0.9' as const,
       updateDataModel: {
         ...instance.dataModelData,
         surfaceId: id
       }
-    }]);
+    };
+    console.log('[A2UI] Processing cached updateDataModel:', dataMessage);
+    instance.processor.processMessages([dataMessage as any]);
   }
 };
 
@@ -226,6 +250,8 @@ const handleUpdateComponents = (data: any, processorId?: string) => {
  */
 const handleUpdateDataModel = (data: any, processorId?: string) => {
   const id = processorId || activeProcessorId;
+  console.log('[A2UI] handleUpdateDataModel:', { id, data });
+  
   if (!id) {
     console.warn('[A2UI] No active processor for updateDataModel');
     return;
@@ -242,13 +268,17 @@ const handleUpdateDataModel = (data: any, processorId?: string) => {
 
   // 如果已有组件，直接更新数据
   if (instance.componentsData) {
-    instance.processor.processMessages([{
-      version: 'v0.9',
+    const message = {
+      version: 'v0.9' as const,
       updateDataModel: {
         ...data,
         surfaceId: id
       }
-    }]);
+    };
+    console.log('[A2UI] Processing updateDataModel message:', message);
+    instance.processor.processMessages([message as any]);
+  } else {
+    console.log('[A2UI] Components not ready, caching data for later');
   }
 };
 
@@ -283,11 +313,12 @@ const addUserMessage = (message: HistoryMessage): string => {
     userMessage: message
   });
 
-  // 创建新的渲染器
-  createProcessor(id);
+  // 创建新的渲染器（不创建 Surface）
+  const processor = createProcessor(id);
 
-  // 滚动到底部
+  // 等待 DOM 更新后创建 Surface
   nextTick(() => {
+    createSurface(processor.processor, id);
     scrollToBottom();
   });
 
@@ -423,25 +454,29 @@ const loadMore = async () => {
  * @param prepend 是否添加到列表前面
  */
 const restoreFromHistory = async (groups: ToolCallGroup[], prepend = false) => {
+  console.log('[A2UI] Restoring from history:', groups.length, 'groups');
   const newItems: TimelineItem[] = [];
 
   for (const group of groups) {
     // 添加用户消息
     if (group.userMessage) {
       const userItemId = group.userMessage.id;
+      console.log('[A2UI] Processing user message:', userItemId);
       
-      // 创建渲染器
+      // 创建渲染器（不创建 Surface）
       const processor = createProcessor(userItemId);
+      console.log('[A2UI] Created processor for:', userItemId);
 
-      // 提取 A2UI 事件并处理
+      // 提取 A2UI 事件并缓存
       const a2uiEvents = extractA2UIEvents(group.toolCalls);
+      console.log('[A2UI] Extracted events:', a2uiEvents.length, 'for user:', userItemId);
       
-      // 按顺序处理事件
+      // 缓存事件数据到渲染器
       for (const event of a2uiEvents) {
         if (event.updateComponents) {
-          handleUpdateComponents(event.updateComponents, userItemId);
+          processor.componentsData = event.updateComponents;
         } else if (event.updateDataModel) {
-          handleUpdateDataModel(event.updateDataModel, userItemId);
+          processor.dataModelData = event.updateDataModel;
         }
       }
 
@@ -473,73 +508,28 @@ const restoreFromHistory = async (groups: ToolCallGroup[], prepend = false) => {
   } else {
     timelineItems.value = newItems;
   }
-};
+  
+  console.log('[A2UI] Timeline items count:', timelineItems.value.length);
 
-/**
- * 从工具调用信息中提取 A2UI 事件
- */
-const extractA2UIEvents = (toolCalls: ToolCallInfo[]): A2UIMessage[] => {
-  const events: A2UIMessage[] = [];
-
-  for (const tc of toolCalls) {
-    try {
-      const args = JSON.parse(tc.args || '{}');
-
-      if (tc.toolName === 'createSurface' && args.surfaceId) {
-        events.push({
-          version: 'v0.9',
-          createSurface: {
-            surfaceId: args.surfaceId,
-            catalogId: args.catalogId || 'https://a2ui.org/specification/v0_9/basic_catalog.json',
-            timestamp: tc.timestamp
-          }
-        });
-      } else if (tc.toolName === 'updateComponents' && args.surfaceId && args.components) {
-        events.push({
-          version: 'v0.9',
-          updateComponents: {
-            surfaceId: args.surfaceId,
-            components: args.components,
-            timestamp: tc.timestamp
-          }
-        });
-      } else if (tc.toolName === 'updateDataModel' && args.surfaceId) {
-        events.push({
-          version: 'v0.9',
-          updateDataModel: {
-            surfaceId: args.surfaceId,
-            path: args.path || '/',
-            value: args.value,
-            timestamp: tc.timestamp
-          }
-        });
-      } else if (tc.toolName === 'deleteSurface' && args.surfaceId) {
-        events.push({
-          version: 'v0.9',
-          deleteSurface: {
-            surfaceId: args.surfaceId,
-            timestamp: tc.timestamp
-          }
-        });
-      }
-    } catch {
-      // 解析失败，跳过
+  // 等待 DOM 更新后创建 Surface 并处理事件
+  await nextTick();
+  
+  // 为每个处理器创建 Surface 并处理缓存的事件
+  for (const [id, instance] of processors) {
+    console.log('[A2UI] Creating surface for:', id);
+    createSurface(instance.processor, id);
+    
+    // 处理缓存的组件数据
+    if (instance.componentsData) {
+      console.log('[A2UI] Processing cached components for:', id);
+      handleUpdateComponents(instance.componentsData, id);
+    }
+    // 处理缓存的数据
+    if (instance.dataModelData) {
+      console.log('[A2UI] Processing cached data for:', id);
+      handleUpdateDataModel(instance.dataModelData, id);
     }
   }
-
-  // 排序：确保 createSurface 在最前面
-  events.sort((a, b) => {
-    const getOrder = (event: A2UIMessage): number => {
-      if (event.createSurface) return 0;
-      if (event.updateComponents) return 1;
-      if (event.updateDataModel) return 2;
-      if (event.deleteSurface) return 3;
-      return 4;
-    };
-    return getOrder(a) - getOrder(b);
-  });
-
-  return events;
 };
 
 // ==================== 滚动处理 ====================
