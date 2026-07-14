@@ -65,13 +65,24 @@ const hasMore = ref(true);
 // 分页状态（从最新往旧）
 const pageIndex = ref(0);
 let currentA2UIProcessor : undefined | MessageProcessor<LitComponentApi>  = undefined;
+let currentSurfaceId : string | undefined = undefined;
 
-
+// 初始化新的 A2UI 处理器
 function initNewA2uiProcessor() {
   currentA2UIProcessor = new MessageProcessor([basicCatalog]);
   currentA2UIProcessor.onSurfaceCreated((surface) => {
-    surface.
+     // 动态绑定当前的最的消息块动态生成的 suface 元素
   });
+  // 主动创建默认的 surface
+  currentA2UIProcessor.processMessages([
+    {
+      version: 'v0.9',
+      createSurface: {
+        surfaceId: currentSurfaceId!!,
+        catalogId: basicCatalog.id,
+      }
+    },
+  ]);
 }
 
 
@@ -97,7 +108,7 @@ async function appendTimeLine(item: TimelineItem) {
   if(item.type == 'user') {
     timelineItems.value.push(item);
     cacheItems.splice(0, cacheItems.length);
-    currentA2UIProcessor = new MessageProcessor([basicCatalog]);
+    initNewA2uiProcessor();
   } else {
     // 处理 A2UI 事件
     for (const event of item.a2uiEvents || []) {
