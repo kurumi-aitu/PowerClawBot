@@ -232,6 +232,11 @@ defineExpose({
   border-bottom: 1px solid #313244;
 }
 
+.sidebar.collapsed .user-info {
+  justify-content: center;
+  padding: 12px 8px;
+}
+
 .user-avatar {
   background-color: #89b4fa;
   color: #1e1e2e;
@@ -263,6 +268,14 @@ defineExpose({
 .collapse-btn:hover {
   color: #cdd6f4;
   background-color: #313244;
+}
+
+.sidebar.collapsed .user-avatar {
+  display: none;
+}
+
+.sidebar.collapsed .collapse-btn {
+  margin: 0 auto;
 }
 
 .sidebar-header {
