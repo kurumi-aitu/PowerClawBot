@@ -19,10 +19,10 @@ const (
 	// A2UICatalogId 默认目录 ID
 	A2UICatalogId = "https://a2ui.org/specification/v0_9/basic_catalog.json"
 
-	A2UI_CreateSurface    = "a2ui_createSurface"
-	A2UI_UpdateComponents = "a2ui_updateComponents"
-	A2UI_UpdateData       = "a2ui_updateData"
-	A2UI_DeleteSurface    = "a2ui_deleteSurface"
+	A2UI_CreateSurface    = "createSurface"
+	A2UI_UpdateComponents = "updateComponents"
+	A2UI_UpdateData       = "updateDataModel"
+	A2UI_DeleteSurface    = "deleteSurface"
 )
 
 // makeTool 创建工具实例（内部辅助函数）

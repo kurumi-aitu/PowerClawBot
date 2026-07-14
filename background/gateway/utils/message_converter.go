@@ -20,12 +20,25 @@ func handleAssistantMessageToolCall(assistant messages.BaseMessage, historyMessa
 		if toolResult == nil {
 			continue
 		}
+
+		// 处理参数（toolCallMaxChars 为 0 时不截断）
+		args := toolCall.Arguments
+		if toolCallMaxChars > 0 {
+			args = utils.TruncateText(args, toolCallMaxChars)
+		}
+
+		// 处理结果（toolCallMaxChars 为 0 时不截断）
+		result := toolResult.Content
+		if toolCallMaxChars > 0 {
+			result = utils.TruncateText(result, toolCallMaxChars)
+		}
+
 		toolCallItem := data.ToolCall{
 			ToolName: toolCall.Name,
-			Args:     utils.TruncateText(toolCall.Arguments, toolCallMaxChars),
+			Args:     args,
 			Status:   "success",
-			Result:   toolResult.Content,
-			Error:    toolResult.Content,
+			Result:   result,
+			Error:    result,
 		}
 
 		if toolResult.Success {
@@ -185,12 +198,28 @@ func ConvertMessagesToHistory(
 type ToolCallGroup struct {
 	// 用户消息
 	UserMessage data.HistoryMessage `json:"userMessage"`
-	// 工具调用消息列表（可能有多条）
-	ToolMessages []data.HistoryMessage `json:"toolMessages"`
+	// 工具调用信息列表（精简版）
+	ToolCalls []ToolCallInfo `json:"toolCalls"`
 	// 智能体名称
 	Agent string `json:"agent"`
 	// 会话ID
 	SessionId string `json:"sessionId"`
+}
+
+// ToolCallInfo 工具调用精简信息
+type ToolCallInfo struct {
+	// 工具调用ID
+	Id string `json:"id"`
+	// 工具名称
+	ToolName string `json:"toolName"`
+	// 工具参数
+	Args string `json:"args"`
+	// 执行结果
+	Result string `json:"result,omitempty"`
+	// 是否成功
+	Success bool `json:"success"`
+	// 时间戳
+	Timestamp int64 `json:"timestamp"`
 }
 
 // ContainsIgnoreCase 忽略大小写的字符串包含检查
@@ -199,11 +228,11 @@ func ContainsIgnoreCase(s, substr string) bool {
 }
 
 // FilterToolCallGroups 从消息列表中筛选工具调用分组
-// 根据 toolName 和 isLike 过滤，返回 [userMessage, toolMessages...] 的分组列表
+// 根据 toolNames（支持多个）和 isLike 过滤，返回 [userMessage, toolCalls...] 的分组列表
 func FilterToolCallGroups(
 	allMessages []data.HistoryMessage,
 	sessionId string,
-	toolName string,
+	toolNames []string,
 	isLike bool,
 ) []ToolCallGroup {
 	var groups []ToolCallGroup
@@ -217,7 +246,7 @@ func FilterToolCallGroups(
 		}
 
 		userMsg := msg
-		var toolMsgs []data.HistoryMessage
+		var toolCalls []ToolCallInfo
 
 		// 向后查找工具调用消息（assistant 消息且包含 toolCalls）
 		for j := i + 1; j < len(allMessages); j++ {
@@ -230,39 +259,48 @@ func FilterToolCallGroups(
 
 			// 检查是否是包含工具调用的 assistant 消息
 			if nextMsg.Role == enums.MessageRoleAssistant && len(nextMsg.ToolCalls) > 0 {
-				// 根据 toolName 过滤
-				if toolName != "" {
-					hasTool := false
-					for _, tc := range nextMsg.ToolCalls {
-						if isLike {
-							// 模糊匹配
-							if ContainsIgnoreCase(tc.ToolName, toolName) {
-								hasTool = true
-								break
-							}
-						} else {
-							// 精确匹配
-							if tc.ToolName == toolName {
-								hasTool = true
-								break
+				for _, tc := range nextMsg.ToolCalls {
+					// 根据 toolNames 过滤
+					if len(toolNames) > 0 {
+						matched := false
+						for _, toolName := range toolNames {
+							if isLike {
+								if ContainsIgnoreCase(tc.ToolName, toolName) {
+									matched = true
+									break
+								}
+							} else {
+								if tc.ToolName == toolName {
+									matched = true
+									break
+								}
 							}
 						}
+						if !matched {
+							continue
+						}
 					}
-					if !hasTool {
-						continue
-					}
+
+					// 添加精简的工具调用信息
+					toolCalls = append(toolCalls, ToolCallInfo{
+						Id:        nextMsg.Id + "-" + tc.ToolName,
+						ToolName:  tc.ToolName,
+						Args:      tc.Args,
+						Result:    tc.Result,
+						Success:   tc.Status == "success",
+						Timestamp: nextMsg.Timestamp,
+					})
 				}
-				toolMsgs = append(toolMsgs, nextMsg)
 			}
 		}
 
-		// 如果找到了工具调用消息，添加到分组
-		if len(toolMsgs) > 0 {
+		// 如果找到了工具调用，添加到分组
+		if len(toolCalls) > 0 {
 			groups = append(groups, ToolCallGroup{
-				UserMessage:  userMsg,
-				ToolMessages: toolMsgs,
-				Agent:        userMsg.Agent,
-				SessionId:    sessionId,
+				UserMessage: userMsg,
+				ToolCalls:   toolCalls,
+				Agent:       userMsg.Agent,
+				SessionId:   sessionId,
 			})
 		}
 	}

@@ -48,7 +48,8 @@ export type {
 
 export type {
     ToolCallGroup,
-    ToolCallGroupsResponse
+    ToolCallGroupsResponse,
+    ToolCallInfo
 } from './api/messages.js';
 
 export type {

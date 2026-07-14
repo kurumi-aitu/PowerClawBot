@@ -26,13 +26,31 @@ export interface MessagesResponse {
 }
 
 /**
+ * 工具调用精简信息
+ */
+export interface ToolCallInfo {
+    /** 工具调用ID */
+    id: string;
+    /** 工具名称 */
+    toolName: string;
+    /** 工具参数 */
+    args: string;
+    /** 执行结果 */
+    result?: string;
+    /** 是否成功 */
+    success: boolean;
+    /** 时间戳 */
+    timestamp: number;
+}
+
+/**
  * 工具调用分组
  */
 export interface ToolCallGroup {
     /** 用户消息 */
     userMessage: HistoryMessage;
-    /** 工具调用消息列表（可能有多条） */
-    toolMessages: HistoryMessage[];
+    /** 工具调用信息列表（精简版） */
+    toolCalls: ToolCallInfo[];
     /** 智能体名称 */
     agent: string;
     /** 会话ID */
@@ -99,9 +117,21 @@ export const messagesApi = {
      * @returns 工具调用分组列表
      */
     getToolCalls: (sessionId: string, params?: {
-        toolName?: string;
+        toolNames?: string[];
         isLike?: boolean;
         pageSize?: number;
         pageIndex?: number;
-    }) => getApiInstance().get<any, ApiResponse<ToolCallGroupsResponse>>(`/messages/${sessionId}/tool-calls`, { params })
+    }) => {
+        // 构建查询参数，toolNames 需要转换为多个 toolName 参数
+        const queryParams: Record<string, any> = {
+            isLike: params?.isLike,
+            pageSize: params?.pageSize,
+            pageIndex: params?.pageIndex
+        };
+        // toolNames 数组需要特殊处理，每个值作为一个独立的 toolName 参数
+        if (params?.toolNames && params.toolNames.length > 0) {
+            queryParams.toolName = params.toolNames;
+        }
+        return getApiInstance().get<any, ApiResponse<ToolCallGroupsResponse>>(`/messages/${sessionId}/tool-calls`, { params: queryParams });
+    }
 };

@@ -284,11 +284,11 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 		})
 
 		// 根据过滤条件获取工具调用消息
-		// GET /api/messages/:sessionId/tool-calls?toolName=xxx&isLike=true&pageSize=20&pageIndex=0
+		// GET /api/messages/:sessionId/tool-calls?toolName=xxx&toolName=yyy&isLike=true&pageSize=20&pageIndex=0
 		messageRouter.GET("/:sessionId/tool-calls", middleware.AuthenticateToken(), func(c *gin.Context) {
 			sessionId := c.Param("sessionId")
-			// 解析查询参数
-			toolName := c.Query("toolName")
+			// 解析查询参数 - toolName 支持多个值
+			toolNames := c.QueryArray("toolName")
 			isLike := c.DefaultQuery("isLike", "true") == "true"
 			pageSize, _ := strconv.Atoi(c.DefaultQuery("pageSize", "20"))
 			pageIndex, _ := strconv.Atoi(c.DefaultQuery("pageIndex", "0"))
@@ -309,8 +309,6 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 			}
 
 			contextManager := serverids.GetWorkflowPromptContextManager()
-			config := serverids.GetPowerClawConfig()
-			toolCallMaxChars := config.GetChatSettings().ToolCallEventMaxChars
 
 			// 获取会话上下文
 			sessionContext, getErr := contextManager.GetContext(sessionId)
@@ -322,10 +320,10 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return
 			}
 
-			// 从所有 agent 上下文中提取消息
+			// 从所有 agent 上下文中提取消息（不截断工具调用内容，传入 0 表示不截断）
 			allMessages, _ := utils.ConvertMessagesToHistory(
 				sessionContext.GetAgentContexts(),
-				toolCallMaxChars,
+				0, // 不截断
 			)
 
 			// 按时间戳升序排序
@@ -333,8 +331,8 @@ func RegisterMessageRoutes(router *gin.RouterGroup, logger interfaces.ILogger) {
 				return allMessages[i].Timestamp < allMessages[j].Timestamp
 			})
 
-			// 筛选工具调用分组
-			groups := utils.FilterToolCallGroups(allMessages, sessionId, toolName, isLike)
+			// 筛选工具调用分组（支持多个 toolName）
+			groups := utils.FilterToolCallGroups(allMessages, sessionId, toolNames, isLike)
 
 			// 计算分页
 			total := len(groups)

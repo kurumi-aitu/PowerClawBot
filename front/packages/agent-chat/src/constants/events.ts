@@ -8,13 +8,13 @@
 // 来源: background/agents/inner_tools/a2ui/a2ui_library.go
 export const SpecialEventNames = {
   /** A2UI 创建 Surface */
-  A2UI_CREATE_SURFACE: 'a2ui_createSurface',
+  A2UI_CREATE_SURFACE: 'createSurface',
   /** A2UI 更新组件 */
-  A2UI_UPDATE_COMPONENTS: 'a2ui_updateComponents',
+  A2UI_UPDATE_COMPONENTS: 'updateComponents',
   /** A2UI 更新数据模型 */
-  A2UI_UPDATE_DATA: 'a2ui_updateData',
+  A2UI_UPDATE_DATA: 'updateDataModel',
   /** A2UI 删除 Surface */
-  A2UI_DELETE_SURFACE: 'a2ui_deleteSurface',
+  A2UI_DELETE_SURFACE: 'deleteSurface',
 } as const;
 
 export type SpecialEventName = typeof SpecialEventNames[keyof typeof SpecialEventNames];
