@@ -37,14 +37,18 @@ export const extractA2UIEvents = (toolCalls: ToolCallInfo[]): A2UIMessage[] => {
           }
         });
       } else if (tc.toolName === 'updateComponents' && args.surfaceId && args.components) {
-        events.push({
-          version: 'v0.9',
-          updateComponents: {
-            surfaceId: args.surfaceId,
-            components: args.components,
-            timestamp: tc.timestamp
-          }
-        });
+        // 确保 components 是数组
+        const components = Array.isArray(args.components) ? args.components : [];
+        if (components.length > 0) {
+          events.push({
+            version: 'v0.9',
+            updateComponents: {
+              surfaceId: args.surfaceId,
+              components,
+              timestamp: tc.timestamp
+            }
+          });
+        }
       } else if (tc.toolName === 'updateDataModel' && args.surfaceId) {
         events.push({
           version: 'v0.9',
