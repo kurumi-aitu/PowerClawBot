@@ -157,10 +157,7 @@ const sendMessage = (
 
   chatStore.sendMessage(content, documents, targetAgent, knowledgeIds);
 
-  // 通知 A2UI 消息列表清理缓存，准备接收新消息
-  a2uiMessageListRef.value?.resetPendingCache();
-
-  // 添加用户消息到 A2UI 时间线
+  // 添加用户消息到 A2UI 时间线（会自动创建新的渲染器）
   a2uiMessageListRef.value?.addUserMessage({
     id: `${chatStore.sessionId}-${Date.now()}`,
     role: MessageRole.User,
