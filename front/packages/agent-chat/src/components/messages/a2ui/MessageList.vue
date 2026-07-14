@@ -50,6 +50,8 @@ interface ProcessorInstance {
   componentsData?: any;
   /** 数据模型缓存 */
   dataModelData?: any;
+  /** 待绑定的 Surface（元素还未创建时暂存） */
+  pendingSurface?: any;
 }
 
 // ==================== Props ====================
@@ -83,10 +85,37 @@ const pageIndex = ref(0);
 // 渲染器管理 Map<用户消息ID, ProcessorInstance>
 const processors = new Map<string, ProcessorInstance>();
 
+// Surface 元素引用 Map<用户消息ID, HTMLElement>
+const surfaceRefs = new Map<string, HTMLElement>();
+
 // 当前活跃的渲染器 ID（最新的用户消息对应的渲染器）
 let activeProcessorId: string | null = null;
 
 // ==================== 渲染器管理 ====================
+
+/**
+ * 设置 Surface 元素引用
+ * 通过 Vue 的 :ref 动态绑定调用
+ */
+const setSurfaceRef = (id: string, el: any) => {
+  if (el) {
+    // 获取实际的 DOM 元素
+    const domEl = el.$el || el;
+    surfaceRefs.set(id, domEl);
+    console.log('[A2UI] Surface ref set for:', id);
+    
+    // 如果渲染器已存在且有待绑定的 surface，立即绑定
+    const processor = processors.get(id);
+    if (processor?.pendingSurface) {
+      (domEl as any).surface = processor.pendingSurface;
+      processor.pendingSurface = null;
+      console.log('[A2UI] Surface bound via ref:', id);
+    }
+  } else {
+    surfaceRefs.delete(id);
+    console.log('[A2UI] Surface ref removed for:', id);
+  }
+};
 
 /**
  * 创建新的 A2UI 渲染器
@@ -103,23 +132,16 @@ const createProcessor = (userMessageId: string): ProcessorInstance => {
   // 注册 Surface 创建回调
   processor.onSurfaceCreated((surface) => {
     console.log('[A2UI] Surface created for:', userMessageId);
-    // 将 surface 绑定到对应的 DOM 元素
-    const surfaceEl = document.getElementById(`a2ui-surface-${userMessageId}`);
+    
+    // 尝试通过 ref 绑定
+    const surfaceEl = surfaceRefs.get(userMessageId);
     if (surfaceEl) {
       (surfaceEl as any).surface = surface;
-      console.log('[A2UI] Surface bound to element:', `a2ui-surface-${userMessageId}`);
+      console.log('[A2UI] Surface bound to element:', userMessageId);
     } else {
-      console.warn('[A2UI] Surface element not found, will retry...');
-      // 延迟重试绑定
-      setTimeout(() => {
-        const retryEl = document.getElementById(`a2ui-surface-${userMessageId}`);
-        if (retryEl) {
-          (retryEl as any).surface = surface;
-          console.log('[A2UI] Surface bound to element (retry):', `a2ui-surface-${userMessageId}`);
-        } else {
-          console.error('[A2UI] Surface element still not found after retry');
-        }
-      }, 100);
+      // 元素还未创建，暂存到实例中
+      instance.pendingSurface = surface;
+      console.log('[A2UI] Surface pending, waiting for element:', userMessageId);
     }
   });
 
@@ -176,13 +198,13 @@ const cleanupOldProcessors = () => {
   for (const id of toRemove) {
     const instance = processors.get(id);
     if (instance) {
-      // 删除对应的 timeline item
-      const index = timelineItems.value.findIndex(item => item.id === id);
-      if (index !== -1) {
-        timelineItems.value.splice(index, 1);
-      }
+      // 删除对应的 timeline item（用户消息和 A2UI）
+      timelineItems.value = timelineItems.value.filter(
+        item => item.id !== id && item.id !== `${id}-a2ui`
+      );
       // 从 Map 中删除
       processors.delete(id);
+      surfaceRefs.delete(id);
       console.log('[A2UI] Cleaned up processor:', id);
     }
   }
@@ -193,6 +215,7 @@ const cleanupOldProcessors = () => {
  */
 const destroyAllProcessors = () => {
   processors.clear();
+  surfaceRefs.clear();
   activeProcessorId = null;
   timelineItems.value = [];
 };
@@ -637,7 +660,7 @@ defineExpose({
 
         <!-- A2UI 界面 -->
         <div v-else-if="item.type === 'a2ui'" class="a2ui-surface-wrapper">
-          <a2ui-surface :id="`a2ui-surface-${item.id.replace('-a2ui', '')}`" />
+          <a2ui-surface :ref="(el: any) => setSurfaceRef(item.id.replace('-a2ui', ''), el)" />
         </div>
       </div>
 
